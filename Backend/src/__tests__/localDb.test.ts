@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_MONGOD_VERSION,
   getLocalDbOptions,
   localDbProcess,
   localDbUrl,
@@ -54,6 +55,10 @@ afterEach(async () => {
   }
 });
 
+function testOptions(dataPath: string, port: number, mongodPath: string | null) {
+  return { dataPath, port, mongodPath, binaryPath: path.join(dataPath, 'bin'), version: '7.0.24' };
+}
+
 describe('local database', () => {
   it('reads its folder, port, and program from the environment', () => {
     const options = getLocalDbOptions({ LOCAL_DB_PORT: '27100', MONGOD_PATH: '/opt/mongod' });
@@ -63,6 +68,14 @@ describe('local database', () => {
     expect(() => getLocalDbOptions({ LOCAL_DB_PORT: 'abc' })).toThrow('LOCAL_DB_PORT');
   });
 
+  it('downloads a pinned MongoDB version when no program is set', () => {
+    const defaults = getLocalDbOptions({});
+    expect(defaults.mongodPath).toBeNull();
+    expect(defaults.version).toBe(DEFAULT_MONGOD_VERSION);
+    expect(defaults.binaryPath.endsWith(path.join('Backend', 'data', 'mongodb'))).toBe(true);
+    expect(getLocalDbOptions({ MONGOD_VERSION: '8.0.4' }).version).toBe('8.0.4');
+  });
+
   it.skipIf(process.platform === 'win32')(
     'starts mongod on the data folder and stops it',
     async () => {
@@ -70,7 +83,7 @@ describe('local database', () => {
       const dataPath = path.join(directory, 'db');
       const port = await freePort();
 
-      const url = await startLocalDb({ dataPath, port, mongodPath: fakeMongod(directory) });
+      const url = await startLocalDb(testOptions(dataPath, port, fakeMongod(directory)));
 
       expect(url).toBe(localDbUrl(port));
       expect(existsSync(dataPath)).toBe(true);
@@ -89,11 +102,7 @@ describe('local database', () => {
     });
     const { port } = server.address() as net.AddressInfo;
     try {
-      const url = await startLocalDb({
-        dataPath: path.join(tempDirectory(), 'db'),
-        port,
-        mongodPath: '/missing/mongod',
-      });
+      const url = await startLocalDb(testOptions(path.join(tempDirectory(), 'db'), port, null));
       expect(url).toBe(localDbUrl(port));
       expect(localDbProcess()).toBeNull();
     } finally {
@@ -103,11 +112,7 @@ describe('local database', () => {
 
   it('explains how to fix a missing mongod program', async () => {
     await expect(
-      startLocalDb({
-        dataPath: path.join(tempDirectory(), 'db'),
-        port: await freePort(),
-        mongodPath: '/missing/mongod',
-      })
-    ).rejects.toThrow('Install MongoDB Community Server');
+      startLocalDb(testOptions(path.join(tempDirectory(), 'db'), await freePort(), '/missing/mongod'))
+    ).rejects.toThrow('Set MONGOD_PATH');
   });
 });

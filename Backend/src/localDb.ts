@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LOCAL_DB_NAME = 'nihongotracker';
+// Change this version with care. A data folder works only with the same or the next major version.
+export const DEFAULT_MONGOD_VERSION = '7.0.24';
 const DEFAULT_PORT = 27018;
 const START_TIMEOUT_MS = 60000;
 const POLL_INTERVAL_MS = 250;
@@ -14,7 +16,10 @@ const backendDirectory = fileURLToPath(new URL('..', import.meta.url));
 export interface LocalDbOptions {
   dataPath: string;
   port: number;
-  mongodPath: string;
+  /** The mongod program. When it is null, the server downloads MongoDB to binaryPath. */
+  mongodPath: string | null;
+  binaryPath: string;
+  version: string;
 }
 
 export function getLocalDbOptions(
@@ -28,7 +33,9 @@ export function getLocalDbOptions(
     // A relative path starts at the Backend folder, so build and src agree.
     dataPath: path.resolve(backendDirectory, env.LOCAL_DB_PATH || 'data/db'),
     port,
-    mongodPath: env.MONGOD_PATH || 'mongod',
+    mongodPath: env.MONGOD_PATH?.trim() || null,
+    binaryPath: path.resolve(backendDirectory, 'data/mongodb'),
+    version: env.MONGOD_VERSION?.trim() || DEFAULT_MONGOD_VERSION,
   };
 }
 
@@ -55,6 +62,23 @@ function sleep(ms: number) {
 
 let child: ChildProcess | null = null;
 
+/** Return the mongod program. Download MongoDB Community Server the first time when no program is set. */
+export async function resolveMongod(options: LocalDbOptions): Promise<string> {
+  if (options.mongodPath) return options.mongodPath;
+  const { DryMongoBinary, MongoBinary } = await import('mongodb-memory-server-core');
+  const download = { version: options.version, downloadDir: options.binaryPath };
+  if (!(await DryMongoBinary.locateBinary(download))) {
+    console.log(`💾 Downloading MongoDB ${options.version} to ${options.binaryPath}. This happens once.`);
+  }
+  try {
+    return await MongoBinary.getPath({ ...download, checkMD5: true });
+  } catch (error) {
+    throw new Error(
+      `Cannot download MongoDB ${options.version}. Check the internet connection, or set MONGOD_PATH to an installed mongod program. ${(error as Error).message}`
+    );
+  }
+}
+
 export function localDbProcess() {
   return child;
 }
@@ -71,11 +95,12 @@ export async function startLocalDb(options = getLocalDbOptions()) {
     return url;
   }
 
+  const mongodPath = await resolveMongod(options);
   mkdirSync(options.dataPath, { recursive: true });
   const state: { failure: Error | null } = { failure: null };
   let output = '';
   const proc = spawn(
-    options.mongodPath,
+    mongodPath,
     [
       '--dbpath',
       options.dataPath,
@@ -96,7 +121,7 @@ export async function startLocalDb(options = getLocalDbOptions()) {
     state.failure =
       error.code === 'ENOENT'
         ? new Error(
-            `Cannot find "${options.mongodPath}". Install MongoDB Community Server, or set MONGOD_PATH to the mongod program.`
+            `Cannot find "${mongodPath}". Set MONGOD_PATH to the mongod program, or leave it empty so the server downloads MongoDB.`
           )
         : error;
   });

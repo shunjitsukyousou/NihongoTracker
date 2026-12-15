@@ -82,7 +82,7 @@ All screenshots below are in the dark theme.
 
 - **Runtime:** Node.js 18+ (20+ recommended)
 - **Framework:** Express.js + TypeScript
-- **Database:** MongoDB + Mongoose (a local `mongod` that the server starts on a data folder)
+- **Database:** MongoDB + Mongoose (a local `mongod` that the server downloads and starts on a data folder)
 - **Authentication:** JWT + bcrypt
 - **Realtime:** Socket.IO
 - **Search:** Meilisearch
@@ -94,7 +94,7 @@ All screenshots below are in the dark theme.
 ### Prerequisites
 
 - **Node.js** 18 or higher (20+ recommended)
-- **MongoDB Community Server** 6.0+ installed (the server starts `mongod` itself, so you do not run a database service)
+- An internet connection on the first start, when the server downloads MongoDB. You do not install or run a database service.
 - Optional: a **Cloudflare R2** bucket with a public custom domain. Without it, uploads stay in `Backend/data/uploads`.
 - **API Keys** (optional): AniList, VNDB, YouTube
 
@@ -187,7 +187,7 @@ cp .env.example .env
 npm run dev
 ```
 
-The API server runs on `http://localhost:3000` by default. On start, it runs `mongod` on `Backend/data/db` and stops it when the server stops. See [Local Database](#local-database).
+The API server runs on `http://localhost:3000` by default. On start, it runs `mongod` on `Backend/data/db` and stops it when the server stops. The first start downloads MongoDB to `Backend/data/mongodb`. See [Local Database](#local-database).
 
 #### Frontend Setup
 
@@ -233,7 +233,8 @@ Create a `Backend/.env` file with the following variables:
 | `DATABASE_URL`                  | No       | MongoDB connection string. Leave it empty to use the local database folder. |
 | `LOCAL_DB_PATH`                 | No       | Folder of the local database when `DATABASE_URL` is empty. A relative path starts at `Backend/` (default: `data/db`). |
 | `LOCAL_DB_PORT`                 | No       | Port of the local database on `127.0.0.1` (default: `27018`)          |
-| `MONGOD_PATH`                   | No       | Path of the `mongod` program, when it is not on the `PATH` (default: `mongod`) |
+| `MONGOD_PATH`                   | No       | Path of an installed `mongod` program. When it is empty, the server downloads MongoDB to `Backend/data/mongodb`. |
+| `MONGOD_VERSION`                | No       | MongoDB version that the server downloads (default `7.0.24`). A data folder works only with the same or the next major version. |
 | `PROD_DOMAIN`                   | No       | Production domain used for app links and metadata                     |
 | `BACKEND_URL`                   | No       | Backend base URL (default local: `http://localhost:3000`)             |
 | `FRONTEND_URL`                  | No       | Frontend base URL (default local: `http://localhost:5173`)            |
@@ -299,7 +300,7 @@ MEILISEARCH_API_KEY=your-meilisearch-key
 
 When `DATABASE_URL` is empty, the server starts `mongod` with its data in `Backend/data/db` (or `LOCAL_DB_PATH`). It listens only on `127.0.0.1:27018`. The server stops it cleanly when you press Ctrl+C. To move your data to another computer, copy that folder while the server is stopped, or use a backup file.
 
-The database stays MongoDB because the app uses MongoDB queries and aggregations in many places. Only the server process manages it now, so you do not install or run a separate database service. If `mongod` is not on your `PATH`, set `MONGOD_PATH`.
+The database stays MongoDB because the app uses MongoDB queries and aggregations in many places. Only the server process manages it, so you do not install or run a separate database service. The first start downloads MongoDB Community Server (about 100 MB) to `Backend/data/mongodb`, and later starts use that copy. To use a `mongod` that you installed, set `MONGOD_PATH`.
 
 Scripts such as `npm run backup:export` start the same database when the server is stopped. When the server runs, they use its database on the same port.
 

@@ -75,6 +75,7 @@
     "jsonwebtoken": "^9.0.2",
     "mailtrap": "^4.2.0",
     "meilisearch": "^0.54.0",
+    "mongodb-memory-server-core": "^10.4.3",
     "mongoose": "^8.2.1",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
