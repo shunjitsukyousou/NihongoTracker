@@ -1,10 +1,13 @@
 import { once } from 'node:events';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import mongoose from 'mongoose';
 import { customError } from '../middlewares/errorMiddleware.js';
+import { getLocalUploadsDir, safeUploadKey } from './storageConfig.js';
 
 export const BACKUP_FORMAT = 'nihongotracker-backup';
 export const BACKUP_VERSION = 1;
@@ -35,14 +38,27 @@ interface BackupHeader {
 }
 
 interface BackupLine {
-  c: string;
-  d: Record<string, unknown>;
+  c?: string;
+  d?: Record<string, unknown>;
+  /** Path of an uploaded file, relative to the upload folder. */
+  f?: string;
+  /** Base64 content of the uploaded file. */
+  b?: string;
 }
 
 export interface BackupSummary {
   collections: number;
   documents: number;
+  files: number;
 }
+
+export interface BackupOptions {
+  /** Folder of local uploads. Use null to leave files out. */
+  uploadsDir?: string | null;
+}
+
+// An import writes files to this folder first. It is next to the upload folder.
+const RESTORE_FOLDER_SUFFIX = '.restore';
 
 function database() {
   const db = mongoose.connection.db;
@@ -70,8 +86,35 @@ async function writeLine(output: Writable, line: string) {
   if (!output.write(`${line}\n`)) await once(output, 'drain');
 }
 
-/** Writes every collection to one gzip file of Extended JSON lines. */
-export async function exportBackup(output: Writable): Promise<BackupSummary> {
+/** List the files under a folder as paths with forward slashes. A missing folder has no files. */
+async function listFiles(directory: string): Promise<string[]> {
+  let entries;
+  try {
+    entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(directory, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')
+    )
+    .sort();
+}
+
+function uploadsDirOf(options: BackupOptions) {
+  return options.uploadsDir === undefined ? getLocalUploadsDir() : options.uploadsDir;
+}
+
+/**
+ * Writes every collection to one gzip file of Extended JSON lines.
+ * Files in the local upload folder follow the collections.
+ */
+export async function exportBackup(
+  output: Writable,
+  options: BackupOptions = {}
+): Promise<BackupSummary> {
   const gzip = createGzip();
   gzip.pipe(output);
   const header: BackupHeader = {
@@ -91,9 +134,16 @@ export async function exportBackup(output: Writable): Promise<BackupSummary> {
     }
   }
 
+  const uploadsDir = uploadsDirOf(options);
+  const files = uploadsDir ? await listFiles(uploadsDir) : [];
+  for (const file of files) {
+    const content = await readFile(path.join(uploadsDir!, file));
+    await writeLine(gzip, JSON.stringify({ f: file, b: content.toString('base64') }));
+  }
+
   gzip.end();
   await once(output, 'finish');
-  return { collections: names.length, documents };
+  return { collections: names.length, documents, files: files.length };
 }
 
 async function decompressIfNeeded(input: Readable): Promise<Readable> {
@@ -152,13 +202,27 @@ async function copyIndexes(from: string, to: string) {
   }
 }
 
+/** Move the restored files into the upload folder. Existing files with other names stay. */
+async function moveRestoredFiles(staging: string, uploadsDir: string, files: string[]) {
+  for (const file of files) {
+    const target = path.join(uploadsDir, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await rename(path.join(staging, file), target);
+  }
+  await rm(staging, { recursive: true, force: true });
+}
+
 /**
  * Replaces the data with the contents of a backup file.
  * The data is first written to temporary collections.
  * The current data changes only after the whole file is read and indexed.
  * Collections that the backup does not contain are emptied.
+ * Uploaded files are added to the upload folder after the data changes.
  */
-export async function importBackup(input: Readable): Promise<BackupSummary> {
+export async function importBackup(
+  input: Readable,
+  options: BackupOptions = {}
+): Promise<BackupSummary> {
   const lines = createInterface({ input: await decompressIfNeeded(input), crlfDelay: Infinity });
   const iterator = lines[Symbol.asyncIterator]();
   const first = await iterator.next();
@@ -166,6 +230,10 @@ export async function importBackup(input: Readable): Promise<BackupSummary> {
 
   const db = database();
   await dropRestoreCollections();
+  const uploadsDir = uploadsDirOf(options);
+  const staging = uploadsDir ? uploadsDir + RESTORE_FOLDER_SUFFIX : null;
+  if (staging) await rm(staging, { recursive: true, force: true });
+  const files: string[] = [];
   const imported = new Set<string>();
   let documents = 0;
   let lineNumber = 1;
@@ -189,6 +257,16 @@ export async function importBackup(input: Readable): Promise<BackupSummary> {
       } catch {
         throw invalidLine(lineNumber);
       }
+      if (typeof line.f === 'string') {
+        const file = safeUploadKey(line.f);
+        if (!file || typeof line.b !== 'string') throw invalidLine(lineNumber);
+        if (!staging) continue;
+        const target = path.join(staging, file);
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, Buffer.from(line.b, 'base64'));
+        files.push(file);
+        continue;
+      }
       if (typeof line.c !== 'string' || !line.c || !line.d || typeof line.d !== 'object') {
         throw invalidLine(lineNumber);
       }
@@ -206,6 +284,7 @@ export async function importBackup(input: Readable): Promise<BackupSummary> {
     }
   } catch (error) {
     await dropRestoreCollections().catch(() => undefined);
+    if (staging) await rm(staging, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 
@@ -215,6 +294,7 @@ export async function importBackup(input: Readable): Promise<BackupSummary> {
   for (const name of await backupCollectionNames()) {
     if (!imported.has(name)) await db.collection(name).deleteMany({});
   }
+  if (staging && uploadsDir) await moveRestoredFiles(staging, uploadsDir, files);
 
-  return { collections: imported.size, documents };
+  return { collections: imported.size, documents, files: files.length };
 }

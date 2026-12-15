@@ -38,7 +38,7 @@ async function main() {
         : await importBackup(createReadStream(file));
     const verb = command === 'export' ? 'Exported' : 'Imported';
     console.log(
-      `${verb} ${summary.documents} documents in ${summary.collections} collections (${file})`
+      `${verb} ${summary.documents} documents in ${summary.collections} collections and ${summary.files} uploaded files (${file})`
     );
   } finally {
     await closeDB();

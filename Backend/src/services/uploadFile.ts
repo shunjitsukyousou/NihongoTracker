@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import {
   DeleteObjectCommand,
   PutObjectCommand,
@@ -6,8 +8,12 @@ import {
 } from '@aws-sdk/client-s3';
 import { apiError } from '../i18n/errorCodes.js';
 import {
+  getLocalUploadsDir,
+  getLocalUploadsPublicUrl,
   getR2Config,
+  localUploadPath,
   publicUrlForKey,
+  safeUploadKey,
   storageKeyFromUrl,
   type R2Config,
 } from './storageConfig.js';
@@ -38,9 +44,21 @@ const ALLOWED_MIME_TYPES = [
 
 const DEFAULT_MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
 
+// The static file server reads the content type from the extension.
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+};
+
 let client: { config: R2Config; s3: S3Client } | null = null;
 
-/** Create the client on first use, so imports and tests do not need R2 credentials. */
+/**
+ * Create the client on first use, so imports and tests do not need R2 credentials.
+ * Without R2 credentials, uploads go to the local upload folder.
+ */
 function getStorage() {
   if (client) return client;
   const config = getR2Config();
@@ -97,26 +115,39 @@ async function uploadFile(
   validateImageFile(file, options);
 
   const storage = getStorage();
-  if (!storage) {
-    console.error('R2 storage is not configured. Set the R2_* variables.');
-    throw apiError('upload.storageFailed', 500, 'Error uploading file to storage');
-  }
-
   const key = `${file.fieldname}s/${file.fieldname}-${Date.now()}-${randomUUID()}`;
+  let downloadURL: string;
 
-  try {
-    await storage.s3.send(
-      new PutObjectCommand({
-        Bucket: storage.config.bucket,
-        Key: key,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-        CacheControl: IMMUTABLE_CACHE_CONTROL,
-      })
-    );
-  } catch (error) {
-    console.error('R2 upload error:', error);
-    throw apiError('upload.storageFailed', 500, 'Error uploading file to storage');
+  if (storage) {
+    try {
+      await storage.s3.send(
+        new PutObjectCommand({
+          Bucket: storage.config.bucket,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          CacheControl: IMMUTABLE_CACHE_CONTROL,
+        })
+      );
+    } catch (error) {
+      console.error('R2 upload error:', error);
+      throw apiError('upload.storageFailed', 500, 'Error uploading file to storage');
+    }
+    downloadURL = publicUrlForKey(key, storage.config.publicUrl);
+  } else {
+    const localKey = safeUploadKey(`${key}${EXTENSIONS[file.mimetype] ?? ''}`);
+    if (!localKey) {
+      throw apiError('upload.storageFailed', 500, 'Error uploading file to storage');
+    }
+    const filePath = path.join(getLocalUploadsDir(), localKey);
+    try {
+      await mkdir(path.dirname(filePath), { recursive: true });
+      await writeFile(filePath, file.buffer, { flag: 'wx' });
+    } catch (error) {
+      console.error('Local upload error:', error);
+      throw apiError('upload.storageFailed', 500, 'Error uploading file to storage');
+    }
+    downloadURL = publicUrlForKey(localKey, getLocalUploadsPublicUrl());
   }
 
   return {
@@ -124,7 +155,7 @@ async function uploadFile(
     name: file.originalname,
     type: file.mimetype,
     size: file.size,
-    downloadURL: publicUrlForKey(key, storage.config.publicUrl),
+    downloadURL,
   };
 }
 
@@ -158,12 +189,22 @@ export class FileUploadBatch {
 }
 
 /**
- * Delete a file from the R2 bucket.
+ * Delete an uploaded file from the R2 bucket or the local upload folder.
  * URLs on other hosts, such as external links, are skipped.
  * Failures are logged and not thrown, so they do not block user updates.
  */
 export async function deleteFile(fileUrl: string): Promise<void> {
   if (!fileUrl) return;
+
+  const filePath = localUploadPath(fileUrl);
+  if (filePath) {
+    await unlink(filePath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') {
+        console.error('Error deleting a local upload:', { url: fileUrl, error });
+      }
+    });
+    return;
+  }
 
   const storage = getStorage();
   if (!storage) return;

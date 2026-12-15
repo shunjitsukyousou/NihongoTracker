@@ -1,7 +1,10 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import mongoose from 'mongoose';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BACKUP_FORMAT,
   exportBackup,
@@ -73,16 +76,25 @@ function useDb(db: FakeDb) {
   connection.db = db;
 }
 
-afterEach(() => {
-  connection.db = originalDb;
+let tempDir = '';
+let uploadsDir = '';
+
+beforeEach(() => {
+  tempDir = mkdtempSync(path.join(tmpdir(), 'nt-backup-'));
+  uploadsDir = path.join(tempDir, 'uploads');
 });
 
-async function exportToBuffer(db: FakeDb) {
+afterEach(() => {
+  connection.db = originalDb;
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
+async function exportToBuffer(db: FakeDb, directory: string | null = null) {
   useDb(db);
   const output = new PassThrough();
   const chunks: Buffer[] = [];
   output.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const summary = await exportBackup(output);
+  const summary = await exportBackup(output, { uploadsDir: directory });
   return { file: Buffer.concat(chunks), summary };
 }
 
@@ -106,7 +118,7 @@ describe('backup export', () => {
     const lines = gunzipSync(file).toString('utf8').trim().split('\n');
 
     expect(JSON.parse(lines[0])).toMatchObject({ format: BACKUP_FORMAT, version: 1 });
-    expect(summary).toEqual({ collections: 2, documents: 3 });
+    expect(summary).toEqual({ collections: 2, documents: 3, files: 0 });
     expect(lines).toHaveLength(4);
     expect(lines.some((line) => line.includes('mobilesessions'))).toBe(false);
   });
@@ -124,9 +136,9 @@ describe('backup import', () => {
     target.indexSpecs.set('users', [{ v: 2, name: 'username_1', key: { username: 1 }, unique: true }]);
     useDb(target);
 
-    const summary = await importBackup(Readable.from([file]));
+    const summary = await importBackup(Readable.from([file]), { uploadsDir: null });
 
-    expect(summary).toEqual({ collections: 2, documents: 3 });
+    expect(summary).toEqual({ collections: 2, documents: 3, files: 0 });
     const [user] = target.data.get('users')!;
     expect(user.username).toBe('kana');
     expect(user._id).toBeInstanceOf(mongoose.Types.ObjectId);
@@ -146,7 +158,7 @@ describe('backup import', () => {
     const target = new FakeDb();
     useDb(target);
 
-    await importBackup(Readable.from([gunzipSync(file)]));
+    await importBackup(Readable.from([gunzipSync(file)]), { uploadsDir: null });
 
     expect(target.data.get('logs')).toHaveLength(2);
   });
@@ -155,7 +167,9 @@ describe('backup import', () => {
     const target = new FakeDb({ users: [{ _id: userId, username: 'kana' }] });
     useDb(target);
 
-    await expect(importBackup(Readable.from([Buffer.from('date,type\n')]))).rejects.toThrow(
+    await expect(
+      importBackup(Readable.from([Buffer.from('date,type\n')]), { uploadsDir: null })
+    ).rejects.toThrow(
       'not a NihongoTracker backup'
     );
     expect(target.data.get('users')).toHaveLength(1);
@@ -167,9 +181,42 @@ describe('backup import', () => {
     useDb(target);
 
     await expect(
-      importBackup(Readable.from([Buffer.from(`${header}\n{"c":"users","d":{}}\nnot json\n`)]))
+      importBackup(Readable.from([Buffer.from(`${header}\n{"c":"users","d":{}}\nnot json\n`)]), {
+        uploadsDir,
+      })
     ).rejects.toThrow('Line 3');
     expect(target.data.get('users')).toEqual([{ _id: userId, username: 'kana' }]);
     expect([...target.data.keys()]).toEqual(['users']);
+  });
+
+  it('restores uploaded files and keeps other files', async () => {
+    const source = path.join(tempDir, 'source');
+    mkdirSync(path.join(source, 'avatars'), { recursive: true });
+    writeFileSync(path.join(source, 'avatars', 'a.png'), Buffer.from([1, 2, 3]));
+    const { file, summary } = await exportToBuffer(sourceDb(), source);
+    expect(summary.files).toBe(1);
+
+    mkdirSync(uploadsDir, { recursive: true });
+    writeFileSync(path.join(uploadsDir, 'other.png'), 'x');
+    useDb(new FakeDb());
+    const imported = await importBackup(Readable.from([file]), { uploadsDir });
+
+    expect(imported.files).toBe(1);
+    expect([...readFileSync(path.join(uploadsDir, 'avatars', 'a.png'))]).toEqual([1, 2, 3]);
+    expect(existsSync(path.join(uploadsDir, 'other.png'))).toBe(true);
+    expect(existsSync(`${uploadsDir}.restore`)).toBe(false);
+  });
+
+  it('rejects a file path outside the upload folder and writes no files', async () => {
+    const header = JSON.stringify({ format: BACKUP_FORMAT, version: 1, createdAt: '' });
+    useDb(new FakeDb());
+    const content = `${header}\n{"f":"ok.png","b":"AQ=="}\n{"f":"../evil.png","b":"AQ=="}\n`;
+
+    await expect(
+      importBackup(Readable.from([Buffer.from(content)]), { uploadsDir })
+    ).rejects.toThrow('Line 3');
+    expect(existsSync(path.join(tempDir, 'evil.png'))).toBe(false);
+    expect(existsSync(uploadsDir)).toBe(false);
+    expect(existsSync(`${uploadsDir}.restore`)).toBe(false);
   });
 });

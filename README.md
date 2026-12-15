@@ -12,7 +12,7 @@
 A Japanese immersion tracker with auto-complete and focused on ease of use and gamification.
 Earn XP, level up, and maintain streaks while immersing in Japanese.
 
-This fork has no leaderboards or clubs. The server keeps its database in a local folder, and you can export and import all data as one backup file.
+This fork has no leaderboards or clubs. The server keeps its database and uploaded images in local folders, and you can export and import all data as one backup file.
 
 ---
 
@@ -86,7 +86,7 @@ All screenshots below are in the dark theme.
 - **Authentication:** JWT + bcrypt
 - **Realtime:** Socket.IO
 - **Search:** Meilisearch
-- **File Storage:** Cloudflare R2 (S3 API)
+- **File Storage:** a local folder, or Cloudflare R2 (S3 API) when configured
 - **External APIs:** GraphQL (AniList), REST (VNDB, YouTube)
 
 ## Getting Started
@@ -95,7 +95,7 @@ All screenshots below are in the dark theme.
 
 - **Node.js** 18 or higher (20+ recommended)
 - **MongoDB Community Server** 6.0+ installed (the server starts `mongod` itself, so you do not run a database service)
-- **Cloudflare R2** bucket with a public custom domain (for file storage)
+- Optional: a **Cloudflare R2** bucket with a public custom domain. Without it, uploads stay in `Backend/data/uploads`.
 - **API Keys** (optional): AniList, VNDB, YouTube
 
 ### Docker Setup (Recommended)
@@ -145,7 +145,7 @@ The nginx variant connects only the app to the proxy network. Data services use 
 When using a reverse proxy, set `TRUST_PROXY` to its actual IP or CIDR so request limits use the client IP.
 Do not trust arbitrary forwarding headers. Authentication and image request limits apply per process.
 Password reset links use random 256-bit tokens with hashes stored in MongoDB. Old six-digit links must be requested again.
-The average-color endpoint accepts HTTPS images only from the supported cover CDNs and the R2 public domain. Downloads are limited to 5 MB and five seconds per request.
+The average-color endpoint accepts HTTPS images only from the supported cover CDNs and the R2 public domain. It reads local uploads from the disk. Downloads are limited to 5 MB and five seconds per request.
 
 #### Optional: Run Production Index Migration
 
@@ -241,11 +241,13 @@ Create a `Backend/.env` file with the following variables:
 | `VITE_PUSH_ENABLED`             | No       | Capacitor build flag for push registration. The build script sets `true` when `android/app/google-services.json` exists. |
 | `ANDROID_APP_ID`                | No       | Android package name for App Links (default: `app.nihongotracker.mobile`) |
 | `ANDROID_APP_SHA256_FINGERPRINTS` | No     | Comma-separated SHA-256 fingerprints of the Android signing certificates. Serves `/.well-known/assetlinks.json` when set. |
-| `R2_ACCOUNT_ID`                 | **Yes**  | Cloudflare account ID that owns the R2 bucket                         |
-| `R2_ACCESS_KEY_ID`              | **Yes**  | R2 API token access key ID (Object Read & Write on the bucket)        |
-| `R2_SECRET_ACCESS_KEY`          | **Yes**  | R2 API token secret access key                                        |
-| `R2_BUCKET`                     | **Yes**  | R2 bucket name for uploaded images                                    |
-| `R2_PUBLIC_URL`                 | **Yes**  | Public origin of the bucket custom domain, for example `https://cdn.example.com`. Do not use `r2.dev` in production, because it is rate limited. |
+| `UPLOADS_PATH`                  | No       | Folder for uploaded images when R2 is not set, relative to `Backend/` (default `data/uploads`) |
+| `UPLOADS_PUBLIC_URL`            | No       | Start of local upload URLs (default `/api/uploads`). Set a full URL, such as `http://192.168.0.2:3000/api/uploads`, when the Android app loads the images. |
+| `R2_ACCOUNT_ID`                 | No       | Cloudflare account ID that owns the R2 bucket. Set all five R2 variables to store uploads in R2. |
+| `R2_ACCESS_KEY_ID`              | No       | R2 API token access key ID (Object Read & Write on the bucket)        |
+| `R2_SECRET_ACCESS_KEY`          | No       | R2 API token secret access key                                        |
+| `R2_BUCKET`                     | No       | R2 bucket name for uploaded images                                    |
+| `R2_PUBLIC_URL`                 | No       | Public origin of the bucket custom domain, for example `https://cdn.example.com`. Do not use `r2.dev` in production, because it is rate limited. |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | No      | Firebase service account JSON on one line. Enables Android push notifications through FCM. |
 | `YOUTUBE_API_KEY`               | No       | YouTube Data API key (for video metadata)                             |
 | `GOOGLE_BOOKS_API_KEY`          | No       | Google Books API key (book search); keyless works at lower quota      |
@@ -260,7 +262,7 @@ Create a `Backend/.env` file with the following variables:
 | `ANILIST_CLIENT_ID`             | No       | AniList OAuth client ID (automatic anime logging)                     |
 | `ANILIST_CLIENT_SECRET`         | No       | AniList OAuth client secret                                           |
 | `ANILIST_TASTE_SYNC_ENABLED`    | No       | Set `false` to stop the AniList taste sync for "For you" recommendations (default: `true`, production only). Run it by hand with `npm run sync:anilist-taste`. |
-| `MAILTRAP_TOKEN`                | No       | Mailtrap API token for transactional email                            |
+| `MAILTRAP_TOKEN`                | No       | Mailtrap API token for transactional email. Without it, the server prints email links, such as password reset links, to its console. |
 | `MAILTRAP_INBOX_DOMAIN`         | No       | Mailtrap inbox domain                                                 |
 | `MEILISEARCH_HOST`              | Yes      | Meilisearch host URL                                                  |
 | `TRUST_PROXY`                   | No       | Trusted reverse proxy IPs or CIDRs, comma-separated. Default: none.    |
@@ -277,12 +279,12 @@ DATABASE_URL=
 BACKEND_URL=http://localhost:3000
 FRONTEND_URL=http://localhost:5173
 
-# Cloudflare R2 (file storage)
-R2_ACCOUNT_ID=your-cloudflare-account-id
-R2_ACCESS_KEY_ID=your-r2-access-key-id
-R2_SECRET_ACCESS_KEY=your-r2-secret-access-key
-R2_BUCKET=nihongotracker
-R2_PUBLIC_URL=https://cdn.example.com
+# Optional: Cloudflare R2 (file storage). Leave these out to keep uploads in Backend/data/uploads.
+# R2_ACCOUNT_ID=your-cloudflare-account-id
+# R2_ACCESS_KEY_ID=your-r2-access-key-id
+# R2_SECRET_ACCESS_KEY=your-r2-secret-access-key
+# R2_BUCKET=nihongotracker
+# R2_PUBLIC_URL=https://cdn.example.com
 
 # Optional: External APIs
 YOUTUBE_API_KEY=your-youtube-api-key
@@ -303,9 +305,19 @@ Scripts such as `npm run backup:export` start the same database when the server 
 
 Docker Compose still runs MongoDB in its own container and sets `DATABASE_URL`.
 
+Uploaded images (avatars, banners, and post images) go to `Backend/data/uploads` (or `UPLOADS_PATH`) when R2 is not set, and the server serves them at `/api/uploads`. Copy this folder with the database folder, or use a backup file, which contains both.
+
+Without `MAILTRAP_TOKEN`, the server does not send email. It prints the links from each email, such as a password reset link, to its console.
+
+These parts still use the internet or a separate program:
+
+- **Media data:** AniList, VNDB, IGDB, YouTube, Google Books, and Jiten lookups and dump syncs need the internet. Your logs and stats do not.
+- **Search:** Meilisearch is a separate program. Run it on your computer, for example with Docker Compose or the Meilisearch binary.
+- **Optional services:** Patreon, AniList account sync, and Android push notifications work only when you configure them.
+
 ## Backup Export and Import
 
-A backup is one gzip file of JSON lines with every collection. It leaves out sessions and caches that the server rebuilds. An import replaces all data, so export the current data first.
+A backup is one gzip file of JSON lines with every collection and the images in the local uploads folder. It leaves out sessions and caches that the server rebuilds. An import replaces all data and adds the images, so export the current data first. Images stored in R2 are not in the backup.
 
 From the command line (in `Backend/`):
 

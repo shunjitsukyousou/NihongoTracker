@@ -36,6 +36,7 @@ import insightsRoutes from './routes/insights.routes.js';
 import appLinksRoutes from './routes/appLinks.routes.js';
 import swaggerRoutes from './swagger.js';
 import { metaTagsMiddleware } from './middlewares/metaTags.js';
+import { getLocalUploadsDir, LOCAL_UPLOADS_ROUTE } from './services/storageConfig.js';
 
 const app = express();
 if (process.env.TRUST_PROXY) {
@@ -91,6 +92,22 @@ app.use(
 );
 app.use(cookieParser());
 
+// Uploads without R2 live on the local disk. Every file name is unique, so the files never change.
+app.use(
+  LOCAL_UPLOADS_ROUTE,
+  express.static(getLocalUploadsDir(), {
+    index: false,
+    dotfiles: 'deny',
+    fallthrough: true,
+    immutable: true,
+    maxAge: '365d',
+    setHeaders: (res) => {
+      // Uploads can be SVG files. Block scripts when a browser opens one directly.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  })
+);
 app.use('/.well-known', appLinksRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/media', mediaRoutes);

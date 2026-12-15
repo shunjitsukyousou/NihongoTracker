@@ -1,8 +1,9 @@
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { get } from 'node:https';
 import sharp, { type Metadata } from 'sharp';
 import { customError } from '../middlewares/errorMiddleware.js';
-import { getStoragePublicHost } from './storageConfig.js';
+import { getStoragePublicHost, localUploadPath } from './storageConfig.js';
 
 const IMAGE_HOSTS = new Set([
   's4.anilist.co',
@@ -161,10 +162,25 @@ function download(
   });
 }
 
+/** Read a local upload from the disk, or download an image from an allowed host. */
+async function readImage(value: string): Promise<Buffer> {
+  const filePath = localUploadPath(value);
+  if (!filePath) return download(validateImageUrl(value));
+  try {
+    if ((await stat(filePath)).size > MAX_BYTES) {
+      throw new customError('Image is too large', 413);
+    }
+    return await readFile(filePath);
+  } catch (error) {
+    if (error instanceof customError) throw error;
+    throw new customError('Image download failed', 400);
+  }
+}
+
 export async function downloadAverageColorImage(
   value: string
 ): Promise<Buffer> {
-  const buffer = await download(validateImageUrl(value));
+  const buffer = await readImage(value);
   return sharp(buffer, { limitInputPixels: 16_000_000, animated: false })
     .resize(50, 50, { fit: 'inside' })
     .png()
@@ -173,7 +189,7 @@ export async function downloadAverageColorImage(
 
 // Share cards draw these images on a canvas. Same-origin bytes keep the canvas exportable.
 export async function downloadCardImage(value: string): Promise<Buffer> {
-  const buffer = await download(validateImageUrl(value));
+  const buffer = await readImage(value);
   return sharp(buffer, { limitInputPixels: 40_000_000, animated: false })
     .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 86 })

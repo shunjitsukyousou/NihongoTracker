@@ -15,6 +15,7 @@ services:
         condition: service_started
     volumes:
       - ./Backend/.env:/app/Backend/.env:ro
+      - uploads-data:/app/Backend/data/uploads
     restart: always
 
   mongo:
@@ -63,3 +64,4 @@ services:
 volumes:
   mongo-data:
   meilisearch-data:
+  uploads-data:

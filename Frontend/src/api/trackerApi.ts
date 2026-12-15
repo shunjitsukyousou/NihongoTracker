@@ -547,6 +547,7 @@ export async function getFeatureFlagsFn() {
 export interface IBackupSummary {
   collections: number;
   documents: number;
+  files: number;
 }
 
 export async function downloadBackupFn() {

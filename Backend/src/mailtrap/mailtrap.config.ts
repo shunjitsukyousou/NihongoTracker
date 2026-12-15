@@ -17,6 +17,15 @@ export async function sendEmail(
   html: string,
   category?: string
 ) {
+  if (!process.env.MAILTRAP_TOKEN) {
+    // A local install has no mail service. Print the links so the owner can open them.
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    console.log(`Email not sent because MAILTRAP_TOKEN is not set: ${subject}`, {
+      to: recipients instanceof Array ? recipients.map((r) => r.email) : [recipients],
+      links,
+    });
+    return;
+  }
   try {
     await client.send({
       from: sender,

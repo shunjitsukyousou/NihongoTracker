@@ -1,3 +1,6 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 export interface R2Config {
   accountId: string;
   accessKeyId: string;
@@ -49,4 +52,55 @@ export function storageKeyFromUrl(fileUrl: string, publicUrl: string): string | 
 
 export function publicUrlForKey(key: string, publicUrl: string): string {
   return `${publicUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** Express serves files from the local upload folder at this path. */
+export const LOCAL_UPLOADS_ROUTE = '/api/uploads';
+
+const backendDirectory = fileURLToPath(new URL('../..', import.meta.url));
+
+/** Folder for uploads when R2 is not configured. A relative path starts at the Backend folder. */
+export function getLocalUploadsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(backendDirectory, env.UPLOADS_PATH?.trim() || 'data/uploads');
+}
+
+/** Start of the stored URL of a local upload, without a trailing slash. */
+export function getLocalUploadsPublicUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return env.UPLOADS_PUBLIC_URL?.trim().replace(/\/+$/, '') || LOCAL_UPLOADS_ROUTE;
+}
+
+/** Return the key of a safe relative file path, or null when the path leaves the folder. */
+export function safeUploadKey(key: string): string | null {
+  const parts = key.split('/');
+  if (
+    parts.length === 0 ||
+    parts.some((part) => !part || part === '.' || part === '..' || /[\\\0]/.test(part))
+  ) {
+    return null;
+  }
+  return parts.join('/');
+}
+
+/** Return the key of a local upload URL, or null for other URLs. */
+export function localUploadKeyFromUrl(
+  fileUrl: string,
+  publicUrl: string = getLocalUploadsPublicUrl()
+): string | null {
+  if (!fileUrl.startsWith(`${publicUrl}/`)) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(fileUrl.slice(publicUrl.length + 1).split(/[?#]/)[0]);
+  } catch {
+    return null;
+  }
+  return safeUploadKey(key);
+}
+
+/** Return the absolute file path of a local upload URL, or null for other URLs. */
+export function localUploadPath(fileUrl: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const key = localUploadKeyFromUrl(fileUrl, getLocalUploadsPublicUrl(env));
+  if (!key) return null;
+  const directory = getLocalUploadsDir(env);
+  const filePath = path.resolve(directory, key);
+  return filePath.startsWith(directory + path.sep) ? filePath : null;
 }
