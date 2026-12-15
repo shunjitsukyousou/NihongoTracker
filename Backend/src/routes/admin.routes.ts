@@ -36,6 +36,7 @@ import {
   adminUpdateLog,
 } from '../controllers/logs.controller.js';
 import { protect } from '../middlewares/authMiddleware.js';
+import { downloadBackup, restoreBackup } from '../controllers/backup.controller.js';
 import {
   checkPermission,
   checkAnyPermission,
@@ -52,6 +53,8 @@ const router = Router();
 
 // Admin dashboard routes
 router.get('/stats', protect, checkPermission(userRoles.admin), getAdminStats);
+router.get('/backup', protect, checkPermission(userRoles.admin), downloadBackup);
+router.post('/backup', protect, checkPermission(userRoles.admin), restoreBackup);
 router.get(
   '/stats/patrons',
   protect,

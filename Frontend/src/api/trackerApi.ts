@@ -544,6 +544,27 @@ export async function getFeatureFlagsFn() {
   return data;
 }
 
+export interface IBackupSummary {
+  collections: number;
+  documents: number;
+}
+
+export async function downloadBackupFn() {
+  const { data } = await api.get<Blob>('admin/backup', {
+    responseType: 'blob',
+    timeout: 0,
+  });
+  return data;
+}
+
+export async function restoreBackupFn(file: File) {
+  const { data } = await api.post<IBackupSummary>('admin/backup', file, {
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 0,
+  });
+  return data;
+}
+
 export async function updateFeatureFlagFn(
   key: keyof IFeatureFlags,
   enabled: boolean

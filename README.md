@@ -9,8 +9,10 @@
 [![License](https://img.shields.io/badge/License-ISC-blue?style=for-the-badge)](LICENSE)
 [![Patreon](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/nihongotracker)
 
-A Japanese immersion tracker with auto-complete and focused on ease of use, gamification and competitiveness.
-Earn XP, level up, maintain streaks, and compete on leaderboards while immersing in Japanese.
+A Japanese immersion tracker with auto-complete and focused on ease of use and gamification.
+Earn XP, level up, and maintain streaks while immersing in Japanese.
+
+This fork has no leaderboards or clubs. The server keeps its database in a local folder, and you can export and import all data as one backup file.
 
 ---
 
@@ -23,6 +25,8 @@ Earn XP, level up, maintain streaks, and compete on leaderboards while immersing
   - [Docker Setup (Recommended)](#docker-setup-recommended)
   - [Manual Setup](#manual-setup-for-development)
   - [Environment Variables](#environment-variables)
+- [Local Database](#local-database)
+- [Backup Export and Import](#backup-export-and-import)
 - [Support](#support)
 - [License](#license)
 
@@ -62,20 +66,6 @@ All screenshots below are in the dark theme.
 
 *Texthooker to easily log your visual novel immersion with one click*
 
-### Leaderboards
-
-![Leaderboards](./screenshots/leaderboards-v3.png)
-
-*Compete with other immersion learners*
-
-### Clubs
-
-![Clubs](./screenshots/clubs-v3.png)
-
-*Join or create immersion clubs*
-
-Club leaderboards can rank members across all media or only club media, including titles selected by a vote or added by a club admin. The Club media filter ranks logged activity by XP, hours, or characters, including past selections. Titles do not need to be completed. Anime logs without explicit time count as 24 minutes per episode.
-
 ## Technology Stack
 
 ### Frontend
@@ -92,7 +82,7 @@ Club leaderboards can rank members across all media or only club media, includin
 
 - **Runtime:** Node.js 18+ (20+ recommended)
 - **Framework:** Express.js + TypeScript
-- **Database:** MongoDB + Mongoose
+- **Database:** MongoDB + Mongoose (a local `mongod` that the server starts on a data folder)
 - **Authentication:** JWT + bcrypt
 - **Realtime:** Socket.IO
 - **Search:** Meilisearch
@@ -104,7 +94,7 @@ Club leaderboards can rank members across all media or only club media, includin
 ### Prerequisites
 
 - **Node.js** 18 or higher (20+ recommended)
-- **MongoDB** 6.0+ (local or Atlas)
+- **MongoDB Community Server** 6.0+ installed (the server starts `mongod` itself, so you do not run a database service)
 - **Cloudflare R2** bucket with a public custom domain (for file storage)
 - **API Keys** (optional): AniList, VNDB, YouTube
 
@@ -191,12 +181,13 @@ npm install
 # Configure environment
 cp .env.example .env
 # Edit .env with your settings (see Environment Variables below)
+# Leave DATABASE_URL empty to keep the data in Backend/data/db
 
 # Start development server
 npm run dev
 ```
 
-The API server runs on `http://localhost:3000` by default.
+The API server runs on `http://localhost:3000` by default. On start, it runs `mongod` on `Backend/data/db` and stops it when the server stops. See [Local Database](#local-database).
 
 #### Frontend Setup
 
@@ -239,7 +230,10 @@ Create a `Backend/.env` file with the following variables:
 | `PORT`                          | No       | Server port (default: 3000)                                           |
 | `NODE_ENV`                      | No       | `development` or `production`                                         |
 | `TOKEN_SECRET`                  | **Yes**  | JWT signing secret (use a secure random string)                       |
-| `DATABASE_URL`                  | **Yes**  | MongoDB connection string                                             |
+| `DATABASE_URL`                  | No       | MongoDB connection string. Leave it empty to use the local database folder. |
+| `LOCAL_DB_PATH`                 | No       | Folder of the local database when `DATABASE_URL` is empty. A relative path starts at `Backend/` (default: `data/db`). |
+| `LOCAL_DB_PORT`                 | No       | Port of the local database on `127.0.0.1` (default: `27018`)          |
+| `MONGOD_PATH`                   | No       | Path of the `mongod` program, when it is not on the `PATH` (default: `mongod`) |
 | `PROD_DOMAIN`                   | No       | Production domain used for app links and metadata                     |
 | `BACKEND_URL`                   | No       | Backend base URL (default local: `http://localhost:3000`)             |
 | `FRONTEND_URL`                  | No       | Frontend base URL (default local: `http://localhost:5173`)            |
@@ -278,7 +272,8 @@ Create a `Backend/.env` file with the following variables:
 PORT=3000
 NODE_ENV=development
 TOKEN_SECRET=your-super-secret-jwt-key-change-this
-DATABASE_URL=mongodb://localhost:27017/nihongotracker
+# Empty: the data stays in Backend/data/db
+DATABASE_URL=
 BACKEND_URL=http://localhost:3000
 FRONTEND_URL=http://localhost:5173
 
@@ -298,6 +293,31 @@ MEILISEARCH_HOST=http://localhost:7700
 MEILISEARCH_API_KEY=your-meilisearch-key
 ```
 
+## Local Database
+
+When `DATABASE_URL` is empty, the server starts `mongod` with its data in `Backend/data/db` (or `LOCAL_DB_PATH`). It listens only on `127.0.0.1:27018`. The server stops it cleanly when you press Ctrl+C. To move your data to another computer, copy that folder while the server is stopped, or use a backup file.
+
+The database stays MongoDB because the app uses MongoDB queries and aggregations in many places. Only the server process manages it now, so you do not install or run a separate database service. If `mongod` is not on your `PATH`, set `MONGOD_PATH`.
+
+Scripts such as `npm run backup:export` start the same database when the server is stopped. When the server runs, they use its database on the same port.
+
+Docker Compose still runs MongoDB in its own container and sets `DATABASE_URL`.
+
+## Backup Export and Import
+
+A backup is one gzip file of JSON lines with every collection. It leaves out sessions and caches that the server rebuilds. An import replaces all data, so export the current data first.
+
+From the command line (in `Backend/`):
+
+```bash
+npm run backup:export -- my-backup.jsonl.gz
+npm run backup:import -- my-backup.jsonl.gz --yes
+```
+
+In the app, admins have a Backup card in the System tab of the admin panel. To give your account the admin role, run `npm run make-admin -- <username>` in `Backend/`.
+
+The import writes the file to temporary collections first. Your current data changes only after the whole file is read without errors.
+
 ## Support
 
 Need help or have questions?
@@ -315,11 +335,7 @@ Need help or have questions?
 
 NihongoTracker awards 135 base XP per credited immersion hour. Reading quantities can estimate or validate credited time, and game time without character evidence receives a 0.75 factor. Content with Jiten difficulty can earn a relative challenge bonus from 0% to 30%. The full bonus is reached 0.5 Jiten points above the user's effective comfort, capped at Jiten 5. Effective comfort starts from the reading or listening level and may move by at most 0.25 Jiten based on the hours-weighted median difficulty consumed during the last 90 days, after 10 tagged hours. This estimates relative challenge and does not measure comprehension.
 
-Before deploying XP formula changes, back up the database and pause log writes and automatic sync. Preview XP v3 impact with `cd Backend && npm run migrate:xp -- --dry-run`, run `npm run migrate:xp`, then grant newly eligible achievements with `npm run backfill:achievements -- --no-revoke` and rebuild completed rank achievements with `npm run backfill:ranks`. If validation fails, restore the backup and previous application version before reopening writes.
-
-### Club role migration
-
-The club role migration converts legacy `leader` member roles to the canonical `owner` role. It is a dry run by default. Back up the database, preview with `cd Backend && npm run migrate:club-leaders`, then apply with `npm run migrate:club-leaders -- --apply`.
+Before deploying XP formula changes, back up the database and pause log writes and automatic sync. Preview XP v3 impact with `cd Backend && npm run migrate:xp -- --dry-run`, run `npm run migrate:xp`, then grant newly eligible achievements with `npm run backfill:achievements -- --no-revoke`. If validation fails, restore the backup and previous application version before reopening writes.
 
 - [Texthooker-ui](https://github.com/Renji-XD/texthooker-ui) - Texthooker inspiration.
 - [VNDB](https://vndb.org/) - Visual Novel data.

@@ -174,5 +174,16 @@
       "label": "Publicaciones",
       "description": "Permite a todos publicar en el feed. Las imágenes subidas siguen limitadas a los supporters."
     }
+  },
+  "backup": {
+    "title": "Copia de seguridad",
+    "description": "Descarga todos los datos en un archivo, o reemplaza todos los datos con una copia de seguridad.",
+    "download": "Descargar copia",
+    "restore": "Restaurar desde archivo",
+    "downloaded": "Copia descargada",
+    "confirmTitle": "¿Reemplazar todos los datos?",
+    "confirmMessage": "Restaurar {{file}} reemplaza todos los usuarios, registros y ajustes con el contenido del archivo. Descarga antes una copia de los datos actuales si la puedes necesitar.",
+    "confirm": "Reemplazar datos",
+    "restored": "Se restauraron {{documents}} registros. Vuelve a iniciar sesión si la app muestra datos antiguos."
   }
 }

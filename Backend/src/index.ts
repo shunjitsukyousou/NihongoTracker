@@ -3,7 +3,8 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import app from './app.js';
-import { connectDB } from './db.js';
+import { closeDB, connectDB } from './db.js';
+import Notification from './models/notification.model.js';
 import { registerTextSessionSockets } from './services/textSessionSocket.js';
 import User from './models/user.model.js';
 import {
@@ -138,6 +139,10 @@ registerTextSessionSockets(io);
 
 async function startServer() {
   await connectDB();
+  // Clubs were removed, so their old notifications have no screen to open.
+  Notification.deleteMany({ type: /^club_/ }).catch((error) =>
+    console.error('Club notification cleanup failed:', error)
+  );
   bootstrapMeilisearch().catch((error) => console.error('Meilisearch init error:', error));
   initIgdbDumpScheduler();
   initVndbDumpScheduler();
@@ -150,7 +155,25 @@ async function startServer() {
   httpServer.listen(port, () => console.log('Server on port:', port));
 }
 
-startServer().catch((error) => {
+let stopping = false;
+async function stopServer(signal: NodeJS.Signals) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, stopping the server`);
+  // io.close also closes the HTTP server.
+  io.close();
+  try {
+    await closeDB();
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.once('SIGINT', stopServer);
+process.once('SIGTERM', stopServer);
+
+startServer().catch(async (error) => {
   console.error('Server startup failed:', error);
+  await closeDB().catch(() => undefined);
   process.exit(1);
 });

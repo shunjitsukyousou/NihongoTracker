@@ -2,6 +2,7 @@ import Spinner from '../components/ui/Spinner';
 import { confirmDialog } from '../utils/confirmDialog';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import FeatureFlagsCard from '../components/FeatureFlagsCard';
+import BackupCard from '../components/BackupCard';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Field from '../components/ui/Field';
 import DatePickerInput from '../components/ui/DatePickerInput';
@@ -2596,6 +2597,7 @@ function AdminScreen() {
         {selectedTab === 'system' && (
           <div className="space-y-6">
             <FeatureFlagsCard />
+            <BackupCard />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="card surface">
                 <div className="card-body">
