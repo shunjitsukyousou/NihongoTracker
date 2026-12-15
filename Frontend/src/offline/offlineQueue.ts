@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { useUserDataStore } from '../store/userData';
-import type { IClubResponse, ILoginResponse } from '../types';
+import type { ILoginResponse } from '../types';
 import { isNativeApp } from '../utils/nativeRuntime';
 import axiosInstance from '../api/axiosConfig';
 import {
@@ -90,40 +90,8 @@ async function sendOperation(operation: OfflineOperation) {
       `users/${encodeURIComponent(String(payload.username))}/follow`,
     );
   }
-  if (type === 'joinClub') {
-    try {
-      return await axiosInstance.post(`/clubs/${String(payload.clubId)}/join`);
-    } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 400) {
-        const response = await axiosInstance.get<IClubResponse>(
-          `clubs/${String(payload.clubId)}`,
-        );
-        if (
-          response.statusText !== 'OK (offline cache)' &&
-          (response.data.userStatus === 'pending' ||
-            (response.data.isUserMember &&
-              response.data.userStatus === 'active'))
-        )
-          return { data: { message: 'Membership confirmed' } };
-      }
-      throw error;
-    }
-  }
-  try {
-    return await axiosInstance.post(`/clubs/${String(payload.clubId)}/leave`);
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 400) {
-      const response = await axiosInstance.get<IClubResponse>(
-        `clubs/${String(payload.clubId)}`,
-      );
-      if (
-        response.statusText !== 'OK (offline cache)' &&
-        !response.data.isUserMember
-      )
-        return { data: { message: 'Membership confirmed' } };
-    }
-    throw error;
-  }
+  // Older app versions can have queued club changes. Clubs no longer exist, so drop them.
+  return { data: { message: 'Discarded' } };
 }
 
 /**
@@ -134,8 +102,6 @@ function operationTarget(operation: OfflineOperation): string | null {
   const { type, payload } = operation;
   if (type === 'follow' || type === 'unfollow')
     return `user:${String(payload.username).toLowerCase()}`;
-  if (type === 'joinClub' || type === 'leaveClub')
-    return `club:${String(payload.clubId)}`;
   if (type === 'settings') return `settings:${String(payload.key)}`;
   if (type === 'profile') return 'profile';
   return null;

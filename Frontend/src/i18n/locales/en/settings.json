@@ -317,7 +317,7 @@
     "error": "Could not add these totals. Check the values and try again.",
     "listeningHours": "Listening hours",
     "mode": "Past immersion entry mode",
-    "rankingNote": "These totals update your all-time stats only. They do not count toward rankings.",
+    "rankingNote": "These totals update your all-time stats only.",
     "readingHours": "Reading hours",
     "splitMode": "Reading and listening",
     "title": "Add past immersion totals",
@@ -420,8 +420,6 @@
     "blurAdult": "Blur Adult Content",
     "hideAdultFromSearch": "Hide adult media from search results",
     "hideUnmatched": "Hide Unmatched Logs Alert",
-    "hideRankingFeatures": "Hide ranking features",
-    "hideRankingFeaturesHint": "Hide ranking positions, leaderboards, and overtake messages for you. You will still appear in rankings for others.",
     "language": {
       "label": "Language"
     },

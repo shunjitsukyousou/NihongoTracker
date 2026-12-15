@@ -5,13 +5,12 @@ import {
   ISocialActivity,
 } from '../types';
 
-export type ActivityFeedScope = 'following' | 'global' | 'clubs' | 'user';
+export type ActivityFeedScope = 'following' | 'global' | 'user';
 
 export async function getActivityFeedFn(params: {
   scope: ActivityFeedScope;
   before?: string;
   limit?: number;
-  clubId?: string;
   username?: string;
   /** Comma-separated activity types, for example `post`. */
   types?: string;

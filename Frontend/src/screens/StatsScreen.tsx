@@ -34,7 +34,6 @@ import {
   ListChecks,
   Swords,
   Timer,
-  Trophy,
   TrendingUp,
   X,
   Zap,
@@ -68,7 +67,6 @@ import SpeedChart from '../components/SpeedChart';
 import DifficultySpeedChart from '../components/DifficultySpeedChart';
 import StackedBarChart from '../components/StackedBarChart';
 import GanttChart from '../components/GanttChart';
-import ImmersionRanking from '../components/ImmersionRanking';
 import TagFilter from '../components/TagFilter';
 import { getMediaTypeColor } from '../constants/mediaColors';
 import { useTimezone } from '../hooks/useTimezone';
@@ -91,7 +89,6 @@ const CATEGORY_OPTIONS = [
   { id: 'overview', labelKey: 'tabs.overview', Icon: Gauge },
   { id: 'charts', labelKey: 'tabs.charts', Icon: LineChart },
   { id: 'timeline', labelKey: 'tabs.timeline', Icon: BarChart3 },
-  { id: 'ranking', labelKey: 'tabs.ranking', Icon: Trophy },
   { id: 'duels', labelKey: 'tabs.duels', Icon: Swords },
   { id: 'list', labelKey: 'tabs.list', Icon: ListChecks },
   { id: 'insights', labelKey: 'tabs.insights', Icon: Lightbulb },
@@ -2250,16 +2247,6 @@ function StatsScreen() {
               </div>
             </div>
           </div>
-        )}
-        {visibleCategory === 'ranking' && (
-          <ImmersionRanking
-            username={username}
-            timezone={timezone}
-            typeFilter={selectedTypes}
-            allTypesSelected={isAllTypesSelected}
-            start={ganttCustomStart || undefined}
-            end={ganttCustomEnd || undefined}
-          />
         )}
         {visibleCategory === 'duels' && <DuelStatsSection username={username} />}
         {visibleCategory === 'insights' && <InsightsSection />}

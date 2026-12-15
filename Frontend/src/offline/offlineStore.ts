@@ -16,7 +16,7 @@ const UNCACHED_REQUESTS =
 
 /** Image URLs are cached only from responses that the app shows offline. */
 const IMAGE_SOURCE_REQUESTS =
-  /\/api\/(?:users\/[^/?]+(?:\/(?:logs|recentlogs|dashboard|following))?|users\/me(?:\/customization)?|users\/ranking|clubs(?:\/[^/?]+)?|clubs\/user\/my-clubs|media\/[^/?]+\/[^/?]+)(?:\?|$)/;
+  /\/api\/(?:users\/[^/?]+(?:\/(?:logs|recentlogs|dashboard|following))?|users\/me(?:\/customization)?|media\/[^/?]+\/[^/?]+)(?:\?|$)/;
 
 export function isCacheableRequest(requestKey: string) {
   return !UNCACHED_REQUESTS.test(requestKey);
@@ -28,6 +28,7 @@ export type OfflineOperationType =
   | 'settings'
   | 'follow'
   | 'unfollow'
+  /** Kept so that changes queued by older app versions still type-check. */
   | 'joinClub'
   | 'leaveClub';
 

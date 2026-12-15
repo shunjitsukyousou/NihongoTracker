@@ -168,31 +168,6 @@ export function playLevelUp() {
   ]);
 }
 
-/** Rising whoosh + ding for overtaking someone on the leaderboard. */
-export function playOvertake() {
-  withAudio((ac) => {
-    // Whoosh: fast upward frequency sweep.
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(180, now);
-    osc.frequency.exponentialRampToValueAtTime(950, now + 0.32);
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.05, now + 0.06);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
-    osc.connect(gain).connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + 0.4);
-
-    // Ding on arrival.
-    play([
-      { freq: 1567.98, at: 0.3, dur: 0.4, type: 'triangle', gain: 0.15 },
-      { freq: 2349.3, at: 0.34, dur: 0.35, type: 'sine', gain: 0.06 },
-    ]);
-  });
-}
-
 type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 /** Chord that scales with achievement rarity: richer the rarer. */

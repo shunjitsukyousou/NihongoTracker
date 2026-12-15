@@ -144,26 +144,6 @@
     "week": "Week",
     "year": "Year"
   },
-  "ranking": {
-    "empty": "No immersed works match the selected filters.",
-    "global": "Global",
-    "hours": "Hours",
-    "individual": "Individual",
-    "loadFailed": "Could not load the immersion ranking.",
-    "loadMore": "Load more",
-    "loading": "Loading the immersion ranking...",
-    "loadingMore": "Loading more...",
-    "logs": "Logs",
-    "metricLabel": "Ranking metric",
-    "noTypes": "Select at least one work type to view the ranking.",
-    "position": "#",
-    "scopeLabel": "Ranking scope",
-    "subtitle": "Compare your immersed works with the community.",
-    "title": "Immersion ranking",
-    "users": "Users",
-    "work": "Work",
-    "xp": "XP"
-  },
   "range": {
     "allTime": "All Time",
     "thisMonth": "This Month",
@@ -256,7 +236,6 @@
     "charts": "Charts",
     "duels": "Duels",
     "overview": "Overview",
-    "ranking": "Ranking",
     "timeline": "Timeline",
     "insights": "Insights",
     "list": "Immersion list"

@@ -5,7 +5,6 @@ import { useOutletContext } from 'react-router-dom';
 import {
   ShieldAlert,
   Ban,
-  Trophy,
   RefreshCw,
   Save,
   AlertTriangle,
@@ -139,7 +138,6 @@ function ProfileModerationScreen() {
     enabled: Boolean(username) && Boolean(isAdmin),
   });
 
-  const [rankingBanned, setRankingBanned] = useState(false);
   const [banned, setBanned] = useState(false);
   const [banReason, setBanReason] = useState('');
   const [selectedAchievementKey, setSelectedAchievementKey] = useState('');
@@ -147,7 +145,6 @@ function ProfileModerationScreen() {
   useEffect(() => {
     if (!data?.moderation) return;
 
-    setRankingBanned(Boolean(data.moderation.rankingBanned));
     setBanned(Boolean(data.moderation.banned));
     setBanReason(data.moderation.banReason || '');
   }, [data]);
@@ -159,7 +156,6 @@ function ProfileModerationScreen() {
   const { mutate: saveModeration, isPending: isSaving } = useMutation({
     mutationFn: () =>
       adminUpdateUserModerationFn(username, {
-        rankingBanned,
         banned,
         banReason,
       }),
@@ -172,8 +168,6 @@ function ProfileModerationScreen() {
           return key.some((k) =>
             [
               'profileModeration',
-              'ranking',
-              'rankingSummary',
               'user',
               'adminBannedUsers',
             ].includes(String(k))
@@ -322,26 +316,6 @@ function ProfileModerationScreen() {
                 </button>
               </div>
             </div>
-
-            <label className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-base-300 px-4 py-3">
-              <div className="min-w-0 flex items-start gap-3">
-                <Trophy className="w-5 h-5 text-warning mt-0.5" />
-                <div>
-                  <span className="font-semibold text-base-content">
-                    {t('moderation.rankingBanTitle')}
-                  </span>
-                  <p className="text-xs text-base-content/70 mt-1">
-                    {t('moderation.rankingBanBody')}
-                  </p>
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                className="toggle toggle-warning ml-auto mt-0.5 shrink-0"
-                checked={rankingBanned}
-                onChange={(e) => setRankingBanned(e.target.checked)}
-              />
-            </label>
 
             <label className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-base-300 px-4 py-3">
               <div className="min-w-0 flex items-start gap-3">

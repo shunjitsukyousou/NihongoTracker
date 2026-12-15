@@ -37,8 +37,6 @@ import {
   getVndbDumpSyncStatusFn,
   triggerVndbDumpSyncFn,
   adminBackfillAchievementsFn,
-  adminBackfillRankingHistoryFn,
-  adminBackfillRankAchievementsFn,
   adminTriggerActivityBackfillFn,
   getActivityBackfillStatusFn,
   adminTriggerJitenDifficultyBackfillFn,
@@ -191,7 +189,7 @@ function AdminScreen() {
   const [userPage, setUserPage] = useState(1);
   const [bannedUsersPage, setBannedUsersPage] = useState(1);
   const [bannedUsersType, setBannedUsersType] = useState<
-    'all' | 'ranking' | 'site'
+    'all' | 'site'
   >('all');
 
   // User edit modal state
@@ -559,22 +557,6 @@ function AdminScreen() {
     onError: () => toast.error('Failed to backfill achievements'),
   });
 
-  const backfillRankingHistoryMutation = useMutation({
-    mutationFn: adminBackfillRankingHistoryFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-    },
-    onError: () => toast.error('Failed to backfill ranking history'),
-  });
-
-  const backfillRankAchievementsMutation = useMutation({
-    mutationFn: adminBackfillRankAchievementsFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-    },
-    onError: () => toast.error('Failed to backfill rank achievements'),
-  });
-
   const backfillActivityMutation = useMutation({
     mutationFn: adminTriggerActivityBackfillFn,
     onSuccess: (data) => {
@@ -836,7 +818,7 @@ function AdminScreen() {
               </div>
 
               <div className="join">
-                {(['all', 'ranking', 'site'] as const).map((type) => (
+                {(['all', 'site'] as const).map((type) => (
                   <button
                     key={type}
                     type="button"
@@ -875,11 +857,6 @@ function AdminScreen() {
                           <td className="font-medium">{row.username}</td>
                           <td>
                             <div className="flex flex-wrap gap-2">
-                              {row.rankingBanned && (
-                                <span className="badge badge-warning">
-                                  {t('bans.filters.ranking')}
-                                </span>
-                              )}
                               {row.banned && (
                                 <span className="badge badge-error">
                                   {t('bans.filters.site')}
@@ -2710,66 +2687,6 @@ function AdminScreen() {
                       {backfillAchievementsMutation.isPending
                         ? 'Backfilling Achievements...'
                         : 'Backfill All Achievements'}
-                    </button>
-                    <button
-                      className="btn btn-info w-full"
-                      onClick={async () => {
-                        if (
-                          await confirmDialog(
-                            'This reconstructs weekly global + monthly ranking snapshots from all historical logs. Run this once to seed the ranking-over-time graph. This may take a while. Continue?'
-                          )
-                        ) {
-                          backfillRankingHistoryMutation.mutate();
-                        }
-                      }}
-                      disabled={backfillRankingHistoryMutation.isPending}
-                    >
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
-                        />
-                      </svg>
-                      {backfillRankingHistoryMutation.isPending
-                        ? 'Backfilling Ranking History...'
-                        : 'Backfill Ranking History'}
-                    </button>
-                    <button
-                      className="btn btn-info w-full"
-                      onClick={async () => {
-                        if (
-                          await confirmDialog(
-                            'This replays every completed Sunday-to-Saturday week and awards Top 10 / Podium / King / Consistent to the users who earned them. Run this once to repair the weeks the cron scored with the wrong window. Nothing already granted is duplicated or revoked. This may take a while. Continue?'
-                          )
-                        ) {
-                          backfillRankAchievementsMutation.mutate();
-                        }
-                      }}
-                      disabled={backfillRankAchievementsMutation.isPending}
-                    >
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-                        />
-                      </svg>
-                      {backfillRankAchievementsMutation.isPending
-                        ? 'Backfilling Rank Achievements...'
-                        : 'Backfill Rank Achievements'}
                     </button>
                     <button
                       className="btn btn-info w-full"

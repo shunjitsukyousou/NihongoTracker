@@ -13,7 +13,6 @@ import {
 import {
   getDashboardHoursFn,
   getRecentLogsFn,
-  getRankingSummaryFn,
   getUserFn,
   getAverageColorFn,
   hideRecentMediaFn,
@@ -22,11 +21,9 @@ import {
 import {
   Flame,
   CirclePlus,
-  Trophy,
   Plus,
   ChevronDown,
   ChevronUp,
-  ChartNoAxesColumn,
   User,
   Play,
   Minus,
@@ -34,14 +31,11 @@ import {
   Eye,
   Globe2,
   Users,
-  UsersRound,
   LayoutGrid,
   List,
   Timer,
 } from 'lucide-react';
-import { numberWithCommas } from '../utils/utils';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import ClubRanking from './club/ClubRanking';
 import QuickLog from './QuickLog';
 import {
   IMediaDocument,
@@ -59,7 +53,6 @@ import {
 } from '../api/activitiesApi';
 import ActivityCard from './social/ActivityCard';
 import FeedPostComposer from './social/FeedPostComposer';
-import { useHideRankingFeatures } from '../hooks/useRankingVisibility';
 import GettingStartedModal from './GettingStartedModal';
 import ImmersionGoals from './ImmersionGoals';
 import LevelRecommendations from './LevelRecommendations';
@@ -77,7 +70,6 @@ const ACTIVITY_SCOPES: Array<{
   icon: React.ElementType;
 }> = [
   { value: 'following', icon: Users },
-  { value: 'clubs', icon: UsersRound },
   { value: 'global', icon: Globe2 },
 ];
 
@@ -127,9 +119,7 @@ function Dashboard() {
   const [startSessionOpen, setStartSessionOpen] = useState(false);
   const sessionStarter = useStartSession();
   const { user, setUser } = useUserDataStore();
-  const hideRankingFeatures = useHideRankingFeatures();
   const username = user?.username;
-  const userTimezone = user?.settings?.timezone ?? 'UTC';
   const [searchParams] = useSearchParams();
   const focusedActivityId = searchParams.get('activity');
   const requestedFeed = searchParams.get('feed');
@@ -154,7 +144,6 @@ function Dashboard() {
   >();
   const [activityScope, setActivityScope] = useNativePageState<DashboardActivityScope>('home:feed', () =>
     requestedFeed === 'following' ||
-    requestedFeed === 'clubs' ||
     requestedFeed === 'global'
       ? requestedFeed
       : 'global'
@@ -217,13 +206,6 @@ function Dashboard() {
     enabled: !!username,
   });
 
-  const { data: rankingSummary } = useQuery({
-    queryKey: ['rankingSummary', username, userTimezone],
-    queryFn: () => getRankingSummaryFn(username ?? '', userTimezone),
-    enabled: !!username && !hideRankingFeatures,
-    staleTime: 1000 * 60 * 5,
-  });
-
   // Fetch live user profile for streak: this query key ['user', username]
   // gets invalidated by LogCard's delete/update mutations, so the streak
   // updates reactively without relying on the stale auth store.
@@ -264,8 +246,7 @@ function Dashboard() {
   useEffect(() => {
     if (
       requestedFeed === 'following' ||
-      requestedFeed === 'clubs' ||
-      requestedFeed === 'global'
+        requestedFeed === 'global'
     ) {
       setActivityScope(requestedFeed);
     }
@@ -487,35 +468,6 @@ function Dashboard() {
   const streak =
     liveUserProfile?.stats?.currentStreak ?? user.stats?.currentStreak ?? 0;
 
-  const monthlyRanking = rankingSummary?.monthly;
-  const xpGapContent = monthlyRanking ? (
-    monthlyRanking.nextUser ? (
-      <>
-        <Trans
-          t={t}
-          i18nKey="dashboard.ranking.gap"
-          values={{
-            xp: numberWithCommas(monthlyRanking.nextUser.gap),
-            username: monthlyRanking.nextUser.username,
-          }}
-          components={{
-            xp: <span />,
-            user: (
-              <Link
-                to={`/user/${monthlyRanking.nextUser.username}`}
-                className="hover:underline"
-              />
-            ),
-          }}
-        />
-      </>
-    ) : (
-      t('dashboard.ranking.leading')
-    )
-  ) : (
-    t('dashboard.ranking.notRanked')
-  );
-
   const recentSessionMedia = recentMediaHighlights
     .map((log) => transformMediaToDocument(log.media))
     .filter((media): media is IMediaDocument => Boolean(media))
@@ -632,11 +584,7 @@ function Dashboard() {
           </div>
         </div>
         <div
-          className={`hidden md:grid ${
-            hideRankingFeatures
-              ? 'grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto'
-              : 'grid-cols-1 sm:grid-cols-3 gap-3 w-full lg:w-auto'
-          }`}
+          className={"hidden md:grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto"}
         >
           <Link to="/log" className="btn btn-primary btn-lg">
             <Plus className="w-5 h-5" />
@@ -649,12 +597,6 @@ function Dashboard() {
             <User className="w-5 h-5" />
             {t('dashboard.actions.profile')}
           </Link>
-          {!hideRankingFeatures && (
-            <Link to="/ranking" className="btn btn-accent btn-lg">
-              <ChartNoAxesColumn className="w-5 h-5" />
-              {t('dashboard.actions.rankings')}
-            </Link>
-          )}
         </div>
       </div>
 
@@ -698,11 +640,7 @@ function Dashboard() {
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-6 lg:grid-cols-1">
             <div
-              className={
-                hideRankingFeatures
-                  ? 'surface-muted col-span-2 flex items-center gap-2 bg-secondary/10 px-3 py-2 sm:col-span-6 lg:col-span-1'
-                  : 'surface-muted flex items-center gap-2 bg-secondary/10 px-3 py-2 sm:col-span-3 lg:col-span-1'
-              }
+              className="surface-muted col-span-2 flex items-center gap-2 bg-secondary/10 px-3 py-2 sm:col-span-6 lg:col-span-1"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-field bg-secondary text-secondary-content">
                 <Flame className="h-4 w-4" />
@@ -716,25 +654,6 @@ function Dashboard() {
                 </p>
               </div>
             </div>
-            {!hideRankingFeatures && (
-              <Link
-                to="/ranking"
-                className="surface-muted flex items-center gap-2 bg-primary/10 px-3 py-2 hover:bg-primary/15 sm:col-span-3 lg:col-span-1"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-field bg-primary text-primary-content">
-                  <Trophy className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold uppercase text-primary">
-                    {t('dashboard.monthlyRanking')}
-                  </p>
-                  <p className="text-sm font-bold">
-                    #{monthlyRanking?.position ?? '-'} /{' '}
-                    {monthlyRanking?.totalUsers ?? '-'}
-                  </p>
-                </div>
-              </Link>
-            )}
             {([
               ['reading', 'text-primary'],
               ['listening', 'text-secondary'],
@@ -785,11 +704,7 @@ function Dashboard() {
       </div>
 
       <div
-        className={
-          hideRankingFeatures
-            ? 'grid grid-cols-1 gap-4'
-            : 'grid grid-cols-1 md:grid-cols-2 gap-4'
-        }
+        className="grid grid-cols-1 gap-4"
       >
         <div className="card surface-muted bg-secondary/10 shadow-sm">
           <div className="card-body">
@@ -811,27 +726,6 @@ function Dashboard() {
             </div>
           </div>
         </div>
-        {!hideRankingFeatures && (
-          <div className="card surface-muted bg-primary/10 shadow-sm">
-          <div className="card-body">
-            <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-primary text-primary-content">
-                <Trophy className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm uppercase tracking-wide text-primary">
-                  {t('dashboard.monthlyRanking')}
-                </p>
-                <h3 className="text-2xl font-bold text-base-content">
-                  #{monthlyRanking?.position ?? '-'} /{' '}
-                  {monthlyRanking?.totalUsers ?? '-'}
-                </h3>
-                <p className="text-base-content/70 text-sm">{xpGapContent}</p>
-              </div>
-            </div>
-          </div>
-          </div>
-        )}
       </div>
 
         </>
@@ -1010,7 +904,6 @@ function Dashboard() {
 
           <LevelRecommendations limit={6} compact />
 
-          {!hideRankingFeatures && <ClubRanking username={user.username} />}
         </div>
       </div>
 

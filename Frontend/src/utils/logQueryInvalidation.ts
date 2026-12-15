@@ -27,7 +27,7 @@ export function invalidateMediaAssignmentQueries(queryClient: QueryClient, type:
   for (const key of ['logsAssign', 'logs', 'userStats']) {
     void queryClient.invalidateQueries({ queryKey: username && key !== 'logsAssign' ? [key, username] : [key] });
   }
-  void queryClient.invalidateQueries({ predicate: (query) => ['user', 'ranking'].includes(String(query.queryKey[0])) });
+  void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]) === 'user' });
 }
 
 export const invalidateLogScreenQueries = (

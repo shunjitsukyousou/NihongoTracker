@@ -103,7 +103,6 @@ export function profileFields(
     'blurAdultContent',
     'hideAdultFromSearch',
     'hideUnmatchedLogsAlert',
-    'hideRankingFeatures',
   ] as const) {
     if (fields[key] !== undefined) next.settings[key] = fields[key] === 'true';
   }

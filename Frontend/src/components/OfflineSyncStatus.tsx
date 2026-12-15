@@ -162,7 +162,6 @@ export default function OfflineSyncStatus() {
                   ? (operation.payload.log as ICreateLog).description
                   : String(
                       operation.payload.username ??
-                        operation.payload.clubId ??
                         operation.payload.key ??
                         '',
                     )}

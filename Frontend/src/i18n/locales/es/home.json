@@ -107,7 +107,6 @@
       "subtitle": "Mira qué está inmersando la comunidad ahora mismo",
       "empty": "No hay actividad para los filtros seleccionados.",
       "emptyScopes": {
-        "clubs": "Todavía no hay actividad de tus clubes.",
         "following": "Todavía no hay actividad de las personas que sigues.",
         "global": "Todavía no hay actividad pública."
       },
@@ -116,7 +115,6 @@
       "loadMore": "Cargar más actividad",
       "retry": "Intentar de nuevo",
       "scopes": {
-        "clubs": "Clubes",
         "following": "Siguiendo",
         "global": "Global"
       },
@@ -136,11 +134,6 @@
       "change": "{{percent}} % frente al mes pasado",
       "noChange": "Sin cambios"
     },
-    "ranking": {
-      "gap": "<xp>{{xp}} XP por detrás de </xp><user>{{username}}</user> este mes",
-      "leading": "¡Vas en cabeza de la clasificación mensual!",
-      "notRanked": "Loguea algo para entrar en la clasificación de este mes."
-    },
     "recentMedia": "Contenido reciente",
     "jumpBackIn": "Retomar",
     "swipe": "Desliza",
@@ -153,7 +146,6 @@
     "actions": {
       "createLog": "Crear log",
       "profile": "Perfil",
-      "rankings": "Clasificación",
       "cancel": "Cancelar",
       "hide": "Ocultar"
     },
@@ -164,7 +156,6 @@
       "days_other": "{{count}} días",
       "hint": "Mantén la llama con inmersión diaria"
     },
-    "monthlyRanking": "Clasificación mensual",
     "immersion": {
       "title": "Inmersión de este mes",
       "subtitle": "Comparado con el mismo periodo del mes pasado"
@@ -212,8 +203,7 @@
       "badge": "Hecho para la inmersión",
       "title": "Loguea el japonés que <hl>lees, ves y escuchas</hl>",
       "subtitle": "Registra tu inmersión, consulta tus datos, gana XP y únete a clubes con otros estudiantes.",
-      "ctaPrimary": "Empieza gratis",
-      "ctaSecondary": "Ver la clasificación"
+      "ctaPrimary": "Empieza gratis"
     },
     "stats": {
       "features": "Funciones",
@@ -328,10 +318,6 @@
         "title": "Funciones sociales y competición",
         "description": "Conecta con otras personas que aprenden y compara tu progreso",
         "items": {
-          "rankings": {
-            "title": "Clasificaciones globales",
-            "description": "Compite en las tablas de clasificación por XP, tiempo y otras métricas"
-          },
           "comparison": {
             "title": "Comparación entre usuarios",
             "description": "Compara tus estadísticas con las de otras personas en un contenido concreto"
@@ -363,36 +349,6 @@
           "profileCustomization": {
             "title": "Personalización del perfil",
             "description": "Personaliza el diseño, los colores, títulos, marcos y efectos visuales de tu perfil"
-          }
-        }
-      },
-      "clubs": {
-        "title": "Clubes de inmersión",
-        "description": "Únete a comunidades sobre contenidos concretos o crea la tuya",
-        "items": {
-          "createJoin": {
-            "title": "Crear y unirse a clubes",
-            "description": "Forma grupos alrededor de anime, manga o clubes de lectura"
-          },
-          "mediaTracking": {
-            "title": "Seguimiento del contenido del club",
-            "description": "Sigue en común el progreso del contenido elegido por el club"
-          },
-          "memberRankings": {
-            "title": "Clasificación de miembros",
-            "description": "Comprueba tu posición frente al resto de miembros del club"
-          },
-          "statistics": {
-            "title": "Estadísticas del club",
-            "description": "Consulta las estadísticas agregadas de todos los miembros"
-          },
-          "voting": {
-            "title": "Votación de contenido",
-            "description": "Vota qué contenido leerá o verá el club a continuación"
-          },
-          "activity": {
-            "title": "Seguimiento de actividad",
-            "description": "Controla la participación y el progreso del club con el tiempo"
           }
         }
       },
@@ -454,17 +410,11 @@
       "title": "¿Listo para empezar?",
       "subtitle": "Loguea tu inmersión gratis.",
       "primary": "Empezar a loguear",
-      "secondary": "Ver clasificaciones →",
       "madeWith": "Hecho con ❤️ por alguien que también aprende"
     }
   },
   "hero": {
     "builtForVn": "Hecho para quienes leen<br />novelas visuales",
-    "clubBody": "Únete a un club de inmersión o crea el tuyo. Compite en las clasificaciones del club.",
-    "clubBullet1": "Vota qué contenido consumir juntos a continuación",
-    "clubBullet2": "Clubes públicos y privados con etiquetas",
-    "clubBullet3": "Encuentra clubes por género, estilo o nivel",
-    "clubs": "Clubes",
     "dashboardAlt": "Panel de NihongoTracker",
     "freeForever": "Las funciones principales de seguimiento son gratis",
     "friendly": "Un poco de<br />competitividad sana",
@@ -473,7 +423,6 @@
     "hookerBullet1": "Salas de texthooker compartidas para leer en grupo",
     "hookerBullet2": "Historial completo de sesiones por título",
     "hookerBullet3": "Loguea la sesión de lectura con un clic",
-    "leaderboards": "Clasificaciones",
     "learnBetter": "Aprende mejor<br />acompañado",
     "logBody": "Busca un título, rellena los datos y guarda. Se acabó apuntar cosas a mano.",
     "logBullet1": "Anime, manga, novelas visuales, audio, novelas ligeras y más",
@@ -481,10 +430,6 @@
     "logBullet3": "XP y rachas calculadas solas",
     "logInstant": "Loguea en un momento",
     "logTracking": "Logueo de sesiones",
-    "rankBody": "Mira cómo te comparas con otros aprendices, en global o por medio.",
-    "rankBullet1": "Clasificaciones globales y por medio",
-    "rankBullet2": "Clasificaciones mensuales e históricas",
-    "rankBullet3": "Filtros por periodo, medio y escucha o lectura",
     "seeFeatures": "Ver todas las funciones",
     "seeHowFar": "Mira exactamente<br />cuánto has avanzado",
     "startTracking": "Empezar a loguear",
@@ -513,9 +458,7 @@
     "alt": {
       "screenshot": "Captura de pantalla",
       "logTracking": "Registro de logs",
-      "statistics": "Estadísticas",
-      "leaderboards": "Clasificaciones",
-      "clubs": "Clubes"
+      "statistics": "Estadísticas"
     }
   }
 }

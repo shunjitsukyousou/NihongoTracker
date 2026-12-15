@@ -1,6 +1,6 @@
 import type { ParseKeys } from "i18next";
 
-export type NativeTab = "home" | "records" | "ranking" | "clubs" | "profile";
+export type NativeTab = "home" | "records" | "profile";
 export interface NativeRoute {
   title: ParseKeys<"nav">;
   parent: string | null;
@@ -63,24 +63,6 @@ export function nativeRoute(
       primary: true,
       screen: "records",
     };
-  if (path === "/ranking")
-    return {
-      ...base,
-      title: "titles.ranking",
-      parent: null,
-      tab: "ranking",
-      primary: true,
-      screen: "ranking",
-    };
-  if (path === "/clubs")
-    return {
-      ...base,
-      title: "titles.clubs",
-      parent: null,
-      tab: "clubs",
-      primary: true,
-      screen: "clubs",
-    };
   if (parts[0] === "user") {
     const profile = `/user/${parts[1]}`;
     const own = profile.toLowerCase() === ownProfile.toLowerCase();
@@ -106,14 +88,6 @@ export function nativeRoute(
       screen: "settings",
     };
   }
-  if (parts[0] === "clubs")
-    return {
-      ...base,
-      title: parts[1] === "create" ? "titles.createClub" : "titles.club",
-      parent: parts[2] ? `/clubs/${parts[1]}` : "/clubs",
-      tab: "clubs",
-      screen: "club",
-    };
   const titles: Record<string, ParseKeys<"nav">> = {
     login: "titles.login",
     register: "titles.register",

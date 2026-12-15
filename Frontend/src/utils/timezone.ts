@@ -340,7 +340,7 @@ export const formatRelativeDateInTimezone = (
 
 /**
  * Group log dates by the user's configured timezone.
- * Logs store instants. Streaks, heatmaps, and rankings use each log's local calendar day.
+ * Logs store instants. Streaks and heatmaps use each log's local calendar day.
  * Build write-path dates in the same timezone.
  * Browser-local time shifted some backdated logs one day early.
  * That caused missing heatmap cells and streak gaps.

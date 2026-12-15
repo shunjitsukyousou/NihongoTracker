@@ -2,7 +2,6 @@ import achievements from "./achievements.json";
 import admin from "./admin.json";
 import android from "./android.json";
 import auth from "./auth.json";
-import clubs from "./clubs.json";
 import common from "./common.json";
 import desktop from "./desktop.json";
 import duels from "./duels.json";
@@ -16,7 +15,6 @@ import media from "./media.json";
 import nav from "./nav.json";
 import notifications from "./notifications.json";
 import profile from "./profile.json";
-import ranking from "./ranking.json";
 import settings from "./settings.json";
 import social from "./social.json";
 import stats from "./stats.json";
@@ -28,7 +26,6 @@ const en = {
   admin,
   android,
   auth,
-  clubs,
   common,
   desktop,
   duels,
@@ -42,7 +39,6 @@ const en = {
   nav,
   notifications,
   profile,
-  ranking,
   settings,
   social,
   stats,

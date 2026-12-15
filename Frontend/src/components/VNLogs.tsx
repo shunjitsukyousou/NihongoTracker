@@ -117,7 +117,7 @@ function VNLogs({ username, isActive = true }: VNLogsProps) {
       // Invalidate user profile data to update overall stats
       queryClient.invalidateQueries({
         predicate: (query) =>
-          ['user', 'ranking'].includes(query.queryKey[0] as string),
+          query.queryKey[0] === 'user',
       });
       // Invalidate daily goals as XP changes affect goal progress
       queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });

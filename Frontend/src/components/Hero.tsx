@@ -387,49 +387,6 @@ function Hero() {
           </div>
         </section>
 
-        <section className="py-24 px-4 bg-base-100">
-          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 lg:gap-20 items-center">
-            <div className="scroll-reveal space-y-5 order-2 md:order-1">
-              <span className="badge badge-accent badge-outline">
-                {t('hero.leaderboards')}
-              </span>
-              <h2 className="text-3xl md:text-4xl font-bold text-base-content leading-tight">
-                <Trans
-                  t={t}
-                  i18nKey="hero.friendly"
-                  components={{ br: <br /> }}
-                />
-              </h2>
-              <p className="text-lg text-base-content/70 leading-relaxed">
-                {t('hero.rankBody')}
-              </p>
-              <ul className="space-y-3 text-base-content/70">
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.rankBullet1')}
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.rankBullet2')}
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.rankBullet3')}
-                </li>
-              </ul>
-            </div>
-            <div className="scroll-reveal order-1 md:order-2">
-              <ScreenshotWindow
-                src="/screenshots/leaderboards-v3.png"
-                url="nihongotracker.app/ranking"
-                alt={t('hero.alt.leaderboards')}
-                isDark={isDark}
-                onOpen={setLightboxSrc}
-              />
-            </div>
-          </div>
-        </section>
-
         <section className="py-24 px-4 bg-base-200/30">
           <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 lg:gap-20 items-center">
             <div className="scroll-reveal">
@@ -469,49 +426,6 @@ function Hero() {
                   {t('hero.hookerBullet3')}
                 </li>
               </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="py-24 px-4 bg-base-100">
-          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 lg:gap-20 items-center">
-            <div className="scroll-reveal space-y-5 order-2 md:order-1">
-              <span className="badge badge-primary badge-outline">
-                {t('hero.clubs')}
-              </span>
-              <h2 className="text-3xl md:text-4xl font-bold text-base-content leading-tight">
-                <Trans
-                  t={t}
-                  i18nKey="hero.learnBetter"
-                  components={{ br: <br /> }}
-                />
-              </h2>
-              <p className="text-lg text-base-content/70 leading-relaxed">
-                {t('hero.clubBody')}
-              </p>
-              <ul className="space-y-3 text-base-content/70">
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.clubBullet1')}
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.clubBullet2')}
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-success shrink-0" />
-                  {t('hero.clubBullet3')}
-                </li>
-              </ul>
-            </div>
-            <div className="scroll-reveal order-1 md:order-2">
-              <ScreenshotWindow
-                src="/screenshots/clubs-v3.png"
-                url="nihongotracker.app/clubs"
-                alt={t('hero.alt.clubs')}
-                isDark={isDark}
-                onOpen={setLightboxSrc}
-              />
             </div>
           </div>
         </section>

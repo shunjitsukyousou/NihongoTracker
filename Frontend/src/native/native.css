@@ -244,7 +244,7 @@ html[data-native-app="true"] .native-profile-banner > .relative {
 }
 /* Pages that open with a banner start directly below the header. */
 .native-content
-  > div:has(.native-profile-banner, .native-club-banner, .native-media-banner) {
+  > div:has(.native-profile-banner, .native-media-banner) {
   padding-top: 0;
 }
 html[data-native-app="true"] .native-profile-identity {
@@ -298,30 +298,6 @@ html[data-native-app="true"] .native-profile-actions > * {
 html[data-native-app="true"] .native-profile-identity .w-24 {
   width: 4rem;
   height: 4rem;
-}
-html[data-native-app="true"] .native-club-banner {
-  height: 8rem;
-}
-html[data-native-app="true"] .native-club-tabs {
-  width: 100%;
-  justify-content: space-between;
-  overflow-x: auto;
-  flex-wrap: nowrap;
-  margin-bottom: 1rem;
-}
-html[data-native-app="true"] .native-club-tabs .tab {
-  flex: 1;
-  padding-inline: 0.75rem;
-}
-html[data-native-app="true"] .native-club-tabs .tab svg {
-  display: none;
-}
-html[data-native-app="true"] .native-club-tabs .tab:last-child svg {
-  display: inline;
-  margin: 0;
-}
-html[data-native-app="true"] .native-club-actions .hidden {
-  display: inline;
 }
 html[data-native-app="true"] .native-log-form {
   gap: 1.25rem;
@@ -471,7 +447,7 @@ html[data-native-app="true"] .tooltip > .tooltip-content {
   padding-bottom: 4.5rem;
 }
 /* Some section titles are stored in lowercase for use inside sentences.
-   Names of users, works, and clubs keep their own case. */
+   Names of users and works keep their own case. */
 .native-header h1[data-generic-title]::first-letter {
   text-transform: uppercase;
 }

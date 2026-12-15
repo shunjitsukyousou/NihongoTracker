@@ -317,7 +317,7 @@
     "error": "No se pudieron añadir los totales. Revisa los valores e inténtalo de nuevo.",
     "listeningHours": "Horas de escucha",
     "mode": "Modo para añadir inmersión pasada",
-    "rankingNote": "Estos totales solo actualizan tus estadísticas generales. No cuentan para las clasificaciones.",
+    "rankingNote": "Estos totales solo actualizan tus estadísticas generales.",
     "readingHours": "Horas de lectura",
     "splitMode": "Lectura y escucha",
     "title": "Añadir totales de inmersión anteriores",
@@ -420,8 +420,6 @@
     "blurAdult": "Difuminar contenido adulto",
     "hideAdultFromSearch": "Ocultar contenido adulto de los resultados de búsqueda",
     "hideUnmatched": "Ocultar el aviso de logs sin emparejar",
-    "hideRankingFeatures": "Ocultar funciones de ranking",
-    "hideRankingFeaturesHint": "Oculta para ti las posiciones, clasificaciones y avisos de adelantamiento. Los demás seguirán viéndote en los rankings.",
     "language": {
       "label": "Idioma"
     },

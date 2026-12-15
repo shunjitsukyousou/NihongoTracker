@@ -100,7 +100,6 @@ const NotificationsScreen = lazy(
 const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
 const ProtectedRoutes = lazy(() => import('./contexts/protectedRoute.tsx'));
-const RankingScreen = lazy(() => import('./screens/RankingScreen.tsx'));
 const RegisterScreen = lazy(() => import('./screens/RegisterScreen.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
@@ -115,15 +114,6 @@ const ReviewDetailScreen = lazy(
   () => import('./screens/ReviewDetailScreen.tsx'),
 );
 const AdminScreen = lazy(() => import('./screens/AdminScreen.tsx'));
-const ClubsScreen = lazy(() => import('./screens/ClubsScreen.tsx'));
-const CreateClubScreen = lazy(() => import('./screens/CreateClubScreen.tsx'));
-const ClubDetailScreen = lazy(() => import('./screens/ClubDetailScreen.tsx'));
-const ClubMediaHeader = lazy(
-  () => import('./components/club/ClubMediaHeader.tsx'),
-);
-const ClubMediaInfo = lazy(() => import('./screens/ClubMediaInfo.tsx'));
-const ClubMediaActivity = lazy(() => import('./screens/ClubMediaActivity.tsx'));
-const ClubMediaRankings = lazy(() => import('./screens/ClubMediaRankings.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
 const GuidelinesScreen = lazy(() => import('./screens/GuidelinesScreen.tsx'));
 const SupportScreen = lazy(() => import('./screens/SupportScreen.tsx'));
@@ -192,18 +182,6 @@ const router = createBrowserRouter(
         <Route path="forgot-password" element={<ForgotPasswordScreen />} />
         <Route path="reset-password/:token" element={<ResetPasswordScreen />} />
         <Route path="verify-email/:token" element={<VerifyEmailScreen />} />
-        <Route path="ranking" element={<RankingScreen />} />
-        <Route path="clubs" element={<ClubsScreen />} />
-        <Route path="clubs/create" element={<CreateClubScreen />} />
-        <Route path="clubs/:clubId" element={<ClubDetailScreen />} />
-        <Route
-          path="clubs/:clubId/media/:mediaId"
-          element={<ClubMediaHeader />}
-        >
-          <Route index element={<ClubMediaInfo />} />
-          <Route path="activity" element={<ClubMediaActivity />} />
-          <Route path="rankings" element={<ClubMediaRankings />} />
-        </Route>
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />

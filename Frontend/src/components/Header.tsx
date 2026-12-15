@@ -6,9 +6,7 @@ import {
   LogOut,
   User,
   Settings,
-  BarChart,
   ChartLine,
-  Users,
   Calculator,
   List,
   ShieldUser,
@@ -44,7 +42,6 @@ import { hasAvatarFrame } from '../utils/customization';
 import UserAvatar from './UserAvatar';
 import { applyAppTheme } from '../utils/appTheme';
 import { useTranslation } from 'react-i18next';
-import { useHideRankingFeatures } from '../hooks/useRankingVisibility';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
 
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
@@ -81,7 +78,6 @@ const resolveThemeForDocument = (theme: ThemeMode) => {
 function Header() {
   const { t } = useTranslation(['nav', 'common']);
   const { user, logout } = useUserDataStore();
-  const hideRankingFeatures = useHideRankingFeatures();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
@@ -301,26 +297,6 @@ function Header() {
                     {t('links.stats')}
                   </Link>
                 </li>
-                {!hideRankingFeatures && (
-                  <li>
-                  <Link
-                    to="/ranking"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <BarChart className="w-4 h-4" />
-                    {t('links.ranking')}
-                  </Link>
-                  </li>
-                )}
-                <li>
-                  <Link
-                    to="/clubs"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <Users className="w-4 h-4" />
-                    {t('links.clubs')}
-                  </Link>
-                </li>
                 <li>
                   <Link
                     to="/browse"
@@ -436,15 +412,6 @@ function Header() {
                     {t('links.browse')}
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    to="/ranking"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <BarChart className="w-4 h-4" />
-                    {t('links.ranking')}
-                  </Link>
-                </li>
                 <LanguageMenuItem />
               </ul>
             )}
@@ -472,24 +439,6 @@ function Header() {
                   to={`/user/${user.username}/stats`}
                 >
                   {t('links.stats')}
-                </Link>
-              </li>
-              {!hideRankingFeatures && (
-                <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/ranking"
-                >
-                  {t('links.ranking')}
-                </Link>
-                </li>
-              )}
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/clubs"
-                >
-                  {t('links.clubs')}
                 </Link>
               </li>
               <li>
@@ -559,14 +508,6 @@ function Header() {
                   to="/browse"
                 >
                   {t('links.browse')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/ranking"
-                >
-                  {t('links.ranking')}
                 </Link>
               </li>
             </ul>

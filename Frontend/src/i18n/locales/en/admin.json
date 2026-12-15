@@ -61,8 +61,6 @@
     "grantAchievementAction": "Grant achievement",
     "achievementGranted": "Achievement granted",
     "achievementAlreadyOwned": "This user already has that achievement",
-    "rankingBanTitle": "Ban from rankings",
-    "rankingBanBody": "User will be hidden from global ranking and ranking summary.",
     "banTitle": "Ban user",
     "banBody": "User cannot log in while banned.",
     "banReason": "Ban reason",
@@ -102,7 +100,6 @@
     "description": "Review accounts banned from rankings or from using the site.",
     "filters": {
       "all": "All bans",
-      "ranking": "Ranking",
       "site": "Site"
     },
     "username": "Username",

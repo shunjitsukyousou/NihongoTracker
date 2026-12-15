@@ -2011,9 +2011,6 @@ function LogScreen() {
                                 <span className="font-medium">
                                   {t('create.unknownDate')}
                                 </span>
-                                <span className="text-base-content/70">
-                                  {t('create.excludedFromRanking')}
-                                </span>
                               </div>
                             </label>
                           </div>

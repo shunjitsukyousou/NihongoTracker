@@ -46,7 +46,6 @@
       "won": "¡Ganaste el duelo!",
       "you": "Tú"
     },
-    "monthlyRanking": "Clasificación mensual",
     "success": "Log guardado"
   },
   "common": {
@@ -78,7 +77,6 @@
     "episodesPlaceholder": "Número de episodios",
     "episodesWatched": "Episodios vistos",
     "episodesWatchedOptional": "Episodios vistos (opcional)",
-    "excludedFromRanking": "Excluido de la clasificación del mes",
     "hoursPlaceholder": "Horas",
     "invalidDate": "Introduce una fecha válida hasta hoy (AAAA-MM-DD)",
     "loggingPlaylist": "Logueando vídeos de la lista…",

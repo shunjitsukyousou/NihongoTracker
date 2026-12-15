@@ -542,9 +542,6 @@ function SettingsScreen() {
   const [hideUnmatchedAlert, setHideUnmatchedAlert] = useState(
     user?.settings?.hideUnmatchedLogsAlert || false,
   );
-  const [hideRankingFeatures, setHideRankingFeatures] = useState(
-    user?.settings?.hideRankingFeatures || false,
-  );
   const [timezone, setTimezone] = useState(
     user?.settings?.timezone || detectedTimezone,
   );
@@ -689,12 +686,6 @@ function SettingsScreen() {
         predicate: (query) => {
           return [
             'user',
-            'ranking',
-            'ranking-medium',
-            'rankingSummary',
-            'rankingHistory',
-            'clubMemberRankings',
-            'clubMediaRankings',
             'notifications',
           ].includes(query.queryKey[0] as string);
         },
@@ -720,12 +711,6 @@ function SettingsScreen() {
         predicate: (query) => {
           return [
             'user',
-            'ranking',
-            'ranking-medium',
-            'rankingSummary',
-            'rankingHistory',
-            'clubMemberRankings',
-            'clubMediaRankings',
             'notifications',
           ].includes(query.queryKey[0] as string);
         },
@@ -756,12 +741,6 @@ function SettingsScreen() {
           predicate: (query) => {
             return [
               'user',
-              'ranking',
-              'ranking-medium',
-              'rankingSummary',
-              'rankingHistory',
-              'clubMemberRankings',
-              'clubMediaRankings',
               'notifications',
             ].includes(query.queryKey[0] as string);
           },
@@ -825,8 +804,6 @@ function SettingsScreen() {
         formData.append('hideAdultFromSearch', value.toString());
       } else if (prefType === 'hideUnmatchedLogsAlert') {
         formData.append('hideUnmatchedLogsAlert', value.toString());
-      } else if (prefType === 'hideRankingFeatures') {
-        formData.append('hideRankingFeatures', value.toString());
       }
 
       updatePreferences(formData);
@@ -847,9 +824,6 @@ function SettingsScreen() {
   const hideUnmatchedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  const hideRankingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
 
   // Initialize state from user data once
   useEffect(() => {
@@ -860,7 +834,6 @@ function SettingsScreen() {
       setBlurAdult(user.settings?.blurAdultContent || false);
       setHideAdultFromSearch(user.settings?.hideAdultFromSearch ?? false);
       setHideUnmatchedAlert(user.settings?.hideUnmatchedLogsAlert || false);
-      setHideRankingFeatures(user.settings?.hideRankingFeatures || false);
       setTimezone(user.settings?.timezone || detectedTimezone);
       setWeekStartsOn(user.settings?.weekStartsOn ?? 1);
       setDayStartHour(user.settings?.dayStartHour ?? 0);
@@ -1019,31 +992,6 @@ function SettingsScreen() {
     isInitialized,
   ]);
 
-  useEffect(() => {
-    if (
-      isInitialized &&
-      user?.settings?.hideRankingFeatures !== hideRankingFeatures
-    ) {
-      if (hideRankingTimeoutRef.current) {
-        clearTimeout(hideRankingTimeoutRef.current);
-      }
-      hideRankingTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('hideRankingFeatures', hideRankingFeatures);
-      }, 500);
-    }
-
-    return () => {
-      if (hideRankingTimeoutRef.current) {
-        clearTimeout(hideRankingTimeoutRef.current);
-      }
-    };
-  }, [
-    hideRankingFeatures,
-    user?.settings?.hideRankingFeatures,
-    debouncedUpdatePreferences,
-    isInitialized,
-  ]);
-
   const { mutate: syncLogs, isPending: isSyncPending } = useMutation({
     mutationFn: importLogsFn,
     onSuccess: (data) => {
@@ -1053,7 +1001,6 @@ function SettingsScreen() {
           return [
             'logs',
             'user',
-            'ranking',
             'ImmersionList',
             'userStats',
           ].includes(query.queryKey[0] as string);
@@ -1085,7 +1032,6 @@ function SettingsScreen() {
           return [
             'logs',
             'user',
-            'ranking',
             'ImmersionList',
             'userStats',
           ].includes(query.queryKey[0] as string);
@@ -3305,33 +3251,6 @@ function SettingsScreen() {
                               checked={hideUnmatchedAlert}
                               onChange={(e) =>
                                 setHideUnmatchedAlert(e.target.checked)
-                              }
-                              disabled={isPreferencesPending}
-                            />
-                          </div>
-                        </label>
-                      </div>
-
-                      <div>
-                        <label className="flex w-full cursor-pointer items-center justify-between gap-4">
-                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="font-medium">
-                              {t('preferences.hideRankingFeatures')}
-                            </span>
-                            <span className="text-sm text-base-content/70">
-                              {t('preferences.hideRankingFeaturesHint')}
-                            </span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {isPreferencesPending && (
-                              <Spinner size="sm" />
-                            )}
-                            <input
-                              type="checkbox"
-                              className="toggle toggle-accent"
-                              checked={hideRankingFeatures}
-                              onChange={(e) =>
-                                setHideRankingFeatures(e.target.checked)
                               }
                               disabled={isPreferencesPending}
                             />

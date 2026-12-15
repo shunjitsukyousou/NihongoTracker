@@ -12,25 +12,10 @@ function MediaNavbar({
   username: string | undefined;
 }) {
   const { t } = useTranslation('media');
-  const searchParams = new URLSearchParams(window.location.search);
-  const clubId = searchParams.get('clubId');
-  const clubMediaId = searchParams.get('clubMediaId');
-
   const buildPath = (section?: 'reviews' | 'social' | 'characters') => {
-    const pathname = username
+    return username
       ? `/${mediaType}/${mediaId}/${username}${section ? `/${section}` : ''}`
       : `/${mediaType}/${mediaId}${section ? `/${section}` : ''}`;
-
-    if (clubId && clubMediaId) {
-      const search = new URLSearchParams({
-        clubId,
-        clubMediaId,
-      }).toString();
-
-      return { pathname, search: `?${search}` };
-    }
-
-    return pathname;
   };
 
   const activeTabClass = 'active bg-primary text-primary-content';

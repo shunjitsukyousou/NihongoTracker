@@ -46,7 +46,6 @@
       "won": "You won the duel!",
       "you": "You"
     },
-    "monthlyRanking": "Monthly ranking",
     "success": "Log successful!"
   },
   "common": {
@@ -78,7 +77,6 @@
     "episodesPlaceholder": "Number of episodes",
     "episodesWatched": "Episodes Watched",
     "episodesWatchedOptional": "Episodes Watched (optional)",
-    "excludedFromRanking": "Excluded from month's ranking",
     "hoursPlaceholder": "Hours",
     "invalidDate": "Enter a valid date on or before today (YYYY-MM-DD)",
     "loggingPlaylist": "Logging playlist videos…",

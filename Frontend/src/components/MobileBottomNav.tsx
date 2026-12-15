@@ -1,4 +1,4 @@
-import { House, Plus, NotebookPen, Trophy, Users, UserRound } from 'lucide-react';
+import { House, Plus, NotebookPen, UserRound } from 'lucide-react';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -34,9 +34,6 @@ function MobileBottomNav() {
   ];
   if (isMobileApp()) {
     destinations[1] = { to: '/records', label: t('native.records'), icon: NotebookPen, active: pathname === '/records' };
-    destinations.splice(2, 0,
-    { to: '/ranking', label: t('links.ranking'), icon: Trophy, active: pathname === '/ranking' },
-    { to: '/clubs', label: t('links.clubs'), icon: Users, active: pathname.startsWith('/clubs') });
   }
 
   return (

@@ -279,7 +279,6 @@
   "activity": {
     "invalidId": "El ID de actividad no es válido",
     "invalidCommentId": "El ID del comentario no es válido",
-    "invalidClubId": "El ID del club no es válido",
     "invalidCursor": "El cursor del feed no es válido",
     "invalidScope": "El ámbito del feed no es válido",
     "invalidType": "El tipo de actividad no es válido",
@@ -287,7 +286,6 @@
     "unavailable": "Este log no puede aparecer en el feed",
     "invalidReaction": "Elige una reacción compatible",
     "notFound": "Actividad no encontrada",
-    "clubMembershipRequired": "Debes ser miembro para ver el feed de este club",
     "commentRequired": "Escribe un comentario",
     "commentTooLong": "Los comentarios deben tener 1000 caracteres o menos",
     "commentingNotAllowed": "Este usuario no permite que comentes en su actividad",
@@ -314,9 +312,6 @@
     "messageTooLong": "Los mensajes deben tener {{max}} caracteres o menos",
     "notFound": "No se encontró la recomendación",
     "self": "No puedes recomendarte contenido a ti mismo"
-  },
-  "ranking": {
-    "invalidAudience": "Ese grupo de clasificación no es válido"
   },
   "privacy": {
     "immersionRestricted": "Este usuario ha limitado quién puede ver su actividad de inmersión",

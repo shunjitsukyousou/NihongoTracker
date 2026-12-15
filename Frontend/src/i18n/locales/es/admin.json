@@ -61,8 +61,6 @@
     "grantAchievementAction": "Otorgar logro",
     "achievementGranted": "Logro otorgado",
     "achievementAlreadyOwned": "Esta persona ya tiene ese logro",
-    "rankingBanTitle": "Vetar de las clasificaciones",
-    "rankingBanBody": "No aparecerá en la clasificación global ni en el resumen de clasificación.",
     "banTitle": "Vetar la cuenta",
     "banBody": "No podrá iniciar sesión mientras esté vetada.",
     "banReason": "Motivo del veto",
@@ -102,7 +100,6 @@
     "description": "Consulta las cuentas vetadas de las clasificaciones o del sitio.",
     "filters": {
       "all": "Todos",
-      "ranking": "Clasificaciones",
       "site": "Sitio"
     },
     "username": "Usuario",

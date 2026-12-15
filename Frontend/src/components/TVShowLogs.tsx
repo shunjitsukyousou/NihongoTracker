@@ -116,7 +116,7 @@ function TVShowLogs({ username, isActive = true }: TVShowLogsProps) {
       });
       queryClient.invalidateQueries({
         predicate: (query) =>
-          ['user', 'ranking'].includes(query.queryKey[0] as string),
+          query.queryKey[0] === 'user',
       });
       queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
 
