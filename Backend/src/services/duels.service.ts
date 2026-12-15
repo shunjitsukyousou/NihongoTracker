@@ -12,7 +12,6 @@ import {
   DuelParticipantStatus,
   DuelScope,
   DuelVisibility,
-  IClubMedia,
   IDuel,
   IDuelMedia,
   IDuelParticipant,
@@ -21,7 +20,7 @@ import {
 } from '../types.js';
 import { createActivity } from './activity.service.js';
 import { checkAchievements } from './achievements/achievementEngine.js';
-import { aggregateVisibleLogMetricByUser } from './clubLogMetrics.service.js';
+import { aggregateVisibleLogMetricByUser } from './logMetrics.service.js';
 import { isValidGoalMediaType } from './goalMediaType.js';
 import {
   createNotification,
@@ -1190,7 +1189,7 @@ async function getUserProgress(duel: IDuel, participant: IDuelParticipant) {
     media: media
       ? media.map((item) => ({
           mediaId: item.mediaId,
-          mediaType: item.mediaType as IClubMedia['mediaType'],
+          mediaType: item.mediaType,
         }))
       : undefined,
   });

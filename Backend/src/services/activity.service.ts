@@ -14,10 +14,10 @@ import {
   ACTIVITY_REACTIONS,
   ACTIVITY_TYPES,
   ActivityReactionType,
+  REMOVED_ACTIVITY_TYPES,
   ActivityType,
   CommentPermission,
   IActivity,
-  IClub,
   IUser,
   SocialVisibility,
 } from '../types.js';
@@ -53,7 +53,6 @@ interface ActivityFeedDocument {
   type: ActivityType;
   targetType: string;
   targetId: Types.ObjectId;
-  club?: Types.ObjectId | null;
   metadata?: Record<string, unknown>;
   visibility: SocialVisibility;
   importance: 'normal' | 'important';
@@ -167,7 +166,6 @@ export interface CreateActivityInput {
   type: ActivityType;
   targetType: string;
   targetId: Types.ObjectId;
-  club?: Types.ObjectId | null;
   metadata?: Record<string, unknown>;
   visibility?: SocialVisibility;
   importance?: 'normal' | 'important';
@@ -242,68 +240,9 @@ export function parseActivityTypes(value: unknown): ActivityType[] | undefined {
   return types as ActivityType[];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Match global reviews by active members about club media, written during its consumption period.
- * The period includes the whole UTC end day, because reviews have a time and end dates are midnight.
- */
-export function buildClubMediaReviewFilter(
-  club: Pick<IClub, 'members' | 'currentMedia'>
-): FilterQuery<IActivity> | null {
-  const memberIds = (club.members ?? [])
-    .filter((member) => member.status === 'active')
-    .map((member) => member.user);
-  const periods = (club.currentMedia ?? []).flatMap((media) =>
-    media.mediaId && media.startDate && media.endDate
-      ? [
-          {
-            'metadata.mediaId': media.mediaId,
-            'metadata.mediaType': media.mediaType,
-            occurredAt: {
-              $gte: new Date(media.startDate),
-              $lt: new Date(new Date(media.endDate).getTime() + DAY_MS),
-            },
-          },
-        ]
-      : []
-  );
-  if (memberIds.length === 0 || periods.length === 0) return null;
-  return {
-    type: 'media_review',
-    club: null,
-    actor: { $in: memberIds },
-    $or: periods,
-  };
-}
-
-const CLUB_FEED_LOG_TYPES: ActivityType[] = [
-  'immersion_log',
-  'notable_immersion_session',
-];
-
-/** Match global immersion log activities by active members, so member logs appear in the club feed. */
-export function buildClubMemberLogFilter(
-  club: Pick<IClub, 'members'>
-): FilterQuery<IActivity> | null {
-  const memberIds = (club.members ?? [])
-    .filter((member) => member.status === 'active')
-    .map((member) => member.user);
-  if (memberIds.length === 0) return null;
-  return {
-    type: { $in: CLUB_FEED_LOG_TYPES },
-    club: null,
-    actor: { $in: memberIds },
-  };
-}
-
 export async function getActivityFeed(input: {
   viewerId: Types.ObjectId;
-  clubIds: Types.ObjectId[];
-  scope: 'global' | 'following' | 'clubs' | 'user';
-  clubId?: Types.ObjectId;
-  /** Extra activities without a club that belong in the club feed. */
-  clubGlobalActivities?: (FilterQuery<IActivity> | null)[];
+  scope: 'global' | 'following' | 'user';
   targetUserId?: Types.ObjectId;
   /** Limit the feed to these activity types. */
   types?: ActivityType[];
@@ -323,7 +262,9 @@ export async function getActivityFeed(input: {
     followedUserIds,
     followerUserIds
   );
-  const clauses: FilterQuery<IActivity>[] = [{ type: { $ne: 'club_joined' } }];
+  const clauses: FilterQuery<IActivity>[] = [
+    { type: { $nin: [...REMOVED_ACTIVITY_TYPES] } },
+  ];
   if (input.types) clauses.push({ type: { $in: input.types } });
   if (input.excludeTypes) clauses.push({ type: { $nin: input.excludeTypes } });
   let pinnedActivityId: Types.ObjectId | null = null;
@@ -334,32 +275,6 @@ export async function getActivityFeed(input: {
     clauses.push({
       actor: { $in: [input.viewerId, ...followedUserIds] },
     });
-    clauses.push(visibility);
-  } else if (input.scope === 'clubs') {
-    const allowedClubIds = input.clubId ? [input.clubId] : input.clubIds;
-    if (
-      input.clubId &&
-      !input.clubIds.some((clubId) => clubId.equals(input.clubId))
-    ) {
-      throw apiError(
-        'activity.clubMembershipRequired',
-        403,
-        'You must be a member to view this club feed'
-      );
-    }
-    const clubClause: FilterQuery<IActivity> = {
-      club: { $in: allowedClubIds },
-    };
-    const globalClauses = input.clubId
-      ? (input.clubGlobalActivities ?? []).filter(
-          (clause): clause is FilterQuery<IActivity> => clause !== null
-        )
-      : [];
-    clauses.push(
-      globalClauses.length > 0
-        ? { $or: [clubClause, ...globalClauses] }
-        : clubClause
-    );
     clauses.push(visibility);
   } else {
     if (!input.targetUserId) {

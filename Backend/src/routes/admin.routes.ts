@@ -20,8 +20,6 @@ import {
   markLogsWithoutStatusToInProgress,
   triggerVndbDumpSync,
   getVndbDumpSyncStatus,
-  backfillRankingHistory,
-  backfillWeeklyRankAchievements,
   triggerActivityBackfill,
   getActivityBackfillStatus,
   adminUpdateMedia,
@@ -227,20 +225,6 @@ router.get(
   protect,
   checkPermission(userRoles.admin),
   getVndbDumpSyncStatus
-);
-
-router.post(
-  '/ranking-history/backfill',
-  protect,
-  checkPermission(userRoles.admin),
-  backfillRankingHistory
-);
-
-router.post(
-  '/rank-achievements/backfill',
-  protect,
-  checkPermission(userRoles.admin),
-  backfillWeeklyRankAchievements
 );
 
 router.post(

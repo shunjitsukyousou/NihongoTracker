@@ -19,9 +19,7 @@ const TRIGGERS: IAchievementCheckContext['trigger'][] = [
   'streak',
   'levelup',
   'mediaComplete',
-  'clubChallengeComplete',
   'duelComplete',
-  'clubJoin',
 ];
 
 export interface BackfillResult {

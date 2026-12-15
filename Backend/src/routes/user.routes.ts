@@ -5,8 +5,6 @@ import {
   previewVndbImportHandler,
 } from '../controllers/vndbImport.controller.js';
 import {
-  getRanking,
-  getMediumRanking,
   getUser,
   updateUser,
   searchUsers,
@@ -16,8 +14,6 @@ import {
   getCurrentMedia,
   getWrapped,
   compareUserStats,
-  getRankingSummary,
-  getRankingHistory,
   updateMediaCompletionStatus,
   removeMediaFromImmersionList,
   updateHiddenRecentMedia,
@@ -28,7 +24,6 @@ import {
   updateSocialPrivacy,
   updateFavorites,
   getGanttData,
-  getGlobalImmersionRanking,
   getCustomizationOptions,
   updateCustomization,
   updateCustomThemes,
@@ -91,15 +86,6 @@ router.get('/:username/relationship', protect, getRelationship);
 router.post('/:username/follow', protect, followRateLimit, followProfile);
 router.delete('/:username/follow', protect, followRateLimit, unfollowProfile);
 
-router.get('/ranking', optionalProtect, getRanking);
-router.get('/ranking/media', optionalProtect, getMediumRanking);
-router.get(
-  '/immersion-ranking/global',
-  optionalProtect,
-  getGlobalImmersionRanking
-);
-router.get('/:username/ranking-summary', optionalProtect, getRankingSummary);
-router.get('/:username/ranking-history', optionalProtect, getRankingHistory);
 
 router.get('/:username', optionalProtect, getUser);
 

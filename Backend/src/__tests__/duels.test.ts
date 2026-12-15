@@ -38,7 +38,7 @@ vi.mock('../models/media.model.js', () => ({ MediaBase: { find: vi.fn() } }));
 vi.mock('../models/user.model.js', () => ({
   default: { find: mocks.userFind },
 }));
-vi.mock('../services/clubLogMetrics.service.js', () => ({
+vi.mock('../services/logMetrics.service.js', () => ({
   aggregateVisibleLogMetricByUser: mocks.aggregateMetric,
 }));
 vi.mock('../services/notifications.service.js', () => ({

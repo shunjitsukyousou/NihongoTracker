@@ -10,7 +10,6 @@ import {
   dismissAchievementNotifications,
   grantAchievement,
 } from '../services/achievements/achievementEngine.js';
-import { isRankingAchievementKey } from '../services/achievements/rankingVisibility.js';
 import { IAchievement } from '../types.js';
 
 /**
@@ -276,11 +275,6 @@ export async function getPendingAchievements(
 ) {
   try {
     const userId = res.locals.user._id as Types.ObjectId;
-    const user = await User.findById(userId)
-      .select('settings.hideRankingFeatures')
-      .lean();
-    const hideRankingFeatures = user?.settings?.hideRankingFeatures === true;
-
     const pending = await UserAchievement.find({
       user: userId,
       notified: false,
@@ -312,13 +306,7 @@ export async function getPendingAchievements(
     );
 
     const result = pending
-      .filter((ua) => {
-        if (!ua.achievement) return false;
-        if (!hideRankingFeatures) return true;
-        return !isRankingAchievementKey(
-          (ua.achievement as { key?: string }).key
-        );
-      })
+      .filter((ua) => Boolean(ua.achievement))
       .map((ua) => {
         const a = ua.achievement as unknown as IAchievement;
         const rarityPercent = 0; // will be computed on the client from the main list

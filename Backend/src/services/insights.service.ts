@@ -3,7 +3,7 @@ import Log from '../models/log.model.js';
 import { MediaBase } from '../models/media.model.js';
 import UserAchievement from '../models/userAchievement.model.js';
 import { ILog } from '../types.js';
-import { effectiveTimeExpression } from './clubLogMetrics.service.js';
+import { effectiveTimeExpression } from './logMetrics.service.js';
 import { resolveDayStartHour } from './streaks.js';
 import {
   CONSUMED_DIFFICULTY_MIN_HOURS,

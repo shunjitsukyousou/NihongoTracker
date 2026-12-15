@@ -3,7 +3,6 @@ import {
   longestDayStreak,
   percentileOf,
   startOfYearInZone,
-  summarizeRankSnapshots,
 } from '../services/wrapped.service.js';
 
 describe('startOfYearInZone', () => {
@@ -50,48 +49,5 @@ describe('percentileOf', () => {
   it('returns null without data or XP', () => {
     expect(percentileOf([], 10)).toBeNull();
     expect(percentileOf([10], 0)).toBeNull();
-  });
-});
-
-describe('summarizeRankSnapshots', () => {
-  const snap = (
-    date: string,
-    globalPosition: number,
-    monthlyPosition: number
-  ) => ({
-    date: new Date(`${date}T00:00:00Z`),
-    globalPosition,
-    monthlyPosition,
-  });
-
-  it('uses the last snapshot of each month as its final position', () => {
-    const summary = summarizeRankSnapshots(
-      [
-        snap('2026-01-04', 90, 1),
-        snap('2026-01-25', 80, 4),
-        snap('2026-02-22', 70, 1),
-        snap('2026-03-29', 60, 2),
-      ],
-      2026,
-      { globalPosition: 120 }
-    );
-    expect(summary).toEqual({
-      bestMonthly: { position: 1, month: 2 },
-      firstPlaceMonths: [2],
-      globalStart: 120,
-      globalEnd: 60,
-    });
-  });
-
-  it('starts from the first snapshot without an earlier one', () => {
-    expect(
-      summarizeRankSnapshots([snap('2026-05-31', 40, 7)], 2026)?.globalStart
-    ).toBe(40);
-  });
-
-  it('returns null without snapshots in the year', () => {
-    expect(
-      summarizeRankSnapshots([snap('2025-12-28', 10, 1)], 2026)
-    ).toBeNull();
   });
 });

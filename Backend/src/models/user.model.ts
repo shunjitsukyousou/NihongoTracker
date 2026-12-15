@@ -86,7 +86,6 @@ const SettingsSchema = new Schema<IUserSettings>(
     },
     hideUnmatchedLogsAlert: { type: Boolean, default: false },
     hideAdultFromSearch: { type: Boolean, default: false },
-    hideRankingFeatures: { type: Boolean, default: false },
     timezone: { type: String, default: 'UTC' },
     weekStartsOn: { type: Number, enum: [0, 1], default: 1 },
     dayStartHour: { type: Number, min: 0, max: 12, default: 0 },
@@ -107,8 +106,6 @@ const SettingsSchema = new Schema<IUserSettings>(
       ),
       default: () => ({}),
     },
-    dismissedNotificationClubIds: { type: [String], default: [] },
-    dismissedNotificationClubAt: { type: Schema.Types.Mixed, default: {} },
     lastSeenChangelogAt: { type: Date, default: null },
     socialPrivacy: {
       type: new Schema(
@@ -222,7 +219,6 @@ const AnilistSchema = new Schema<IAnilistData>(
 
 const ModerationSchema = new Schema<IUserModeration>(
   {
-    rankingBanned: { type: Boolean, default: false },
     banned: { type: Boolean, default: false },
     banReason: { type: String, default: '', maxlength: 500 },
     updatedAt: { type: Date, default: null },
@@ -234,6 +230,7 @@ const ModerationSchema = new Schema<IUserModeration>(
           {
             field: {
               type: String,
+              // Keep rankingBanned so that legacy history entries stay valid.
               enum: ['rankingBanned', 'banned', 'banReason'],
               required: true,
             },
@@ -359,7 +356,6 @@ const UserSchema = new Schema<IUser>(
       listeningTime: { type: Number, min: 0, default: 0 },
       chars: { type: Number, min: 0, default: 0 },
     },
-    clubs: [{ type: Schema.Types.ObjectId, ref: 'Club' }],
     verified: { type: Boolean, required: true, default: false },
     verificationToken: { type: String, default: null, select: false },
     verificationTokenExpiry: { type: Date, default: null, select: false },
@@ -393,7 +389,7 @@ const UserSchema = new Schema<IUser>(
     anilist: { type: AnilistSchema, default: null },
     moderation: {
       type: ModerationSchema,
-      default: { rankingBanned: false, banned: false, banReason: '' },
+      default: { banned: false, banReason: '' },
     },
     favorites: { type: [FavoriteEntrySchema], default: [] },
     customization: { type: CustomizationSchema, default: () => ({}) },

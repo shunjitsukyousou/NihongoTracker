@@ -7,7 +7,6 @@ import {
   canViewActivity,
   canViewUserSocialCategory,
   getSocialVisibility,
-  getRankingAudienceUserIds,
   getVisibleSocialOwnerIds,
 } from '../services/socialVisibility.service.js';
 
@@ -209,67 +208,6 @@ describe('social visibility', () => {
         category: 'statistics',
       })
     ).resolves.toEqual([publicOwner, followedOwner, followingOwner]);
-  });
-
-  it('returns only visible followed users and can narrow them to mutuals', async () => {
-    const publicOwner = new Types.ObjectId();
-    const followerOnlyOwner = new Types.ObjectId();
-    const followingOnlyOwner = new Types.ObjectId();
-    const privateOwner = new Types.ObjectId();
-    const viewerId = new Types.ObjectId();
-    const followedIds = [
-      publicOwner,
-      followerOnlyOwner,
-      followingOnlyOwner,
-      privateOwner,
-    ];
-    const followerIds = [followingOnlyOwner, privateOwner];
-    const owners = [
-      {
-        _id: viewerId,
-        settings: { socialPrivacy: { statistics: 'private' } },
-      },
-      {
-        _id: publicOwner,
-        settings: { socialPrivacy: { statistics: 'public' } },
-      },
-      {
-        _id: followerOnlyOwner,
-        settings: { socialPrivacy: { statistics: 'followers' } },
-      },
-      {
-        _id: followingOnlyOwner,
-        settings: { socialPrivacy: { statistics: 'following' } },
-      },
-      {
-        _id: privateOwner,
-        settings: { socialPrivacy: { statistics: 'private' } },
-      },
-    ];
-    userFind.mockImplementation((filter: { _id: { $in: Types.ObjectId[] } }) => ({
-      select: () => ({
-        lean: () =>
-          Promise.resolve(
-            owners.filter((owner) => filter._id.$in.includes(owner._id))
-          ),
-      }),
-    }));
-    mocks.find.mockImplementation((filter: Record<string, unknown>) => ({
-      distinct: () =>
-        Promise.resolve('follower' in filter ? followedIds : followerIds),
-    }));
-
-    await expect(
-      getRankingAudienceUserIds(viewerId, 'following')
-    ).resolves.toEqual([
-      viewerId,
-      publicOwner,
-      followerOnlyOwner,
-      followingOnlyOwner,
-    ]);
-    await expect(
-      getRankingAudienceUserIds(viewerId, 'mutual')
-    ).resolves.toEqual([viewerId, followingOnlyOwner]);
   });
 
   it('builds activity visibility clauses for both follow directions', () => {

@@ -1,30 +1,34 @@
 import { FilterQuery, PipelineStage, Types } from 'mongoose';
 import Log from '../models/log.model.js';
-import { ClubChallengeMetric, IClubMedia, ILog } from '../types.js';
+import { ILog } from '../types.js';
 import { LISTENING_TYPES, READING_TYPES } from './xp.js';
 import { buildVisibleImmersionLogFilter } from './socialVisibility.service.js';
 
-export type ClubLogMetric =
-  | ClubChallengeMetric
+export type LogMetric =
+  | 'time'
+  | 'chars'
+  | 'pages'
+  | 'episodes'
+  | 'active_days'
   | 'xp'
   | 'reading'
   | 'listening';
 
-export interface ClubLogMetricRow {
+export interface LogMetricRow {
   _id: Types.ObjectId;
   value: number;
 }
 
-interface ClubLogMetricInput {
+interface LogMetricInput {
   ownerIds: Types.ObjectId[];
   viewerId?: Types.ObjectId;
-  metric: ClubLogMetric;
+  metric: LogMetric;
   startDate?: Date;
   endDate?: Date;
   mediaId?: string;
   mediaType?: string;
   mediaTypes?: string[];
-  media?: Pick<IClubMedia, 'mediaId' | 'mediaType'>[];
+  media?: { mediaId?: string; mediaType?: string }[];
   privacyCategory?: 'statistics' | 'immersionActivity';
 }
 
@@ -48,7 +52,7 @@ export const effectiveTimeExpression = {
   ],
 };
 
-function metricExpression(metric: Exclude<ClubLogMetric, 'active_days'>) {
+function metricExpression(metric: Exclude<LogMetric, 'active_days'>) {
   if (metric === 'time') return effectiveTimeExpression;
   if (metric === 'xp') return { $ifNull: ['$xp', 0] };
   if (metric === 'chars') return { $ifNull: ['$chars', 0] };
@@ -65,8 +69,8 @@ function metricExpression(metric: Exclude<ClubLogMetric, 'active_days'>) {
 }
 
 export async function aggregateVisibleLogMetricByUser(
-  input: ClubLogMetricInput
-): Promise<ClubLogMetricRow[]> {
+  input: LogMetricInput
+): Promise<LogMetricRow[]> {
   if (input.ownerIds.length === 0) return [];
   const mediaClauses = input.media
     ?.filter((media) => media.mediaId)
@@ -95,7 +99,7 @@ export async function aggregateVisibleLogMetricByUser(
   };
 
   if (input.metric === 'active_days') {
-    return Log.aggregate<ClubLogMetricRow>([
+    return Log.aggregate<LogMetricRow>([
       { $match: match },
       {
         $group: {
@@ -118,5 +122,5 @@ export async function aggregateVisibleLogMetricByUser(
       },
     },
   ];
-  return Log.aggregate<ClubLogMetricRow>(pipeline);
+  return Log.aggregate<LogMetricRow>(pipeline);
 }

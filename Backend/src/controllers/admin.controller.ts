@@ -20,8 +20,6 @@ import {
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import { MediaBase } from '../models/media.model.js';
 
-import { backfillRankHistory } from '../services/rankSnapshot.service.js';
-import { backfillRankAchievements } from '../services/achievements/cronAchievements.service.js';
 import {
   startJitenDifficultyBackfill,
   getJitenBackfillState,
@@ -217,28 +215,18 @@ export async function getAdminBannedUsers(
     );
     const type = (req.query.type as string) || 'all';
 
-    if (!['all', 'ranking', 'site'].includes(type)) {
+    if (!['all', 'site'].includes(type)) {
       throw apiError('common.validationError', 400, 'Invalid ban filter');
     }
 
-    let moderationQuery: Record<string, unknown>;
-    if (type === 'ranking') {
-      moderationQuery = { 'moderation.rankingBanned': true };
-    } else if (type === 'site') {
-      moderationQuery = { 'moderation.banned': true };
-    } else {
-      moderationQuery = {
-        $or: [
-          { 'moderation.rankingBanned': true },
-          { 'moderation.banned': true },
-        ],
-      };
-    }
+    const moderationQuery: Record<string, unknown> = {
+      'moderation.banned': true,
+    };
 
     const [users, total] = await Promise.all([
       User.find(moderationQuery)
         .select(
-          'username roles moderation.rankingBanned moderation.banned moderation.banReason moderation.updatedAt moderation.updatedByUsername'
+          'username roles moderation.banned moderation.banReason moderation.updatedAt moderation.updatedByUsername'
         )
         .sort({ 'moderation.updatedAt': -1, username: 1 })
         .skip((page - 1) * limit)
@@ -252,7 +240,6 @@ export async function getAdminBannedUsers(
         _id: user._id,
         username: user.username,
         roles: user.roles,
-        rankingBanned: user.moderation?.rankingBanned ?? false,
         banned: user.moderation?.banned ?? false,
         banReason: user.moderation?.banReason ?? '',
         updatedAt: user.moderation?.updatedAt ?? null,
@@ -300,7 +287,7 @@ export async function updateUserById(
   res: Response,
   next: NextFunction
 ) {
-  const { username, password, clubs, stats, titles, roles, avatar, banner } =
+  const { username, password, stats, titles, roles, avatar, banner } =
     req.body as IUser;
   try {
     const updatedUser = await User.findByIdAndUpdate(
@@ -310,7 +297,6 @@ export async function updateUserById(
         banner,
         username,
         password,
-        clubs,
         stats,
         titles,
         roles,
@@ -742,7 +728,6 @@ export async function getUserModerationByUsername(
       username: user.username,
       roles: user.roles,
       moderation: {
-        rankingBanned: user.moderation?.rankingBanned ?? false,
         banned: user.moderation?.banned ?? false,
         banReason: user.moderation?.banReason ?? '',
         updatedAt: user.moderation?.updatedAt ?? null,
@@ -762,8 +747,7 @@ export async function updateUserModerationByUsername(
   next: NextFunction
 ) {
   try {
-    const { rankingBanned, banned, banReason } = req.body as {
-      rankingBanned?: boolean;
+    const { banned, banReason } = req.body as {
       banned?: boolean;
       banReason?: string;
     };
@@ -773,11 +757,10 @@ export async function updateUserModerationByUsername(
       throw apiError('user.notFound', 404, 'User not found');
     }
 
-    const hasRankingBanned = typeof rankingBanned === 'boolean';
     const hasBanned = typeof banned === 'boolean';
     const hasReason = typeof banReason === 'string';
 
-    if (!hasRankingBanned && !hasBanned && !hasReason) {
+    if (!hasBanned && !hasReason) {
       throw apiError(
         'admin.moderationFieldRequired',
         400,
@@ -785,13 +768,9 @@ export async function updateUserModerationByUsername(
       );
     }
 
-    const currentRankingBanned = user.moderation?.rankingBanned ?? false;
     const currentBanned = user.moderation?.banned ?? false;
     const currentReason = user.moderation?.banReason?.trim() || '';
 
-    const nextRankingBanned = hasRankingBanned
-      ? Boolean(rankingBanned)
-      : currentRankingBanned;
     const nextBanned = hasBanned ? Boolean(banned) : currentBanned;
     const nextReason = hasReason ? banReason!.trim() : currentReason;
 
@@ -800,18 +779,6 @@ export async function updateUserModerationByUsername(
     const updatedByUsername = res.locals.user?.username || 'system';
 
     const moderationHistory = [...(user.moderation?.history || [])];
-
-    if (hasRankingBanned && currentRankingBanned !== nextRankingBanned) {
-      moderationHistory.push({
-        field: 'rankingBanned',
-        previousValue: currentRankingBanned,
-        newValue: nextRankingBanned,
-        reasonSnapshot: nextReason,
-        updatedAt: now,
-        updatedBy,
-        updatedByUsername,
-      });
-    }
 
     if (hasBanned && currentBanned !== nextBanned) {
       moderationHistory.push({
@@ -841,7 +808,6 @@ export async function updateUserModerationByUsername(
     const trimmedHistory = moderationHistory.slice(-MAX_HISTORY_ENTRIES);
 
     user.moderation = {
-      rankingBanned: nextRankingBanned,
       banned: nextBanned,
       banReason: nextReason,
       updatedAt: now,
@@ -861,7 +827,6 @@ export async function updateUserModerationByUsername(
     return res.status(200).json({
       message: 'Moderation settings updated',
       moderation: {
-        rankingBanned: user.moderation?.rankingBanned ?? false,
         banned: user.moderation?.banned ?? false,
         banReason: user.moderation?.banReason ?? '',
         updatedAt: user.moderation?.updatedAt ?? null,
@@ -1025,38 +990,6 @@ export async function getVndbDumpSyncStatus(
   try {
     const status = await getVndbDumpSyncStatusService();
     return res.status(200).json(status);
-  } catch (error) {
-    return next(error as customError);
-  }
-}
-
-export async function backfillRankingHistory(
-  _req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const result = await backfillRankHistory();
-    return res.status(200).json({
-      message: `Backfilled ${result.snapshots} rank snapshots across ${result.weeks} weeks.`,
-      ...result,
-    });
-  } catch (error) {
-    return next(error as customError);
-  }
-}
-
-export async function backfillWeeklyRankAchievements(
-  _req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const result = await backfillRankAchievements();
-    return res.status(200).json({
-      message: `Replayed ${result.weeks} weeks and granted ${result.granted} rank achievements.`,
-      ...result,
-    });
   } catch (error) {
     return next(error as customError);
   }

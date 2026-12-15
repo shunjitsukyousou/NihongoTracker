@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
-import { aggregateVisibleLogMetricByUser } from '../services/clubLogMetrics.service.js';
+import { aggregateVisibleLogMetricByUser } from '../services/logMetrics.service.js';
 
 const mocks = vi.hoisted(() => ({
   aggregate: vi.fn(),
@@ -19,7 +19,7 @@ beforeEach(() => {
   mocks.aggregate.mockResolvedValue([]);
 });
 
-describe('club log metric aggregation', () => {
+describe('log metric aggregation', () => {
   it('builds challenge progress from persisted logs under the centralized visibility filter', async () => {
     const participant = new Types.ObjectId();
     const viewer = new Types.ObjectId();
@@ -82,7 +82,7 @@ describe('club log metric aggregation', () => {
   });
 
   it.each(['xp', 'time', 'chars'] as const)(
-    'filters %s to exact club media pairs without replacing private-log visibility',
+    'filters %s to exact media pairs without replacing private-log visibility',
     async (metric) => {
       const owner = new Types.ObjectId();
       const viewer = new Types.ObjectId();
@@ -130,7 +130,7 @@ describe('club log metric aggregation', () => {
     { media: [] },
     { media: [{ mediaType: 'anime' as const }] },
   ])(
-    'returns no totals when club media has no matchable titles: $media',
+    'returns no totals when the media list has no matchable titles: $media',
     async ({ media }) => {
       expect(await aggregateVisibleLogMetricByUser({
         ownerIds: [new Types.ObjectId()],
