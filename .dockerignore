@@ -29,3 +29,6 @@ Backend/build
 Frontend/dist
 Frontend/node_modules
 Backend/node_modules
+
+# The local database folder holds user data.
+Backend/data

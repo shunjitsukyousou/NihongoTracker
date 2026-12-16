@@ -182,17 +182,10 @@
     "title": "Profile Stats",
     "share": "Share",
     "shareTitle": "Share stats as an image",
-    "globalRanking": "Global Ranking",
-    "monthlyRanking": "Monthly Ranking",
-    "rankingOverTime": "Ranking over time",
-    "monthly": "Monthly",
-    "global": "Global",
     "achievements": "Achievements",
     "totalXp": "Total XP",
     "totalTime": "Total Immersion Time",
-    "totalTimeHours": "{{hours}} hours of immersion",
-    "hoverPosition": "{{date}}: #{{position}}",
-    "noRankingHistory": "Not enough ranking history yet."
+    "totalTimeHours": "{{hours}} hours of immersion"
   },
   "tabs": {
     "overview": "Overview",
@@ -263,9 +256,6 @@
     "genres": "Top genres",
     "level": "Level",
     "monthsActive": "Months active",
-    "bestMonthlyRank": "Best monthly rank",
-    "firstPlaceMonths": "#1 of the month",
-    "globalRank": "Global rank",
     "amount": {
       "chars_one": "{{value}} character",
       "chars_other": "{{value}} characters",

@@ -44,7 +44,7 @@ function LinkifiedText({ text }: { text: string }) {
     if (safeUrl) {
       parts.push(
         <a
-          key={`club-link-${matchIndex}`}
+          key={`link-${matchIndex}`}
           href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"

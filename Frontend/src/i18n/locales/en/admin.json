@@ -61,8 +61,6 @@
     "grantAchievementAction": "Grant achievement",
     "achievementGranted": "Achievement granted",
     "achievementAlreadyOwned": "This user already has that achievement",
-    "rankingBanTitle": "Ban from rankings",
-    "rankingBanBody": "User will be hidden from global ranking and ranking summary.",
     "banTitle": "Ban user",
     "banBody": "User cannot log in while banned.",
     "banReason": "Ban reason",
@@ -102,7 +100,6 @@
     "description": "Review accounts banned from rankings or from using the site.",
     "filters": {
       "all": "All bans",
-      "ranking": "Ranking",
       "site": "Site"
     },
     "username": "Username",
@@ -176,5 +173,16 @@
       "label": "Posts",
       "description": "Let every user publish posts in the feed. Uploaded images stay limited to supporters."
     }
+  },
+  "backup": {
+    "title": "Backup",
+    "description": "Download all data as one file, or replace all data with a backup file.",
+    "download": "Download backup",
+    "restore": "Restore from file",
+    "downloaded": "Backup downloaded",
+    "confirmTitle": "Replace all data?",
+    "confirmMessage": "Restoring {{file}} replaces all users, logs, and settings with the contents of the file. Download a backup of the current data first if you may need it.",
+    "confirm": "Replace data",
+    "restored": "Restored {{documents}} records. Sign in again if the app shows old data."
   }
 }

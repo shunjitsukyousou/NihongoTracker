@@ -2,11 +2,10 @@ import { PipelineStage, Types } from 'mongoose';
 import Log from '../models/log.model.js';
 import { MediaBase } from '../models/media.model.js';
 import MediaReview from '../models/mediaReview.model.js';
-import RankSnapshot from '../models/rankSnapshot.model.js';
 import UserAchievement from '../models/userAchievement.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import { calculateLevel } from './calculateLevel.js';
-import { effectiveTimeExpression } from './clubLogMetrics.service.js';
+import { effectiveTimeExpression } from './logMetrics.service.js';
 import { LISTENING_TYPES, READING_TYPES } from './xp.js';
 import { resolveDayStartHour } from './streaks.js';
 
@@ -70,7 +69,6 @@ export interface WrappedStats {
     episodes: number;
   }[];
   level: { start: number; end: number };
-  ranking: RankingSummary | null;
   topWatched: WrappedMedia[];
   topRead: WrappedMedia[];
   firstMedia: WrappedMedia | null;
@@ -144,49 +142,6 @@ export function percentileOf(
     else high = middle;
   }
   return Math.round((low / sortedAscending.length) * 1000) / 10;
-}
-
-export interface RankingSummary {
-  /** Best final monthly position and its month (1 to 12). */
-  bestMonthly: { position: number; month: number } | null;
-  /** Months (1 to 12) that ended with the user at position 1. */
-  firstPlaceMonths: number[];
-  globalStart: number | null;
-  globalEnd: number | null;
-}
-
-/**
- * Summarize the weekly rank snapshots of one year.
- * The last snapshot of each UTC month holds the final monthly position for that month.
- * `before` is the last snapshot before the year. It gives the global start position.
- */
-export function summarizeRankSnapshots(
-  snapshots: { date: Date; globalPosition: number; monthlyPosition: number }[],
-  year: number,
-  before?: { globalPosition: number } | null
-): RankingSummary | null {
-  const inYear = snapshots
-    .filter((snapshot) => snapshot.date.getUTCFullYear() === year)
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
-  if (inYear.length === 0) return null;
-  const finalByMonth = new Map<number, number>();
-  for (const snapshot of inYear) {
-    finalByMonth.set(snapshot.date.getUTCMonth() + 1, snapshot.monthlyPosition);
-  }
-  let bestMonthly: RankingSummary['bestMonthly'] = null;
-  for (const [month, position] of finalByMonth) {
-    if (position > 0 && (!bestMonthly || position < bestMonthly.position)) {
-      bestMonthly = { position, month };
-    }
-  }
-  return {
-    bestMonthly,
-    firstPlaceMonths: [...finalByMonth]
-      .filter(([, position]) => position === 1)
-      .map(([month]) => month),
-    globalStart: before?.globalPosition ?? inYear[0].globalPosition,
-    globalEnd: inYear[inYear.length - 1].globalPosition,
-  };
 }
 
 const percentileCache = new Map<
@@ -390,8 +345,6 @@ export async function getWrappedStats(input: {
   const [
     [result],
     xpSince,
-    snapshots,
-    snapshotBefore,
     previous,
     firstLog,
     completedRows,
@@ -414,13 +367,6 @@ export async function getWrappedStats(input: {
         },
       },
     ]),
-    RankSnapshot.find({ userId, date: { $gte: start, $lt: end } })
-      .select('date globalPosition monthlyPosition')
-      .lean(),
-    RankSnapshot.findOne({ userId, date: { $lt: start } })
-      .sort({ date: -1 })
-      .select('globalPosition')
-      .lean(),
     Log.aggregate<{ xp: number; time: number }>([
       {
         $match: {
@@ -634,7 +580,6 @@ export async function getWrappedStats(input: {
         )
       ),
     },
-    ranking: summarizeRankSnapshots(snapshots, year, snapshotBefore),
     byType: result.types
       .map((row) => ({
         chars: row.chars,

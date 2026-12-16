@@ -182,17 +182,10 @@
     "title": "Estadísticas del perfil",
     "share": "Compartir",
     "shareTitle": "Compartir las estadísticas como imagen",
-    "globalRanking": "Clasificación global",
-    "monthlyRanking": "Clasificación mensual",
-    "rankingOverTime": "Evolución de la clasificación",
-    "monthly": "Mensual",
-    "global": "Global",
     "achievements": "Logros",
     "totalXp": "XP total",
     "totalTime": "Tiempo total de inmersión",
-    "totalTimeHours": "{{hours}} horas de inmersión",
-    "hoverPosition": "{{date}}: n.º {{position}}",
-    "noRankingHistory": "Todavía no hay suficiente historial de posiciones."
+    "totalTimeHours": "{{hours}} horas de inmersión"
   },
   "tabs": {
     "overview": "Resumen",
@@ -263,9 +256,6 @@
     "genres": "Géneros principales",
     "level": "Nivel",
     "monthsActive": "Meses activos",
-    "bestMonthlyRank": "Mejor puesto mensual",
-    "firstPlaceMonths": "#1 del mes",
-    "globalRank": "Ranking global",
     "amount": {
       "chars_one": "{{value}} carácter",
       "chars_other": "{{value}} caracteres",

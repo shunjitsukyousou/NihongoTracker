@@ -32,7 +32,6 @@
                 <data android:pathPrefix="/reset-password/" />
                 <data android:pathPrefix="/verify-email/" />
                 <data android:pathPrefix="/user/" />
-                <data android:pathPrefix="/clubs/" />
                 <data android:pathPrefix="/review/" />
                 <data android:pathPrefix="/lists/" />
                 <data android:pathPrefix="/shared-log/" />

@@ -16,7 +16,6 @@ import mediaRoutes from './routes/media.routes.js';
 import mediaRequestRoutes from './routes/mediaRequest.routes.js';
 import mediaListRoutes from './routes/mediaList.routes.js';
 import goalsRoutes from './routes/goals.routes.js';
-import clubRoutes from './routes/club.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
 import ogImageRoutes from './routes/ogImage.routes.js';
@@ -37,6 +36,7 @@ import insightsRoutes from './routes/insights.routes.js';
 import appLinksRoutes from './routes/appLinks.routes.js';
 import swaggerRoutes from './swagger.js';
 import { metaTagsMiddleware } from './middlewares/metaTags.js';
+import { getLocalUploadsDir, LOCAL_UPLOADS_ROUTE } from './services/storageConfig.js';
 
 const app = express();
 if (process.env.TRUST_PROXY) {
@@ -92,6 +92,22 @@ app.use(
 );
 app.use(cookieParser());
 
+// Uploads without R2 live on the local disk. Every file name is unique, so the files never change.
+app.use(
+  LOCAL_UPLOADS_ROUTE,
+  express.static(getLocalUploadsDir(), {
+    index: false,
+    dotfiles: 'deny',
+    fallthrough: true,
+    immutable: true,
+    maxAge: '365d',
+    setHeaders: (res) => {
+      // Uploads can be SVG files. Block scripts when a browser opens one directly.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  })
+);
 app.use('/.well-known', appLinksRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/media', mediaRoutes);
@@ -102,7 +118,6 @@ app.use('/api/users', userRoutes);
 app.use('/api/texthooker', textSessionRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/goals', goalsRoutes);
-app.use('/api/clubs', clubRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/patreon', patreonRoutes);

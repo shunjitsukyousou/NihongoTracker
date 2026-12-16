@@ -2,7 +2,6 @@ import api from '../api/axiosConfig';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import type {
-  IClub,
   IConnectionsResponse,
   ILog,
   SearchResultType,
@@ -13,7 +12,6 @@ import { pruneApiCache } from './offlineStore';
 import { refreshOfflineAccount } from './offlineQueue';
 
 const MAX_MEDIA_DETAILS = 10;
-const MAX_CLUBS = 10;
 const MAX_FOLLOWED_PROFILES = 20;
 
 let prefetching = false;
@@ -46,17 +44,6 @@ export async function prefetchPersonalData() {
       }),
       api.get(`users/${user.username}/dashboard`),
       api.get('users/me/customization'),
-      api.get('users/ranking', {
-        params: {
-          limit: 10,
-          page: 1,
-          filter: 'userXp',
-          timeFilter: 'month',
-          timezone: user.settings?.timezone || 'UTC',
-          audience: 'all',
-        },
-      }),
-      api.get<IClub[]>('clubs/user/my-clubs'),
     ];
     const results = await Promise.allSettled(requests);
     if (!sameAccount()) return;
@@ -75,13 +62,6 @@ export async function prefetchPersonalData() {
           .get<SearchResultType>(`media/${path}`)
           .catch(() => null);
         if (result && sameAccount()) await rememberMedia([result.data]);
-      }
-    }
-    const clubs = results[6];
-    if (clubs.status === 'fulfilled' && Array.isArray(clubs.value.data)) {
-      for (const club of (clubs.value.data as IClub[]).slice(0, MAX_CLUBS)) {
-        if (!sameAccount()) return;
-        await api.get(`clubs/${club._id}`).catch(() => undefined);
       }
     }
     if (!saveData()) {

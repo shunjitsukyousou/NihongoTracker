@@ -8,7 +8,6 @@ import {
   getAdminUsers,
   getAdminBannedUsers,
   searchAdminLogs,
-  resetUserPassword,
   getPatronStats,
   adminSetPatreonStatus,
   syncPatreonMembers,
@@ -20,8 +19,6 @@ import {
   markLogsWithoutStatusToInProgress,
   triggerVndbDumpSync,
   getVndbDumpSyncStatus,
-  backfillRankingHistory,
-  backfillWeeklyRankAchievements,
   triggerActivityBackfill,
   getActivityBackfillStatus,
   adminUpdateMedia,
@@ -38,6 +35,7 @@ import {
   adminUpdateLog,
 } from '../controllers/logs.controller.js';
 import { protect } from '../middlewares/authMiddleware.js';
+import { downloadBackup, restoreBackup } from '../controllers/backup.controller.js';
 import {
   checkPermission,
   checkAnyPermission,
@@ -54,6 +52,8 @@ const router = Router();
 
 // Admin dashboard routes
 router.get('/stats', protect, checkPermission(userRoles.admin), getAdminStats);
+router.get('/backup', protect, checkPermission(userRoles.admin), downloadBackup);
+router.post('/backup', protect, checkPermission(userRoles.admin), restoreBackup);
 router.get(
   '/stats/patrons',
   protect,
@@ -119,12 +119,6 @@ router.delete(
   protect,
   checkPermission(userRoles.admin),
   deleteUserById
-);
-router.post(
-  '/users/:id/reset-password',
-  protect,
-  checkPermission(userRoles.admin),
-  resetUserPassword
 );
 router.post(
   '/users/:id/patreon',
@@ -227,20 +221,6 @@ router.get(
   protect,
   checkPermission(userRoles.admin),
   getVndbDumpSyncStatus
-);
-
-router.post(
-  '/ranking-history/backfill',
-  protect,
-  checkPermission(userRoles.admin),
-  backfillRankingHistory
-);
-
-router.post(
-  '/rank-achievements/backfill',
-  protect,
-  checkPermission(userRoles.admin),
-  backfillWeeklyRankAchievements
 );
 
 router.post(

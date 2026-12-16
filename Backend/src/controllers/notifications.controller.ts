@@ -1,27 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
-import { Club } from '../models/club.model.js';
 import Changelog from '../models/changelog.model.js';
 import Notification from '../models/notification.model.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import {
-  IUser,
-  IUserSettings,
   INotificationSummaryResponse,
   INotificationSummarySection,
   NotificationType,
 } from '../types.js';
-
-type ClubPendingSummary = {
-  _id: Types.ObjectId;
-  name: string;
-  pendingCount: number;
-  pendingMembers: Array<{
-    joinedAt?: Date | null;
-  }>;
-  firstPendingUsername?: string | null;
-  firstPendingAvatar?: string | null;
-};
 
 type NotificationListItem = {
   id: string;
@@ -35,10 +21,10 @@ type NotificationListItem = {
   count: number;
   isRead: boolean;
   createdAt: string;
-  type: NotificationType | 'club_join_requests';
+  type: NotificationType;
   /** Route the client should navigate to. Derived items fall back client-side. */
   link?: string;
-  /** Image override (media cover, club icon…). */
+  /** Image override, for example a media cover. */
   image?: string;
   meta: Record<string, string>;
 };
@@ -50,19 +36,6 @@ type NotificationListResponse = {
   hasMore: boolean;
   items: NotificationListItem[];
 };
-
-type DismissedClubDates = Record<string, Date>;
-
-function normalizeDismissedClubDates(
-  dismissedNotificationClubAt?: Record<string, string | Date> | null
-): DismissedClubDates {
-  return Object.fromEntries(
-    Object.entries(dismissedNotificationClubAt ?? {}).map(([clubId, value]) => [
-      clubId,
-      new Date(value),
-    ])
-  );
-}
 
 async function getLatestChangelogNotificationItem(
   lastSeenChangelogAt?: Date | null
@@ -106,208 +79,6 @@ async function getLatestChangelogNotificationItem(
       title: latest.title,
     },
   };
-}
-
-async function getDismissedClubDates(
-  user: IUser | null | undefined
-): Promise<DismissedClubDates> {
-  if (!user) {
-    return {};
-  }
-
-  user.settings = user.settings ?? ({} as IUserSettings);
-  const {settings} = user;
-  const dismissedClubDates = normalizeDismissedClubDates(
-    settings.dismissedNotificationClubAt
-  );
-  const legacyDismissedClubIds = settings.dismissedNotificationClubIds ?? [];
-
-  if (legacyDismissedClubIds.length === 0) {
-    return dismissedClubDates;
-  }
-
-  const migratedAt = new Date();
-
-  for (const clubId of legacyDismissedClubIds) {
-    if (!dismissedClubDates[clubId]) {
-      dismissedClubDates[clubId] = migratedAt;
-    }
-  }
-
-  try {
-    settings.dismissedNotificationClubAt = dismissedClubDates;
-    settings.dismissedNotificationClubIds = [];
-    await user.save();
-  } catch (err) {
-    console.error('Failed to migrate dismissed club dates:', err);
-  }
-
-  return dismissedClubDates;
-}
-
-function buildClubNotificationItems(
-  clubsWithPending: ClubPendingSummary[],
-  lastViewedAt?: Date | null,
-  dismissedClubDates: DismissedClubDates = {}
-): NotificationListItem[] {
-  return clubsWithPending
-    .filter((club) => {
-      const dismissedAt = dismissedClubDates[club._id.toString()];
-
-      if (!dismissedAt) {
-        return true;
-      }
-
-      const latestPendingAt = club.pendingMembers.reduce<Date | null>(
-        (latest, member) => {
-          if (!member.joinedAt) {
-            return latest;
-          }
-
-          if (!latest || member.joinedAt > latest) {
-            return member.joinedAt;
-          }
-
-          return latest;
-        },
-        null
-      );
-
-      if (!latestPendingAt) {
-        return false;
-      }
-
-      return latestPendingAt > dismissedAt;
-    })
-    .map((club) => {
-      const latestPendingAt = club.pendingMembers.reduce<Date | null>(
-        (latest, member) => {
-          if (!member.joinedAt) {
-            return latest;
-          }
-
-          if (!latest || member.joinedAt > latest) {
-            return member.joinedAt;
-          }
-
-          return latest;
-        },
-        null
-      );
-
-      const isRead = Boolean(
-        lastViewedAt && latestPendingAt && latestPendingAt <= lastViewedAt
-      );
-
-      return {
-        id: club._id.toString(),
-        label:
-          club.pendingCount === 1 && club.firstPendingUsername
-            ? `${club.firstPendingUsername} wants to join ${club.name}`
-            : `You have new join requests in ${club.name}`,
-        labelKey:
-          club.pendingCount === 1 && club.firstPendingUsername
-            ? 'club.joinRequestSingle'
-            : 'club.joinRequestMany',
-        count: club.pendingCount,
-        isRead,
-        type: 'club_join_requests',
-        createdAt: (latestPendingAt ?? new Date()).toISOString(),
-        meta: {
-          clubId: club._id.toString(),
-          clubName: club.name,
-          ...(club.firstPendingUsername
-            ? { username: club.firstPendingUsername }
-            : {}),
-          ...(club.firstPendingAvatar
-            ? { avatar: club.firstPendingAvatar }
-            : {}),
-        },
-      } satisfies NotificationListItem;
-    })
-    .sort((left, right) => {
-      if (left.isRead !== right.isRead) {
-        return Number(left.isRead) - Number(right.isRead);
-      }
-
-      return (
-        new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
-      );
-    });
-}
-
-async function getClubPendingSummaries(
-  leaderId: Types.ObjectId
-): Promise<ClubPendingSummary[]> {
-  return Club.aggregate<ClubPendingSummary>([
-    {
-      $match: {
-        isActive: true,
-        members: {
-          $elemMatch: {
-            user: leaderId,
-            role: 'leader',
-            status: 'active',
-          },
-        },
-      },
-    },
-    {
-      $addFields: {
-        pendingMembers: {
-          $filter: {
-            input: '$members',
-            as: 'member',
-            cond: { $eq: ['$$member.status', 'pending'] },
-          },
-        },
-      },
-    },
-    {
-      $addFields: {
-        pendingCount: { $size: '$pendingMembers' },
-        firstPendingUserId: {
-          $arrayElemAt: ['$pendingMembers.user', 0],
-        },
-      },
-    },
-    {
-      $match: {
-        pendingCount: { $gt: 0 },
-      },
-    },
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'firstPendingUserId',
-        foreignField: '_id',
-        as: 'firstPendingUser',
-        pipeline: [{ $project: { username: 1, displayName: 1, avatar: 1 } }],
-      },
-    },
-    {
-      $addFields: {
-        firstPendingUsername: {
-          $arrayElemAt: ['$firstPendingUser.username', 0],
-        },
-        firstPendingAvatar: {
-          $arrayElemAt: ['$firstPendingUser.avatar', 0],
-        },
-      },
-    },
-    {
-      $project: {
-        name: 1,
-        pendingCount: 1,
-        pendingMembers: 1,
-        firstPendingUsername: 1,
-        firstPendingAvatar: 1,
-      },
-    },
-    {
-      $sort: { pendingCount: -1, name: 1 },
-    },
-  ]);
 }
 
 type PopulatedActor = {
@@ -391,27 +162,9 @@ export async function getNotificationSummary(
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const dismissedClubDates = await getDismissedClubDates(res.locals.user);
     const leaderId = Types.ObjectId.createFromHexString(userId.toString());
-    const lastViewedAt = res.locals.user?.settings?.notificationsLastViewedAt;
     const lastSeenChangelogAt = res.locals.user?.settings?.lastSeenChangelogAt;
-    const clubsWithPending = await getClubPendingSummaries(leaderId);
-    const items = buildClubNotificationItems(
-      clubsWithPending,
-      lastViewedAt,
-      dismissedClubDates
-    );
-    const unreadItems = items.filter((item) => !item.isRead);
-
     const sections: INotificationSummarySection[] = [];
-
-    if (unreadItems.length > 0) {
-      sections.push({
-        type: 'club_join_requests',
-        title: 'Join Requests',
-        items: unreadItems,
-      });
-    }
 
     const storedUnread = await getStoredNotificationItems(leaderId, {
       limit: 10,
@@ -442,7 +195,6 @@ export async function getNotificationSummary(
     });
 
     const totalCount =
-      unreadItems.reduce((sum, item) => sum + item.count, 0) +
       storedUnreadCount +
       (changelogItem ? 1 : 0);
 
@@ -553,15 +305,6 @@ export async function deleteNotification(
       return res.sendStatus(204);
     }
 
-    // Otherwise treat it as a club notification dismissal
-    const dismissedClubDates = normalizeDismissedClubDates(
-      user.settings.dismissedNotificationClubAt
-    );
-    dismissedClubDates[notificationId] = new Date();
-    user.settings.dismissedNotificationClubAt = dismissedClubDates;
-    user.settings.dismissedNotificationClubIds = [];
-    await user.save();
-
     return res.sendStatus(204);
   } catch (error) {
     return next(error as customError);
@@ -586,21 +329,12 @@ export async function getNotificationList(
     );
     const skip = (page - 1) * limit;
     const leaderId = new Types.ObjectId(userId.toString());
-    const lastViewedAt = res.locals.user?.settings?.notificationsLastViewedAt;
     const lastSeenChangelogAt = res.locals.user?.settings?.lastSeenChangelogAt;
-    const dismissedClubDates = await getDismissedClubDates(res.locals.user);
-
-    const clubsWithPending = await getClubPendingSummaries(leaderId);
-    const clubItems = buildClubNotificationItems(
-      clubsWithPending,
-      lastViewedAt,
-      dismissedClubDates
-    );
 
     const changelogItem =
       await getLatestChangelogNotificationItem(lastSeenChangelogAt);
 
-    // Derived items (club requests + changelog) are few, so they are merged
+    // Derived items (the changelog) are few, so they are merged
     // in full with the current window of stored notifications and re-sorted.
     const storedTotal = await Notification.countDocuments({
       recipient: leaderId,
@@ -611,7 +345,6 @@ export async function getNotificationList(
 
     const derivedItems: NotificationListItem[] = [
       ...(changelogItem ? [changelogItem] : []),
-      ...clubItems,
     ];
 
     const items = [...derivedItems, ...storedItems].sort(sortByUnreadThenDate);

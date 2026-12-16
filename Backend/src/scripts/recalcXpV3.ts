@@ -7,7 +7,6 @@
  * Preview: npm run migrate:xp -- --dry-run
  * Apply:   npm run migrate:xp
  * Then:    npm run backfill:achievements -- --no-revoke
- *          npm run backfill:ranks
  */
 
 import mongoose from 'mongoose';

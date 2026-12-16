@@ -17,7 +17,6 @@ import {
   ListPlus,
   Plus,
   Trophy,
-  Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -233,8 +232,6 @@ export default function NativeOnboarding({ account }: { account: string }) {
               {(
                 [
                   { id: "goals", icon: CalendarCheck },
-                  { id: "ranking", icon: Trophy },
-                  { id: "clubs", icon: Users },
                 ] as const
               ).map(({ id, icon: Icon }) => (
                 <div key={id} className="surface flex items-start gap-3 p-4">

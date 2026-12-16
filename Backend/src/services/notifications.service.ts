@@ -22,7 +22,7 @@ export interface CreateNotificationInput {
   bodyKey?: string;
   /** Frontend route to open when the notification is clicked. */
   link?: string;
-  /** Image override (media cover, club icon…). Falls back to actor avatar. */
+  /** Image override (for example a media cover). Falls back to actor avatar. */
   image?: string;
   entityType?: string;
   entityId?: string;

@@ -7,6 +7,7 @@ import MobileSession from '../models/mobileSession.model.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import { apiError } from '../i18n/errorCodes.js';
 import { decodedJWT } from '../types.js';
+import { getLocalOwnerId } from '../services/localOwner.js';
 
 function hashKey(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
@@ -37,97 +38,50 @@ async function loadAndValidateUser(userId: string) {
   return user;
 }
 
-async function authenticateRequest(
-  req: Request,
-  res: Response,
-  {
-    failOnMissingCredentials,
-    failOnInvalidCredentials,
-  }: {
-    failOnMissingCredentials: boolean;
-    failOnInvalidCredentials: boolean;
-  }
-) {
-  // 1. Try API key authentication first
-  const apiKeyHeader = req.headers['x-api-key'] as string | undefined;
-  if (apiKeyHeader) {
-    try {
-      const hashedKey = hashKey(apiKeyHeader);
-      const apiKey = await ApiKey.findOne({ key: hashedKey });
-
-      if (!apiKey) {
-        if (failOnInvalidCredentials) {
-          throw apiError('apiKey.invalid', 401, 'Invalid API key');
-        }
-        return null;
-      }
-
-      // Check expiration
-      if (apiKey.expiresAt && new Date() > apiKey.expiresAt) {
-        await ApiKey.deleteOne({ _id: apiKey._id });
-        if (failOnInvalidCredentials) {
-          throw apiError('apiKey.expired', 401, 'API key has expired');
-        }
-        return null;
-      }
-
+/**
+ * Finds the user for a request. The app has no sign-in, so a request without
+ * valid credentials acts as the local owner. A valid API key or mobile session
+ * still identifies its own user.
+ */
+async function authenticateRequest(req: Request, res: Response) {
+  const apiKeyHeader = req.headers['x-api-key'];
+  if (typeof apiKeyHeader === 'string' && apiKeyHeader) {
+    const apiKey = await ApiKey.findOne({ key: hashKey(apiKeyHeader) });
+    if (apiKey && !(apiKey.expiresAt && new Date() > apiKey.expiresAt)) {
       const user = await loadAndValidateUser(apiKey.user.toString());
-      if (!user) {
-        if (failOnInvalidCredentials) {
-          throw apiError('user.notFound', 401, 'User not found');
-        }
-        return null;
+      if (user) {
+        ApiKey.updateOne({ _id: apiKey._id }, { lastUsedAt: new Date() }).exec();
+        return user;
       }
-
-      // Update lastUsedAt (fire-and-forget, do not block the request)
-      ApiKey.updateOne({ _id: apiKey._id }, { lastUsedAt: new Date() }).exec();
-
-      return user;
-    } catch (error) {
-      if (failOnInvalidCredentials) {
-        throw error;
-      }
-      return null;
     }
   }
 
-  // 2. Fall back to JWT cookie authentication
   const bearerToken = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-  const token = bearerToken || req.cookies.jwt;
-  if (!token) {
-    if (failOnMissingCredentials) {
-      throw apiError('auth.noToken', 401, 'Unauthorized, no token');
+  if (bearerToken && process.env.TOKEN_SECRET) {
+    try {
+      const decoded = jwt.verify(bearerToken, process.env.TOKEN_SECRET) as decodedJWT & {
+        sid?: string;
+      };
+      if (
+        decoded.sid &&
+        (await MobileSession.exists({
+          _id: decoded.sid,
+          user: decoded.id,
+          expiresAt: { $gt: new Date() },
+        }))
+      ) {
+        const user = await loadAndValidateUser(decoded.id.toString());
+        if (user) {
+          res.locals.mobileSessionId = decoded.sid;
+          return user;
+        }
+      }
+    } catch {
+      // An old or broken token falls back to the local owner.
     }
-    return null;
   }
 
-  try {
-    const decoded = jwt.verify(token, process.env.TOKEN_SECRET!) as decodedJWT & {
-      sid?: string;
-    };
-    if (bearerToken && !decoded.sid) {
-      throw apiError('auth.invalidToken', 401, 'Invalid mobile session');
-    }
-    if (decoded.sid) {
-      const activeSession = await MobileSession.exists({
-        _id: decoded.sid,
-        user: decoded.id,
-        expiresAt: { $gt: new Date() },
-      });
-      if (!activeSession) {
-        throw apiError('auth.invalidToken', 401, 'Mobile session expired');
-      }
-      res.locals.mobileSessionId = decoded.sid;
-    }
-    const user = await loadAndValidateUser(decoded.id.toString());
-    return user;
-  } catch (error) {
-    if (!bearerToken) res.clearCookie('jwt');
-    if (failOnInvalidCredentials) {
-      throw error;
-    }
-    return null;
-  }
+  return loadAndValidateUser(await getLocalOwnerId());
 }
 
 export function requireMobileSession(
@@ -143,10 +97,7 @@ export function requireMobileSession(
 
 export async function protect(req: Request, res: Response, next: NextFunction) {
   try {
-    const user = await authenticateRequest(req, res, {
-      failOnMissingCredentials: true,
-      failOnInvalidCredentials: true,
-    });
+    const user = await authenticateRequest(req, res);
 
     if (!user) {
       return next(apiError('auth.notAuthenticated', 401, 'Unauthorized'));
@@ -187,10 +138,7 @@ export async function optionalProtect(
   next: NextFunction
 ) {
   try {
-    const user = await authenticateRequest(req, res, {
-      failOnMissingCredentials: false,
-      failOnInvalidCredentials: false,
-    });
+    const user = await authenticateRequest(req, res);
 
     if (user) {
       res.locals.user = user;

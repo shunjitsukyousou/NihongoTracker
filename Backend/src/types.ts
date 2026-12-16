@@ -186,7 +186,6 @@ export interface IUserSettings {
   };
   hideUnmatchedLogsAlert?: boolean;
   hideAdultFromSearch?: boolean;
-  hideRankingFeatures?: boolean;
   timezone?: string;
   weekStartsOn?: 0 | 1;
   dayStartHour?: number;
@@ -196,8 +195,6 @@ export interface IUserSettings {
   profileLayout?: ProfileWidgetLayout[];
   notificationsLastViewedAt?: Date | null;
   insightsDigest?: IInsightsDigestSettings;
-  dismissedNotificationClubIds?: string[];
-  dismissedNotificationClubAt?: Record<string, Date | string>;
   lastSeenChangelogAt?: Date | null;
   socialPrivacy?: ISocialPrivacySettings;
   achievementShowcase?: string[];
@@ -286,7 +283,6 @@ export interface IAnilistData {
 }
 
 export interface IUserModeration {
-  rankingBanned: boolean;
   banned: boolean;
   banReason?: string;
   updatedAt?: Date;
@@ -525,14 +521,8 @@ export interface IUser extends Document {
   displayName?: string | null;
   email?: string;
   verified?: boolean;
-  verificationToken?: string;
-  verificationTokenExpiry?: Date;
-  lastVerificationEmailSent?: Date;
-  resetPasswordToken?: string;
-  resetPasswordTokenExpiry?: Date;
   password: string;
   discordId?: string;
-  clubs?: Types.ObjectId[];
   stats: IStats;
   manualImmersion?: {
     time: number;
@@ -573,6 +563,13 @@ export const ACTIVITY_TYPES = [
   'achievement_unlocked',
   'personal_record',
   'goal_completed',
+  'post',
+  'duel_won'
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+/** Activity types of the removed clubs and challenges. Feeds skip stored activities of these types. */
+export const REMOVED_ACTIVITY_TYPES = [
   'challenge_joined',
   'challenge_completed',
   'club_joined',
@@ -580,10 +577,7 @@ export const ACTIVITY_TYPES = [
   'club_challenge_started',
   'cooperative_goal_progress',
   'cooperative_goal_completed',
-  'post',
-  'duel_won'
 ] as const;
-export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export const SOCIAL_VISIBILITIES = [
   'public',
@@ -618,7 +612,6 @@ export interface IActivity extends Document {
   type: ActivityType;
   targetType: string;
   targetId: Types.ObjectId;
-  club?: Types.ObjectId | null;
   metadata?: Record<string, unknown>;
   visibility: SocialVisibility;
   importance: 'normal' | 'important';
@@ -880,7 +873,7 @@ export interface IStats {
 
 /**
  * Post-log celebration payload returned inline by createLog so the client can
- * play the full feedback sequence (XP roll-up, level up, rank overtakes)
+ * play the full feedback sequence (XP roll-up, level up, duels)
  * without refetching the user.
  */
 export interface ILogCelebration {
@@ -892,12 +885,6 @@ export interface ILogCelebration {
     toCurrentLevel: number;
     toNextLevel: number;
     level: number;
-  };
-  rank?: {
-    timeframe: 'month';
-    rank: number;
-    previousRank: number;
-    overtaken: { username: string; avatar?: string; xp: number }[];
   };
   duels?: {
     _id: string;
@@ -1120,7 +1107,6 @@ export interface IUpdateRequest {
   blurAdultContent?: string;
   hideAdultFromSearch?: string;
   hideUnmatchedLogsAlert?: string;
-  hideRankingFeatures?: string;
   hiddenRecentMedia?: string;
   timezone?: string;
   weekStartsOn?: string;
@@ -1132,20 +1118,6 @@ export interface IUpdateRequest {
   bannerCrop?: string;
   removeAvatar?: string;
   removeBanner?: string;
-}
-
-export interface IRegister {
-  username: string;
-  email?: string;
-  password: string;
-  passwordConfirmation: string;
-  timezone?: string;
-  language?: string;
-}
-
-export interface ILogin {
-  login: string;
-  password: string;
 }
 
 export interface IRequest<Type> extends Request {
@@ -1342,128 +1314,6 @@ export interface IImmersionForecastProgress {
   paceStatus: 'available' | 'insufficient_data';
 }
 
-export type ClubRole =
-  | 'owner'
-  | 'leader'
-  | 'moderator'
-  | 'event_manager'
-  | 'member';
-
-export type ClubPermission =
-  | 'manage_members'
-  | 'moderate_content'
-  | 'create_challenges'
-  | 'manage_media'
-  | 'pin_posts'
-  | 'manage_settings';
-
-export interface IClubMember {
-  user: Types.ObjectId;
-  role: ClubRole;
-  joinedAt: Date;
-  status: 'active' | 'pending' | 'banned';
-}
-
-export interface IClubMediaCandidate {
-  mediaId: string;
-  unknownDate?: boolean;
-  title: string;
-  description?: string;
-  image?: string;
-  addedBy: Types.ObjectId;
-  addedAt?: Date;
-  votes: Types.ObjectId[];
-  isAdult?: boolean;
-}
-
-export interface IClubMediaVoting {
-  _id?: Types.ObjectId;
-  club: Types.ObjectId;
-  title: string;
-  description?: string;
-  mediaType:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'vn'
-    | 'video'
-    | 'movie'
-    | 'game'
-    | 'book'
-    | 'custom';
-  customMediaType?: string;
-  candidateSubmissionType: 'manual' | 'member_suggestions';
-  suggestionStartDate?: Date;
-  suggestionEndDate?: Date;
-  votingStartDate: Date;
-  votingEndDate: Date;
-  consumptionStartDate: Date;
-  consumptionEndDate: Date;
-  status:
-    | 'setup'
-    | 'suggestions_open'
-    | 'suggestions_closed'
-    | 'voting_open'
-    | 'voting_closed'
-    | 'completed';
-  isActive: boolean;
-  createdBy: Types.ObjectId;
-  candidates: IClubMediaCandidate[];
-  winnerCandidate?: {
-    mediaId: string;
-    title: string;
-    description?: string;
-    image?: string;
-  };
-  completedAt?: Date;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface IClubMedia {
-  _id?: Types.ObjectId;
-  mediaId?: string;
-  mediaType:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'vn'
-    | 'video'
-    | 'movie'
-    | 'game'
-    | 'book';
-  title: string;
-  description?: string;
-  startDate: Date;
-  endDate: Date;
-  isActive: boolean;
-  addedBy: Types.ObjectId;
-  votingId?: Types.ObjectId;
-  votes: Array<{
-    user: Types.ObjectId;
-    vote: number;
-  }>;
-  mediaDocument?: IMediaDocument;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface IClubGoal {
-  _id?: Types.ObjectId;
-  title?: string;
-  description?: string;
-  createdBy?: Types.ObjectId;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
-  target: number;
-  period: 'weekly' | 'monthly' | 'custom' | 'indefinite';
-  currentProgress: number;
-  isActive: boolean;
-  startDate?: Date;
-  endDate?: Date;
-  completedAt?: Date;
-  createdAt?: Date;
-}
-
 export const DUEL_METRICS = [
   'time',
   'chars',
@@ -1556,51 +1406,6 @@ export interface IDuel extends Document {
   updatedAt: Date;
 }
 
-export const CLUB_CHALLENGE_METRICS = [
-  'time',
-  'chars',
-  'pages',
-  'episodes',
-  'active_days'
-] as const;
-export type ClubChallengeMetric = (typeof CLUB_CHALLENGE_METRICS)[number];
-export type ClubObjectiveMode = 'collective' | 'individual';
-export type ClubObjectivePeriod =
-  | 'weekly'
-  | 'monthly'
-  | 'custom'
-  | 'indefinite';
-export type ClubChallengeScope = 'global' | 'official' | 'club';
-export type ClubChallengeStatus =
-  | 'scheduled'
-  | 'active'
-  | 'completed'
-  | 'cancelled';
-export type ClubChallengeVisibility = 'public' | 'members';
-
-export interface IClubChallenge extends Document {
-  _id: Types.ObjectId;
-  title: string;
-  description: string;
-  creator: Types.ObjectId;
-  club?: Types.ObjectId | null;
-  mode: ClubObjectiveMode;
-  period?: ClubObjectivePeriod;
-  /** Links legacy embedded club goals to their unified objective. */
-  legacyGoalId?: Types.ObjectId;
-  scope: ClubChallengeScope;
-  startDate: Date;
-  endDate: Date;
-  metric: ClubChallengeMetric;
-  goal: number;
-  participants: Types.ObjectId[];
-  completedParticipants: Types.ObjectId[];
-  status: ClubChallengeStatus;
-  visibility: ClubChallengeVisibility;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 export interface IMediaReview extends Document {
   _id: Types.ObjectId;
   user: Types.ObjectId;
@@ -1625,71 +1430,6 @@ export interface IMediaReview extends Document {
   updatedAt?: Date;
 }
 
-export interface IClub extends Document {
-  _id: Types.ObjectId;
-  name: string;
-  description?: string;
-  avatar?: string;
-  banner?: string;
-  isPublic: boolean;
-  level: number;
-  totalXp: number;
-  members: IClubMember[];
-  currentMedia: IClubMedia[];
-  clubGoals: IClubGoal[];
-  pinnedActivities: Types.ObjectId[];
-  pinnedObjective?: Types.ObjectId | null;
-  tags: string[];
-  memberLimit: number;
-  rules?: string;
-  isActive: boolean;
-  legacyMediaVotings?: IClubMediaVoting[];
-  migratedMediaVotingsAt?: Date;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface ICreateClubRequest {
-  name: string;
-  description?: string;
-  isPublic?: boolean;
-  tags?: string[];
-  rules?: string;
-  memberLimit?: number;
-  clubGoals?: IClubGoal[];
-}
-
-export interface IClubResponse {
-  _id: Types.ObjectId;
-  name: string;
-  description?: string;
-  avatar?: string;
-  banner?: string;
-  isPublic: boolean;
-  level: number;
-  totalXp: number;
-  members: IClubMember[];
-  currentMedia: IClubMedia[];
-  clubGoals: IClubGoal[];
-  tags: string[];
-  memberLimit: number;
-  rules?: string;
-  isActive: boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
-  memberCount: number;
-  isUserMember: boolean;
-  userRole?: ClubRole;
-  userStatus?: 'active' | 'pending' | 'banned';
-}
-
-export interface IClubListResponse {
-  clubs: IClubResponse[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 /**
  * Every notification kind the platform can emit. Adding a new kind is a
  * one-line change here plus a `createNotification` call at the event source:
@@ -1706,15 +1446,6 @@ export const NOTIFICATION_TYPES = [
   'activity_reaction',
   'activity_comment',
   'media_recommendation',
-  // Clubs
-  'club_join_request',
-  'club_join_approved',
-  'club_join_rejected',
-  'club_member_removed',
-  'club_media_added',
-  'club_voting_started',
-  'club_voting_finished',
-  'club_leadership_transferred',
   // Duels
   'duel_challenge',
   'duel_accepted',
@@ -1751,7 +1482,6 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
  * are grouped under `activity`.
  */
 export type NotificationSectionType =
-  | 'club_join_requests'
   | 'changelog'
   | 'activity';
 
@@ -1789,7 +1519,7 @@ export interface INotificationSummaryItem {
   /** Translation key for `label`. The client falls back to `label` without it. */
   labelKey?: string;
   count: number;
-  type: NotificationType | 'club_join_requests';
+  type: NotificationType;
   meta?: Record<string, string>;
 }
 
@@ -2011,23 +1741,18 @@ export type AchievementConditionType =
   | 'weeklyHours'
   | 'sessionsInDay'
   | 'platformAge'
-  | 'clubsCreated'
-  | 'clubMvp'
   | 'mediaTypesInWeek'
   | 'mediaReleasedBefore'
   | 'logDuringAiring'
-  | 'clubsJoined'
   | 'distinctMediaCount'
   | 'consecutiveDaysWithHours'
   | 'singleSessionHours'
   | 'rapidSuccession'
   | 'streakComeback'
   | 'streakAfterBreak'
-  | 'rankDethroned'
   | 'secretAchievementCount'
   | 'earlyAdopter'
   | 'completedMediaCount'
-  | 'completedClubChallenges'
   | 'duelsWon'
   | 'readingListeningLevel'
   | 'readingListeningDays'
@@ -2093,9 +1818,7 @@ export interface IAchievementCheckContext {
     | 'streak'
     | 'levelup'
     | 'mediaComplete'
-    | 'clubChallengeComplete'
     | 'duelComplete'
-    | 'clubJoin'
     | 'manual';
   log?: ILog;
   streakValue?: number;

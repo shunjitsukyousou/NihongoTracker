@@ -48,3 +48,7 @@ skills-lock.json
 
 # Local planning notes
 PLAN_MIGRACION_ANILIST.md
+
+# Data folder of older versions and backup files
+Backend/data/
+*.jsonl.gz

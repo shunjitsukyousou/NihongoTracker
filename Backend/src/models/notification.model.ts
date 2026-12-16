@@ -17,7 +17,7 @@ const NotificationSchema = new Schema<INotification>(
     // and keep rendering their stored English, so no backfill is needed.
     titleKey: { type: String, trim: true, maxlength: 100, default: null },
     bodyKey: { type: String, trim: true, maxlength: 100, default: null },
-    // Frontend route the notification links to (e.g. "/clubs/<id>?tab=members").
+    // Frontend route the notification links to (for example "/achievements").
     link: { type: String, trim: true, maxlength: 500 },
     // Optional image shown instead of the actor avatar (media cover, etc).
     image: { type: String, trim: true, maxlength: 500 },

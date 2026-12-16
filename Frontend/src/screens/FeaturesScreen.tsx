@@ -9,7 +9,6 @@ import {
   Timer,
   Calendar,
   BarChart,
-  Trophy,
   Gauge,
   GitCompare,
   Layers,
@@ -106,7 +105,6 @@ const FEATURE_CATEGORIES: FeatureCategory[] = [
     headerIconClass: 'p-3 rounded-xl bg-base-200 text-info shrink-0',
     itemIconClass: 'w-4 h-4 text-info',
     features: [
-      { id: 'rankings', icon: Trophy, highlight: true },
       { id: 'comparison', icon: GitCompare },
       { id: 'profiles', icon: Users },
       { id: 'sharedMedia', icon: Eye },
@@ -115,21 +113,6 @@ const FEATURE_CATEGORIES: FeatureCategory[] = [
       { id: 'reviews', icon: MessageSquare },
       { id: 'notifications', icon: Bell },
       { id: 'profileCustomization', icon: Palette },
-    ],
-  },
-  {
-    id: 'clubs',
-    icon: Users,
-    headerIconClass:
-      'p-3 rounded-xl bg-base-200 text-warning shrink-0',
-    itemIconClass: 'w-4 h-4 text-warning',
-    features: [
-      { id: 'createJoin', icon: Users },
-      { id: 'mediaTracking', icon: Layers },
-      { id: 'memberRankings', icon: Trophy },
-      { id: 'statistics', icon: BarChart },
-      { id: 'voting', icon: Heart },
-      { id: 'activity', icon: TrendingUp },
     ],
   },
   {
@@ -190,9 +173,6 @@ function FeaturesScreen() {
             <Link to="/register" className="btn btn-primary btn-lg gap-2 px-8">
               {t('features.hero.ctaPrimary')}
               <ArrowRight className="w-5 h-5" />
-            </Link>
-            <Link to="/ranking" className="btn btn-ghost btn-lg px-8">
-              {t('features.hero.ctaSecondary')}
             </Link>
           </div>
         </div>
@@ -351,9 +331,6 @@ function FeaturesScreen() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <Link to="/register" className="btn btn-primary btn-lg px-8">
               {t('features.cta.primary')}
-            </Link>
-            <Link to="/ranking" className="btn btn-ghost btn-lg px-8">
-              {t('features.cta.secondary')}
             </Link>
           </div>
           <p className="mt-8 text-sm text-base-content/70">

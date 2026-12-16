@@ -435,13 +435,7 @@ function WrappedCard({
   const locale = i18n.language;
   const number = (value: number, digits = 0) =>
     formatNumber(value, { maximumFractionDigits: digits });
-  const { totals, ranking } = stats;
-  const monthName = new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    timeZone: 'UTC',
-  });
-  const monthLabel = (month: number) =>
-    monthName.format(new Date(Date.UTC(2000, month - 1, 1)));
+  const { totals } = stats;
   const totalHours = hours(totals.time);
   const readingShare =
     totals.time > 0 ? (totals.readingTime / totals.time) * 100 : 0;
@@ -575,30 +569,6 @@ function WrappedCard({
             label={t('wrapped.reviews')}
             value={number(stats.reviewsWritten)}
           />
-          {ranking?.bestMonthly && (
-            <StatPill
-              label={t('wrapped.bestMonthlyRank')}
-              value={`#${ranking.bestMonthly.position} · ${monthLabel(ranking.bestMonthly.month)}`}
-            />
-          )}
-          {ranking && ranking.firstPlaceMonths.length > 0 && (
-            <StatPill
-              label={t('wrapped.firstPlaceMonths')}
-              value={ranking.firstPlaceMonths.map(monthLabel).join(', ')}
-              wrap
-            />
-          )}
-          {ranking?.globalEnd != null && (
-            <StatPill
-              label={t('wrapped.globalRank')}
-              value={
-                ranking.globalStart != null &&
-                ranking.globalStart !== ranking.globalEnd
-                  ? `#${ranking.globalStart} → #${ranking.globalEnd}`
-                  : `#${ranking.globalEnd}`
-              }
-            />
-          )}
         </div>
 
         <div className="grid gap-4 @3xl:col-span-8 @3xl:grid-cols-2 @5xl:col-span-9 @5xl:grid-cols-3">

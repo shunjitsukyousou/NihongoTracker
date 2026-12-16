@@ -12,15 +12,12 @@ import {
   Target,
   TrendingUp,
   Trophy,
-  UserMinus,
   UserPlus,
-  Users,
-  Vote,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { INotificationListItem, NotificationType } from '../types';
 
-type NotificationKind = NotificationType | 'club_join_requests';
+type NotificationKind = NotificationType;
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
   review_like: Heart,
@@ -32,15 +29,6 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   activity_reaction: Heart,
   activity_comment: MessageCircle,
   media_recommendation: BookOpen,
-  club_join_request: Users,
-  club_join_requests: Users,
-  club_join_approved: UserPlus,
-  club_join_rejected: UserMinus,
-  club_member_removed: UserMinus,
-  club_media_added: BookOpen,
-  club_voting_started: Vote,
-  club_voting_finished: Vote,
-  club_leadership_transferred: Users,
   duel_challenge: Swords,
   duel_accepted: Swords,
   duel_declined: Swords,
@@ -76,12 +64,6 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
   activity_reaction: 'text-error bg-error/10',
   activity_comment: 'text-info bg-info/10',
   media_recommendation: 'text-primary bg-primary/10',
-  club_join_request: 'text-primary bg-primary/10',
-  club_join_requests: 'text-primary bg-primary/10',
-  club_media_added: 'text-primary bg-primary/10',
-  club_voting_started: 'text-primary bg-primary/10',
-  club_voting_finished: 'text-primary bg-primary/10',
-  club_leadership_transferred: 'text-primary bg-primary/10',
   duel_challenge: 'text-primary bg-primary/10',
   duel_accepted: 'text-success bg-success/10',
   duel_declined: 'text-error bg-error/10',
@@ -97,12 +79,9 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
   level_up: 'text-warning bg-warning/10',
   goal_completed: 'text-success bg-success/10',
   media_request_approved: 'text-success bg-success/10',
-  club_join_approved: 'text-success bg-success/10',
   media_request_rejected: 'text-error bg-error/10',
   vn_ending_approved: 'text-success bg-success/10',
   vn_ending_rejected: 'text-error bg-error/10',
-  club_join_rejected: 'text-error bg-error/10',
-  club_member_removed: 'text-error bg-error/10',
   streak_lost: 'text-error bg-error/10',
   insights_digest: 'text-accent bg-accent/10',
   changelog: 'text-primary bg-primary/10',
@@ -122,12 +101,6 @@ const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   activity_reaction: 'bg-error text-error-content',
   activity_comment: 'bg-info text-info-content',
   media_recommendation: 'bg-primary text-primary-content',
-  club_join_request: 'bg-primary text-primary-content',
-  club_join_requests: 'bg-primary text-primary-content',
-  club_media_added: 'bg-primary text-primary-content',
-  club_voting_started: 'bg-primary text-primary-content',
-  club_voting_finished: 'bg-primary text-primary-content',
-  club_leadership_transferred: 'bg-primary text-primary-content',
   duel_challenge: 'bg-primary text-primary-content',
   duel_accepted: 'bg-success text-success-content',
   duel_declined: 'bg-error text-error-content',
@@ -143,12 +116,9 @@ const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   level_up: 'bg-warning text-warning-content',
   goal_completed: 'bg-success text-success-content',
   media_request_approved: 'bg-success text-success-content',
-  club_join_approved: 'bg-success text-success-content',
   media_request_rejected: 'bg-error text-error-content',
   vn_ending_approved: 'bg-success text-success-content',
   vn_ending_rejected: 'bg-error text-error-content',
-  club_join_rejected: 'bg-error text-error-content',
-  club_member_removed: 'bg-error text-error-content',
   streak_lost: 'bg-error text-error-content',
   insights_digest: 'bg-accent text-accent-content',
   changelog: 'bg-primary text-primary-content',
@@ -174,8 +144,8 @@ export function getNotificationBadgeAccent(type?: string): string {
 }
 
 /**
- * Stored notifications carry their own `link`. Legacy derived notifications
- * (club join requests, changelog) still need the hardcoded fallbacks.
+ * Stored notifications carry their own `link`. The derived changelog
+ * notification needs a fallback.
  */
 export function getNotificationLink(item: INotificationListItem): string {
   if (item.link) {
@@ -186,8 +156,7 @@ export function getNotificationLink(item: INotificationListItem): string {
     return '/changelog';
   }
 
-  const clubId = item.meta?.clubId || item.id;
-  return `/clubs/${clubId}?tab=members`;
+  return '/';
 }
 
 /** Show the actor avatar only when there is a real actor behind the event. */

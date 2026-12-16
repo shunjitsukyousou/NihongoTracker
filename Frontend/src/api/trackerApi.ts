@@ -1,6 +1,6 @@
 import axiosInstance from './axiosConfig';
 import { isNativeApp } from '../utils/nativeRuntime';
-import { loginMobile, logoutMobile } from '../offline/mobileSession';
+import { getMobileAccessToken, startMobileSession } from '../offline/mobileSession';
 import {
   getPendingOfflineLogs,
   isOfflineMutationError,
@@ -15,13 +15,9 @@ import { celebrateLog } from '../store/logCelebration';
 import { fetchAnilistSyncPayload } from './anilistApi';
 import {
   ILoginResponse,
-  IRegisterInput,
-  ILoginInput,
   ICreateLog,
   ILog,
   IUser,
-  IRankingResponse,
-  IRankingParams,
   ILogsParams,
   IMediaDocument,
   IImmersionList,
@@ -40,8 +36,6 @@ import {
   ISocialSummary,
   ITag,
   SearchResultType,
-  IRankingSummary,
-  IRankingHistory,
   ITextSession,
   ITextLine,
   ITextSessionHistoryEntry,
@@ -83,66 +77,13 @@ export async function calculateXpScenarioFn(
   return data;
 }
 
-export async function registerUserFn(
-  user: IRegisterInput
-): Promise<ILoginResponse> {
-  const userParams = Object.entries(user).reduce((params, [key, value]) => {
-    params.append(key, value);
-    return params;
-  }, new URLSearchParams());
-
-  const { data } = await api.post<ILoginResponse>('auth/register', userParams);
-  if (isNativeApp()) {
-    return loginMobile(user.username, user.password);
-  }
-  return data;
-}
-
-export async function loginUserFn(user: ILoginInput): Promise<ILoginResponse> {
-  if (isNativeApp()) return loginMobile(user.login, user.password);
-  const userParams = Object.entries(user).reduce((params, [key, value]) => {
-    params.append(key, value);
-    return params;
-  }, new URLSearchParams());
-
-  const { data } = await api.post<ILoginResponse>('auth/login', userParams);
-  return data;
-}
-
-export async function logoutUserFn() {
-  if (isNativeApp()) return logoutMobile();
-  const { data } = await api.post('auth/logout');
-  return data;
-}
-
-export async function forgotPasswordFn(email: string) {
-  const { data } = await api.post('auth/forgot-password', { email });
-  return data;
-}
-
-export async function resetPasswordFn(
-  token: string,
-  password: string,
-  passwordConfirmation: string
-) {
-  const { data } = await api.post(`auth/reset-password/${token}`, {
-    password,
-    passwordConfirmation,
-  });
-  return data;
-}
-
-export async function resendVerificationEmailFn() {
-  const { data } = await api.post('auth/resend-verification');
-  return data;
-}
-
-export async function getPublicStatsFn(): Promise<{
-  totalUsers: number;
-  totalLogs: number;
-  totalXp: number;
-}> {
-  const { data } = await api.get('auth/stats');
+/**
+ * Loads the account that the app uses. The app has no sign-in, so the server
+ * always answers with its local owner.
+ */
+export async function loadLocalOwnerFn(): Promise<ILoginResponse> {
+  if (isNativeApp() && !getMobileAccessToken()) return startMobileSession();
+  const { data } = await api.get<ILoginResponse>('users/me');
   return data;
 }
 
@@ -161,7 +102,7 @@ export async function searchUsersFn(
 }
 
 export async function updateUserFn(updateValues: FormData): Promise<ILoginResponse> {
-  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'language', 'blurAdultContent', 'hideAdultFromSearch', 'hideUnmatchedLogsAlert', 'hideRankingFeatures']);
+  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'language', 'blurAdultContent', 'hideAdultFromSearch', 'hideUnmatchedLogsAlert']);
   const safeFields: Record<string, string> = {};
   let safe = true;
   for (const [key, value] of updateValues.entries()) {
@@ -198,57 +139,6 @@ export async function updateUserFn(updateValues: FormData): Promise<ILoginRespon
 
 export async function clearUserDataFn(username: string) {
   const { data } = await api.post(`users/cleardata`, { username });
-  return data;
-}
-
-export async function getRankingFn(params?: IRankingParams) {
-  const { data } = await api.get<IRankingResponse[]>(`users/ranking`, {
-    params,
-  });
-  return data;
-}
-
-export async function getMediumRankingFn(params: {
-  page?: number;
-  limit?: number;
-  type:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'reading'
-    | 'vn'
-    | 'game'
-    | 'video'
-    | 'movie'
-    | 'tv show'
-    | 'book'
-    | 'audio';
-  metric: 'xp' | 'time' | 'episodes' | 'chars' | 'pages';
-  audience?: import('../types').RankingAudience;
-  timeFilter?: string;
-  timezone?: string;
-  start?: string;
-  end?: string;
-}) {
-  const { data } = await api.get<
-    Array<{
-      username: string;
-      avatar?: string;
-      stats?: { userLevel?: number };
-      xp?: number;
-      hours?: number;
-      episodes?: number;
-      chars?: number;
-      pages?: number;
-      patreon?: {
-        isActive: boolean;
-        tier: 'donator' | 'enthusiast' | 'consumer' | null;
-        customBadgeText?: string;
-        badgeColor?: string;
-        badgeTextColor?: string;
-      };
-    }>
-  >(`users/ranking/media`, { params });
   return data;
 }
 
@@ -599,6 +489,28 @@ export async function getFeatureFlagsFn() {
   return data;
 }
 
+export interface IBackupSummary {
+  collections: number;
+  documents: number;
+  files: number;
+}
+
+export async function downloadBackupFn() {
+  const { data } = await api.get<Blob>('admin/backup', {
+    responseType: 'blob',
+    timeout: 0,
+  });
+  return data;
+}
+
+export async function restoreBackupFn(file: File) {
+  const { data } = await api.post<IBackupSummary>('admin/backup', file, {
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 0,
+  });
+  return data;
+}
+
 export async function updateFeatureFlagFn(
   key: keyof IFeatureFlags,
   enabled: boolean
@@ -703,24 +615,6 @@ export async function getRecentLogsFn(username: string | undefined) {
   if (!owner || !currentUser) return data;
   const operations = await getPendingOfflineLogs(currentUser._id);
   return [...operations.map((operation) => queuedLog(operation, currentUser)), ...data].slice(0, 10);
-}
-
-export async function getRankingSummaryFn(username: string, timezone?: string) {
-  const params = timezone ? { timezone } : undefined;
-  const { data } = await api.get<IRankingSummary>(
-    `users/${username}/ranking-summary`,
-    { params }
-  );
-  return data;
-}
-
-export async function getRankingHistoryFn(
-  username: string
-): Promise<IRankingHistory> {
-  const { data } = await api.get<IRankingHistory>(
-    `users/${username}/ranking-history`
-  );
-  return data;
 }
 
 export async function getGlobalFeedFn(params?: {
@@ -1198,7 +1092,6 @@ export interface IAdminBannedUser {
   _id: string;
   username: string;
   roles: string[];
-  rankingBanned: boolean;
   banned: boolean;
   banReason: string;
   updatedAt: string | null;
@@ -1210,13 +1103,13 @@ export interface IAdminBannedUsersResponse {
   total: number;
   page: number;
   totalPages: number;
-  type: 'all' | 'ranking' | 'site';
+  type: 'all' | 'site';
 }
 
 export async function getAdminBannedUsersFn(params: {
   page?: number;
   limit?: number;
-  type?: 'all' | 'ranking' | 'site';
+  type?: 'all' | 'site';
 }): Promise<IAdminBannedUsersResponse> {
   const { data } = await api.get<IAdminBannedUsersResponse>(
     'admin/users/banned',
@@ -1447,23 +1340,12 @@ export async function adminMarkUntrackedToInProgressFn() {
   };
 }
 
-export async function adminResetPasswordFn(
-  userId: string,
-  newPassword: string
-) {
-  const { data } = await api.post(`admin/users/${userId}/reset-password`, {
-    newPassword,
-  });
-  return data;
-}
-
 export async function adminGetUserModerationFn(username: string) {
   const { data } = await api.get(`admin/users/username/${username}/moderation`);
   return data as {
     username: string;
     roles: string[];
     moderation: {
-      rankingBanned: boolean;
       banned: boolean;
       banReason?: string;
       updatedAt?: string | null;
@@ -1485,7 +1367,6 @@ export async function adminGetUserModerationFn(username: string) {
 export async function adminUpdateUserModerationFn(
   username: string,
   payload: {
-    rankingBanned?: boolean;
     banned?: boolean;
     banReason?: string;
   }
@@ -2022,51 +1903,6 @@ export async function getGanttDataFn(
   return data;
 }
 
-export interface IGlobalImmersionRankingItem {
-  rank: number;
-  mediaId: string;
-  type: string;
-  title: string;
-  titleEnglish?: string;
-  contentImage?: string;
-  totalHours: number;
-  totalXp: number;
-  userCount: number;
-  logCount: number;
-}
-
-export interface IGlobalImmersionRankingResponse {
-  items: IGlobalImmersionRankingItem[];
-  page: number;
-  limit: number;
-  hasNextPage: boolean;
-}
-
-export async function getGlobalImmersionRankingFn(params: {
-  page?: number;
-  limit?: number;
-  metric: 'xp' | 'hours';
-  types?: string[];
-  timezone?: string;
-  start?: string;
-  end?: string;
-}): Promise<IGlobalImmersionRankingResponse> {
-  const queryParams = new URLSearchParams();
-  queryParams.set('metric', params.metric);
-  if (params.page) queryParams.set('page', String(params.page));
-  if (params.limit) queryParams.set('limit', String(params.limit));
-  if (params.timezone) queryParams.set('timezone', params.timezone);
-  if (params.start) queryParams.set('start', params.start);
-  if (params.end) queryParams.set('end', params.end);
-  params.types?.forEach((type) => queryParams.append('type', type));
-
-  const { data } = await api.get<IGlobalImmersionRankingResponse>(
-    'users/immersion-ranking/global',
-    { params: queryParams }
-  );
-  return data;
-}
-
 // ─── Achievement API ──────────────────────────────────────────────────────────
 
 export async function getAchievementsFn(): Promise<IAchievement[]> {
@@ -2181,23 +2017,6 @@ export async function adminBackfillAchievementsFn(): Promise<{
   return data;
 }
 
-export async function adminBackfillRankingHistoryFn(): Promise<{
-  message: string;
-  weeks: number;
-  snapshots: number;
-}> {
-  const { data } = await api.post('admin/ranking-history/backfill');
-  return data;
-}
-
-export async function adminBackfillRankAchievementsFn(): Promise<{
-  message: string;
-  weeks: number;
-  granted: number;
-}> {
-  const { data } = await api.post('admin/rank-achievements/backfill');
-  return data;
-}
 
 export interface IActivityBackfillStatus {
   running: boolean;

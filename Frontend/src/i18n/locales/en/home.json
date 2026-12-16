@@ -90,7 +90,6 @@
       "subtitle": "See what the community is immersing in right now",
       "empty": "No activity for the selected filters.",
       "emptyScopes": {
-        "clubs": "There is no activity from your clubs yet.",
         "following": "There is no activity from people you follow yet.",
         "global": "There is no public activity yet."
       },
@@ -99,7 +98,6 @@
       "loadMore": "Load more activity",
       "retry": "Try again",
       "scopes": {
-        "clubs": "Clubs",
         "following": "Following",
         "global": "Global"
       },
@@ -119,11 +117,6 @@
       "change": "{{percent}}% vs. last month",
       "noChange": "No change"
     },
-    "ranking": {
-      "gap": "<xp>{{xp}} XP behind </xp><user>{{username}}</user> this month",
-      "leading": "You are leading the monthly ranking!",
-      "notRanked": "Log something to enter this month’s ranking."
-    },
     "recentMedia": "Recent Media",
     "jumpBackIn": "Jump back in",
     "swipe": "Swipe",
@@ -136,7 +129,6 @@
     "actions": {
       "createLog": "Create Log",
       "profile": "Profile",
-      "rankings": "Rankings",
       "cancel": "Cancel",
       "hide": "Hide"
     },
@@ -146,7 +138,6 @@
       "days_other": "{{count}} days",
       "hint": "Keep it burning with daily immersion"
     },
-    "monthlyRanking": "Monthly Ranking",
     "immersion": {
       "title": "This Month's Immersion",
       "subtitle": "Compared to the same period last month"
@@ -194,8 +185,7 @@
       "badge": "Built for immersion",
       "title": "Track the Japanese you <hl>read, watch, and hear</hl>",
       "subtitle": "Log your immersion, see the numbers, earn XP, and join clubs with other learners.",
-      "ctaPrimary": "Start for Free",
-      "ctaSecondary": "View Leaderboard"
+      "ctaPrimary": "Start for Free"
     },
     "stats": {
       "features": "Features",
@@ -309,10 +299,6 @@
         "title": "Social Features & Competition",
         "description": "Connect with fellow learners and compare progress",
         "items": {
-          "rankings": {
-            "title": "Global Rankings",
-            "description": "Compete on leaderboards by XP, time, and different metrics"
-          },
           "comparison": {
             "title": "User Comparison",
             "description": "Compare your stats with other learners on specific media"
@@ -344,36 +330,6 @@
           "profileCustomization": {
             "title": "Profile Customization",
             "description": "Personalize profile layouts, colors, titles, frames, and visual effects"
-          }
-        }
-      },
-      "clubs": {
-        "title": "Immersion Clubs",
-        "description": "Join or create communities around specific content",
-        "items": {
-          "createJoin": {
-            "title": "Create & Join Clubs",
-            "description": "Form groups around anime, manga, or book clubs"
-          },
-          "mediaTracking": {
-            "title": "Club Media Tracking",
-            "description": "Collectively track progress on club-selected content"
-          },
-          "memberRankings": {
-            "title": "Member Rankings",
-            "description": "See how you rank against other club members"
-          },
-          "statistics": {
-            "title": "Club Statistics",
-            "description": "View aggregated stats for all club members"
-          },
-          "voting": {
-            "title": "Media Voting",
-            "description": "Vote on what content the club should read/watch next"
-          },
-          "activity": {
-            "title": "Activity Tracking",
-            "description": "Monitor club engagement and progress over time"
           }
         }
       },
@@ -435,17 +391,11 @@
       "title": "Ready to start?",
       "subtitle": "Track your immersion for free.",
       "primary": "Start tracking",
-      "secondary": "Browse rankings →",
       "madeWith": "Made with ❤️ by a fellow learner"
     }
   },
   "hero": {
     "builtForVn": "Built for visual<br />novel readers",
-    "clubBody": "Join or create an immersion club. Vote on titles and compare progress with the group.",
-    "clubBullet1": "Vote to decide what media to consume together next",
-    "clubBullet2": "Public and private clubs with tags",
-    "clubBullet3": "Find clubs by genre, style, or level",
-    "clubs": "Clubs",
     "dashboardAlt": "NihongoTracker Dashboard",
     "freeForever": "Core tracking features are free",
     "friendly": "A little friendly<br />competition",
@@ -454,7 +404,6 @@
     "hookerBullet1": "Multiplayer texthooker rooms for shared reading sessions",
     "hookerBullet2": "Full session history per title",
     "hookerBullet3": "Easy one-click reading session logging",
-    "leaderboards": "Leaderboards",
     "learnBetter": "Learn better<br />together",
     "logBody": "Search a title, add your numbers, and save the log.",
     "logBullet1": "Anime, manga, VNs, audio, light novels & more",
@@ -462,10 +411,6 @@
     "logBullet3": "XP and streaks calculated automatically",
     "logInstant": "Log in an instant",
     "logTracking": "Log Tracking",
-    "rankBody": "See how you rank against other learners globally or by medium.",
-    "rankBullet1": "Global & per-medium rankings",
-    "rankBullet2": "Monthly & all-time leaderboards",
-    "rankBullet3": "Filters for time range, medium, and listening/reading",
     "seeFeatures": "See all features",
     "seeHowFar": "See exactly how far<br />you've come",
     "startTracking": "Start Tracking",
@@ -494,9 +439,7 @@
     "alt": {
       "screenshot": "Screenshot",
       "logTracking": "Log Tracking",
-      "statistics": "Statistics",
-      "leaderboards": "Leaderboards",
-      "clubs": "Clubs"
+      "statistics": "Statistics"
     }
   }
 }

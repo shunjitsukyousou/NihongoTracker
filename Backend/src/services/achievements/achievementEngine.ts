@@ -16,23 +16,18 @@ import { evaluateSingleDayHours } from './conditions/singleDayHours.condition.js
 import { evaluateWeeklyHours } from './conditions/weeklyHours.condition.js';
 import { evaluateSessionsInDay } from './conditions/sessionsInDay.condition.js';
 import { evaluatePlatformAge } from './conditions/platformAge.condition.js';
-import { evaluateClubsCreated } from './conditions/clubsCreated.condition.js';
-import { evaluateClubMvp } from './conditions/clubMvp.condition.js';
 import { evaluateMediaTypesInWeek } from './conditions/mediaTypesInWeek.condition.js';
 import { evaluateMediaReleasedBefore } from './conditions/mediaReleasedBefore.condition.js';
 import { evaluateLogDuringAiring } from './conditions/logDuringAiring.condition.js';
-import { evaluateClubsJoined } from './conditions/clubsJoined.condition.js';
 import { evaluateDistinctMediaCount } from './conditions/distinctMediaCount.condition.js';
 import { evaluateConsecutiveDaysWithHours } from './conditions/consecutiveDaysWithHours.condition.js';
 import { evaluateSingleSessionHours } from './conditions/singleSessionHours.condition.js';
 import { evaluateRapidSuccession } from './conditions/rapidSuccession.condition.js';
 import { evaluateStreakComeback } from './conditions/streakComeback.condition.js';
 import { evaluateStreakAfterBreak } from './conditions/streakAfterBreak.condition.js';
-import { evaluateRankDethroned } from './conditions/rankDethroned.condition.js';
 import { evaluateSecretAchievementCount } from './conditions/secretAchievementCount.condition.js';
 import { evaluateEarlyAdopter } from './conditions/earlyAdopter.condition.js';
 import { evaluateCompletedMediaCount } from './conditions/completedMediaCount.condition.js';
-import { evaluateCompletedClubChallenges } from './conditions/completedClubChallenges.condition.js';
 import { evaluateDuelsWon } from './conditions/duelsWon.condition.js';
 import { evaluateReadingListeningLevel } from './conditions/readingListeningLevel.condition.js';
 import { evaluateReadingListeningDays } from './conditions/readingListeningDays.condition.js';
@@ -43,7 +38,6 @@ import {
 import User from '../../models/user.model.js';
 import { isValidTimezone } from '../../constants/timezone.js';
 import { recordAchievementActivity } from '../activityEvents.service.js';
-import { isRankingAchievementKey } from './rankingVisibility.js';
 import { grantWeekendWarriorOnLog } from './cronAchievements.service.js';
 
 // Condition types whose result depends on where calendar days / clock hours fall
@@ -140,11 +134,7 @@ export async function evaluateCondition(
     case 'platformAge':
       return evaluatePlatformAge(userId, condition.threshold ?? 365);
 
-    case 'clubsCreated':
-      return evaluateClubsCreated(userId, condition.threshold ?? 1);
 
-    case 'clubMvp':
-      return evaluateClubMvp(userId, condition.threshold ?? 1);
 
     case 'mediaTypesInWeek':
       return evaluateMediaTypesInWeek(
@@ -154,8 +144,6 @@ export async function evaluateCondition(
         condition.days ?? 7
       );
 
-    case 'clubsJoined':
-      return evaluateClubsJoined(userId, condition.threshold ?? 1);
 
     case 'distinctMediaCount':
       return evaluateDistinctMediaCount(userId, condition.threshold ?? 1);
@@ -184,8 +172,6 @@ export async function evaluateCondition(
         timezone
       );
 
-    case 'rankDethroned':
-      return evaluateRankDethroned(userId);
 
     case 'secretAchievementCount':
       return evaluateSecretAchievementCount(userId, condition.threshold ?? 5);
@@ -196,8 +182,6 @@ export async function evaluateCondition(
     case 'completedMediaCount':
       return evaluateCompletedMediaCount(userId, condition.threshold ?? 1);
 
-    case 'completedClubChallenges':
-      return evaluateCompletedClubChallenges(userId, condition.threshold ?? 1);
 
     case 'duelsWon':
       return evaluateDuelsWon(userId, condition.threshold ?? 1);
@@ -342,17 +326,6 @@ async function checkEvaluatedAchievements(
 
     if (unearnedAchievements.length === 0) return [];
 
-    const hasRankingAchievements = unearnedAchievements.some((achievement) =>
-      isRankingAchievementKey(achievement.key)
-    );
-    const userPreference = hasRankingAchievements
-      ? await User.findById(userId)
-          .select('settings.hideRankingFeatures')
-          .lean()
-      : null;
-    const hideRankingFeatures =
-      userPreference?.settings?.hideRankingFeatures === true;
-
     // One lookup per check, and only when a date-based condition is in play
     const needsTimezone = unearnedAchievements.some((a) =>
       TIMEZONE_SENSITIVE_CONDITIONS.has(a.condition?.type)
@@ -381,33 +354,30 @@ async function checkEvaluatedAchievements(
                 achievement: achievement._id,
                 unlockedAt: new Date(),
                 progress,
-                notified:
-                  hideRankingFeatures && isRankingAchievementKey(achievement.key),
+                notified: false,
               },
             },
             { upsert: true, new: false }
           );
           newlyGranted.push(achievement as unknown as IAchievement);
 
-          if (!(hideRankingFeatures && isRankingAchievementKey(achievement.key))) {
-            await createNotification({
-              recipient: userId,
-              type: 'achievement_unlocked',
-              title: `Achievement unlocked: ${achievement.name}`,
-              // The client already translates achievement text from its key, so
-              // it only needs the key here, not the English name.
-              titleKey: 'achievement.unlocked',
-              body: achievement.description,
-              bodyKey: 'achievement.unlockedBody',
-              link: '/achievements',
-              entityType: 'achievement',
-              entityId: achievement._id.toString(),
-              meta: {
-                iconSlug: achievement.iconSlug,
-                achievementKey: achievement.key,
-              },
-            });
-          }
+          await createNotification({
+            recipient: userId,
+            type: 'achievement_unlocked',
+            title: `Achievement unlocked: ${achievement.name}`,
+            // The client already translates achievement text from its key, so
+            // it only needs the key here, not the English name.
+            titleKey: 'achievement.unlocked',
+            body: achievement.description,
+            bodyKey: 'achievement.unlockedBody',
+            link: '/achievements',
+            entityType: 'achievement',
+            entityId: achievement._id.toString(),
+            meta: {
+              iconSlug: achievement.iconSlug,
+              achievementKey: achievement.key,
+            },
+          });
           if (context.recordActivity !== false) {
             await recordAchievementActivity(
               userId,
@@ -554,41 +524,31 @@ export async function grantAchievement(
     .select('key name description iconSlug')
     .lean();
 
-  const hideRankingFeatures = isRankingAchievementKey(achievement?.key)
-    ? (
-        await User.findById(userId)
-          .select('settings.hideRankingFeatures')
-          .lean()
-      )?.settings?.hideRankingFeatures === true
-    : false;
-
   await UserAchievement.create({
     user: userId,
     achievement: achievementId,
     unlockedAt: new Date(),
     progress: 0,
-    notified: hideRankingFeatures,
+    notified: false,
     manuallyGranted: true,
   });
 
   if (achievement) {
-    if (!hideRankingFeatures) {
-      await createNotification({
-        recipient: userId,
-        type: 'achievement_unlocked',
-        title: `Achievement unlocked: ${achievement.name}`,
-        titleKey: 'achievement.unlocked',
-        body: achievement.description,
-        bodyKey: 'achievement.unlockedBody',
-        link: '/achievements',
-        entityType: 'achievement',
-        entityId: achievementId.toString(),
-        meta: {
-          iconSlug: achievement.iconSlug,
-          achievementKey: achievement.key,
-        },
-      });
-    }
+    await createNotification({
+      recipient: userId,
+      type: 'achievement_unlocked',
+      title: `Achievement unlocked: ${achievement.name}`,
+      titleKey: 'achievement.unlocked',
+      body: achievement.description,
+      bodyKey: 'achievement.unlockedBody',
+      link: '/achievements',
+      entityType: 'achievement',
+      entityId: achievementId.toString(),
+      meta: {
+        iconSlug: achievement.iconSlug,
+        achievementKey: achievement.key,
+      },
+    });
     if (options.recordActivity !== false) {
       await recordAchievementActivity(
         userId,
@@ -617,19 +577,15 @@ function getRelevantConditions(context: IAchievementCheckContext): string[] {
         'weeklyHours',
         'sessionsInDay',
         'platformAge',
-        'clubsCreated',
-        'clubMvp',
         'mediaTypesInWeek',
         'mediaReleasedBefore',
         'logDuringAiring',
-        'clubsJoined',
         'distinctMediaCount',
         'consecutiveDaysWithHours',
         'singleSessionHours',
         'rapidSuccession',
         'streakComeback',
         'streakAfterBreak',
-        'rankDethroned',
         'secretAchievementCount',
         'earlyAdopter',
         'completedMediaCount',
@@ -647,12 +603,8 @@ function getRelevantConditions(context: IAchievementCheckContext): string[] {
       return ['level', 'totalXp', 'readingListeningLevel'];
     case 'mediaComplete':
       return ['completedMediaCount'];
-    case 'clubChallengeComplete':
-      return ['completedClubChallenges'];
     case 'duelComplete':
       return ['duelsWon'];
-    case 'clubJoin':
-      return ['clubsJoined'];
     case 'manual':
       return [];
     default:

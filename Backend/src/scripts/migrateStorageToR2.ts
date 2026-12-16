@@ -11,7 +11,7 @@
  * Then the real run:
  *   npm run migrate:storage
  * Limit the scan to some collections:
- *   npm run migrate:storage -- --collections=users,clubs
+ *   npm run migrate:storage -- --collections=users
  *
  * You can run it again safely. Migrated URLs no longer match, so they are skipped.
  * Set the R2_* variables in Backend/.env before you run it.
@@ -35,7 +35,6 @@ const MONGO_URI =
 
 const DEFAULT_COLLECTIONS = [
   'users',
-  'clubs',
   'posts',
   'activities',
   'notifications',

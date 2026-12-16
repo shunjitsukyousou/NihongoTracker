@@ -2,6 +2,7 @@ import Spinner from '../components/ui/Spinner';
 import { confirmDialog } from '../utils/confirmDialog';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import FeatureFlagsCard from '../components/FeatureFlagsCard';
+import BackupCard from '../components/BackupCard';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Field from '../components/ui/Field';
 import DatePickerInput from '../components/ui/DatePickerInput';
@@ -22,7 +23,6 @@ import {
   getIgdbDumpSyncStatusFn,
   triggerIgdbDumpSyncFn,
   adminUpdateUserFn,
-  adminResetPasswordFn,
   adminSetPatreonStatusFn,
   syncPatreonMembersFn,
   searchAdminLogsFn,
@@ -37,8 +37,6 @@ import {
   getVndbDumpSyncStatusFn,
   triggerVndbDumpSyncFn,
   adminBackfillAchievementsFn,
-  adminBackfillRankingHistoryFn,
-  adminBackfillRankAchievementsFn,
   adminTriggerActivityBackfillFn,
   getActivityBackfillStatusFn,
   adminTriggerJitenDifficultyBackfillFn,
@@ -191,7 +189,7 @@ function AdminScreen() {
   const [userPage, setUserPage] = useState(1);
   const [bannedUsersPage, setBannedUsersPage] = useState(1);
   const [bannedUsersType, setBannedUsersType] = useState<
-    'all' | 'ranking' | 'site'
+    'all' | 'site'
   >('all');
 
   // User edit modal state
@@ -205,7 +203,6 @@ function AdminScreen() {
     admin: false,
     mod: false,
   });
-  const [newPassword, setNewPassword] = useState('');
   const [grantTier, setGrantTier] = useState<
     'donator' | 'enthusiast' | 'consumer' | ''
   >('');
@@ -443,16 +440,6 @@ function AdminScreen() {
     onError: () => toast.error('Failed to update user'),
   });
 
-  const resetPasswordMutation = useMutation({
-    mutationFn: ({ userId, password }: { userId: string; password: string }) =>
-      adminResetPasswordFn(userId, password),
-    onSuccess: () => {
-      toast.success('Password reset');
-      setNewPassword('');
-    },
-    onError: () => toast.error('Failed to reset password'),
-  });
-
   const setPatreonMutation = useMutation({
     mutationFn: ({
       userId,
@@ -557,22 +544,6 @@ function AdminScreen() {
       toast.success(data.message);
     },
     onError: () => toast.error('Failed to backfill achievements'),
-  });
-
-  const backfillRankingHistoryMutation = useMutation({
-    mutationFn: adminBackfillRankingHistoryFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-    },
-    onError: () => toast.error('Failed to backfill ranking history'),
-  });
-
-  const backfillRankAchievementsMutation = useMutation({
-    mutationFn: adminBackfillRankAchievementsFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-    },
-    onError: () => toast.error('Failed to backfill rank achievements'),
   });
 
   const backfillActivityMutation = useMutation({
@@ -836,7 +807,7 @@ function AdminScreen() {
               </div>
 
               <div className="join">
-                {(['all', 'ranking', 'site'] as const).map((type) => (
+                {(['all', 'site'] as const).map((type) => (
                   <button
                     key={type}
                     type="button"
@@ -875,11 +846,6 @@ function AdminScreen() {
                           <td className="font-medium">{row.username}</td>
                           <td>
                             <div className="flex flex-wrap gap-2">
-                              {row.rankingBanned && (
-                                <span className="badge badge-warning">
-                                  {t('bans.filters.ranking')}
-                                </span>
-                              )}
                               {row.banned && (
                                 <span className="badge badge-error">
                                   {t('bans.filters.site')}
@@ -1662,66 +1628,6 @@ function AdminScreen() {
                       </div>
                     </fieldset>
 
-                    <div className="divider">Password</div>
-
-                    <fieldset className="fieldset">
-                      <legend className="fieldset-legend">
-                        Reset Password
-                      </legend>
-                      <div className="join w-full">
-                        <label className="floating-label join-item flex-1">
-                          <input
-                            type="password"
-                            className="input w-full"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            placeholder=" "
-                          />
-                          <span>New password</span>
-                        </label>
-                        <button
-                          className="join-item btn btn-warning btn-sm"
-                          onClick={() => {
-                            if (newPassword.length < 6) {
-                              toast.error(
-                                'Password must be at least 6 characters'
-                              );
-                              return;
-                            }
-                            resetPasswordMutation.mutate({
-                              userId: selectedUser._id,
-                              password: newPassword,
-                            });
-                          }}
-                          disabled={resetPasswordMutation.isPending}
-                        >
-                          {resetPasswordMutation.isPending ? (
-                            <Spinner size="sm" />
-                          ) : (
-                            <span className="inline-flex items-center gap-2">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="h-5 w-5"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                />
-                              </svg>
-                              Reset
-                            </span>
-                          )}
-                        </button>
-                      </div>
-                      <p className="text-xs text-base-content/70 mt-1">
-                        Min 6 characters.
-                      </p>
-                    </fieldset>
 
                     <div className="divider">Patreon</div>
 
@@ -1799,7 +1705,6 @@ function AdminScreen() {
                         onClick={() => {
                           setEditUserOpen(false);
                           setSelectedUser(null);
-                          setNewPassword('');
                           setGrantTier('');
                           setGrantDays('');
                         }}
@@ -2619,6 +2524,7 @@ function AdminScreen() {
         {selectedTab === 'system' && (
           <div className="space-y-6">
             <FeatureFlagsCard />
+            <BackupCard />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="card surface">
                 <div className="card-body">
@@ -2710,66 +2616,6 @@ function AdminScreen() {
                       {backfillAchievementsMutation.isPending
                         ? 'Backfilling Achievements...'
                         : 'Backfill All Achievements'}
-                    </button>
-                    <button
-                      className="btn btn-info w-full"
-                      onClick={async () => {
-                        if (
-                          await confirmDialog(
-                            'This reconstructs weekly global + monthly ranking snapshots from all historical logs. Run this once to seed the ranking-over-time graph. This may take a while. Continue?'
-                          )
-                        ) {
-                          backfillRankingHistoryMutation.mutate();
-                        }
-                      }}
-                      disabled={backfillRankingHistoryMutation.isPending}
-                    >
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
-                        />
-                      </svg>
-                      {backfillRankingHistoryMutation.isPending
-                        ? 'Backfilling Ranking History...'
-                        : 'Backfill Ranking History'}
-                    </button>
-                    <button
-                      className="btn btn-info w-full"
-                      onClick={async () => {
-                        if (
-                          await confirmDialog(
-                            'This replays every completed Sunday-to-Saturday week and awards Top 10 / Podium / King / Consistent to the users who earned them. Run this once to repair the weeks the cron scored with the wrong window. Nothing already granted is duplicated or revoked. This may take a while. Continue?'
-                          )
-                        ) {
-                          backfillRankAchievementsMutation.mutate();
-                        }
-                      }}
-                      disabled={backfillRankAchievementsMutation.isPending}
-                    >
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-                        />
-                      </svg>
-                      {backfillRankAchievementsMutation.isPending
-                        ? 'Backfilling Rank Achievements...'
-                        : 'Backfill Rank Achievements'}
                     </button>
                     <button
                       className="btn btn-info w-full"

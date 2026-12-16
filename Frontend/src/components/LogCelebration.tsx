@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import '../utils/gsapReducedMotion';
 import { confetti } from '@tsparticles/confetti';
-import { Volume2, VolumeX, TrendingUp, Flame, Swords } from 'lucide-react';
+import { Volume2, VolumeX, Flame, Swords } from 'lucide-react';
 import { ILogCelebration } from '../types';
 import LevelUpAnimation from './LevelUpAnimation';
 import DuelVersus from './duels/DuelVersus';
@@ -14,7 +14,6 @@ import {
   playLogSuccess,
   playXpTick,
   playLevelUp,
-  playOvertake,
   playDuelCharge,
   playDuelLaunch,
   playDuelHit,
@@ -24,7 +23,7 @@ import {
   toggleSfx,
 } from '../utils/sfx';
 
-type Step = 'xp' | 'levelup' | 'overtake' | 'duels';
+type Step = 'xp' | 'levelup' | 'duels';
 
 // Duel particle timing in seconds. The HP bar turns red between the first and the last landing.
 const PARTICLE_COUNT = 18;
@@ -44,8 +43,7 @@ export default function LogCelebration({
   onClose,
 }: LogCelebrationProps) {
   const { t } = useTranslation(['logs', 'common', 'duels']);
-  const { xpGained, streak, levelUp, xp, rank, duels } = celebration;
-  const hasOvertake = !!rank && rank.overtaken.length > 0;
+  const { xpGained, streak, levelUp, xp, duels } = celebration;
   const hasDuels = !!duels && duels.length > 0;
   const viewer = useUserDataStore((state) => state.user);
 
@@ -58,9 +56,6 @@ export default function LogCelebration({
   const counterRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef<HTMLProgressElement>(null);
   const streakRef = useRef<HTMLDivElement>(null);
-  const overtakeCardRef = useRef<HTMLDivElement>(null);
-  const rankFromRef = useRef<HTMLSpanElement>(null);
-  const rankToRef = useRef<HTMLSpanElement>(null);
   const duelsCardRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
   const [duelsResolved, setDuelsResolved] = useState(false);
@@ -68,10 +63,9 @@ export default function LogCelebration({
   const steps = useMemo<Step[]>(() => {
     const s: Step[] = ['xp'];
     if (levelUp) s.push('levelup');
-    if (hasOvertake) s.push('overtake');
     if (hasDuels) s.push('duels');
     return s;
-  }, [levelUp, hasOvertake, hasDuels]);
+  }, [levelUp, hasDuels]);
 
   const isLastStep = steps.indexOf(step) === steps.length - 1;
 
@@ -188,56 +182,7 @@ export default function LogCelebration({
     navigator.vibrate?.([40, 60, 40]);
   }, [step]);
 
-  // ── Step 3: overtake card ───────────────────────────────────────────────
-  useEffect(() => {
-    if (step !== 'overtake' || !rank) return;
-
-    playOvertake();
-    navigator.vibrate?.(40);
-
-    const tl = gsap.timeline();
-    tl.fromTo(
-      overtakeCardRef.current,
-      { opacity: 0, y: 60, scale: 0.9 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.6)' }
-    );
-
-    // Rank swap: old rank slides away, new rank punches in.
-    tl.fromTo(
-      rankFromRef.current,
-      { opacity: 1 },
-      { opacity: 0.35, duration: 0.35, delay: 0.25 }
-    ).fromTo(
-      rankToRef.current,
-      { scale: 0.6, opacity: 0 },
-      { scale: 1, opacity: 1, duration: 0.45, ease: 'back.out(2.5)' },
-      '-=0.15'
-    );
-
-    // Side streams celebrate the pass.
-    void confetti({
-      disableForReducedMotion: true,
-      particleCount: 60,
-      angle: 60,
-      spread: 55,
-      origin: { x: 0, y: 0.65 },
-      zIndex: 10000,
-    });
-    void confetti({
-      disableForReducedMotion: true,
-      particleCount: 60,
-      angle: 120,
-      spread: 55,
-      origin: { x: 1, y: 0.65 },
-      zIndex: 10000,
-    });
-
-    return () => {
-      tl.kill();
-    };
-  }, [step, rank]);
-
-  // ── Step 4: duel damage ─────────────────────────────────────────────────
+  // ── Step 3: duel damage ─────────────────────────────────────────────────
   // The rival HP bar drains when the log adds progress. A dark layer covers
   // the card while a damage number counts up in its center. The number then
   // breaks into particles that fly to the bar, and the layer fades out. The
@@ -463,9 +408,6 @@ export default function LogCelebration({
     };
   }, [step, duels]);
 
-  const overtaken = rank?.overtaken ?? [];
-  const shownOvertaken = overtaken.slice(0, 3);
-
   return (
     <div
       ref={overlayRef}
@@ -584,68 +526,6 @@ export default function LogCelebration({
             xpNextLevel={xp.toNextLevel}
             finalXp={xp.current}
           />
-        )}
-
-        {step === 'overtake' && rank && (
-          <div
-            ref={overtakeCardRef}
-            className="w-full max-w-sm rounded-2xl border border-primary/40 bg-base-100/95 shadow-lg shadow-primary/20 p-6 flex flex-col items-center gap-4"
-            style={{ opacity: 0 }}
-          >
-            <div className="flex items-center gap-2 text-primary font-bold uppercase tracking-widest text-xs">
-              <TrendingUp className="w-4 h-4" />
-              {t('celebration.monthlyRanking')}
-            </div>
-
-            <div className="flex -space-x-3">
-              {shownOvertaken.map((u) => (
-                <div
-                  key={u.username}
-                  className="w-12 h-12 rounded-full ring-2 ring-base-100 bg-base-300 overflow-hidden"
-                >
-                  {u.avatar ? (
-                    <img
-                      src={u.avatar}
-                      alt={u.username}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-lg font-bold text-base-content/70">
-                      {u.username.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="text-xl font-extrabold text-base-content">
-              You passed{' '}
-              <span className="text-primary">
-                @{shownOvertaken[0]?.username}
-              </span>
-              {overtaken.length > 1 && (
-                <span className="text-base-content/70 font-semibold">
-                  {' '}
-                  and {overtaken.length - 1} more
-                </span>
-              )}
-              !
-            </div>
-
-            <div className="flex items-baseline gap-3 text-3xl font-black">
-              <span ref={rankFromRef} className="text-base-content/70">
-                #{rank.previousRank}
-              </span>
-              <span className="text-primary text-2xl self-center">→</span>
-              <span
-                ref={rankToRef}
-                className="text-primary"
-                style={{ opacity: 0 }}
-              >
-                #{rank.rank}
-              </span>
-            </div>
-          </div>
         )}
 
         {step === 'duels' && duels && (

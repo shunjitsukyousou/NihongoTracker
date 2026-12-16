@@ -100,11 +100,7 @@ export default function MediaHeader() {
   const { user } = useUserDataStore();
   const { formatDateOnly } = useDateFormatting();
   const queryClient = useQueryClient();
-  const { search } = useLocation();
-  const searchParams = new URLSearchParams(search);
-  const isClubContext =
-    searchParams.has('clubId') && searchParams.has('clubMediaId');
-  const targetUsername = isClubContext ? undefined : username || user?.username;
+  const targetUsername = username || user?.username;
   const isOwnProfile =
     !!user?.username && !!targetUsername && user.username === targetUsername;
 
@@ -657,7 +653,7 @@ export default function MediaHeader() {
                       {at('sessionTimer.start')}
                     </button>
                   )}
-                  {user && isOwnProfile && !isClubContext && media && (
+                  {user && isOwnProfile && media && (
                     <button
                       className="btn btn-outline w-full"
                       onClick={() => setForecastModalOpen(true)}
@@ -842,7 +838,7 @@ export default function MediaHeader() {
       <MediaNavbar
         mediaType={mediaType}
         mediaId={mediaId as string}
-        username={isClubContext ? undefined : username || user?.username}
+        username={username || user?.username}
       />
       <Outlet
         context={

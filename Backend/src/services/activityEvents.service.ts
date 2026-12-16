@@ -170,24 +170,3 @@ export async function recordReviewActivity(input: {
     dedupeKey: `mediaReview:${input.reviewId.toString()}`,
   });
 }
-
-export async function recordClubJoinedActivity(input: {
-  userId: Types.ObjectId;
-  clubId: Types.ObjectId;
-  clubName: string;
-  memberCount?: number;
-}) {
-  if (input.memberCount && [10, 25, 50, 100, 250, 500].includes(input.memberCount)) {
-    return createActivity({
-      actor: input.userId,
-      type: 'club_milestone',
-      targetType: 'club',
-      targetId: input.clubId,
-      club: input.clubId,
-      metadata: { clubName: input.clubName, memberCount: input.memberCount },
-      importance: 'important',
-      dedupeKey: `clubMilestone:${input.clubId.toString()}:${input.memberCount}`,
-    });
-  }
-  return null;
-}

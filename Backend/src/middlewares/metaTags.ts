@@ -1,8 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import User from '../models/user.model.js';
 import { MediaBase } from '../models/media.model.js';
-import { Club } from '../models/club.model.js';
-import { ClubMediaVoting } from '../models/clubMediaVoting.model.js';
 import Log from '../models/log.model.js';
 
 const BOT_USER_AGENTS = [
@@ -183,127 +181,6 @@ async function mediaMeta(
   });
 }
 
-async function clubMeta(
-  clubId: string,
-  protocol: string,
-  host: string,
-  urlPath: string
-): Promise<string | null> {
-  const club = await Club.findById(clubId).select(
-    'name description avatar banner members level totalXp'
-  );
-  if (!club) return null;
-
-  const memberCount = club.members?.length ?? 0;
-  const description = club.description
-    ? `${esc(club.description.slice(0, 120))} • ${memberCount} members • Lv ${club.level}`
-    : `${memberCount} members • Level ${club.level} • ${formatNumber(club.totalXp)} XP. Join on NihongoTracker`;
-
-  return buildTags({
-    title: `${esc(club.name)} | Club on NihongoTracker`,
-    description,
-    image: club.banner || club.avatar || `${protocol}://${host}/og-image.png`,
-    url: `${protocol}://${host}${urlPath}`,
-    themeColor: '#8b5cf6',
-  });
-}
-
-async function clubVotingMeta(
-  clubId: string,
-  protocol: string,
-  host: string,
-  urlPath: string
-): Promise<string | null> {
-  // Find the most recent active or recent voting for this club
-  const voting = await ClubMediaVoting.findOne({ club: clubId })
-    .sort({ createdAt: -1 })
-    .select(
-      'title description mediaType status votingStartDate votingEndDate candidates club'
-    );
-  if (!voting) return clubMeta(clubId, protocol, host, urlPath);
-
-  const club = await Club.findById(clubId).select('name banner avatar');
-  const clubName = club?.name ?? 'Club';
-
-  const typeLabel = mediaTypeLabel(voting.mediaType);
-  const statusLabel: Record<string, string> = {
-    setup: 'Setting up',
-    suggestions_open: '💬 Suggestions Open',
-    suggestions_closed: 'Suggestions Closed',
-    voting_open: '🗳️ Voting Open Now',
-    voting_closed: 'Voting Closed',
-    completed: '✅ Completed',
-  };
-  const candidates = voting.candidates?.length ?? 0;
-  const status = statusLabel[voting.status] ?? voting.status;
-  const description = `${status} • ${candidates} ${typeLabel} candidate${candidates !== 1 ? 's' : ''}. Vote for the next ${clubName} ${typeLabel.toLowerCase()}`;
-
-  return buildTags({
-    title: `${esc(voting.title)} | ${esc(clubName)} Voting`,
-    description,
-    image: club?.banner || club?.avatar || `${protocol}://${host}/og-image.png`,
-    url: `${protocol}://${host}${urlPath}`,
-    themeColor: '#f59e0b',
-  });
-}
-
-async function clubVotingByIdMeta(
-  clubId: string,
-  votingId: string,
-  protocol: string,
-  host: string,
-  urlPath: string
-): Promise<string | null> {
-  const voting = await ClubMediaVoting.findOne({
-    _id: votingId,
-    club: clubId,
-  }).select('title description mediaType status candidates club');
-  if (!voting) return clubMeta(clubId, protocol, host, urlPath);
-
-  const club = await Club.findById(clubId).select('name banner avatar');
-  const clubName = club?.name ?? 'Club';
-
-  const typeLabel = mediaTypeLabel(voting.mediaType);
-  const statusLabel: Record<string, string> = {
-    setup: 'Setting up',
-    suggestions_open: '💬 Suggestions Open',
-    suggestions_closed: 'Suggestions Closed',
-    voting_open: '🗳️ Voting Open Now',
-    voting_closed: 'Voting Closed',
-    completed: '✅ Completed',
-  };
-  const candidates = voting.candidates?.length ?? 0;
-  const status = statusLabel[voting.status] ?? voting.status;
-  const description = `${status} • ${candidates} ${typeLabel} candidate${candidates !== 1 ? 's' : ''}. Vote for the next ${clubName} ${typeLabel.toLowerCase()}`;
-
-  return buildTags({
-    title: `${esc(voting.title)} | ${esc(clubName)} Voting`,
-    description,
-    image: club?.banner || club?.avatar || `${protocol}://${host}/og-image.png`,
-    url: `${protocol}://${host}${urlPath}`,
-    themeColor: '#f59e0b',
-  });
-}
-
-async function rankingMeta(
-  protocol: string,
-  host: string,
-  urlPath: string
-): Promise<string> {
-  const now = new Date();
-  const monthName = now.toLocaleString('en-US', { month: 'long' });
-  const year = now.getFullYear();
-  const image = `${protocol}://${host}/og-image.png`;
-
-  return buildTags({
-    title: `${monthName} ${year} Ranking | NihongoTracker`,
-    description: `See who's at the top of the monthly Japanese immersion ranking on NihongoTracker • Compete with learners worldwide`,
-    image,
-    url: `${protocol}://${host}${urlPath}`,
-    themeColor: '#f59e0b',
-  });
-}
-
 async function sharedLogMeta(
   logId: string,
   protocol: string,
@@ -380,7 +257,7 @@ function defaultMeta(protocol: string, host: string, urlPath: string): string {
   return buildTags({
     title: 'NihongoTracker | Track Your Japanese Immersion',
     description:
-      'Log the Japanese you read, watch, play, and hear. Track XP, streaks, rankings, and club activity.',
+      'Log the Japanese you read, watch, play, and hear. Track XP, streaks, goals, and achievements.',
     image: `${protocol}://${host}/og-image.png`,
     url: `${protocol}://${host}${urlPath}`,
     themeColor: '#3b82f6',
@@ -399,66 +276,11 @@ async function generateMetaTags(
   const normalizedPath = parsedUrl.pathname;
   const normalizedUrl = `${parsedUrl.pathname}${parsedUrl.search}`;
   const parts = normalizedPath.split('/').filter(Boolean);
-  const votingId = parsedUrl.searchParams.get('voting');
 
   // /user/:username  (and sub-routes like /user/:username/stats)
   if (parts[0] === 'user' && parts[1]) {
     return (
       (await userMeta(parts[1], protocol, host, normalizedUrl)) ??
-      defaultMeta(protocol, host, normalizedUrl)
-    );
-  }
-
-  // /ranking
-  if (parts[0] === 'ranking') {
-    return rankingMeta(protocol, host, normalizedUrl);
-  }
-
-  // /clubs (list)
-  if (parts[0] === 'clubs' && !parts[1]) {
-    return buildTags({
-      title: 'Study Clubs | NihongoTracker',
-      description:
-        'Join a Japanese study club to share media, vote on what comes next, and take part in group challenges.',
-      image: `${base}/og-image.png`,
-      url: `${base}${normalizedUrl}`,
-      themeColor: '#8b5cf6',
-    });
-  }
-
-  // /clubs/:clubId/media/:mediaId  (club media page: check before /clubs/:clubId)
-  if (parts[0] === 'clubs' && parts[1] && parts[2] === 'media' && parts[3]) {
-    return (
-      (await clubMeta(parts[1], protocol, host, normalizedUrl)) ??
-      defaultMeta(protocol, host, normalizedUrl)
-    );
-  }
-
-  // /clubs/:clubId?voting=... (shared voting)
-  if (parts[0] === 'clubs' && parts[1] && votingId) {
-    return (
-      (await clubVotingByIdMeta(
-        parts[1],
-        votingId,
-        protocol,
-        host,
-        normalizedUrl
-      )) ?? defaultMeta(protocol, host, normalizedUrl)
-    );
-  }
-
-  // /clubs/:clubId/voting  or  /clubs/:clubId  with voting context
-  if (parts[0] === 'clubs' && parts[1] && parts[2] === 'voting') {
-    return (
-      (await clubVotingMeta(parts[1], protocol, host, normalizedUrl)) ??
-      defaultMeta(protocol, host, normalizedUrl)
-    );
-  }
-
-  // /clubs/:clubId
-  if (parts[0] === 'clubs' && parts[1]) {
-    return (
-      (await clubMeta(parts[1], protocol, host, normalizedUrl)) ??
       defaultMeta(protocol, host, normalizedUrl)
     );
   }
@@ -507,7 +329,7 @@ async function generateMetaTags(
     features: {
       title: 'Features | NihongoTracker',
       description:
-        'See how NihongoTracker handles immersion logs, statistics, XP, achievements, clubs, and texthooker sessions.',
+        'See how NihongoTracker handles immersion logs, statistics, XP, achievements, goals, and texthooker sessions.',
     },
     changelog: {
       title: 'Changelog | NihongoTracker',
@@ -529,7 +351,7 @@ async function generateMetaTags(
     login: {
       title: 'Log In | NihongoTracker',
       description:
-        'Sign in to view your logs, stats, goals, clubs, and recent activity.',
+        'Sign in to view your logs, stats, goals, and recent activity.',
     },
     register: {
       title: 'Join NihongoTracker',

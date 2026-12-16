@@ -15,8 +15,6 @@ export type SocialPrivacyCategory =
   | 'immersionActivity'
   | 'statistics';
 
-export type RankingAudience = 'all' | 'following' | 'mutual';
-
 const DEFAULT_SOCIAL_PRIVACY: ISocialPrivacySettings = {
   profile: 'public',
   immersionActivity: 'public',
@@ -98,39 +96,6 @@ export async function getFollowerUserIds(
   viewerId: Types.ObjectId
 ): Promise<Types.ObjectId[]> {
   return Follow.find({ following: viewerId }).distinct('follower');
-}
-
-export async function getRankingAudienceUserIds(
-  viewerId: Types.ObjectId,
-  audience: Exclude<RankingAudience, 'all'>
-): Promise<Types.ObjectId[]> {
-  const [followedUserIds, followerUserIds] = await Promise.all([
-    getFollowedUserIds(viewerId),
-    getFollowerUserIds(viewerId),
-  ]);
-  const followerSet = new Set(followerUserIds.map((id) => id.toString()));
-  const relationshipIds =
-    audience === 'mutual'
-      ? followedUserIds.filter((id) => followerSet.has(id.toString()))
-      : followedUserIds;
-  const candidateIds = [viewerId, ...relationshipIds];
-
-  const owners = await User.find({ _id: { $in: candidateIds } })
-    .select('_id settings.socialPrivacy')
-    .lean();
-  const followedSet = new Set(followedUserIds.map((id) => id.toString()));
-
-  return owners
-    .filter((owner) =>
-      isVisibilityAllowed(
-        owner._id,
-        getSocialVisibility(owner.settings, 'statistics'),
-        viewerId,
-        followedSet.has(owner._id.toString()),
-        followerSet.has(owner._id.toString())
-      )
-    )
-    .map((owner) => owner._id);
 }
 
 export async function getVisibleSocialOwnerIds(options: {

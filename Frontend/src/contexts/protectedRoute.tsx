@@ -1,11 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
+import LocalOwnerGate from './LocalOwnerGate';
 
 function ProtectedRoutes() {
   const { user } = useUserDataStore();
-  if (!user) {
-    return <Navigate to="/login" />;
-  }
+  if (!user) return <LocalOwnerGate />;
   return <Outlet />;
 }
 

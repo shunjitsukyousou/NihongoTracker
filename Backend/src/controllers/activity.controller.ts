@@ -70,12 +70,9 @@ export async function getFeed(
 ) {
   try {
     const scope = req.query.scope ?? 'following';
-    if (!['global', 'following', 'clubs', 'user'].includes(String(scope))) {
+    if (!['global', 'following', 'user'].includes(String(scope))) {
       throw apiError('activity.invalidScope', 400, 'Invalid feed scope');
     }
-    const clubId = req.query.clubId
-      ? parseObjectId(String(req.query.clubId), 'activity.invalidClubId')
-      : undefined;
     const targetUser =
       scope === 'user'
         ? await User.findOne({ username: String(req.query.username ?? '') })
@@ -88,9 +85,7 @@ export async function getFeed(
     }
     const result = await getActivityFeed({
       viewerId: res.locals.user._id,
-      clubIds: res.locals.user.clubs ?? [],
-      scope: scope as 'global' | 'following' | 'clubs' | 'user',
-      clubId,
+      scope: scope as 'global' | 'following' | 'user',
       targetUserId: targetUser?._id,
       types: parseActivityTypes(req.query.types),
       excludeTypes: parseActivityTypes(req.query.excludeTypes),

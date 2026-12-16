@@ -138,7 +138,7 @@ function QuickLog({
   const vt = useValidationText();
   const { user } = useUserDataStore();
   // `allowedTypes` narrows the list for callers that log into a fixed context
-  // (a club media, a playlist). It keeps the canonical display order.
+  // (a playlist). It keeps the canonical display order.
   const logTypeOptions = useMemo(
     () =>
       allowedTypes
@@ -461,11 +461,6 @@ function QuickLog({
       void queryClient.invalidateQueries({
         predicate: (query) =>
           Array.isArray(query.queryKey) && query.queryKey[0] === 'globalFeed',
-      });
-      void queryClient.invalidateQueries({
-        predicate: (query) =>
-          Array.isArray(query.queryKey) &&
-          query.queryKey[0] === 'rankingSummary',
       });
       invalidateLogScreenQueries(queryClient, loggedType, user?.username);
       toast.success(t('quick.created'));

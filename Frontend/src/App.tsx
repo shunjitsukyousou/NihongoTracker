@@ -105,12 +105,6 @@ const MEDIA_TYPE_TITLE_KEYS: Record<string, TitleKey> = {
   book: 'common:mediaTypes.book',
 };
 
-const CLUB_SECTION_TITLE_KEYS: Record<string, TitleKey> = {
-  activity: 'titles.sections.activity',
-  reviews: 'titles.sections.reviews',
-  rankings: 'titles.sections.rankings',
-};
-
 const USER_SECTION_TITLE_KEYS: Record<string, TitleKey> = {
   stats: 'titles.sections.stats',
   wrapped: 'titles.sections.wrapped',
@@ -143,12 +137,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
 
   if (segments.length === 0) return { key: 'titles.home' };
 
-  if (segments[0] === 'login') return { key: 'titles.login' };
-  if (segments[0] === 'register') return { key: 'titles.register' };
-  if (segments[0] === 'forgot-password')
-    return { key: 'titles.forgotPassword' };
-  if (segments[0] === 'reset-password') return { key: 'titles.resetPassword' };
-  if (segments[0] === 'verify-email') return { key: 'titles.verifyEmail' };
 
   if (segments[0] === 'settings') return { key: 'titles.settings' };
   if (segments[0] === 'media-request') return { key: 'titles.requestMedia' };
@@ -157,21 +145,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
     return { key: 'titles.recommendations' };
   if (segments[0] === 'duels') return { key: 'titles.duels' };
   if (segments[0] === 'browse') return { key: 'titles.browse' };
-
-  if (segments[0] === 'ranking') return { key: 'titles.ranking' };
-
-  if (segments[0] === 'clubs') {
-    if (segments[1] === 'create') return { key: 'titles.createClub' };
-    if (segments.length === 1) return { key: 'titles.clubs' };
-    if (segments[2] === 'media') {
-      return {
-        key: 'titles.clubSection',
-        sectionKey:
-          CLUB_SECTION_TITLE_KEYS[segments[4]] ?? 'titles.sections.media',
-      };
-    }
-    return { key: 'titles.club' };
-  }
 
   if (segments[0] === 'lists') {
     return { key: segments.length > 1 ? 'titles.list' : 'titles.lists' };

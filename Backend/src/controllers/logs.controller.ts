@@ -40,7 +40,6 @@ import {
   checkAchievements,
   dismissAchievementNotifications,
 } from '../services/achievements/achievementEngine.js';
-import { isRankingAchievementKey } from '../services/achievements/rankingVisibility.js';
 import {
   deleteActivitiesBySource,
   getLogSocialSummaries,
@@ -52,7 +51,6 @@ import {
 } from '../services/duels.service.js';
 import { bulkEditLogs } from '../services/bulkEditLogs.js';
 import UserAchievement from '../models/userAchievement.model.js';
-import { computeMonthlyOvertakes } from '../services/overtake.service.js';
 import {
   calculateXpScenario,
   XpCalculatorRequest,
@@ -2118,11 +2116,11 @@ export async function createLog(
     }
 
     // Celebration payload the client plays back after logging (XP roll-up,
-    // level up, monthly-rank overtakes). Best-effort: never fails the log.
+    // level up, duels). Best-effort: never fails the log.
     let celebration: ILogCelebration | undefined;
     try {
       const freshUser = await User.findById(res.locals.user._id).select(
-        'stats settings.hideRankingFeatures'
+        'stats'
       );
       if (freshUser?.stats) {
         const {stats} = freshUser;
@@ -2139,17 +2137,6 @@ export async function createLog(
         if (stats.userLevel > levelBeforeLog) {
           celebration.levelUp = { from: levelBeforeLog, to: stats.userLevel };
         }
-        if (
-          !freshUser.settings?.hideRankingFeatures &&
-          !savedLog.private &&
-          !savedLog.unknownDate
-        ) {
-          const rank = await computeMonthlyOvertakes(
-            res.locals.user._id,
-            savedLog.xp ?? 0
-          );
-          if (rank) celebration.rank = rank;
-        }
         const duels = await getDuelCelebration(
           res.locals.user._id,
           savedLog,
@@ -2161,13 +2148,9 @@ export async function createLog(
       console.error('celebration payload failed after createLog', err);
     }
 
-    const visibleAchievements = res.locals.user.settings?.hideRankingFeatures
-      ? newAchievements.filter((achievement) => !isRankingAchievementKey(achievement.key))
-      : newAchievements;
-
     return res.status(200).json({
       ...savedLog.toObject(),
-      newAchievements: visibleAchievements,
+      newAchievements,
       celebration,
     });
   } catch (error) {

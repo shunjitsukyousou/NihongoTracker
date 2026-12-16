@@ -61,8 +61,6 @@
     "grantAchievementAction": "Otorgar logro",
     "achievementGranted": "Logro otorgado",
     "achievementAlreadyOwned": "Esta persona ya tiene ese logro",
-    "rankingBanTitle": "Vetar de las clasificaciones",
-    "rankingBanBody": "No aparecerá en la clasificación global ni en el resumen de clasificación.",
     "banTitle": "Vetar la cuenta",
     "banBody": "No podrá iniciar sesión mientras esté vetada.",
     "banReason": "Motivo del veto",
@@ -102,7 +100,6 @@
     "description": "Consulta las cuentas vetadas de las clasificaciones o del sitio.",
     "filters": {
       "all": "Todos",
-      "ranking": "Clasificaciones",
       "site": "Sitio"
     },
     "username": "Usuario",
@@ -177,5 +174,16 @@
       "label": "Publicaciones",
       "description": "Permite a todos publicar en el feed. Las imágenes subidas siguen limitadas a los supporters."
     }
+  },
+  "backup": {
+    "title": "Copia de seguridad",
+    "description": "Descarga todos los datos en un archivo, o reemplaza todos los datos con una copia de seguridad.",
+    "download": "Descargar copia",
+    "restore": "Restaurar desde archivo",
+    "downloaded": "Copia descargada",
+    "confirmTitle": "¿Reemplazar todos los datos?",
+    "confirmMessage": "Restaurar {{file}} reemplaza todos los usuarios, registros y ajustes con el contenido del archivo. Descarga antes una copia de los datos actuales si la puedes necesitar.",
+    "confirm": "Reemplazar datos",
+    "restored": "Se restauraron {{documents}} registros. Vuelve a iniciar sesión si la app muestra datos antiguos."
   }
 }

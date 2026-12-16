@@ -14,22 +14,13 @@ import {
  * wiring anything itself.
  *
  * While a celebration is showing, the achievement reveal modal is suspended
- * so the sequence reads: XP/level/rank first, then achievement cards.
+ * so the sequence reads: XP and level first, then achievement cards.
  */
 const DEMO: ILogCelebration = {
   xpGained: 245,
   streak: 12,
   levelUp: { from: 14, to: 15 },
   xp: { current: 15320, toCurrentLevel: 15000, toNextLevel: 16800, level: 15 },
-  rank: {
-    timeframe: 'month',
-    rank: 3,
-    previousRank: 5,
-    overtaken: [
-      { username: 'sakura_reads', xp: 15100 },
-      { username: 'kenji42', xp: 15060 },
-    ],
-  },
 };
 
 export default function LogCelebrationHost() {

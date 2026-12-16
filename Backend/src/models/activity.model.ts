@@ -19,7 +19,6 @@ const ActivitySchema = new Schema<IActivity>(
     type: { type: String, enum: ACTIVITY_TYPES, required: true },
     targetType: { type: String, required: true, trim: true, maxlength: 50 },
     targetId: { type: Schema.Types.ObjectId, required: true },
-    club: { type: Schema.Types.ObjectId, ref: 'Club', default: null },
     metadata: { type: Schema.Types.Mixed, default: undefined },
     visibility: {
       type: String,
@@ -43,7 +42,6 @@ const ActivitySchema = new Schema<IActivity>(
 
 ActivitySchema.index({ visibility: 1, occurredAt: -1 });
 ActivitySchema.index({ actor: 1, occurredAt: -1 });
-ActivitySchema.index({ club: 1, occurredAt: -1 });
 ActivitySchema.index({
   'metadata.mediaId': 1,
   'metadata.mediaType': 1,

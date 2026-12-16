@@ -591,8 +591,7 @@ function ProfileScreen() {
     const matches = (activity: ISocialActivity) => {
       if (term) {
         const texts = [
-          'content', 'summary', 'description', 'name', 'clubName',
-          'challengeTitle', 'goalTitle', 'mediaTitle',
+          'content', 'summary', 'description', 'name', 'mediaTitle',
         ].map((key) => activity.metadata?.[key]);
         if (activity.log) {
           texts.push(

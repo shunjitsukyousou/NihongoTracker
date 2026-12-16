@@ -179,7 +179,7 @@ function VideoLogs({ username, isActive = true }: VideoLogsProps) {
         });
         queryClient.invalidateQueries({
           predicate: (query) =>
-            ['user', 'ranking'].includes(query.queryKey[0] as string),
+            query.queryKey[0] === 'user',
         });
         queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
 
@@ -498,7 +498,7 @@ function VideoLogs({ username, isActive = true }: VideoLogsProps) {
         });
         queryClient.invalidateQueries({
           predicate: (query) =>
-            ['user', 'ranking'].includes(query.queryKey[0] as string),
+            query.queryKey[0] === 'user',
         });
         queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
       } else {

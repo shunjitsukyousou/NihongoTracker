@@ -115,8 +115,6 @@ export interface IUser {
   username: string;
   email?: string;
   verified?: boolean;
-  clubs?: string[];
-  clubGoals?: IClubGoal[];
   discordId?: string;
   patreon?: {
     patreonId?: string;
@@ -132,7 +130,6 @@ export interface IUser {
   };
   anilist?: IAnilistStatus;
   moderation?: {
-    rankingBanned: boolean;
     banned: boolean;
     banReason?: string;
     updatedAt?: string | Date | null;
@@ -160,7 +157,6 @@ export interface IUser {
     customThemes?: ISavedCustomTheme[];
     profileThemeId?: string | null;
     hideUnmatchedLogsAlert?: boolean;
-    hideRankingFeatures?: boolean;
     timezone?: string;
     weekStartsOn?: 0 | 1;
     dayStartHour?: number;
@@ -168,8 +164,6 @@ export interface IUser {
     statsLayout?: StatsGroupLayout[];
     profileLayout?: ProfileWidgetLayout[];
     notificationsLastViewedAt?: string | Date | null;
-    dismissedNotificationClubIds?: string[];
-    dismissedNotificationClubAt?: Record<string, string | Date>;
     socialPrivacy?: ISocialPrivacySettings;
   };
   statsLayout?: StatsGroupLayout[];
@@ -271,13 +265,6 @@ export type ActivityType =
   | 'achievement_unlocked'
   | 'personal_record'
   | 'goal_completed'
-  | 'challenge_joined'
-  | 'challenge_completed'
-  | 'club_joined'
-  | 'club_milestone'
-  | 'club_challenge_started'
-  | 'cooperative_goal_progress'
-  | 'cooperative_goal_completed'
   | 'post'
   | 'duel_won';
 
@@ -348,7 +335,6 @@ export interface ISocialActivity {
   type: ActivityType;
   targetType: string;
   targetId: string;
-  club?: string | null;
   metadata?: Record<string, unknown>;
   visibility: SocialVisibility;
   importance: 'normal' | 'important';
@@ -529,14 +515,6 @@ export type OutletMediaContextType = {
   username?: string;
 };
 
-export type OutletClubMediaContextType = {
-  club?: IClubResponse;
-  clubMedia?: IClubMedia;
-  clubMediaData?: { media: IClubMedia[]; total?: number };
-  clubMediaError?: Error | null;
-  user?: ILoginResponse | null;
-};
-
 export interface IStats {
   userLevel: number;
   userXp: number;
@@ -554,7 +532,6 @@ export interface IStats {
   userHours?: number;
   readingHours?: number;
   listeningHours?: number;
-  // Add chars field for global characters ranking
   userChars?: number;
   currentStreak: number;
   longestStreak: number;
@@ -579,28 +556,6 @@ export type ILoginResponse = Pick<
   | 'settings'
   | 'customization'
 >;
-
-export interface IRegisterInput {
-  username: string;
-  email?: string;
-  password: string;
-  passwordConfirmation: string;
-  timezone?: string;
-}
-
-export interface ILoginInput {
-  login: string;
-  password: string;
-}
-
-export interface IForgotPasswordInput {
-  email: string;
-}
-
-export interface IResetPasswordInput {
-  password: string;
-  passwordConfirmation: string;
-}
 
 // Add validation interfaces
 export interface IValidationError {
@@ -676,14 +631,11 @@ export interface IRankingParams {
   limit?: number;
   sort?: sortTypes;
   filter?: filterTypes;
-  audience?: RankingAudience;
   timeFilter?: string; // Add time filter parameter
   timezone?: string; // Add timezone parameter
   start?: string; // YYYY-MM-DD
   end?: string; // YYYY-MM-DD
 }
-
-export type RankingAudience = 'all' | 'following' | 'mutual';
 
 export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
   mediaId?: string;
@@ -969,52 +921,6 @@ export interface ILog {
   isAdult: boolean;
 }
 
-export interface IRankingResponse {
-  username: string;
-  avatar: string;
-  stats: Pick<IStats, filterTypes>;
-  patreon?: {
-    isActive: boolean;
-    tier: 'donator' | 'enthusiast' | 'consumer' | null;
-    customBadgeText?: string;
-    badgeColor?: string;
-    badgeTextColor?: string;
-    hideBadge?: boolean;
-  };
-  /** Only the cosmetics a ranking row renders. */
-  customization?: Pick<
-    IUserCustomization,
-    'nameEffect' | 'nameColor1' | 'nameColor2' | 'namePulseIntensity' |
-    'namePulseSpeed' | 'avatarFrame' | 'frameColor1' |
-    'frameColor2' | 'frameColor3' | 'frameText'
-  >;
-}
-
-export interface IRankingSummaryDetails {
-  position: number;
-  totalUsers: number;
-  userXp: number;
-  nextUser: {
-    username: string;
-    xp: number;
-    gap: number;
-  } | null;
-}
-
-export interface IRankingSummary extends IRankingSummaryDetails {
-  monthly: IRankingSummaryDetails;
-}
-
-export interface IRankingHistoryPoint {
-  date: string;
-  position: number;
-}
-
-export interface IRankingHistory {
-  global: IRankingHistoryPoint[];
-  monthly: IRankingHistoryPoint[];
-}
-
 export interface AnilistSearchResult {
   Page: {
     pageInfo: {
@@ -1157,13 +1063,6 @@ export interface IWrappedStats {
     episodes: number;
   }[];
   level: { start: number; end: number };
-  ranking: {
-    /** Month is 1 to 12. */
-    bestMonthly: { position: number; month: number } | null;
-    firstPlaceMonths: number[];
-    globalStart: number | null;
-    globalEnd: number | null;
-  } | null;
   topWatched: IWrappedMedia[];
   topRead: IWrappedMedia[];
   firstMedia: IWrappedMedia | null;
@@ -1753,61 +1652,6 @@ export interface IJitenResponse {
   subDecks: IJitenDeck[];
 }
 
-// Club-related interfaces
-export type ClubRole =
-  | 'owner'
-  | 'leader'
-  | 'moderator'
-  | 'event_manager'
-  | 'member';
-
-export interface IClubMember {
-  user: IUser;
-  role: ClubRole;
-  joinedAt: Date;
-  status: 'active' | 'pending' | 'banned';
-}
-
-export interface IClubMedia {
-  _id?: string;
-  mediaId: string;
-  mediaType:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'vn'
-    | 'game'
-    | 'video'
-    | 'movie'
-    | 'tv show'
-    | 'book';
-  title: string;
-  description?: string;
-  startDate: Date;
-  endDate: Date;
-  isActive: boolean;
-  addedBy: IUser;
-  // Reference to the actual media document for images and metadata
-  mediaDocument?: IMediaDocument | null;
-  votes: Array<{
-    user: string;
-    vote: number;
-  }>;
-  createdAt?: Date;
-  updatedAt?: Date;
-  community?: {
-    participantCount: number;
-    participants: Array<{ _id: string; username: string; avatar?: string }>;
-    aggregateProgress: {
-      logs: number;
-      time: number;
-      chars: number;
-      pages: number;
-      episodes: number;
-    };
-  };
-}
-
 export interface IMediaReview {
   _id: string;
   user: IUser;
@@ -1832,184 +1676,6 @@ export interface IMediaReview {
   updatedAt?: Date;
 }
 
-export interface IClubMediaCandidate {
-  mediaId: string;
-  title: string;
-  description?: string;
-  image?: string;
-  addedBy: IUser;
-  addedAt?: Date;
-  votes: string[];
-  isAdult?: boolean;
-  isAdultImage?: boolean;
-}
-
-export interface IClubMediaVoting {
-  _id?: string;
-  title: string;
-  description?: string;
-  mediaType:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'vn'
-    | 'game'
-    | 'video'
-    | 'movie'
-    | 'book'
-    | 'custom';
-  customMediaType?: string;
-
-  // Voting configuration
-  candidateSubmissionType: 'manual' | 'member_suggestions';
-
-  // Date periods
-  suggestionStartDate?: Date;
-  suggestionEndDate?: Date;
-  votingStartDate: Date;
-  votingEndDate: Date;
-  consumptionStartDate: Date;
-  consumptionEndDate: Date;
-
-  // Status and management
-  status:
-    | 'setup'
-    | 'suggestions_open'
-    | 'suggestions_closed'
-    | 'voting_open'
-    | 'voting_closed'
-    | 'completed';
-  isActive: boolean;
-  createdBy: IUser;
-
-  candidates: IClubMediaCandidate[];
-  winnerCandidate?: {
-    mediaId: string;
-    title: string;
-    description?: string;
-    image?: string;
-    isAdult?: boolean;
-    isAdultImage?: boolean;
-  };
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface IClubGoal {
-  _id?: string;
-  title?: string;
-  description?: string;
-  createdBy?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
-  target: number;
-  period: 'weekly' | 'monthly' | 'custom' | 'indefinite';
-  currentProgress: number;
-  isActive: boolean;
-  startDate?: string;
-  endDate?: string;
-  createdAt?: string;
-  completedAt?: string;
-  currentTotal?: number;
-  percentage?: number;
-  remaining?: number;
-  completed?: boolean;
-  contributors?: Array<{
-    user: { _id: string; username: string; avatar?: string };
-    value: number;
-  }>;
-}
-
-export type ClubChallengeMetric =
-  | 'time'
-  | 'chars'
-  | 'pages'
-  | 'episodes'
-  | 'active_days';
-
-export type ClubObjectiveMode = 'collective' | 'individual';
-export type ClubObjectivePeriod =
-  | 'weekly'
-  | 'monthly'
-  | 'custom'
-  | 'indefinite';
-
-export interface IClubChallenge {
-  _id: string;
-  title: string;
-  description?: string;
-  creator: { _id: string; username: string; avatar?: string } | string;
-  club?: string | null;
-  mode: ClubObjectiveMode;
-  period?: ClubObjectivePeriod;
-  legacyGoalId?: string;
-  isPinned: boolean;
-  scope: 'global' | 'official' | 'club';
-  startDate: string;
-  endDate: string;
-  metric: ClubChallengeMetric;
-  goal: number;
-  participants: string[];
-  completedParticipants: string[];
-  status: 'scheduled' | 'active' | 'completed' | 'cancelled';
-  visibility: 'public' | 'members';
-  createdAt: string;
-}
-
-export interface IClubObjective extends IClubChallenge {
-  progress: number;
-  percentage: number;
-  remaining: number;
-  completed: boolean;
-  contributors?: Array<{
-    user: { _id: string; username: string; avatar?: string };
-    value: number;
-  }>;
-  participantProgress?: IClubChallengeProgress[];
-}
-
-export interface IClubChallengeProgress {
-  user: { _id: string; username: string; avatar?: string };
-  progress: number;
-  percentage: number;
-  completed: boolean;
-}
-
-export interface IClub {
-  _id: string;
-  name: string;
-  description?: string;
-  avatar?: string;
-  banner?: string;
-  isPublic: boolean;
-  level: number;
-  totalXp: number;
-  members: IClubMember[];
-  currentMedia: IClubMedia[];
-  clubGoals: IClubGoal[];
-  tags: string[];
-  memberLimit: number;
-  rules?: string;
-  isActive: boolean;
-  mediaVotings: IClubMediaVoting[];
-  pinnedActivities?: string[];
-  pinnedObjective?: string | null;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface IClubResponse extends IClub {
-  memberCount: number;
-  isUserMember: boolean;
-  userRole?: ClubRole;
-  userStatus?: 'active' | 'pending' | 'banned';
-}
-
-export interface IClubListResponse {
-  clubs: IClubResponse[];
-  total: number;
-  page: number;
-  limit: number;
-}
 
 /**
  * Mirrors NOTIFICATION_TYPES in Backend/src/types.ts. Keep both in sync when
@@ -2025,14 +1691,6 @@ export type NotificationType =
   | 'activity_reaction'
   | 'activity_comment'
   | 'media_recommendation'
-  | 'club_join_request'
-  | 'club_join_approved'
-  | 'club_join_rejected'
-  | 'club_member_removed'
-  | 'club_media_added'
-  | 'club_voting_started'
-  | 'club_voting_finished'
-  | 'club_leadership_transferred'
   | 'duel_challenge'
   | 'duel_accepted'
   | 'duel_declined'
@@ -2057,7 +1715,6 @@ export type NotificationType =
   | 'system';
 
 export type NotificationSectionType =
-  | 'club_join_requests'
   | 'changelog'
   | 'activity';
 
@@ -2066,7 +1723,7 @@ export interface INotificationSummaryItem {
   label: string;
   labelKey?: string;
   count: number;
-  type?: NotificationType | 'club_join_requests';
+  type?: NotificationType;
   meta?: Record<string, string>;
 }
 
@@ -2089,13 +1746,13 @@ export interface INotificationListItem {
   labelKey?: string;
   body?: string;
   bodyKey?: string;
-  type?: NotificationType | 'club_join_requests';
+  type?: NotificationType;
   count: number;
   isRead: boolean;
   createdAt: string;
   /** Route to open. Present on stored notifications. Derived ones fall back. */
   link?: string;
-  /** Image override (media cover, club icon…). Falls back to actor avatar. */
+  /** Image override (media cover…). Falls back to actor avatar. */
   image?: string;
   meta?: Record<string, string>;
 }
@@ -2106,16 +1763,6 @@ export interface INotificationListResponse {
   limit: number;
   hasMore: boolean;
   items: INotificationListItem[];
-}
-
-export interface ICreateClubRequest {
-  name: string;
-  description?: string;
-  isPublic?: boolean;
-  tags?: string[];
-  rules?: string;
-  memberLimit?: number;
-  clubGoals?: IClubGoal[];
 }
 
 type OptionalExceptFor<T, TRequired extends keyof T> = Partial<T> &
@@ -2307,12 +1954,6 @@ export interface ILogCelebration {
     toCurrentLevel: number;
     toNextLevel: number;
     level: number;
-  };
-  rank?: {
-    timeframe: 'month';
-    rank: number;
-    previousRank: number;
-    overtaken: { username: string; avatar?: string; xp: number }[];
   };
   duels?: {
     _id: string;

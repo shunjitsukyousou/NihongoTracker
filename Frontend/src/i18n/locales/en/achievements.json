@@ -46,14 +46,6 @@
       "description": "Log at the same hour every day for 2 weeks.",
       "name": "Clockwork"
     },
-    "club_founder": {
-      "description": "Create an immersion club.",
-      "name": "Club Founder"
-    },
-    "club_mvp": {
-      "description": "Finish as the top contributor in a club challenge.",
-      "name": "Club MVP"
-    },
     "culture_day": {
       "description": "Log immersion on November 3rd (文化の日).",
       "name": "Culture Day"
@@ -170,22 +162,6 @@
       "description": "Log 30 hours of audio-only content.",
       "name": "Podcast Brain"
     },
-    "rank_consistent": {
-      "description": "Appear in the top 25 for 4 consecutive weeks.",
-      "name": "Consistent"
-    },
-    "rank_king": {
-      "description": "Reach #1 on any leaderboard.",
-      "name": "King"
-    },
-    "rank_podium": {
-      "description": "Reach the top 3 on any leaderboard.",
-      "name": "Podium"
-    },
-    "rank_top10": {
-      "description": "Reach the top 10 on the weekly leaderboard.",
-      "name": "Top 10"
-    },
     "renaissance_learner": {
       "description": "Log all 6 media types within a single week.",
       "name": "Renaissance Learner"
@@ -195,18 +171,6 @@
       "fullDescription": "Log 6 or more hours of a single title in one session.",
       "hint": "Completely absorbed...",
       "name": "夢中"
-    },
-    "secret_club_hopper": {
-      "description": "One crowd was never going to be enough.",
-      "fullDescription": "Join 3 clubs.",
-      "hint": "Why settle for one crowd?",
-      "name": "Club Hopper"
-    },
-    "secret_dethroned": {
-      "description": "You held the summit once. The view was worth it.",
-      "fullDescription": "You held the #1 spot and someone took it from you.",
-      "hint": "The higher you climb...",
-      "name": "Dethroned"
     },
     "secret_early_adopter": {
       "description": "You were here before it was worth being here.",
@@ -542,10 +506,6 @@
       "name": "One Hour a Day",
       "description": "Log at least 1 hour every day for 7 consecutive days."
     },
-    "first_club": {
-      "name": "First Club",
-      "description": "Join an immersion club."
-    },
     "completed_media_1": {
       "name": "The End Credits",
       "description": "Complete your first tracked title."
@@ -557,10 +517,6 @@
     "completed_media_10": {
       "name": "Completion Streak",
       "description": "Complete 10 tracked titles."
-    },
-    "club_challenge_1": {
-      "name": "Challenge Accepted",
-      "description": "Complete an individual club challenge."
     },
     "duels_won_1": {
       "name": "First Blood",

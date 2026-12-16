@@ -47,14 +47,6 @@
       "description": "Loguea a la misma hora todos los días durante 2 semanas.",
       "name": "Como un reloj"
     },
-    "club_founder": {
-      "description": "Crea un club de inmersión.",
-      "name": "Fundador de club"
-    },
-    "club_mvp": {
-      "description": "Termina como quien más aporta en un reto de club.",
-      "name": "MVP del club"
-    },
     "culture_day": {
       "description": "Loguea inmersión el 3 de noviembre (文化の日).",
       "name": "Día de la Cultura"
@@ -171,22 +163,6 @@
       "description": "Loguea 30 horas de contenido solo de audio.",
       "name": "Cerebro de pódcast"
     },
-    "rank_consistent": {
-      "description": "Aparece en el top 25 durante 4 semanas seguidas.",
-      "name": "Regularidad"
-    },
-    "rank_king": {
-      "description": "Llega al puesto 1 de cualquier clasificación.",
-      "name": "Número uno"
-    },
-    "rank_podium": {
-      "description": "Entra en el top 3 de cualquier clasificación.",
-      "name": "Podio"
-    },
-    "rank_top10": {
-      "description": "Entra en el top 10 de la clasificación semanal.",
-      "name": "Top 10"
-    },
     "renaissance_learner": {
       "description": "Loguea los 6 tipos de contenido en una misma semana.",
       "name": "Estudiante renacentista"
@@ -196,18 +172,6 @@
       "fullDescription": "Loguea 6 horas o más de un mismo título en una sola sesión.",
       "hint": "Absorto por completo...",
       "name": "夢中"
-    },
-    "secret_club_hopper": {
-      "description": "Un solo grupo nunca iba a bastarte.",
-      "fullDescription": "Únete a 3 clubes.",
-      "hint": "¿Por qué conformarse con un solo grupo?",
-      "name": "Saltaclubes"
-    },
-    "secret_dethroned": {
-      "description": "Estuviste en la cima una vez. La vista valía la pena.",
-      "fullDescription": "Tuviste el puesto 1 y alguien te lo quitó.",
-      "hint": "Cuanto más alto subes...",
-      "name": "Destronado"
     },
     "secret_early_adopter": {
       "description": "Estabas aquí antes de que valiera la pena estarlo.",
@@ -543,10 +507,6 @@
       "name": "Una hora al día",
       "description": "Registra al menos 1 hora al día durante 7 días consecutivos."
     },
-    "first_club": {
-      "name": "Primer club",
-      "description": "Únete a un club de inmersión."
-    },
     "completed_media_1": {
       "name": "Créditos finales",
       "description": "Completa tu primer título registrado."
@@ -558,10 +518,6 @@
     "completed_media_10": {
       "name": "Diez obras terminadas",
       "description": "Completa 10 títulos registrados."
-    },
-    "club_challenge_1": {
-      "name": "Reto aceptado",
-      "description": "Completa un reto individual de un club."
     },
     "duels_won_1": {
       "name": "Primera sangre",

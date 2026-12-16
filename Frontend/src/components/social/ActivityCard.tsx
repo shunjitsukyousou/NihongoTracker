@@ -4,7 +4,6 @@ import {
   BookOpen,
   Film,
   Flame,
-  Flag,
   Gamepad2,
   Headphones,
   MessageCircle,
@@ -15,8 +14,6 @@ import {
   Tv,
   Video,
   Star,
-  Target,
-  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -259,10 +256,7 @@ export default function ActivityCard({
   const mediaTitle = metadataString(activity, "mediaTitle");
   const summary = metadataString(activity, "summary");
   const description = metadataString(activity, "description");
-  const clubName = metadataString(activity, "clubName");
   const achievementName = metadataString(activity, "name");
-  const challengeTitle = metadataString(activity, "challengeTitle");
-  const goalTitle = metadataString(activity, "goalTitle");
   const mediaImage = metadataString(activity, "mediaImage");
   const mediaType =
     metadataString(activity, "mediaType") || activity.targetType;
@@ -325,55 +319,11 @@ export default function ActivityCard({
         };
       case "media_review":
         return { Icon: Star, action: t("activity.review"), subject: summary };
-      case "club_joined":
-        return {
-          Icon: Users,
-          action: t("activity.clubJoined"),
-          subject: clubName,
-        };
-      case "club_milestone":
-        return {
-          Icon: Users,
-          action: t("activity.clubMilestone", {
-            count: metadataNumber(activity, "memberCount"),
-          }),
-          subject: clubName,
-        };
-      case "club_challenge_started":
-        return {
-          Icon: Flag,
-          action: t("activity.challengeStarted"),
-          subject: challengeTitle,
-        };
-      case "challenge_joined":
-        return {
-          Icon: Flag,
-          action: t("activity.challengeJoined"),
-          subject: challengeTitle,
-        };
-      case "challenge_completed":
-        return {
-          Icon: Award,
-          action: t("activity.challengeCompleted"),
-          subject: challengeTitle,
-        };
       case "duel_won":
         return {
           Icon: Award,
           action: t("activity.duelWon"),
           subject: metadataString(activity, "opponentUsername"),
-        };
-      case "cooperative_goal_progress":
-        return {
-          Icon: Target,
-          action: t("activity.goalProgress"),
-          subject: goalTitle,
-        };
-      case "cooperative_goal_completed":
-        return {
-          Icon: Award,
-          action: t("activity.goalCompleted"),
-          subject: goalTitle,
         };
       case "post":
         return { Icon: MessageCircle, action: "", subject: "" };

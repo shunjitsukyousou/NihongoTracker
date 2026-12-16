@@ -146,26 +146,6 @@
     "week": "Semana",
     "year": "Año"
   },
-  "ranking": {
-    "empty": "No hay obras inmersadas que coincidan con los filtros seleccionados.",
-    "global": "Global",
-    "hours": "Horas",
-    "individual": "Individual",
-    "loadFailed": "No se pudo cargar el ranking de inmersión.",
-    "loadMore": "Cargar más",
-    "loading": "Cargando el ranking de inmersión...",
-    "loadingMore": "Cargando más...",
-    "logs": "Logs",
-    "metricLabel": "Métrica del ranking",
-    "noTypes": "Selecciona al menos un tipo de obra para ver el ranking.",
-    "position": "#",
-    "scopeLabel": "Alcance del ranking",
-    "subtitle": "Compara tus obras inmersadas con la comunidad.",
-    "title": "Ranking de inmersión",
-    "users": "Usuarios",
-    "work": "Obra",
-    "xp": "XP"
-  },
   "range": {
     "allTime": "Histórico",
     "thisMonth": "Este mes",
@@ -258,7 +238,6 @@
     "charts": "Gráficas",
     "duels": "Duelos",
     "overview": "Resumen",
-    "ranking": "Ranking",
     "timeline": "Cronología",
     "insights": "Insights",
     "list": "Lista de inmersión"

@@ -30,7 +30,6 @@ import {
   updateBadgeColorsFn,
   updateBadgeVisibilityFn,
   initiatePatreonOAuthFn,
-  resendVerificationEmailFn,
   listApiKeysFn,
   generateApiKeyFn,
   deleteApiKeyFn,
@@ -123,7 +122,6 @@ import {
   Lock,
   List,
   ListOrdered,
-  Mail,
   MonitorPlay,
   Palette,
   Quote,
@@ -542,9 +540,6 @@ function SettingsScreen() {
   const [hideUnmatchedAlert, setHideUnmatchedAlert] = useState(
     user?.settings?.hideUnmatchedLogsAlert || false,
   );
-  const [hideRankingFeatures, setHideRankingFeatures] = useState(
-    user?.settings?.hideRankingFeatures || false,
-  );
   const [timezone, setTimezone] = useState(
     user?.settings?.timezone || detectedTimezone,
   );
@@ -582,13 +577,6 @@ function SettingsScreen() {
   >(null);
   const confirmUsernameRef = useRef<HTMLInputElement>(null);
   const [isUsernameMatch, setIsUsernameMatch] = useState(false);
-  const [isEmailChanged, setIsEmailChanged] = useState(false);
-  const [hasPassword, setHasPassword] = useState(false);
-  const [hasNewPassword, setHasNewPassword] = useState(false);
-  const [passwordsMatch, setPasswordsMatch] = useState(true);
-  const [showEmailSentModal, setShowEmailSentModal] = useState(false);
-  const [emailSentTo, setEmailSentTo] = useState('');
-  const [resendCooldown, setResendCooldown] = useState(0);
   const avatarPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const bannerPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -599,11 +587,6 @@ function SettingsScreen() {
   const [imageUrl, setImageUrl] = useState('');
   const [imageAlt, setImageAlt] = useState('');
   const imageUrlInputRef = useRef<HTMLInputElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
-  const newPasswordRef = useRef<HTMLInputElement>(null);
-  const newPasswordConfirmRef = useRef<HTMLInputElement>(null);
-  const discordPasswordRef = useRef<HTMLInputElement>(null);
 
   const hasPatreonMediaAccess =
     user?.patreon?.isActive &&
@@ -628,25 +611,10 @@ function SettingsScreen() {
 
   const { mutate: updateUser, isPending } = useMutation({
     mutationFn: updateUserFn,
-    onSuccess: (data: ILoginResponse, variables: FormData) => {
+    onSuccess: (data: ILoginResponse) => {
       clearNativeDirty();
       setNativeDirty(false);
-      const submittedEmail = variables.get('email');
-      const normalizedSubmittedEmail =
-        typeof submittedEmail === 'string' ? submittedEmail.trim() : null;
-      const normalizedCurrentEmail = user?.email?.trim() || '';
-      const emailWasChanged =
-        normalizedSubmittedEmail !== null &&
-        normalizedSubmittedEmail !== normalizedCurrentEmail;
-
-      if (emailWasChanged) {
-        setEmailSentTo(normalizedSubmittedEmail);
-        setShowEmailSentModal(true);
-        setResendCooldown(60); // Start cooldown immediately after sending verification email
-      } else {
-        // Only show toast if email was not changed (no modal will be shown)
-        toast.success(t('toast.userUpdated'));
-      }
+      toast.success(t('toast.userUpdated'));
 
       setUser(data);
       aboutRef.current = data.about || '';
@@ -689,12 +657,6 @@ function SettingsScreen() {
         predicate: (query) => {
           return [
             'user',
-            'ranking',
-            'ranking-medium',
-            'rankingSummary',
-            'rankingHistory',
-            'clubMemberRankings',
-            'clubMediaRankings',
             'notifications',
           ].includes(query.queryKey[0] as string);
         },
@@ -720,12 +682,6 @@ function SettingsScreen() {
         predicate: (query) => {
           return [
             'user',
-            'ranking',
-            'ranking-medium',
-            'rankingSummary',
-            'rankingHistory',
-            'clubMemberRankings',
-            'clubMediaRankings',
             'notifications',
           ].includes(query.queryKey[0] as string);
         },
@@ -756,12 +712,6 @@ function SettingsScreen() {
           predicate: (query) => {
             return [
               'user',
-              'ranking',
-              'ranking-medium',
-              'rankingSummary',
-              'rankingHistory',
-              'clubMemberRankings',
-              'clubMediaRankings',
               'notifications',
             ].includes(query.queryKey[0] as string);
           },
@@ -773,40 +723,6 @@ function SettingsScreen() {
         );
       },
     });
-
-  // Mutation for resending verification email
-  const { mutate: resendVerificationEmail, isPending: isResendingEmail } =
-    useMutation({
-      mutationFn: resendVerificationEmailFn,
-      onSuccess: () => {
-        toast.success(t('toast.verificationSent'));
-        setResendCooldown(60); // Start 60-second cooldown
-      },
-      onError: (error) => {
-        if (error instanceof AxiosError) {
-          const errorMessage =
-            error.response?.data.message || tCommon('errors.generic');
-          toast.error(errorMessage);
-          // If error mentions remaining time, extract it and set cooldown
-          const match = errorMessage.match(/wait (\d+) seconds/);
-          if (match && match[1]) {
-            setResendCooldown(parseInt(match[1], 10));
-          }
-        } else {
-          toast.error(t('toast.verificationFailed'));
-        }
-      },
-    });
-
-  // Cooldown timer for resend verification email
-  useEffect(() => {
-    if (resendCooldown > 0) {
-      const timer = setTimeout(() => {
-        setResendCooldown(resendCooldown - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [resendCooldown]);
 
   // Debounced function to update preferences automatically
   const debouncedUpdatePreferences = useCallback(
@@ -825,8 +741,6 @@ function SettingsScreen() {
         formData.append('hideAdultFromSearch', value.toString());
       } else if (prefType === 'hideUnmatchedLogsAlert') {
         formData.append('hideUnmatchedLogsAlert', value.toString());
-      } else if (prefType === 'hideRankingFeatures') {
-        formData.append('hideRankingFeatures', value.toString());
       }
 
       updatePreferences(formData);
@@ -847,9 +761,6 @@ function SettingsScreen() {
   const hideUnmatchedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  const hideRankingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
 
   // Initialize state from user data once
   useEffect(() => {
@@ -860,7 +771,6 @@ function SettingsScreen() {
       setBlurAdult(user.settings?.blurAdultContent || false);
       setHideAdultFromSearch(user.settings?.hideAdultFromSearch ?? false);
       setHideUnmatchedAlert(user.settings?.hideUnmatchedLogsAlert || false);
-      setHideRankingFeatures(user.settings?.hideRankingFeatures || false);
       setTimezone(user.settings?.timezone || detectedTimezone);
       setWeekStartsOn(user.settings?.weekStartsOn ?? 1);
       setDayStartHour(user.settings?.dayStartHour ?? 0);
@@ -1019,31 +929,6 @@ function SettingsScreen() {
     isInitialized,
   ]);
 
-  useEffect(() => {
-    if (
-      isInitialized &&
-      user?.settings?.hideRankingFeatures !== hideRankingFeatures
-    ) {
-      if (hideRankingTimeoutRef.current) {
-        clearTimeout(hideRankingTimeoutRef.current);
-      }
-      hideRankingTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('hideRankingFeatures', hideRankingFeatures);
-      }, 500);
-    }
-
-    return () => {
-      if (hideRankingTimeoutRef.current) {
-        clearTimeout(hideRankingTimeoutRef.current);
-      }
-    };
-  }, [
-    hideRankingFeatures,
-    user?.settings?.hideRankingFeatures,
-    debouncedUpdatePreferences,
-    isInitialized,
-  ]);
-
   const { mutate: syncLogs, isPending: isSyncPending } = useMutation({
     mutationFn: importLogsFn,
     onSuccess: (data) => {
@@ -1053,7 +938,6 @@ function SettingsScreen() {
           return [
             'logs',
             'user',
-            'ranking',
             'ImmersionList',
             'userStats',
           ].includes(query.queryKey[0] as string);
@@ -1085,7 +969,6 @@ function SettingsScreen() {
           return [
             'logs',
             'user',
-            'ranking',
             'ImmersionList',
             'userStats',
           ].includes(query.queryKey[0] as string);
@@ -1763,32 +1646,16 @@ function SettingsScreen() {
   async function handleUpdateUser(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData();
-    const currentEmail = emailRef.current?.value || '';
-    const currentPassword = passwordRef.current?.value || '';
-    const currentNewPassword = newPasswordRef.current?.value || '';
-    const currentNewPasswordConfirm =
-      newPasswordConfirmRef.current?.value || '';
-
     const trimmedUsername = username.trim();
     if (trimmedUsername && trimmedUsername !== (user?.username || '')) {
       formData.append('username', trimmedUsername);
     }
-    if (currentEmail !== (user?.email || ''))
-      formData.append('email', currentEmail);
-    if (currentPassword.trim()) formData.append('password', currentPassword);
-    if (currentNewPassword.trim())
-      formData.append('newPassword', currentNewPassword);
-    if (currentNewPasswordConfirm.trim())
-      formData.append('newPasswordConfirm', currentNewPasswordConfirm);
-
     updateUser(formData);
   }
 
   async function handleUpdateDiscord(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData();
-    const pwd = discordPasswordRef.current?.value || '';
-    if (pwd.trim()) formData.append('password', pwd);
     formData.append('discordId', discordId);
     updateUser(formData);
   }
@@ -2891,49 +2758,7 @@ function SettingsScreen() {
                       </div>
                     </div>
 
-                    <div className="alert alert-info alert-soft mb-6">
-                      <ShieldCheck className="h-5 w-5 shrink-0" />
-                      <div>
-                        <p className="font-semibold text-sm">
-                          {t('account.passwordRequired')}
-                        </p>
-                        <p className="text-xs">{t('account.identityNote')}</p>
-                      </div>
-                    </div>
-
                     <form onSubmit={handleUpdateUser} className="space-y-6">
-                      {/* Current Password: shown prominently at top */}
-                      <div className="w-full surface-muted rounded-box p-4">
-                        <div className="mb-2 flex items-center justify-between gap-4">
-                          <label
-                            htmlFor="settings-current-password"
-                            className="flex items-center gap-2 font-semibold"
-                          >
-                            <Lock className="h-4 w-4 text-secondary" />
-                            {t('account.currentPassword')}
-                          </label>
-                          <span className="text-right text-sm text-base-content/70">
-                            {t('account.requiredForChanges')}
-                          </span>
-                        </div>
-                        <input
-                          id="settings-current-password"
-                          ref={passwordRef}
-                          name="settings_current_password"
-                          type="password"
-                          autoComplete="new-password"
-                          className="input focus:input-secondary transition-colors w-full"
-                          placeholder={t('account.currentPasswordPlaceholder')}
-                          onChange={(e) =>
-                            setHasPassword(e.target.value.trim().length > 0)
-                          }
-                        />
-                      </div>
-
-                      <div className="divider text-xs text-base-content/70">
-                        {t('account.detailsHeading')}
-                      </div>
-
                       <Field label={t('account.username')} className="w-full">
                         <input
                           type="text"
@@ -2953,145 +2778,13 @@ function SettingsScreen() {
                         </label>
                       </Field>
 
-                      <Field
-                        label={t('account.email')}
-                        aside={
-                          user?.email && (
-                            <span
-                              className={`badge badge-sm ${
-                                user.verified
-                                  ? 'badge-success'
-                                  : 'badge-warning'
-                              }`}
-                            >
-                              {user.verified
-                                ? t('account.verified')
-                                : t('account.notVerified')}
-                            </span>
-                          )
-                        }
-                        className="w-full"
-                      >
-                        <input
-                          ref={emailRef}
-                          name="settings_email"
-                          type="email"
-                          autoComplete="off"
-                          className="input focus:input-secondary transition-colors w-full"
-                          placeholder={t('account.emailPlaceholder')}
-                          defaultValue={user?.email || ''}
-                          onChange={(e) => {
-                            const emailValue = e.target.value;
-                            setIsEmailChanged(
-                              emailValue !== (user?.email || ''),
-                            );
-                          }}
-                        />
-
-                        {user?.email && !user.verified && (
-                          <div className="mt-3 p-3 bg-warning/10 rounded-lg border border-warning/20">
-                            <p className="text-sm text-warning mb-2">
-                              📧 Verification email sent to your inbox. Check
-                              your spam folder if needed.
-                            </p>
-                            <button
-                              type="button"
-                              className="btn btn-warning btn-sm"
-                              onClick={() => resendVerificationEmail()}
-                              disabled={resendCooldown > 0 || isResendingEmail}
-                            >
-                              {isResendingEmail ? (
-                                <>
-                                  <Spinner size="sm" />
-                                  {t('account.sending')}
-                                </>
-                              ) : resendCooldown > 0 ? (
-                                <>
-                                  <Clock3 className="w-4 h-4" />
-                                  Resend in {resendCooldown}s
-                                </>
-                              ) : (
-                                <>
-                                  <Mail className="w-4 h-4" />
-                                  {t('account.resendVerification')}
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-
-                        {!user?.email && (
-                          <label className="label">
-                            <span className="text-base-content/70">
-                              {t('account.recoveryHint')}
-                            </span>
-                          </label>
-                        )}
-                      </Field>
-
-                      <div className="divider text-xs text-base-content/70">
-                        {t('account.changePasswordHeading')}
-                      </div>
-
-                      <Field
-                        label={t('account.newPassword')}
-                        className="w-full"
-                      >
-                        <input
-                          ref={newPasswordRef}
-                          type="password"
-                          className="input focus:input-secondary transition-colors w-full"
-                          placeholder={t('account.newPasswordPlaceholder')}
-                          onChange={(e) => {
-                            const newPwd = e.target.value;
-                            setHasNewPassword(newPwd.trim().length > 0);
-                            const confirmPwd =
-                              newPasswordConfirmRef.current?.value || '';
-                            setPasswordsMatch(!newPwd || newPwd === confirmPwd);
-                          }}
-                        />
-                        <label className="label">
-                          <span className="text-base-content/70">
-                            {t('account.keepPasswordHint')}
-                          </span>
-                        </label>
-                      </Field>
-
-                      <Field
-                        label={t('account.confirmPassword')}
-                        className="w-full"
-                      >
-                        <input
-                          ref={newPasswordConfirmRef}
-                          type="password"
-                          className={`input focus:input-secondary transition-colors w-full ${!passwordsMatch ? 'input-error' : ''}`}
-                          placeholder={t('account.confirmPasswordPlaceholder')}
-                          onChange={(e) => {
-                            const confirmPwd = e.target.value;
-                            const newPwd = newPasswordRef.current?.value || '';
-                            setPasswordsMatch(!newPwd || newPwd === confirmPwd);
-                          }}
-                        />
-                        {!passwordsMatch && (
-                          <label className="label">
-                            <span className="text-error">
-                              {t('account.passwordMismatch')}
-                            </span>
-                          </label>
-                        )}
-                      </Field>
-
                       <div className="card-actions justify-end pt-4">
                         <button
                           type="submit"
                           className="btn btn-secondary"
                           disabled={
                             isPending ||
-                            !hasPassword ||
-                            (!isEmailChanged &&
-                              !hasNewPassword &&
-                              username.trim() === (user?.username || '')) ||
-                            (hasNewPassword && !passwordsMatch)
+                            username.trim() === (user?.username || '')
                           }
                         >
                           {isPending ? (
@@ -3305,33 +2998,6 @@ function SettingsScreen() {
                               checked={hideUnmatchedAlert}
                               onChange={(e) =>
                                 setHideUnmatchedAlert(e.target.checked)
-                              }
-                              disabled={isPreferencesPending}
-                            />
-                          </div>
-                        </label>
-                      </div>
-
-                      <div>
-                        <label className="flex w-full cursor-pointer items-center justify-between gap-4">
-                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="font-medium">
-                              {t('preferences.hideRankingFeatures')}
-                            </span>
-                            <span className="text-sm text-base-content/70">
-                              {t('preferences.hideRankingFeaturesHint')}
-                            </span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {isPreferencesPending && (
-                              <Spinner size="sm" />
-                            )}
-                            <input
-                              type="checkbox"
-                              className="toggle toggle-accent"
-                              checked={hideRankingFeatures}
-                              onChange={(e) =>
-                                setHideRankingFeatures(e.target.checked)
                               }
                               disabled={isPreferencesPending}
                             />
@@ -4613,24 +4279,6 @@ function SettingsScreen() {
                                 </span>
                               </label>
                             </Field>
-                            <Field
-                              label={
-                                <>
-                                  <Lock className="h-4 w-4 text-base-content/70" />
-                                  {t('account.currentPassword')}
-                                </>
-                              }
-                              aside={t('advanced.requiredToSave')}
-                              className="w-full"
-                            >
-                              <input
-                                ref={discordPasswordRef}
-                                type="password"
-                                autoComplete="new-password"
-                                className="input focus:input-primary transition-colors w-full"
-                                placeholder={t('danger.passwordPlaceholder')}
-                              />
-                            </Field>
                             <div className="flex justify-end">
                               <button
                                 type="submit"
@@ -4931,39 +4579,6 @@ function SettingsScreen() {
         </div>
         <form method="dialog" className="modal-backdrop">
           <button>close</button>
-        </form>
-      </dialog>
-
-      <dialog
-        className="modal modal-bottom sm:modal-middle"
-        open={showEmailSentModal}
-        onClose={() => setShowEmailSentModal(false)}
-      >
-        <div className="modal-box">
-          <h3 className="text-lg font-bold">
-            {t('account.verificationSentTitle')}
-          </h3>
-          <div className="py-4">
-            <p className="mb-3">
-              {t('account.verificationSentBody')}{' '}
-              <span className="font-semibold">{emailSentTo}</span>
-            </p>
-            <div className="alert alert-info">
-              <Info className="h-6 w-6 shrink-0 stroke-current" />
-              <span>{t('account.checkSpam')}</span>
-            </div>
-          </div>
-          <div className="modal-action">
-            <button
-              className="btn btn-primary"
-              onClick={() => setShowEmailSentModal(false)}
-            >
-              {t('account.gotIt')}
-            </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button onClick={() => setShowEmailSentModal(false)}>close</button>
         </form>
       </dialog>
 

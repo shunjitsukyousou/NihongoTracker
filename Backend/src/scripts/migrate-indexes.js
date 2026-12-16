@@ -67,37 +67,9 @@ const MIGRATIONS = [
         description: 'Active opt-in presence discovery',
       },
       {
-        key: { groupSession: 1, sharing: 1, expiresAt: 1 },
-        name: 'groupSession_1_sharing_1_expiresAt_1',
-        description: 'Visible active participants in one club session',
-      },
-      {
         key: { expiresAt: 1 },
         name: 'expiresAt_1',
         description: 'Expire stale presence records automatically',
-        expireAfterSeconds: 0,
-      },
-    ],
-  },
-  {
-    collection: 'clublivesessions',
-    indexes: [
-      {
-        key: { club: 1, status: 1, startedAt: -1 },
-        name: 'club_1_status_1_startedAt_-1',
-        description: 'Active live sessions for a club',
-      },
-      {
-        key: { club: 1, createdBy: 1, status: 1 },
-        name: 'club_1_createdBy_1_status_1',
-        description: 'One active session per creator in each club',
-        unique: true,
-        partialFilterExpression: { status: 'active' },
-      },
-      {
-        key: { expireAt: 1 },
-        name: 'expireAt_1',
-        description: 'Remove ended session records after retention',
         expireAfterSeconds: 0,
       },
     ],
@@ -114,11 +86,6 @@ const MIGRATIONS = [
         key: { actor: 1, occurredAt: -1 },
         name: 'actor_1_occurredAt_-1',
         description: 'Profile and following activity feeds',
-      },
-      {
-        key: { club: 1, occurredAt: -1 },
-        name: 'club_1_occurredAt_-1',
-        description: 'Club activity feeds',
       },
       {
         key: { 'metadata.mediaId': 1, 'metadata.mediaType': 1, occurredAt: -1 },
@@ -359,32 +326,6 @@ const MIGRATIONS = [
         key: { mediaId: 1, type: 1, hiddenFromList: 1, user: 1 },
         name: 'mediaId_1_type_1_hiddenFromList_1_user_1',
         description: 'Media community visibility candidate lookup',
-      },
-    ],
-  },
-  {
-    collection: 'clubchallenges',
-    indexes: [
-      {
-        key: { club: 1, status: 1, startDate: -1 },
-        name: 'club_1_status_1_startDate_-1',
-        description: 'Club challenge lists by lifecycle state',
-      },
-      {
-        key: { scope: 1, visibility: 1, status: 1, startDate: -1 },
-        name: 'scope_1_visibility_1_status_1_startDate_-1',
-        description: 'Global and official challenge discovery',
-      },
-      {
-        key: { participants: 1, status: 1, endDate: 1 },
-        name: 'participants_1_status_1_endDate_1',
-        description: 'Participant active and completed challenge lookup',
-      },
-      {
-        key: { club: 1, legacyGoalId: 1 },
-        name: 'club_1_legacyGoalId_1',
-        description: 'Map legacy embedded club goals to unified objectives',
-        sparse: true,
       },
     ],
   },

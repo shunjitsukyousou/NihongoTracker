@@ -8,6 +8,8 @@ services:
     environment:
       MEILISEARCH_HOST: http://meilisearch:7700
       MEILISEARCH_API_KEY: ${MEILISEARCH_API_KEY:?Set MEILISEARCH_API_KEY in Backend/.env and use --env-file Backend/.env}
+      HOST: 0.0.0.0
+      DATA_PATH: /data
     depends_on:
       mongo:
         condition: service_healthy
@@ -15,6 +17,7 @@ services:
         condition: service_started
     volumes:
       - ./Backend/.env:/app/Backend/.env:ro
+      - uploads-data:/data/uploads
     restart: always
 
   mongo:
@@ -63,3 +66,4 @@ services:
 volumes:
   mongo-data:
   meilisearch-data:
+  uploads-data:
