@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolveDataFolder } from '../dataPath.js';
 
 export interface R2Config {
   accountId: string;
@@ -57,11 +57,9 @@ export function publicUrlForKey(key: string, publicUrl: string): string {
 /** Express serves files from the local upload folder at this path. */
 export const LOCAL_UPLOADS_ROUTE = '/api/uploads';
 
-const backendDirectory = fileURLToPath(new URL('../..', import.meta.url));
-
-/** Folder for uploads when R2 is not configured. A relative path starts at the Backend folder. */
+/** Folder for uploads when R2 is not configured. A relative path starts at the data folder. */
 export function getLocalUploadsDir(env: NodeJS.ProcessEnv = process.env): string {
-  return path.resolve(backendDirectory, env.UPLOADS_PATH?.trim() || 'data/uploads');
+  return resolveDataFolder(env.UPLOADS_PATH, 'uploads', env);
 }
 
 /** Start of the stored URL of a local upload, without a trailing slash. */

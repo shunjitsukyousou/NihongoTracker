@@ -1,9 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
-import crypto from 'crypto';
 import { fetchJitenDetail } from '../services/jiten.js';
 import User from '../models/user.model.js';
-import MobileSession from '../models/mobileSession.model.js';
 import Log from '../models/log.model.js';
 import Tag from '../models/tag.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
@@ -55,7 +53,6 @@ import {
   isGifFile,
   parseGifCropMetadata,
 } from '../services/gifCrop.js';
-import { sendVerificationEmail } from '../mailtrap/emails.js';
 import { searchDocuments } from '../services/meilisearch/meiliSearch.js';
 import { indexUser } from '../services/meilisearch/userIndex.js';
 import { calculateXp } from '../services/calculateLevel.js';
@@ -153,10 +150,6 @@ export async function updateUser(
   const {
     username,
     displayName,
-    email,
-    newPassword,
-    newPasswordConfirm,
-    password,
     discordId,
     blurAdultContent,
     hideAdultFromSearch,
@@ -174,7 +167,7 @@ export async function updateUser(
 
   const uploads = new FileUploadBatch();
   try {
-    const user = await User.findById(res.locals.user._id).select('+password');
+    const user = await User.findById(res.locals.user._id);
     if (!user) {
       throw apiError('user.notFound', 404, 'User not found');
     }
@@ -189,38 +182,6 @@ export async function updateUser(
     const parsedBannerCrop = parseGifCropMetadata(bannerCrop, 'bannerCrop');
     const shouldRemoveAvatar = removeAvatar === 'true';
     const shouldRemoveBanner = removeBanner === 'true';
-
-    if (newPassword || newPasswordConfirm) {
-      if (!password) {
-        throw apiError(
-          'user.oldPasswordRequired',
-          400,
-          'Old password is required'
-        );
-      }
-      if (!newPassword) {
-        throw apiError(
-          'user.newPasswordRequired',
-          400,
-          'New password is required'
-        );
-      }
-      if (!newPasswordConfirm) {
-        throw apiError(
-          'user.passwordConfirmRequired',
-          400,
-          'You need to confirm the new password'
-        );
-      }
-      if (newPassword !== newPasswordConfirm) {
-        throw apiError('user.passwordMismatch', 403, 'Passwords do not match');
-      }
-      if (!(await user.matchPassword(password))) {
-        throw apiError('user.incorrectPassword', 403, 'Incorrect password');
-      }
-
-      user.password = newPassword;
-    }
 
     if (username) {
       if (!username.match(/^[a-zA-Z0-9_]*$/)) {
@@ -240,57 +201,7 @@ export async function updateUser(
       if (isReservedUsername(username) || (await User.findOne({ username }))) {
         throw apiError('user.usernameTaken', 400, 'Username already taken');
       }
-      if (!password) {
-        throw apiError('user.passwordRequired', 400, 'Password is required');
-      }
-      if (!(await user.matchPassword(password))) {
-        throw apiError('user.incorrectPassword', 403, 'Incorrect password');
-      }
-
       if (user.username !== username) user.username = username;
-    }
-
-    if (email !== undefined) {
-      if (email === '') {
-        user.email = undefined;
-        user.verified = false;
-      } else {
-        // Validate email format
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
-          throw apiError('user.emailInvalid', 400, 'Invalid email format');
-        }
-
-        // Check if email is already in use by another user
-        const existingUser = await User.findOne({ email: email.toLowerCase() });
-        if (
-          existingUser &&
-          existingUser._id.toString() !== user._id.toString()
-        ) {
-          throw apiError('user.emailTaken', 400, 'Email already in use');
-        }
-
-        if (!password) {
-          throw apiError('user.passwordRequired', 400, 'Password is required');
-        }
-        if (!(await user.matchPassword(password))) {
-          throw apiError('user.incorrectPassword', 403, 'Incorrect password');
-        }
-
-        // If email is being changed, mark as unverified
-        if (user.email !== email.toLowerCase()) {
-          user.email = email.toLowerCase();
-          user.verified = false;
-
-          // Generate verification token
-          const verificationToken = crypto.randomBytes(32).toString('hex');
-          user.verificationToken = verificationToken;
-          user.verificationTokenExpiry = new Date(
-            Date.now() + 24 * 60 * 60 * 1000
-          ); // 24 hours
-          user.lastVerificationEmailSent = new Date();
-        }
-      }
     }
 
     if (
@@ -555,7 +466,6 @@ export async function updateUser(
 
     const updatedUser = await user.save();
     await uploads.commit();
-    if (newPassword) await MobileSession.deleteMany({ user: updatedUser._id });
 
     // Day boundaries changed, so stored streaks can be wrong.
     if (
@@ -571,26 +481,6 @@ export async function updateUser(
 
     // Sync updated user to Meilisearch
     indexUser(updatedUser);
-
-    // Send verification email if email was changed
-    if (
-      email !== undefined &&
-      email !== '' &&
-      updatedUser.email &&
-      !updatedUser.verified &&
-      updatedUser.verificationToken
-    ) {
-      try {
-        await sendVerificationEmail(
-          updatedUser.email,
-          updatedUser.verificationToken,
-          updatedUser.settings?.language
-        );
-      } catch (emailError) {
-        console.error('Failed to send verification email:', emailError);
-        // Do not throw error - user update should still succeed
-      }
-    }
 
     return res.status(200).json({
       _id: updatedUser._id,

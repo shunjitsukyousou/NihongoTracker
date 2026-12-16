@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { LEGACY_DATA_PATH, getDataPath, resolveDataFolder } from './dataPath.js';
 
 export const LOCAL_DB_NAME = 'nihongotracker';
 // Change this version with care. A data folder works only with the same or the next major version.
@@ -10,8 +10,6 @@ export const DEFAULT_MONGOD_VERSION = '7.0.24';
 const DEFAULT_PORT = 27018;
 const START_TIMEOUT_MS = 60000;
 const POLL_INTERVAL_MS = 250;
-
-const backendDirectory = fileURLToPath(new URL('..', import.meta.url));
 
 export interface LocalDbOptions {
   dataPath: string;
@@ -30,11 +28,10 @@ export function getLocalDbOptions(
     throw new Error(`LOCAL_DB_PORT must be a port number, not "${env.LOCAL_DB_PORT}"`);
   }
   return {
-    // A relative path starts at the Backend folder, so build and src agree.
-    dataPath: path.resolve(backendDirectory, env.LOCAL_DB_PATH || 'data/db'),
+    dataPath: resolveDataFolder(env.LOCAL_DB_PATH, 'db', env),
     port,
     mongodPath: env.MONGOD_PATH?.trim() || null,
-    binaryPath: path.resolve(backendDirectory, 'data/mongodb'),
+    binaryPath: path.join(getDataPath(env), 'mongodb'),
     version: env.MONGOD_VERSION?.trim() || DEFAULT_MONGOD_VERSION,
   };
 }
@@ -84,7 +81,7 @@ export function localDbProcess() {
 }
 
 /**
- * Starts mongod on a data folder in the Backend folder and returns its URL.
+ * Starts mongod on the local data folder and returns its URL.
  * When the port is already open, the database of another server process is used.
  * Scripts can then run while the server runs.
  */
@@ -95,6 +92,12 @@ export async function startLocalDb(options = getLocalDbOptions()) {
     return url;
   }
 
+  const legacyDataPath = path.join(LEGACY_DATA_PATH, 'db');
+  if (!existsSync(options.dataPath) && existsSync(legacyDataPath)) {
+    console.warn(
+      `⚠️ The data moved out of the repository. Stop the server and move the contents of ${LEGACY_DATA_PATH} into ${getDataPath()} to keep your data, or set DATA_PATH to ${LEGACY_DATA_PATH}.`
+    );
+  }
   const mongodPath = await resolveMongod(options);
   mkdirSync(options.dataPath, { recursive: true });
   const state: { failure: Error | null } = { failure: null };

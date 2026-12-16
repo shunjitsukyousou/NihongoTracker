@@ -521,11 +521,6 @@ export interface IUser extends Document {
   displayName?: string | null;
   email?: string;
   verified?: boolean;
-  verificationToken?: string;
-  verificationTokenExpiry?: Date;
-  lastVerificationEmailSent?: Date;
-  resetPasswordToken?: string;
-  resetPasswordTokenExpiry?: Date;
   password: string;
   discordId?: string;
   stats: IStats;
@@ -1123,20 +1118,6 @@ export interface IUpdateRequest {
   bannerCrop?: string;
   removeAvatar?: string;
   removeBanner?: string;
-}
-
-export interface IRegister {
-  username: string;
-  email?: string;
-  password: string;
-  passwordConfirmation: string;
-  timezone?: string;
-  language?: string;
-}
-
-export interface ILogin {
-  login: string;
-  password: string;
 }
 
 export interface IRequest<Type> extends Request {

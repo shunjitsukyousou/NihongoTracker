@@ -73,11 +73,12 @@ export async function clearMobileSession() {
   await write;
 }
 
-export async function loginMobile(login: string, password: string) {
+/** Starts a session for the local owner. The app has no sign-in. */
+export async function startMobileSession() {
   const { data } = await mobileAuthApi.post<{
     user: import('../types').ILoginResponse;
     session: MobileSession;
-  }>('auth/mobile/login', { login, password });
+  }>('auth/mobile/session');
   await saveMobileSession(data.session);
   await cacheApiResponse(
     data.user._id,
@@ -155,19 +156,4 @@ export async function initializeMobileSession() {
   }
   await clearMobileSession().catch(() => undefined);
   return false;
-}
-
-export async function logoutMobile() {
-  const token = getMobileAccessToken();
-  try {
-    if (token) {
-      await mobileAuthApi
-        .post('auth/mobile/logout', undefined, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        .catch(() => undefined);
-    }
-  } finally {
-    await clearMobileSession();
-  }
 }

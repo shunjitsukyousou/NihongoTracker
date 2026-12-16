@@ -148,9 +148,7 @@ export const useUserDataStore = create(
               currentPath === route || currentPath.startsWith(route + '/'),
           );
 
-          if (isProtectedRoute && currentPath !== '/login') {
-            window.location.href = '/login';
-          }
+          if (isProtectedRoute) window.location.href = '/';
         }
       },
     }),

@@ -61,18 +61,25 @@ function testOptions(dataPath: string, port: number, mongodPath: string | null) 
 
 describe('local database', () => {
   it('reads its folder, port, and program from the environment', () => {
-    const options = getLocalDbOptions({ LOCAL_DB_PORT: '27100', MONGOD_PATH: '/opt/mongod' });
+    const options = getLocalDbOptions({
+      LOCAL_DB_PORT: '27100',
+      MONGOD_PATH: '/opt/mongod',
+      DATA_PATH: '/srv/nihongo',
+    });
     expect(options.port).toBe(27100);
     expect(options.mongodPath).toBe('/opt/mongod');
-    expect(options.dataPath.endsWith(path.join('Backend', 'data', 'db'))).toBe(true);
+    expect(options.dataPath).toBe(path.resolve('/srv/nihongo/db'));
+    expect(
+      getLocalDbOptions({ DATA_PATH: '/srv/nihongo', LOCAL_DB_PATH: 'other' }).dataPath
+    ).toBe(path.resolve('/srv/nihongo/other'));
     expect(() => getLocalDbOptions({ LOCAL_DB_PORT: 'abc' })).toThrow('LOCAL_DB_PORT');
   });
 
   it('downloads a pinned MongoDB version when no program is set', () => {
-    const defaults = getLocalDbOptions({});
+    const defaults = getLocalDbOptions({ DATA_PATH: '/srv/nihongo' });
     expect(defaults.mongodPath).toBeNull();
     expect(defaults.version).toBe(DEFAULT_MONGOD_VERSION);
-    expect(defaults.binaryPath.endsWith(path.join('Backend', 'data', 'mongodb'))).toBe(true);
+    expect(defaults.binaryPath).toBe(path.resolve('/srv/nihongo/mongodb'));
     expect(getLocalDbOptions({ MONGOD_VERSION: '8.0.4' }).version).toBe('8.0.4');
   });
 

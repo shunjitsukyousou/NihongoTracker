@@ -8,7 +8,6 @@ import {
   getAdminUsers,
   getAdminBannedUsers,
   searchAdminLogs,
-  resetUserPassword,
   getPatronStats,
   adminSetPatreonStatus,
   syncPatreonMembers,
@@ -120,12 +119,6 @@ router.delete(
   protect,
   checkPermission(userRoles.admin),
   deleteUserById
-);
-router.post(
-  '/users/:id/reset-password',
-  protect,
-  checkPermission(userRoles.admin),
-  resetUserPassword
 );
 router.post(
   '/users/:id/patreon',

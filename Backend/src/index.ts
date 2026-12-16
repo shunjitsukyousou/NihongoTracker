@@ -1,12 +1,12 @@
 import 'dotenv/config';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
-import jwt from 'jsonwebtoken';
 import app from './app.js';
 import { closeDB, connectDB } from './db.js';
 import Notification from './models/notification.model.js';
 import { registerTextSessionSockets } from './services/textSessionSocket.js';
 import User from './models/user.model.js';
+import { getLocalOwnerId } from './services/localOwner.js';
 import {
   IServerToClientEvents,
   IClientToServerEvents,
@@ -104,35 +104,22 @@ const io = new Server<
   },
 });
 
+// The app has no sign-in, so every socket acts as the local owner.
 io.use(async (socket, next) => {
   try {
-    const cookies = socket.handshake.headers.cookie;
-    let token = null;
-    if (cookies) {
-      const cookieArray = cookies.split(';').map((c) => c.trim());
-      const tokenCookie = cookieArray.find((c) => c.startsWith('jwt='));
-      if (tokenCookie) {
-        token = tokenCookie.split('=')[1];
-      }
-    }
-
-    if (token) {
-      const decoded = jwt.verify(token, process.env.TOKEN_SECRET!) as {
-        id: string;
+    const user = await User.findById(await getLocalOwnerId()).select(
+      'username _id moderation.banned'
+    );
+    if (user && !user.moderation?.banned) {
+      socket.data.user = {
+        userId: user._id.toString(),
+        username: user.username,
       };
-      const user = await User.findById(decoded.id).select('username _id moderation.banned');
-      if (user && !user.moderation?.banned) {
-        socket.data.user = {
-          userId: user._id.toString(),
-          username: user.username,
-        };
-      }
     }
-    next();
   } catch (error) {
-    // Allow connection even without valid token, but without user data
-    next();
+    console.error('Socket owner lookup failed:', error);
   }
+  next();
 });
 
 registerTextSessionSockets(io);
@@ -151,8 +138,12 @@ async function startServer() {
   initAnilistSyncScheduler();
   initDuelScheduler();
   initInsightsDigestScheduler();
-  const port = process.env.PORT || 3000;
-  httpServer.listen(port, () => console.log('Server on port:', port));
+  const port = Number(process.env.PORT) || 3000;
+  // The app has no sign-in, so listen only on this computer unless HOST says otherwise.
+  const host = process.env.HOST || '127.0.0.1';
+  httpServer.listen(port, host, () =>
+    console.log(`Server on http://${host}:${port}`)
+  );
 }
 
 let stopping = false;

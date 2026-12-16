@@ -29,10 +29,7 @@ export default function NativeHeader() {
   const dataTitle = useNativeTitleStore((state) => state.titles[pathname]);
   // The own profile tab keeps its tab name. Other profiles show the username.
   const foreignProfile = route.tab === "profile" ? undefined : profileUsername(pathname);
-  const title =
-    route.screen === "auth" && pathname === "/login"
-      ? "NihongoTracker"
-      : (dataTitle ?? foreignProfile ?? t(route.title));
+  const title = dataTitle ?? foreignProfile ?? t(route.title);
   const showSearch =
     Boolean(user) && (route.primary || !NO_SEARCH_SCREENS.has(route.screen));
   return (

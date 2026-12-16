@@ -1,37 +1,14 @@
 {
   "account": {
-    "changePasswordHeading": "CHANGE PASSWORD",
-    "checkSpam": "Please check your spam or junk folder if you don't see the email in your inbox.",
-    "confirmPassword": "Confirm New Password",
-    "confirmPasswordPlaceholder": "Confirm new password",
-    "currentPassword": "Current Password",
-    "currentPasswordPlaceholder": "Enter your current password to confirm changes",
     "currentUsername": "Current: {{username}}",
-    "detailsHeading": "ACCOUNT DETAILS",
-    "email": "Email Address (optional)",
-    "emailPlaceholder": "Enter your email address",
     "gotIt": "Got it!",
-    "identityNote": "Changing your username, email or password requires your current password to confirm your identity.",
-    "keepPasswordHint": "Leave blank to keep current password",
-    "newPassword": "New Password (optional)",
-    "newPasswordPlaceholder": "Enter new password",
     "notSet": "Not set",
-    "notVerified": "Not Verified",
-    "passwordMismatch": "Passwords do not match",
-    "passwordRequired": "Password verification required",
-    "recoveryHint": "Recommended for account recovery",
-    "requiredForChanges": "Required for changes below",
-    "resendVerification": "Resend Verification Email",
-    "sending": "Sending...",
-    "subtitle": "Your current password is required to confirm sensitive changes.",
-    "tab": "Account & Security",
+    "subtitle": "Change the username in your profile links.",
+    "tab": "Account",
     "update": "Update Account",
     "updating": "Updating...",
     "username": "Username",
-    "usernamePlaceholder": "Enter your username",
-    "verificationSentBody": "We've sent a verification email to",
-    "verificationSentTitle": "Verification Email Sent!",
-    "verified": "Verified"
+    "usernamePlaceholder": "Enter your username"
   },
   "advanced": {
     "aboutTitle": "About Advanced Options",
@@ -42,7 +19,6 @@
     "discordIdPlaceholder": "Discord ID (e.g., 123456789012345678)",
     "ignoreNote": "If you do not know what that is, you can safely ignore this section.",
     "manabeNote": "This menu is only useful for members of the Manabe Discord server and users of Iniesta bot.",
-    "requiredToSave": "Required to save changes",
     "saveDiscordId": "Save Discord ID",
     "title": "Advanced Options",
     "unlinkHint": "Leave empty and save to unlink"
@@ -251,7 +227,6 @@
     "confirmUsername": "To confirm, type your username:",
     "deleteWarning": "This will permanently delete all your logs and statistics. This action",
     "irreversibleNote": "This action cannot be undone and will permanently delete all your data.",
-    "passwordPlaceholder": "Enter your password to confirm",
     "subtitle": "Irreversible actions",
     "title": "Danger Zone",
     "warning": "Warning!"
@@ -553,7 +528,7 @@
     "show": "Show widget"
   },
   "tabs": {
-    "account": "Account & Security",
+    "account": "Account",
     "advanced": "Data Management",
     "customization": "Customization",
     "patreon": "Patreon",
@@ -640,9 +615,7 @@
     "preferenceSaveFailed": "Failed to save preference",
     "selectFile": "Please select a file",
     "userUpdated": "User updated",
-    "usernameMismatch": "Username does not match. Data was not deleted.",
-    "verificationFailed": "Failed to send verification email",
-    "verificationSent": "Verification email sent!"
+    "usernameMismatch": "Username does not match. Data was not deleted."
   },
   "timezone": {
     "useDetected": "Use detected timezone",

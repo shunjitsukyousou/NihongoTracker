@@ -23,7 +23,6 @@ import {
   getIgdbDumpSyncStatusFn,
   triggerIgdbDumpSyncFn,
   adminUpdateUserFn,
-  adminResetPasswordFn,
   adminSetPatreonStatusFn,
   syncPatreonMembersFn,
   searchAdminLogsFn,
@@ -204,7 +203,6 @@ function AdminScreen() {
     admin: false,
     mod: false,
   });
-  const [newPassword, setNewPassword] = useState('');
   const [grantTier, setGrantTier] = useState<
     'donator' | 'enthusiast' | 'consumer' | ''
   >('');
@@ -440,16 +438,6 @@ function AdminScreen() {
       queryClient.invalidateQueries({ queryKey: ['adminStats'] });
     },
     onError: () => toast.error('Failed to update user'),
-  });
-
-  const resetPasswordMutation = useMutation({
-    mutationFn: ({ userId, password }: { userId: string; password: string }) =>
-      adminResetPasswordFn(userId, password),
-    onSuccess: () => {
-      toast.success('Password reset');
-      setNewPassword('');
-    },
-    onError: () => toast.error('Failed to reset password'),
   });
 
   const setPatreonMutation = useMutation({
@@ -1640,66 +1628,6 @@ function AdminScreen() {
                       </div>
                     </fieldset>
 
-                    <div className="divider">Password</div>
-
-                    <fieldset className="fieldset">
-                      <legend className="fieldset-legend">
-                        Reset Password
-                      </legend>
-                      <div className="join w-full">
-                        <label className="floating-label join-item flex-1">
-                          <input
-                            type="password"
-                            className="input w-full"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            placeholder=" "
-                          />
-                          <span>New password</span>
-                        </label>
-                        <button
-                          className="join-item btn btn-warning btn-sm"
-                          onClick={() => {
-                            if (newPassword.length < 6) {
-                              toast.error(
-                                'Password must be at least 6 characters'
-                              );
-                              return;
-                            }
-                            resetPasswordMutation.mutate({
-                              userId: selectedUser._id,
-                              password: newPassword,
-                            });
-                          }}
-                          disabled={resetPasswordMutation.isPending}
-                        >
-                          {resetPasswordMutation.isPending ? (
-                            <Spinner size="sm" />
-                          ) : (
-                            <span className="inline-flex items-center gap-2">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="h-5 w-5"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                />
-                              </svg>
-                              Reset
-                            </span>
-                          )}
-                        </button>
-                      </div>
-                      <p className="text-xs text-base-content/70 mt-1">
-                        Min 6 characters.
-                      </p>
-                    </fieldset>
 
                     <div className="divider">Patreon</div>
 
@@ -1777,7 +1705,6 @@ function AdminScreen() {
                         onClick={() => {
                           setEditUserOpen(false);
                           setSelectedUser(null);
-                          setNewPassword('');
                           setGrantTier('');
                           setGrantDays('');
                         }}

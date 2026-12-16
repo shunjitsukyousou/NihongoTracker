@@ -30,6 +30,7 @@ import {
 } from './utils/appTheme';
 import type { ICustomTheme } from './types';
 import { initializeMobileSession } from './offline/mobileSession';
+import { loadLocalOwnerFn } from './api/trackerApi';
 import { useUserDataStore } from './store/userData';
 import { isMobileApp } from './utils/nativeRuntime';
 
@@ -87,7 +88,6 @@ const AndroidAppScreen = lazy(() => import('./screens/AndroidAppScreen.tsx'));
 const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
-const LoginScreen = lazy(() => import('./screens/LoginScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
 const MatchMedia = lazy(() => import('./screens/MatchMedia.tsx'));
@@ -100,7 +100,6 @@ const NotificationsScreen = lazy(
 const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
 const ProtectedRoutes = lazy(() => import('./contexts/protectedRoute.tsx'));
-const RegisterScreen = lazy(() => import('./screens/RegisterScreen.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
@@ -127,13 +126,6 @@ const RefundPolicyScreen = lazy(
   () => import('./screens/RefundPolicyScreen.tsx'),
 );
 const ChangelogScreen = lazy(() => import('./screens/ChangelogScreen.tsx'));
-const ForgotPasswordScreen = lazy(
-  () => import('./screens/ForgotPasswordScreen.tsx'),
-);
-const ResetPasswordScreen = lazy(
-  () => import('./screens/ResetPasswordScreen.tsx'),
-);
-const VerifyEmailScreen = lazy(() => import('./screens/VerifyEmailScreen.tsx'));
 const TextHookerDashboard = lazy(
   () => import('./screens/TextHookerDashboard.tsx'),
 );
@@ -177,11 +169,8 @@ const router = createBrowserRouter(
       </Route>
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<HomeScreen />} />
-        <Route path="login" element={<LoginScreen />} />
-        <Route path="register" element={<RegisterScreen />} />
-        <Route path="forgot-password" element={<ForgotPasswordScreen />} />
-        <Route path="reset-password/:token" element={<ResetPasswordScreen />} />
-        <Route path="verify-email/:token" element={<VerifyEmailScreen />} />
+        <Route path="login" element={<Navigate to="/" replace />} />
+        <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
@@ -270,9 +259,12 @@ async function bootstrap() {
     document.head.appendChild(referrer);
   }
   await initI18n(initialLanguage);
-  if (!(await initializeMobileSession())) {
-    useUserDataStore.getState().logout();
-  }
+  await initializeMobileSession();
+  // The app has no sign-in. Refresh the stored owner, because an imported backup can change it.
+  if (useUserDataStore.getState().user)
+    void loadLocalOwnerFn()
+      .then((owner) => useUserDataStore.getState().setUser(owner))
+      .catch(() => undefined);
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

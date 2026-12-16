@@ -17,7 +17,6 @@
     "mediaNotFound": "Media not found",
     "moderationFieldRequired": "At least one moderation field must be provided",
     "nativeTitleRequired": "Native title cannot be empty",
-    "passwordTooShort": "Password must be at least 6 characters",
     "unknownUsers": "Unknown users: {{usernames}}"
   },
   "anilist": {
@@ -28,8 +27,6 @@
     "syncFailed": "Could not reach AniList. Please try again later"
   },
   "apiKey": {
-    "expired": "That API key has expired",
-    "invalid": "That API key is not valid",
     "limitReached": "You can have a maximum of {{max}} API keys",
     "nameRequired": "API key name is required",
     "nameTooLong": "API key name must be 100 characters or less",
@@ -37,27 +34,13 @@
   },
   "auth": {
     "banned": "Your account has been suspended",
-    "credentialsRequired": "Enter your username and password",
-    "emailAlreadyVerified": "Your email address is already verified",
     "emailNotVerified": "Verify your email address first",
-    "emailRequired": "An email address is required",
     "failed": "Sign-in failed. Please try again.",
     "forbidden": "You do not have permission to do that",
-    "invalidCredentials": "Incorrect username or password",
-    "invalidResetToken": "That password reset link is invalid or has expired",
     "invalidToken": "Your session is no longer valid. Please sign in again.",
-    "invalidUserData": "The account details are not valid",
-    "invalidVerificationToken": "That verification link is invalid or has expired",
-    "noEmailSet": "This account has no email address set",
-    "noToken": "You need to sign in to do that",
     "notAuthenticated": "You need to sign in to do that",
-    "passwordConfirmationRequired": "Enter and confirm your new password",
-    "passwordMismatch": "The passwords do not match",
-    "resendCooldown": "Please wait {{seconds}} seconds before requesting another email",
     "tokenExpired": "Your session has expired. Please sign in again.",
-    "tokenNotActive": "Your session is not active yet. Please sign in again.",
-    "tokenRequired": "That link is missing its token",
-    "userExists": "A user with that username or email already exists"
+    "tokenNotActive": "Your session is not active yet. Please sign in again."
   },
   "changelog": {
     "fieldsRequired": "Version, title, and at least one change are required",
@@ -323,22 +306,13 @@
   "user": {
     "aboutTooLong": "Your bio must be 2000 characters or less",
     "discordIdLinked": "That Discord account is already linked to another user",
-    "emailInvalid": "That email address is not valid",
-    "emailTaken": "That email address is already in use",
-    "incorrectPassword": "Incorrect password",
     "invalidAvatar": "That avatar image is not valid",
     "invalidBanner": "That banner image is not valid",
     "invalidDiscordId": "That Discord ID is not valid",
     "invalidLanguage": "That language is not supported",
     "invalidTimezone": "That timezone is not valid",
-    "newPasswordRequired": "Enter a new password",
     "noStats": "User does not have stats",
     "notFound": "User not found",
-    "oldPasswordRequired": "Enter your current password",
-    "passwordConfirmRequired": "Confirm your new password",
-    "passwordMismatch": "The passwords do not match",
-    "passwordRequired": "Enter your current password to make this change",
-    "passwordTooShort": "The password is too short",
     "updateFailed": "The user could not be updated",
     "usernameConfirmMismatch": "The username does not match. Type your username to confirm.",
     "usernameInvalid": "Username can only contain letters, numbers and underscores",

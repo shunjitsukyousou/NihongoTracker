@@ -1,9 +1,7 @@
-import { getApiErrorMessage } from '../utils/apiError';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import {
-  LogOut,
   User,
   Settings,
   ChartLine,
@@ -29,12 +27,6 @@ import {
 
 import LanguageSwitcher, { LanguageMenuItem } from './LanguageSwitcher';
 import { useUserDataStore } from '../store/userData';
-import { useMutation } from '@tanstack/react-query';
-import { logoutUserFn } from '../api/trackerApi';
-import { toast } from 'react-toastify';
-import { AxiosError } from 'axios';
-import { logoutResponseType } from '../types';
-import Loader from './Loader';
 import SearchModal from './SearchModal';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
@@ -77,8 +69,7 @@ const resolveThemeForDocument = (theme: ThemeMode) => {
 
 function Header() {
   const { t } = useTranslation(['nav', 'common']);
-  const { user, logout } = useUserDataStore();
-  const navigate = useNavigate();
+  const { user } = useUserDataStore();
   const { pathname } = useLocation();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -111,29 +102,6 @@ function Header() {
   const isAdmin = Array.isArray(user?.roles)
     ? (user?.roles as string[]).includes('admin')
     : user?.roles === 'admin';
-  const { mutate, isPending } = useMutation({
-    mutationFn: logoutUserFn,
-    onSuccess: (data: logoutResponseType) => {
-      logout();
-      useUserDataStore.persist.clearStorage();
-      toast.success(data.message);
-      navigate('/');
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(getApiErrorMessage(error));
-      } else {
-        toast.error(error.message ? error.message : t('common:errors.generic'));
-      }
-    },
-  });
-
-  function logoutHandler(e: React.MouseEvent<HTMLElement>) {
-    e.preventDefault();
-    navigationDialogRef.current?.close();
-    mutate();
-  }
-
   useEffect(() => {
     navigationDialogRef.current?.close();
   }, [pathname]);
@@ -368,16 +336,6 @@ function Header() {
                     <Settings className="w-4 h-4" />
                     {t('links.settings')}
                   </Link>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={logoutHandler}
-                    className="rounded-lg font-medium hover:bg-error/10 hover:text-error transition-all duration-200 whitespace-nowrap"
-                  >
-                    <LogOut className="text-lg w-4 h-4" />
-                    {t('links.logout')}
-                  </button>
                 </li>
               </ul>
             ) : (
@@ -654,16 +612,6 @@ function Header() {
                       {t('links.donate')}
                     </Link>
                   </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={logoutHandler}
-                      className="rounded-lg font-medium hover:bg-error/10 hover:text-error transition-all duration-200 whitespace-nowrap"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      {t('links.logout')}
-                    </button>
-                  </li>
                 </ul>
               </div>
             </>
@@ -681,20 +629,10 @@ function Header() {
               >
                 {themeIcon}
               </button>
-              <Link
-                className="btn btn-primary btn-ghost btn-sm sm:btn-md"
-                to="/login"
-              >
-                {t('links.login')}
-              </Link>
-              <Link className="btn btn-primary btn-sm sm:btn-md" to="/register">
-                {t('links.signUp')}
-              </Link>
             </>
           )}
         </div>
       </div>
-      {isPending && <Loader />}
 
       <SearchModal
         isOpen={isSearchOpen}

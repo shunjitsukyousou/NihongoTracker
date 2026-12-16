@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from 'express';
-import bcrypt from 'bcryptjs';
 import { Types } from 'mongoose';
 import User from '../models/user.model.js';
 import { apiError } from '../i18n/errorCodes.js';
@@ -305,28 +304,6 @@ export async function updateUserById(
     );
     if (!updatedUser) throw apiError('user.notFound', 404, 'User not found');
     return res.json(updatedUser);
-  } catch (error) {
-    return next(error as customError);
-  }
-}
-
-export async function resetUserPassword(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const { newPassword } = req.body as { newPassword?: string };
-    if (!newPassword || newPassword.length < 6) {
-      throw apiError('admin.passwordTooShort', 400, 'Password must be at least 6 characters');
-    }
-    const user = await User.findById(req.params.id);
-    if (!user) throw apiError('user.notFound', 404, 'User not found');
-    // Hash explicitly to avoid relying on pre-save for findByIdAndUpdate
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(newPassword, salt);
-    await user.save();
-    return res.status(200).json({ message: 'Password updated' });
   } catch (error) {
     return next(error as customError);
   }

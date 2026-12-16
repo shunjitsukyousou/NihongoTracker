@@ -137,12 +137,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
 
   if (segments.length === 0) return { key: 'titles.home' };
 
-  if (segments[0] === 'login') return { key: 'titles.login' };
-  if (segments[0] === 'register') return { key: 'titles.register' };
-  if (segments[0] === 'forgot-password')
-    return { key: 'titles.forgotPassword' };
-  if (segments[0] === 'reset-password') return { key: 'titles.resetPassword' };
-  if (segments[0] === 'verify-email') return { key: 'titles.verifyEmail' };
 
   if (segments[0] === 'settings') return { key: 'titles.settings' };
   if (segments[0] === 'media-request') return { key: 'titles.requestMedia' };

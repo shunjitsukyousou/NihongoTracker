@@ -557,28 +557,6 @@ export type ILoginResponse = Pick<
   | 'customization'
 >;
 
-export interface IRegisterInput {
-  username: string;
-  email?: string;
-  password: string;
-  passwordConfirmation: string;
-  timezone?: string;
-}
-
-export interface ILoginInput {
-  login: string;
-  password: string;
-}
-
-export interface IForgotPasswordInput {
-  email: string;
-}
-
-export interface IResetPasswordInput {
-  password: string;
-  passwordConfirmation: string;
-}
-
 // Add validation interfaces
 export interface IValidationError {
   field: string;

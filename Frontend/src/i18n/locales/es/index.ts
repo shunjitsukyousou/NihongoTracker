@@ -1,7 +1,6 @@
 import achievements from "./achievements.json";
 import admin from "./admin.json";
 import android from "./android.json";
-import auth from "./auth.json";
 import common from "./common.json";
 import desktop from "./desktop.json";
 import duels from "./duels.json";
@@ -25,7 +24,6 @@ const es = {
   achievements,
   admin,
   android,
-  auth,
   common,
   desktop,
   duels,

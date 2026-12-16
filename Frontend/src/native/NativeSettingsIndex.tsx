@@ -1,6 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useMutation } from "@tanstack/react-query";
 import {
   ChevronRight,
   UserRound,
@@ -10,12 +9,8 @@ import {
   Lock,
   Heart,
   CloudDownload,
-  LogOut,
 } from "lucide-react";
-import { logoutUserFn } from "../api/trackerApi";
 import { useUserDataStore } from "../store/userData";
-import { getApiErrorMessage } from "../utils/apiError";
-import Button from "../components/ui/Button";
 
 const categories = [
   { id: "profile", key: "native.settingsProfile", icon: UserRound },
@@ -47,16 +42,7 @@ const legal = [
 
 export default function NativeSettingsIndex() {
   const { t } = useTranslation("nav");
-  const navigate = useNavigate();
   const user = useUserDataStore((store) => store.user);
-  const logout = useUserDataStore((store) => store.logout);
-  const mutation = useMutation({
-    mutationFn: logoutUserFn,
-    onSuccess: () => {
-      logout();
-      navigate("/login", { replace: true });
-    },
-  });
   return (
     <section className="native-page space-y-6">
       <nav
@@ -103,20 +89,6 @@ export default function NativeSettingsIndex() {
           {t("titles.admin")}
         </Link>
       )}
-      {mutation.error && (
-        <p className="text-error text-sm" role="alert">
-          {getApiErrorMessage(mutation.error)}
-        </p>
-      )}
-      <Button
-        appearance="outline"
-        block
-        loading={mutation.isPending}
-        onClick={() => mutation.mutate()}
-      >
-        <LogOut className="h-5 w-5" />
-        {t("native.signOut")}
-      </Button>
     </section>
   );
 }

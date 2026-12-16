@@ -38,7 +38,7 @@ export function nativeRoute(
   const parts = path.split("/").filter(Boolean);
   const ownProfile = username
     ? `/user/${encodeURIComponent(username)}`
-    : "/login";
+    : "/";
   const base = {
     parent: "/",
     tab: null,
@@ -89,11 +89,6 @@ export function nativeRoute(
     };
   }
   const titles: Record<string, ParseKeys<"nav">> = {
-    login: "titles.login",
-    register: "titles.register",
-    "forgot-password": "titles.forgotPassword",
-    "reset-password": "titles.resetPassword",
-    "verify-email": "titles.verifyEmail",
     log: "titles.createLog",
     matchmedia: "titles.matchMedia",
     notifications: "titles.notifications",
@@ -115,19 +110,6 @@ export function nativeRoute(
     "shared-log": "native.sharedLog",
     "media-request": "titles.requestMedia",
   };
-  if (parts[0] === "login")
-    return { ...base, title: "titles.login", parent: null, screen: "auth" };
-  if (
-    ["register", "forgot-password", "reset-password", "verify-email"].includes(
-      parts[0],
-    )
-  )
-    return {
-      ...base,
-      title: titles[parts[0]],
-      parent: "/login",
-      screen: "auth",
-    };
   if (parts[0] === "log")
     return {
       ...base,

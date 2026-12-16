@@ -803,11 +803,10 @@ const swaggerDocument = {
     },
   },
   paths: {
-    '/auth/mobile/login': {
+    '/auth/mobile/session': {
       post: {
-        tags: ['Auth'], summary: 'Sign in to a mobile session',
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['login', 'password'], properties: { login: { type: 'string' }, password: { type: 'string', format: 'password' } } } } } },
-        responses: { 200: { description: 'Authenticated user plus session accessToken, refreshToken, sessionId, and expiresAt. Access tokens last 15 minutes. Refresh sessions last 30 days.' }, 401: { description: 'Invalid credentials' }, 403: { description: 'Account banned' } },
+        tags: ['Auth'], summary: 'Start a mobile session for the local owner',
+        responses: { 200: { description: 'Owner plus session accessToken, refreshToken, sessionId, and expiresAt. Access tokens last 15 minutes. Refresh sessions last 30 days.' } },
       },
     },
     '/auth/mobile/refresh': {
@@ -871,74 +870,6 @@ const swaggerDocument = {
       },
     },
     // ──────────────── Auth ────────────────
-    '/auth/register': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Register a new account',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['username', 'password', 'passwordConfirmation'],
-                properties: {
-                  username: { type: 'string' },
-                  email: { type: 'string', format: 'email' },
-                  password: { type: 'string', format: 'password' },
-                  passwordConfirmation: { type: 'string', format: 'password' },
-                  timezone: { type: 'string' },
-                  language: { type: 'string', enum: ['en', 'es'] },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          201: { description: 'User created' },
-          400: { description: 'Validation error' },
-        },
-      },
-    },
-    '/auth/login': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Login with username/email and password',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['login', 'password'],
-                properties: {
-                  login: {
-                    type: 'string',
-                    description: 'Username or email',
-                  },
-                  password: { type: 'string', format: 'password' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          200: {
-            description: 'Login successful; sets JWT cookie',
-          },
-          401: { description: 'Invalid credentials' },
-        },
-      },
-    },
-    '/auth/logout': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Logout (clears JWT cookie)',
-        responses: {
-          200: { description: 'Logged out' },
-        },
-      },
-    },
     '/auth/verify': {
       get: {
         tags: ['Auth'],
@@ -948,97 +879,6 @@ const swaggerDocument = {
           200: { description: 'Token is valid' },
           403: { description: 'API keys are not accepted' },
           401: { description: 'Invalid or expired token' },
-        },
-      },
-    },
-    '/auth/verify-email': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Verify email address with token',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['token'],
-                properties: {
-                  token: { type: 'string' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          200: { description: 'Email verified' },
-          400: { description: 'Invalid or expired token' },
-        },
-      },
-    },
-    '/auth/resend-verification': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Resend verification email',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        responses: {
-          200: { description: 'Verification email sent' },
-          429: { description: 'Rate limited' },
-        },
-      },
-    },
-    '/auth/forgot-password': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Request password reset email',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['email'],
-                properties: {
-                  email: { type: 'string', format: 'email' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          200: { description: 'Reset email sent if account exists' },
-        },
-      },
-    },
-    '/auth/reset-password/{token}': {
-      post: {
-        tags: ['Auth'],
-        summary: 'Reset password using token',
-        parameters: [
-          {
-            name: 'token',
-            in: 'path',
-            required: true,
-            schema: { type: 'string' },
-          },
-        ],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['password', 'passwordConfirmation'],
-                properties: {
-                  password: { type: 'string', format: 'password' },
-                  passwordConfirmation: { type: 'string', format: 'password' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          200: { description: 'Password reset successful' },
-          400: { description: 'Invalid or expired token' },
         },
       },
     },
@@ -4890,24 +4730,6 @@ const swaggerDocument = {
         },
       },
     },
-    '/admin/users/{id}/reset-password': {
-      post: {
-        tags: ['Admin'],
-        summary: 'Reset a user password (admin)',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        parameters: [
-          {
-            name: 'id',
-            in: 'path',
-            required: true,
-            schema: { type: 'string' },
-          },
-        ],
-        responses: {
-          200: { description: 'Password reset' },
-        },
-      },
-    },
     '/admin/users/{id}/patreon': {
       post: {
         tags: ['Admin'],
@@ -5120,10 +4942,6 @@ const swaggerDocument = {
 
 const PUBLICLY_HIDDEN_PATHS_EXACT = new Set([
   '/auth/verify',
-  '/auth/verify-email',
-  '/auth/resend-verification',
-  '/auth/forgot-password',
-  '/auth/reset-password/{token}',
   '/users',
   '/users/media/status',
   '/users/media/vndb-import/preview',

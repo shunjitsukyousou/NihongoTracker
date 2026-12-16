@@ -1,6 +1,6 @@
 import axiosInstance from './axiosConfig';
 import { isNativeApp } from '../utils/nativeRuntime';
-import { loginMobile, logoutMobile } from '../offline/mobileSession';
+import { getMobileAccessToken, startMobileSession } from '../offline/mobileSession';
 import {
   getPendingOfflineLogs,
   isOfflineMutationError,
@@ -15,8 +15,6 @@ import { celebrateLog } from '../store/logCelebration';
 import { fetchAnilistSyncPayload } from './anilistApi';
 import {
   ILoginResponse,
-  IRegisterInput,
-  ILoginInput,
   ICreateLog,
   ILog,
   IUser,
@@ -79,66 +77,13 @@ export async function calculateXpScenarioFn(
   return data;
 }
 
-export async function registerUserFn(
-  user: IRegisterInput
-): Promise<ILoginResponse> {
-  const userParams = Object.entries(user).reduce((params, [key, value]) => {
-    params.append(key, value);
-    return params;
-  }, new URLSearchParams());
-
-  const { data } = await api.post<ILoginResponse>('auth/register', userParams);
-  if (isNativeApp()) {
-    return loginMobile(user.username, user.password);
-  }
-  return data;
-}
-
-export async function loginUserFn(user: ILoginInput): Promise<ILoginResponse> {
-  if (isNativeApp()) return loginMobile(user.login, user.password);
-  const userParams = Object.entries(user).reduce((params, [key, value]) => {
-    params.append(key, value);
-    return params;
-  }, new URLSearchParams());
-
-  const { data } = await api.post<ILoginResponse>('auth/login', userParams);
-  return data;
-}
-
-export async function logoutUserFn() {
-  if (isNativeApp()) return logoutMobile();
-  const { data } = await api.post('auth/logout');
-  return data;
-}
-
-export async function forgotPasswordFn(email: string) {
-  const { data } = await api.post('auth/forgot-password', { email });
-  return data;
-}
-
-export async function resetPasswordFn(
-  token: string,
-  password: string,
-  passwordConfirmation: string
-) {
-  const { data } = await api.post(`auth/reset-password/${token}`, {
-    password,
-    passwordConfirmation,
-  });
-  return data;
-}
-
-export async function resendVerificationEmailFn() {
-  const { data } = await api.post('auth/resend-verification');
-  return data;
-}
-
-export async function getPublicStatsFn(): Promise<{
-  totalUsers: number;
-  totalLogs: number;
-  totalXp: number;
-}> {
-  const { data } = await api.get('auth/stats');
+/**
+ * Loads the account that the app uses. The app has no sign-in, so the server
+ * always answers with its local owner.
+ */
+export async function loadLocalOwnerFn(): Promise<ILoginResponse> {
+  if (isNativeApp() && !getMobileAccessToken()) return startMobileSession();
+  const { data } = await api.get<ILoginResponse>('users/me');
   return data;
 }
 
@@ -1393,16 +1338,6 @@ export async function adminMarkUntrackedToInProgressFn() {
     inProgress: number;
     totalAffected: number;
   };
-}
-
-export async function adminResetPasswordFn(
-  userId: string,
-  newPassword: string
-) {
-  const { data } = await api.post(`admin/users/${userId}/reset-password`, {
-    newPassword,
-  });
-  return data;
 }
 
 export async function adminGetUserModerationFn(username: string) {
