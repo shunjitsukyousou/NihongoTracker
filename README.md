@@ -4,7 +4,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.0+-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-6.0+-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![License](https://img.shields.io/badge/License-ISC-blue?style=for-the-badge)](LICENSE)
 [![Patreon](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/nihongotracker)
@@ -22,10 +22,13 @@ This fork has no leaderboards or clubs. The server keeps its database and upload
 - [Technology Stack](#technology-stack)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
-  - [Docker Setup (Recommended)](#docker-setup-recommended)
+  - [Desktop App](#desktop-app)
+  - [Quick Start on Windows (Recommended)](#quick-start-on-windows-recommended)
+  - [Docker Setup](#docker-setup)
   - [Manual Setup](#manual-setup-for-development)
   - [Environment Variables](#environment-variables)
 - [Local Database](#local-database)
+- [Stored Media](#stored-media)
 - [Backup Export and Import](#backup-export-and-import)
 - [Support](#support)
 - [License](#license)
@@ -80,12 +83,12 @@ All screenshots below are in the dark theme.
 
 ### Backend
 
-- **Runtime:** Node.js 18+ (20+ recommended)
+- **Runtime:** Node.js 22.13+ (24 LTS recommended)
 - **Framework:** Express.js + TypeScript
 - **Database:** MongoDB + Mongoose (a local `mongod` that the server downloads and starts on a data folder)
 - **Authentication:** JWT + bcrypt
 - **Realtime:** Socket.IO
-- **Search:** Meilisearch
+- **Search:** built-in title search, plus live AniList, VNDB, Jiten, TVmaze, IGDB, and Google Books lookups
 - **File Storage:** a local folder, or Cloudflare R2 (S3 API) when configured
 - **External APIs:** GraphQL (AniList), REST (VNDB, YouTube)
 
@@ -93,14 +96,28 @@ All screenshots below are in the dark theme.
 
 ### Prerequisites
 
-- **Node.js** 18 or higher (20+ recommended)
+- **Node.js** 22.13 or higher (24 LTS recommended) with npm 11
 - An internet connection on the first start, when the server downloads MongoDB. You do not install or run a database service.
 - Optional: a **Cloudflare R2** bucket with a public custom domain. Without it, uploads stay in your [data folder](#data-folder).
-- **API Keys** (optional): AniList, VNDB, YouTube
+- **API Keys** (optional): IGDB (game search), YouTube, AniList account sync
 
-### Docker Setup (Recommended)
+### Desktop App
 
-You can use the prebuilt docker images for more ease.
+The desktop app has its own window and needs no browser, terminal, Docker, or Node.js. Run `NihongoTracker-Setup-<version>.exe`. The installer has no code signature, so Windows can show a SmartScreen warning.
+
+The app starts the server when you open it and stops the server when you close it. It uses the same [data folder](#data-folder) as `start.bat`, so both show the same data. When `start.bat` or Docker already runs the server on port 3000, the app connects to that server and shows its data. Docker keeps its data in its own database, so stop Docker before you open the app. To move your data, export a [backup](#backup-export-and-import) from the old server and import it in the app. Press Alt to show the menu with the settings file (API keys), the data folder, and the server log.
+
+To build the installer from this repository, open `build-desktop.bat`. The result is in `Desktop/release/`. A new installer updates the installed app and keeps your data.
+
+### Quick Start on Windows (Recommended)
+
+Open `start.bat`. The first run installs the packages, creates `Backend/.env`, builds the app, downloads MongoDB, and opens `http://localhost:3000`. If Node.js is not installed, the file offers to install it. Later runs only start the app, and they build it again when the source changed.
+
+Keep the window open while you use the app, and press Ctrl+C to stop it. On macOS and Linux, run `node setup/start.mjs`. Add `--no-start` to only install and build.
+
+### Docker Setup
+
+Docker Compose builds the image from this repository.
 
 #### Requirements
 
@@ -111,25 +128,21 @@ You can use the prebuilt docker images for more ease.
 
 ```bash
 # Clone the repository
-git clone https://github.com/HitogiDev/NihongoTracker.git
+git clone <your fork>
 cd NihongoTracker
 
 # Copy and configure environment variables
 cp Backend/.env.example Backend/.env
 # Edit Backend/.env with your configuration
 
-# Pull latest images (optional but recommended)
-docker compose --env-file Backend/.env pull
-
-# Start app + MongoDB + Meilisearch
-docker compose --env-file Backend/.env up -d
+# Build the image and start app + MongoDB
+docker compose --env-file Backend/.env up -d --build
 ```
 
 For Docker, make sure these values are correct in `Backend/.env`:
 
 ```env
 DATABASE_URL=mongodb://mongo:27017/nihongotracker
-MEILISEARCH_API_KEY=replace-with-a-unique-random-key-at-least-16-bytes
 BACKEND_URL=http://localhost:3000
 FRONTEND_URL=http://localhost:3000
 ```
@@ -137,9 +150,9 @@ FRONTEND_URL=http://localhost:3000
 Services will be available at:
 
 - **App + API:** `http://localhost:3000`
-- MongoDB and Meilisearch are accessible only on the container network. They do not publish host ports.
+- MongoDB is accessible only on the container network. It does not publish a host port.
 
-Use `--env-file Backend/.env` so Compose reads the required search key during configuration.
+Use `--env-file Backend/.env` so Compose reads `FRONTEND_URL` for the build.
 The nginx variant connects only the app to the proxy network. Data services use a separate internal network.
 
 When using a reverse proxy, set `TRUST_PROXY` to its actual IP or CIDR so request limits use the client IP.
@@ -177,7 +190,7 @@ The image bakes `VITE_APP_ENV` and `VITE_DOMAIN_URL` into the frontend with the 
 cd Backend
 npm install
 
-# Configure environment
+# Configure environment (PowerShell: copy .env.example .env)
 cp .env.example .env
 # Edit .env with your settings (see Environment Variables below)
 # Leave DATABASE_URL empty to keep the data in your app data folder
@@ -195,6 +208,9 @@ The app has no sign-in. It opens straight into your account. See [No Sign-In](#n
 ```bash
 cd Frontend
 npm install
+
+# Tells the dev server where the API is
+cp .env.local.example .env.local
 
 # Start Vite dev server
 npm run dev
@@ -256,7 +272,8 @@ Create a `Backend/.env` file with the following variables:
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | No      | Firebase service account JSON on one line. Enables Android push notifications through FCM. |
 | `YOUTUBE_API_KEY`               | No       | YouTube Data API key (for video metadata)                             |
 | `GOOGLE_BOOKS_API_KEY`          | No       | Google Books API key (book search); keyless works at lower quota      |
-| `JITEN_API_URL`                 | No       | Dictionary API URL used by text tooling                               |
+| `JITEN_API_URL`                 | No       | Jiten API for difficulty ratings and their XP bonus (default `https://api.jiten.moe/api`) |
+| `MEDIA_CACHE_ENABLED`           | No       | Set `false` to stop the weekly download of popular titles for Browse and the recommendations (default: `true`) |
 | `MANABE_API_URL`                | No       | Manabe integration base URL                                           |
 | `MANABE_WEBHOOK_TOKEN`          | No       | Shared token for Manabe webhook imports                               |
 | `PATREON_CLIENT_ID`             | No       | Patreon OAuth client ID                                               |
@@ -266,10 +283,12 @@ Create a `Backend/.env` file with the following variables:
 | `PATREON_CAMPAIGN_ID`           | No       | Patreon campaign ID                                                   |
 | `ANILIST_CLIENT_ID`             | No       | AniList OAuth client ID (automatic anime logging)                     |
 | `ANILIST_CLIENT_SECRET`         | No       | AniList OAuth client secret                                           |
-| `ANILIST_TASTE_SYNC_ENABLED`    | No       | Set `false` to stop the AniList taste sync for "For you" recommendations (default: `true`, production only). Run it by hand with `npm run sync:anilist-taste`. |
-| `MEILISEARCH_HOST`              | Yes      | Meilisearch host URL                                                  |
+| `IGDB_CLIENT_ID`                | No       | IGDB (Twitch) client ID for more results in game search |
+| `IGDB_CLIENT_SECRET`            | No       | IGDB (Twitch) client secret                                           |
+| `IGDB_DUMP_SYNC_ENABLED`        | No       | Set `true` to store the full IGDB catalogue (default: `false`, production only). |
+| `VNDB_DUMP_SYNC_ENABLED`        | No       | Set `true` to store the full VNDB catalogue with characters (default: `false`, production only). |
+| `ANILIST_TASTE_SYNC_ENABLED`    | No       | Set `true` to store popular AniList titles for the "For you" recommendations (default: `false`, production only). Run it by hand with `npm run sync:anilist-taste`. |
 | `TRUST_PROXY`                   | No       | Trusted reverse proxy IPs or CIDRs, comma-separated. Default: none.    |
-| `MEILISEARCH_API_KEY`           | Yes      | Meilisearch admin/search API key                                      |
 
 **Example `.env` file:**
 
@@ -291,10 +310,6 @@ FRONTEND_URL=http://localhost:5173
 # Optional: External APIs
 YOUTUBE_API_KEY=your-youtube-api-key
 GOOGLE_BOOKS_API_KEY=your-google-books-api-key
-
-# Optional: Search
-MEILISEARCH_HOST=http://localhost:7700
-MEILISEARCH_API_KEY=your-meilisearch-key
 ```
 
 ## No Sign-In
@@ -330,8 +345,20 @@ Uploaded images (avatars, banners, and post images) go to the `uploads` folder o
 These parts still use the internet or a separate program:
 
 - **Media data:** AniList, VNDB, IGDB, YouTube, Google Books, and Jiten lookups and dump syncs need the internet. Your logs and stats do not.
-- **Search:** Meilisearch is a separate program. Run it on your computer, for example with Docker Compose or the Meilisearch binary.
 - **Optional services:** Patreon, AniList account sync, and Android push notifications work only when you configure them. The app sends no email.
+
+## Stored Media
+
+The database holds only media that you logged. When you delete the last log of a title, the server also removes the title. Two kinds of titles stay: titles with a texthooker session, because the session refers to them, and titles from approved media requests, because no other source has them.
+
+Everything else comes live from AniList, VNDB, Jiten, TVmaze, IGDB, and Google Books, and the server keeps some of it in a cache file, `cache/media.json.gz` in the [data folder](#data-folder):
+
+- **Popular titles** for Browse, level recommendations, and "For you": anime, manga, light novels, and anime movies from AniList, VNs from VNDB, and books, TV shows, games, and other movies from Jiten. The server downloads them in the background on the first start and once a week, which takes about ten minutes.
+- **Titles in your lists, favorites, and statuses** that you did not log.
+
+You can delete the cache file while the server is stopped. The server downloads the titles again. VN characters are cached only in memory.
+
+Without IGDB keys, game search finds only the games that Jiten has. The TVmaze and Jiten data are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Backup Export and Import
 
@@ -359,7 +386,7 @@ Need help or have questions?
 
 ## Acknowledgements
 
-- [Jiten](https://github.com/Sirush/Jiten) - Difficulty and character count.
+- [Jiten](https://github.com/Sirush/Jiten) - Difficulty, character count, and data of books, TV shows, games, and movies.
 
 ### XP formula
 
@@ -370,6 +397,7 @@ Before deploying XP formula changes, back up the database and pause log writes a
 - [Texthooker-ui](https://github.com/Renji-XD/texthooker-ui) - Texthooker inspiration.
 - [VNDB](https://vndb.org/) - Visual Novel data.
 - [Anilist](https://anilist.co/) - Anime, manga and light novels data.
+- [TVmaze](https://www.tvmaze.com/) - TV show data.
 
 ## License
 

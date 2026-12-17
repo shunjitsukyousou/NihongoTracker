@@ -1,7 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
 import { exportBackup, importBackup } from '../services/backup.service.js';
-import { syncAllUsers } from '../services/meilisearch/userIndex.js';
-import { syncAllMedia } from '../services/meilisearch/mediaIndex.js';
 
 export async function downloadBackup(
   _req: Request,
@@ -33,10 +31,6 @@ export async function restoreBackup(
 ) {
   try {
     const summary = await importBackup(req);
-    // The search index must show the restored users and media.
-    Promise.all([syncAllUsers(), syncAllMedia()]).catch((error) =>
-      console.error('Search index sync after backup import failed:', error)
-    );
     res.status(200).json(summary);
   } catch (error) {
     next(error);

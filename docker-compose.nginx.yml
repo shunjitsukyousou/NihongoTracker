@@ -1,20 +1,22 @@
 services:
   app:
-    image: elaxdev/nihongotracker:latest
+    # Build this fork. The published image is the original project.
+    build:
+      context: .
+      dockerfile: dockerfile
+      args:
+        VITE_DOMAIN_URL: ${FRONTEND_URL:-http://localhost:3000}
+    image: nihongotracker-fork
     ports:
       - '3000:3000'
     env_file:
       - Backend/.env
     environment:
-      MEILISEARCH_HOST: http://meilisearch:7700
-      MEILISEARCH_API_KEY: ${MEILISEARCH_API_KEY:?Set MEILISEARCH_API_KEY in Backend/.env and use --env-file Backend/.env}
       HOST: 0.0.0.0
       DATA_PATH: /data
     depends_on:
       mongo:
         condition: service_healthy
-      meilisearch:
-        condition: service_started
     volumes:
       - ./Backend/.env:/app/Backend/.env:ro
       - uploads-data:/data/uploads
@@ -41,21 +43,9 @@ services:
       retries: 10
       start_period: 60s
 
-  meilisearch:
-    image: getmeili/meilisearch:v1.51.0
-    restart: always
-    environment:
-      MEILI_ENV: production
-      MEILI_NO_ANALYTICS: 'true'
-      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:?Set MEILISEARCH_API_KEY in Backend/.env and use --env-file Backend/.env}
-    volumes:
-      - meilisearch-data:/meili_data
-    networks:
-      - data
-
   migration:
     profiles: ['migration']
-    image: elaxdev/nihongotracker:latest
+    image: nihongotracker-fork
     env_file:
       - Backend/.env
     depends_on:
@@ -73,7 +63,6 @@ services:
 
 volumes:
   mongo-data:
-  meilisearch-data:
   uploads-data:
 
 networks:

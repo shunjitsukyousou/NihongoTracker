@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>NihongoTracker</title>
+    <style>
+      html, body { height: 100%; margin: 0; background: #000; color: #fff; }
+      body {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 24px;
+        font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      }
+      h1 { margin: 0; font-size: 28px; font-weight: 500; }
+      p { margin: 0; color: #b3b3b3; }
+      .line { width: 200px; height: 2px; background: #333; overflow: hidden; }
+      .line::after {
+        content: "";
+        display: block;
+        width: 40%;
+        height: 100%;
+        background: #fff;
+        animation: move 1.4s ease-in-out infinite alternate;
+      }
+      @keyframes move { to { transform: translateX(150%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .line::after { animation: none; width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>NihongoTracker</h1>
+    <div class="line" role="presentation"></div>
+    <p id="status" role="status">Starting</p>
+    <script>
+      function setStatus(text) {
+        document.getElementById('status').textContent = text;
+      }
+    </script>
+  </body>
+</html>

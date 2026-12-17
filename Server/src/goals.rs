@@ -1,0 +1,153 @@
+use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
+use serde_json::{json, Map, Value};
+
+use crate::error::{ApiError, Result};
+use crate::log::{date_text, new_id, positive, LOG_TYPES};
+use crate::stats::number;
+use crate::store::{Change, Kind, Store};
+use crate::user::{day_rule, owner, owner_id};
+use crate::xp::EPISODE_MINUTES;
+
+const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
+
+fn progress(
+    store: &Store,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+    media_type: Option<&str>,
+) -> [f64; 4] {
+    let mut sums = [0.0; 4];
+    for log in store.logs().filter(|log| log.date >= from && log.date < to) {
+        if media_type.is_some_and(|kind| kind != log.kind) {
+            continue;
+        }
+        sums[0] += match positive(log.time) {
+            Some(time) => time,
+            None if log.kind == "anime" => {
+                let media = log.media_id.as_deref().and_then(|id| store.media(id, &log.kind));
+                let length = media.and_then(|media| positive(media["episodeDuration"].as_f64()));
+                log.episodes.unwrap_or(0.0) * length.unwrap_or(EPISODE_MINUTES)
+            }
+            None => 0.0,
+        };
+        sums[1] += log.chars.unwrap_or(0.0);
+        sums[2] += log.episodes.unwrap_or(0.0);
+        sums[3] += log.pages.unwrap_or(0.0);
+    }
+    sums
+}
+
+fn metric(goal: &Value) -> usize {
+    METRICS.iter().position(|name| goal["type"] == *name).unwrap_or(0)
+}
+
+pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
+    let rule = day_rule(store);
+    let today = rule.day_of(now);
+    let week_start = owner(store)["settings"]["weekStartsOn"].as_i64().unwrap_or(1);
+    let since = (i64::from(today.weekday().num_days_from_sunday()) - week_start).rem_euclid(7) as u64;
+    let monday = today - Days::new(since);
+    let window = |from: NaiveDate, days| (rule.start_of(from), rule.start_of(from + Days::new(days)));
+    let periods = [(today, window(today, 1)), (monday, window(monday, 7))];
+
+    let mut goals: Vec<&Value> = store.documents(Kind::DailyGoal).collect();
+    goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
+    let mut reports = periods.map(|(day, (from, to))| {
+        let sums = progress(store, from, to, None);
+        let mut report = json!({ "date": day.to_string() });
+        for (name, sum) in METRICS.iter().zip(sums) {
+            report[*name] = number(sum);
+        }
+        report["completed"] = json!({ "time": false, "chars": false, "episodes": false, "pages": false });
+        report
+    });
+    let mut goal_progress = Map::new();
+    for goal in goals.iter().filter(|goal| goal["isActive"] != false) {
+        let period = usize::from(goal["cadence"] == "weekly");
+        let (_, (from, to)) = periods[period];
+        let media_type = goal["mediaType"].as_str();
+        let sum = progress(store, from, to, media_type)[metric(goal)];
+        goal_progress.insert(goal["_id"].as_str().unwrap_or_default().into(), number(sum));
+        if media_type.is_none() {
+            reports[period]["completed"][METRICS[metric(goal)]] =
+                json!(sum >= goal["target"].as_f64().unwrap_or(f64::MAX));
+        }
+    }
+    let [today, week] = reports;
+    json!({ "goals": goals, "todayProgress": today, "weeklyProgress": week, "goalProgress": goal_progress })
+}
+
+/// Applies the fields of a request to a goal and checks the result.
+fn edit(store: &Store, mut goal: Value, body: &Value) -> Result<Value> {
+    for field in ["type", "mediaType", "cadence", "target", "isActive"] {
+        if let Some(value) = body.get(field) {
+            goal[field] = value.clone();
+        }
+    }
+    let Some(kind) = goal["type"].as_str().filter(|kind| !kind.is_empty()) else {
+        return Err(ApiError::new("goal.typeAndTargetRequired", 400, "Type and target are required"));
+    };
+    if !METRICS.contains(&kind) {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid goal type"));
+    }
+    match goal["target"].as_f64() {
+        None => return Err(ApiError::new("goal.typeAndTargetRequired", 400, "Type and target are required")),
+        Some(target) if target < 1.0 => {
+            return Err(ApiError::new("goal.targetPositive", 400, "Target must be greater than 0"))
+        }
+        _ => {}
+    }
+    let media_type = &goal["mediaType"];
+    let known = media_type.as_str().is_some_and(|kind| kind != "other" && LOG_TYPES.contains(&kind));
+    if !media_type.is_null() && !known {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
+    }
+    if goal["cadence"] != "daily" && goal["cadence"] != "weekly" {
+        return Err(ApiError::new("goal.invalidTimeframe", 400, "Invalid goal cadence"));
+    }
+    if !goal["isActive"].is_boolean() {
+        return Err(ApiError::invalid("Validation Error: isActive"));
+    }
+    let same = |other: &&Value| {
+        other["_id"] != goal["_id"]
+            && other["isActive"] == true
+            && ["type", "mediaType", "cadence"].iter().all(|field| other[*field] == goal[*field])
+    };
+    if goal["isActive"] == true && store.documents(Kind::DailyGoal).any(|other| same(&other)) {
+        return Err(ApiError::new(
+            "goal.alreadyActive",
+            400,
+            format!("You already have an active {kind} goal. Please deactivate it first."),
+        )
+        .params(json!({ "type": kind })));
+    }
+    goal["updatedAt"] = json!(date_text(&Utc::now()));
+    Ok(goal)
+}
+
+pub fn create(store: &mut Store, body: &Value) -> Result<Value> {
+    let id = new_id();
+    let goal = json!({
+        "_id": id, "user": owner_id(store), "mediaType": null, "cadence": "daily", "isActive": true,
+        "createdAt": date_text(&Utc::now()),
+    });
+    let goal = edit(store, goal, body)?;
+    store.apply(vec![Change::Put(Kind::DailyGoal, id, goal.clone())])?;
+    Ok(goal)
+}
+
+fn find(store: &Store, id: &str) -> Result<Value> {
+    let goal = store.document(Kind::DailyGoal, id).cloned();
+    goal.ok_or_else(|| ApiError::new("goal.notFound", 404, "Goal not found"))
+}
+
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
+    let goal = edit(store, find(store, id)?, body)?;
+    store.apply(vec![Change::Put(Kind::DailyGoal, id.into(), goal.clone())])?;
+    Ok(goal)
+}
+
+pub fn delete(store: &mut Store, id: &str) -> Result<()> {
+    find(store, id)?;
+    store.apply(vec![Change::Delete(Kind::DailyGoal, id.into())])
+}

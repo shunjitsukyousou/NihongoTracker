@@ -76,7 +76,7 @@ export function initIgdbDumpScheduler() {
     return;
   }
 
-  const isEnabled = parseBooleanEnv(process.env.IGDB_DUMP_SYNC_ENABLED, true);
+  const isEnabled = parseBooleanEnv(process.env.IGDB_DUMP_SYNC_ENABLED, false);
 
   if (!isEnabled) {
     console.log('🗂️ IGDB scheduler disabled by IGDB_DUMP_SYNC_ENABLED');

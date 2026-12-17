@@ -9,12 +9,11 @@ import {
   type AnilistTasteMedia,
   type AnilistTasteType,
 } from './anilistTaste.js';
-import { queueMediaForIndex } from './meilisearch/mediaIndex.js';
 import { anilistMediaToDocument } from './searchAnilist.js';
 import { resetTasteRecommendationCache } from './tasteRecommendations.service.js';
 
 const ANILIST_URL = 'https://graphql.anilist.co';
-const PER_PAGE = 50;
+export const ANILIST_PAGE_SIZE = 50;
 /** AniList allows 30 requests per minute while its API is degraded. */
 const REQUEST_SPACING_MS = 2100;
 const MAX_ATTEMPTS = 4;
@@ -58,21 +57,22 @@ const MEDIA_FIELDS = `
   startDate { year month day }
   endDate { year month day }`;
 
-const IDS_QUERY = `query ($ids: [Int]) {
-  Page(perPage: ${PER_PAGE}) { media(id_in: $ids) { ${TASTE_FIELDS} } }
+export const ANILIST_IDS_QUERY = `query ($ids: [Int]) {
+  Page(perPage: ${ANILIST_PAGE_SIZE}) { media(id_in: $ids) { ${TASTE_FIELDS} } }
 }`;
 
-const POPULAR_QUERY = `query ($page: Int, $type: MediaType, $formats: [MediaFormat]) {
-  Page(page: $page, perPage: ${PER_PAGE}) {
+/** A page of Japanese titles with their taste data, in the given AniList sort order. */
+export const anilistCatalogueQuery = (sort: string) => `query ($page: Int, $type: MediaType, $formats: [MediaFormat]) {
+  Page(page: $page, perPage: ${ANILIST_PAGE_SIZE}) {
     pageInfo { hasNextPage }
-    media(type: $type, format_in: $formats, countryOfOrigin: "JP", isAdult: false, sort: POPULARITY_DESC) {
+    media(type: $type, format_in: $formats, countryOfOrigin: "JP", isAdult: false, sort: ${sort}) {
       ${TASTE_FIELDS}
       ${MEDIA_FIELDS}
     }
   }
 }`;
 
-type DiscoveredMedia = AnilistTasteMedia & AnilistSearchResult['Page']['media'][number];
+export type DiscoveredMedia = AnilistTasteMedia & AnilistSearchResult['Page']['media'][number];
 
 interface Budget {
   max: number;
@@ -97,9 +97,13 @@ export function isAnilistTasteSyncRunning(): boolean {
 }
 
 /** One GraphQL request with request spacing, and retries after rate limits and server errors. */
-async function anilistRequest<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+export async function anilistRequest<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  spacingMs = REQUEST_SPACING_MS
+): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
-    const wait = lastRequestAt + REQUEST_SPACING_MS - Date.now();
+    const wait = lastRequestAt + spacingMs - Date.now();
     if (wait > 0) await sleep(wait);
     lastRequestAt = Date.now();
     const response = await fetch(ANILIST_URL, {
@@ -149,8 +153,6 @@ async function saveTaste(
   return items.length;
 }
 
-const MODEL_BY_TYPE = { anime: Anime, manga: Manga, 'light-novel': Reading } as const;
-
 /** Adds the titles that the media collection does not have, and queues them for search. */
 async function createMissingMedia(media: DiscoveredMedia[], mediaType: AnilistTasteType): Promise<number> {
   const ids = media.map((item) => String(item.id));
@@ -162,30 +164,29 @@ async function createMissingMedia(media: DiscoveredMedia[], mediaType: AnilistTa
     .map(anilistMediaToDocument)
     .filter((doc) => doc.type === mediaType);
   if (docs.length === 0) return 0;
+  const models = { anime: Anime, manga: Manga, 'light-novel': Reading } as const;
   try {
-    await MODEL_BY_TYPE[mediaType].insertMany(docs, { ordered: false });
+    await models[mediaType].insertMany(docs, { ordered: false });
   } catch (error) {
     // Another request can create the same title at the same time. Keep the other inserts.
     if ((error as { code?: number }).code !== 11000) throw error;
   }
-  const created = await MediaBase.find({ contentId: { $in: docs.map((doc) => doc.contentId) }, type: mediaType })
-    .select('contentId title contentImage coverImage episodes episodeDuration isAdult isAdultImage synonyms type')
-    .lean();
-  // Search indexing is best effort. The documents are already in MongoDB.
-  await queueMediaForIndex(created).catch((error) => console.warn('AniList taste sync: media index failed', error));
-  return created.length;
+  return MediaBase.countDocuments({
+    contentId: { $in: docs.map((doc) => doc.contentId) },
+    type: mediaType,
+  });
 }
 
 /** Fetches the most popular titles. Returns false when the budget ran out first. */
 async function discoverPopular(budget: Budget, syncedAt: Date, counters: Counters): Promise<boolean> {
   for (const config of DISCOVERY) {
-    const pages = Math.ceil(config.limit / PER_PAGE);
+    const pages = Math.ceil(config.limit / ANILIST_PAGE_SIZE);
     for (let page = 1; page <= pages; page += 1) {
       if (budget.used >= budget.max) return false;
       budget.used += 1;
       const data = await anilistRequest<{
         Page: { pageInfo: { hasNextPage: boolean }; media: DiscoveredMedia[] };
-      }>(POPULAR_QUERY, { page, type: config.type, formats: config.formats });
+      }>(anilistCatalogueQuery('POPULARITY_DESC'), { page, type: config.type, formats: config.formats });
       const media = data.Page.media;
       counters.createdMedia += await createMissingMedia(media, config.mediaType);
       counters.updated += await saveTaste(
@@ -219,11 +220,11 @@ async function refreshKnownMedia(budget: Budget, syncedAt: Date, counters: Count
     .sort((a, b) => a.at - b.at)
     .map((item) => item.id);
 
-  for (let i = 0; i < due.length; i += PER_PAGE) {
+  for (let i = 0; i < due.length; i += ANILIST_PAGE_SIZE) {
     if (budget.used >= budget.max) return false;
     budget.used += 1;
-    const ids = due.slice(i, i + PER_PAGE);
-    const data = await anilistRequest<{ Page: { media: AnilistTasteMedia[] } }>(IDS_QUERY, {
+    const ids = due.slice(i, i + ANILIST_PAGE_SIZE);
+    const data = await anilistRequest<{ Page: { media: AnilistTasteMedia[] } }>(ANILIST_IDS_QUERY, {
       ids: ids.map(Number),
     });
     const found = new Map(data.Page.media.map((item) => [String(item.id), item]));

@@ -4881,62 +4881,6 @@ const swaggerDocument = {
         },
       },
     },
-    '/admin/meilisearch/indexes': {
-      get: {
-        tags: ['Admin'],
-        summary: 'Get Meilisearch indexes (admin)',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        responses: {
-          200: { description: 'Index list' },
-        },
-      },
-    },
-    '/admin/meilisearch/indexes/{indexName}': {
-      delete: {
-        tags: ['Admin'],
-        summary: 'Delete a Meilisearch index (admin)',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        parameters: [
-          {
-            name: 'indexName',
-            in: 'path',
-            required: true,
-            schema: { type: 'string' },
-          },
-        ],
-        responses: {
-          200: { description: 'Index deleted' },
-        },
-      },
-    },
-    '/admin/meilisearch/indexes/{indexName}/settings': {
-      patch: {
-        tags: ['Admin'],
-        summary: 'Update Meilisearch index settings (admin)',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        parameters: [
-          {
-            name: 'indexName',
-            in: 'path',
-            required: true,
-            schema: { type: 'string' },
-          },
-        ],
-        responses: {
-          200: { description: 'Settings updated' },
-        },
-      },
-    },
-    '/admin/meilisearch/sync': {
-      post: {
-        tags: ['Admin'],
-        summary: 'Sync all Meilisearch indexes (admin)',
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-        responses: {
-          200: { description: 'Indexes synced' },
-        },
-      },
-    },
   },
 };
 

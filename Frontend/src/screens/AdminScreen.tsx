@@ -19,7 +19,6 @@ import {
   deleteUserFn,
   recalculateStatsFn,
   syncManabeIdsFn,
-  forceSyncMeilisearchFn,
   getIgdbDumpSyncStatusFn,
   triggerIgdbDumpSyncFn,
   adminUpdateUserFn,
@@ -387,14 +386,6 @@ function AdminScreen() {
       queryClient.invalidateQueries({ queryKey: ['adminStats'] });
     },
     onError: () => toast.error('Failed to mark untracked logs'),
-  });
-
-  const syncMeilisearchMutation = useMutation({
-    mutationFn: () => forceSyncMeilisearchFn(true),
-    onSuccess: () => {
-      toast.success('Meilisearch indexes synced successfully');
-    },
-    onError: () => toast.error('Failed to sync Meilisearch indexes'),
   });
 
   const triggerIgdbDumpSyncMutation = useMutation({
@@ -2723,28 +2714,6 @@ function AdminScreen() {
                         />
                       </svg>
                       Export User Data
-                    </button>
-                    <button
-                      className="btn btn-accent w-full"
-                      onClick={() => syncMeilisearchMutation.mutate()}
-                      disabled={syncMeilisearchMutation.isPending}
-                    >
-                      <svg
-                        className="w-5 h-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                        />
-                      </svg>
-                      {syncMeilisearchMutation.isPending
-                        ? 'Syncing...'
-                        : 'Force Sync Meilisearch'}
                     </button>
                     <button
                       className="btn btn-primary w-full"

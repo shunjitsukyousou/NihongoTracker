@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   mediaFindOne: vi.fn(),
   notify: vi.fn(),
   endingFindOneAndUpdate: vi.fn(),
-  characterExists: vi.fn(),
+  characters: vi.fn(),
   routeFindOne: vi.fn(),
   endingFind: vi.fn(),
   endingExists: vi.fn(),
@@ -33,7 +33,9 @@ vi.mock('../services/notifications.service.js', () => ({
   createNotification: mocks.notify,
 }));
 vi.mock('../models/vnCharacter.model.js', () => ({
-  default: { exists: mocks.characterExists },
+  default: {
+    find: () => ({ select: () => ({ lean: mocks.characters }) }),
+  },
 }));
 vi.mock('../models/vnRoute.model.js', () => ({
   default: { findOne: mocks.routeFindOne },
@@ -54,7 +56,6 @@ vi.mock('../models/vnEnding.model.js', () => ({
 vi.mock('../models/user.model.js', () => ({
   default: { find: mocks.userFind },
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({ default: {} }));
 
 function chain<T>(value: T) {
   const query = {
@@ -75,7 +76,7 @@ describe('VN ending proposals', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.mediaExists.mockResolvedValue({ _id: 'media' });
-    mocks.characterExists.mockResolvedValue({ _id: 'character' });
+    mocks.characters.mockResolvedValue([{ characterId: 'c1', role: 'main', spoiler: 0 }]);
     mocks.routeFindOne.mockReturnValue(chain({ _id: routeId }));
     mocks.endingExists.mockResolvedValue(null);
     mocks.endingCount.mockResolvedValue(3);

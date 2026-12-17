@@ -25,7 +25,6 @@ import {
   X,
 } from 'lucide-react';
 import { searchUsersFn, multiSearchMediaFn } from '../api/trackerApi';
-import { searchAnilist } from '../api/anilistApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
@@ -440,45 +439,16 @@ function SearchModal({
         }
 
         if (activeTab === 'all' || activeTab === 'media') {
-          // Single multi-index search across all MeiliSearch indexes (unified relevance ranking)
-          const dbSearchPromise = multiSearchMediaFn({
-            search: debouncedQuery,
-            perPage: 3,
-          }).catch(() => [] as SearchResultType[]);
-
-          // AniList searches for anime/manga/reading (discovers content not yet in DB)
-          const anilistPromises = [
-            searchAnilist(debouncedQuery, 'ANIME', 1, 3).catch(
-              () => [] as SearchResultType[]
-            ),
-            searchAnilist(debouncedQuery, 'MANGA', 1, 3).catch(
-              () => [] as SearchResultType[]
-            ),
-            searchAnilist(debouncedQuery, 'MANGA', 1, 3, 'NOVEL').catch(
-              () => [] as SearchResultType[]
-            ),
-          ];
-
           promises.push(
-            Promise.all([dbSearchPromise, ...anilistPromises]).then(
-              ([dbResults, ...anilistResults]) => {
+            multiSearchMediaFn({ search: debouncedQuery, perPage: 3 }).then(
+              (allMedia) => {
                 if (!controller.signal.aborted) {
-                  // DB results first (cross-index relevance ranked), then AniList results
-                  const allMedia = [...dbResults, ...anilistResults.flat()];
                   const visibleMedia = hideAdultFromSearch
                     ? allMedia.filter((item) => !item.isAdult)
                     : allMedia;
-                  const seen = new Set<string>();
-                  const unique = visibleMedia.filter((item) => {
-                    // Dedupe by contentId + type to handle same content from DB and AniList
-                    const key = `${item.type}:${item.contentId}`;
-                    if (seen.has(key)) return false;
-                    seen.add(key);
-                    return true;
-                  });
                   // Round-robin by type so light novels / VNs / etc. are not
                   // crowded out of the top slice by anime & manga.
-                  setMediaResults(interleaveByType(unique).slice(0, 15));
+                  setMediaResults(interleaveByType(visibleMedia).slice(0, 15));
                 }
               }
             )

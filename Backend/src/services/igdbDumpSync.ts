@@ -14,7 +14,6 @@ import {
   getIgdbDumpStream,
   IIgdbDumpDetails,
 } from './igdbDumpClient.js';
-import { addDocuments, deleteDocuments } from './meilisearch/meiliSearch.js';
 import {
   hasJapaneseLanguageMetadata,
   hasJapaneseTextHeuristic,
@@ -159,19 +158,6 @@ function getBatchSize(): number {
     return 250;
   }
   return Math.min(raw, 5000);
-}
-
-function getIndexBatchSize(): number {
-  const raw = Number.parseInt(
-    process.env.IGDB_DUMP_SYNC_INDEX_BATCH_SIZE || '100',
-    10
-  );
-
-  if (!Number.isFinite(raw) || raw < 1) {
-    return 100;
-  }
-
-  return Math.min(raw, 1000);
 }
 
 function getLockDurationMs(): number {
@@ -956,8 +942,6 @@ async function flushGameBatch(
     };
   }> = [];
 
-  const contentIdsToIndex: string[] = [];
-
   batch.forEach((item) => {
     const current = existingByContentId.get(item.contentId) as
       | { igdbUpdatedAt?: number; synonyms?: string[] }
@@ -999,8 +983,6 @@ async function flushGameBatch(
         upsert: true,
       },
     });
-
-    contentIdsToIndex.push(item.contentId);
   });
 
   if (operations.length === 0) {
@@ -1009,41 +991,6 @@ async function flushGameBatch(
 
   await MediaBase.bulkWrite(operations, { ordered: false });
   counters.upserted += operations.length;
-
-  const docsForIndex = await MediaBase.find({
-    type: 'game',
-    contentId: { $in: contentIdsToIndex },
-  })
-    .select('_id contentId title contentImage coverImage isAdult synonyms type')
-    .lean();
-
-  const indexDocuments = docsForIndex.map((doc) => ({
-    _id: String(doc._id),
-    contentId: doc.contentId,
-    title: doc.title,
-    contentImage: doc.contentImage,
-    coverImage: doc.coverImage,
-    isAdult: doc.isAdult,
-    synonyms: doc.synonyms || [],
-    type: doc.type,
-  }));
-
-  try {
-    const indexBatchSize = getIndexBatchSize();
-
-    for (
-      let index = 0;
-      index < indexDocuments.length;
-      index += indexBatchSize
-    ) {
-      await addDocuments(
-        'game',
-        indexDocuments.slice(index, index + indexBatchSize)
-      );
-    }
-  } catch (error) {
-    console.warn('Meilisearch indexing warning (IGDB sync):', error);
-  }
 }
 
 async function cleanupOutOfScopeIgdbGames(allowedContentIds: Set<string>) {
@@ -1063,7 +1010,6 @@ async function cleanupOutOfScopeIgdbGames(allowedContentIds: Set<string>) {
   }
 
   const staleContentIds = docsToDelete.map((doc) => doc.contentId);
-  const staleIndexDocIds = docsToDelete.map((doc) => String(doc._id));
 
   const deleteBatchSize = getBatchSize();
 
@@ -1078,24 +1024,8 @@ async function cleanupOutOfScopeIgdbGames(allowedContentIds: Set<string>) {
     });
   }
 
-  try {
-    const indexBatchSize = getIndexBatchSize();
-    for (
-      let index = 0;
-      index < staleIndexDocIds.length;
-      index += indexBatchSize
-    ) {
-      await deleteDocuments(
-        'game',
-        staleIndexDocIds.slice(index, index + indexBatchSize)
-      );
-    }
-  } catch (error) {
-    console.warn('Meilisearch cleanup warning (IGDB sync):', error);
-  }
-
   console.log(
-    `🧹 Removed ${docsToDelete.length} out-of-scope IGDB game(s) from media/index`
+    `🧹 Removed ${docsToDelete.length} out-of-scope IGDB game(s)`
   );
 }
 

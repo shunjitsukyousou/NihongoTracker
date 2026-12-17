@@ -697,10 +697,10 @@ function TextHookerDashboard() {
                 <div className="space-y-2">
                   {searchResults.map((media) => (
                     <button
-                      key={media._id}
+                      key={media.contentId}
                       onClick={() => setSelectedMedia(media)}
                       className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors text-left ${
-                        selectedMedia?._id === media._id
+                        selectedMedia?.contentId === media.contentId
                           ? 'bg-primary/20 border border-primary'
                           : 'bg-base-200 hover:bg-base-300 border border-transparent'
                       }`}
@@ -730,7 +730,7 @@ function TextHookerDashboard() {
                             </p>
                           )}
                       </div>
-                      {selectedMedia?._id === media._id && (
+                      {selectedMedia?.contentId === media.contentId && (
                         <div className="badge badge-primary badge-sm">
                           {t('dashboard.selected')}
                         </div>

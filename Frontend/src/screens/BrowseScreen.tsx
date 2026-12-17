@@ -126,7 +126,11 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
         {item.rating !== null && (
           <span
             className="inline-flex items-center gap-0.5"
-            title={t('browse.reviews', { count: item.reviewCount })}
+            title={
+              item.reviewCount > 0
+                ? t('browse.reviews', { count: item.reviewCount })
+                : undefined
+            }
           >
             <Star className="h-3 w-3 fill-warning text-warning" />
             {item.rating.toFixed(1)}

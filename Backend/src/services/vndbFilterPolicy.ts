@@ -273,3 +273,39 @@ export const TASTE_MAX_TAGS = 25;
 
 /** Most seiyuu kept for each VN. Main roles come first in the dump order. */
 export const TASTE_MAX_SEIYUU = 12;
+
+/**
+ * VNDB has no genres. These taste tags work as genres. The most common
+ * VNDB tags are character traits, so they do not.
+ */
+export const VN_GENRE_TAGS = new Set([
+  'Action',
+  'Comedy',
+  'Crime',
+  'Cyberpunk',
+  'Dark Fantasy',
+  'Drama',
+  'Dystopia',
+  'Fantasy',
+  'High Fantasy',
+  'Horror',
+  'Magic',
+  'Mecha',
+  'Military',
+  'Murder Mystery',
+  'Mystery',
+  'Nakige',
+  'Otome Game',
+  'Philosophy',
+  'Psychological Horror',
+  'Romance',
+  'Science Fiction',
+  'Slice of Life',
+  'Sports',
+  'Superpowers',
+  'Suspense',
+  'Thriller',
+  'Time Travel',
+  'Utsuge',
+  'War',
+]);

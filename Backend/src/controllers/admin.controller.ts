@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
 import User from '../models/user.model.js';
+import { releaseUnloggedMedia } from '../services/releaseMedia.js';
 import { apiError } from '../i18n/errorCodes.js';
 import Log from '../models/log.model.js';
 import { IUser , IMediaDocument, SUPPORTED_LANGUAGES } from '../types.js';
@@ -24,7 +25,6 @@ import {
   getJitenBackfillState,
   fetchJitenDeckDetail,
 } from '../services/jiten.js';
-import { addMediaToIndex } from '../services/meilisearch/mediaIndex.js';
 import { insertNotificationBatches } from '../services/notifications.service.js';
 import {
   getActivityBackfillState,
@@ -274,6 +274,7 @@ export async function deleteUserById(
     // Delete the user and their logs
     await User.findByIdAndDelete(req.params.id);
     await Log.deleteMany({ user: req.params.id });
+    await releaseUnloggedMedia();
 
     return res.sendStatus(204);
   } catch (error) {
@@ -1145,23 +1146,6 @@ export async function adminUpdateMedia(
     }
 
     await media.save();
-
-    // Keep the search index in sync with the edited document.
-    try {
-      await addMediaToIndex({
-        _id: media._id,
-        contentId: media.contentId,
-        title: media.title,
-        contentImage: media.contentImage,
-        coverImage: media.coverImage,
-        isAdult: media.isAdult,
-        isAdultImage: media.isAdultImage,
-        synonyms: media.synonyms,
-        type: media.type,
-      });
-    } catch (indexError) {
-      console.warn('Failed to re-index edited media:', indexError);
-    }
 
     return res
       .status(200)

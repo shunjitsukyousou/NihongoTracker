@@ -1,4 +1,6 @@
 import { apiError } from '../i18n/errorCodes.js';
+import { customError } from '../middlewares/errorMiddleware.js';
+import type { VndbVn } from './searchVndb.js';
 
 export type ImportedListStatus =
   | 'completed'
@@ -11,6 +13,8 @@ export interface VndbListEntry {
   vnId: string;
   status: ImportedListStatus;
   finished: string | null;
+  /** Details for the preview. The import reads the full record of each selected VN. */
+  vn?: Omit<VndbVn, 'id'>;
 }
 
 const VNDB_API = 'https://api.vndb.org/kana';
@@ -62,6 +66,7 @@ interface UlistResponse {
     id?: string;
     finished?: string | null;
     labels?: Array<{ id: number }>;
+    vn?: Omit<VndbVn, 'id'>;
   }>;
   more?: boolean;
 }
@@ -79,12 +84,20 @@ export function parseUlistPage(body: UlistResponse): {
       vnId: row.id,
       status,
       finished: isVndbDate(row.finished) ? row.finished : null,
+      ...(row.vn && { vn: row.vn }),
     });
   }
   return { entries, more: Boolean(body.more) };
 }
 
-async function vndbRequest<T>(path: string, init?: RequestInit): Promise<T> {
+/** VNDB rejects a request when it estimates that the response is too large. */
+export class VndbTooMuchDataError extends customError {
+  constructor() {
+    super('VNDB rejected the request', 502);
+  }
+}
+
+export async function vndbRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${VNDB_API}${path}`, {
@@ -98,6 +111,7 @@ async function vndbRequest<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 429) {
     throw apiError('vndbImport.rateLimited', 429, 'VNDB rate limit reached');
   }
+  if (response.status === 400) throw new VndbTooMuchDataError();
   if (!response.ok) {
     throw apiError('vndbImport.unavailable', 502, 'VNDB is not available');
   }
@@ -130,7 +144,8 @@ export async function fetchVndbUserList(
       method: 'POST',
       body: JSON.stringify({
         user: userId,
-        fields: 'id, finished, labels.id',
+        fields:
+          'id, finished, labels.id, vn.olang, vn.titles.lang, vn.titles.title, vn.titles.latin, vn.image.url, vn.image.sexual',
         sort: 'id',
         results: PAGE_SIZE,
         page,

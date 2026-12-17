@@ -143,8 +143,6 @@
   "integration": {
     "apiUrlNotSet": "La URL de la API no está configurada",
     "discordIdNotSet": "No has configurado tu ID de Discord",
-    "meiliHostNotSet": "La variable de entorno del host de MeiliSearch no está configurada",
-    "meiliKeyNotSet": "La variable de entorno de la clave de API de MeiliSearch no está configurada",
     "privateKeyNotSet": "La clave privada no está configurada"
   },
   "layout": {

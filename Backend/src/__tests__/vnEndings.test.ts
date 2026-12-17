@@ -22,7 +22,10 @@ vi.mock('../models/media.model.js', () => ({
 vi.mock('../models/vnEnding.model.js', () => ({
   default: { find: mocks.endingFind, updateMany: vi.fn() },
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({ default: {} }));
+vi.mock('../services/searchVndb.js', () => ({
+  searchVndb: vi.fn(),
+  getVndbVns: vi.fn().mockResolvedValue([]),
+}));
 
 const AKANE = 'c94338';
 const MITSUKI = 'c94339';

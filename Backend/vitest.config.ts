@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -5,12 +7,8 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/__tests__/**/*.test.ts'],
-    // The Meilisearch client module throws on import without these values.
-    // Tests never connect to it, so placeholder values are enough.
-    env: {
-      MEILISEARCH_HOST: 'http://127.0.0.1:7700',
-      MEILISEARCH_API_KEY: 'test-only-placeholder-key',
-    },
+    // Tests must not read or write the media cache of the user.
+    env: { DATA_PATH: path.join(os.tmpdir(), 'nihongotracker-tests') },
     coverage: {
       provider: 'v8',
       include: ['src/services/achievements/**/*.ts'],

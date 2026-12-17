@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import { fetchJitenDetail } from '../services/jiten.js';
 import TextSession from '../models/textSession.model.js';
 import { MediaBase as Media } from '../models/media.model.js';
+import { ensureMedia } from '../services/mediaLookup.js';
 import { apiError } from '../i18n/errorCodes.js';
 import { computeTextSessionIntelligence } from '../services/textSessionIntelligence.js';
 import { hasSessionIntelligenceAccess } from '../services/textSessionAccess.js';
@@ -47,7 +48,10 @@ async function resolveSessionContext(
     };
   }
 
-  const media = await Media.findOne({ contentId });
+  // The route has no media type. The texthooker opens only visual novels and games.
+  const media =
+    (await Media.findOne({ contentId })) ??
+    (await ensureMedia(/^(igdb|jiten)-/.test(contentId) ? 'game' : 'vn', contentId));
   if (!media) {
     throw apiError('media.notFound', 404, 'Media not found');
   }

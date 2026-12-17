@@ -15,8 +15,6 @@ const mocks = vi.hoisted(() => ({
   dumpList: vi.fn(),
   dumpDetails: vi.fn(),
   dumpStream: vi.fn(),
-  addDocuments: vi.fn(),
-  deleteDocuments: vi.fn(),
 }));
 
 vi.mock('../models/igdbDumpSyncState.model.js', () => ({
@@ -39,10 +37,6 @@ vi.mock('../services/igdbDumpClient.js', () => ({
   getIgdbDumpList: mocks.dumpList,
   getIgdbDumpDetails: mocks.dumpDetails,
   getIgdbDumpStream: mocks.dumpStream,
-}));
-vi.mock('../services/meilisearch/meiliSearch.js', () => ({
-  addDocuments: mocks.addDocuments,
-  deleteDocuments: mocks.deleteDocuments,
 }));
 
 describe('IGDB dump game eligibility', () => {
@@ -108,7 +102,6 @@ describe('IGDB dump game eligibility', () => {
       expect(operations.map((operation) => operation.updateOne.filter.contentId))
         .toEqual(supportedTypes.map((gameType) => `igdb-${2323 + gameType}`));
       expect(mocks.deleteMany).not.toHaveBeenCalled();
-      expect(mocks.deleteDocuments).not.toHaveBeenCalled();
       expect(mocks.stateUpdate).toHaveBeenCalledWith(
         'igdb-dump-sync',
         expect.objectContaining({

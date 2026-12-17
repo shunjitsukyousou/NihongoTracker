@@ -767,7 +767,7 @@ export interface IMediaDocument {
   /** Anime only: AniList airing window (end is null while still airing) */
   airingStartDate?: Date | null;
   airingEndDate?: Date | null;
-  /** VN only: year of the earliest known release, from the VNDB dump */
+  /** VNs, games, movies, and TV shows: year of the first known release */
   releaseYear?: number | null;
   /** VN only: screenshot references on the VNDB CDN, from the VNDB dump */
   screenshots?: IMediaScreenshot[];
@@ -960,6 +960,7 @@ export interface AnilistSearchResult {
         color: string;
       };
       synonyms: string[];
+      genres?: string[] | null;
       episodes?: number;
       duration?: number;
       chapters?: number;

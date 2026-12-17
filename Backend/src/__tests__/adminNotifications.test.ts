@@ -14,10 +14,6 @@ vi.mock('../models/user.model.js', () => ({
 vi.mock('../models/notification.model.js', () => ({
   default: { insertMany: mocks.insertMany },
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({
-  default: {},
-  meiliClient: {},
-}));
 
 function createResponse() {
   const res = {

@@ -1,8 +1,8 @@
 import { Types } from 'mongoose';
 import Follow from '../models/follow.model.js';
-import { MediaBase } from '../models/media.model.js';
 import MediaRecommendation from '../models/mediaRecommendation.model.js';
 import User from '../models/user.model.js';
+import { findMedia, keepMedia, toMediaPreview } from './mediaLookup.js';
 import { apiError } from '../i18n/errorCodes.js';
 import {
   IMediaRecommendation,
@@ -106,9 +106,7 @@ export async function createMediaRecommendation(input: {
       .collation({ locale: 'en', strength: 2 })
       .select('_id username displayName avatar')
       .lean(),
-    MediaBase.findOne({ contentId: input.mediaId, type: input.mediaType })
-      .select('contentId type title contentImage coverImage')
-      .lean(),
+    keepMedia(input.mediaType, input.mediaId),
   ]);
   if (!recipient) {
     throw apiError('user.notFound', 404, 'User not found');
@@ -210,17 +208,17 @@ export async function listMediaRecommendations(input: {
       pages: Math.max(1, Math.ceil(total / limit)),
     };
   }
-  const media = await MediaBase.find({
-    $or: mediaKeys.map((key) => {
-      const separator = key.indexOf(':');
-      return {
-        type: key.slice(0, separator),
-        contentId: key.slice(separator + 1),
-      };
-    }),
-  })
-    .select('contentId type title contentImage coverImage')
-    .lean();
+  const media = (
+    await findMedia(
+      mediaKeys.map((key) => {
+        const separator = key.indexOf(':');
+        return {
+          type: key.slice(0, separator),
+          contentId: key.slice(separator + 1),
+        };
+      })
+    )
+  ).map(toMediaPreview);
   const mediaByKey = new Map(
     media.map((item) => [`${item.type}:${item.contentId}`, item])
   );

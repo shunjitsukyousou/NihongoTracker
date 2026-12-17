@@ -29,7 +29,7 @@ async function checkAndRun(): Promise<void> {
 
 export function initAnilistTasteScheduler(): void {
   if (schedulerTimer) return;
-  if (!parseBooleanEnv(process.env.ANILIST_TASTE_SYNC_ENABLED, true)) {
+  if (!parseBooleanEnv(process.env.ANILIST_TASTE_SYNC_ENABLED, false)) {
     console.log('🎌 AniList taste scheduler disabled by ANILIST_TASTE_SYNC_ENABLED');
     return;
   }

@@ -1,0 +1,31 @@
+use std::path::PathBuf;
+use std::{env, fs};
+
+use nihongotracker::api::{router, App};
+use nihongotracker::store::Store;
+use nihongotracker::{paths, user};
+
+fn setting(name: &str) -> Option<String> {
+    env::var(name).ok().map(|value| value.trim().to_string()).filter(|value| !value.is_empty())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let folder = paths::data_folder();
+    fs::create_dir_all(&folder)?;
+    let file = folder.join("nihongotracker.db");
+    let mut store = Store::open(&file)?;
+    user::ensure_owner(&mut store, setting("LOCAL_USERNAME"))?;
+
+    let host = setting("HOST").unwrap_or_else(|| "127.0.0.1".into());
+    let port: u16 = setting("PORT").and_then(|port| port.parse().ok()).unwrap_or(3000);
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    println!("Database: {}", file.display());
+    println!("Server on http://{}", listener.local_addr()?);
+    axum::serve(listener, router(App::new(store), setting("FRONTEND_PATH").map(PathBuf::from)))
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
+    Ok(())
+}

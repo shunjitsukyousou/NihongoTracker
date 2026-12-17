@@ -2,8 +2,8 @@ import { NextFunction, Request, Response } from 'express';
 import { apiError } from '../i18n/errorCodes.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import LevelRecommendationDismissal from '../models/levelRecommendationDismissal.model.js';
-import { MediaBase } from '../models/media.model.js';
 import { hasLevelRecommendationFilters } from '../services/levelRecommendationAccess.js';
+import { lookupMedia } from '../services/mediaLookup.js';
 import {
   getTasteRecommendations,
   parseTasteRecommendationFilters,
@@ -106,7 +106,7 @@ export async function dismissLevelRecommendation(
     requireFilterAccess(user);
     const { mediaId, mediaType } = parseDismissalTarget(req.body ?? {});
 
-    const media = await MediaBase.exists({ contentId: mediaId, type: mediaType });
+    const media = await lookupMedia(mediaType, mediaId);
     if (!media) {
       throw apiError(
         'levelRecommendations.invalidMedia',

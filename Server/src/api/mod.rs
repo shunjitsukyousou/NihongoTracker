@@ -1,0 +1,177 @@
+mod logs;
+mod tags;
+
+use std::net::IpAddr;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::{from_fn, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, patch, post};
+use axum::{Json, Router};
+use chrono::Utc;
+use serde_json::{json, Value};
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_header::SetResponseHeaderLayer;
+
+use crate::error::{ApiError, Result};
+use crate::store::Store;
+use crate::{goals, stats, user};
+
+#[derive(Clone)]
+pub struct App(Arc<Mutex<Store>>);
+
+impl App {
+    pub fn new(store: Store) -> Self {
+        Self(Arc::new(Mutex::new(store)))
+    }
+
+    /// A panic in another request does not break the store, because SQLite saves before memory.
+    pub fn store(&self) -> MutexGuard<'_, Store> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Checks that a profile address is the one of the owner.
+    pub fn owner(&self, username: &str) -> Result<MutexGuard<'_, Store>> {
+        let store = self.store();
+        let name = user::owner(&store)["username"].as_str().unwrap_or_default().to_lowercase();
+        if name != username.to_lowercase() {
+            return Err(ApiError::new("user.notFound", 404, "User not found"));
+        }
+        Ok(store)
+    }
+}
+
+/// A JSON body with errors in the format of the other errors.
+pub struct Body(pub Value);
+
+impl<S: Send + Sync> FromRequest<S> for Body {
+    type Rejection = ApiError;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self> {
+        let Json(value) = Json::<Value>::from_request(request, state)
+            .await
+            .map_err(|error| ApiError::invalid(error.body_text()))?;
+        if !value.is_object() {
+            return Err(ApiError::invalid("The request body must be an object"));
+        }
+        Ok(Self(value))
+    }
+}
+
+fn host_name(authority: &str) -> &str {
+    let authority = authority.rsplit_once("://").map_or(authority, |(_, rest)| rest);
+    if let Some(rest) = authority.strip_prefix('[') {
+        return rest.split(']').next().unwrap_or(rest);
+    }
+    authority.split([':', '/']).next().unwrap_or(authority)
+}
+
+fn is_local(name: &str) -> bool {
+    name == "localhost" || name.ends_with(".localhost") || name.parse::<IpAddr>().is_ok()
+}
+
+/// The app has no sign-in, so a web page on another site must not use the account. The check of
+/// the host also stops a site that points its own name at this computer.
+async fn only_local_pages(request: Request, next: Next) -> Response {
+    if is_from_app(request.headers()) {
+        next.run(request).await
+    } else {
+        ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response()
+    }
+}
+
+fn is_from_app(headers: &HeaderMap) -> bool {
+    let name = |header| headers.get(header).and_then(|value| value.to_str().ok()).map(host_name);
+    let host = name(header::HOST);
+    let same_computer = |name: &str| name == "localhost" || name.ends_with(".localhost") || name == "127.0.0.1";
+    host.is_none_or(is_local)
+        && name(header::ORIGIN).is_none_or(|origin| same_computer(origin) || Some(origin) == host)
+}
+
+async fn me(State(app): State<App>) -> Json<Value> {
+    Json(user::authenticated(&app.store()))
+}
+
+async fn profile(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(user::profile(&*app.owner(&name)?)))
+}
+
+async fn dashboard(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    let store = app.owner(&name)?;
+    Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
+}
+
+async fn daily_goals(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(goals::list(&*app.owner(&name)?, Utc::now())))
+}
+
+async fn create_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    Ok((StatusCode::CREATED, Json(goals::create(&mut app.store(), &body)?)))
+}
+
+async fn update_goal(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(goals::update(&mut app.store(), &id, &body)?))
+}
+
+async fn delete_goal(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    goals::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn missing(OriginalUri(uri): OriginalUri) -> ApiError {
+    ApiError::new("common.routeNotFound", 404, format!("Not Found - {uri}")).params(json!({ "path": uri.to_string() }))
+}
+
+fn api() -> Router<App> {
+    Router::new()
+        .route("/", get(|| async { Json(json!({ "message": "API Working" })) }))
+        .route("/features", get(|| async { Json(json!({ "wrapped": true, "posts": false })) }))
+        .route("/users/me", get(me))
+        .route("/users/{name}", get(profile))
+        .route("/users/{name}/dashboard", get(dashboard))
+        .route("/users/{name}/logs", get(logs::list))
+        .route("/users/{name}/recentlogs", get(logs::recent))
+        .route("/logs", post(logs::create))
+        .route("/logs/preview-xp", post(logs::preview))
+        .route("/logs/stats/logscreen", get(logs::log_screen))
+        .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
+        .route("/logs/{id}", get(logs::read).patch(logs::update).delete(logs::delete))
+        .route("/goals/daily", post(create_goal))
+        // The same place in the address holds a username for GET and an ID for changes.
+        .route("/goals/daily/{id}", get(daily_goals).patch(update_goal).delete(delete_goal))
+        .route("/tags", post(tags::create))
+        .route("/tags/{id}", patch(tags::update).delete(tags::delete))
+        .route("/tags/user/{name}", get(tags::list))
+        .fallback(missing)
+        .method_not_allowed_fallback(missing)
+}
+
+/// Serves the built frontend. File names contain a hash, so browsers can keep them.
+fn frontend(folder: PathBuf) -> Router<App> {
+    let keep = SetResponseHeaderLayer::overriding(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=31536000, immutable"),
+    );
+    let refresh = SetResponseHeaderLayer::if_not_present(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache, no-store, must-revalidate"),
+    );
+    Router::new()
+        .nest_service("/assets", tower::ServiceBuilder::new().layer(keep).service(ServeDir::new(folder.join("assets"))))
+        .fallback_service(
+            tower::ServiceBuilder::new()
+                .layer(refresh)
+                .service(ServeDir::new(&folder).fallback(ServeFile::new(folder.join("index.html")))),
+        )
+}
+
+pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
+    let mut router = Router::new().nest("/api", api());
+    if let Some(folder) = frontend_folder {
+        router = router.merge(frontend(folder));
+    }
+    router.layer(DefaultBodyLimit::max(2 * 1024 * 1024)).layer(from_fn(only_local_pages)).with_state(app)
+}

@@ -7,9 +7,6 @@ const mocks = vi.hoisted(() => ({ download: vi.fn() }));
 vi.mock('../services/remoteImage.js', () => ({
   downloadAverageColorImage: mocks.download,
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({
-  default: {},
-}));
 
 afterEach(() => vi.clearAllMocks());
 

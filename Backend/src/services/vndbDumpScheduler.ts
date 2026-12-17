@@ -68,7 +68,7 @@ export function initVndbDumpScheduler(): void {
 
   const isEnabled = parseBooleanEnv(
     process.env.VNDB_DUMP_SYNC_ENABLED,
-    true
+    false
   );
 
   if (!isEnabled) {

@@ -38,6 +38,7 @@ const query = gql`
         chapters
         volumes
         synonyms
+        genres
         isAdult
         bannerImage
         description
@@ -92,6 +93,7 @@ export function anilistMediaToDocument(media: AnilistMedia): IMediaDocument {
     coverImage: media.bannerImage,
     description: [{ description: media.description, language: 'eng' }],
     type: determineMediaType(media.type, media.format),
+    genres: media.genres ?? [],
     ...(media.synonyms.length && {
       synonyms: media.synonyms.map((synonym) => synonym.trim()),
     }),

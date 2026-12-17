@@ -1509,6 +1509,16 @@ function MediaDetails() {
                           AniList
                         </a>
                       )}
+                      {mediaDocument?.contentId?.startsWith('tvmaze-') && (
+                        <a
+                          className="btn btn-outline btn-sm gap-2"
+                          href={`https://www.tvmaze.com/shows/${mediaDocument.contentId.slice('tvmaze-'.length)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          TVmaze
+                        </a>
+                      )}
                       {mediaDocument?.type === 'vn' && (
                         <a
                           className="btn btn-outline btn-sm gap-2"
@@ -1533,7 +1543,7 @@ function MediaDetails() {
                         </a>
                       )}
                       {mediaDocument?.type === 'book' &&
-                        mediaDocument?.contentId && (
+                        mediaDocument?.contentId?.startsWith('gbooks-') && (
                           <a
                             className="btn btn-outline btn-sm gap-2"
                             href={`https://books.google.com/books?id=${mediaDocument.contentId.replace(
@@ -1609,7 +1619,7 @@ function MediaDetails() {
                           Jiten
                         </a>
                       )}
-                      {canManageJitenLink && supportsJitenLink && (
+                      {canManageJitenLink && supportsJitenLink && mediaDocument?._id && (
                         <Button
                           appearance="outline"
                           size="sm"

@@ -8,6 +8,8 @@ import { getStoragePublicHost, localUploadPath } from './storageConfig.js';
 const IMAGE_HOSTS = new Set([
   's4.anilist.co',
   't.vndb.org',
+  'static.tvmaze.com',
+  'cdn.jiten.moe',
   'images.igdb.com',
   'books.google.com',
   'books.googleusercontent.com',

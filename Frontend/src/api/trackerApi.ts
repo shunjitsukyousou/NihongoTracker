@@ -175,18 +175,6 @@ export async function searchMediaFn(params: {
   return data || [];
 }
 
-export async function searchGoogleBooksFn(
-  search: string
-): Promise<SearchResultType[]> {
-  const { data } = await api.get<SearchResultType[]>(
-    `media/googlebooks/search`,
-    {
-      params: { search },
-    }
-  );
-  return data || [];
-}
-
 export async function multiSearchMediaFn(params: {
   search: string;
   perPage?: number;
@@ -1140,11 +1128,6 @@ export async function recalculateStatsFn({
 
 export async function syncManabeIdsFn() {
   const { data } = await api.post('logs/sync-manabe-ids');
-  return data;
-}
-
-export async function forceSyncMeilisearchFn(rebuild: boolean = true) {
-  const { data } = await api.post('admin/meilisearch/sync', { rebuild });
   return data;
 }
 

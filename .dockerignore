@@ -32,3 +32,6 @@ Backend/node_modules
 
 # The local database folder holds user data.
 Backend/data
+
+# The image does not use the desktop app.
+Desktop

@@ -10,6 +10,7 @@ import User from '../models/user.model.js';
 import { apiError } from '../i18n/errorCodes.js';
 import { hasEnthusiastAccess } from './premiumAccess.js';
 import { deletedActor } from './deletedUser.js';
+import { getCachedMedia } from './mediaCache.js';
 import {
   ACTIVITY_REACTIONS,
   ACTIVITY_TYPES,
@@ -135,6 +136,12 @@ export async function enrichActivityMedia<
   const mediaByKey = new Map(
     media.map((item) => [`${item.type}:${item.contentId}`, item])
   );
+  // Reviews and list activity can have titles that the user did not log.
+  for (const { mediaId, mediaType } of uniqueReferences) {
+    const key = `${mediaType}:${mediaId}`;
+    const cached = getCachedMedia(mediaType, mediaId);
+    if (cached && !mediaByKey.has(key)) mediaByKey.set(key, cached.media);
+  }
 
   return activities.map((activity) => {
     const mediaId = activityMetadataString(activity.metadata, 'mediaId');

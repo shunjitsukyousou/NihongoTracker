@@ -1,8 +1,8 @@
 import { FilterQuery, Types } from 'mongoose';
 import Duel from '../models/duel.model.js';
 import Log from '../models/log.model.js';
-import { MediaBase } from '../models/media.model.js';
 import User from '../models/user.model.js';
+import { findMedia } from './mediaLookup.js';
 import { apiError } from '../i18n/errorCodes.js';
 import {
   DUEL_METRICS,
@@ -266,11 +266,12 @@ async function resolveDuelMedia(value: unknown, max: number) {
     });
   }
   if (keys.size === 0) return [];
-  const docs = await MediaBase.find({
-    contentId: { $in: [...keys.values()].map((item) => item.mediaId) },
-  })
-    .select('contentId type title contentImage isAdult')
-    .lean();
+  const docs = await findMedia(
+    [...keys.values()].map((item) => ({
+      type: item.mediaType,
+      contentId: item.mediaId,
+    }))
+  );
   const byKey = new Map(docs.map((doc) => [`${doc.type}:${doc.contentId}`, doc]));
   return [...keys.keys()].map((key): IDuelMedia => {
     const doc = byKey.get(key);

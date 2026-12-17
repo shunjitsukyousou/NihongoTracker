@@ -16,7 +16,6 @@ vi.mock('../services/duels.service.js', () => ({
   evaluateDuelsForUser: vi.fn().mockResolvedValue([]),
   getDuelCelebration: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({ default: {} }));
 
 const ownerId = new Types.ObjectId();
 function response() {

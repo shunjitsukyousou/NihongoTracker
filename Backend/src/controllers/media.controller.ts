@@ -5,35 +5,21 @@ import {
   downloadAverageColorImage,
   downloadCardImage,
 } from '../services/remoteImage.js';
-import {
-  Anime,
-  Manga,
-  MediaBase,
-  Reading,
-  Movie,
-  VideoGame,
-  Book,
-} from '../models/media.model.js';
+import { MediaBase } from '../models/media.model.js';
 import User from '../models/user.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import MediaReview from '../models/mediaReview.model.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import { searchAnilist } from '../services/searchAnilist.js';
-import { getIgdbGame, searchIgdb } from '../services/searchIgdb.js';
+import { searchGoogleBooks } from '../services/searchGoogleBooks.js';
 import {
-  searchGoogleBooks,
-  getGoogleBook,
-} from '../services/searchGoogleBooks.js';
-import {
-  addMediaToIndex,
-  MEDIA_INDEXES,
-} from '../services/meilisearch/mediaIndex.js';
+  findMedia,
+  keepMedia,
+  lookupMedia,
+  SEARCHABLE_TYPES,
+  searchAllMedia,
+} from '../services/mediaLookup.js';
 import { fetchJitenDetail } from '../services/jiten.js';
-import {
-  addDocuments,
-  searchDocuments,
-  multiSearchDocuments,
-} from '../services/meilisearch/meiliSearch.js';
 import {
   createNotification,
   decrementNotification,
@@ -131,70 +117,6 @@ function normalizeMediaTypeParam(mediaType: string): string {
   return mediaTypeMap[rawMediaType] ?? rawMediaType;
 }
 
-async function indexGameMediaForSearch(media: any[]) {
-  if (!media.length) return;
-
-  await addDocuments(
-    'game',
-    media.map((doc) => ({
-      _id: String(doc._id),
-      contentId: doc.contentId,
-      title: doc.title,
-      contentImage: doc.contentImage,
-      coverImage: doc.coverImage,
-      isAdult: doc.isAdult,
-      synonyms: doc.synonyms || [],
-      type: doc.type,
-    }))
-  );
-}
-
-async function resolveIgdbSearchResults(
-  results: IMediaDocument[]
-): Promise<any[]> {
-  if (results.length === 0) return [];
-
-  const contentIds = results.map((result) => result.contentId);
-  const existingMedia = await MediaBase.find({
-    type: 'game',
-    contentId: { $in: contentIds },
-  })
-    .select('contentId title contentImage coverImage isAdult synonyms type')
-    .lean();
-
-  const existingIds = new Set(existingMedia.map((item) => item.contentId));
-  const newMedia = results.filter((item) => !existingIds.has(item.contentId));
-
-  if (newMedia.length > 0) {
-    await Promise.all(
-      newMedia.map((media) =>
-        VideoGame.findOneAndUpdate(
-          { contentId: media.contentId, type: 'game' },
-          { $setOnInsert: media },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
-        ).exec()
-      )
-    );
-  }
-
-  const persistedMedia = await MediaBase.find({
-    type: 'game',
-    contentId: { $in: contentIds },
-  })
-    .select('contentId title contentImage coverImage isAdult synonyms type')
-    .lean();
-
-  await indexGameMediaForSearch(persistedMedia);
-
-  const mediaByContentId = new Map(
-    persistedMedia.map((media) => [media.contentId, media])
-  );
-
-  return contentIds
-    .map((contentId) => mediaByContentId.get(contentId))
-    .filter((media): media is (typeof persistedMedia)[number] => Boolean(media));
-}
-
 export async function getMedia(
   req: Request,
   res: Response,
@@ -247,11 +169,18 @@ export async function getMedia(
     }
 
     const media = await MediaBase.findOne(mediaQuery);
+    // A page view does not store media. Only a log or a save does.
+    const liveMedia = media
+      ? null
+      : await lookupMedia(normalizedMediaType, contentId);
+    if (!media && !liveMedia) {
+      return res.status(404).json({ message: 'Media not found' });
+    }
 
     const jitenResponse = await fetchJitenDetail(
       normalizedMediaType,
       contentId,
-      media?.title?.contentTitleNative,
+      (media ?? liveMedia)?.title?.contentTitleNative,
       media?.jitenDeckId
     );
 
@@ -369,109 +298,8 @@ export async function getMedia(
       }
     }
 
-    if (
-      !media &&
-      (normalizedMediaType === 'anime' ||
-        normalizedMediaType === 'manga' ||
-        normalizedMediaType === 'light-novel' ||
-        normalizedMediaType === 'movie')
-    ) {
-      const searchType =
-        normalizedMediaType === 'movie' || normalizedMediaType === 'anime'
-          ? 'ANIME'
-          : 'MANGA';
-      const searchFormat = normalizedMediaType === 'movie' ? 'MOVIE' : null;
-
-      const mediaAnilist = await searchAnilist({
-        ids: [parseInt(contentId, 10)],
-        type: searchType,
-        format: searchFormat,
-      });
-
-      if (mediaAnilist.length > 0) {
-        if (normalizedMediaType === 'anime') {
-          await Anime.insertMany(mediaAnilist, {
-            ordered: false,
-          });
-        } else if (normalizedMediaType === 'manga') {
-          await Manga.insertMany(mediaAnilist, {
-            ordered: false,
-          });
-        } else if (normalizedMediaType === 'light-novel') {
-          await Reading.insertMany(mediaAnilist, {
-            ordered: false,
-          });
-        } else if (normalizedMediaType === 'movie') {
-          await Movie.insertMany(mediaAnilist, {
-            ordered: false,
-          });
-        }
-        return res.status(200).json({
-          ...mediaAnilist[0],
-          ...completionStatus,
-          jiten: jitenResponse ? jitenResponse.data : null,
-        });
-      }
-      return res.status(404).json({ message: 'Media not found' });
-    }
-
-    if (!media && normalizedMediaType === 'game') {
-      const parsedIgdbId = contentId.startsWith('igdb-')
-        ? Number.parseInt(contentId.slice(5), 10)
-        : Number.parseInt(contentId, 10);
-
-      if (!Number.isNaN(parsedIgdbId)) {
-        const igdbMedia = await getIgdbGame(parsedIgdbId);
-
-        if (igdbMedia) {
-          const savedMedia = await VideoGame.findOneAndUpdate(
-            { contentId: igdbMedia.contentId, type: 'game' },
-            { $setOnInsert: igdbMedia },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
-          );
-
-          if (savedMedia) {
-            await indexGameMediaForSearch([savedMedia]);
-
-            return res.status(200).json({
-              ...savedMedia.toObject(),
-              ...completionStatus,
-              jiten: null,
-            });
-          }
-        }
-      }
-
-      return res.status(404).json({ message: 'Media not found' });
-    }
-
-    if (!media && normalizedMediaType === 'book') {
-      const googleBook = await getGoogleBook(contentId);
-
-      if (googleBook) {
-        const savedMedia = await Book.findOneAndUpdate(
-          { contentId: googleBook.contentId, type: 'book' },
-          { $setOnInsert: googleBook },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
-        );
-
-        if (savedMedia) {
-          await addMediaToIndex(savedMedia.toObject());
-
-          return res.status(200).json({
-            ...savedMedia.toObject(),
-            ...completionStatus,
-            jiten: null,
-          });
-        }
-      }
-
-      return res.status(404).json({ message: 'Media not found' });
-    }
-
-    if (!media) return res.status(404).json({ message: 'Media not found' });
     return res.status(200).json({
-      ...media.toObject(),
+      ...(media ? media.toObject() : liveMedia),
       ...completionStatus,
       jiten: jitenResponse ? jitenResponse.data : null,
     });
@@ -565,20 +393,12 @@ export async function searchMedia(
     const rawType = String(req.query.type || '')
       .trim()
       .toLowerCase();
-    const normalizedTypeMap: Record<string, string> = {
-      anime: 'anime',
-      manga: 'manga',
+    const typeAliases: Record<string, IMediaDocument['type']> = {
       reading: 'light-novel',
-      'light-novel': 'light-novel',
       ln: 'light-novel',
-      vn: 'vn',
-      movie: 'movie',
-      tv_show: 'tv_show',
-      'tv show': 'tv_show',
-      game: 'game',
-      book: 'book',
+      tv_show: 'tv show',
     };
-    const type = normalizedTypeMap[rawType] ?? rawType;
+    const type = (typeAliases[rawType] ?? rawType) as IMediaDocument['type'];
     const page = parseInt(req.query.page as string, 10) || 1;
     const limit = parseInt(req.query.perPage as string, 10) || 10;
     const offset = (page - 1) * limit;
@@ -586,116 +406,20 @@ export async function searchMedia(
     if (!title || !type)
       return res.status(400).json({ message: 'Invalid query parameters' });
 
-    const allowedTypes = new Set([
-      'anime',
-      'manga',
-      'light-novel',
-      'vn',
-      'movie',
-      'tv_show',
-      'game',
-      'book',
-    ]);
-
-    if (!allowedTypes.has(type)) {
+    if (!SEARCHABLE_TYPES.includes(type)) {
       return res.status(400).json({ message: 'Unsupported media type' });
     }
 
-    if (type === 'game') {
-      const normalizedTitle = title.trim();
-      if (!normalizedTitle) {
-        return res.status(200).json([]);
-      }
+    if (!title.trim()) return res.status(200).json([]);
 
-      const localResults = await searchDocuments('game', normalizedTitle, {
-        limit,
-        offset,
-      });
-
-      // The dump is the fast local catalogue, but it can lag behind IGDB or
-      // exclude a valid title while applying the Japanese/standalone-game filters.
-      // Use the live API to fill missing results on the first page.
-      if (offset > 0 || localResults.hits.length >= limit) {
-        return res.status(200).json(localResults.hits);
-      }
-
-      const igdbResults = await searchIgdb(
-        normalizedTitle,
-        Math.max(limit * 3, 30)
-      );
-      const localContentIds = new Set(
-        localResults.hits.map((item) => item.contentId)
-      );
-      const missingIgdbResults = igdbResults
-        .filter((item) => !localContentIds.has(item.contentId))
-        .slice(0, Math.max(limit - localResults.hits.length, 0));
-      const persistedIgdbResults = await resolveIgdbSearchResults(
-        missingIgdbResults
-      );
-      const seenContentIds = new Set<string>();
-      const combinedResults = [...localResults.hits, ...persistedIgdbResults]
-        .filter((item) => {
-          if (seenContentIds.has(item.contentId)) return false;
-          seenContentIds.add(item.contentId);
-          return true;
-        })
-        .slice(0, limit);
-
-      return res.status(200).json(combinedResults);
-    }
-
-    const media = await searchDocuments(type, title, { limit, offset });
-    const hits = media.hits;
-
-    // Meilisearch is synced when an index is empty, so metadata later enriched
-    // in MongoDB can leave stale episode durations in search results. The log
-    // forms use this value to calculate time, so return the current stored
-    // duration for anime and TV results.
-    if (type === 'anime' || type === 'tv_show') {
-      const contentIds = hits
-        .map((hit) => 'contentId' in hit && typeof hit.contentId === 'string'
-          ? hit.contentId
-          : undefined)
-        .filter((contentId: string | undefined): contentId is string =>
-          Boolean(contentId)
-        );
-      const mediaType = type === 'tv_show' ? 'tv show' : type;
-      const storedMedia = await MediaBase.find({
-        type: mediaType,
-        contentId: { $in: contentIds },
-      })
-        .select('contentId episodes episodeDuration')
-        .lean();
-      const storedMediaById = new Map(
-        storedMedia.map((item) => [item.contentId, item])
-      );
-
-      return res.status(200).json(
-        hits.map((hit) => {
-          const contentId = 'contentId' in hit && typeof hit.contentId === 'string'
-            ? hit.contentId
-            : undefined;
-          const currentMedia = contentId
-            ? storedMediaById.get(contentId)
-            : undefined;
-          if (!currentMedia) return hit;
-
-          return {
-            ...hit,
-            episodes: currentMedia.episodes ?? hit.episodes,
-            episodeDuration: currentMedia.episodeDuration ?? undefined,
-          };
-        })
-      );
-    }
-
-    return res.status(200).json(hits);
+    const results = await searchAllMedia([type], title);
+    return res
+      .status(200)
+      .json(results.slice(offset, offset + limit).map(({ media }) => media));
   } catch (error) {
     return next(error as customError);
   }
 }
-
-const MULTI_SEARCH_INDEXES = MEDIA_INDEXES;
 
 export async function multiSearchMedia(
   req: Request,
@@ -704,29 +428,22 @@ export async function multiSearchMedia(
 ) {
   try {
     const title = req.query.search as string;
+    // The limit applies to each media type.
     const limit = parseInt(req.query.perPage as string, 10) || 3;
 
     if (!title || title.trim().length < 2) {
       return res.status(400).json({ message: 'Search query too short' });
     }
 
-    const queries = MULTI_SEARCH_INDEXES.map((indexUid) => ({
-      indexUid,
-      q: title.trim(),
-      limit,
-      showRankingScore: true,
-    }));
-
-    const multiResult = await multiSearchDocuments(queries);
-
-    // Flatten and sort by _rankingScore for true cross-index relevance ranking
-    const allHits = multiResult.results
-      .flatMap((result: any) => result.hits)
-      .sort(
-        (a: any, b: any) => (b._rankingScore ?? 0) - (a._rankingScore ?? 0)
-      );
-
-    return res.status(200).json(allHits);
+    const counts = new Map<string, number>();
+    const results = (await searchAllMedia(SEARCHABLE_TYPES, title)).filter(
+      ({ media }) => {
+        const count = (counts.get(media.type) ?? 0) + 1;
+        counts.set(media.type, count);
+        return count <= limit;
+      }
+    );
+    return res.status(200).json(results.map(({ media }) => media));
   } catch (error) {
     return next(error as customError);
   }
@@ -793,6 +510,10 @@ export async function addMediaReview(
         .json({ message: 'You have already reviewed this media' });
     }
 
+    await keepMedia(normalizeMediaTypeParam(mediaType), contentId).catch(
+      // A source that fails must not lose the text of a review.
+      (error) => console.error('Failed to keep reviewed media:', error)
+    );
     const review = await MediaReview.create({
       user: userId,
       mediaContentId: contentId,
@@ -1147,14 +868,16 @@ export async function getMediaReviewById(
     }
 
     // Fetch associated media document
-    const media = await MediaBase.findOne({
-      contentId: review.mediaContentId,
-      type: review.mediaType,
-    });
+    const [media] = await findMedia([
+      {
+        type: normalizeMediaTypeParam(review.mediaType),
+        contentId: review.mediaContentId,
+      },
+    ]);
 
     return res.status(200).json({
       review,
-      media: media ? media.toObject() : null,
+      media: media ?? null,
     });
   } catch (error) {
     return next(error as customError);

@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import Log from '../models/log.model.js';
 import { MediaBase } from '../models/media.model.js';
 import { fetchJitenDetail } from './jiten.js';
+import { lookupMedia } from './mediaLookup.js';
 import { getUserReadingSpeedCph, medianOf } from './xp.js';
 import {
   IImmersionForecast,
@@ -39,9 +40,11 @@ export async function getForecastMedia(
   mediaType: IMediaDocument['type']
 ): Promise<IMediaDocument | null> {
   if (mediaType === 'video') return null;
-  return (await MediaBase.findOne({ contentId: mediaId, type: mediaType }).lean()) as
-    | IMediaDocument
-    | null;
+  const stored = (await MediaBase.findOne({
+    contentId: mediaId,
+    type: mediaType,
+  }).lean()) as IMediaDocument | null;
+  return stored ?? lookupMedia(mediaType, mediaId);
 }
 
 export async function resolveForecastTarget(

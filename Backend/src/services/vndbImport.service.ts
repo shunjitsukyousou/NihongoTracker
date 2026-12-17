@@ -3,6 +3,8 @@ import { MediaBase } from '../models/media.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import { apiError } from '../i18n/errorCodes.js';
 import type { IUserMediaStatus } from '../types.js';
+import { getCachedMedia, rememberMedia } from './mediaCache.js';
+import { getVndbVns, vndbTitle } from './searchVndb.js';
 import { checkAchievements } from './achievements/achievementEngine.js';
 import {
   fetchVndbUserList,
@@ -76,12 +78,15 @@ export async function previewVndbImport(
     { contentId: 1, title: 1, contentImage: 1, isAdult: 1 }
   ).lean();
   const mediaById = new Map(media.map((item) => [item.contentId, item]));
-  const current = await currentStatuses(userId, [...mediaById.keys()]);
+  const current = await currentStatuses(userId, vnIds);
 
   const items: VndbImportPreviewItem[] = [];
   for (const entry of entries) {
-    const found = mediaById.get(entry.vnId);
-    if (!found) continue;
+    const found = mediaById.get(entry.vnId) ?? {
+      title: vndbTitle({ ...entry.vn, id: entry.vnId }),
+      contentImage: entry.vn?.image?.url,
+      isAdult: (entry.vn?.image?.sexual ?? 0) >= 1,
+    };
     const existing = current.get(entry.vnId) ?? null;
     items.push({
       mediaId: entry.vnId,
@@ -152,6 +157,16 @@ export async function applyVndbImport(
       ).lean()
     ).map((item) => item.contentId)
   );
+  // Keep the selected VNs in the cache file, so the immersion list can show them.
+  for (const id of mediaIds) {
+    const cached = getCachedMedia('vn', id);
+    if (cached?.saved) known.add(id);
+  }
+  const missing = mediaIds.filter((id) => !known.has(id));
+  for (const media of await getVndbVns(missing)) {
+    rememberMedia(media);
+    known.add(media.contentId);
+  }
   const current = await currentStatuses(userId, mediaIds);
 
   const operations: AnyBulkWriteOperation<IUserMediaStatus>[] = [];

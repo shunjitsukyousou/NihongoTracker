@@ -7,7 +7,6 @@ import Tag from '../models/tag.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import UserAchievement from '../models/userAchievement.model.js';
 import { removeNotifications } from '../services/notifications.service.js';
-import { MediaBase } from '../models/media.model.js';
 import { getCurrentMedia as listCurrentMedia } from '../services/currentMedia.service.js';
 import { getWrappedStats } from '../services/wrapped.service.js';
 import { MAX_PLAUSIBLE_SPEED_CPH } from '../services/insights.service.js';
@@ -53,8 +52,9 @@ import {
   isGifFile,
   parseGifCropMetadata,
 } from '../services/gifCrop.js';
-import { searchDocuments } from '../services/meilisearch/meiliSearch.js';
-import { indexUser } from '../services/meilisearch/userIndex.js';
+import { searchStoredUserIds } from '../services/search/storedSearch.js';
+import { releaseUnloggedMedia } from '../services/releaseMedia.js';
+import { findMedia, keepMedia, toMediaPreview } from '../services/mediaLookup.js';
 import { calculateXp } from '../services/calculateLevel.js';
 import {
   getLiveCurrentStreak,
@@ -478,9 +478,6 @@ export async function updateUser(
         console.error('Failed to recalculate streaks:', streakError);
       }
     }
-
-    // Sync updated user to Meilisearch
-    indexUser(updatedUser);
 
     return res.status(200).json({
       _id: updatedUser._id,
@@ -1082,12 +1079,11 @@ function isFavoriteMediaType(value: unknown): value is MediaListMediaType {
 async function hydrateFavorites(favorites: IFavoriteEntry[]) {
   if (!favorites.length) return [];
 
-  const mediaIds = [...new Set(favorites.map((fav) => fav.mediaId))];
-  const mediaDocs = await MediaBase.find({ contentId: { $in: mediaIds } })
-    .select(
-      'contentId type title contentImage coverImage genres isAdult isAdultImage'
+  const mediaDocs = (
+    await findMedia(
+      favorites.map((fav) => ({ type: fav.mediaType, contentId: fav.mediaId }))
     )
-    .lean();
+  ).map(toMediaPreview);
 
   const mediaByKey = new Map(
     mediaDocs.map((doc) => [`${doc.type}:${doc.contentId}`, doc])
@@ -1434,13 +1430,7 @@ export async function searchUsers(
       return res.json([]);
     }
 
-    const results = await searchDocuments('users', query, { limit: 10 });
-
-    // Meilisearch only ranks the matches. Read the profile fields from MongoDB
-    // because an index write can fail and leave an old avatar in the index.
-    const ids = results.hits
-      .map((hit) => String(hit.id))
-      .filter((id) => Types.ObjectId.isValid(id));
+    const ids = await searchStoredUserIds(query, 10);
     const profiles = await User.find({ _id: { $in: ids } })
       .select('username displayName avatar banner stats.userXp')
       .lean();
@@ -1574,6 +1564,8 @@ export async function clearUserData(
       recipient: user._id,
       entityType: 'achievement',
     });
+
+    await releaseUnloggedMedia();
 
     return res.status(200).json({
       message: 'User data cleared',
@@ -1912,9 +1904,7 @@ export async function getImmersionList(
       );
 
       if (missingMediaMatchers.length > 0) {
-        const missingMediaDocs = await MediaBase.find({
-          $or: missingMediaMatchers,
-        }).lean();
+        const missingMediaDocs = await findMedia(missingMediaMatchers);
 
         const missingMediaMap = new Map<string, IMediaDocument>();
         missingMediaDocs.forEach((media) => {
@@ -2162,13 +2152,9 @@ export async function getImmersionListStats(
     })
       .select('mediaId type')
       .lean();
-    const openMedia = openStatuses.length
-      ? await MediaBase.find({
-          $or: openStatuses.map((s) => ({ contentId: s.mediaId, type: s.type })),
-        })
-          .select('contentId type characters jitenDeckId title')
-          .lean()
-      : [];
+    const openMedia = await findMedia(
+      openStatuses.map((s) => ({ type: s.type, contentId: s.mediaId }))
+    );
     const missing = openMedia.filter(
       (media) => !(typeof media.characters === 'number' && media.characters > 0)
     );
@@ -2280,10 +2266,7 @@ export async function updateMediaCompletionStatus(
       | 'manual'
       | 'auto';
 
-    const mediaExists = await MediaBase.findOne({
-      contentId: normalizedMediaId,
-      type: normalizedType,
-    }).lean();
+    const mediaExists = await keepMedia(normalizedType, normalizedMediaId);
 
     if (!mediaExists) {
       throw apiError('media.notFound', 404, 'Media not found');
@@ -2506,6 +2489,7 @@ export async function removeMediaFromImmersionList(
       // Recalculate from scratch instead of applying per-log deltas
       await recalculateUserXpFromLogs(userId);
       await recalculateStreaksForUser(userId);
+      await releaseUnloggedMedia([normalizedMediaId]);
     }
 
     return res.status(200).json({

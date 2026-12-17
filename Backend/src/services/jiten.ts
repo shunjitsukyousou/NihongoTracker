@@ -20,6 +20,14 @@ export const JitenLinkTypeByMediaType: Record<string, number> = {
   book: 6, // GoogleBooks
 };
 
+/** Titles that have no ID of another source use their Jiten deck ID. */
+export const JITEN_ID_PREFIX = 'jiten-';
+
+export function jitenDeckIdOf(contentId: string): number | null {
+  const match = /^jiten-(\d+)$/.exec(contentId);
+  return match ? Number(match[1]) : null;
+}
+
 /** Jiten mediaType ids that map to our `book` type: Novel(4), NonFiction(5), WebNovel(8). */
 const JITEN_BOOK_MEDIA_TYPES = new Set([4, 5, 8]);
 
@@ -173,12 +181,13 @@ async function fetchJitenDetailUncached(
   if (!jitenURL) return null;
 
   const normalizedType = String(type).toLowerCase();
+  const deckIdOfTitle = manualDeckId ?? jitenDeckIdOf(contentId);
   const linkType = JitenLinkTypeByMediaType[normalizedType] ?? null;
-  if (!linkType) return null;
+  if (!linkType && deckIdOfTitle === null) return null;
 
   try {
-    if (manualDeckId != null) {
-      return await fetchJitenDeckDetail(manualDeckId);
+    if (deckIdOfTitle !== null) {
+      return await fetchJitenDeckDetail(deckIdOfTitle);
     }
     // Jiten links books by their raw Google Books volume id. Our book
     // contentId is namespaced as `gbooks-<volumeId>`, so strip the prefix.
@@ -230,7 +239,9 @@ export async function fetchJitenDetail(
 
   const normalizedType = String(type).toLowerCase();
   const linkType = JitenLinkTypeByMediaType[normalizedType] ?? null;
-  if (!linkType) return null;
+  if (!linkType && manualDeckId == null && jitenDeckIdOf(contentId) === null) {
+    return null;
+  }
   const jitenLinkId =
     normalizedType === 'book' ? contentId.replace(/^gbooks-/, '') : contentId;
   const key = JSON.stringify([
@@ -333,6 +344,8 @@ interface IJitenBulkDeck {
   originalTitle: string | null;
   difficultyRaw: number;
   links: IJitenDeckLink[] | null;
+  isTrending?: boolean;
+  popularityRank?: number | null;
 }
 
 export interface IJitenDeckIndex {
@@ -340,6 +353,8 @@ export interface IJitenDeckIndex {
   byLink: Map<string, number>;
   /** Normalized book title → difficulty. Ambiguous titles are dropped. */
   byBookTitle: Map<string, number>;
+  /** `${linkType}:${externalId}` → popularity rank of titles that trend on Jiten. */
+  trending: Map<string, number>;
   deckCount: number;
 }
 
@@ -349,7 +364,7 @@ export interface IJitenDeckIndex {
  * segment (https://vndb.org/v55744, https://anilist.co/anime/11755,
  * https://www.google.co.jp/books/edition/<title>/QotNAQAAIAAJ).
  */
-function externalIdFromLinkUrl(url: string | null | undefined): string | null {
+export function externalIdFromLinkUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const path = url.split(/[?#]/)[0].replace(/\/+$/, '');
   const segment = path.slice(path.lastIndexOf('/') + 1);
@@ -372,6 +387,7 @@ export async function fetchJitenDeckIndex(): Promise<IJitenDeckIndex | null> {
 
   const byLink = new Map<string, number>();
   const byBookTitle = new Map<string, number>();
+  const trending = new Map<string, number>();
   const ambiguousBookTitles = new Set<string>();
   let deckCount = 0;
 
@@ -393,6 +409,9 @@ export async function fetchJitenDeckIndex(): Promise<IJitenDeckIndex | null> {
         if (!externalId) continue;
         const key = `${link.linkType}:${externalId}`;
         if (!byLink.has(key)) byLink.set(key, difficulty);
+        if (deck.isTrending) {
+          trending.set(key, deck.popularityRank ?? Number.MAX_SAFE_INTEGER);
+        }
       }
 
       // Title index backing the book fallback: ~40% of Jiten's book decks
@@ -413,7 +432,7 @@ export async function fetchJitenDeckIndex(): Promise<IJitenDeckIndex | null> {
 
   for (const title of ambiguousBookTitles) byBookTitle.delete(title);
 
-  return { byLink, byBookTitle, deckCount };
+  return { byLink, byBookTitle, trending, deckCount };
 }
 
 /**
@@ -448,7 +467,7 @@ function lookupBookDifficultyByTitle(
 }
 
 /** Resolve one media doc against a prefetched deck index. */
-function lookupJitenDifficulty(
+export function lookupJitenDifficulty(
   index: IJitenDeckIndex,
   type: string,
   contentId: string,

@@ -1,0 +1,120 @@
+//! Totals that come from the logs. The server never stores them, so they always match the logs.
+use std::collections::BTreeSet;
+
+use chrono::{DateTime, Datelike, Days, Months, NaiveDate, Utc};
+use serde_json::{json, Value};
+
+use crate::day::{streaks, DayRule};
+use crate::level::{level_for_xp, xp_for_level};
+use crate::log::{category, positive, Category, Log};
+use crate::store::Store;
+use crate::xp::{category_xp, EPISODE_MINUTES};
+
+/// Writes whole numbers without a decimal point.
+pub fn number(value: f64) -> Value {
+    if value.fract() == 0.0 {
+        json!(value as i64)
+    } else {
+        json!(value)
+    }
+}
+
+/// Minutes of a log. An anime log without time counts 24 minutes for each episode.
+pub fn minutes(log: &Log) -> f64 {
+    match (positive(log.time), log.kind.as_str()) {
+        (None, "anime") => positive(log.episodes).unwrap_or(0.0) * EPISODE_MINUTES,
+        (time, _) => time.unwrap_or(0.0),
+    }
+}
+
+fn level_fields(stats: &mut Value, name: &str, xp: i64, has_logs: bool) {
+    let level = if has_logs { level_for_xp(xp) } else { 1 };
+    stats[format!("{name}Level")] = json!(level);
+    stats[format!("{name}Xp")] = json!(xp);
+    stats[format!("{name}XpToNextLevel")] = json!(xp_for_level(level + 1));
+    stats[format!("{name}XpToCurrentLevel")] = json!(xp_for_level(level));
+}
+
+pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
+    let has_logs = store.logs().next().is_some();
+    let mut stats = json!({});
+    level_fields(&mut stats, "user", store.logs().map(|log| log.xp).sum(), has_logs);
+    level_fields(&mut stats, "reading", category_xp(store, Category::Reading), has_logs);
+    level_fields(&mut stats, "listening", category_xp(store, Category::Listening), has_logs);
+
+    let today = rule.day_of(now);
+    let days: BTreeSet<NaiveDate> = store
+        .logs()
+        .filter(|log| !log.unknown_date)
+        .map(|log| rule.day_of(log.date))
+        .filter(|day| *day <= today)
+        .collect();
+    let days: Vec<NaiveDate> = days.into_iter().collect();
+    let (current, longest) = streaks(&days, today);
+    stats["currentStreak"] = json!(current);
+    stats["longestStreak"] = json!(longest);
+    stats["lastStreakDate"] = match days.last() {
+        Some(day) => json!(format!("{day}T00:00:00.000Z")),
+        None => Value::Null,
+    };
+    stats
+}
+
+/// Hours of this month and of the same part of the last month.
+pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
+    let today = rule.day_of(now);
+    let month = today.with_day(1).expect("each month has a first day");
+    let last_month = month - Months::new(1);
+    let last_day = (month - Days::new(1)).day();
+    let same_day = last_month.with_day(today.day().min(last_day)).expect("day is in the month");
+    let sum = |from: DateTime<Utc>, to: DateTime<Utc>| {
+        let (mut total, mut reading, mut listening) = (0.0, 0.0, 0.0);
+        for log in store.logs().filter(|log| !log.unknown_date && log.date >= from && log.date <= to) {
+            let time = minutes(log);
+            total += time;
+            match category(&log.kind) {
+                Some(Category::Reading) => reading += time,
+                Some(Category::Listening) => listening += time,
+                None => {}
+            }
+        }
+        json!({ "totalTime": number(total), "readingTime": number(reading), "listeningTime": number(listening) })
+    };
+    json!({
+        "currentMonth": sum(rule.start_of(month), now),
+        "previousMonth": sum(rule.start_of(last_month), rule.start_of(same_day)),
+    })
+}
+
+/// Totals next to the log form: all time, today, this week from Sunday, and this month.
+pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTime<Utc>) -> Value {
+    let today = rule.day_of(now);
+    let week = today - Days::new(u64::from(today.weekday().num_days_from_sunday()));
+    let month = today.with_day(1).expect("each month has a first day");
+    let sum = |from: Option<DateTime<Utc>>| {
+        let (mut logs, mut xp) = (0, 0);
+        let (mut episodes, mut chars, mut pages, mut time) = (0.0, 0.0, 0.0, 0.0);
+        for log in store.logs() {
+            if kind.is_some_and(|kind| kind != log.kind) || from.is_some_and(|from| log.date < from) {
+                continue;
+            }
+            logs += 1;
+            xp += log.xp;
+            episodes += log.episodes.unwrap_or(0.0);
+            chars += log.chars.unwrap_or(0.0);
+            pages += log.pages.unwrap_or(0.0);
+            time += minutes(log);
+        }
+        json!({
+            "logs": logs, "episodes": number(episodes), "characters": number(chars), "pages": number(pages),
+            "minutes": number(time), "hours": number((time / 60.0 * 10.0 + 0.5).floor() / 10.0), "xp": xp,
+        })
+    };
+    json!({
+        "type": kind.unwrap_or("all"),
+        "total": sum(None),
+        "today": sum(Some(rule.start_of(today))),
+        "thisWeek": sum(Some(rule.start_of(week))),
+        "thisMonth": sum(Some(rule.start_of(month))),
+    })
+}

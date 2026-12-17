@@ -2,7 +2,7 @@
  * Pure parsing helpers for AniList list activity.
  *
  * Kept apart from `anilistSync.service.ts` so the parsing rules can be tested
- * without dragging in Mongo, Meilisearch and the achievement engine.
+ * without dragging in Mongo and the achievement engine.
  */
 
 /**

@@ -1,6 +1,8 @@
 import { MediaBase } from '../models/media.model.js';
 import { ILog, IUser } from '../types.js';
 import { apiError } from '../i18n/errorCodes.js';
+import { fetchJitenDifficulty } from './jiten.js';
+import { getCachedMedia } from './mediaCache.js';
 import {
   computeXp,
   continuousLevel,
@@ -138,7 +140,11 @@ export async function calculateXpScenario(
     })
       .select('jitenDifficulty')
       .lean();
-    difficultyJiten = media?.jitenDifficulty ?? null;
+    // The user can plan with a title before the first log.
+    difficultyJiten =
+      media?.jitenDifficulty ??
+      getCachedMedia(request.type, request.mediaId)?.media.jitenDifficulty ??
+      (await fetchJitenDifficulty(request.type, request.mediaId));
   }
   const difficulty = normalizeJitenDifficulty(difficultyJiten);
   const context = {

@@ -6,7 +6,9 @@ import AnilistTaste from '../models/anilistTaste.model.js';
 import LevelRecommendationDismissal from '../models/levelRecommendationDismissal.model.js';
 import UserMediaStatus from '../models/userMediaStatus.model.js';
 import type { IMediaDocument } from '../types.js';
-import { TASTE_MIN_VOTES } from './vndbFilterPolicy.js';
+import { TASTE_MIN_VOTES, VN_GENRE_TAGS } from './vndbFilterPolicy.js';
+import { getTitleFeatures, listCatalogueFeatures } from './catalogue.js';
+import { getCachedMedia } from './mediaCache.js';
 import {
   ANILIST_TASTE_MIN_POPULARITY,
   ANILIST_TASTE_TYPES,
@@ -29,41 +31,6 @@ export type TasteRecommendationType = (typeof TASTE_RECOMMENDATION_TYPES)[number
 export const TASTE_RECOMMENDATION_SORTS = ['match', 'rating', 'popularity'] as const;
 export type TasteRecommendationSort = (typeof TASTE_RECOMMENDATION_SORTS)[number];
 export const TASTE_FILTER_MAX_GENRES = 5;
-/**
- * VNDB has no genres. These taste tags work as genres. The most common
- * VNDB tags are character traits, so they do not.
- */
-const VN_GENRE_TAGS = new Set([
-  'Action',
-  'Comedy',
-  'Crime',
-  'Cyberpunk',
-  'Dark Fantasy',
-  'Drama',
-  'Dystopia',
-  'Fantasy',
-  'High Fantasy',
-  'Horror',
-  'Magic',
-  'Mecha',
-  'Military',
-  'Murder Mystery',
-  'Mystery',
-  'Nakige',
-  'Otome Game',
-  'Philosophy',
-  'Psychological Horror',
-  'Romance',
-  'Science Fiction',
-  'Slice of Life',
-  'Sports',
-  'Superpowers',
-  'Suspense',
-  'Thriller',
-  'Time Travel',
-  'Utsuge',
-  'War',
-]);
 /** Other sorts reorder this many of the best matches, so every title still fits the taste. */
 const SORT_CANDIDATES = 100;
 /** The titles of the profile: the ones with the most logged time. */
@@ -100,7 +67,16 @@ const FEATURE_PROJECTION = {
 } as const;
 
 /** The taste features of the given titles of one family: VNs or AniList titles. */
-function findFeatures(type: TasteRecommendationType, mediaIds: string[]): Promise<TastePoolEntry[]> {
+async function findFeatures(type: TasteRecommendationType, mediaIds: string[]): Promise<TastePoolEntry[]> {
+  const stored = await findStoredFeatures(type, mediaIds);
+  const found = new Set(stored.map((entry) => entry.mediaId));
+  const missing = mediaIds.filter((id) => !found.has(id));
+  if (missing.length === 0) return stored;
+  return [...stored, ...(await getTitleFeatures(type === 'vn' ? 'vn' : 'anilist', missing))];
+}
+
+/** Features from the optional catalogue syncs. Without the syncs there are none. */
+function findStoredFeatures(type: TasteRecommendationType, mediaIds: string[]): Promise<TastePoolEntry[]> {
   const filter = { mediaId: { $in: mediaIds } };
   return type === 'vn'
     ? VnTaste.find(filter, FEATURE_PROJECTION).lean<TastePoolEntry[]>()
@@ -109,7 +85,7 @@ function findFeatures(type: TasteRecommendationType, mediaIds: string[]): Promis
 
 async function loadPool(type: TasteRecommendationType): Promise<TastePool> {
   // Without a vote cache in the dump, `votes` is null and every VN can be recommended.
-  const entries =
+  const stored =
     type === 'vn'
       ? await VnTaste.find(
           { $or: [{ votes: { $gte: TASTE_MIN_VOTES } }, { votes: null }] },
@@ -119,6 +95,12 @@ async function loadPool(type: TasteRecommendationType): Promise<TastePool> {
           { mediaType: type, votes: { $gte: ANILIST_TASTE_MIN_POPULARITY } },
           FEATURE_PROJECTION
         ).lean<TastePoolEntry[]>();
+  const storedIds = new Set(stored.map((entry) => entry.mediaId));
+  const minVotes = type === 'vn' ? TASTE_MIN_VOTES : ANILIST_TASTE_MIN_POPULARITY;
+  const entries = [
+    ...stored,
+    ...listCatalogueFeatures(type, minVotes).filter((entry) => !storedIds.has(entry.mediaId)),
+  ];
   const { idf, size } = rarityWeights(entries);
   const genreCounts = new Map<string, number>();
   for (const entry of entries) {
@@ -340,8 +322,8 @@ export async function getTasteRecommendations(
 
   const items: TasteRecommendationItem[] = [];
   for (const { entry, score, reasons } of top) {
-    const doc = byId.get(entry.mediaId);
-    if (!doc) continue;
+    const doc = byId.get(entry.mediaId) ?? getCachedMedia(type, entry.mediaId)?.media;
+    if (!doc || (hideAdult && doc.isAdult)) continue;
     items.push({
       contentId: entry.mediaId,
       type,

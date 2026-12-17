@@ -35,7 +35,8 @@ import { getYouTubeChannelInfo } from '../services/searchYoutube.js';
 import { evaluateAutoCompleteForUserMedia } from '../services/autoComplete.js';
 import { recalculateAllUsersXpV3 } from '../services/xpMigration.js';
 import { LISTENING_TYPES, READING_TYPES } from '../services/xp.js';
-import { addMediaToIndex } from '../services/meilisearch/mediaIndex.js';
+import { ensureMedia } from '../services/mediaLookup.js';
+import { releaseUnloggedMedia } from '../services/releaseMedia.js';
 import {
   checkAchievements,
   dismissAchievementNotifications,
@@ -1327,6 +1328,7 @@ export async function deleteLog(
     } catch (err) {
       console.error('auto-complete evaluation failed after deleteLog', err);
     }
+    await releaseUnloggedMedia([deletedLog.mediaId]);
 
     return res.sendStatus(204);
   } catch (error) {
@@ -1392,6 +1394,7 @@ export async function deleteLogsBulk(
     // Recalculate streaks once after all deletions
     await recalculateStreaksForUser(userId);
     await recomputeDeletedMedia(ownedLogs);
+    await releaseUnloggedMedia(ownedLogs.map((log) => log.mediaId));
     await deleteActivitiesBySource(
       'log',
       ownedLogs.map((log) => new Types.ObjectId(String(log._id)))
@@ -1450,6 +1453,7 @@ export async function adminDeleteLogsBulk(
     }
 
     await recomputeDeletedMedia(logsToDelete);
+    await releaseUnloggedMedia(logsToDelete.map((log) => log.mediaId));
     return res.status(200).json({ deletedCount: logsToDelete.length });
   } catch (error) {
     return next(error as customError);
@@ -1482,6 +1486,7 @@ export async function adminDeleteLog(
     await deleteActivitiesBySource('log', [
       deletedLog._id as Types.ObjectId,
     ]);
+    await releaseUnloggedMedia([deletedLog.mediaId]);
 
     return res.sendStatus(204);
   } catch (error) {
@@ -1567,6 +1572,7 @@ export async function updateLog(
     }
 
     const originalDate = log.date ? new Date(log.date) : null;
+    const originalMediaId = log.mediaId;
 
     log.description = description !== undefined ? description : log.description;
     if (typeof mediaTitle === 'string') {
@@ -1621,6 +1627,10 @@ export async function updateLog(
       }
     } catch (err) {
       console.error('auto-complete evaluation failed after updateLog', err);
+    }
+
+    if (originalMediaId !== updatedLog.mediaId) {
+      await releaseUnloggedMedia([originalMediaId]);
     }
 
     return res.status(200).json(updatedLog);
@@ -1678,6 +1688,7 @@ export async function adminUpdateLog(
     }
 
     const originalDate = log.date ? new Date(log.date) : null;
+    const originalMediaId = log.mediaId;
 
     log.description = description !== undefined ? description : log.description;
     if (typeof mediaTitle === 'string') {
@@ -1729,6 +1740,10 @@ export async function adminUpdateLog(
         'auto-complete evaluation failed after adminUpdateLog',
         err
       );
+    }
+
+    if (originalMediaId !== updatedLog.mediaId) {
+      await releaseUnloggedMedia([originalMediaId]);
     }
 
     return res.status(200).json(updatedLog);
@@ -1812,6 +1827,15 @@ export async function createLog(
 
     if (mediaId) {
       logMedia = await MediaBase.findOne({ contentId: mediaId, type });
+      if (!logMedia && type !== 'video') {
+        // The live source has more details than the client sends.
+        logMedia =
+          (await ensureMedia(type, mediaId).catch((error) => {
+            // A source that fails must never prevent the log itself.
+            console.error('Failed to look up logged media:', error);
+            return null;
+          })) ?? undefined;
+      }
       if (logMedia) {
         createMedia = false;
       }
@@ -1890,7 +1914,6 @@ export async function createLog(
         type,
         description: mediaData.description ? mediaData.description : undefined,
       });
-      await addMediaToIndex(createdMedia.toObject());
       logMedia = createdMedia;
     }
 
@@ -2399,11 +2422,16 @@ export async function assignMedia(
   try {
     const assignData: Array<IAssignData> = req.body;
 
+    const previousMediaIds = (await Log.distinct('mediaId', {
+      _id: { $in: assignData.flatMap((item) => item.logsId) },
+    })) as string[];
+
     const results = await Promise.all(
       assignData.map(async (logsData) => {
-        let media = await MediaBase.findOne({
-          contentId: logsData.contentMedia.contentId,
-        });
+        const { contentId, type } = logsData.contentMedia;
+        let media =
+          (await MediaBase.findOne({ contentId })) ??
+          (await ensureMedia(type, contentId).catch(() => null));
         if (!media) {
           media = await MediaBase.create(logsData.contentMedia);
         }
@@ -2435,6 +2463,7 @@ export async function assignMedia(
       })
     );
 
+    await releaseUnloggedMedia(previousMediaIds);
     return res.status(200).json({ results });
   } catch (error) {
     return next(error as customError);

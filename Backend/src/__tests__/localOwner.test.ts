@@ -12,7 +12,6 @@ const userModel = vi.hoisted(() => ({
 }));
 
 vi.mock('../models/user.model.js', () => ({ default: userModel }));
-vi.mock('../services/meilisearch/userIndex.js', () => ({ indexUser: vi.fn() }));
 
 
 function query(result: unknown) {

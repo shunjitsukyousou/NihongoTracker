@@ -14,7 +14,6 @@ import {
   Book,
 } from '../models/media.model.js';
 import { customError } from '../middlewares/errorMiddleware.js';
-import { addMediaToIndex } from '../services/meilisearch/mediaIndex.js';
 import { createNotification } from '../services/notifications.service.js';
 import {
   IMediaDescription,
@@ -307,23 +306,6 @@ export async function reviewMediaRequest(
       isAdult: request.isAdult,
       description: request.description ?? [],
     });
-
-    // Make it searchable immediately (startup sync will not re-run).
-    try {
-      await addMediaToIndex({
-        _id: mediaDoc._id,
-        contentId: mediaDoc.contentId,
-        title: mediaDoc.title,
-        contentImage: mediaDoc.contentImage,
-        coverImage: mediaDoc.coverImage,
-        isAdult: mediaDoc.isAdult,
-        isAdultImage: mediaDoc.isAdultImage,
-        synonyms: mediaDoc.synonyms,
-        type: mediaDoc.type,
-      });
-    } catch (indexError) {
-      console.warn('Failed to index approved media request:', indexError);
-    }
 
     request.status = 'approved';
     request.reviewedBy = new Types.ObjectId(reviewerId);

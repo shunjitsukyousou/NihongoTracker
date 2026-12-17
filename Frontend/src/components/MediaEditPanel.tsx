@@ -14,7 +14,7 @@ import type { IMediaDocument, SearchResultType } from '../types';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-// Types that are searchable via the meilisearch-backed /media/search endpoint.
+// Types that are searchable through the /media/search endpoint.
 /** Module scope: key names, never text. */
 const SEARCH_TYPES: { value: string; labelKey: ParseKeys<'common'> }[] = [
   { value: 'anime', labelKey: 'mediaTypes.anime' },
@@ -86,7 +86,11 @@ export default function MediaEditPanel() {
 
   const { data: results, isFetching } = useQuery({
     queryKey: ['adminMediaSearch', type, debounced],
-    queryFn: () => searchMediaFn({ type, search: debounced, perPage: 20 }),
+    // Only stored titles have a record to edit. Live results do not.
+    queryFn: async () =>
+      (await searchMediaFn({ type, search: debounced, perPage: 20 })).filter(
+        (media) => media._id
+      ),
     enabled: debounced.length >= 2,
     staleTime: 10_000,
   });

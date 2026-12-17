@@ -3,7 +3,14 @@ import Log from '../models/log.model.js';
 import MediaReview from '../models/mediaReview.model.js';
 import { MediaBase } from '../models/media.model.js';
 import { IMediaDocument } from '../types.js';
-import { multiSearchDocuments } from './meilisearch/meiliSearch.js';
+import {
+  getCachedMedia,
+  getPopularity,
+  listCatalogue,
+  mediaKey,
+} from './mediaCache.js';
+import { searchAllMedia } from './mediaLookup.js';
+import { TwinFinder } from './searchJiten.js';
 
 type MediaType = IMediaDocument['type'];
 
@@ -39,24 +46,8 @@ const TRENDING_WINDOW_DAYS = 7;
 const POPULAR_WINDOW_DAYS = 365;
 const TRENDING_CACHE_TTL_MS = 60 * 60 * 1000;
 const POPULAR_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const RATING_CACHE_TTL_MS = 60 * 60 * 1000;
-const GENRE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const RANKING_MAX_ENTRIES = 5000;
-const SEARCH_HITS_PER_INDEX = 100;
 const GENRES_LIMIT = 80;
-/** Weight of the global mean in the Bayesian rating, in reviews. */
-const RATING_PRIOR_WEIGHT = 3;
-
-const TYPE_TO_INDEX: Record<string, string> = {
-  anime: 'anime',
-  manga: 'manga',
-  'light-novel': 'light-novel',
-  vn: 'vn',
-  movie: 'movie',
-  'tv show': 'tv_show',
-  game: 'game',
-  book: 'book',
-};
 
 export interface BrowseFilters {
   q?: string;
@@ -109,14 +100,9 @@ interface CachedRanking {
 
 const rankingCache = new Map<string, CachedRanking>();
 const rankingRequests = new Map<string, Promise<RankingMap>>();
-const genreCache = new Map<string, { expiresAt: number; value: string[] }>();
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function parseBrowseTypes(value: unknown): MediaType[] {
@@ -172,36 +158,6 @@ export function parseBrowseLimit(value: unknown): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 1) return BROWSE_DEFAULT_LIMIT;
   return Math.min(Math.floor(parsed), BROWSE_MAX_LIMIT);
-}
-
-/**
- * Bayesian average that pulls titles with few reviews toward the global mean.
- * One 5-star review does not outrank many 4.5-star reviews.
- */
-export function weightedRating(
-  average: number,
-  count: number,
-  globalMean: number,
-  priorWeight = RATING_PRIOR_WEIGHT
-): number {
-  if (count <= 0) return globalMean;
-  return (priorWeight * globalMean + average * count) / (priorWeight + count);
-}
-
-/** Anime use the airing date, VNs the release year, and books the publication date. */
-export function buildYearFilter(year: number): Record<string, unknown> {
-  return {
-    $or: [
-      {
-        airingStartDate: {
-          $gte: new Date(Date.UTC(year, 0, 1)),
-          $lt: new Date(Date.UTC(year + 1, 0, 1)),
-        },
-      },
-      { releaseYear: year },
-      { publishedDate: { $regex: `^${year}` } },
-    ],
-  };
 }
 
 export function mediaYear(media: {
@@ -269,94 +225,9 @@ function getPopularLoggers(): Promise<RankingMap> {
   );
 }
 
-/** Weighted review score per media ID, best first. */
-function getRatingRanking(): Promise<RankingMap> {
-  return cachedRanking('rated', RATING_CACHE_TTL_MS, async () => {
-    const rows = await MediaReview.aggregate<{
-      _id: string;
-      average: number;
-      count: number;
-    }>([
-      { $match: { rating: { $gte: 0.5 } } },
-      {
-        $group: {
-          _id: '$mediaContentId',
-          average: { $avg: '$rating' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-    const totalCount = rows.reduce((sum, row) => sum + row.count, 0);
-    const globalMean = totalCount
-      ? rows.reduce((sum, row) => sum + row.average * row.count, 0) / totalCount
-      : 0;
-    return new Map(
-      rows
-        .map(
-          (row) =>
-            [row._id, weightedRating(row.average, row.count, globalMean)] as const
-        )
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .slice(0, RANKING_MAX_ENTRIES)
-    );
-  });
-}
-
 export function resetBrowseCaches(): void {
   rankingCache.clear();
   rankingRequests.clear();
-  genreCache.clear();
-}
-
-/**
- * Content IDs in relevance order. Equal scores rank popular titles first.
- * Falls back to a title match when Meilisearch fails.
- */
-async function searchContentIds(
-  query: string,
-  types: MediaType[],
-  popular: RankingMap
-): Promise<string[]> {
-  try {
-    const result = await multiSearchDocuments(
-      types.map((type) => ({
-        indexUid: TYPE_TO_INDEX[type],
-        q: query,
-        limit: SEARCH_HITS_PER_INDEX,
-        showRankingScore: true,
-      }))
-    );
-    const hits = result.results
-      .flatMap((entry) => entry.hits as { contentId?: string; _rankingScore?: number }[])
-      .sort(
-        (a, b) =>
-          (b._rankingScore ?? 0) - (a._rankingScore ?? 0) ||
-          (popular.get(b.contentId ?? '') ?? 0) -
-            (popular.get(a.contentId ?? '') ?? 0)
-      );
-    return [
-      ...new Set(
-        hits
-          .map((hit) => hit.contentId)
-          .filter((id): id is string => typeof id === 'string')
-      ),
-    ];
-  } catch (error) {
-    console.warn('Browse search fell back to MongoDB:', error);
-    const pattern = new RegExp(escapeRegex(query), 'i');
-    const rows = await MediaBase.find({
-      type: { $in: types },
-      $or: [
-        { 'title.contentTitleNative': pattern },
-        { 'title.contentTitleRomaji': pattern },
-        { 'title.contentTitleEnglish': pattern },
-      ],
-    })
-      .select('contentId')
-      .limit(SEARCH_HITS_PER_INDEX)
-      .lean<{ contentId: string }[]>();
-    return rows.map((row) => row.contentId);
-  }
 }
 
 const ITEM_FIELDS =
@@ -377,60 +248,6 @@ type BrowseMedia = Pick<
   | 'releaseYear'
   | 'publishedDate'
 >;
-
-/** Orders media by the position of their content ID in `orderedIds`. */
-function orderByIds(media: BrowseMedia[], orderedIds: string[]): BrowseMedia[] {
-  const position = new Map(orderedIds.map((id, index) => [id, index]));
-  return [...media].sort(
-    (a, b) =>
-      (position.get(a.contentId) ?? Number.MAX_SAFE_INTEGER) -
-      (position.get(b.contentId) ?? Number.MAX_SAFE_INTEGER)
-  );
-}
-
-/**
- * Pages over ranked IDs first, in rank order.
- * When a ranking runs out, `fillUnranked` continues with media that have no rank.
- */
-async function pageRanked(
-  filter: Record<string, unknown>,
-  rankedIds: string[],
-  offset: number,
-  limit: number,
-  fillUnranked: boolean
-): Promise<{ media: BrowseMedia[]; hasMore: boolean }> {
-  const matchedRanked = rankedIds.length
-    ? orderByIds(
-        await MediaBase.find({ ...filter, contentId: { $in: rankedIds } })
-          .select(ITEM_FIELDS)
-          .lean<BrowseMedia[]>(),
-        rankedIds
-      )
-    : [];
-  const rankedPage = matchedRanked.slice(offset, offset + limit + 1);
-  if (rankedPage.length > limit || !fillUnranked) {
-    return {
-      media: rankedPage.slice(0, limit),
-      hasMore: rankedPage.length > limit,
-    };
-  }
-
-  const tailOffset = Math.max(0, offset - matchedRanked.length);
-  const tailLimit = limit - rankedPage.length;
-  const tail = await MediaBase.find({
-    ...filter,
-    contentId: { $nin: rankedIds },
-  })
-    .select(ITEM_FIELDS)
-    .sort({ _id: -1 })
-    .skip(tailOffset)
-    .limit(tailLimit + 1)
-    .lean<BrowseMedia[]>();
-  return {
-    media: [...rankedPage, ...tail.slice(0, tailLimit)],
-    hasMore: tail.length > tailLimit,
-  };
-}
 
 async function loadReviewStats(
   contentIds: string[]
@@ -455,79 +272,142 @@ async function loadReviewStats(
   );
 }
 
+interface BrowseCandidate {
+  media: BrowseMedia;
+  /** Match with the search text. */
+  relevance: number;
+  popularity: number;
+  trending: number | null;
+  /** Average of AniList or VNDB, from 0 to 100. */
+  sourceRating: number | null;
+}
+
+/**
+ * Titles that Browse can show: stored media and the catalogue.
+ * A search also reads the live sources.
+ */
+async function loadCandidates(
+  types: MediaType[],
+  query: string | undefined
+): Promise<BrowseCandidate[]> {
+  const found = new Map<string, { media: BrowseMedia; relevance: number }>();
+  if (query) {
+    for (const { media, score } of await searchAllMedia(types, query)) {
+      found.set(mediaKey(media.type, media.contentId), { media, relevance: score });
+    }
+  }
+  const stored = await MediaBase.find({ type: { $in: types } })
+    .select(ITEM_FIELDS)
+    .lean<BrowseMedia[]>();
+  const known = new Set<string>();
+  const add = (media: BrowseMedia) => {
+    const key = mediaKey(media.type, media.contentId);
+    if (known.has(key)) return;
+    known.add(key);
+    const match = found.get(key);
+    // Stored media and the catalogue have more details than a live search result.
+    if (match) match.media = media;
+    else if (!query) found.set(key, { media, relevance: 0 });
+  };
+  stored.forEach(add);
+  const twins = new TwinFinder();
+  stored.forEach((media) => twins.add(media));
+  listCatalogue(types).forEach(({ media }) => {
+    if (!twins.hasTwin(media)) add(media);
+  });
+
+  return [...found.values()].map(({ media, relevance }) => {
+    const cached = getCachedMedia(media.type, media.contentId);
+    return {
+      media,
+      relevance,
+      popularity: getPopularity(media.type, media.contentId),
+      trending: cached?.trending ?? null,
+      sourceRating: cached?.rating ?? null,
+    };
+  });
+}
+
+function matchesFilters(
+  media: BrowseMedia,
+  filters: BrowseFilters,
+  hidesAdult: boolean
+): boolean {
+  const difficulty = media.jitenDifficulty;
+  const needsDifficulty =
+    filters.minJiten !== undefined ||
+    filters.maxJiten !== undefined ||
+    filters.sort === 'easiest' ||
+    filters.sort === 'hardest';
+  if (hidesAdult && media.isAdult) return false;
+  if (!filters.genres.every((genre) => media.genres?.includes(genre))) return false;
+  if (filters.year !== undefined && mediaYear(media) !== filters.year) return false;
+  if (!needsDifficulty) return true;
+  return (
+    typeof difficulty === 'number' &&
+    difficulty >= (filters.minJiten ?? 0) &&
+    difficulty <= (filters.maxJiten ?? Number.POSITIVE_INFINITY)
+  );
+}
+
+const byPopularity = (a: BrowseCandidate, b: BrowseCandidate) =>
+  b.popularity - a.popularity ||
+  a.media.contentId.localeCompare(b.media.contentId);
+
+const COMPARE: Record<
+  BrowseSort,
+  (a: BrowseCandidate, b: BrowseCandidate) => number
+> = {
+  relevance: (a, b) => b.relevance - a.relevance || byPopularity(a, b),
+  trending: (a, b) =>
+    (a.trending ?? Infinity) - (b.trending ?? Infinity) || byPopularity(a, b),
+  popular: byPopularity,
+  rated: (a, b) =>
+    (b.sourceRating ?? 0) - (a.sourceRating ?? 0) || byPopularity(a, b),
+  easiest: (a, b) =>
+    (a.media.jitenDifficulty ?? 0) - (b.media.jitenDifficulty ?? 0) ||
+    byPopularity(a, b),
+  hardest: (a, b) =>
+    (b.media.jitenDifficulty ?? 0) - (a.media.jitenDifficulty ?? 0) ||
+    byPopularity(a, b),
+};
+
 export async function browseMedia(
   filters: BrowseFilters,
   viewer: BrowseViewer | null
 ): Promise<BrowseResult> {
   const types = filters.types.length ? filters.types : BROWSE_MEDIA_TYPES;
   const offset = (filters.page - 1) * filters.limit;
-
-  const conditions: Record<string, unknown>[] = [{ type: { $in: types } }];
+  const query = filters.q?.trim();
   // Visitors without an account never see adult titles.
-  if (!viewer || viewer.settings?.hideAdultFromSearch) {
-    conditions.push({ isAdult: { $ne: true } });
-  }
-  if (filters.genres.length) conditions.push({ genres: { $all: filters.genres } });
-  if (filters.year !== undefined) conditions.push(buildYearFilter(filters.year));
-  if (filters.minJiten !== undefined || filters.maxJiten !== undefined) {
-    conditions.push({
-      jitenDifficulty: {
-        $ne: null,
-        ...(filters.minJiten !== undefined ? { $gte: filters.minJiten } : {}),
-        ...(filters.maxJiten !== undefined ? { $lte: filters.maxJiten } : {}),
-      },
-    });
-  }
-  if (filters.sort === 'easiest' || filters.sort === 'hardest') {
-    conditions.push({ jitenDifficulty: { $ne: null } });
-  }
+  const hidesAdult = !viewer || viewer.settings?.hideAdultFromSearch === true;
 
-  const [trending, popular] = await Promise.all([
+  const [candidates, trending, popular] = await Promise.all([
+    loadCandidates(types, query),
     getTrendingLoggers(),
     getPopularLoggers(),
   ]);
+  const matches = candidates
+    .filter(({ media }) => matchesFilters(media, filters, hidesAdult))
+    // Without a search, these sorts show only titles that have a rank.
+    .filter((item) => {
+      if (query) return true;
+      if (filters.sort === 'trending') return item.trending !== null;
+      if (filters.sort === 'rated') return item.sourceRating !== null;
+      return true;
+    })
+    .sort(COMPARE[filters.sort]);
+  const page = matches.slice(offset, offset + filters.limit);
 
-  const query = filters.q?.trim();
-  let searchIds: string[] = [];
-  if (query) {
-    searchIds = await searchContentIds(query, types, popular);
-    if (!searchIds.length) return { items: [], page: filters.page, hasMore: false };
-    conditions.push({ contentId: { $in: searchIds } });
-  }
-  const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
-
-  let page: { media: BrowseMedia[]; hasMore: boolean };
-  if (filters.sort === 'easiest' || filters.sort === 'hardest') {
-    const rows = await MediaBase.find(filter)
-      .select(ITEM_FIELDS)
-      .sort({ jitenDifficulty: filters.sort === 'easiest' ? 1 : -1, _id: 1 })
-      .skip(offset)
-      .limit(filters.limit + 1)
-      .lean<BrowseMedia[]>();
-    page = { media: rows.slice(0, filters.limit), hasMore: rows.length > filters.limit };
-  } else if (filters.sort === 'relevance') {
-    page = await pageRanked(filter, searchIds, offset, filters.limit, false);
-  } else {
-    let ranking = popular;
-    if (filters.sort === 'trending') ranking = trending;
-    if (filters.sort === 'rated') ranking = await getRatingRanking();
-    // A search keeps unranked matches. Trending and top rated show only ranked titles.
-    const fillUnranked = Boolean(query) || filters.sort === 'popular';
-    page = await pageRanked(
-      filter,
-      [...ranking.keys()],
-      offset,
-      filters.limit,
-      fillUnranked
-    );
-  }
-
-  const reviews = await loadReviewStats(page.media.map((media) => media.contentId));
+  const reviews = await loadReviewStats(page.map(({ media }) => media.contentId));
   return {
     page: filters.page,
-    hasMore: page.hasMore && filters.page < BROWSE_MAX_PAGE,
-    items: page.media.map((media) => {
+    hasMore:
+      matches.length > offset + filters.limit && filters.page < BROWSE_MAX_PAGE,
+    items: page.map(({ media, sourceRating }) => {
       const review = reviews.get(media.contentId);
+      // Show the user's own rating first. The source rating uses the same five stars.
+      const rating = review?.average ?? (sourceRating === null ? null : sourceRating / 20);
       return {
         contentId: media.contentId,
         type: media.type,
@@ -542,30 +422,25 @@ export async function browseMedia(
         year: mediaYear(media),
         readers: popular.get(media.contentId) ?? 0,
         trendingReaders: trending.get(media.contentId) ?? 0,
-        rating: review ? Math.round(review.average * 10) / 10 : null,
+        rating: rating === null ? null : Math.round(rating * 10) / 10,
         reviewCount: review?.count ?? 0,
       };
     }),
   };
 }
 
-/** Most common genres of the media types, cached for 6 hours. */
+/** Most common genres of the media types. */
 export async function getBrowseGenres(types: MediaType[]): Promise<string[]> {
-  const selected = types.length ? [...types].sort() : [...BROWSE_MEDIA_TYPES].sort();
-  const key = selected.join(',');
-  const cached = genreCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-  const rows = await MediaBase.aggregate<{ _id: string }>([
-    { $match: { type: { $in: selected }, 'genres.0': { $exists: true } } },
-    { $unwind: '$genres' },
-    { $group: { _id: '$genres', count: { $sum: 1 } } },
-    { $sort: { count: -1, _id: 1 } },
-    { $limit: GENRES_LIMIT },
-  ]).allowDiskUse(true);
-  const value = rows
-    .map((row) => row._id)
-    .filter((genre): genre is string => typeof genre === 'string' && genre.length > 0)
+  const selected = types.length ? types : BROWSE_MEDIA_TYPES;
+  const counts = new Map<string, number>();
+  for (const { media } of await loadCandidates(selected, undefined)) {
+    for (const genre of media.genres ?? []) {
+      counts.set(genre, (counts.get(genre) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, GENRES_LIMIT)
+    .map(([genre]) => genre)
     .sort((a, b) => a.localeCompare(b));
-  genreCache.set(key, { expiresAt: Date.now() + GENRE_CACHE_TTL_MS, value });
-  return value;
 }

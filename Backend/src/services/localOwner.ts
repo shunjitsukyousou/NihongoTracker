@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import User from '../models/user.model.js';
-import { indexUser } from './meilisearch/userIndex.js';
 
 export const DEFAULT_LOCAL_USERNAME = 'learner';
 
@@ -35,7 +34,6 @@ async function createOwner(env: OwnerEnv): Promise<string> {
     roles: ['user', 'admin'],
     verified: false,
   });
-  indexUser(user);
   return user._id.toString();
 }
 

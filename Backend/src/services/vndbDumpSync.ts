@@ -45,7 +45,6 @@ import {
   type TagVoteTotal,
   type TasteFeature,
 } from './vnTaste.js';
-import { addDocuments, deleteDocuments } from './meilisearch/meiliSearch.js';
 
 export type VndbSyncTrigger = 'manual' | 'scheduled';
 
@@ -116,15 +115,6 @@ function getBatchSize(): number {
   );
   if (!Number.isFinite(raw) || raw < 1) return 250;
   return Math.min(raw, 5000);
-}
-
-function getIndexBatchSize(): number {
-  const raw = Number.parseInt(
-    process.env.VNDB_DUMP_SYNC_INDEX_BATCH_SIZE || '100',
-    10
-  );
-  if (!Number.isFinite(raw) || raw < 1) return 100;
-  return Math.min(raw, 1000);
 }
 
 function getLockDurationMs(): number {
@@ -964,7 +954,7 @@ function normalizeVnRow(
 }
 
 /**
- * Bulk-upsert a batch of VN documents into MongoDB and index into Meilisearch.
+ * Bulk-upsert a batch of VN documents into MongoDB.
  */
 async function flushVnBatch(
   batch: INormalizedVnMedia[],
@@ -983,40 +973,11 @@ async function flushVnBatch(
 
   await MediaBase.bulkWrite(operations, { ordered: false });
   counters.upserted += operations.length;
-
-  const contentIds = batch.map((item) => item.contentId);
-  const docsForIndex = await MediaBase.find({
-    type: 'vn',
-    contentId: { $in: contentIds },
-  })
-    .select('_id contentId title contentImage coverImage isAdult isAdultImage synonyms type')
-    .lean();
-
-  const indexDocuments = docsForIndex.map((doc) => ({
-    _id: String(doc._id),
-    contentId: doc.contentId,
-    title: doc.title,
-    contentImage: doc.contentImage,
-    coverImage: doc.coverImage,
-    isAdult: doc.isAdult,
-    isAdultImage: (doc as { isAdultImage?: boolean }).isAdultImage ?? false,
-    synonyms: doc.synonyms || [],
-    type: doc.type,
-  }));
-
-  try {
-    const indexBatchSize = getIndexBatchSize();
-    for (let i = 0; i < indexDocuments.length; i += indexBatchSize) {
-      await addDocuments('vn', indexDocuments.slice(i, i + indexBatchSize));
-    }
-  } catch (error) {
-    console.warn('Meilisearch indexing warning (VNDB sync):', error);
-  }
 }
 
 /**
  * Delete any `type: 'vn'` docs in MongoDB (with contentId matching VNDB pattern)
- * that are NOT in the allowedContentIds set, then remove from Meilisearch.
+ * that are NOT in the allowedContentIds set.
  */
 async function cleanupOutOfScopeVns(
   allowedContentIds: Set<string>
@@ -1035,7 +996,6 @@ async function cleanupOutOfScopeVns(
   if (docsToDelete.length === 0) return;
 
   const staleContentIds = docsToDelete.map((doc) => doc.contentId);
-  const staleIndexIds = docsToDelete.map((doc) => String(doc._id));
   const deleteBatchSize = getBatchSize();
 
   for (let i = 0; i < staleContentIds.length; i += deleteBatchSize) {
@@ -1045,17 +1005,8 @@ async function cleanupOutOfScopeVns(
     });
   }
 
-  try {
-    const indexBatchSize = getIndexBatchSize();
-    for (let i = 0; i < staleIndexIds.length; i += indexBatchSize) {
-      await deleteDocuments('vn', staleIndexIds.slice(i, i + indexBatchSize));
-    }
-  } catch (error) {
-    console.warn('Meilisearch cleanup warning (VNDB sync):', error);
-  }
-
   console.log(
-    `🧹 VNDB sync: removed ${docsToDelete.length} out-of-scope VN(s) from media/index`
+    `🧹 VNDB sync: removed ${docsToDelete.length} out-of-scope VN(s)`
   );
 }
 

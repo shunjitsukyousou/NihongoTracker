@@ -20,9 +20,6 @@ vi.mock('../models/user.model.js', () => ({
 vi.mock('../models/follow.model.js', () => ({
   default: { find: mocks.followFind },
 }));
-vi.mock('../services/meilisearch/mediaIndex.js', () => ({
-  addMediaToIndex: vi.fn(),
-}));
 
 let getGlobalMediaStats: typeof import('../controllers/logs.controller.js').getGlobalMediaStats;
 let getRecentMediaLogs: typeof import('../controllers/logs.controller.js').getRecentMediaLogs;

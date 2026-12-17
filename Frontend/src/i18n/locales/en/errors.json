@@ -143,8 +143,6 @@
   "integration": {
     "apiUrlNotSet": "API URL not set",
     "discordIdNotSet": "Discord ID not set",
-    "meiliHostNotSet": "MeiliSearch host environment variable not set",
-    "meiliKeyNotSet": "MeiliSearch api key environment variable not set",
     "privateKeyNotSet": "Private key is not set"
   },
   "layout": {

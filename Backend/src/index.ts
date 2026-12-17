@@ -12,16 +12,7 @@ import {
   IClientToServerEvents,
   ISocketData,
 } from './types.js';
-import {
-  initUsersIndex,
-  syncAllUsers,
-} from './services/meilisearch/userIndex.js';
-import {
-  initMediaIndexes,
-  syncApprovedRequestMedia,
-  syncAllMedia,
-} from './services/meilisearch/mediaIndex.js';
-import meiliClient from './services/meilisearch/meiliClient.js';
+import { initCatalogue } from './services/catalogue.js';
 import { initIgdbDumpScheduler } from './services/igdbDumpScheduler.js';
 import { initVndbDumpScheduler } from './services/vndbDumpScheduler.js';
 import { initAnilistTasteScheduler } from './services/anilistTasteScheduler.js';
@@ -31,45 +22,8 @@ import { initDuelScheduler } from './services/duelScheduler.js';
 import { initInsightsDigestScheduler } from './services/insightsDigestScheduler.js';
 
 
-
-const MEILI_STARTUP_TIMEOUT_MS = 90000;
-const MEILI_RETRY_INTERVAL_MS = 3000;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-async function waitForMeilisearchReady() {
-  const startedAt = Date.now();
-
-  while (Date.now() - startedAt < MEILI_STARTUP_TIMEOUT_MS) {
-    try {
-      await meiliClient.health();
-      console.log('✅ Meilisearch is reachable');
-      return true;
-    } catch {
-      console.log('⏳ Waiting for Meilisearch to become ready...');
-      await sleep(MEILI_RETRY_INTERVAL_MS);
-    }
-  }
-
-  console.error('❌ Timed out waiting for Meilisearch to become ready');
-  return false;
-}
-
-async function bootstrapMeilisearch() {
-  const meiliReady = await waitForMeilisearchReady();
-
-  if (!meiliReady) {
-    return;
-  }
-
-  await Promise.all([initUsersIndex(), initMediaIndexes()]);
-  await Promise.all([syncAllUsers(), syncAllMedia()]);
-  await syncApprovedRequestMedia();
-}
+// Difficulty ratings and their XP bonus come from the public Jiten API.
+process.env.JITEN_API_URL ||= 'https://api.jiten.moe/api';
 
 const httpServer = createServer(app);
 
@@ -130,7 +84,7 @@ async function startServer() {
   Notification.deleteMany({ type: /^club_/ }).catch((error) =>
     console.error('Club notification cleanup failed:', error)
   );
-  bootstrapMeilisearch().catch((error) => console.error('Meilisearch init error:', error));
+  initCatalogue();
   initIgdbDumpScheduler();
   initVndbDumpScheduler();
   initAnilistTasteScheduler();
@@ -147,10 +101,10 @@ async function startServer() {
 }
 
 let stopping = false;
-async function stopServer(signal: NodeJS.Signals) {
+async function stopServer(source: string) {
   if (stopping) return;
   stopping = true;
-  console.log(`${signal} received, stopping the server`);
+  console.log(`Stopping the server: ${source}`);
   // io.close also closes the HTTP server.
   io.close();
   try {
@@ -162,6 +116,16 @@ async function stopServer(signal: NodeJS.Signals) {
 
 process.once('SIGINT', stopServer);
 process.once('SIGTERM', stopServer);
+// Windows sends this signal when the user closes the terminal window.
+process.once('SIGHUP', stopServer);
+// Windows has no signals between programs, so the desktop app sends a message.
+process.on('message', (message) => {
+  if (message === 'shutdown') void stopServer('The desktop app');
+});
+// The desktop app ended without a message.
+if (process.connected) {
+  process.once('disconnect', () => void stopServer('The desktop app'));
+}
 
 startServer().catch(async (error) => {
   console.error('Server startup failed:', error);

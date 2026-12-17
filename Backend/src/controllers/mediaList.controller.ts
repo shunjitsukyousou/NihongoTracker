@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
 import MediaList from '../models/mediaList.model.js';
+import { findMedia, keepMedia, toMediaPreview } from '../services/mediaLookup.js';
 import MediaListComment from '../models/mediaListComment.model.js';
-import { MediaBase } from '../models/media.model.js';
 import User from '../models/user.model.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import { IMediaList, IMediaListEntry, MediaListMediaType } from '../types.js';
@@ -32,6 +32,13 @@ function isMediaType(value: unknown): value is MediaListMediaType {
   );
 }
 
+/** Keeps the media of new entries, so lists can show them. */
+async function keepEntryMedia(entries: IMediaListEntry[]) {
+  for (const entry of entries) {
+    await keepMedia(entry.mediaType, entry.mediaId);
+  }
+}
+
 /**
  * Fetches the media documents referenced by a list's entries and returns them
  * in the entries' own order, keeping notes/order alongside each media doc.
@@ -39,12 +46,14 @@ function isMediaType(value: unknown): value is MediaListMediaType {
 async function hydrateEntries(entries: IMediaListEntry[]) {
   if (!entries.length) return [];
 
-  const mediaIds = [...new Set(entries.map((entry) => entry.mediaId))];
-  const mediaDocs = await MediaBase.find({ contentId: { $in: mediaIds } })
-    .select(
-      'contentId type title contentImage coverImage genres isAdult isAdultImage'
+  const mediaDocs = (
+    await findMedia(
+      entries.map((entry) => ({
+        type: entry.mediaType,
+        contentId: entry.mediaId,
+      }))
     )
-    .lean();
+  ).map(toMediaPreview);
 
   const mediaByKey = new Map(
     mediaDocs.map((doc) => [`${doc.type}:${doc.contentId}`, doc])
@@ -68,18 +77,14 @@ async function attachPreviews(lists: IMediaList[]) {
     [...list.entries]
       .sort((a, b) => a.order - b.order)
       .slice(0, 5)
-      .map((entry) => entry.mediaId)
+      .map((entry) => ({ type: entry.mediaType, contentId: entry.mediaId }))
   );
 
   if (!keys.length) {
     return lists.map((list) => ({ list, preview: [] }));
   }
 
-  const mediaDocs = await MediaBase.find({
-    contentId: { $in: [...new Set(keys)] },
-  })
-    .select('contentId type title contentImage coverImage')
-    .lean();
+  const mediaDocs = (await findMedia(keys)).map(toMediaPreview);
 
   const mediaByKey = new Map(
     mediaDocs.map((doc) => [`${doc.type}:${doc.contentId}`, doc])
@@ -383,6 +388,7 @@ export async function createMediaList(
       return res.status(400).json({ message: entries });
     }
 
+    await keepEntryMedia(entries);
     const list = await MediaList.create({
       user: userId,
       title: String(req.body.title).trim(),
@@ -448,6 +454,7 @@ export async function updateMediaList(
       if (typeof entries === 'string') {
         return res.status(400).json({ message: entries });
       }
+      await keepEntryMedia(entries);
       list.entries = entries;
     }
 
@@ -538,6 +545,7 @@ export async function addMediaListEntry(
       return res.status(400).json({ message: 'Media is already in this list' });
     }
 
+    await keepMedia(mediaType, mediaId);
     list.entries.push({
       mediaId,
       mediaType,

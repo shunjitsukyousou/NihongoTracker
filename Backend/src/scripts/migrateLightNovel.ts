@@ -20,8 +20,7 @@
  * Then the real thing:
  *   npm run migrate:lightnovel
  *
- * Idempotent: safe to re-run. After running, restart the server so Meilisearch
- * re-syncs the renamed media index (`light-novel`).
+ * Idempotent: safe to re-run.
  */
 
 import mongoose from 'mongoose';
@@ -141,11 +140,6 @@ async function main() {
   }
 
   console.log('--- Migration complete ---');
-  if (!dryRun) {
-    console.log(
-      'Restart the server so Meilisearch re-syncs the renamed "light-novel" media index.'
-    );
-  }
 
   await mongoose.disconnect();
 }

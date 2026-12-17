@@ -31,6 +31,7 @@ vi.mock('../models/user.model.js', () => ({
 
 function leanQuery<T>(value: T) {
   return {
+    lean: () => Promise.resolve(value),
     select: () => ({ lean: () => Promise.resolve(value) }),
   };
 }

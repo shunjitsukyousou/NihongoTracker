@@ -20,7 +20,6 @@ vi.mock('../models/mediaReview.model.js', () => ({
 vi.mock('../models/mediaList.model.js', () => ({
   default: { find: mocks.listFind },
 }));
-vi.mock('../services/meilisearch/meiliClient.js', () => ({ default: {} }));
 
 const ownerId = new Types.ObjectId();
 

@@ -19,7 +19,6 @@ import Log from '../models/log.model.js';
 import { Anime, MediaBase } from '../models/media.model.js';
 import { searchAnilist } from './searchAnilist.js';
 import { parseEpisodeRange } from './anilistActivity.js';
-import { addMediaToIndex } from './meilisearch/mediaIndex.js';
 import { recalculateStreaksForUser } from './streaks.js';
 import { recalculateUserXpFromLogs } from './updateStats.js';
 import { checkAchievements } from './achievements/achievementEngine.js';
@@ -243,11 +242,6 @@ async function resolveAnimeMedia(
         const savedDoc = saved as unknown as IMediaDocument & { _id: unknown };
         media.set(savedDoc.contentId, savedDoc);
         if (!alreadyExisted) created += 1;
-        // Search indexing is best-effort: the document is already in Mongo, so
-        // an unreachable Meilisearch must not abort the remaining lookups.
-        await addMediaToIndex(savedDoc).catch((error) =>
-          console.error('AniList sync: media index failed', error)
-        );
       }
     }
   } catch (error) {

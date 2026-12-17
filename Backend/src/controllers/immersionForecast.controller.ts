@@ -11,6 +11,7 @@ import {
   previewImmersionForecastEffort,
   resolveForecastTarget,
 } from '../services/immersionForecast.service.js';
+import { keepMedia } from '../services/mediaLookup.js';
 import { IMediaDocument, ImmersionForecastMetric } from '../types.js';
 
 const MEDIA_TYPES: IMediaDocument['type'][] = [
@@ -305,6 +306,7 @@ export async function createImmersionForecast(
       );
     }
 
+    await keepMedia(mediaType, mediaId);
     const forecast = await ImmersionForecast.create({
       user: user._id,
       mediaId,

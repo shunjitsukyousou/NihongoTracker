@@ -3,12 +3,7 @@ import debounce from 'lodash/debounce';
 import { useState, useEffect } from 'react';
 import { isNativeApp } from '../utils/nativeRuntime';
 import { rememberMedia, searchCachedMedia } from '../offline/mediaCache';
-import { searchAnilist } from '../api/anilistApi';
-import {
-  searchMediaFn,
-  searchYouTubeVideoFn,
-  searchGoogleBooksFn,
-} from '../api/trackerApi';
+import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
   SearchResultType,
   IMediaDescription,
@@ -60,33 +55,6 @@ function extractYouTubeVideoId(input: string): string | null {
 function normalizeYouTubeUrl(input: string): string | null {
   const videoId = extractYouTubeVideoId(input);
   return videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
-}
-
-function mergeSearchResults(
-  localResults: SearchResultType[],
-  externalResults: SearchResultType[],
-  limit: number
-): SearchResultType[] {
-  const seen = new Set<string>();
-  const combined: SearchResultType[] = [];
-
-  for (
-    let index = 0;
-    index < Math.max(localResults.length, externalResults.length);
-    index += 1
-  ) {
-    if (localResults[index]) combined.push(localResults[index]);
-    if (externalResults[index]) combined.push(externalResults[index]);
-  }
-
-  return combined
-    .filter((result) => {
-      const key = `${result.type}:${result.contentId}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, limit);
 }
 
 export default function useSearch(
@@ -172,91 +140,14 @@ export default function useSearch(
         }
       }
 
-      if (type === 'anime' || type === 'manga' || type === 'light-novel') {
-        const localSearch = searchMediaFn({
-          type,
-          search: debouncedSearch,
-          ids,
-          page,
-          perPage,
-        }).catch((error) => {
-          console.error(`NihongoTracker search error for ${type}:`, error);
-          return [];
-        });
-
-        const externalSearch = (async () => {
-          if (type === 'anime') {
-            return searchAnilist(
-              debouncedSearch,
-              'ANIME',
-              page,
-              perPage,
-              undefined,
-              ids
-            );
-          } else if (type === 'manga') {
-            return searchAnilist(
-              debouncedSearch,
-              'MANGA',
-              page,
-              perPage,
-              undefined,
-              ids
-            );
-          } else {
-            return searchAnilist(
-              debouncedSearch,
-              'MANGA',
-              page,
-              perPage,
-              'NOVEL',
-              ids
-            );
-          }
-        })().catch((error) => {
-          console.error(`AniList search error for ${type}:`, error);
-          return [];
-        });
-
-        const [localResults, externalResults] = await Promise.all([
-          localSearch,
-          externalSearch,
-        ]);
-        return mergeSearchResults(localResults, externalResults, perPage);
-      }
-
-      // Keep approved/local books visible alongside Google Books discovery.
-      if (type === 'book') {
-        const [localResults, externalResults] = await Promise.all([
-          searchMediaFn({
-            type,
-            search: debouncedSearch,
-            ids,
-            page,
-            perPage,
-          }).catch(() => []),
-          searchGoogleBooksFn(debouncedSearch).catch(() => []),
-        ]);
-        return mergeSearchResults(localResults, externalResults, perPage);
-      }
-
-      // VN, game, movie, and TV show only search in database
-      if (
-        type === 'vn' ||
-        type === 'game' ||
-        type === 'movie' ||
-        type === 'tv show'
-      ) {
-        return searchMediaFn({
-          type,
-          search: debouncedSearch,
-          ids,
-          page,
-          perPage,
-        });
-      }
-
-      return [];
+      // The server searches stored media and the live sources together.
+      return searchMediaFn({
+        type,
+        search: debouncedSearch,
+        ids,
+        page,
+        perPage,
+      });
   };
 
   return useQuery<SearchResultType[] | undefined, Error>({

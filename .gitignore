@@ -52,3 +52,10 @@ PLAN_MIGRACION_ANILIST.md
 # Data folder of older versions and backup files
 Backend/data/
 *.jsonl.gz
+
+# Desktop app: files of the installer
+Desktop/stage/
+Desktop/release/
+
+# Rust server: build files
+Server/target/

@@ -13,7 +13,6 @@ import {
   MonitorPlay,
 } from 'lucide-react';
 import { multiSearchMediaFn } from '../api/trackerApi';
-import { searchAnilist } from '../api/anilistApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
@@ -107,38 +106,12 @@ function FavoritePickerModal({
     async function performSearch() {
       setIsSearching(true);
       try {
-        const dbSearchPromise = multiSearchMediaFn({
+        const media = await multiSearchMediaFn({
           search: debouncedQuery,
           perPage: 5,
-        }).catch(() => [] as SearchResultType[]);
-
-        const anilistPromises = [
-          searchAnilist(debouncedQuery, 'ANIME', 1, 3).catch(
-            () => [] as SearchResultType[]
-          ),
-          searchAnilist(debouncedQuery, 'MANGA', 1, 3).catch(
-            () => [] as SearchResultType[]
-          ),
-          searchAnilist(debouncedQuery, 'MANGA', 1, 3, 'NOVEL').catch(
-            () => [] as SearchResultType[]
-          ),
-        ];
-
-        const [dbResults, ...anilistResults] = await Promise.all([
-          dbSearchPromise,
-          ...anilistPromises,
-        ]);
-        if (controller.signal.aborted) return;
-
-        const allMedia = [...dbResults, ...anilistResults.flat()];
-        const seen = new Set<string>();
-        const unique = allMedia.filter((item) => {
-          const key = `${item.type}:${item.contentId}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
         });
-        setResults(unique.slice(0, 20));
+        if (controller.signal.aborted) return;
+        setResults(media.slice(0, 20));
       } catch {
         // Silently ignore search errors
       } finally {

@@ -41,12 +41,6 @@ import {
   checkAnyPermission,
 } from '../middlewares/checkPermission.js';
 import { calculateXp } from '../middlewares/calculateXp.js';
-import {
-  deleteMeiliSearchIndex,
-  getMeiliSearchIndexes,
-  updateMeiliSearchIndexSettings,
-  syncMeiliSearchIndexes,
-} from '../controllers/meilisearch.controller.js';
 
 const router = Router();
 
@@ -163,36 +157,6 @@ router.get(
   protect,
   checkPermission(userRoles.admin),
   recalculateXp
-);
-
-// Meilisearch routes
-
-router.get(
-  '/meilisearch/indexes',
-  protect,
-  checkPermission(userRoles.admin),
-  getMeiliSearchIndexes
-);
-
-router.delete(
-  '/meilisearch/indexes/:indexName',
-  protect,
-  checkPermission(userRoles.admin),
-  deleteMeiliSearchIndex
-);
-
-router.patch(
-  '/meilisearch/indexes/:indexName/settings',
-  protect,
-  checkPermission(userRoles.admin),
-  updateMeiliSearchIndexSettings
-);
-
-router.post(
-  '/meilisearch/sync',
-  protect,
-  checkPermission(userRoles.admin),
-  syncMeiliSearchIndexes
 );
 
 router.post(

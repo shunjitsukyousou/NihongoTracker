@@ -93,6 +93,7 @@ const Video = MediaBase.discriminator('video', VideoSchema);
 
 const MovieSchema = new Schema({
   runtime: { type: Number, default: null },
+  releaseYear: { type: Number, default: null },
 });
 
 const Movie = MediaBase.discriminator('movie', MovieSchema);
@@ -101,6 +102,7 @@ const TVShowSchema = new Schema({
   episodes: { type: Number, default: null },
   episodeDuration: { type: Number, default: null },
   seasons: { type: Number, default: null },
+  releaseYear: { type: Number, default: null },
 });
 
 const TVShow = MediaBase.discriminator('tv show', TVShowSchema);
@@ -108,6 +110,7 @@ const TVShow = MediaBase.discriminator('tv show', TVShowSchema);
 const VideoGameSchema = new Schema({
   igdbUpdatedAt: { type: Number, default: 0 },
   platforms: { type: [String], default: [] },
+  releaseYear: { type: Number, default: null },
 });
 
 const VideoGame = MediaBase.discriminator('game', VideoGameSchema);

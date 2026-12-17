@@ -8,7 +8,6 @@ import {
   parseBrowseSort,
   parseBrowseTypes,
   parseBrowseYear,
-  weightedRating,
 } from '../services/browse.service.js';
 
 describe('browse parameter parsing', () => {
@@ -43,14 +42,6 @@ describe('browse parameter parsing', () => {
   it('caps the page size', () => {
     expect(parseBrowseLimit('1000')).toBe(BROWSE_MAX_LIMIT);
     expect(parseBrowseLimit('0')).toBe(24);
-  });
-});
-
-describe('weightedRating', () => {
-  it('ranks many good reviews above one perfect review', () => {
-    const single = weightedRating(5, 1, 3.5);
-    const many = weightedRating(4.5, 20, 3.5);
-    expect(many).toBeGreaterThan(single);
   });
 });
 

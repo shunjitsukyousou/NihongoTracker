@@ -7,6 +7,8 @@ import VnCharacter, { IVnCharacter } from '../models/vnCharacter.model.js';
 import VnEnding, { IVnEnding } from '../models/vnEnding.model.js';
 import User from '../models/user.model.js';
 import Log from '../models/log.model.js';
+import { lookupMedia } from './mediaLookup.js';
+import { getVndbCharacters } from './searchVndb.js';
 import { apiError } from '../i18n/errorCodes.js';
 import { createNotification } from './notifications.service.js';
 import { IUser, userRoles } from '../types.js';
@@ -100,7 +102,8 @@ export function parseVnRouteId(value: unknown): Types.ObjectId {
 async function assertVnExists(mediaId: string): Promise<void> {
   const exists =
     /^v\d+$/.test(mediaId) &&
-    (await MediaBase.exists({ contentId: mediaId, type: 'vn' }));
+    ((await MediaBase.exists({ contentId: mediaId, type: 'vn' })) ||
+      (await lookupMedia('vn', mediaId)));
   if (!exists) {
     throw apiError('vnRoute.mediaNotFound', 404, 'Visual novel not found');
   }
@@ -119,7 +122,20 @@ async function getVnCharacters(mediaId: string): Promise<IVnCharacterView[]> {
   const characters = await VnCharacter.find({ mediaId })
     .select('-_id -mediaId -syncedAt')
     .lean<IVnCharacterView[]>();
+  if (characters.length === 0) {
+    try {
+      return [...(await getVndbCharacters(mediaId))].sort(compareCharacters);
+    } catch (error) {
+      // The routes of the VN still work without its characters.
+      console.warn('Could not read VN characters:', error);
+    }
+  }
   return characters.sort(compareCharacters);
+}
+
+async function hasVnCharacter(mediaId: string, characterId: string) {
+  const characters = await getVnCharacters(mediaId);
+  return characters.some((character) => character.characterId === characterId);
 }
 
 async function findRoute(routeId: Types.ObjectId): Promise<IVnRoute> {
@@ -280,7 +296,7 @@ export async function createVnRoute(
   if (body.characterId !== undefined && body.characterId !== null && body.characterId !== '') {
     if (
       typeof body.characterId !== 'string' ||
-      !(await VnCharacter.exists({ mediaId, characterId: body.characterId }))
+      !(await hasVnCharacter(mediaId, body.characterId))
     ) {
       throw apiError('vnRoute.invalidCharacter', 400, 'Invalid character');
     }
@@ -542,7 +558,7 @@ export async function createVnEnding(
   if (body.characterId !== undefined && body.characterId !== null && body.characterId !== '') {
     if (
       typeof body.characterId !== 'string' ||
-      !(await VnCharacter.exists({ mediaId, characterId: body.characterId }))
+      !(await hasVnCharacter(mediaId, body.characterId))
     ) {
       throw apiError('vnRoute.invalidCharacter', 400, 'Invalid character');
     }

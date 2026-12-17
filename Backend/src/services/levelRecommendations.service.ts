@@ -3,6 +3,8 @@ import Log from '../models/log.model.js';
 import LevelRecommendationDismissal from '../models/levelRecommendationDismissal.model.js';
 import { MediaBase } from '../models/media.model.js';
 import { IMediaDocument } from '../types.js';
+import { getPopularity, listCatalogue } from './mediaCache.js';
+import { TwinFinder } from './searchJiten.js';
 import {
   CHALLENGE_TARGET_GAP,
   JITEN_MAX_DIFFICULTY,
@@ -35,6 +37,8 @@ export const LEVEL_WINDOW_ABOVE = CHALLENGE_TARGET_GAP;
 export const LEVEL_SWEET_SPOT_OFFSET = 5;
 
 const POPULARITY_WINDOW_DAYS = 365;
+// The most popular catalogue title counts as this many readers.
+const CATALOGUE_TOP_READERS = 7;
 const POPULARITY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const POPULARITY_MAX_ENTRIES = 5000;
 const FILL_CANDIDATE_LIMIT = 200;
@@ -434,6 +438,28 @@ export async function getLevelRecommendations(
     for (const media of fillMedia) candidates.set(media.contentId, media);
   }
 
+  // The catalogue has popular titles that the user did not log.
+  const catalogue = listLevelCatalogue(types, queryMinJiten, queryMaxJiten);
+  const twins = new TwinFinder();
+  if (catalogue.length > 0 && loggedMedia.length > 0) {
+    const logged = await MediaBase.find({ contentId: { $in: loggedMedia } })
+      .select('contentId type title releaseYear')
+      .lean<IMediaDocument[]>();
+    logged.forEach((media) => twins.add(media));
+  }
+  for (const media of catalogue) {
+    if (twins.hasTwin(media)) continue;
+    if (loggedIds.has(media.contentId) || candidates.has(media.contentId)) continue;
+    if (user.settings?.hideAdultFromSearch && media.isAdult) continue;
+    if (
+      filters.genres?.length &&
+      !filters.genres.some((genre) => media.genres?.includes(genre))
+    ) {
+      continue;
+    }
+    candidates.set(media.contentId, media);
+  }
+
   const items = [...candidates.values()]
     .filter((media) => typeof media.jitenDifficulty === 'number')
     .map((media) => {
@@ -441,17 +467,24 @@ export async function getLevelRecommendations(
       const difficulty = jitenToScale(jitenDifficulty);
       const mediaReaders =
         readers.get(popularityKey(media.type, media.contentId)) ?? 0;
+      const popularity = getPopularity(media.type, media.contentId);
       return {
         media,
         jitenDifficulty,
         readers: mediaReaders,
         difficulty,
-        score: scoreLevelCandidate(difficulty, mediaReaders, window),
+        popularity,
+        score: scoreLevelCandidate(
+          difficulty,
+          mediaReaders + popularity * CATALOGUE_TOP_READERS,
+          window
+        ),
       };
     })
     .sort((a, b) => {
-      if (sort === 'popular' && a.readers !== b.readers) {
-        return b.readers - a.readers;
+      if (sort === 'popular') {
+        const difference = b.readers - a.readers || b.popularity - a.popularity;
+        if (difference !== 0) return difference;
       }
       if (sort === 'easiest' && a.difficulty !== b.difficulty) {
         return a.difficulty - b.difficulty;
@@ -493,13 +526,29 @@ export async function getLevelRecommendations(
   };
 }
 
+/** Catalogue titles with a difficulty inside the bounds. */
+function listLevelCatalogue(
+  types: IMediaDocument['type'][],
+  minJiten: number,
+  maxJiten: number
+): IMediaDocument[] {
+  return listCatalogue(types)
+    .map((entry) => entry.media)
+    .filter(
+      ({ jitenDifficulty }) =>
+        typeof jitenDifficulty === 'number' &&
+        jitenDifficulty >= minJiten &&
+        jitenDifficulty <= maxJiten
+    );
+}
+
 /** Most common genres among titles inside the difficulty window. */
 async function getWindowGenres(
   types: IMediaDocument['type'][],
   minJiten: number,
   maxJiten: number
 ): Promise<string[]> {
-  const rows = await MediaBase.aggregate<{ _id: string }>([
+  const rows = await MediaBase.aggregate<{ _id: string; count: number }>([
     {
       $match: {
         type: { $in: types },
@@ -511,5 +560,15 @@ async function getWindowGenres(
     { $sort: { count: -1, _id: 1 } },
     { $limit: AVAILABLE_GENRES_LIMIT },
   ]);
-  return rows.map((row) => row._id).filter(Boolean);
+  const counts = new Map(rows.map((row) => [row._id, row.count]));
+  for (const media of listLevelCatalogue(types, minJiten, maxJiten)) {
+    for (const genre of media.genres ?? []) {
+      counts.set(genre, (counts.get(genre) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .filter(([genre]) => Boolean(genre))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, AVAILABLE_GENRES_LIMIT)
+    .map(([genre]) => genre);
 }

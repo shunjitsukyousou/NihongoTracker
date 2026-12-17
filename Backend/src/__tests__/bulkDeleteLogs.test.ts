@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   user: vi.fn(),
   complete: vi.fn(),
   recalculate: vi.fn(),
+  release: vi.fn(),
 }));
 vi.mock('../models/log.model.js', () => ({
   default: { find: mocks.find, deleteMany: mocks.remove },
@@ -22,8 +23,8 @@ vi.mock('../models/user.model.js', () => ({
 vi.mock('../services/autoComplete.js', () => ({
   evaluateAutoCompleteForUserMedia: mocks.complete,
 }));
-vi.mock('../services/meilisearch/mediaIndex.js', () => ({
-  addMediaToIndex: vi.fn(),
+vi.mock('../services/releaseMedia.js', () => ({
+  releaseUnloggedMedia: mocks.release,
 }));
 vi.mock('../services/updateStats.js', () => ({
   default: vi.fn(),
