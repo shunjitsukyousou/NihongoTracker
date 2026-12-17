@@ -1,47 +1,14 @@
+mod common;
+
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
 use chrono::{Days, Duration, Utc};
-use http_body_util::BodyExt;
-use nihongotracker::api::{router, App};
-use nihongotracker::log::{date_text, new_id};
+use common::{add, call, get, new_server, send, server};
+use nihongotracker::log::date_text;
 use nihongotracker::store::Store;
-use nihongotracker::user::ensure_owner;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-
-fn server(mut store: Store) -> Router {
-    ensure_owner(&mut store, None).unwrap();
-    router(App::new(store, std::env::temp_dir().join("nihongotracker-tests").join(new_id())), None)
-}
-
-fn new_server() -> Router {
-    server(Store::in_memory().unwrap())
-}
-
-async fn send(app: &Router, request: Request<Body>) -> (u16, Value) {
-    let response = app.clone().oneshot(request).await.unwrap();
-    let status = response.status().as_u16();
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    (status, if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap() })
-}
-
-async fn call(app: &Router, method: &str, path: &str, body: Value) -> (u16, Value) {
-    let request = Request::builder().method(method).uri(format!("/api{path}")).header("content-type", "application/json");
-    send(app, request.body(Body::from(body.to_string())).unwrap()).await
-}
-
-async fn get(app: &Router, path: &str) -> Value {
-    let (status, body) = send(app, Request::get(format!("/api{path}")).body(Body::empty()).unwrap()).await;
-    assert_eq!(status, 200, "{path}: {body}");
-    body
-}
-
-async fn add(app: &Router, body: Value) -> Value {
-    let (status, log) = call(app, "POST", "/logs", body).await;
-    assert_eq!(status, 200, "{log}");
-    log
-}
 
 #[tokio::test]
 async fn counts_xp_level_and_streak_from_the_logs() {

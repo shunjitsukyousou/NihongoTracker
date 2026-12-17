@@ -180,7 +180,31 @@
   },
   "media": {
     "invalidContentType": "Invalid content type",
-    "notFound": "Media not found"
+    "notFound": "Media not found",
+    "imageFailed": "That image could not be loaded",
+    "playlistNotFound": "Playlist not found, or it is empty",
+    "sourceUnavailable": "A media source did not answer. Try again later.",
+    "videoNotFound": "Video not found",
+    "youtubeKeyMissing": "YouTube links need an API key. Set YOUTUBE_API_KEY."
+  },
+  "mediaList": {
+    "alreadyInList": "This title is already in the list",
+    "commentTooLong": "Comments must be {{max}} characters or less",
+    "descriptionTooLong": "The description must be {{max}} characters or less",
+    "entryNotFound": "This title is not in the list",
+    "invalidEntry": "Choose a valid title for the list",
+    "notFound": "List not found",
+    "noteTooLong": "Notes must be {{max}} characters or less",
+    "titleRequired": "A list title is required",
+    "titleTooLong": "The list title must be {{max}} characters or less",
+    "tooManyEntries": "A list can have at most {{max}} titles"
+  },
+  "review": {
+    "contentLength": "Write a review of up to {{max}} characters",
+    "exists": "You have already reviewed this title",
+    "invalidRating": "Choose a rating from 0.5 to 5",
+    "notFound": "Review not found",
+    "summaryLength": "The summary must have {{min}} to {{max}} characters"
   },
   "mediaRequest": {
     "alreadyReviewed": "This request has already been reviewed",

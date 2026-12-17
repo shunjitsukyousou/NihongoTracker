@@ -4,10 +4,14 @@ use std::collections::BTreeSet;
 use chrono::Utc;
 use serde_json::{json, Value};
 
-use crate::log::{date_text, new_id, Log};
+use crate::error::{ApiError, Result};
+use crate::log::{date_text, new_id, parse_date, Log};
 use crate::store::{Change, Kind, Store};
+use crate::user::owner_id;
 
 pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
+
+const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
 
 fn key(kind: &str, media_id: &str) -> String {
     format!("{kind}:{media_id}")
@@ -49,6 +53,14 @@ fn evaluate(mut status: Value, finished: Option<bool>) -> Value {
     status
 }
 
+fn new_status(user: &str, kind: &str, media_id: &str) -> Value {
+    json!({
+        "_id": new_id(), "user": user, "mediaId": media_id, "type": kind, "status": null,
+        "completed": false, "completedAt": null, "autoCompleteSuppressed": false,
+        "createdAt": date_text(&Utc::now()),
+    })
+}
+
 pub fn after_new_log(store: &Store, log: &Log, media: Option<&Value>) -> Option<Change> {
     let id = log.media_id.as_deref()?;
     let kind = log.kind.as_str();
@@ -57,13 +69,7 @@ pub fn after_new_log(store: &Store, log: &Log, media: Option<&Value>) -> Option<
     }
     let key = key(kind, id);
     let saved = store.document(Kind::MediaStatus, &key).cloned();
-    let mut status = saved.unwrap_or_else(|| {
-        json!({
-            "_id": new_id(), "user": log.user, "mediaId": id, "type": kind, "status": null,
-            "completed": false, "completedAt": null, "autoCompleteSuppressed": false,
-            "createdAt": date_text(&Utc::now()),
-        })
-    });
+    let mut status = saved.unwrap_or_else(|| new_status(&log.user, kind, id));
     status["hiddenFromList"] = json!(false);
     // A YouTube channel has no status. Its record only keeps it in the list.
     if kind != "video" && status["status"].is_null() && status["completed"] != true {
@@ -91,4 +97,73 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
         (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
     };
     titles.into_iter().filter_map(check).collect()
+}
+
+/// The title of a request that changes the immersion list.
+pub fn read_title(kind: &Value, media_id: &Value) -> Result<(String, String)> {
+    let id = media_id.as_str().map(String::from).or_else(|| media_id.as_i64().map(|id| id.to_string()));
+    let (Some(kind), Some(id)) = (kind.as_str(), id.filter(|id| !id.is_empty())) else {
+        return Err(ApiError::new("immersionList.mediaIdAndTypeRequired", 400, "Media ID and type are required"));
+    };
+    let kind = kind.to_lowercase();
+    if !LISTED.contains(&kind.as_str()) {
+        return Err(ApiError::new("immersionList.invalidMediaType", 400, "Invalid media type"));
+    }
+    Ok((kind, id))
+}
+
+/// Sets the status that the user chose. The source `auto` means that the page saw the last log of
+/// a title, so later logs can change the status again.
+pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
+    let (kind, id) = read_title(&body["type"], &body["mediaId"])?;
+    let invalid = |code, message: &str| Err(ApiError::new(code, 400, message));
+    if kind == "video" {
+        return invalid("immersionList.invalidMediaType", "A channel has no status");
+    }
+    let is_auto = match body["source"].as_str().unwrap_or("manual") {
+        "auto" => true,
+        "manual" => false,
+        _ => return invalid("immersionList.invalidSource", "Invalid source"),
+    };
+    let wanted = match &body["status"] {
+        _ if is_auto => Some("completed"),
+        // Older clients send only `completed`.
+        Value::Null => (body["completed"] != false).then_some("completed"),
+        status => match status.as_str().filter(|status| STATUSES.contains(status)) {
+            Some(status) => Some(status),
+            None => return invalid("immersionList.invalidStatus", "Invalid status value"),
+        },
+    };
+    let completed = wanted == Some("completed");
+    let date = body["completedAt"].as_str().and_then(parse_date).unwrap_or_else(Utc::now);
+    let key = key(&kind, &id);
+    let saved = store.document(Kind::MediaStatus, &key).cloned();
+    let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), &kind, &id));
+    status["status"] = json!(wanted);
+    status["completed"] = json!(completed);
+    status["completedAt"] = json!(completed.then(|| date_text(&date)));
+    status["autoCompleteSuppressed"] = json!(!completed);
+    status["hiddenFromList"] = json!(false);
+    store.apply(vec![Change::Put(Kind::MediaStatus, key, status.clone())])?;
+    Ok(json!({
+        "mediaId": id, "type": kind, "status": status["status"], "isCompleted": completed,
+        "completedAt": status["completedAt"], "autoCompleteSuppressed": status["autoCompleteSuppressed"],
+        "newAchievements": [],
+    }))
+}
+
+/// Takes a title off the immersion list. `None` means that the list does not have it.
+/// A title with logs stays hidden until the next log, because its logs and their XP stay.
+pub fn unlist(store: &Store, kind: &str, media_id: &str, has_logs: bool) -> Option<Change> {
+    let key = key(kind, media_id);
+    let saved = store.document(Kind::MediaStatus, &key).cloned();
+    if !has_logs {
+        return saved.map(|_| Change::Delete(Kind::MediaStatus, key));
+    }
+    let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), kind, media_id));
+    status["hiddenFromList"] = json!(true);
+    status["status"] = Value::Null;
+    status["completed"] = json!(false);
+    status["completedAt"] = Value::Null;
+    Some(Change::Put(Kind::MediaStatus, key, status))
 }

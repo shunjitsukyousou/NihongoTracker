@@ -170,7 +170,7 @@ pub fn save(folder: &Path, slot: Slot, file: &File) -> Result<String> {
 }
 
 /// The file of an address, or `None` for an address outside the upload folder.
-fn path_of(folder: &Path, url: &str) -> Option<PathBuf> {
+pub fn path_of(folder: &Path, url: &str) -> Option<PathBuf> {
     let key = url.strip_prefix(URL)?.strip_prefix('/')?;
     let safe = |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains(['\\', ':', '\0']);
     key.split('/').all(safe).then(|| folder.join(key))

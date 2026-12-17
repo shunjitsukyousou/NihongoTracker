@@ -180,7 +180,31 @@
   },
   "media": {
     "invalidContentType": "Tipo de contenido no válido",
-    "notFound": "Contenido no encontrado"
+    "notFound": "Contenido no encontrado",
+    "imageFailed": "No se pudo cargar esa imagen",
+    "playlistNotFound": "No se encontró la lista de reproducción o está vacía",
+    "sourceUnavailable": "Una fuente de contenido no respondió. Inténtalo de nuevo más tarde.",
+    "videoNotFound": "Video no encontrado",
+    "youtubeKeyMissing": "Los enlaces de YouTube necesitan una clave de API. Configura YOUTUBE_API_KEY."
+  },
+  "mediaList": {
+    "alreadyInList": "Este título ya está en la lista",
+    "commentTooLong": "Los comentarios deben tener {{max}} caracteres o menos",
+    "descriptionTooLong": "La descripción debe tener {{max}} caracteres o menos",
+    "entryNotFound": "Este título no está en la lista",
+    "invalidEntry": "Elige un título válido para la lista",
+    "notFound": "Lista no encontrada",
+    "noteTooLong": "Las notas deben tener {{max}} caracteres o menos",
+    "titleRequired": "La lista necesita un título",
+    "titleTooLong": "El título de la lista debe tener {{max}} caracteres o menos",
+    "tooManyEntries": "Una lista puede tener {{max}} títulos como máximo"
+  },
+  "review": {
+    "contentLength": "Escribe una reseña de hasta {{max}} caracteres",
+    "exists": "Ya escribiste una reseña de este título",
+    "invalidRating": "Elige una puntuación de 0.5 a 5",
+    "notFound": "Reseña no encontrada",
+    "summaryLength": "El resumen debe tener entre {{min}} y {{max}} caracteres"
   },
   "mediaRequest": {
     "alreadyReviewed": "Esta solicitud ya ha sido revisada",

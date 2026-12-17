@@ -4,7 +4,7 @@ use chrono::{NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use super::params::Params;
-use super::App;
+use super::{media, App};
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::log::is_id;
@@ -87,7 +87,9 @@ pub async fn immersion_list(
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
 ) -> Result<Json<Value>> {
-    let store = app.owner(&name)?;
+    drop(app.owner(&name)?);
+    app.restore().await;
+    let store = app.store();
     let params = Params::new(query);
     let filters = ["all", "completed", "incomplete", "in_progress", "dropped", "paused", "planning"];
     let filter = match (params.one("status"), params.one("completed")) {
@@ -100,7 +102,10 @@ pub async fn immersion_list(
 }
 
 pub async fn immersion_list_stats(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(immersion_list::stats(&*app.owner(&name)?, Utc::now())))
+    drop(app.owner(&name)?);
+    app.restore().await;
+    let lengths = media::lengths(&app).await;
+    Ok(Json(immersion_list::stats(&app.store(), lengths, Utc::now())))
 }
 
 pub async fn insights(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {

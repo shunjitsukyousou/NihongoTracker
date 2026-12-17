@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::{env, fs};
 
 use nihongotracker::api::{router, App};
+use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use nihongotracker::{paths, user};
 
@@ -22,7 +23,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     println!("Database: {}", file.display());
     println!("Server on http://{}", listener.local_addr()?);
-    let app = App::new(store, folder.join("uploads"));
+    let app = App::new(store, folder.join("uploads"), Config::from_env());
     axum::serve(listener, router(app, setting("FRONTEND_PATH").map(PathBuf::from)))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

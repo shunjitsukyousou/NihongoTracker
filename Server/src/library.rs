@@ -1,0 +1,299 @@
+//! Finds titles in the live sources. Answers stay in memory for a short time, so typing in a
+//! search field and opening a result do not ask a source twice. Nothing in here stores a title.
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::future::{join, join_all};
+use serde_json::Value;
+
+use crate::error::Result;
+use crate::expiring::Expiring;
+use crate::media::names;
+use crate::sources::{anilist, jiten, vndb, Config, Sources};
+use crate::store::media_type;
+use crate::title_match::{normalize, score};
+
+pub const SEARCHABLE: [&str; 8] = ["anime", "manga", "light-novel", "vn", "movie", "game", "book", "tv show"];
+
+const KEEP: Duration = Duration::from_secs(10 * 60);
+const KEEP_DETAILS: Duration = Duration::from_secs(24 * 60 * 60);
+/// A source that failed gets a new request after this time.
+const RETRY: Duration = Duration::from_secs(30);
+const MAX_ENTRIES: usize = 1000;
+/// A live result can match a title that the app does not see, so it still gets a score.
+const LIVE_SCORE: f64 = 0.3;
+/// Titles of the user come before live results with an equal match.
+const OWN_BONUS: f64 = 0.05;
+/// Requests to one service at the same time.
+const PARALLEL: usize = 4;
+
+/// The type and the ID of a title.
+pub type Ref = (String, String);
+
+pub struct Library {
+    pub sources: Sources,
+    searches: Expiring<Arc<Vec<Value>>>,
+    titles: Expiring<Value>,
+    /// Titles that no source has, or that failed a moment ago.
+    missing: Expiring<()>,
+    details: Expiring<Option<Arc<Value>>>,
+    characters: Expiring<Arc<Vec<Value>>>,
+    /// Only one request at a time reads the lost titles again.
+    pub restoring: tokio::sync::Mutex<()>,
+}
+
+fn key(kind: &str, id: &str) -> String {
+    format!("{kind}:{id}")
+}
+
+pub fn match_score(query: &str, media: &Value) -> f64 {
+    score(query, names(media))
+}
+
+/// Finds the same work under the ID of another source, such as a TV show of Jiten and of TVmaze.
+/// Two IDs would split the logs of one work. One of the two must come from Jiten, because one book
+/// has many editions on Google Books.
+#[derive(Default)]
+struct Twins(HashMap<String, Vec<(String, Option<i64>)>>);
+
+impl Twins {
+    fn key(media: &Value) -> String {
+        let title = normalize(media["title"]["contentTitleNative"].as_str().unwrap_or_default());
+        key(media_type(media), &title.replace(' ', ""))
+    }
+
+    fn add(&mut self, media: &Value) {
+        let id = media["contentId"].as_str().unwrap_or_default().to_string();
+        self.0.entry(Self::key(media)).or_default().push((id, media["releaseYear"].as_i64()));
+    }
+
+    fn contains(&self, media: &Value) -> bool {
+        let id = media["contentId"].as_str().unwrap_or_default();
+        let year = media["releaseYear"].as_i64();
+        self.0.get(&Self::key(media)).into_iter().flatten().any(|(other, other_year)| {
+            other != id
+                && (jiten::deck_id(id).is_some() || jiten::deck_id(other).is_some())
+                // A remake has the same title but another year.
+                && year.zip(*other_year).is_none_or(|(a, b)| (a - b).abs() <= 1)
+        })
+    }
+}
+
+/// Joins two sources. One source can fail, but not both.
+fn either(a: Result<Vec<Value>>, b: Result<Vec<Value>>) -> Result<Vec<Value>> {
+    match (a, b) {
+        (Ok(mut a), Ok(b)) => {
+            a.extend(b);
+            Ok(a)
+        }
+        (Ok(found), Err(_)) | (Err(_), Ok(found)) => Ok(found),
+        (Err(error), Err(_)) => Err(error),
+    }
+}
+
+impl Library {
+    pub fn new(config: Config) -> Self {
+        Self {
+            sources: Sources::new(config),
+            searches: Expiring::new(MAX_ENTRIES),
+            titles: Expiring::new(MAX_ENTRIES),
+            missing: Expiring::new(MAX_ENTRIES),
+            details: Expiring::new(MAX_ENTRIES),
+            characters: Expiring::new(MAX_ENTRIES),
+            restoring: tokio::sync::Mutex::default(),
+        }
+    }
+
+    async fn ask(&self, kind: &str, query: &str) -> Result<Vec<Value>> {
+        let sources = &self.sources;
+        match kind {
+            "anime" | "manga" | "light-novel" => sources.search_anilist(kind, query).await,
+            "vn" => sources.search_vndb(query).await,
+            "book" => sources.search_google_books(query).await,
+            "movie" => {
+                let (a, b) = join(sources.search_anilist(kind, query), sources.search_jiten(kind, query)).await;
+                either(a, b)
+            }
+            "tv show" => {
+                let (a, b) = join(sources.search_jiten(kind, query), sources.search_tvmaze(query)).await;
+                either(a, b)
+            }
+            "game" if sources.config.igdb_keys.is_some() => {
+                let (a, b) = join(sources.search_jiten(kind, query), sources.search_igdb(query)).await;
+                either(a, b)
+            }
+            "game" => sources.search_jiten(kind, query).await,
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    /// Searches the source of one type. A source that fails gives no results.
+    async fn search_type(&self, kind: &str, query: &str) -> Arc<Vec<Value>> {
+        let key = key(kind, &query.to_lowercase());
+        if let Some(found) = self.searches.get(&key) {
+            return found;
+        }
+        let (found, keep) = match self.ask(kind, query).await {
+            Ok(found) => (Arc::new(found), KEEP),
+            Err(error) => {
+                eprintln!("The {kind} search failed: {error}");
+                (Arc::default(), RETRY)
+            }
+        };
+        // A search on TVmaze gives no episodes, so the page of a show reads them.
+        for media in found.iter().filter(|media| media_type(media) != "tv show") {
+            self.remember(media);
+        }
+        self.searches.set(key, found.clone(), keep);
+        found
+    }
+
+    fn remember(&self, media: &Value) {
+        let id = media["contentId"].as_str().unwrap_or_default();
+        self.titles.set(key(media_type(media), id), media.clone(), KEEP);
+    }
+
+    /// Adds live results to the titles of the user. The best match comes first.
+    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str) -> Vec<Value> {
+        let query = query.trim();
+        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query))).await;
+        let mut seen = HashSet::new();
+        let mut twins = Twins::default();
+        let mut results: Vec<(f64, Value)> = Vec::new();
+        for media in own {
+            let score = match_score(query, &media);
+            if score > 0.0 && seen.insert(key(media_type(&media), media["contentId"].as_str().unwrap_or_default())) {
+                twins.add(&media);
+                results.push((score + OWN_BONUS, media));
+            }
+        }
+        for media in live.iter().flat_map(|found| found.iter()) {
+            let key = key(media_type(media), media["contentId"].as_str().unwrap_or_default());
+            if seen.contains(&key) || twins.contains(media) {
+                continue;
+            }
+            seen.insert(key);
+            twins.add(media);
+            results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
+        }
+        results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+        results.into_iter().map(|(_, media)| media).collect()
+    }
+
+    async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+        let sources = &self.sources;
+        if jiten::deck_id(id).is_some() {
+            return sources.jiten_title(kind, id).await;
+        }
+        match kind {
+            "anime" | "movie" | "manga" | "light-novel" => {
+                Ok(sources.anilist_titles(kind, &[id]).await?.into_iter().next())
+            }
+            "vn" => Ok(sources.vndb_titles(&[id]).await?.into_iter().next()),
+            "game" => sources.igdb_game(id).await,
+            "tv show" => sources.tvmaze_show(id).await,
+            "book" => sources.google_book(id).await,
+            "video" if sources.config.youtube_key.is_some() => sources.youtube_channel(id).await,
+            _ => Ok(None),
+        }
+    }
+
+    /// Reads one title from its source.
+    pub async fn title(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+        let key = key(kind, id);
+        if let Some(media) = self.titles.get(&key) {
+            return Ok(Some(media));
+        }
+        if self.missing.get(&key).is_some() {
+            return Ok(None);
+        }
+        let media = self.fetch(kind, id).await?;
+        match &media {
+            Some(media) => self.titles.set(key, media.clone(), KEEP),
+            None => self.missing.set(key, (), KEEP),
+        }
+        Ok(media)
+    }
+
+    /// Reads many titles with few requests. Titles that no source gives are not in the result.
+    pub async fn many(&self, refs: &[Ref]) -> Vec<Value> {
+        let mut found = Vec::new();
+        let mut batches: HashMap<&str, Vec<&str>> = HashMap::new();
+        let mut single = Vec::new();
+        for (kind, id) in refs {
+            let key = key(kind, id);
+            if let Some(media) = self.titles.get(&key) {
+                found.push(media);
+            } else if self.missing.get(&key).is_some() {
+                continue;
+            } else if kind == "vn" && vndb::is_vn_id(id)
+                || matches!(kind.as_str(), "anime" | "movie" | "manga" | "light-novel") && id.parse::<u32>().is_ok()
+            {
+                batches.entry(kind).or_default().push(id);
+            } else {
+                single.push((kind.as_str(), id.as_str()));
+            }
+        }
+        for (kind, ids) in batches {
+            let size = if kind == "vn" { vndb::PAGE_SIZE } else { anilist::PAGE_SIZE };
+            for ids in ids.chunks(size) {
+                let answer = if kind == "vn" {
+                    self.sources.vndb_titles(ids).await
+                } else {
+                    self.sources.anilist_titles(kind, ids).await
+                };
+                let keep = if answer.is_ok() { KEEP } else { RETRY };
+                let titles = answer.unwrap_or_else(|error| {
+                    eprintln!("Could not read saved titles: {error}");
+                    Vec::new()
+                });
+                for id in ids.iter().filter(|id| !titles.iter().any(|media| media["contentId"] == **id)) {
+                    self.missing.set(key(kind, id), (), keep);
+                }
+                titles.iter().for_each(|media| self.remember(media));
+                found.extend(titles);
+            }
+        }
+        for part in single.chunks(PARALLEL) {
+            let answers = join_all(part.iter().map(|(kind, id)| self.title(kind, id))).await;
+            for ((kind, id), answer) in part.iter().zip(answers) {
+                match answer {
+                    Ok(media) => found.extend(media),
+                    Err(error) => {
+                        eprintln!("Could not read a saved title: {error}");
+                        self.missing.set(key(kind, id), (), RETRY);
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// The Jiten details of a title. A failure only hides them.
+    pub async fn jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Arc<Value>> {
+        let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
+        if let Some(detail) = self.details.get(&key) {
+            return detail;
+        }
+        let (detail, keep) = match self.sources.jiten_detail(kind, id, media).await {
+            Ok(Some(detail)) => (Some(Arc::new(detail)), KEEP_DETAILS),
+            Ok(None) => (None, KEEP),
+            Err(error) => {
+                eprintln!("Jiten failed: {error}");
+                (None, RETRY)
+            }
+        };
+        self.details.set(key, detail.clone(), keep);
+        detail
+    }
+
+    pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if let Some(characters) = self.characters.get(vn_id) {
+            return Ok(characters);
+        }
+        let characters = Arc::new(self.sources.vndb_characters(vn_id).await?);
+        self.characters.set(vn_id.to_string(), characters.clone(), KEEP_DETAILS);
+        Ok(characters)
+    }
+}

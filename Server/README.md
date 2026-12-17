@@ -11,18 +11,27 @@ cargo run --release
 
 | Variable | Use | Default |
 | --- | --- | --- |
-| `DATA_PATH` | Folder of `nihongotracker.db` and `uploads/` | The app data folder of the operating system |
+| `DATA_PATH` | Folder of `nihongotracker.db`, `uploads/`, and `cache/` | The app data folder of the operating system |
 | `FRONTEND_PATH` | Folder of the built frontend | None, so only the API runs |
 | `HOST`, `PORT` | Address of the server | `127.0.0.1`, `3000` |
 | `LOCAL_USERNAME` | Name of the account on the first start | `learner` |
+| `JITEN_API_URL` | Jiten API for difficulty, lengths, books, TV shows, games, and movies | `https://api.jiten.moe/api` |
+| `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
+| `YOUTUBE_API_KEY` | Needed for YouTube links | None |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
 
 ## Design
 
 - One person uses the app, so every request acts as the owner.
 - `store.rs` keeps the data in SQLite and a copy in memory. `Store::apply` saves all changes of a request or none.
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
+- The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and reviews in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
+- `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
+- A source that fails must not stop a log, a list, or a review.
+- `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only likes, comments, and the pin.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
+- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
 ### Differences from the TypeScript server
 
@@ -31,6 +40,10 @@ cargo run --release
 - All cosmetics are free. Only the metal frames need a level.
 - Wrapped has no percentile, because there are no other users.
 - The deletion of all data also removes past totals, and the owner stays an admin.
+- All logs with a known date are in the feed, also older and imported ones.
+- A failed search is tried again after 30 seconds, not after 10 minutes.
+- A list, a status, or a review works while its source does not answer. The title follows later.
+- An edit of a review without a rating removes the rating.
 
 ## Progress
 
@@ -42,12 +55,15 @@ Done:
 - [x] XP, levels, streaks, dashboard, and log form totals
 - [x] Daily, weekly, and long-term goals, tags, and title statuses from logs
 - [x] Statistics, timeline, Insights, Wrapped, and the numbers of the immersion list
+- [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
+- [x] Titles for logs without one (the match page)
+- [x] Changes of the immersion list, media lists, reviews, notes (comments on feed entries and lists), and the feed with likes and the pin
 
 To do:
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
-- [ ] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, YouTube), media pages, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
-- [ ] Changes of the immersion list, media lists, reviews, notes on media, the feed, and VN routes and endings
+- [ ] VN routes and endings (the Characters tab shows none)
+- [ ] The current media widget of the profile, and the notification list
 - [ ] Browse and recommendations
 - [ ] AniList sync and VNDB import
 - [ ] Texthooker rooms, LunaHook, API keys, and immersion presence

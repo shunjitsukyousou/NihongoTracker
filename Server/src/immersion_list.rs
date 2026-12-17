@@ -68,7 +68,7 @@ pub fn list(store: &Store, filter: &str) -> Value {
             .filter(|((found, _), _)| *found == kind)
             .filter_map(|((_, id), logs)| {
                 let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).unwrap_or(&Value::Null);
-                let entry = entry(store.title(id, kind)?, status, logs);
+                let entry = entry(store.known(id, kind)?, status, logs);
                 let shown = status["hiddenFromList"] != true
                     && matches(filter, entry["mediaStatus"].as_str(), entry["isCompleted"] == true);
                 shown.then_some(entry)
@@ -80,7 +80,20 @@ pub fn list(store: &Store, filter: &str) -> Value {
     result
 }
 
-pub fn stats(store: &Store, now: DateTime<Utc>) -> Value {
+/// Planned and started titles of a type with characters, when no source gave their length.
+pub fn without_length(store: &Store) -> Vec<Value> {
+    let statuses = store.documents(Kind::MediaStatus).filter(|status| {
+        status["hiddenFromList"] != true && matches!(status["status"].as_str(), Some("planning" | "in_progress"))
+    });
+    let media = statuses.filter_map(|status| {
+        let kind = status["type"].as_str().filter(|kind| category(kind) == Some(Category::Reading))?;
+        store.known(status["mediaId"].as_str()?, kind)
+    });
+    media.filter(|media| media["characters"].as_f64().unwrap_or(0.0) <= 0.0).cloned().collect()
+}
+
+/// `lengths` has the characters of titles by `type:id`.
+pub fn stats(store: &Store, lengths: Value, now: DateTime<Utc>) -> Value {
     let since = now - Duration::days(WINDOW_DAYS);
     let speed = |since: Option<DateTime<Utc>>| {
         store
@@ -123,7 +136,6 @@ pub fn stats(store: &Store, now: DateTime<Utc>) -> Value {
             "watchMinutesPerDay": number(round(watched / days as f64, 10.0)),
             "days": days,
         },
-        // The counts of titles without a length come from Jiten, which is part of the media search.
-        "characterCounts": {},
+        "characterCounts": lengths,
     })
 }

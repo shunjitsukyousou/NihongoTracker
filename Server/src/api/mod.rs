@@ -1,18 +1,22 @@
+mod activities;
+mod lists;
 mod logs;
+mod media;
 mod params;
 mod settings;
 mod statistics;
 mod tags;
+mod titles;
 
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post, put};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -20,19 +24,30 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::error::{ApiError, Result};
+use crate::images::Images;
+use crate::library::Library;
+use crate::sources::Config;
 use crate::store::Store;
-use crate::{goals, long_term_goals, stats, uploads, user};
+use crate::{goals, long_term_goals, stats, title_match, uploads, user};
+use params::Params;
 
 #[derive(Clone)]
 pub struct App {
     store: Arc<Mutex<Store>>,
     /// The folder of the avatar and banner files.
     uploads: Arc<PathBuf>,
+    library: Arc<Library>,
+    images: Arc<Images>,
 }
 
 impl App {
-    pub fn new(store: Store, uploads: PathBuf) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), uploads: Arc::new(uploads) }
+    pub fn new(store: Store, uploads: PathBuf, sources: Config) -> Self {
+        Self {
+            store: Arc::new(Mutex::new(store)),
+            uploads: Arc::new(uploads),
+            library: Arc::new(Library::new(sources)),
+            images: Arc::default(),
+        }
     }
 
     /// A panic in another request does not break the store, because SQLite saves before memory.
@@ -103,7 +118,19 @@ async fn me(State(app): State<App>) -> Json<Value> {
 }
 
 async fn profile(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    app.restore().await;
     Ok(Json(user::profile(&*app.owner(&name)?)))
+}
+
+/// The search field and the mentions also look for users. This app has only the owner.
+async fn search_users(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
+    let params = Params::new(query);
+    let text = params.one("q").map(str::trim).filter(|text| text.chars().count() >= 2).unwrap_or_default();
+    let store = app.store();
+    let owner = user::owner(&store);
+    let names = ["username", "displayName"].into_iter().filter_map(|field| owner[field].as_str());
+    let found = title_match::score(text, names) > 0.0;
+    Json(json!(found.then(|| crate::media::author(&store)).into_iter().collect::<Vec<_>>()))
 }
 
 async fn dashboard(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
@@ -186,6 +213,7 @@ fn api() -> Router<App> {
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/cleardata", post(settings::clear_data))
+        .route("/users/search", get(search_users))
         .route("/users/{name}", get(profile))
         .route("/users/{name}/dashboard", get(dashboard))
         .route("/users/{name}/logs", get(logs::list))
@@ -195,6 +223,10 @@ fn api() -> Router<App> {
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/immersionlist", get(statistics::immersion_list))
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
+        .route("/users/{name}/reviews", get(media::user_reviews))
+        .route("/users/{name}/lists", get(lists::of_user))
+        .route("/users/media/status", post(media::set_status))
+        .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
@@ -202,6 +234,12 @@ fn api() -> Router<App> {
         .route("/logs/preview-xp", post(logs::preview))
         .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
+        .route("/logs/stats/media", get(logs::title_stats))
+        .route("/logs/stats/media/global", get(logs::title_stats))
+        .route("/logs/media/recent", get(logs::of_title))
+        .route("/logs/untrackedlogs", get(logs::without_title))
+        .route("/logs/assign-media", put(logs::assign))
+        .route("/logs/dismiss-match", put(logs::dismiss))
         .route("/logs/{id}", get(logs::read).patch(logs::update).delete(logs::delete))
         .route("/goals/daily", post(create_goal))
         // The same place in the address holds a username for GET and an ID for changes.
@@ -214,6 +252,45 @@ fn api() -> Router<App> {
         .route("/tags", post(tags::create))
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
+        .route("/media/search", get(media::search))
+        .route("/media/multi-search", get(media::search_all))
+        .route("/media/youtube/video", get(media::youtube_video))
+        .route("/media/youtube/playlist", get(media::youtube_playlist))
+        .route("/media/utils/avgcolor", get(media::average_color))
+        .route("/media/utils/card-image", get(media::card_image))
+        .route("/media/reviews/{id}", get(media::review))
+        .route("/media/{type}/{id}", get(media::read))
+        .route("/media/{type}/{id}/community", get(media::community))
+        .route("/media/{type}/{id}/reviews", get(media::reviews).post(media::add_review))
+        .route("/media/{type}/{id}/reviews/{review}", put(media::edit_review).delete(media::delete_review))
+        .route("/media/{type}/{id}/reviews/{review}/like", post(media::like_review))
+        .route("/admin/media/{id}", patch(media::update))
+        .route("/vn-routes/media/{id}", get(media::vn_characters))
+        .route("/vn-routes/media/{id}/endings", get(media::vn_endings))
+        .route("/lists", get(lists::browse).post(lists::create))
+        .route("/lists/mine", get(lists::mine))
+        .route("/lists/user/{name}", get(lists::of_user))
+        .route("/lists/{id}", get(lists::read).put(lists::update).delete(lists::delete))
+        .route("/lists/{id}/entries", post(lists::add_entry))
+        .route("/lists/{id}/entries/{type}/{media}", delete(lists::remove_entry))
+        .route("/lists/{id}/like", post(lists::like))
+        .route("/lists/{id}/clone", post(lists::copy))
+        .route("/lists/{id}/comments", get(lists::comments).post(lists::add_comment))
+        .route("/lists/{id}/comments/{comment}", delete(lists::delete_comment))
+        .route("/activities", get(activities::feed))
+        .route("/activities/pin", delete(activities::unpin))
+        .route("/activities/logs/{id}", post(activities::of_log))
+        .route("/activities/{id}/pin", put(activities::pin))
+        .route("/activities/{id}/reaction", put(activities::react).delete(activities::unreact))
+        .route("/activities/{id}/comments", get(activities::comments).post(activities::add_comment))
+        .route(
+            "/activities/{id}/comments/{comment}",
+            patch(activities::edit_comment).delete(activities::delete_comment),
+        )
+        .route(
+            "/activities/{id}/comments/{comment}/like",
+            put(activities::like_comment).delete(activities::unlike_comment),
+        )
         .fallback(missing)
         .method_not_allowed_fallback(missing)
 }

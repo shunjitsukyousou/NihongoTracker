@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::day::{streaks, DayRule};
 use crate::level::{level_for_xp, xp_for_level};
-use crate::log::{category, positive, Category, Log};
+use crate::log::{category, date_text, positive, Category, Log};
 use crate::store::Store;
 use crate::xp::{category_xp, EPISODE_MINUTES};
 
@@ -94,18 +94,15 @@ pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
     })
 }
 
-/// Totals next to the log form: all time, today, this week from Sunday, and this month.
-pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTime<Utc>) -> Value {
+/// Totals for all time, today, this week from Sunday, and this month.
+fn periods(store: &Store, rule: DayRule, now: DateTime<Utc>, includes: impl Fn(&Log) -> bool) -> Value {
     let today = rule.day_of(now);
     let week = today - Days::new(u64::from(today.weekday().num_days_from_sunday()));
     let month = today.with_day(1).expect("each month has a first day");
     let sum = |from: Option<DateTime<Utc>>| {
         let (mut logs, mut xp) = (0, 0);
         let (mut episodes, mut chars, mut pages, mut time) = (0.0, 0.0, 0.0, 0.0);
-        for log in store.logs() {
-            if kind.is_some_and(|kind| kind != log.kind) || from.is_some_and(|from| log.date < from) {
-                continue;
-            }
+        for log in store.logs().filter(|log| includes(log) && from.is_none_or(|from| log.date >= from)) {
             logs += 1;
             xp += log.xp;
             episodes += log.episodes.unwrap_or(0.0);
@@ -119,10 +116,28 @@ pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTim
         })
     };
     json!({
-        "type": kind.unwrap_or("all"),
         "total": sum(None),
         "today": sum(Some(rule.start_of(today))),
         "thisWeek": sum(Some(rule.start_of(week))),
         "thisMonth": sum(Some(rule.start_of(month))),
     })
+}
+
+/// Totals next to the log form.
+pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTime<Utc>) -> Value {
+    let mut totals = periods(store, rule, now, |log| kind.is_none_or(|kind| kind == log.kind));
+    totals["type"] = json!(kind.unwrap_or("all"));
+    totals
+}
+
+/// Totals of one title.
+pub fn of_title(store: &Store, rule: DayRule, kind: &str, media_id: &str, now: DateTime<Utc>) -> Value {
+    let is_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(media_id);
+    let mut totals = periods(store, rule, now, is_title);
+    let dates = || store.logs().filter(|log| is_title(log)).map(|log| log.date);
+    totals["total"]["firstLogDate"] = json!(dates().min().map(|date| date_text(&date)));
+    totals["total"]["lastLogDate"] = json!(dates().max().map(|date| date_text(&date)));
+    totals["mediaId"] = json!(media_id);
+    totals["type"] = json!(kind);
+    totals
 }

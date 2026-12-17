@@ -9,34 +9,13 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::log::{is_id, new_id, parse_date, Log, LOG_TYPES};
-use crate::media::{name as media_name, pick, TITLES};
+use crate::log::{is_id, new_id, parse_date, positive, Log, LOG_TYPES};
+use crate::log_view::{self, present, LIST_MEDIA};
+use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
-use crate::{stats, user};
-
-fn log_media<'a>(store: &'a Store, log: &Log) -> Option<&'a Value> {
-    store.media(log.media_id.as_deref()?, &log.kind)
-}
-
-/// A log as the lists show it: with its title, the names of its tags, and a description.
-fn present(store: &Store, log: &Log, media_fields: Option<&[&str]>) -> Result<Value> {
-    let media = log_media(store, log);
-    let mut body = serde_json::to_value(log)?;
-    if log.description.trim().is_empty() {
-        let text = media_name(media).or(log.media_title.as_deref()).unwrap_or_default();
-        body["description"] = json!(text);
-    }
-    if let Some(media) = media {
-        body["media"] = media_fields.map_or_else(|| media.clone(), |fields| pick(media, fields));
-    }
-    let tags = log.tags.iter().filter_map(|id| store.document(Kind::Tag, id));
-    body["tags"] = tags.map(|tag| pick(tag, &["_id", "name", "color"])).collect();
-    Ok(body)
-}
-
-const LIST_MEDIA: [&str; 6] = ["contentId", "title", "contentImage", "type", "isAdult", "isAdultImage"];
+use crate::{activity, stats, user};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -90,10 +69,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     let title_matches = |log: &Log, wanted: &str| {
         let has = |text: &str| text.to_lowercase().contains(wanted);
         log.media_title.as_deref().is_some_and(has)
-            || log_media(store, log).is_some_and(|media| {
-                let synonyms = media["synonyms"].as_array().into_iter().flatten();
-                TITLES.iter().map(|name| &media["title"][*name]).chain(synonyms).filter_map(Value::as_str).any(has)
-            })
+            || log_view::media(store, log).is_some_and(|media| media::names(media).any(has))
     };
     let mut logs: Vec<&Log> = store
         .logs()
@@ -147,7 +123,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         .flatten()
         .map(|log| {
             let mut body = present(store, log, Some(&LIST_MEDIA))?;
-            body["social"] = Value::Null;
+            body["social"] = activity::summary(store, log);
             Ok(body)
         })
         .collect()
@@ -272,13 +248,16 @@ fn new_media(log: &Log, data: &Value) -> Option<Value> {
 }
 
 pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let store = app.store();
     let kind = body["type"].as_str().ok_or_else(|| ApiError::new("log.typeNotFound", 400, "Log type not found"))?;
     let value = |field| read_amount(&body, field).map(Option::flatten);
     let amounts = Amounts {
         kind, time: value("time")?, chars: value("chars")?, pages: value("pages")?, episodes: value("episodes")?,
     };
-    let difficulty = body["mediaId"].as_str().and_then(|id| store.difficulty(id));
+    let difficulty = match body["mediaId"].as_str() {
+        Some(id) => xp::normalize_jiten(app.difficulty_for_log(kind, id, &body["mediaData"]).await),
+        None => None,
+    };
+    let store = app.store();
     let (xp, breakdown) = xp::for_new_log(&store, &amounts, difficulty);
     Ok(Json(json!({ "xp": xp, "xpBreakdown": breakdown })))
 }
@@ -310,9 +289,22 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let Some(kind) = text(&body, "type") else {
         return Err(ApiError::new("log.typeRequired", 400, "Log type is required"));
     };
+    let saved = |store: &Store| key.as_deref().and_then(|key| store.log_of_operation(key)).map(serde_json::to_value);
+    if let Some(saved) = saved(&app.store()) {
+        return Ok(Json(saved?));
+    }
+    // The source has more details than the form sends.
+    let (found, new_difficulty) = match text(&body, "mediaId") {
+        Some(id) => {
+            let found = app.title_for_log(&kind, &id).await;
+            (found, app.difficulty_for_log(&kind, &id, &body["mediaData"]).await)
+        }
+        None => (None, None),
+    };
     let mut store = app.store();
-    if let Some(saved) = key.as_deref().and_then(|key| store.log_of_operation(key)) {
-        return Ok(Json(serde_json::to_value(saved)?));
+    // The same request can arrive twice while the source answers.
+    if let Some(saved) = saved(&store) {
+        return Ok(Json(saved?));
     }
 
     let now = Utc::now();
@@ -347,9 +339,13 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     set_amounts(&mut log, &body)?;
     log.validate()?;
 
-    let known = log_media(&store, &log).filter(|media| media_type(media) == log.kind).cloned();
-    let added = if known.is_none() { new_media(&log, &body["mediaData"]) } else { None };
-    let media = known.as_ref().or(added.as_ref());
+    let known = log_view::media(&store, &log).filter(|media| media_type(media) == log.kind).cloned();
+    let mut media = known.clone().or(found).or_else(|| new_media(&log, &body["mediaData"]));
+    if let Some(media) = media.as_mut().filter(|media| media["jitenDifficulty"].is_null() && new_difficulty.is_some()) {
+        media["jitenDifficulty"] = json!(new_difficulty);
+    }
+    let changed = media.clone().filter(|_| media != known);
+    let media = media.as_ref();
     log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
     let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
     let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), difficulty);
@@ -360,7 +356,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
     changes.extend(status::after_new_log(&store, &log, media));
     changes.extend(show_again(&store, &log));
-    changes.extend(added.map(Change::PutMedia));
+    changes.extend(changed.map(Change::PutMedia));
     store.apply(changes)?;
 
     let mut result = serde_json::to_value(&log)?;
@@ -383,7 +379,7 @@ fn show_again(store: &Store, log: &Log) -> Option<Change> {
 }
 
 /// Removes the titles that have no log after the change, because the database keeps only logged
-/// titles.
+/// titles. The store moves saved titles to the cache.
 fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
     let changed: BTreeSet<&str> = before.iter().map(|log| log.id.as_str()).collect();
     let ids: BTreeSet<&str> = before.iter().filter_map(|log| log.media_id.as_deref()).collect();
@@ -511,10 +507,13 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
     Ok(Json(json!({ "updatedCount": saved.len() })))
 }
 
-fn remove(store: &mut Store, logs: Vec<Log>) -> Result<()> {
+/// Deletes logs with everything that belongs to them. `more` are changes of the same save.
+pub(super) fn remove(store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
     let mut changes: Vec<Change> = logs.iter().map(|log| Change::DeleteLog(log.id.clone())).collect();
+    changes.extend(activity::forget(store, &logs.iter().map(|log| log.id.as_str()).collect::<Vec<_>>()));
     changes.extend(status::after_change(store, &logs, &[]));
     changes.extend(unlogged_media(store, &logs, &[]));
+    changes.extend(more);
     store.apply(changes)
 }
 
@@ -522,7 +521,7 @@ pub async fn delete(State(app): State<App>, Path(id): Path<String>) -> Result<St
     let mut store = app.store();
     let missing = || ApiError::new("log.notFoundOrForbidden", 404, "Log not found or not authorized");
     let log = store.log(&id).cloned().ok_or_else(missing)?;
-    remove(&mut store, vec![log])?;
+    remove(&mut store, vec![log], Vec::new())?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -534,6 +533,93 @@ pub async fn delete_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         return Err(ApiError::new("log.noneFoundOrForbidden", 404, "No logs found or not authorized"));
     }
     let count = logs.len();
-    remove(&mut store, logs)?;
+    remove(&mut store, logs, Vec::new())?;
     Ok(Json(json!({ "deletedCount": count })))
+}
+
+/// Logs that could have a title but have none.
+pub async fn without_title(State(app): State<App>) -> Result<Json<Value>> {
+    const TYPES: [&str; 7] = ["anime", "manga", "light-novel", "vn", "video", "movie", "game"];
+    let store = app.store();
+    let has_title = |log: &Log| log.media_id.as_deref().is_some_and(|id| !id.is_empty());
+    let mut logs: Vec<&Log> = store.logs().collect();
+    logs.retain(|log| TYPES.contains(&log.kind.as_str()) && !has_title(log) && !log.match_dismissed);
+    logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
+    Ok(Json(serde_json::to_value(logs)?))
+}
+
+pub async fn dismiss(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let ids = read_ids(&json!({ "ids": body["logsId"] }))?;
+    let dismissed = body["dismissed"] != false;
+    let mut store = app.store();
+    let mut logs: Vec<Log> = ids.iter().filter_map(|id| store.log(id).cloned()).collect();
+    logs.iter_mut().for_each(|log| log.match_dismissed = dismissed);
+    let count = logs.len();
+    store.apply(logs.into_iter().map(|log| Change::PutLog(Box::new(log))).collect())?;
+    Ok(Json(json!({ "modifiedCount": count })))
+}
+
+/// Gives titles to logs. Each item has the IDs of the logs and the title from the search.
+pub async fn assign(State(app): State<App>, Json(items): Json<Value>) -> Result<Json<Value>> {
+    let items = items.as_array().ok_or_else(|| ApiError::invalid("The request body must be an array"))?;
+    let mut results = Vec::new();
+    for item in items {
+        let ids = read_ids(&json!({ "ids": item["logsId"] }))?;
+        let (kind, id) = status::read_title(&item["contentMedia"]["type"], &item["contentMedia"]["contentId"])?;
+        let found = app.title_for_log(&kind, &id).await;
+        let mut store = app.store();
+        let before: Vec<Log> = ids.iter().filter_map(|id| store.log(id).cloned()).collect();
+        if before.len() != ids.len() {
+            return Err(ApiError::new("log.noneFoundOrForbidden", 404, "Some logs were not found"));
+        }
+        if store.title(&id, &kind).is_none() {
+            let mut title = found.unwrap_or_else(|| item["contentMedia"].clone());
+            if media::name(Some(&title)).is_none() {
+                return Err(ApiError::new("media.notFound", 404, "Media not found"));
+            }
+            (title["_id"], title["contentId"], title["type"]) = (json!(new_id()), json!(id), json!(kind));
+            store.apply(vec![Change::PutMedia(title)])?;
+        }
+        let mut after = before.clone();
+        for log in &mut after {
+            log.media_id = Some(id.clone());
+            // Imported logs call movies and TV shows anime. A movie counts time, not episodes.
+            if matches!(kind.as_str(), "movie" | "tv show") && log.kind != kind {
+                let runtime = store.title(&id, &kind).and_then(|title| title["runtime"].as_f64());
+                log.time = positive(log.time).or(runtime).or(Some(stats::minutes(log)));
+                log.kind = kind.clone();
+            }
+        }
+        let saved = save_edits(&mut store, before, after)?;
+        results.push(json!({ "modifiedCount": saved.len() }));
+    }
+    Ok(Json(json!({ "results": results })))
+}
+
+fn read_title(params: &Params) -> Result<(&str, &str)> {
+    let title = params.one("type").zip(params.one("mediaId"));
+    title.ok_or_else(|| ApiError::new("immersionList.mediaIdAndTypeRequired", 400, "MediaId and type are required"))
+}
+
+pub async fn title_stats(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let (kind, id) = read_title(&params)?;
+    let store = app.store();
+    Ok(Json(stats::of_title(&store, user::day_rule(&store), kind, id, Utc::now())))
+}
+
+/// The newest logs of one title.
+pub async fn of_title(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let (kind, id) = read_title(&params)?;
+    let store = app.store();
+    let mut logs: Vec<&Log> = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id)).collect();
+    logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
+    let author = media::author(&store);
+    let logs = logs.into_iter().take(params.count("limit", 50).clamp(1, 100)).map(|log| {
+        let mut body = present(&store, log, Some(&LIST_MEDIA))?;
+        body["user"] = author.clone();
+        Ok(body)
+    });
+    Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
 }

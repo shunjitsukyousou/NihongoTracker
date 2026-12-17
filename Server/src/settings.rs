@@ -11,7 +11,7 @@ use crate::customization::is_color;
 use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, Log};
-use crate::media::pick;
+use crate::media::{pick, PREVIEW, TYPES};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 use crate::uploads::{self, Crop, File, Slot};
@@ -43,7 +43,6 @@ const BASE_THEMES: [&str; 19] = [
 ];
 const THEME_COLORS: [&str; 5] = ["background", "foreground", "primary", "secondary", "accent"];
 const MAX_THEMES: usize = 10;
-const FAVORITE_TYPES: [&str; 9] = ["anime", "manga", "light-novel", "vn", "video", "movie", "tv show", "game", "book"];
 const MAX_FAVORITES: usize = 50;
 const MAX_FAVORITE_NOTE: usize = 500;
 const MAX_MANUAL_HOURS: f64 = 100_000.0;
@@ -439,23 +438,21 @@ pub fn profile_theme(store: &Store) -> Option<(&'static str, Value)> {
     Some(("profileTheme", pick(theme, &THEME_COLORS)))
 }
 
-/// The favorites with their titles. The title is null when the database does not have it.
+/// The favorites with their titles. The title is null when no source has it.
 pub fn favorites(store: &Store) -> Vec<Value> {
-    let fields =
-        ["contentId", "type", "title", "contentImage", "coverImage", "genres", "isAdult", "isAdultImage"];
     let saved = owner(store)["favorites"].as_array().into_iter().flatten();
     saved
         .map(|favorite| {
             let text = |field: &str| favorite[field].as_str().unwrap_or_default();
             let mut favorite = favorite.clone();
             favorite["media"] =
-                json!(store.title(text("mediaId"), text("mediaType")).map(|media| pick(media, &fields)));
+                json!(store.known(text("mediaId"), text("mediaType")).map(|media| pick(media, &PREVIEW)));
             favorite
         })
         .collect()
 }
 
-pub fn update_favorites(store: &mut Store, body: &Value) -> Result<Value> {
+pub fn update_favorites(store: &mut Store, body: &Value) -> Result<()> {
     let Some(items) = body["favorites"].as_array() else {
         return fail("favorites.mustBeArray", "Favorites must be an array");
     };
@@ -473,7 +470,7 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<Value> {
         let Some(id) = item["mediaId"].as_str().map(str::trim).filter(|id| !id.is_empty()) else {
             return fail("favorites.mediaIdRequired", "Each favorite needs a valid mediaId");
         };
-        let Some(kind) = item["mediaType"].as_str().filter(|kind| FAVORITE_TYPES.contains(kind)) else {
+        let Some(kind) = item["mediaType"].as_str().filter(|kind| TYPES.contains(kind)) else {
             let error = ApiError::new("favorites.invalidMediaType", 400, format!("Invalid mediaType: {}", item["mediaType"]));
             return Err(error.params(json!({ "mediaType": item["mediaType"] })));
         };
@@ -494,8 +491,7 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<Value> {
         }
         favorites.push(favorite);
     }
-    store.apply(vec![user::change(store, |user| user["favorites"] = json!(favorites))])?;
-    Ok(json!({ "favorites": self::favorites(store) }))
+    store.apply(vec![user::change(store, |user| user["favorites"] = json!(favorites))])
 }
 
 /// Adds time and characters from before the app. They count only in the totals of the statistics.
@@ -524,7 +520,7 @@ pub fn add_manual_immersion(store: &mut Store, body: &Value) -> Result<Value> {
 }
 
 /// Deletes the logs and everything that belongs to them, and resets the settings. The names, the
-/// favorites, and the customization stay.
+/// favorites, the media lists, the reviews, and the customization stay.
 pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> {
     if body["username"] != owner(store)["username"] {
         let message = "Username does not match. Please type your username to confirm.";
@@ -534,7 +530,8 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
     let mut changes: Vec<Change> = store.logs().map(|log| Change::DeleteLog(log.id.clone())).collect();
     let media = store.all_media().filter_map(|media| media["contentId"].as_str());
     changes.extend(media.map(|id| Change::DeleteMedia(id.into())));
-    for kind in [Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus] {
+    let deleted = [Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Reaction, Kind::Comment];
+    for kind in deleted {
         changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));
     }
     changes.push(user::change(store, |user| {
@@ -542,6 +539,7 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
             user[field] = json!("");
         }
         user["titles"] = json!([]);
+        user["pinnedActivity"] = Value::Null;
         user["settings"] = user::default_settings();
         user["manualImmersion"] = json!({});
     }));

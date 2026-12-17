@@ -79,7 +79,9 @@ pub async fn hide_media(State(app): State<App>, Body(body): Body) -> Result<Json
 }
 
 pub async fn favorites(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(settings::update_favorites(&mut app.store(), &body)?))
+    settings::update_favorites(&mut app.store(), &body)?;
+    app.restore().await;
+    Ok(Json(json!({ "favorites": settings::favorites(&app.store()) })))
 }
 
 pub async fn custom_themes(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {

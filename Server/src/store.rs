@@ -6,8 +6,10 @@ use std::path::Path;
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
+use crate::cache::Cache;
 use crate::error::Result;
 use crate::log::{date_text, Log};
+use crate::media;
 use crate::xp::normalize_jiten;
 
 const SCHEMA_VERSION: i64 = 1;
@@ -39,10 +41,19 @@ pub enum Kind {
     DailyGoal,
     LongTermGoal,
     MediaStatus,
+    Review,
+    MediaList,
+    ListComment,
+    /// The like of a feed entry. Its ID is the one of the entry.
+    Reaction,
+    Comment,
 }
 
 impl Kind {
-    const ALL: [Kind; 5] = [Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus];
+    const ALL: [Kind; 10] = [
+        Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
+        Kind::ListComment, Kind::Reaction, Kind::Comment,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -51,6 +62,11 @@ impl Kind {
             Kind::DailyGoal => "dailyGoal",
             Kind::LongTermGoal => "longTermGoal",
             Kind::MediaStatus => "mediaStatus",
+            Kind::Review => "review",
+            Kind::MediaList => "mediaList",
+            Kind::ListComment => "listComment",
+            Kind::Reaction => "reaction",
+            Kind::Comment => "comment",
         }
     }
 }
@@ -69,6 +85,8 @@ pub struct Store {
     logs: HashMap<String, Log>,
     media: HashMap<String, Vec<Value>>,
     documents: BTreeMap<(Kind, String), Value>,
+    /// Titles without a log.
+    cache: Cache,
 }
 
 pub fn media_type(media: &Value) -> &str {
@@ -77,14 +95,15 @@ pub fn media_type(media: &Value) -> &str {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
-        Self::load(Connection::open(path)?)
+        let cache = path.with_file_name("cache").join("titles.db");
+        Self::load(Connection::open(path)?, Cache::open(&cache))
     }
 
     pub fn in_memory() -> Result<Self> {
-        Self::load(Connection::open_in_memory()?)
+        Self::load(Connection::open_in_memory()?, Cache::in_memory())
     }
 
-    fn load(mut db: Connection) -> Result<Self> {
+    fn load(mut db: Connection, cache: Cache) -> Result<Self> {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
         let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -101,7 +120,7 @@ impl Store {
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
-        let mut store = Self { db, logs: HashMap::new(), media: HashMap::new(), documents: BTreeMap::new() };
+        let mut store = Self { db, logs: HashMap::new(), media: HashMap::new(), documents: BTreeMap::new(), cache };
         store.read_all()?;
         Ok(store)
     }
@@ -154,8 +173,20 @@ impl Store {
             };
         }
         tx.commit()?;
+        let mut removed = Vec::new();
         for change in changes {
+            if let Change::DeleteMedia(id) = &change {
+                removed.extend(self.media.remove(id).unwrap_or_default());
+            }
             self.remember(change);
+        }
+        if !removed.is_empty() {
+            let saved = media::saved(self);
+            let is_saved = |title: &Value| {
+                let id = title["contentId"].as_str().unwrap_or_default();
+                saved.contains(&(media_type(title).to_string(), id.to_string()))
+            };
+            removed.into_iter().filter(is_saved).for_each(|title| self.cache.put(title));
         }
         Ok(())
     }
@@ -206,6 +237,23 @@ impl Store {
     /// Finds a title only when its type is also the same.
     pub fn title(&self, id: &str, kind: &str) -> Option<&Value> {
         self.media(id, kind).filter(|media| media_type(media) == kind)
+    }
+
+    /// Finds a title that the user logged or saved.
+    pub fn known(&self, id: &str, kind: &str) -> Option<&Value> {
+        self.title(id, kind).or_else(|| self.cache.get(id, kind))
+    }
+
+    /// Logged titles first, then saved ones. A title can be in both places.
+    pub fn all_known(&self) -> impl Iterator<Item = &Value> {
+        self.all_media().chain(self.cache.all())
+    }
+
+    /// Keeps a title that has no log in the cache.
+    pub fn keep(&mut self, title: Value) {
+        if self.title(title["contentId"].as_str().unwrap_or_default(), media_type(&title)).is_none() {
+            self.cache.put(title);
+        }
     }
 
     pub fn all_media(&self) -> impl Iterator<Item = &Value> {
