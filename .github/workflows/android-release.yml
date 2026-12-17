@@ -119,7 +119,28 @@ jobs:
               exit 1
             fi
           done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
+          # A copied secret can end with a space or a line break.
+          ANDROID_KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS" | tr -d '[:space:]')"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > release.keystore
+          if ! keytool -list -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null 2>&1; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD does not open the keystore, or ANDROID_KEYSTORE_BASE64 is not the whole file."
+            exit 1
+          fi
+          if ! keytool -list -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::The keystore has no key with the name in ANDROID_KEY_ALIAS. It has these names:"
+            keytool -list -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -i 'entry' || true
+            exit 1
+          fi
+          # keytool can only read a key with its password, so this finds a wrong key password.
+          if ! keytool -exportcert -rfc -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" > /dev/null 2>&1 || \
+            ! keytool -importkeystore -srckeystore release.keystore -srcstorepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -srcalias "$ANDROID_KEY_ALIAS" -srckeypass "$ANDROID_KEY_PASSWORD" -destkeystore /tmp/check.p12 \
+            -deststoretype PKCS12 -deststorepass checkpass -noprompt > /dev/null 2>&1; then
+            echo "::error::ANDROID_KEY_PASSWORD does not open the key. A keystore from current keytool uses the keystore password for the key too."
+            exit 1
+          fi
+          rm -f /tmp/check.p12
           {
             echo "storeFile=release.keystore"
             echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
