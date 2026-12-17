@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   BatteryFull,
-  BellRing,
+  BookOpenText,
   CloudOff,
   Download,
   ExternalLink,
@@ -19,7 +19,7 @@ import { BTN } from '../components/ui/buttons';
 import { DISCORD_URL } from '../constants/links';
 import { isNativeApp } from '../utils/nativeRuntime';
 
-const REPO = 'HitogiDev/NihongoTracker';
+const REPO = 'shunjitsukyousou/NihongoTracker';
 const RELEASES_URL = `https://github.com/${REPO}/releases`;
 const ISSUES_URL = `https://github.com/${REPO}/issues`;
 // Match the tags and file names that .github/workflows/android-release.yml creates.
@@ -30,10 +30,10 @@ const CHECKSUM_SUFFIX = '.apk.sha256';
 const FEATURES = [
   { id: 'navigation', icon: LayoutGrid },
   { id: 'offline', icon: CloudOff },
-  { id: 'notifications', icon: BellRing },
+  { id: 'texthooker', icon: BookOpenText },
 ] as const;
 
-const STEPS = ['download', 'allow', 'signIn'] as const;
+const STEPS = ['download', 'allow', 'connect'] as const;
 
 /**
  * Show every image in `assets/android/`, sorted by file name.

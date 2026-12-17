@@ -392,5 +392,11 @@
     "unavailable": "VNDB did not answer. Try again later.",
     "rateLimited": "VNDB is limiting requests. Try again in a few minutes.",
     "invalidItems": "The import list is not valid"
+  },
+  "phone": {
+    "codeRequired": "Enter the code that the computer shows",
+    "notFound": "Phone not found",
+    "portFailed": "Port {{port}} is in use by another program",
+    "wrongCode": "This code is not valid. Show a new code on the computer."
   }
 }

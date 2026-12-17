@@ -57,6 +57,8 @@ export interface QuickLogInitialValues {
   hours?: number;
   minutes?: number;
   private?: boolean;
+  /** The form has no field for it and passes it to the log. */
+  language?: string;
 }
 
 const LAST_LOGGED_VOLUME_KEY_PREFIX = 'nt_last_logged_volume';
@@ -583,6 +585,7 @@ function QuickLog({
       private: privateLog,
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
+      language: initialValues?.language,
     } as ICreateLog);
   }
 

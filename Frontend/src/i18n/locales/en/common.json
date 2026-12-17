@@ -10,7 +10,7 @@
   "errors": {
     "generic": "An error occurred",
     "loadFailed": "This content could not be loaded.",
-    "network": "No connection. Check your internet and try again.",
+    "network": "NihongoTracker does not answer. Check that it is open on your computer and try again.",
     "retry": "Try again",
     "server": "The server could not complete the request. Please try again."
   },

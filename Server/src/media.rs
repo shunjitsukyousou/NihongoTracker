@@ -62,7 +62,7 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
     known.ok_or_else(|| ApiError::new("immersionList.invalidMediaType", 400, "Invalid media type"))
 }
 
-/// The titles of the list statuses, media lists, favorites, and reviews.
+/// The titles of the list statuses, media lists, favorites, reviews, and texthooker sessions.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
@@ -71,7 +71,8 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let favorites = store.documents(Kind::User).filter_map(|user| user["favorites"].as_array()).flatten();
     let entries = lists.chain(favorites).filter_map(|entry| reference(entry, "mediaType", "mediaId"));
     let reviews = store.documents(Kind::Review).filter_map(|review| reference(review, "mediaType", "mediaContentId"));
-    statuses.chain(entries).chain(reviews).collect()
+    let sessions = store.documents(Kind::TextSession).filter_map(|session| reference(session, "mediaType", "mediaId"));
+    statuses.chain(entries).chain(reviews).chain(sessions).collect()
 }
 
 /// The person who wrote a review or a comment.

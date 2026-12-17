@@ -139,6 +139,7 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
 
 
   if (segments[0] === 'settings') return { key: 'titles.settings' };
+  if (segments[0] === 'connect') return { key: 'titles.connect' };
   if (segments[0] === 'media-request') return { key: 'titles.requestMedia' };
   if (segments[0] === 'notifications') return { key: 'titles.notifications' };
   if (segments[0] === 'recommendations')

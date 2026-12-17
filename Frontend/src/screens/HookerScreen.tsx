@@ -56,7 +56,8 @@ import {
   LockKeyhole,
 } from 'lucide-react';
 import useMutationObserver from '../hooks/useMutationObserver';
-import { io, Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+import { connectRealtime } from '../utils/realtime';
 import { numberWithCommas } from '../utils/utils';
 import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation.js';
 import {
@@ -1351,12 +1352,7 @@ function TextHooker() {
       return;
     }
 
-    const socketUrl =
-      import.meta.env.VITE_API_URL ||
-      (window.location.hostname === 'localhost'
-        ? 'http://localhost:3000'
-        : undefined);
-    const newSocket = io(socketUrl, { withCredentials: true });
+    const newSocket = connectRealtime();
     setSocket(newSocket);
     roomSocketRef.current = newSocket;
 
@@ -1928,6 +1924,7 @@ function TextHooker() {
         minutes: totalMinutes % 60,
         private: privateLog,
         comment: logComment,
+        language: sessionData?.language,
       });
       setIsQuickLogOpen(true);
       return;
@@ -1942,6 +1939,7 @@ function TextHooker() {
       description: logComment.trim(),
       isAdult: media.isAdult,
       private: privateLog,
+      language: sessionData?.language,
     });
   };
 

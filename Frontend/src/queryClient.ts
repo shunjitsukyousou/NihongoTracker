@@ -1,4 +1,5 @@
 import { QueryClient, QueryCache } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { toast } from 'react-toastify';
 import { getApiErrorMessage, isPrivateProfileError } from './utils/apiError';
 import { isNativeApp } from './utils/nativeRuntime';
@@ -14,6 +15,17 @@ declare module '@tanstack/react-query' {
   }
 }
 
+/**
+ * Away from the computer, the Android app shows saved data and its offline button.
+ * A missing route is a feature that the Rust server does not have yet.
+ */
+function isExpected(error: unknown) {
+  if (!isAxiosError(error)) return false;
+  return error.response
+    ? error.response.data?.code === 'common.routeNotFound'
+    : isNativeApp();
+}
+
 const queryClient = new QueryClient({
   defaultOptions: isNativeApp()
     ? {
@@ -24,7 +36,7 @@ const queryClient = new QueryClient({
     : undefined,
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (query.meta?.silentError || isPrivateProfileError(error)) return;
+      if (query.meta?.silentError || isPrivateProfileError(error) || isExpected(error)) return;
       // `installToastDefaults` shows one toast when several queries fail for the same reason.
       toast.error(getApiErrorMessage(error));
     },

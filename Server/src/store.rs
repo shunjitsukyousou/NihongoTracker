@@ -1,6 +1,6 @@
 //! The database. SQLite keeps the data, and memory holds a copy for fast statistics. Each change
 //! goes to SQLite first, so a failed write leaves the copy as it was.
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use rusqlite::{params, Connection};
@@ -12,7 +12,7 @@ use crate::log::{date_text, Log};
 use crate::media;
 use crate::xp::normalize_jiten;
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -33,6 +33,15 @@ CREATE TABLE documents (
   PRIMARY KEY (kind, id)
 ) STRICT;
 ";
+/// The lines of the texthooker sessions. A session can have thousands, so each line is a row.
+const LINES_SCHEMA: &str = "
+CREATE TABLE lines (
+  session TEXT NOT NULL,
+  id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  PRIMARY KEY (session, id)
+) STRICT;
+";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
@@ -51,12 +60,21 @@ pub enum Kind {
     HiddenRecommendation,
     /// The link to the AniList account. It holds the access token, so no answer can contain it.
     Anilist,
+    /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
+    TextSession,
+    /// A paired phone, with the hash of its token.
+    Phone,
+    /// Tells that phones can connect. It exists only while the user allows this.
+    PhoneAccess,
+    /// A key for other programs, with the hash of the key.
+    ApiKey,
 }
 
 impl Kind {
-    const ALL: [Kind; 12] = [
+    const ALL: [Kind; 16] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
         Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation, Kind::Anilist,
+        Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey,
     ];
 
     fn name(self) -> &'static str {
@@ -73,6 +91,10 @@ impl Kind {
             Kind::Comment => "comment",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::Anilist => "anilist",
+            Kind::TextSession => "textSession",
+            Kind::Phone => "phone",
+            Kind::PhoneAccess => "phoneAccess",
+            Kind::ApiKey => "apiKey",
         }
     }
 }
@@ -84,6 +106,10 @@ pub enum Change {
     DeleteMedia(String),
     Put(Kind, String, Value),
     Delete(Kind, String),
+    /// Adds a line to the end of a texthooker session.
+    AddLine(String, Value),
+    DeleteLine(String, String),
+    DeleteLines(String),
 }
 
 pub struct Store {
@@ -91,6 +117,7 @@ pub struct Store {
     logs: HashMap<String, Log>,
     media: HashMap<String, Vec<Value>>,
     documents: BTreeMap<(Kind, String), Value>,
+    lines: HashMap<String, Vec<Value>>,
     /// Titles without a log.
     cache: Cache,
 }
@@ -120,13 +147,23 @@ impl Store {
                 "A newer version of NihongoTracker made this database. Install the newer version.",
             ));
         }
-        if version == 0 {
+        if version < SCHEMA_VERSION {
             let tx = db.transaction()?;
-            tx.execute_batch(SCHEMA)?;
+            if version < 1 {
+                tx.execute_batch(SCHEMA)?;
+            }
+            tx.execute_batch(LINES_SCHEMA)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
-        let mut store = Self { db, logs: HashMap::new(), media: HashMap::new(), documents: BTreeMap::new(), cache };
+        let mut store = Self {
+            db,
+            logs: HashMap::new(),
+            media: HashMap::new(),
+            documents: BTreeMap::new(),
+            lines: HashMap::new(),
+            cache,
+        };
         store.read_all()?;
         Ok(store)
     }
@@ -149,6 +186,11 @@ impl Store {
                 let (id, body) = row?;
                 self.documents.insert((kind, id), serde_json::from_str(&body)?);
             }
+        }
+        let mut rows = self.db.prepare("SELECT session, body FROM lines ORDER BY rowid")?;
+        for row in rows.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))? {
+            let (session, body) = row?;
+            self.lines.entry(session).or_default().push(serde_json::from_str(&body)?);
         }
         Ok(())
     }
@@ -176,15 +218,32 @@ impl Store {
                 Change::Delete(kind, id) => {
                     tx.execute("DELETE FROM documents WHERE kind = ?1 AND id = ?2", params![kind.name(), id])?
                 }
+                Change::AddLine(session, line) => tx
+                    .prepare_cached("INSERT INTO lines (session, id, body) VALUES (?1, ?2, ?3)")?
+                    .execute(params![session, line["id"].as_str(), line.to_string()])?,
+                Change::DeleteLine(session, id) => {
+                    tx.prepare_cached("DELETE FROM lines WHERE session = ?1 AND id = ?2")?.execute([session, id])?
+                }
+                Change::DeleteLines(session) => tx.execute("DELETE FROM lines WHERE session = ?1", [session])?,
             };
         }
         tx.commit()?;
         let mut removed = Vec::new();
+        let mut removed_lines: HashMap<String, HashSet<String>> = HashMap::new();
         for change in changes {
+            if let Change::DeleteLine(session, id) = change {
+                removed_lines.entry(session).or_default().insert(id);
+                continue;
+            }
             if let Change::DeleteMedia(id) = &change {
                 removed.extend(self.media.remove(id).unwrap_or_default());
             }
             self.remember(change);
+        }
+        for (session, ids) in removed_lines {
+            if let Some(lines) = self.lines.get_mut(&session) {
+                lines.retain(|line| !line["id"].as_str().is_some_and(|id| ids.contains(id)));
+            }
         }
         if !removed.is_empty() {
             let saved = media::saved(self);
@@ -219,6 +278,12 @@ impl Store {
             Change::Delete(kind, id) => {
                 self.documents.remove(&(kind, id));
             }
+            Change::AddLine(session, line) => self.lines.entry(session).or_default().push(line),
+            Change::DeleteLines(session) => {
+                self.lines.remove(&session);
+            }
+            // `apply` removes these together, because one request can delete thousands.
+            Change::DeleteLine(..) => {}
         }
     }
 
@@ -281,5 +346,10 @@ impl Store {
 
     pub fn documents(&self, kind: Kind) -> impl Iterator<Item = &Value> {
         self.documents.range((kind, String::new())..).take_while(move |((found, _), _)| *found == kind).map(|(_, body)| body)
+    }
+
+    /// The lines of a texthooker session in the order that they arrived.
+    pub fn lines(&self, session: &str) -> &[Value] {
+        self.lines.get(session).map_or(&[], Vec::as_slice)
     }
 }

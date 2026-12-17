@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import queryClient from "../queryClient";
+import { forgetConnection } from "../offline/connection";
 import { syncOfflineQueue } from "../offline/offlineQueue";
 import { haptic } from "./haptics";
 
@@ -47,6 +48,7 @@ export default function PullToRefresh() {
       haptic("medium");
       setRefreshing(true);
       setDistance(TRIGGER_DISTANCE);
+      forgetConnection();
       await Promise.allSettled([
         syncOfflineQueue(),
         queryClient.refetchQueries({ type: "active" }),

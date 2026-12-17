@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::log::{is_id, new_id, parse_date, positive, Log, LOG_TYPES};
+use crate::log::{is_id, new_id, parse_date, positive, read_language, Log, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
@@ -322,6 +322,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         playlist_batch_title: text(&body, "playlistBatchTitle"),
         unknown_date,
         date: date.unwrap_or(now),
+        language: read_language(&body)?,
         tags: read_tags(&store, &body)?.unwrap_or_default(),
         created_at: now,
         updated_at: now,

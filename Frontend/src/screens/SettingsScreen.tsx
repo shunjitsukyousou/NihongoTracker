@@ -86,6 +86,7 @@ import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ManualImmersionSettings from '../components/settings/ManualImmersionSettings';
 import VndbImportModal from '../components/VndbImportModal';
+import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import SocialPrivacySettings from '../components/settings/SocialPrivacySettings';
 import { PercentCrop } from 'react-image-crop';
 import { canvasPreview } from '../utils/canvasPreview';
@@ -3413,6 +3414,7 @@ function SettingsScreen() {
 
             {activeTab === 'advanced' && (
               <div className="space-y-6">
+                <PhoneAccessCard />
                 {/* AniList lives here rather than in its own tab: it is how logs
                     get in automatically, alongside the manual import/export. */}
                 <div className="card surface overflow-hidden">

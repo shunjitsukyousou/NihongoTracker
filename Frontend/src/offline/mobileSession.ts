@@ -1,6 +1,10 @@
 import axios from 'axios';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
-import { isNativeApp, apiBaseUrl } from '../utils/nativeRuntime';
+import {
+  apiBaseUrl,
+  isNativeApp,
+  saveComputerAddress,
+} from '../utils/nativeRuntime';
 import { cacheApiResponse } from './offlineStore';
 
 const SESSION_KEY = 'nihongo.mobile.session.v1';
@@ -12,7 +16,7 @@ export interface MobileSession {
   expiresAt: string;
 }
 
-const mobileAuthApi = axios.create({ baseURL: apiBaseUrl(), timeout: 12000 });
+const mobileAuthApi = axios.create({ timeout: 12000 });
 let session: MobileSession | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
 let sessionRevision = 0;
@@ -68,19 +72,54 @@ export async function clearMobileSession() {
   await write;
 }
 
-/** Starts a session for the local owner. The app has no sign-in. */
-export async function startMobileSession() {
+/** The model of the phone, which the computer shows in its list. */
+function phoneName() {
+  return /Android [^;)]*; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(navigator.userAgent)?.[1];
+}
+
+/**
+ * Connects this phone to the computer. The code comes from the settings of the
+ * computer. A phone on a USB cable needs no code.
+ */
+export async function pairPhone(origin: string, code: string) {
+  const baseURL = `${origin}/api/`;
   const { data } = await mobileAuthApi.post<{
     user: import('../types').ILoginResponse;
     session: MobileSession;
-  }>('auth/mobile/session');
+  }>('auth/mobile/session', { code, name: phoneName() }, { baseURL });
   await saveMobileSession(data.session);
+  saveComputerAddress(origin);
   await cacheApiResponse(
     data.user._id,
-    mobileAuthApi.getUri({ url: 'users/me' }),
+    mobileAuthApi.getUri({ baseURL, url: 'users/me' }),
     data.user,
   ).catch(() => undefined);
   return data.user;
+}
+
+/** Uses a new address of the same computer. The connection of the phone stays valid. */
+export async function moveToAddress(origin: string) {
+  const { data } = await mobileAuthApi.get<import('../types').ILoginResponse>(
+    'users/me',
+    {
+      baseURL: `${origin}/api/`,
+      headers: { Authorization: `Bearer ${session?.accessToken}` },
+    },
+  );
+  saveComputerAddress(origin);
+  return data;
+}
+
+/** Disconnects this phone. The computer can be away, so its answer does not matter. */
+export async function unpairPhone() {
+  const token = session?.accessToken;
+  await clearMobileSession();
+  await mobileAuthApi
+    .post('auth/mobile/logout', undefined, {
+      baseURL: apiBaseUrl(),
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .catch(() => undefined);
 }
 
 export async function refreshMobileAccessToken() {
@@ -90,10 +129,11 @@ export async function refreshMobileAccessToken() {
   const refreshingSession = session;
   const refreshingRevision = sessionRevision;
   refreshInFlight = mobileAuthApi
-    .post<{ session: MobileSession }>('auth/mobile/refresh', {
-      sessionId: session.sessionId,
-      refreshToken: session.refreshToken,
-    })
+    .post<{ session: MobileSession }>(
+      'auth/mobile/refresh',
+      { sessionId: session.sessionId, refreshToken: session.refreshToken },
+      { baseURL: apiBaseUrl() },
+    )
     .then(async ({ data }) => {
       if (
         session !== refreshingSession ||

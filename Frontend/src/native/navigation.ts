@@ -78,6 +78,8 @@ export function nativeRoute(
       screen: "profile",
     };
   }
+  if (parts[0] === "connect")
+    return { ...base, title: "titles.connect", parent: "/settings", tab: "profile" };
   if (parts[0] === "settings") {
     const tab = new URLSearchParams(search).get("tab");
     return {

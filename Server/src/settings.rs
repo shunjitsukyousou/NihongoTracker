@@ -527,6 +527,9 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
     for kind in deleted {
         changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));
     }
+    for id in store.document_ids(Kind::TextSession) {
+        changes.extend([Change::Delete(Kind::TextSession, id.into()), Change::DeleteLines(id.into())]);
+    }
     changes.push(user::change(store, |user| {
         for field in ["avatar", "banner", "about", "discordId"] {
             user[field] = json!("");

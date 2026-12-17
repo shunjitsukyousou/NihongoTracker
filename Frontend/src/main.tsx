@@ -86,6 +86,7 @@ const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
+const ConnectScreen = lazy(() => import('./native/ConnectScreen'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
 const MatchMedia = lazy(() => import('./screens/MatchMedia.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
@@ -208,6 +209,7 @@ const router = createBrowserRouter(
         <Route path="review/:reviewId" element={<ReviewDetailScreen />} />
         <Route element={<ProtectedRoutes />}>
           {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
+          {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
           {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
           <Route index path="log" element={<LogScreen />} />
           <Route path="matchmedia" element={<MatchMedia />} />
@@ -256,7 +258,9 @@ async function bootstrap() {
     document.head.appendChild(referrer);
   }
   await initI18n();
-  await initializeMobileSession();
+  // Without its session, the Android app must connect to the computer again.
+  if (!(await initializeMobileSession()))
+    useUserDataStore.setState({ user: null });
   // The app has no sign-in. Refresh the stored owner, because an imported backup can change it.
   if (useUserDataStore.getState().user)
     void loadLocalOwnerFn()

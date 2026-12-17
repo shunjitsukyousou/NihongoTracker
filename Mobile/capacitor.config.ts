@@ -6,7 +6,12 @@ const config: CapacitorConfig = {
   webDir: 'www',
   server: {
     androidScheme: 'https',
-    cleartext: process.env.CAPACITOR_LOCAL === 'true',
+    // The server on the computer of the user has no HTTPS certificate.
+    cleartext: true,
+  },
+  android: {
+    // The page has the address https://localhost, and its images and WebSockets use HTTP.
+    allowMixedContent: true,
   },
   plugins: {
     CapacitorHttp: { enabled: true },

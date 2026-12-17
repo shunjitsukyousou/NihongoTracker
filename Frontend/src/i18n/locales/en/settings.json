@@ -617,5 +617,19 @@
   "timezone": {
     "useDetected": "Use detected timezone",
     "noResults": "No timezones found"
+  },
+  "phone": {
+    "title": "Android app",
+    "allow": "Let phones connect",
+    "description": "Use NihongoTracker on your phone while both devices are on the same network. Logs that you add elsewhere wait on the phone.",
+    "address": "Address",
+    "noAddress": "No network found",
+    "otherAddresses": "If it does not answer, try: {{addresses}}",
+    "code": "Code",
+    "showCode": "Show code",
+    "firewall": "If Windows asks, allow access on private networks. The connection is not encrypted, so use it only on a network that you trust.",
+    "lastUsed": "Last used {{date}}",
+    "remove": "Remove phone",
+    "removeMessage": "{{name}} needs a new code to connect again."
   }
 }

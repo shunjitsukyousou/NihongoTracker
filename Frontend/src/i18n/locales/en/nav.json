@@ -99,7 +99,7 @@
   },
   "offline": {
     "title": "Pending changes",
-    "explanation": "Changes are saved on this phone and sent when the connection returns. XP is confirmed after syncing.",
+    "explanation": "Changes are saved on this phone and sent when it reaches your computer again. XP is confirmed after syncing.",
     "pending": "Pending",
     "failed": "Needs attention",
     "attention": "Review changes",
@@ -233,6 +233,18 @@
     "support": "Support",
     "terms": "Terms of Service",
     "userSection": "{{username}}'s {{section}}",
-    "browse": "Browse"
+    "browse": "Browse",
+    "connect": "Computer connection"
+  },
+  "connect": {
+    "intro": "On your computer, open Settings, then Data Management, and turn on the Android app. Type the address and the code that it shows.",
+    "address": "Address",
+    "code": "Code",
+    "codeHint": "Leave this empty to change only the address.",
+    "submit": "Connect",
+    "badAddress": "This address is not valid.",
+    "noAnswer": "The computer does not answer. Check the address, that NihongoTracker is open there, and that the phone is on the same Wi-Fi.",
+    "disconnect": "Disconnect this phone",
+    "disconnectMessage": "You need a new code to connect again. Changes that the phone did not send yet wait until then."
   }
 }

@@ -1,6 +1,7 @@
 use chrono::{DateTime, NaiveDate, SecondsFormat, TimeZone, Utc};
 use rand::RngCore;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Value;
 
 use crate::error::{ApiError, Result};
 
@@ -49,6 +50,20 @@ pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
 
 pub fn date_text(date: &DateTime<Utc>) -> String {
     date.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// Reads the language of a log or a texthooker session. `None` means Japanese.
+pub fn read_language(body: &Value) -> Result<Option<String>> {
+    let is_tag = |tag: &&str| {
+        (2..=35).contains(&tag.len()) && tag.split('-').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric()))
+    };
+    match &body["language"] {
+        Value::Null => Ok(None),
+        value => {
+            let tag = value.as_str().map(str::trim).filter(is_tag);
+            tag.map(|tag| Some(tag.into())).ok_or_else(|| ApiError::invalid("Validation Error: language"))
+        }
+    }
 }
 
 pub mod date {
@@ -152,6 +167,9 @@ pub struct Log {
     pub unknown_date: bool,
     #[serde(with = "date")]
     pub date: DateTime<Utc>,
+    /// The language of the immersion, such as `zh`. A missing value means Japanese.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(with = "date")]

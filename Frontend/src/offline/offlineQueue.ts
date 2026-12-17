@@ -3,6 +3,7 @@ import { useUserDataStore } from '../store/userData';
 import type { ILoginResponse } from '../types';
 import { isNativeApp } from '../utils/nativeRuntime';
 import axiosInstance from '../api/axiosConfig';
+import { forgetConnection } from './connection';
 import {
   getOfflineOperations,
   enqueueOfflineOperation,
@@ -171,6 +172,7 @@ export async function syncOfflineQueue() {
 export async function retryOfflineQueue() {
   const userId = useUserDataStore.getState().user?._id;
   if (!userId) return;
+  forgetConnection();
   const operations = await getOfflineOperations(userId);
   await Promise.all(
     operations

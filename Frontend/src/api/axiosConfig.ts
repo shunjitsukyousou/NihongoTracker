@@ -2,6 +2,11 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useUserDataStore } from '../store/userData';
 import { apiBaseUrl, isNativeApp } from '../utils/nativeRuntime';
 import {
+  computerAnswers,
+  confirmConnection,
+  forgetConnection,
+} from '../offline/connection';
+import {
   clearMobileSession,
   getMobileAccessToken,
   getMobileSessionUserId,
@@ -28,6 +33,8 @@ type MobileAxiosConfig = InternalAxiosRequestConfig & {
 axiosInstance.interceptors.request.use(async (config) => {
   if (isNativeApp()) {
     config.withCredentials = false;
+    // The user can change the address of the computer while the app runs.
+    config.baseURL = apiBaseUrl();
     const mobileConfig = config as MobileAxiosConfig;
     const accountId = useUserDataStore.getState().user?._id;
     if (mobileConfig._accountId && mobileConfig._accountId !== accountId)
@@ -39,7 +46,7 @@ axiosInstance.interceptors.request.use(async (config) => {
         throw new axios.CanceledError('Session changed');
       config.headers.Authorization = `Bearer ${token}`;
     }
-    if (!navigator.onLine)
+    if (!navigator.onLine || !(await computerAnswers()))
       throw new axios.AxiosError('Offline', 'ERR_NETWORK', config);
     // Files cannot wait in the offline queue, so give uploads time on slow networks.
     if (
@@ -57,6 +64,7 @@ let isRedirecting = false;
 // Response interceptor para manejar tokens expirados
 axiosInstance.interceptors.response.use(
   (response) => {
+    if (isNativeApp()) confirmConnection();
     const accountId = (response.config as MobileAxiosConfig)._accountId;
     if (
       isNativeApp() &&
@@ -83,6 +91,9 @@ axiosInstance.interceptors.response.use(
   },
   async (error) => {
     const config = error.config as MobileAxiosConfig | undefined;
+    // `Offline` comes from the request interceptor, which already knows the state.
+    if (isNativeApp() && !error.response && error.message !== 'Offline')
+      forgetConnection();
     if (
       isNativeApp() &&
       config?._accountId &&

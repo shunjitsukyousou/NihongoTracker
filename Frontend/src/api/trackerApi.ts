@@ -1,6 +1,5 @@
 import axiosInstance from './axiosConfig';
 import { isNativeApp } from '../utils/nativeRuntime';
-import { getMobileAccessToken, startMobileSession } from '../offline/mobileSession';
 import {
   getPendingOfflineLogs,
   isOfflineMutationError,
@@ -82,7 +81,6 @@ export async function calculateXpScenarioFn(
  * always answers with its local owner.
  */
 export async function loadLocalOwnerFn(): Promise<ILoginResponse> {
-  if (isNativeApp() && !getMobileAccessToken()) return startMobileSession();
   const { data } = await api.get<ILoginResponse>('users/me');
   return data;
 }

@@ -17,6 +17,7 @@ import {
   syncOfflineQueue,
   refreshOfflineAccount,
 } from '../offline/offlineQueue';
+import { CONNECTION_EVENT, isComputerAway } from '../offline/connection';
 import { prefetchPersonalData } from '../offline/prefetch';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
@@ -28,7 +29,7 @@ export default function OfflineSyncStatus() {
   const queryClient = useQueryClient();
   const userId = useUserDataStore((state) => state.user?._id);
   const [operations, setOperations] = useState<OfflineOperation[]>([]);
-  const [online, setOnline] = useState(navigator.onLine);
+  const [online, setOnline] = useState(navigator.onLine && !isComputerAway());
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OfflineOperation>();
   const [busy, setBusy] = useState(false);
@@ -51,11 +52,11 @@ export default function OfflineSyncStatus() {
         .then(() => prefetchPersonalData())
         .catch(() => undefined);
     };
+    const showState = () => setOnline(navigator.onLine && !isComputerAway());
     const onOnline = () => {
-      setOnline(true);
+      showState();
       run();
     };
-    const onOffline = () => setOnline(false);
     const onChange = () => {
       void refresh().catch(() => undefined);
     };
@@ -63,13 +64,15 @@ export default function OfflineSyncStatus() {
     run();
     const interval = window.setInterval(run, 30000);
     window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
+    window.addEventListener('offline', showState);
+    window.addEventListener(CONNECTION_EVENT, showState);
     window.addEventListener(offlineQueueEventName(), onChange);
     document.addEventListener('visibilitychange', run);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('offline', showState);
+      window.removeEventListener(CONNECTION_EVENT, showState);
       window.removeEventListener(offlineQueueEventName(), onChange);
       document.removeEventListener('visibilitychange', run);
     };
@@ -218,7 +221,7 @@ export default function OfflineSyncStatus() {
           <Button
             variant="primary"
             size="sm"
-            disabled={!online || !operations.length}
+            disabled={!navigator.onLine || !operations.length}
             loading={busy}
             onClick={() => void perform(retryOfflineQueue)}
           >

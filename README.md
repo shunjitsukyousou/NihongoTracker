@@ -195,7 +195,7 @@ Create a `Backend/.env` file with the following variables:
 | `BACKEND_URL`                   | No       | Backend base URL (default local: `http://localhost:3000`)             |
 | `FRONTEND_URL`                  | No       | Frontend base URL (default local: `http://localhost:5173`)            |
 | `VITE_API_BASE_URL`             | No       | Capacitor build API URL. Set in the build terminal, including `/api/`. Local USB default: `http://localhost:3000/api/`. |
-| `VITE_PUSH_ENABLED`             | No       | Capacitor build flag for push registration. The build script sets `true` when `android/app/google-services.json` exists. |
+| `VITE_PUSH_ENABLED`             | No       | Capacitor build flag for push registration. Off by default, because the Rust server sends no push messages. |
 | `ANDROID_APP_ID`                | No       | Android package name for App Links (default: `app.nihongotracker.mobile`) |
 | `ANDROID_APP_SHA256_FINGERPRINTS` | No     | Comma-separated SHA-256 fingerprints of the Android signing certificates. Serves `/.well-known/assetlinks.json` when set. |
 | `UPLOADS_PATH`                  | No       | Folder for uploaded images when R2 is not set. A relative path starts at `DATA_PATH` (default `uploads`). |

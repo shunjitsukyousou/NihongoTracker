@@ -1,5 +1,6 @@
 mod activities;
 mod anilist;
+mod devices;
 mod discover;
 mod lists;
 pub(crate) mod logs;
@@ -8,6 +9,7 @@ mod params;
 mod settings;
 mod statistics;
 mod tags;
+mod texthooker;
 mod titles;
 
 use std::net::IpAddr;
@@ -17,24 +19,43 @@ use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
-use axum::middleware::{from_fn, Next};
+use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
+use socketioxide::layer::SocketIoLayer;
+use socketioxide::SocketIo;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::catalogue::Catalogue;
+use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::images::Images;
 use crate::library::Library;
+use crate::presence::Presence;
+use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::store::Store;
 use crate::{goals, long_term_goals, stats, title_match, uploads, user};
 use params::Params;
+
+pub const DEFAULT_PHONE_PORT: u16 = 3001;
+/// A restored session can send many lines in one message.
+const MAX_SOCKET_MESSAGE: usize = 8 * 1024 * 1024;
+/// The events that wait for a slow device.
+const MAX_SOCKET_EVENTS: usize = 2048;
+
+/// Marks a request that arrived on the phone port.
+#[derive(Clone)]
+struct FromPhone;
+
+/// The paired phone that sent a request or opened a live room.
+#[derive(Clone)]
+struct PhoneId(String);
 
 #[derive(Clone)]
 pub struct App {
@@ -47,18 +68,46 @@ pub struct App {
     sign_ins: Arc<Expiring<String>>,
     /// Only one AniList sync runs at a time.
     syncing: Arc<tokio::sync::Mutex<()>>,
+    sockets: SocketIo,
+    socket_layer: SocketIoLayer,
+    rooms: Arc<Rooms>,
+    presence: Arc<Presence>,
+    pairing: Arc<PairingCode>,
+    phone_port: u16,
+    phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
 }
 
 impl App {
     pub fn new(store: Store, uploads: PathBuf, sources: Config, catalogue: Catalogue) -> Self {
-        Self {
+        let (socket_layer, sockets) = SocketIo::builder()
+            .max_payload(MAX_SOCKET_MESSAGE as u64)
+            .ws_max_message_size(MAX_SOCKET_MESSAGE)
+            .ws_max_frame_size(MAX_SOCKET_MESSAGE)
+            .max_buffer_size(MAX_SOCKET_EVENTS)
+            .build_layer();
+        let app = Self {
             store: Arc::new(Mutex::new(store)),
             uploads: Arc::new(uploads),
             library: Arc::new(Library::new(sources, catalogue)),
             images: Arc::default(),
             sign_ins: Arc::new(Expiring::new(anilist::MAX_SIGN_INS)),
             syncing: Arc::default(),
-        }
+            sockets,
+            socket_layer,
+            rooms: Arc::default(),
+            presence: Arc::default(),
+            pairing: Arc::default(),
+            phone_port: DEFAULT_PHONE_PORT,
+            phone_server: Arc::default(),
+        };
+        app.serve_rooms();
+        app
+    }
+
+    /// Sets the port that phones connect to. With 0, the system selects one.
+    pub fn with_phone_port(mut self, port: u16) -> Self {
+        self.phone_port = port;
+        self
     }
 
     /// Starts the work that needs no request: the AniList sync and the catalogue of popular titles.
@@ -132,9 +181,10 @@ fn is_local(name: &str) -> bool {
 }
 
 /// The app has no sign-in, so a web page on another site must not use the account. The check of
-/// the host also stops a site that points its own name at this computer.
-async fn only_local_pages(request: Request, next: Next) -> Response {
-    if is_from_app(request.headers()) {
+/// the host also stops a site that points its own name at this computer. The browser extension has
+/// an address of its own, so it sends an API key.
+async fn only_local_pages(State(app): State<App>, request: Request, next: Next) -> Response {
+    if is_from_app(request.headers()) || devices::has_key(&app, request.headers()) {
         next.run(request).await
     } else {
         ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response()
@@ -250,6 +300,9 @@ fn api() -> Router<App> {
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/cleardata", post(settings::clear_data))
         .route("/users/search", get(search_users))
+        .route("/users/me/immersion-presence", put(devices::share_presence))
+        .route("/users/friends/immersion-presence", get(|| async { Json(json!([])) }))
+        .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))
         .route("/users/{name}/dashboard", get(dashboard))
         .route("/users/{name}/logs", get(logs::list))
@@ -330,6 +383,22 @@ fn api() -> Router<App> {
         .route("/lists/{id}/clone", post(lists::copy))
         .route("/lists/{id}/comments", get(lists::comments).post(lists::add_comment))
         .route("/lists/{id}/comments/{comment}", delete(lists::delete_comment))
+        .route("/texthooker/recent", get(texthooker::recent))
+        .route("/texthooker/blank", post(texthooker::create))
+        .route("/texthooker/room/{id}/exists", get(texthooker::room_exists))
+        .route("/texthooker/{id}", get(texthooker::read).patch(texthooker::update).delete(texthooker::delete))
+        .route("/texthooker/{id}/timer", patch(texthooker::set_timer))
+        .route("/texthooker/{id}/lines", post(texthooker::add_lines).delete(texthooker::delete_lines))
+        .route("/texthooker/{id}/lines/all", delete(texthooker::clear))
+        .route("/texthooker/{id}/history", post(texthooker::add_history))
+        .route("/phone", get(devices::access).put(devices::set_access))
+        .route("/phone/code", post(devices::create_code))
+        .route("/phone/{id}", delete(devices::remove_phone))
+        .route("/auth/mobile/session", post(devices::pair))
+        .route("/auth/mobile/refresh", post(devices::refresh))
+        .route("/auth/mobile/logout", post(devices::leave))
+        .route("/api-keys", get(devices::keys).post(devices::create_key))
+        .route("/api-keys/{id}", delete(devices::delete_key))
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))
@@ -367,10 +436,29 @@ fn frontend(folder: PathBuf) -> Router<App> {
         )
 }
 
+/// The API with its images and the live rooms.
+fn services(app: &App) -> Router<App> {
+    Router::new().merge(images(&app.uploads)).nest("/api", api())
+}
+
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
-    let mut router = Router::new().merge(images(&app.uploads)).nest("/api", api());
+    let mut router = services(&app);
     if let Some(folder) = frontend_folder {
         router = router.merge(frontend(folder));
     }
-    router.layer(DefaultBodyLimit::max(2 * 1024 * 1024)).layer(from_fn(only_local_pages)).with_state(app)
+    router
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+        .layer(app.socket_layer.clone())
+        .layer(from_fn_with_state(app.clone(), only_local_pages))
+        .with_state(app)
+}
+
+/// The server for phones. It has no frontend, because the Android app contains it.
+pub fn phone_router(app: App) -> Router {
+    services(&app)
+        .fallback(missing)
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+        .layer(app.socket_layer.clone())
+        .layer(from_fn_with_state(app.clone(), devices::only_paired))
+        .with_state(app)
 }

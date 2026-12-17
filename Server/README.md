@@ -14,6 +14,7 @@ cargo run --release
 | `DATA_PATH` | Folder of `nihongotracker.db`, `uploads/`, and `cache/` | The app data folder of the operating system |
 | `FRONTEND_PATH` | Folder of the built frontend | None, so only the API runs |
 | `HOST`, `PORT` | Address of the server | `127.0.0.1`, `3000` |
+| `PHONE_PORT` | Port for the Android app. The server opens it only while the user lets phones connect | `3001` |
 | `LOCAL_USERNAME` | Name of the account on the first start | `learner` |
 | `JITEN_API_URL` | Jiten API for difficulty, lengths, books, TV shows, games, and movies | `https://api.jiten.moe/api` |
 | `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
@@ -34,9 +35,14 @@ cargo run --release
 - `anilist_sync.rs` makes logs from AniList activity every 30 minutes, and also when the server starts. The link with its access token is a document of its own, so no answer about the user contains the token.
 - A source that fails must not stop a log, a list, or a review.
 - `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only likes, comments, and the pin.
+- `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
+- `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
+- The Android app uses a port of its own (`PHONE_PORT`). Each request there needs the token of a paired phone or an API key. `devices.rs` keeps only the hashes of both. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. The main port needs no token, also for a phone on a USB cable.
+- An API key also lets a program with another origin, such as the browser extension, use the main port.
+- All logs come through `POST /api/logs`, also the ones of the texthooker and the waiting logs of the phone. `language` on a log or a session is optional, and a missing value means Japanese. Nothing reads it yet.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
-- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
+- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
 ### Differences from the TypeScript server
 
@@ -52,6 +58,8 @@ cargo run --release
 - A joined AniList entry replaces only logs whose entries AniList deleted, so a rewatch does not replace the first watch. The joined log keeps its description, tags, and comments.
 - The AniList sync reads titles from AniList and uses the titles of the page only when that fails.
 - An edit of a review without a rating removes the rating.
+- A phone connects once with a code and stays connected until the user removes it. Its token has no end, so nothing refreshes it. There are no push messages.
+- The texthooker does not create a nameless session again after its deletion.
 
 ## Progress
 
@@ -68,14 +76,14 @@ Done:
 - [x] Changes of the immersion list, media lists, reviews, notes (comments on feed entries and lists), and the feed with likes and the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
 - [x] AniList link, sync, and full import, and the VNDB import
+- [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
+- [x] Android: pairing, access from the phone, and offline changes
 
 To do:
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list
-- [ ] Texthooker rooms, LunaHook, API keys, and immersion presence
-- [ ] Android sessions, offline changes, and access from the phone
 - [ ] CSV export, log import, and backups
 - [ ] Remove duels, posts, follows, Patreon, and moderation from the frontend
 - [ ] Tauri app and Windows installer, then delete `Backend/` and `Desktop/`

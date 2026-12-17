@@ -35,7 +35,7 @@ export function useOfflineImage(src?: string) {
     native &&
     userId &&
     src &&
-    /^https?:\/\/|^\/uploads\//.test(src) &&
+    /^https?:\/\/|^\/api\/uploads\//.test(src) &&
     resolved !== `${userId}:${src}`
   )
     return undefined;

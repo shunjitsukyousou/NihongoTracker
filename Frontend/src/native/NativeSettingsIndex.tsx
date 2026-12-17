@@ -9,6 +9,7 @@ import {
   Lock,
   Heart,
   CloudDownload,
+  Monitor,
 } from "lucide-react";
 import { useUserDataStore } from "../store/userData";
 
@@ -60,6 +61,11 @@ export default function NativeSettingsIndex() {
             <ChevronRight className="h-4 w-4 text-base-content/70" />
           </Link>
         ))}
+        <Link to="/connect" className="flex min-h-16 items-center gap-3 px-4 py-3">
+          <Monitor className="h-5 w-5 text-base-content/70" />
+          <span className="flex-1">{t("titles.connect")}</span>
+          <ChevronRight className="h-4 w-4 text-base-content/70" />
+        </Link>
       </nav>
       {[
         { title: "native.tools", items: tools },

@@ -1,7 +1,7 @@
 {
   "hero": {
     "title": "NihongoTracker for Android",
-    "subtitle": "The same account and data as the website, with a layout made for your phone. Log immersion anywhere, even without a connection.",
+    "subtitle": "The same data as on your computer, with a layout made for your phone. Log immersion anywhere, even without a connection.",
     "download": "Download the APK",
     "downloadLatest": "Download the latest version",
     "versionWithSize": "Version {{version}} · {{size}} · Android 7.0 or later",
@@ -27,11 +27,11 @@
       },
       "offline": {
         "title": "Log without internet",
-        "description": "Log even when you have no connection. Your logs are saved, and when you are back online you can send them automatically or manually, as you prefer."
+        "description": "Log even when you are away from your computer. Your logs wait on the phone and go to the computer when both are on the same network."
       },
-      "notifications": {
-        "title": "Push notifications",
-        "description": "Get follows, mentions, comments, and achievements on your phone."
+      "texthooker": {
+        "title": "Read along",
+        "description": "Open a texthooker room of your computer and see its lines on your phone."
       }
     }
   },
@@ -45,18 +45,18 @@
       "title": "Allow the installation",
       "description": "Open the downloaded file. If Android asks, allow your browser or file manager to install apps, then tap Install."
     },
-    "signIn": {
-      "title": "Sign in",
-      "description": "Open NihongoTracker from your app list and sign in with your account."
+    "connect": {
+      "title": "Connect to your computer",
+      "description": "On your computer, open Settings, then Data Management, and turn on the Android app. Type the address and the code on your phone."
     }
   },
   "updates": {
     "title": "Updates",
-    "description": "The app does not update itself yet. To update, download the new APK from this page and install it over the old one. Your account and data stay the same."
+    "description": "The app does not update itself. To update, download the new APK and install it over the old one."
   },
   "safety": {
     "title": "Is it safe?",
-    "description": "GitHub builds the APK from the public source code and signs it with the NihongoTracker key. Each release includes a SHA-256 checksum to verify the file.",
+    "description": "GitHub builds the APK from the public source code. Each release includes a SHA-256 checksum to verify the file.",
     "checksum": "Download the checksum",
     "allReleases": "All releases on GitHub"
   },

@@ -895,6 +895,8 @@ export interface ILog {
   xp: number;
   xpBreakdown?: IXpBreakdown | null;
   mediaId?: string;
+  /** The language of the immersion, such as `zh`. A missing value means Japanese. */
+  language?: string;
   /** VN only: the route read in this log. */
   vnRoute?: string | null;
   matchDismissed?: boolean;
@@ -1830,6 +1832,8 @@ export interface ITextSession {
   mediaId?: string | IMediaDocument;
   blankId?: string;
   name?: string;
+  /** The language that logs of this session get. A missing value means Japanese. */
+  language?: string;
   timerSeconds?: number;
   lines: ITextLine[];
   sessionHistory?: ITextSessionHistoryEntry[];

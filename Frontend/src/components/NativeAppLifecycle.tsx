@@ -3,6 +3,7 @@ import { App } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
 import { SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { isNativeApp } from "../utils/nativeRuntime";
+import { forgetConnection } from "../offline/connection";
 import { syncOfflineQueue } from "../offline/offlineQueue";
 import { prefetchPersonalData } from "../offline/prefetch";
 import { dispatchNativeDismiss } from "../native/useNativeDismiss";
@@ -99,10 +100,12 @@ export default function NativeAppLifecycle() {
     });
     syncBars();
     const stateListener = App.addListener("appStateChange", ({ isActive }) => {
-      if (isActive)
-        void syncOfflineQueue()
-          .then(() => prefetchPersonalData())
-          .catch(() => undefined);
+      if (!isActive) return;
+      // The phone can be in another network now.
+      forgetConnection();
+      void syncOfflineQueue()
+        .then(() => prefetchPersonalData())
+        .catch(() => undefined);
     });
     const backListener = App.addListener("backButton", () => {
       if (keyboardOpen) {

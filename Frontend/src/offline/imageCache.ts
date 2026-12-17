@@ -11,7 +11,7 @@ const inFlight = new Map<string, Promise<Blob | null>>();
 const key = (userId: string, url: string) => `nihongo:image:${userId}:${url}`;
 
 export function mobileImageUrl(src: string) {
-  if (src.startsWith('/uploads/')) return new URL(src, apiBaseUrl()).href;
+  if (src.startsWith('/api/uploads/')) return new URL(src, apiBaseUrl()).href;
   return src;
 }
 
