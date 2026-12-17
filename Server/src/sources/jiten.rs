@@ -1,14 +1,20 @@
 //! Jiten gives the difficulty of titles, and it knows books, TV shows, games, and live-action
 //! movies that no other free source has. Its data has the license CC BY-SA 4.0.
+use std::collections::HashMap;
+use std::time::Duration;
+
 use futures_util::future::try_join_all;
+use reqwest::StatusCode;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{description, items, text, title, year, Sources};
+use super::{description, items, request, text, title, year, Failure, Sources};
+use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 
 const ID_PREFIX: &str = "jiten-";
 /// The Jiten numbers of the types. Novels, non-fiction, and web novels are books here.
-const TYPES: [(&str, &[i64]); 4] = [("book", &[4, 5, 8]), ("tv show", &[2]), ("game", &[6]), ("movie", &[3])];
+pub const TYPES: [(&str, &[i64]); 4] = [("book", &[4, 5, 8]), ("tv show", &[2]), ("game", &[6]), ("movie", &[3])];
 const LINK_ANILIST: i64 = 4;
 const LINK_GOOGLE_BOOKS: i64 = 6;
 const GENRE_ADULT_ONLY: i64 = 18;
@@ -16,6 +22,60 @@ const GENRES: [&str; 17] = [
     "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror", "Mecha", "Music", "Mystery",
     "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller",
 ];
+
+const PAGE_SIZE: usize = 50;
+/// The complete list of a type has some megabytes.
+const LIST_TIMEOUT: Duration = Duration::from_secs(120);
+const ALL_TYPES: std::ops::RangeInclusive<i64> = 1..=10;
+
+/// The fields of the complete lists that the app needs.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Deck {
+    difficulty_raw: Option<f64>,
+    links: Option<Vec<Link>>,
+    is_trending: Option<bool>,
+    popularity_rank: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Link {
+    link_type: i64,
+    url: Option<String>,
+}
+
+/// The difficulty and the place in the trending list of titles, by their ID on another service.
+#[derive(Default)]
+pub struct Index(HashMap<(i64, String), (f64, Option<i64>)>);
+
+impl Index {
+    pub fn add(&mut self, decks: Vec<Deck>) {
+        for deck in decks {
+            let Some(difficulty) = deck.difficulty_raw.filter(|difficulty| *difficulty >= 0.0) else { continue };
+            let place = (deck.is_trending == Some(true)).then(|| deck.popularity_rank.unwrap_or(i64::MAX));
+            for link in deck.links.unwrap_or_default() {
+                let url = link.url.unwrap_or_default();
+                let path = url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+                let Some(id) = path.rsplit('/').next().filter(|id| !id.is_empty()) else { continue };
+                let known = self.0.entry((link.link_type, id.to_string())).or_insert((difficulty, None));
+                known.1 = place.or(known.1);
+            }
+        }
+    }
+
+    fn get(&self, kind: &str, id: &str) -> Option<&(f64, Option<i64>)> {
+        self.0.get(&(link_type(kind)?, id.to_string()))
+    }
+
+    pub fn difficulty(&self, kind: &str, id: &str) -> Option<f64> {
+        self.get(kind, id).map(|(difficulty, _)| *difficulty)
+    }
+
+    pub fn trending(&self, kind: &str, id: &str) -> Option<i64> {
+        self.get(kind, id)?.1
+    }
+}
 
 pub fn deck_id(content_id: &str) -> Option<u64> {
     content_id.strip_prefix(ID_PREFIX)?.parse().ok()
@@ -123,6 +183,45 @@ impl Sources {
         let pages = try_join_all(pages).await?;
         let decks = pages.iter().flatten().flat_map(|page| items(&page["data"]));
         Ok(decks.filter(|deck| type_of(deck) == Some(kind)).map(|deck| convert(deck, kind)).collect())
+    }
+
+    /// Reads the complete lists of all types. This replaces two requests for each title.
+    pub async fn jiten_index(&self) -> std::result::Result<Index, Failure> {
+        let mut index = Index::default();
+        for number in ALL_TYPES {
+            let url = format!("{}/media-deck/get-media-decks-by-type/{number}", self.config.jiten);
+            match request(self.http.get(url).timeout(LIST_TIMEOUT)).await {
+                Err(failure) if failure.is(StatusCode::NOT_FOUND) => {}
+                decks => index.add(decks?),
+            }
+        }
+        Ok(index)
+    }
+
+    /// One page of the most popular titles of a Jiten type, and whether more pages follow.
+    pub async fn popular_decks(
+        &self,
+        kind: &str,
+        number: i64,
+        page: usize,
+    ) -> std::result::Result<(Vec<Entry>, bool), Failure> {
+        let url = format!("{}/media-deck/get-media-decks", self.config.jiten);
+        let offset = page * PAGE_SIZE;
+        let (number, start, size) = (number.to_string(), offset.to_string(), PAGE_SIZE.to_string());
+        let query = [("mediaType", number.as_str()), ("sortBy", "popularity"), ("offset", &start), ("limit", &size)];
+        let found: Value = request(self.http.get(url).query(&query)).await?;
+        let decks = items(&found["data"]).zip(offset as i64..).filter(|(deck, _)| type_of(deck) == Some(kind));
+        let entry = |(deck, place): (&Value, i64)| Entry {
+            source: Source::Jiten,
+            media: convert(deck, kind),
+            // Jiten gives the order but no number of votes.
+            votes: Some(1_000_000 - place),
+            rating: deck["externalRating"].as_f64().filter(|rating| *rating > 0.0),
+            trending: (deck["isTrending"] == true).then_some(place),
+            features: None,
+        };
+        let total = found["totalItems"].as_u64().unwrap_or(0) as usize;
+        Ok((decks.map(entry).collect(), offset + PAGE_SIZE < total))
     }
 
     /// The details of a deck: `parentDeck`, `mainDeck`, and `subDecks`.

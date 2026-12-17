@@ -47,12 +47,16 @@ pub enum Kind {
     /// The like of a feed entry. Its ID is the one of the entry.
     Reaction,
     Comment,
+    /// A title that the recommendations must not show.
+    HiddenRecommendation,
+    /// The link to the AniList account. It holds the access token, so no answer can contain it.
+    Anilist,
 }
 
 impl Kind {
-    const ALL: [Kind; 10] = [
+    const ALL: [Kind; 12] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
-        Kind::ListComment, Kind::Reaction, Kind::Comment,
+        Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation, Kind::Anilist,
     ];
 
     fn name(self) -> &'static str {
@@ -67,6 +71,8 @@ impl Kind {
             Kind::ListComment => "listComment",
             Kind::Reaction => "reaction",
             Kind::Comment => "comment",
+            Kind::HiddenRecommendation => "hiddenRecommendation",
+            Kind::Anilist => "anilist",
         }
     }
 }

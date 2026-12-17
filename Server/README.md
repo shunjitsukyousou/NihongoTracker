@@ -19,6 +19,8 @@ cargo run --release
 | `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
 | `YOUTUBE_API_KEY` | Needed for YouTube links | None |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
+| `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET` | Needed to link an AniList account. The redirect URL of the AniList client is `http://localhost:3000/api/anilist/oauth/callback`, with the same host and port that you open the app with | None |
+| `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
 
 ## Design
 
@@ -27,11 +29,14 @@ cargo run --release
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
 - The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and reviews in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
 - `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
+- `catalogue.rs` keeps popular titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
+- `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
+- `anilist_sync.rs` makes logs from AniList activity every 30 minutes, and also when the server starts. The link with its access token is a document of its own, so no answer about the user contains the token.
 - A source that fails must not stop a log, a list, or a review.
 - `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only likes, comments, and the pin.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
-- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
+- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
 ### Differences from the TypeScript server
 
@@ -43,6 +48,9 @@ cargo run --release
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
 - A list, a status, or a review works while its source does not answer. The title follows later.
+- A synced log of AniList also changes the status of its title, as other logs do.
+- A joined AniList entry replaces only logs whose entries AniList deleted, so a rewatch does not replace the first watch. The joined log keeps its description, tags, and comments.
+- The AniList sync reads titles from AniList and uses the titles of the page only when that fails.
 - An edit of a review without a rating removes the rating.
 
 ## Progress
@@ -58,14 +66,14 @@ Done:
 - [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
 - [x] Titles for logs without one (the match page)
 - [x] Changes of the immersion list, media lists, reviews, notes (comments on feed entries and lists), and the feed with likes and the pin
+- [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
+- [x] AniList link, sync, and full import, and the VNDB import
 
 To do:
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list
-- [ ] Browse and recommendations
-- [ ] AniList sync and VNDB import
 - [ ] Texthooker rooms, LunaHook, API keys, and immersion presence
 - [ ] Android sessions, offline changes, and access from the phone
 - [ ] CSV export, log import, and backups

@@ -1,6 +1,8 @@
 mod activities;
+mod anilist;
+mod discover;
 mod lists;
-mod logs;
+pub(crate) mod logs;
 mod media;
 mod params;
 mod settings;
@@ -11,6 +13,7 @@ mod titles;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -23,7 +26,9 @@ use serde_json::{json, Value};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
+use crate::catalogue::Catalogue;
 use crate::error::{ApiError, Result};
+use crate::expiring::Expiring;
 use crate::images::Images;
 use crate::library::Library;
 use crate::sources::Config;
@@ -38,16 +43,47 @@ pub struct App {
     uploads: Arc<PathBuf>,
     library: Arc<Library>,
     images: Arc<Images>,
+    /// The open AniList sign-ins, with the address that AniList returns to.
+    sign_ins: Arc<Expiring<String>>,
+    /// Only one AniList sync runs at a time.
+    syncing: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl App {
-    pub fn new(store: Store, uploads: PathBuf, sources: Config) -> Self {
+    pub fn new(store: Store, uploads: PathBuf, sources: Config, catalogue: Catalogue) -> Self {
         Self {
             store: Arc::new(Mutex::new(store)),
             uploads: Arc::new(uploads),
-            library: Arc::new(Library::new(sources)),
+            library: Arc::new(Library::new(sources, catalogue)),
             images: Arc::default(),
+            sign_ins: Arc::new(Expiring::new(anilist::MAX_SIGN_INS)),
+            syncing: Arc::default(),
         }
+    }
+
+    /// Starts the work that needs no request: the AniList sync and the catalogue of popular titles.
+    pub fn start_background_work(&self, with_catalogue: bool) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            loop {
+                app.sync_anilist_when_due().await;
+                tokio::time::sleep(Duration::from_secs(60)).await;
+            }
+        });
+        if !with_catalogue {
+            return;
+        }
+        let app = self.clone();
+        tokio::spawn(async move {
+            loop {
+                app.refresh_catalogue().await;
+                tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+            }
+        });
+    }
+
+    pub async fn refresh_catalogue(&self) {
+        self.library.catalogue.refresh(&self.library.sources).await;
     }
 
     /// A panic in another request does not break the store, because SQLite saves before memory.
@@ -226,6 +262,8 @@ fn api() -> Router<App> {
         .route("/users/{name}/reviews", get(media::user_reviews))
         .route("/users/{name}/lists", get(lists::of_user))
         .route("/users/media/status", post(media::set_status))
+        .route("/users/media/vndb-import", post(media::import_vndb))
+        .route("/users/media/vndb-import/preview", post(media::preview_vndb_import))
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
@@ -253,6 +291,8 @@ fn api() -> Router<App> {
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
         .route("/media/search", get(media::search))
+        .route("/media/browse", get(discover::browse))
+        .route("/media/browse/genres", get(discover::genres))
         .route("/media/multi-search", get(media::search_all))
         .route("/media/youtube/video", get(media::youtube_video))
         .route("/media/youtube/playlist", get(media::youtube_playlist))
@@ -264,6 +304,19 @@ fn api() -> Router<App> {
         .route("/media/{type}/{id}/reviews", get(media::reviews).post(media::add_review))
         .route("/media/{type}/{id}/reviews/{review}", put(media::edit_review).delete(media::delete_review))
         .route("/media/{type}/{id}/reviews/{review}/like", post(media::like_review))
+        .route("/media-recommendations", get(discover::from_people))
+        .route("/media-recommendations/level", get(discover::level))
+        .route("/media-recommendations/level/dismissals", post(discover::hide))
+        .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
+        .route("/media-recommendations/taste", get(discover::taste))
+        .route("/anilist/status", get(anilist::status))
+        .route("/anilist/logs", get(anilist::logs))
+        .route("/anilist/settings", patch(anilist::settings))
+        .route("/anilist/unlink", post(anilist::unlink))
+        .route("/anilist/sync", post(anilist::sync))
+        .route("/anilist/backfill", post(anilist::sync_all))
+        .route("/anilist/oauth/init", get(anilist::sign_in))
+        .route("/anilist/oauth/callback", get(anilist::signed_in))
         .route("/admin/media/{id}", patch(media::update))
         .route("/vn-routes/media/{id}", get(media::vn_characters))
         .route("/vn-routes/media/{id}/endings", get(media::vn_endings))

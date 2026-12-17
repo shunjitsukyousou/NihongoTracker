@@ -7,6 +7,7 @@ use axum::http::Request;
 use axum::Router;
 use http_body_util::BodyExt;
 use nihongotracker::api::{router, App};
+use nihongotracker::catalogue::Catalogue;
 use nihongotracker::log::new_id;
 use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
@@ -14,9 +15,14 @@ use nihongotracker::user::ensure_owner;
 use serde_json::Value;
 use tower::ServiceExt;
 
-pub fn server_with(mut store: Store, sources: Config) -> Router {
+pub fn app_with(mut store: Store, sources: Config, catalogue: Catalogue) -> App {
     ensure_owner(&mut store, None).unwrap();
-    router(App::new(store, std::env::temp_dir().join("nihongotracker-tests").join(new_id()), sources), None)
+    let uploads = std::env::temp_dir().join("nihongotracker-tests").join(new_id());
+    App::new(store, uploads, sources, catalogue)
+}
+
+pub fn server_with(store: Store, sources: Config) -> Router {
+    router(app_with(store, sources, Catalogue::in_memory()), None)
 }
 
 /// A server that cannot reach the media sources.

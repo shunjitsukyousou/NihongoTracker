@@ -1,21 +1,42 @@
 //! Visual novels and their characters from the VNDB Kana API.
 use std::collections::HashSet;
 
+use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, items, text, title, year, Sources};
+use super::{description, items, request, text, title, year, Failure, Sources};
+use crate::catalogue::{Entry, Source};
 use crate::error::Result;
+use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES, VN_GENRES};
+use crate::xp::round;
 
 const FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,aliases,released,description,image.url,image.sexual,\
     screenshots.url,screenshots.thumbnail,screenshots.dims,screenshots.sexual,screenshots.violence,screenshots.votecount";
 const CHARACTER_FIELDS: &str = "name,original,image.url,image.sexual,image.votecount,description,age,height,birthday,\
     blood_type,vns.id,vns.role,vns.spoiler";
+const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,aliases,released,description,image.url,\
+    image.sexual,votecount,rating,tags.id,tags.name,tags.category,tags.rating,tags.spoiler,tags.lie,developers.id,\
+    developers.name,staff.id,staff.name,staff.role";
+const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
+const LIST_FIELDS: &str =
+    "id,finished,labels.id,vn.olang,vn.titles.lang,vn.titles.title,vn.titles.latin,vn.image.url,vn.image.sexual";
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
 const CHARACTER_PAGES: usize = 5;
 const MAX_SCREENSHOTS: usize = 12;
 const MAX_CHARACTER_DESCRIPTION: usize = 5000;
+/// Votes on a tag go from -3 to 3.
+const MIN_TAG_SCORE: f64 = 1.2;
+const MAX_TAG_SCORE: f64 = 3.0;
+const MAX_SEIYUU: usize = 12;
+/// Tags that almost each VN has, or that describe the format. They say nothing about taste.
+const NOT_A_TASTE: [&str; 21] = [
+    "adv", "nvl", "kinetic novel", "multiple endings", "branching plot", "male protagonist", "female protagonist",
+    "protagonist with a face", "protagonist with voice", "voiced heroines", "no sexual content", "sexual content",
+    "only adult heroines", "high school student protagonist", "student protagonist", "pantsu", "mosaic censorship",
+    "no censorship", "japanese", "heroine with sexual experience", "multiple heroines",
+];
 const ROLES: [&str; 4] = ["main", "primary", "side", "appears"];
 
 pub fn is_vn_id(id: &str) -> bool {
@@ -49,19 +70,24 @@ fn banner(screenshots: &[Value]) -> Option<&Value> {
     wide.or_else(|| safe.next()).map(|shot| &shot["url"])
 }
 
-pub fn convert(vn: &Value, is_adult: bool) -> Value {
+/// The titles of a VN. `id` is for a VN without a title.
+pub fn names(vn: &Value, id: &Value) -> Value {
     let name = |language: &Value| items(&vn["titles"]).find(|title| title["lang"] == *language);
     let original = name(&vn["olang"]);
     let english = name(&json!("en"));
+    json!({
+        "contentTitleNative": original.or(english).map_or(id, |title| &title["title"]),
+        "contentTitleRomaji": original.map(|title| &title["latin"]),
+        "contentTitleEnglish": english.map(|title| &title["title"]),
+    })
+}
+
+pub fn convert(vn: &Value, is_adult: bool) -> Value {
     let shots = screenshots(vn);
     title(json!({
         "contentId": vn["id"],
         "type": "vn",
-        "title": {
-            "contentTitleNative": original.or(english).map_or(&vn["id"], |title| &title["title"]),
-            "contentTitleRomaji": original.map(|title| &title["latin"]),
-            "contentTitleEnglish": english.map(|title| &title["title"]),
-        },
+        "title": names(vn, &vn["id"]),
         "contentImage": vn["image"]["url"],
         "coverImage": banner(&shots),
         "screenshots": shots,
@@ -123,6 +149,62 @@ pub fn convert_character(character: &Value, vn_id: &str) -> Option<Value> {
     }))
 }
 
+fn person(value: &Value) -> Feature {
+    let field = |name: &str| value[name].as_str().unwrap_or_default().to_string();
+    Feature { id: field("id"), name: field("name"), w: 1.0 }
+}
+
+/// The voice actors of a VN. The ones of the main characters come first.
+pub fn cast(vn: &Value) -> Vec<Feature> {
+    let mut actors: Vec<(usize, Feature)> = Vec::new();
+    for voice in items(&vn["va"]) {
+        let links = items(&voice["character"]["vns"]).filter(|link| link["id"] == vn["id"]);
+        let rank = links.filter_map(|link| ROLES.iter().position(|role| link["role"] == *role)).min().unwrap_or(ROLES.len());
+        let actor = person(&voice["staff"]);
+        match actors.iter_mut().find(|(_, known)| known.id == actor.id) {
+            Some(known) => known.0 = known.0.min(rank),
+            None => actors.push((rank, actor)),
+        }
+    }
+    actors.sort_by_key(|(rank, _)| *rank);
+    actors.into_iter().take(MAX_SEIYUU).map(|(_, actor)| actor).collect()
+}
+
+/// The features of a VN for the recommendations. Spoiler tags are not in it, because the app shows
+/// features as reasons.
+pub fn features(vn: &Value, seiyuu: Vec<Feature>) -> Features {
+    let staff = |role: &str| {
+        let mut found: Vec<Feature> = Vec::new();
+        for member in items(&vn["staff"]).filter(|member| member["role"] == role).map(person) {
+            if !found.iter().any(|known| known.id == member.id) {
+                found.push(member);
+            }
+        }
+        found
+    };
+    let is_taste = |tag: &&Value| {
+        matches!(tag["category"].as_str(), Some("cont" | "tech"))
+            && !NOT_A_TASTE.contains(&tag["name"].as_str().unwrap_or_default().trim().to_lowercase().as_str())
+            && tag["rating"].as_f64().unwrap_or(0.0) >= MIN_TAG_SCORE
+            && tag["spoiler"].as_f64().unwrap_or(0.0) < 2.0
+            && tag["lie"] != true
+    };
+    let tag = |tag: &Value| {
+        let score = tag["rating"].as_f64().unwrap_or(0.0).min(MAX_TAG_SCORE);
+        Feature { w: round(score / MAX_TAG_SCORE, 100.0), ..person(tag) }
+    };
+    let mut tags: Vec<Feature> = items(&vn["tags"]).filter(is_taste).map(tag).collect();
+    tags.sort_by(|a, b| b.w.total_cmp(&a.w).then_with(|| a.id.cmp(&b.id)));
+    tags.truncate(MAX_TAGS);
+    Features {
+        tags,
+        writers: staff("scenario"),
+        directors: staff("director"),
+        seiyuu,
+        developers: items(&vn["developers"]).map(person).collect(),
+    }
+}
+
 fn any_id(ids: &[&str]) -> Value {
     let mut filters: Vec<Value> = ids.iter().map(|id| json!(["id", "=", id])).collect();
     if filters.len() == 1 {
@@ -133,33 +215,109 @@ fn any_id(ids: &[&str]) -> Value {
 }
 
 impl Sources {
-    async fn vndb(&self, path: &str, body: &Value) -> Result<Value> {
-        self.post(&format!("{}/{path}", self.config.vndb), body).await
-    }
-
-    async fn vns(&self, body: Value) -> Result<Vec<Value>> {
-        let found = self.vndb("vn", &body).await?;
+    async fn vns(&self, body: Value) -> std::result::Result<Vec<Value>, Failure> {
+        let found = self.vndb_query("vn", &body).await?;
         let vns: Vec<&Value> = items(&found["results"]).collect();
         let ids: Vec<&str> = vns.iter().filter_map(|vn| vn["id"].as_str()).collect();
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        // A VN is adult when one of its releases is adult. Only a filter can tell this.
-        let is_adult = json!(["release", "=", ["or", ["has_ero", "=", 1], ["minage", ">=", 18]]]);
-        let filters = json!(["and", any_id(&ids), is_adult]);
-        let adult = self.vndb("vn", &json!({ "filters": filters, "results": ids.len() })).await?;
-        let adult: HashSet<&str> = items(&adult["results"]).filter_map(|vn| vn["id"].as_str()).collect();
+        let adult = self.adult_vns(&ids).await?;
         Ok(vns.iter().map(|vn| convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id)))).collect())
+    }
+
+    /// A VN is adult when one of its releases is adult. Only a filter can tell this.
+    async fn adult_vns(&self, ids: &[&str]) -> std::result::Result<HashSet<String>, Failure> {
+        let is_adult = json!(["release", "=", ["or", ["has_ero", "=", 1], ["minage", ">=", 18]]]);
+        let filters = json!(["and", any_id(ids), is_adult]);
+        let adult = self.vndb_query("vn", &json!({ "filters": filters, "results": ids.len() })).await?;
+        Ok(items(&adult["results"]).filter_map(|vn| vn["id"].as_str().map(String::from)).collect())
+    }
+
+    async fn vndb_query(&self, path: &str, body: &Value) -> std::result::Result<Value, Failure> {
+        request(self.http.post(format!("{}/{path}", self.config.vndb)).json(body)).await
+    }
+
+    /// Reads many VNs. VNDB refuses a request when its answer is too large, so two smaller requests
+    /// then replace it.
+    async fn vns_in_parts(&self, ids: &[&str], fields: &str) -> std::result::Result<Vec<Value>, Failure> {
+        let mut parts = vec![ids];
+        let mut found = Vec::new();
+        while let Some(part) = parts.pop().filter(|part| !part.is_empty()) {
+            let body = json!({ "filters": any_id(part), "fields": fields, "results": part.len() });
+            match self.vndb_query("vn", &body).await {
+                Err(failure) if failure.is(StatusCode::BAD_REQUEST) && part.len() > 1 => {
+                    let (first, second) = part.split_at(part.len().div_ceil(2));
+                    parts.extend([second, first]);
+                }
+                answer => found.extend(answer?["results"].as_array_mut().map(std::mem::take).unwrap_or_default()),
+            }
+        }
+        Ok(found)
+    }
+
+    /// The IDs of one page of VNs with a Japanese release, the most voted first, and whether more
+    /// pages follow.
+    pub async fn popular_vns(&self, page: usize) -> std::result::Result<(Vec<String>, bool), Failure> {
+        let body = json!({
+            "filters": ["and", ["release", "=", ["lang", "=", "ja"]], ["votecount", ">=", MIN_VN_VOTES]],
+            "sort": "votecount", "reverse": true, "results": 100, "page": page,
+        });
+        let found = self.vndb_query("vn", &body).await?;
+        let ids = items(&found["results"]).filter_map(|vn| vn["id"].as_str().map(String::from));
+        Ok((ids.collect(), found["more"] == true))
+    }
+
+    /// Titles for the catalogue. They have no screenshots, because the page of a VN reads them.
+    pub async fn vn_entries(&self, ids: &[&str]) -> std::result::Result<Vec<Entry>, Failure> {
+        let ids: Vec<&str> = ids.iter().copied().filter(|id| is_vn_id(id)).collect();
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let vns = self.vns_in_parts(&ids, CATALOGUE_FIELDS).await?;
+        let adult = self.adult_vns(&ids).await?;
+        let casts = self.vns_in_parts(&ids, CAST_FIELDS).await?;
+        let entry = |vn: &Value| {
+            let cast = casts.iter().find(|other| other["id"] == vn["id"]).map(cast).unwrap_or_default();
+            let features = features(vn, cast);
+            let mut media = convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id)));
+            let genres = features.tags.iter().map(|tag| tag.name.as_str()).filter(|name| VN_GENRES.contains(name));
+            media["genres"] = genres.collect();
+            Entry {
+                source: Source::Vndb,
+                media,
+                votes: vn["votecount"].as_i64(),
+                rating: vn["rating"].as_f64(),
+                trending: None,
+                features: Some(features),
+            }
+        };
+        Ok(vns.iter().map(entry).collect())
+    }
+
+    /// Finds a user by name or ID. `None` means that VNDB has no such user.
+    pub async fn vndb_user(&self, query: &str) -> std::result::Result<Option<Value>, Failure> {
+        let url = format!("{}/user", self.config.vndb);
+        let mut found: Value = request(self.http.get(url).query(&[("q", query)])).await?;
+        Ok(Some(found[query].take()).filter(|user| user["id"].is_string()))
+    }
+
+    /// One page of the public list of a user, and whether more pages follow.
+    pub async fn vndb_list(&self, user: &str, page: usize) -> std::result::Result<(Vec<Value>, bool), Failure> {
+        let body = json!({ "user": user, "fields": LIST_FIELDS, "sort": "id", "results": 100, "page": page });
+        let mut found = self.vndb_query("ulist", &body).await?;
+        let has_more = found["more"] == true;
+        Ok((found["results"].as_array_mut().map(std::mem::take).unwrap_or_default(), has_more))
     }
 
     /// Searches visual novels with a Japanese release.
     pub async fn search_vndb(&self, query: &str) -> Result<Vec<Value>> {
         let filters = json!(["and", ["search", "=", query], ["release", "=", ["lang", "=", "ja"]]]);
-        self.vns(json!({ "filters": filters, "fields": FIELDS, "sort": "searchrank", "results": SEARCH_RESULTS })).await
+        self.vns(json!({ "filters": filters, "fields": FIELDS, "sort": "searchrank", "results": SEARCH_RESULTS })).await.map_err(Into::into)
     }
 
     /// Reads visual novels by ID. One request can have at most `PAGE_SIZE` IDs.
-    pub async fn vndb_titles(&self, ids: &[&str]) -> Result<Vec<Value>> {
+    pub async fn vndb_titles(&self, ids: &[&str]) -> std::result::Result<Vec<Value>, Failure> {
         let ids: Vec<&str> = ids.iter().copied().filter(|id| is_vn_id(id)).collect();
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -177,7 +335,7 @@ impl Sources {
                 "results": CHARACTER_PAGE_SIZE,
                 "page": page,
             });
-            let found = self.vndb("character", &body).await?;
+            let found = self.vndb_query("character", &body).await?;
             characters.extend(items(&found["results"]).filter_map(|item| convert_character(item, vn_id)));
             if found["more"] != true {
                 break;

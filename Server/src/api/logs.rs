@@ -315,26 +315,18 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         user: user::owner_id(&store),
         media_id: text(&body, "mediaId"),
         media_title: text(&body, "mediaTitle"),
-        match_dismissed: false,
         client_operation_id: key,
-        xp: 0,
-        xp_breakdown: None,
         private: body["private"].as_bool().unwrap_or(false),
-        is_adult: false,
         description: text(&body, "description").unwrap_or_default(),
         playlist_batch_id: text(&body, "playlistBatchId"),
         playlist_batch_title: text(&body, "playlistBatchTitle"),
-        episodes: None,
-        volume: None,
-        pages: None,
-        time: None,
-        chars: None,
         unknown_date,
         date: date.unwrap_or(now),
         tags: read_tags(&store, &body)?.unwrap_or_default(),
         created_at: now,
         updated_at: now,
         kind,
+        ..Log::default()
     };
     set_amounts(&mut log, &body)?;
     log.validate()?;
@@ -354,7 +346,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
 
     let level_before = stats::user_stats(&store, user::day_rule(&store), now)["userLevel"].as_i64().unwrap_or(1);
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
-    changes.extend(status::after_new_log(&store, &log, media));
+    changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), media));
     changes.extend(show_again(&store, &log));
     changes.extend(changed.map(Change::PutMedia));
     store.apply(changes)?;
@@ -507,10 +499,16 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
     Ok(Json(json!({ "updatedCount": saved.len() })))
 }
 
-/// Deletes logs with everything that belongs to them. `more` are changes of the same save.
-pub(super) fn remove(store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
+/// Deletes logs with their likes, comments, and pin.
+pub(crate) fn remove_changes(store: &Store, logs: &[Log]) -> Vec<Change> {
     let mut changes: Vec<Change> = logs.iter().map(|log| Change::DeleteLog(log.id.clone())).collect();
     changes.extend(activity::forget(store, &logs.iter().map(|log| log.id.as_str()).collect::<Vec<_>>()));
+    changes
+}
+
+/// Deletes logs with everything that belongs to them. `more` are changes of the same save.
+pub(super) fn remove(store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
+    let mut changes = remove_changes(store, &logs);
     changes.extend(status::after_change(store, &logs, &[]));
     changes.extend(unlogged_media(store, &logs, &[]));
     changes.extend(more);

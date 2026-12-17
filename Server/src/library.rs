@@ -7,11 +7,13 @@ use std::time::Duration;
 use futures_util::future::{join, join_all};
 use serde_json::Value;
 
-use crate::error::Result;
+use crate::catalogue::Catalogue;
+use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::media::names;
 use crate::sources::{anilist, jiten, vndb, Config, Sources};
 use crate::store::media_type;
+use crate::taste::{self, Features};
 use crate::title_match::{normalize, score};
 
 pub const SEARCHABLE: [&str; 8] = ["anime", "manga", "light-novel", "vn", "movie", "game", "book", "tv show"];
@@ -27,18 +29,23 @@ const LIVE_SCORE: f64 = 0.3;
 const OWN_BONUS: f64 = 0.05;
 /// Requests to one service at the same time.
 const PARALLEL: usize = 4;
+/// VNDB refuses large answers, and the features of a VN are large.
+const FEATURES_AT_ONCE: usize = 25;
 
 /// The type and the ID of a title.
 pub type Ref = (String, String);
 
 pub struct Library {
     pub sources: Sources,
+    pub catalogue: Catalogue,
     searches: Expiring<Arc<Vec<Value>>>,
     titles: Expiring<Value>,
     /// Titles that no source has, or that failed a moment ago.
     missing: Expiring<()>,
     details: Expiring<Option<Arc<Value>>>,
     characters: Expiring<Arc<Vec<Value>>>,
+    /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
+    features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
     pub restoring: tokio::sync::Mutex<()>,
 }
@@ -55,7 +62,7 @@ pub fn match_score(query: &str, media: &Value) -> f64 {
 /// Two IDs would split the logs of one work. One of the two must come from Jiten, because one book
 /// has many editions on Google Books.
 #[derive(Default)]
-struct Twins(HashMap<String, Vec<(String, Option<i64>)>>);
+pub struct Twins(HashMap<String, Vec<(String, Option<i64>)>>);
 
 impl Twins {
     fn key(media: &Value) -> String {
@@ -63,12 +70,12 @@ impl Twins {
         key(media_type(media), &title.replace(' ', ""))
     }
 
-    fn add(&mut self, media: &Value) {
+    pub fn add(&mut self, media: &Value) {
         let id = media["contentId"].as_str().unwrap_or_default().to_string();
         self.0.entry(Self::key(media)).or_default().push((id, media["releaseYear"].as_i64()));
     }
 
-    fn contains(&self, media: &Value) -> bool {
+    pub fn contains(&self, media: &Value) -> bool {
         let id = media["contentId"].as_str().unwrap_or_default();
         let year = media["releaseYear"].as_i64();
         self.0.get(&Self::key(media)).into_iter().flatten().any(|(other, other_year)| {
@@ -93,14 +100,16 @@ fn either(a: Result<Vec<Value>>, b: Result<Vec<Value>>) -> Result<Vec<Value>> {
 }
 
 impl Library {
-    pub fn new(config: Config) -> Self {
+    pub fn new(config: Config, catalogue: Catalogue) -> Self {
         Self {
             sources: Sources::new(config),
+            catalogue,
             searches: Expiring::new(MAX_ENTRIES),
             titles: Expiring::new(MAX_ENTRIES),
             missing: Expiring::new(MAX_ENTRIES),
             details: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
+            features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
     }
@@ -154,8 +163,9 @@ impl Library {
         self.titles.set(key(media_type(media), id), media.clone(), KEEP);
     }
 
-    /// Adds live results to the titles of the user. The best match comes first.
-    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str) -> Vec<Value> {
+    /// Adds live results and the catalogue to the titles of the user. The best match comes first.
+    /// The catalogue also finds popular titles while a source does not answer.
+    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str) -> Vec<(f64, Value)> {
         let query = query.trim();
         let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query))).await;
         let mut seen = HashSet::new();
@@ -168,7 +178,13 @@ impl Library {
                 results.push((score + OWN_BONUS, media));
             }
         }
-        for media in live.iter().flat_map(|found| found.iter()) {
+        let catalogue = self.catalogue.snapshot();
+        let popular: Vec<&Value> =
+            catalogue.of(kinds).map(|entry| &entry.media).filter(|media| match_score(query, media) > 0.0).collect();
+        let is_jiten = |media: &&&Value| jiten::deck_id(media["contentId"].as_str().unwrap_or_default()).is_some();
+        // Browse shows the titles of the catalogue, so a search prefers their IDs.
+        let jiten_titles = popular.iter().filter(is_jiten).copied();
+        for media in jiten_titles.chain(live.iter().flat_map(|found| found.iter())).chain(popular.iter().copied()) {
             let key = key(media_type(media), media["contentId"].as_str().unwrap_or_default());
             if seen.contains(&key) || twins.contains(media) {
                 continue;
@@ -178,7 +194,7 @@ impl Library {
             results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        results.into_iter().map(|(_, media)| media).collect()
+        results
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {
@@ -208,7 +224,13 @@ impl Library {
         if self.missing.get(&key).is_some() {
             return Ok(None);
         }
-        let media = self.fetch(kind, id).await?;
+        let media = match self.fetch(kind, id).await {
+            Err(error) => {
+                let catalogue = self.catalogue.snapshot();
+                return catalogue.get(kind, id).map(|entry| Some(entry.media.clone())).ok_or(error);
+            }
+            Ok(media) => media,
+        };
         match &media {
             Some(media) => self.titles.set(key, media.clone(), KEEP),
             None => self.missing.set(key, (), KEEP),
@@ -239,7 +261,7 @@ impl Library {
             let size = if kind == "vn" { vndb::PAGE_SIZE } else { anilist::PAGE_SIZE };
             for ids in ids.chunks(size) {
                 let answer = if kind == "vn" {
-                    self.sources.vndb_titles(ids).await
+                    self.sources.vndb_titles(ids).await.map_err(ApiError::from)
                 } else {
                     self.sources.anilist_titles(kind, ids).await
                 };
@@ -286,6 +308,44 @@ impl Library {
         };
         self.details.set(key, detail.clone(), keep);
         detail
+    }
+
+    /// The features of logged titles by ID. Titles that no source answers for are not in the result.
+    pub async fn features(&self, kind: &str, ids: &[&str]) -> HashMap<String, Features> {
+        let catalogue = self.catalogue.snapshot();
+        let mut found = HashMap::new();
+        let mut missing = Vec::new();
+        for id in ids {
+            let entry = taste::family(kind).iter().find_map(|kind| catalogue.get(kind, id)?.features.clone());
+            if let Some(features) = entry {
+                found.insert(id.to_string(), features);
+            } else if let Some(features) = self.features.get(id) {
+                found.extend(features.map(|features| (id.to_string(), features)));
+            } else if if kind == "vn" { vndb::is_vn_id(id) } else { id.parse::<u32>().is_ok() } {
+                missing.push(*id);
+            }
+        }
+        for ids in missing.chunks(FEATURES_AT_ONCE) {
+            let answer = if kind == "vn" {
+                let entries = self.sources.vn_entries(ids).await;
+                entries.map(|entries| {
+                    entries.into_iter().filter_map(|entry| Some((entry.id().to_string(), entry.features?))).collect::<Vec<_>>()
+                })
+            } else {
+                self.sources.anilist_features(ids).await
+            };
+            let keep = if answer.is_ok() { KEEP_DETAILS } else { RETRY };
+            let answer: HashMap<String, Features> = match answer {
+                Ok(answer) => answer.into_iter().collect(),
+                Err(error) => {
+                    eprintln!("Could not read the features of logged titles: {error}");
+                    HashMap::new()
+                }
+            };
+            ids.iter().for_each(|id| self.features.set(id.to_string(), answer.get(*id).cloned(), keep));
+            found.extend(answer);
+        }
+        found
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

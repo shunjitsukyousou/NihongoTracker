@@ -18,10 +18,10 @@ const MANGA_CHARS_PER_PAGE: f64 = 86.0;
 pub const EPISODE_MINUTES: f64 = 24.0;
 /// Part of the game time is play without language, unless characters prove otherwise.
 const GAME_TIME_FACTOR: f64 = 0.75;
-const MAX_BONUS: f64 = 0.3;
+pub const MAX_BONUS: f64 = 0.3;
 pub const JITEN_MAX: f64 = 5.0;
 const COMFORT_CURVE_K: f64 = 25.0;
-const CHALLENGE_GAP: f64 = 10.0;
+pub const CHALLENGE_GAP: f64 = 10.0;
 const HISTORY_LIMIT: f64 = 5.0;
 pub const HISTORY_DAYS: i64 = 90;
 pub const HISTORY_MIN_HOURS: f64 = 10.0;
@@ -71,11 +71,11 @@ pub fn effective_comfort(level: f64, consumed: Option<f64>) -> f64 {
     (comfort + adjustment).clamp(0.0, 100.0)
 }
 
-fn target_difficulty(comfort: f64) -> f64 {
+pub fn target_difficulty(comfort: f64) -> f64 {
     (comfort.clamp(0.0, 100.0) + CHALLENGE_GAP).min(100.0)
 }
 
-fn multiplier(difficulty: Option<f64>, comfort: f64) -> f64 {
+pub fn multiplier(difficulty: Option<f64>, comfort: f64) -> f64 {
     let Some(difficulty) = difficulty else { return 1.0 };
     let gap = target_difficulty(comfort) - comfort;
     if gap <= 0.0 {
@@ -212,6 +212,14 @@ fn consumed_difficulty(store: &Store, wanted: Category, now: DateTime<Utc>) -> O
 
 pub fn category_xp(store: &Store, wanted: Category) -> i64 {
     store.logs().filter(|log| category(&log.kind) == Some(wanted)).map(|log| log.xp).sum()
+}
+
+/// The difficulty that the user reads or hears without effort, from 0 to 100. The second value
+/// tells whether the user has a history in the category.
+pub fn comfort(store: &Store, wanted: Category, now: DateTime<Utc>) -> (f64, bool) {
+    let xp = category_xp(store, wanted);
+    let consumed = consumed_difficulty(store, wanted, now);
+    (effective_comfort(continuous_level(xp as f64), consumed), xp > 0 || consumed.is_some())
 }
 
 /// XP of a new log, with the history of the user before the log.

@@ -99,7 +99,7 @@ pub struct XpBreakdown {
     pub version: i64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Log {
     #[serde(rename = "_id")]
@@ -128,6 +128,16 @@ pub struct Log {
     pub playlist_batch_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playlist_batch_title: Option<String>,
+    /// The entry of the AniList activity that made this log. One entry makes one log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anilist_activity_id: Option<i64>,
+    /// The first and the last episode of the entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anilist_progress_start: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anilist_progress_end: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub anilist_rewatch: bool,
     #[serde(default, skip_serializing_if = "Option::is_none", serialize_with = "optional_number")]
     pub episodes: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none", serialize_with = "optional_number")]

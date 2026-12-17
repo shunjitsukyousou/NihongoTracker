@@ -9,19 +9,26 @@ pub mod vndb;
 pub mod youtube;
 
 use std::env;
+use std::future::Future;
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, StatusCode};
+use reqwest::{header, Client, RequestBuilder, StatusCode};
+use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_ATTEMPTS: u64 = 5;
+const RETRY_SECONDS: u64 = 30;
+const MAX_RETRY_SECONDS: u64 = 5 * 60;
 
 /// The addresses and keys of the services.
 #[derive(Clone, Default)]
 pub struct Config {
     pub anilist: String,
+    /// The sign-in pages of AniList.
+    pub anilist_sign_in: String,
     pub vndb: String,
     pub jiten: String,
     pub tvmaze: String,
@@ -33,6 +40,10 @@ pub struct Config {
     pub youtube_key: Option<String>,
     /// The client ID and the secret.
     pub igdb_keys: Option<(String, String)>,
+    /// The client ID and the secret.
+    pub anilist_keys: Option<(String, String)>,
+    /// Multiplies the pauses between the requests of background work. Tests use 0.
+    pub pace: u32,
 }
 
 impl Config {
@@ -40,6 +51,7 @@ impl Config {
         let setting = |name: &str| env::var(name).ok().map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
         Self {
             anilist: "https://graphql.anilist.co".into(),
+            anilist_sign_in: "https://anilist.co/api/v2/oauth".into(),
             vndb: "https://api.vndb.org/kana".into(),
             jiten: setting("JITEN_API_URL")
                 .map_or_else(|| "https://api.jiten.moe/api".into(), |url| url.trim_end_matches('/').into()),
@@ -51,6 +63,8 @@ impl Config {
             google_books_key: setting("GOOGLE_BOOKS_API_KEY"),
             youtube_key: setting("YOUTUBE_API_KEY"),
             igdb_keys: setting("IGDB_CLIENT_ID").zip(setting("IGDB_CLIENT_SECRET")),
+            anilist_keys: setting("ANILIST_CLIENT_ID").zip(setting("ANILIST_CLIENT_SECRET")),
+            pace: 1,
         }
     }
 }
@@ -74,25 +88,83 @@ impl Sources {
     async fn post(&self, url: &str, body: &Value) -> Result<Value> {
         Ok(send(self.http.post(url).json(body)).await?.unwrap_or_default())
     }
+
+    pub async fn pause(&self, time: Duration) {
+        tokio::time::sleep(time * self.config.pace).await;
+    }
+
+    /// Repeats a request while the service is busy. Only for background work, because it can wait
+    /// for minutes.
+    pub async fn patiently<T, F>(&self, mut request: impl FnMut() -> F) -> std::result::Result<T, Failure>
+    where
+        F: Future<Output = std::result::Result<T, Failure>>,
+    {
+        let mut attempt = 1;
+        loop {
+            match request().await {
+                Err(Failure::Status { code, retry_after })
+                    if attempt < MAX_ATTEMPTS && (code == StatusCode::TOO_MANY_REQUESTS || code.is_server_error()) =>
+                {
+                    let seconds = retry_after.unwrap_or(RETRY_SECONDS * attempt).min(MAX_RETRY_SECONDS);
+                    self.pause(Duration::from_secs(seconds)).await;
+                    attempt += 1;
+                }
+                answer => return answer,
+            }
+        }
+    }
 }
 
-/// The error of a service that did not answer. A `reqwest` error text can hold a key in its
-/// address, so this removes the address.
-fn unavailable(error: reqwest::Error) -> ApiError {
-    failed(error.without_url().to_string())
+/// Why a service gave no usable answer.
+#[derive(Debug)]
+pub enum Failure {
+    Status { code: StatusCode, retry_after: Option<u64> },
+    Other(String),
 }
 
-fn failed(reason: String) -> ApiError {
-    ApiError::new("media.sourceUnavailable", 502, format!("A media source did not answer: {reason}"))
+impl Failure {
+    pub fn is(&self, wanted: StatusCode) -> bool {
+        matches!(self, Failure::Status { code, .. } if *code == wanted)
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failure::Status { code, .. } => write!(f, "status {code}"),
+            Failure::Other(reason) => write!(f, "{reason}"),
+        }
+    }
+}
+
+impl From<Failure> for ApiError {
+    fn from(failure: Failure) -> Self {
+        ApiError::new("media.sourceUnavailable", 502, format!("A media source did not answer: {failure}"))
+    }
+}
+
+/// A `reqwest` error text can hold a key in its address, so this removes the address.
+impl From<reqwest::Error> for Failure {
+    fn from(error: reqwest::Error) -> Self {
+        Failure::Other(error.without_url().to_string())
+    }
+}
+
+async fn request<T: DeserializeOwned>(request: RequestBuilder) -> std::result::Result<T, Failure> {
+    let response = request.send().await?;
+    let code = response.status();
+    if !code.is_success() {
+        let seconds = response.headers().get(header::RETRY_AFTER).and_then(|value| value.to_str().ok()?.parse().ok());
+        return Err(Failure::Status { code, retry_after: seconds });
+    }
+    Ok(response.json().await?)
 }
 
 /// Sends a request. `None` means that the service does not know the item.
-async fn send(request: RequestBuilder) -> Result<Option<Value>> {
-    let response = request.send().await.map_err(unavailable)?;
-    match response.status() {
-        StatusCode::NOT_FOUND => Ok(None),
-        status if status.is_success() => response.json().await.map(Some).map_err(unavailable),
-        status => Err(failed(format!("status {status}"))),
+async fn send(builder: RequestBuilder) -> Result<Option<Value>> {
+    match request(builder).await {
+        Err(failure) if failure.is(StatusCode::NOT_FOUND) => Ok(None),
+        answer => Ok(Some(answer?)),
     }
 }
 
@@ -120,6 +192,6 @@ fn description(text: Option<&str>, language: &str) -> Value {
 }
 
 /// The year at the start of a date.
-fn year(date: Option<&str>) -> Option<i64> {
+pub fn year(date: Option<&str>) -> Option<i64> {
     date?.get(..4)?.parse().ok()
 }

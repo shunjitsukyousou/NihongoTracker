@@ -36,6 +36,19 @@ pub fn pick(value: &Value, fields: &[&str]) -> Value {
     Value::Object(found.collect::<Map<_, _>>())
 }
 
+/// The fields of a title on a card of Browse and the recommendations.
+pub fn card(media: &Value) -> Value {
+    json!({
+        "contentId": media["contentId"],
+        "type": media["type"],
+        "title": media["title"],
+        "contentImage": media["contentImage"],
+        "coverImage": media["coverImage"],
+        "isAdult": media["isAdult"] == true,
+        "isAdultImage": media["isAdultImage"] == true,
+    })
+}
+
 /// Reads a type from an address or a request. Light novels had the name `reading` before.
 pub fn parse_type(kind: &str) -> Result<&'static str> {
     let kind = kind.trim().to_lowercase();

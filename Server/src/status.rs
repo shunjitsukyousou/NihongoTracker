@@ -1,7 +1,7 @@
 //! The status of a title in the immersion list. Logs start a title and can complete it.
 use std::collections::BTreeSet;
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
@@ -11,9 +11,9 @@ use crate::user::owner_id;
 
 pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
 
-const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
+pub const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
 
-fn key(kind: &str, media_id: &str) -> String {
+pub fn key(kind: &str, media_id: &str) -> String {
     format!("{kind}:{media_id}")
 }
 
@@ -61,7 +61,9 @@ fn new_status(user: &str, kind: &str, media_id: &str) -> Value {
     })
 }
 
-pub fn after_new_log(store: &Store, log: &Log, media: Option<&Value>) -> Option<Change> {
+/// Starts or completes a title. All logs must be of this title.
+pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Option<Change> {
+    let log = new.first()?;
     let id = log.media_id.as_deref()?;
     let kind = log.kind.as_str();
     if !LISTED.contains(&kind) {
@@ -76,7 +78,7 @@ pub fn after_new_log(store: &Store, log: &Log, media: Option<&Value>) -> Option<
         status["status"] = json!("in_progress");
     }
     let logs = store.logs().filter(|other| other.kind == kind && other.media_id.as_deref() == Some(id));
-    let status = evaluate(status, is_finished(kind, media, logs.chain([log])));
+    let status = evaluate(status, is_finished(kind, media, logs.chain(new)));
     Some(Change::Put(Kind::MediaStatus, key, status))
 }
 
@@ -112,6 +114,25 @@ pub fn read_title(kind: &Value, media_id: &Value) -> Result<(String, String)> {
     Ok((kind, id))
 }
 
+/// The status of a title in the list. An old record can have only `completed`.
+pub fn current<'a>(store: &'a Store, kind: &str, media_id: &str) -> Option<&'a str> {
+    let status = store.document(Kind::MediaStatus, &key(kind, media_id))?;
+    status["status"].as_str().or_else(|| (status["completed"] == true).then_some("completed"))
+}
+
+/// The record of a title after the user chose its status. `date` is for a completed title.
+pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, date: DateTime<Utc>) -> Value {
+    let completed = wanted == Some("completed");
+    let saved = store.document(Kind::MediaStatus, &key(kind, media_id)).cloned();
+    let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), kind, media_id));
+    status["status"] = json!(wanted);
+    status["completed"] = json!(completed);
+    status["completedAt"] = json!(completed.then(|| date_text(&date)));
+    status["autoCompleteSuppressed"] = json!(!completed);
+    status["hiddenFromList"] = json!(false);
+    status
+}
+
 /// Sets the status that the user chose. The source `auto` means that the page saw the last log of
 /// a title, so later logs can change the status again.
 pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
@@ -137,13 +158,7 @@ pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
     let completed = wanted == Some("completed");
     let date = body["completedAt"].as_str().and_then(parse_date).unwrap_or_else(Utc::now);
     let key = key(&kind, &id);
-    let saved = store.document(Kind::MediaStatus, &key).cloned();
-    let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), &kind, &id));
-    status["status"] = json!(wanted);
-    status["completed"] = json!(completed);
-    status["completedAt"] = json!(completed.then(|| date_text(&date)));
-    status["autoCompleteSuppressed"] = json!(!completed);
-    status["hiddenFromList"] = json!(false);
+    let status = chosen(store, &kind, &id, wanted, date);
     store.apply(vec![Change::Put(Kind::MediaStatus, key, status.clone())])?;
     Ok(json!({
         "mediaId": id, "type": kind, "status": status["status"], "isCompleted": completed,

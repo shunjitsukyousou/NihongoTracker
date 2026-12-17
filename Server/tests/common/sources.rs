@@ -13,6 +13,10 @@ use serde_json::{json, Value};
 pub struct Sources {
     requests: Arc<Mutex<Vec<String>>>,
     down: Arc<AtomicBool>,
+    /// Texts of requests that get an error status once.
+    refused: Arc<Mutex<Vec<(String, u16)>>>,
+    /// The AniList activity, with the newest entry first.
+    pub activity: Arc<Mutex<Vec<Value>>>,
 }
 
 fn anime(id: i64, native: &str, romaji: &str, episodes: Value) -> Value {
@@ -29,6 +33,21 @@ fn vn(id: &str) -> Value {
 
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
+        "/anilist/token" => json!({ "access_token": "secret-token", "expires_in": 1000 }),
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("Viewer")) => {
+            json!({ "data": { "Viewer": { "id": 77, "name": "cat", "avatar": { "large": "https://s4.anilist.co/c.jpg" } } } })
+        }
+        "/anilist" if body["variables"]["formats"].is_array() => {
+            let is_anime = body["variables"]["formats"][0] == "TV";
+            let mut media = vec![anime(1, "猫物語", "Nekomonogatari", json!(4)), anime(3, "犬物語", "Inumonogatari", json!(12))];
+            for (media, popularity) in media.iter_mut().zip([900, 9000]) {
+                media["popularity"] = json!(popularity);
+                media["averageScore"] = json!(80);
+                media["tags"] = json!([{ "id": 1, "name": "Cats", "rank": 90 }]);
+            }
+            media.truncate(if is_anime { 2 } else { 0 });
+            json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
+        }
         "/anilist" => {
             let variables = &body["variables"];
             let manga = |id, format| {
@@ -47,11 +66,29 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             };
             json!({ "data": { "Page": { "media": all.into_iter().filter(wanted).collect::<Vec<_>>() } } })
         }
+        "/vndb/user" => json!({ "cat": { "id": "u5", "username": "Cat" }, "nobody": null }),
+        "/vndb/ulist" => json!({ "more": body["page"] == 1, "results": if body["page"] == 1 {
+            json!([
+                { "id": "v1", "labels": [{ "id": 2 }, { "id": 7 }], "finished": "2024-02-03", "vn": vn("v1") },
+                { "id": "v2", "labels": [{ "id": 1 }], "finished": null, "vn": vn("v2") },
+                { "id": "v9", "labels": [{ "id": 12 }], "vn": vn("v9") },
+            ])
+        } else {
+            json!([{ "id": "v3", "labels": [{ "id": 5 }], "vn": vn("v3") }])
+        } }),
+        "/vndb/vn" if body["sort"] == "votecount" => json!({ "results": [{ "id": "v1" }, { "id": "v2" }], "more": false }),
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
         "/vndb/vn" => {
             let text = body["filters"].to_string();
             let ids = ["v1", "v2"].into_iter().filter(|id| text.contains("search") || text.contains(&format!("\"{id}\"")));
-            json!({ "results": ids.map(vn).collect::<Vec<_>>() })
+            let details = |id: &str| {
+                let mut vn = vn(id);
+                (vn["votecount"], vn["rating"]) = (json!(100), json!(75.5));
+                vn["tags"] = json!([{ "id": "g1", "name": "Drama", "category": "cont", "rating": 3, "spoiler": 0, "lie": false }]);
+                vn["va"] = json!([{ "staff": { "id": "s1", "name": "Voice" }, "character": { "vns": [] } }]);
+                vn
+            };
+            json!({ "results": ids.map(details).collect::<Vec<_>>() })
         }
         "/vndb/character" => json!({
             "results": [
@@ -61,9 +98,15 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             ],
             "more": false,
         }),
+        "/jiten/media-deck/get-media-decks-by-type/1" => json!([
+            { "difficultyRaw": 2.5, "links": [{ "linkType": 4, "url": "https://anilist.co/anime/3/" }] },
+            { "difficultyRaw": 1.5, "isTrending": true, "popularityRank": 8, "links": [{ "linkType": 2, "url": "https://vndb.org/v2" }] },
+            { "difficultyRaw": -1, "links": null },
+        ]),
         "/jiten/media-deck/get-media-decks" if query.contains("mediaType=2") => json!({ "data": [
             { "deckId": 70, "mediaType": 2, "originalTitle": "猫の店", "releaseDate": "2020-01-01", "childrenDeckCount": 8, "links": [] },
         ] }),
+        "/jiten/media-deck/get-media-decks" if query.contains("sortBy") => json!({ "data": [], "totalItems": 0 }),
         "/jiten/media-deck/by-link-id/4/1" | "/jiten/media-deck/by-link-id/2/v1" => json!([5]),
         "/jiten/media-deck/5/detail" => {
             json!({ "data": { "mainDeck": { "deckId": 5, "mediaType": 1, "difficultyRaw": 5, "characterCount": 9000 } } })
@@ -96,6 +139,21 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
     if sources.down.load(Ordering::SeqCst) {
         return StatusCode::BAD_GATEWAY.into_response();
     }
+    let text = format!("{path}?{query} {body}");
+    {
+        let mut refused = sources.refused.lock().unwrap();
+        if let Some(place) = refused.iter().position(|(part, _)| text.contains(part)) {
+            let code = refused.remove(place).1;
+            return StatusCode::from_u16(code).unwrap().into_response();
+        }
+    }
+    if path == "/anilist" && text.contains("activities(") {
+        let page = body["variables"]["page"].as_u64().unwrap() as usize;
+        let all = sources.activity.lock().unwrap().clone();
+        let items: Vec<Value> = all.iter().skip((page - 1) * 50).take(50).cloned().collect();
+        let more = all.len() > page * 50;
+        return Json(json!({ "data": { "Page": { "pageInfo": { "hasNextPage": more }, "activities": items } } })).into_response();
+    }
     match answer(&path, &query, &body) {
         Value::Null => StatusCode::NOT_FOUND.into_response(),
         answer => Json(answer).into_response(),
@@ -111,6 +169,8 @@ impl Sources {
         tokio::spawn(async move { axum::serve(listener, app).await });
         let config = Config {
             anilist: format!("{base}/anilist"),
+            anilist_sign_in: format!("{base}/anilist"),
+            anilist_keys: Some(("client".into(), "key".into())),
             vndb: format!("{base}/vndb"),
             jiten: format!("{base}/jiten"),
             tvmaze: format!("{base}/tvmaze"),
@@ -124,6 +184,11 @@ impl Sources {
 
     pub fn set_down(&self, down: bool) {
         self.down.store(down, Ordering::SeqCst);
+    }
+
+    /// Answers the next request that contains a text with an error status.
+    pub fn refuse(&self, text: &str, status: u16) {
+        self.refused.lock().unwrap().push((text.into(), status));
     }
 
     /// Counts the requests that contain a text, and forgets all requests.

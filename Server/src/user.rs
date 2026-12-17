@@ -73,6 +73,10 @@ pub fn owner_id(store: &Store) -> String {
     owner(store)["_id"].as_str().unwrap_or_default().to_string()
 }
 
+pub fn hides_adult(store: &Store) -> bool {
+    owner(store)["settings"]["hideAdultFromSearch"] == true
+}
+
 pub fn day_rule(store: &Store) -> DayRule {
     let settings = &owner(store)["settings"];
     DayRule::new(
