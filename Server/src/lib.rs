@@ -1,13 +1,22 @@
 //! Local NihongoTracker server. One person uses it, so every request acts as the owner.
 pub mod api;
+pub mod customization;
 pub mod day;
 pub mod error;
 pub mod goals;
+pub mod immersion_list;
+pub mod insights;
 pub mod level;
 pub mod log;
+pub mod long_term_goals;
+pub mod media;
 pub mod paths;
+pub mod settings;
+pub mod statistics;
 pub mod stats;
 pub mod status;
 pub mod store;
+pub mod uploads;
 pub mod user;
+pub mod wrapped;
 pub mod xp;

@@ -4,58 +4,17 @@ use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use chrono::{DateTime, Utc};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
+use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::log::{is_id, new_id, parse_date, Log, LOG_TYPES};
+use crate::media::{name as media_name, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
 use crate::{stats, user};
-
-struct Params(Vec<(String, String)>);
-
-impl Params {
-    fn new(query: Option<String>) -> Self {
-        let query = query.unwrap_or_default();
-        Self(
-            form_urlencoded::parse(query.as_bytes())
-                // The frontend writes a list as `type[]=a&type[]=b`.
-                .map(|(key, value)| (key.split('[').next().unwrap_or_default().to_string(), value.into_owned()))
-                .filter(|(_, value)| !value.is_empty())
-                .collect(),
-        )
-    }
-
-    fn all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
-        self.0.iter().filter(move |(key, _)| key == name).map(|(_, value)| value.as_str())
-    }
-
-    fn one(&self, name: &str) -> Option<&str> {
-        self.0.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
-    }
-
-    fn number(&self, name: &str) -> Option<f64> {
-        self.one(name)?.trim().parse().ok().filter(|value: &f64| value.is_finite())
-    }
-
-    fn count(&self, name: &str, default: usize) -> usize {
-        self.one(name).and_then(|value| value.parse().ok()).unwrap_or(default)
-    }
-}
-
-const TITLES: [&str; 3] = ["contentTitleNative", "contentTitleRomaji", "contentTitleEnglish"];
-
-fn media_name(media: Option<&Value>) -> Option<&str> {
-    let title = &media?["title"];
-    TITLES.iter().find_map(|name| title[*name].as_str().filter(|text| !text.is_empty()))
-}
-
-fn pick(value: &Value, fields: &[&str]) -> Value {
-    let found = fields.iter().filter_map(|field| Some((field.to_string(), value.get(*field)?.clone())));
-    Value::Object(found.collect::<Map<_, _>>())
-}
 
 fn log_media<'a>(store: &'a Store, log: &Log) -> Option<&'a Value> {
     store.media(log.media_id.as_deref()?, &log.kind)

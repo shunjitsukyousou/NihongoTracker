@@ -2,13 +2,39 @@
 use chrono::Utc;
 use serde_json::{json, Map, Value};
 
+use crate::customization;
 use crate::day::DayRule;
 use crate::error::Result;
 use crate::log::{date_text, new_id};
+use crate::settings;
 use crate::stats;
 use crate::store::{Change, Kind, Store};
 
 const DEFAULT_USERNAME: &str = "learner";
+
+pub fn default_settings() -> Value {
+    json!({
+        "blurAdultContent": true,
+        "customThemes": [],
+        "profileThemeId": null,
+        "hideUnmatchedLogsAlert": false,
+        "hideAdultFromSearch": false,
+        "timezone": "UTC",
+        "weekStartsOn": 1,
+        "dayStartHour": 0,
+        "language": "en",
+        "hiddenRecentMedia": [],
+        "statsLayout": [],
+        "profileLayout": [],
+        "notificationsLastViewedAt": null,
+        "insightsDigest": { "weekly": false, "monthly": false },
+        "lastSeenChangelogAt": null,
+        "socialPrivacy": {
+            "profile": "public", "immersionActivity": "public", "statistics": "public",
+            "commenting": "everyone", "immersionPresence": true
+        }
+    })
+}
 
 fn default_user(username: &str) -> Value {
     let now = date_text(&Utc::now());
@@ -25,33 +51,8 @@ fn default_user(username: &str) -> Value {
         "favorites": [],
         "createdAt": now,
         "updatedAt": now,
-        "settings": {
-            "blurAdultContent": true,
-            "customThemes": [],
-            "profileThemeId": null,
-            "hideUnmatchedLogsAlert": false,
-            "hideAdultFromSearch": false,
-            "timezone": "UTC",
-            "weekStartsOn": 1,
-            "dayStartHour": 0,
-            "language": "en",
-            "hiddenRecentMedia": [],
-            "statsLayout": [],
-            "profileLayout": [],
-            "notificationsLastViewedAt": null,
-            "insightsDigest": { "weekly": false, "monthly": false },
-            "lastSeenChangelogAt": null,
-            "socialPrivacy": {
-                "profile": "public", "immersionActivity": "public", "statistics": "public",
-                "commenting": "everyone", "immersionPresence": true
-            }
-        },
-        "customization": {
-            "nameEffect": "none", "nameColor1": "", "nameColor2": "", "namePulseIntensity": 60,
-            "namePulseSpeed": 3, "avatarFrame": "none", "frameColor1": "", "frameColor2": "",
-            "frameColor3": "", "frameText": "", "profileAccent": "default", "accentColor": "",
-            "signatureStat": "none", "equippedTitle": "", "bannerEffect": "none"
-        }
+        "settings": default_settings(),
+        "customization": customization::default(),
     })
 }
 
@@ -94,7 +95,10 @@ pub fn change(store: &Store, edit: impl FnOnce(&mut Value)) -> Change {
 pub fn authenticated(store: &Store) -> Value {
     let mut user = owner(store).clone();
     user["stats"] = stats::user_stats(store, day_rule(store), Utc::now());
-    user["discordId"] = json!("");
+    user["favorites"] = json!(settings::favorites(store));
+    if user["discordId"].is_null() {
+        user["discordId"] = json!("");
+    }
     user["patreon"] = json!({ "tier": "consumer", "isActive": true, "hideBadge": true });
     user["moderation"] = json!({ "banned": false, "banReason": "" });
     user
@@ -102,11 +106,16 @@ pub fn authenticated(store: &Store) -> Value {
 
 pub fn profile(store: &Store) -> Value {
     let mut user = authenticated(store);
+    let signature = customization::signature(store, &user["stats"]);
     let id = user["_id"].clone();
     let layouts = [user["settings"]["statsLayout"].clone(), user["settings"]["profileLayout"].clone()];
     let fields: &mut Map<String, Value> = user.as_object_mut().expect("user is an object");
     let [stats_layout, profile_layout] = layouts;
     fields.insert("id".into(), id);
+    fields.insert("signature".into(), signature);
+    if let Some((field, theme)) = settings::profile_theme(store) {
+        fields.insert(field.into(), theme);
+    }
     fields.insert("statsLayout".into(), stats_layout);
     fields.insert("profileLayout".into(), profile_layout);
     fields.insert(

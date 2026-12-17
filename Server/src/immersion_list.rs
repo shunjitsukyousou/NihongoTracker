@@ -1,0 +1,129 @@
+//! The immersion list and the numbers for its estimates.
+use std::collections::BTreeMap;
+
+use chrono::{DateTime, Duration, Utc};
+use serde_json::{json, Value};
+
+use crate::insights::has_speed;
+use crate::log::{category, date_text, Category, Log};
+use crate::media;
+use crate::stats::{minutes_with_shows, number};
+use crate::status::LISTED;
+use crate::store::{Kind, Store};
+use crate::xp::round;
+
+const WINDOW_DAYS: i64 = 90;
+const MIN_SPEED_MINUTES: f64 = 60.0;
+/// A new user divides by at least this many days, so one busy day does not raise the pace.
+const MIN_PACE_DAYS: i64 = 14;
+const WATCHED: [&str; 3] = ["anime", "movie", "tv show"];
+
+fn matches(filter: &str, status: Option<&str>, completed: bool) -> bool {
+    match filter {
+        "all" => true,
+        "completed" => completed,
+        "incomplete" => !completed && status.is_none(),
+        _ => status == Some(filter),
+    }
+}
+
+fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
+    let sum = |value: fn(&Log) -> Option<f64>| number(logs.iter().filter_map(|log| value(log)).sum());
+    let mut entry = media.clone();
+    if let (Some(first), Some(last)) = (logs.iter().map(|log| log.date).min(), logs.iter().map(|log| log.date).max()) {
+        entry["firstLogDate"] = json!(date_text(&first));
+        entry["lastLogDate"] = json!(date_text(&last));
+    }
+    entry["logCount"] = json!(logs.len());
+    entry["totalXp"] = json!(logs.iter().map(|log| log.xp).sum::<i64>());
+    entry["totalChars"] = sum(|log| log.chars);
+    entry["totalEpisodes"] = sum(|log| log.episodes);
+    entry["totalTime"] = sum(|log| log.time);
+    // A YouTube channel has no status.
+    let status = if media["type"] == "video" { &Value::Null } else { status };
+    entry["isCompleted"] = json!(status["completed"] == true);
+    entry["completedAt"] = status["completedAt"].clone();
+    entry["mediaStatus"] = status["status"].clone();
+    entry
+}
+
+/// The titles by type. `filter` is a status, `incomplete` for titles without one, or `all`.
+pub fn list(store: &Store, filter: &str) -> Value {
+    let mut logs: BTreeMap<(&str, &str), Vec<&Log>> = BTreeMap::new();
+    for log in store.logs().filter(|log| !log.private) {
+        if let Some(id) = log.media_id.as_deref() {
+            logs.entry((&log.kind, id)).or_default().push(log);
+        }
+    }
+    // A title can have a status and only private logs.
+    for status in store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string()) {
+        if let (Some(kind), Some(id)) = (status["type"].as_str(), status["mediaId"].as_str()) {
+            logs.entry((kind, id)).or_default();
+        }
+    }
+    let mut result = json!({});
+    for kind in LISTED {
+        let mut entries: Vec<Value> = logs
+            .iter()
+            .filter(|((found, _), _)| *found == kind)
+            .filter_map(|((_, id), logs)| {
+                let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).unwrap_or(&Value::Null);
+                let entry = entry(store.title(id, kind)?, status, logs);
+                let shown = status["hiddenFromList"] != true
+                    && matches(filter, entry["mediaStatus"].as_str(), entry["isCompleted"] == true);
+                shown.then_some(entry)
+            })
+            .collect();
+        entries.sort_by(|a, b| media::name(Some(a)).cmp(&media::name(Some(b))));
+        result[kind] = json!(entries);
+    }
+    result
+}
+
+pub fn stats(store: &Store, now: DateTime<Utc>) -> Value {
+    let since = now - Duration::days(WINDOW_DAYS);
+    let speed = |since: Option<DateTime<Utc>>| {
+        store
+            .logs()
+            .filter(|log| has_speed(log) && since.is_none_or(|since| log.date >= since))
+            .fold((0.0, 0.0), |(chars, time), log| (chars + log.chars.unwrap_or(0.0), time + log.time.unwrap_or(0.0)))
+    };
+    let mut window = Some(WINDOW_DAYS);
+    let (mut chars, mut time) = speed(Some(since));
+    if time < MIN_SPEED_MINUTES {
+        window = None;
+        (chars, time) = speed(None);
+    }
+    let known = time >= MIN_SPEED_MINUTES;
+
+    let (mut read, mut watched, mut first) = (0.0, 0.0, None);
+    for log in store.logs().filter(|log| log.date >= since) {
+        if category(&log.kind) == Some(Category::Reading) {
+            read += log.chars.unwrap_or(0.0);
+        } else if WATCHED.contains(&log.kind.as_str()) {
+            watched += minutes_with_shows(log);
+        } else {
+            continue;
+        }
+        first = Some(first.map_or(log.date, |first: DateTime<Utc>| first.min(log.date)));
+    }
+    let days = first.map_or(WINDOW_DAYS, |first| {
+        // A started day counts as a full one.
+        let days = ((now - first).num_seconds() as f64 / 86400.0).ceil() as i64;
+        days.clamp(MIN_PACE_DAYS, WINDOW_DAYS)
+    });
+    json!({
+        "readingSpeed": {
+            "charsPerHour": known.then(|| number(round(chars / time * 60.0, 1.0))),
+            "hours": number(if known { round(time / 60.0, 10.0) } else { 0.0 }),
+            "windowDays": window,
+        },
+        "pace": {
+            "charsPerDay": number(round(read / days as f64, 1.0)),
+            "watchMinutesPerDay": number(round(watched / days as f64, 10.0)),
+            "days": days,
+        },
+        // The counts of titles without a length come from Jiten, which is part of the media search.
+        "characterCounts": {},
+    })
+}

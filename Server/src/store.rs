@@ -37,17 +37,19 @@ pub enum Kind {
     User,
     Tag,
     DailyGoal,
+    LongTermGoal,
     MediaStatus,
 }
 
 impl Kind {
-    const ALL: [Kind; 4] = [Kind::User, Kind::Tag, Kind::DailyGoal, Kind::MediaStatus];
+    const ALL: [Kind; 5] = [Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus];
 
     fn name(self) -> &'static str {
         match self {
             Kind::User => "user",
             Kind::Tag => "tag",
             Kind::DailyGoal => "dailyGoal",
+            Kind::LongTermGoal => "longTermGoal",
             Kind::MediaStatus => "mediaStatus",
         }
     }
@@ -201,6 +203,11 @@ impl Store {
         items.iter().find(|item| media_type(item) == kind).or_else(|| items.first())
     }
 
+    /// Finds a title only when its type is also the same.
+    pub fn title(&self, id: &str, kind: &str) -> Option<&Value> {
+        self.media(id, kind).filter(|media| media_type(media) == kind)
+    }
+
     pub fn all_media(&self) -> impl Iterator<Item = &Value> {
         self.media.values().flatten()
     }
@@ -212,6 +219,10 @@ impl Store {
 
     pub fn document(&self, kind: Kind, id: &str) -> Option<&Value> {
         self.documents.get(&(kind, id.to_string()))
+    }
+
+    pub fn document_ids(&self, kind: Kind) -> impl Iterator<Item = &str> {
+        self.documents.range((kind, String::new())..).take_while(move |((found, _), _)| *found == kind).map(|((_, id), _)| id.as_str())
     }
 
     pub fn documents(&self, kind: Kind) -> impl Iterator<Item = &Value> {

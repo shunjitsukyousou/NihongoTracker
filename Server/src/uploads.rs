@@ -1,0 +1,188 @@
+//! The avatar and banner files. Each upload gets a new name, so browsers can keep the files.
+use std::fs;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+use chrono::Utc;
+use gif::{DecodeOptions, DisposalMethod, Encoder, Frame};
+use serde_json::{json, Value};
+
+use crate::error::{ApiError, Result};
+use crate::log::new_id;
+use crate::xp::round;
+
+pub const URL: &str = "/api/uploads";
+pub const MAX_BYTES: usize = 8 * 1024 * 1024;
+const GIF: &str = "image/gif";
+/// The server reads the type of a file from its name.
+const TYPES: [(&str, &str); 5] = [
+    ("image/jpeg", "jpg"),
+    ("image/png", "png"),
+    (GIF, "gif"),
+    ("image/webp", "webp"),
+    ("image/svg+xml", "svg"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    Avatar,
+    Banner,
+}
+
+impl Slot {
+    pub const ALL: [Slot; 2] = [Slot::Avatar, Slot::Banner];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Slot::Avatar => "avatar",
+            Slot::Banner => "banner",
+        }
+    }
+}
+
+pub struct File {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Crop {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+}
+
+impl Crop {
+    /// Reads the crop area that the form sends as JSON text.
+    pub fn parse(text: &str, field: &str) -> Result<Self> {
+        let error = |code, message: String| ApiError::new(code, 400, message).params(json!({ "field": field }));
+        let data: Value = serde_json::from_str(text)
+            .map_err(|_| error("upload.fieldInvalidJson", format!("{field} must be valid JSON")))?;
+        let read = |name: &str| {
+            let number = data[name].as_f64().map(|number| round(number, 1.0));
+            number.ok_or_else(|| error("upload.fieldNotFinite", format!("{field}.{name} must be a finite number")))
+        };
+        let (x, y, width, height) = (read("x")?, read("y")?, read("width")?, read("height")?);
+        if x < 0.0 || y < 0.0 {
+            return Err(error("upload.fieldNegative", format!("{field} coordinates must be 0 or greater")));
+        }
+        if width <= 0.0 || height <= 0.0 {
+            let message = format!("{field} width and height must be greater than 0");
+            return Err(error("upload.fieldDimensionsPositive", message));
+        }
+        // A number that is too large stays outside the image, so the bounds check finds it.
+        Ok(Self { x: x as u32, y: y as u32, width: width as u32, height: height as u32 })
+    }
+}
+
+impl File {
+    pub fn check(&self) -> Result<()> {
+        if !TYPES.iter().any(|(mime, _)| *mime == self.mime) {
+            let message = "Only image files are allowed (JPEG, PNG, GIF, WebP, SVG)";
+            return Err(ApiError::new("upload.invalidImageType", 400, message));
+        }
+        if self.bytes.len() > MAX_BYTES {
+            return Err(too_large());
+        }
+        Ok(())
+    }
+
+    pub fn is_gif(&self) -> bool {
+        self.mime == GIF
+    }
+}
+
+pub fn too_large() -> ApiError {
+    let max = (MAX_BYTES / 1024 / 1024).to_string();
+    ApiError::new("upload.fileTooLarge", 400, format!("File size exceeds the {max}MB limit")).params(json!({ "max": max }))
+}
+
+/// Cuts an area out of each frame. The colors and times of the frames do not change.
+pub fn crop_gif(bytes: &[u8], crop: Crop) -> Result<Vec<u8>> {
+    let failed = |_| ApiError::new("upload.gifCropFailed", 400, "Failed to crop animated GIF");
+    let mut decoder = DecodeOptions::new().read_info(bytes).map_err(failed)?;
+    let inside = |start: u32, length: u32, size: u16| {
+        start.checked_add(length).is_some_and(|end| end <= u32::from(size))
+    };
+    if !inside(crop.x, crop.width, decoder.width()) || !inside(crop.y, crop.height, decoder.height()) {
+        let message = "Crop area exceeds GIF bounds. Please reselect the crop area and try again.";
+        return Err(ApiError::new("upload.cropOutOfBounds", 400, message));
+    }
+    let [x, y, width, height] = [crop.x, crop.y, crop.width, crop.height].map(|value| value as usize);
+    let palette = decoder.global_palette().unwrap_or_default().to_vec();
+    let mut result = Vec::new();
+    let failed_write = |_| ApiError::new("upload.gifCropFailed", 500, "Failed to crop animated GIF");
+    let mut encoder = Encoder::new(&mut result, width as u16, height as u16, &palette).map_err(failed_write)?;
+    let mut has_frame = false;
+    encoder.set_repeat(decoder.repeat()).map_err(failed_write)?;
+    while let Some(frame) = decoder.read_next_frame().map_err(failed)? {
+        let (left, top) = (usize::from(frame.left), usize::from(frame.top));
+        let (frame_width, frame_height) = (usize::from(frame.width), usize::from(frame.height));
+        let columns = left.max(x)..(left + frame_width).min(x + width);
+        let rows = top.max(y)..(top + frame_height).min(y + height);
+        let mut cut = Frame {
+            delay: frame.delay,
+            dispose: frame.dispose,
+            transparent: frame.transparent,
+            palette: frame.palette.clone(),
+            ..Frame::default()
+        };
+        if columns.is_empty() || rows.is_empty() {
+            // The frame changes nothing in this area, but its time must stay.
+            cut.dispose = DisposalMethod::Keep;
+            cut.transparent = Some(0);
+            cut.palette = Some(vec![0; 6]);
+            (cut.width, cut.height, cut.buffer) = (1, 1, vec![0].into());
+        } else {
+            let mut pixels = Vec::with_capacity(columns.len() * rows.len());
+            for row in rows.clone() {
+                let line = (row - top) * frame_width;
+                pixels.extend_from_slice(&frame.buffer[line + columns.start - left..line + columns.end - left]);
+            }
+            (cut.left, cut.top) = ((columns.start - x) as u16, (rows.start - y) as u16);
+            (cut.width, cut.height, cut.buffer) = (columns.len() as u16, rows.len() as u16, pixels.into());
+        }
+        encoder.write_frame(&cut).map_err(failed_write)?;
+        has_frame = true;
+    }
+    if !has_frame {
+        return Err(ApiError::new("upload.gifCropFailed", 400, "Failed to crop animated GIF"));
+    }
+    drop(encoder);
+    Ok(result)
+}
+
+/// Saves a file and returns its address.
+pub fn save(folder: &Path, slot: Slot, file: &File) -> Result<String> {
+    let extension = TYPES.iter().find(|(mime, _)| *mime == file.mime).map_or("bin", |(_, extension)| extension);
+    let name = slot.name();
+    let key = format!("{name}s/{name}-{}-{}.{extension}", Utc::now().timestamp_millis(), new_id());
+    let write = || {
+        fs::create_dir_all(folder.join(format!("{name}s")))?;
+        fs::File::create_new(folder.join(&key))?.write_all(&file.bytes)
+    };
+    write().map_err(|error: std::io::Error| {
+        eprintln!("Could not save an upload: {error}");
+        ApiError::new("upload.storageFailed", 500, "Error uploading file to storage")
+    })?;
+    Ok(format!("{URL}/{key}"))
+}
+
+/// The file of an address, or `None` for an address outside the upload folder.
+fn path_of(folder: &Path, url: &str) -> Option<PathBuf> {
+    let key = url.strip_prefix(URL)?.strip_prefix('/')?;
+    let safe = |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains(['\\', ':', '\0']);
+    key.split('/').all(safe).then(|| folder.join(key))
+}
+
+/// Deletes a file. A failure must not stop the change of the profile.
+pub fn delete(folder: &Path, url: &str) {
+    let Some(path) = path_of(folder, url) else { return };
+    match fs::remove_file(&path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            eprintln!("Could not delete {}: {error}", path.display());
+        }
+        _ => {}
+    }
+}

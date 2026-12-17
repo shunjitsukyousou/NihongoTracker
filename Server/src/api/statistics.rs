@@ -1,0 +1,121 @@
+use axum::extract::{Path, RawQuery, State};
+use axum::Json;
+use chrono::{NaiveDate, Utc};
+use serde_json::{json, Value};
+
+use super::params::Params;
+use super::App;
+use crate::day::DayRule;
+use crate::error::{ApiError, Result};
+use crate::log::is_id;
+use crate::statistics::{self, Query, Range, TYPES};
+use crate::{immersion_list, insights, user, wrapped};
+
+const MAX_TOP_MEDIA: usize = 5;
+
+fn date(params: &Params, name: &str) -> Result<Option<NaiveDate>> {
+    let date = params.one(name).map(str::parse).transpose();
+    date.map_err(|_| ApiError::invalid(format!("Invalid {name} date")))
+}
+
+/// The day rule of the viewer. The settings of the owner fill the missing parts.
+fn rule(params: &Params, saved: DayRule) -> Result<DayRule> {
+    let mut rule = saved;
+    if let Some(zone) = params.one("timezone") {
+        rule.tz = zone.parse().map_err(|_| ApiError::new("user.invalidTimezone", 400, "Invalid timezone"))?;
+    }
+    if let Some(hour) = params.one("dayStartHour").and_then(|hour| hour.parse().ok()) {
+        rule = DayRule::new(rule.tz.name(), hour);
+    }
+    Ok(rule)
+}
+
+fn tags(params: &Params, name: &str) -> Vec<String> {
+    params.all(name).flat_map(|list| list.split(',')).filter(|id| is_id(id)).map(String::from).collect()
+}
+
+pub async fn report(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let store = app.owner(&name)?;
+    let params = Params::new(query);
+    let mut types: Vec<String> = params.all("type").map(String::from).collect();
+    if let Some(unknown) = types.iter().find(|kind| *kind != "all" && !TYPES.contains(&kind.as_str())) {
+        return Err(ApiError::invalid(format!("Invalid type: {unknown}")));
+    }
+    if types.iter().any(|kind| kind == "all") {
+        types.clear();
+    }
+    let range = Range::parse(params.one("timeRange").unwrap_or("total"));
+    let query = Query {
+        range: range.ok_or_else(|| ApiError::invalid("Invalid time range"))?,
+        types,
+        start: date(&params, "start")?,
+        end: date(&params, "end")?,
+        rule: rule(&params, user::day_rule(&store))?,
+        included_tags: tags(&params, "includedTags"),
+        excluded_tags: tags(&params, "excludedTags"),
+        top_media: params.count("topMedia", 0).min(MAX_TOP_MEDIA),
+    };
+    Ok(Json(statistics::report(&store, &query, Utc::now())))
+}
+
+pub async fn timeline(
+    State(app): State<App>,
+    Path(name): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Value>> {
+    let store = app.owner(&name)?;
+    let params = Params::new(query);
+    // The chart draws calendar days, so the day start hour does not apply.
+    let rule = DayRule::new(rule(&params, user::day_rule(&store))?.tz.name(), 0);
+    let kind = params.one("type").filter(|kind| *kind != "all");
+    Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
+}
+
+pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let store = app.owner(&name)?;
+    let params = Params::new(query);
+    let year = match params.one("year") {
+        None => None,
+        Some(_) => Some(params.number("year").ok_or_else(|| ApiError::invalid("Invalid year"))?),
+    };
+    let report = wrapped::report(&store, year, Utc::now());
+    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
+}
+
+pub async fn immersion_list(
+    State(app): State<App>,
+    Path(name): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Value>> {
+    let store = app.owner(&name)?;
+    let params = Params::new(query);
+    let filters = ["all", "completed", "incomplete", "in_progress", "dropped", "paused", "planning"];
+    let filter = match (params.one("status"), params.one("completed")) {
+        (Some(status), _) if filters.contains(&status) => status,
+        (_, Some("true" | "completed")) => "completed",
+        (_, Some("false" | "incomplete")) => "incomplete",
+        _ => "all",
+    };
+    Ok(Json(immersion_list::list(&store, filter)))
+}
+
+pub async fn immersion_list_stats(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(immersion_list::stats(&*app.owner(&name)?, Utc::now())))
+}
+
+pub async fn insights(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
+    Json(insights::report(&app.store(), Params::new(query).number("compareMonths"), Utc::now()))
+}
+
+pub async fn compare_periods(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let period = |first: &str, last: &str| {
+        let day = |name: &str| params.one(name)?.parse::<NaiveDate>().ok();
+        Some((day(first)?, day(last)?))
+    };
+    let periods = period("aStart", "aEnd").zip(period("bStart", "bEnd"));
+    let report = periods.and_then(|(a, b)| insights::compare(&app.store(), a, b));
+    report.map(Json).ok_or_else(|| {
+        ApiError::new("insights.invalidPeriod", 400, "Choose two valid periods of at most two years")
+    })
+}

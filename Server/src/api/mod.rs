@@ -1,15 +1,18 @@
 mod logs;
+mod params;
+mod settings;
+mod statistics;
 mod tags;
 
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post};
+use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -18,19 +21,23 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::error::{ApiError, Result};
 use crate::store::Store;
-use crate::{goals, stats, user};
+use crate::{goals, long_term_goals, stats, uploads, user};
 
 #[derive(Clone)]
-pub struct App(Arc<Mutex<Store>>);
+pub struct App {
+    store: Arc<Mutex<Store>>,
+    /// The folder of the avatar and banner files.
+    uploads: Arc<PathBuf>,
+}
 
 impl App {
-    pub fn new(store: Store) -> Self {
-        Self(Arc::new(Mutex::new(store)))
+    pub fn new(store: Store, uploads: PathBuf) -> Self {
+        Self { store: Arc::new(Mutex::new(store)), uploads: Arc::new(uploads) }
     }
 
     /// A panic in another request does not break the store, because SQLite saves before memory.
     pub fn store(&self) -> MutexGuard<'_, Store> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.store.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Checks that a profile address is the one of the owner.
@@ -121,19 +128,76 @@ async fn delete_goal(State(app): State<App>, Path(id): Path<String>) -> Result<S
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn long_term_goals(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(long_term_goals::list(&*app.owner(&name)?, Utc::now())))
+}
+
+async fn create_long_term_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    Ok((StatusCode::CREATED, Json(long_term_goals::create(&mut app.store(), &body)?)))
+}
+
+async fn update_long_term_goal(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Body(body): Body,
+) -> Result<Json<Value>> {
+    Ok(Json(long_term_goals::update(&mut app.store(), &id, &body)?))
+}
+
+async fn delete_long_term_goal(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    long_term_goals::delete(&mut app.store(), &id)?;
+    Ok(Json(json!({ "message": "Long-term goal deleted successfully" })))
+}
+
 async fn missing(OriginalUri(uri): OriginalUri) -> ApiError {
     ApiError::new("common.routeNotFound", 404, format!("Not Found - {uri}")).params(json!({ "path": uri.to_string() }))
+}
+
+/// Serves the uploaded images.
+fn images(folder: &FilePath) -> Router<App> {
+    let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
+    let files = tower::ServiceBuilder::new()
+        .layer(header(header::CACHE_CONTROL, "public, max-age=31536000, immutable"))
+        // An SVG file can hold a script. This blocks it when a browser opens the file directly.
+        .layer(header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        ))
+        .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
+        .service(ServeDir::new(folder).append_index_html_on_directories(false));
+    Router::new().nest_service(uploads::URL, files)
 }
 
 fn api() -> Router<App> {
     Router::new()
         .route("/", get(|| async { Json(json!({ "message": "API Working" })) }))
         .route("/features", get(|| async { Json(json!({ "wrapped": true, "posts": false })) }))
+        .route(
+            "/users",
+            put(settings::update_profile).layer(DefaultBodyLimit::max(settings::MAX_FORM_BYTES)),
+        )
         .route("/users/me", get(me))
+        .route("/users/me/customization", get(settings::customization).patch(settings::customize))
+        .route("/users/me/custom-themes", put(settings::custom_themes))
+        .route("/users/me/immersion-totals", post(settings::manual_immersion))
+        .route("/users/settings/stats-layout", patch(settings::stats_layout))
+        .route("/users/settings/profile-layout", patch(settings::profile_layout))
+        .route("/users/settings/social-privacy", patch(settings::social_privacy))
+        .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
+        .route("/users/favorites", patch(settings::favorites))
+        .route("/users/cleardata", post(settings::clear_data))
         .route("/users/{name}", get(profile))
         .route("/users/{name}/dashboard", get(dashboard))
         .route("/users/{name}/logs", get(logs::list))
         .route("/users/{name}/recentlogs", get(logs::recent))
+        .route("/users/{name}/stats", get(statistics::report))
+        .route("/users/{name}/gantt", get(statistics::timeline))
+        .route("/users/{name}/wrapped", get(statistics::wrapped))
+        .route("/users/{name}/immersionlist", get(statistics::immersion_list))
+        .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
+        .route("/insights", get(statistics::insights))
+        .route("/insights/compare", get(statistics::compare_periods))
+        .route("/insights/digest", put(settings::digest))
         .route("/logs", post(logs::create))
         .route("/logs/preview-xp", post(logs::preview))
         .route("/logs/stats/logscreen", get(logs::log_screen))
@@ -142,6 +206,11 @@ fn api() -> Router<App> {
         .route("/goals/daily", post(create_goal))
         // The same place in the address holds a username for GET and an ID for changes.
         .route("/goals/daily/{id}", get(daily_goals).patch(update_goal).delete(delete_goal))
+        .route("/goals/long-term", post(create_long_term_goal))
+        .route(
+            "/goals/long-term/{id}",
+            get(long_term_goals).patch(update_long_term_goal).delete(delete_long_term_goal),
+        )
         .route("/tags", post(tags::create))
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
@@ -169,7 +238,7 @@ fn frontend(folder: PathBuf) -> Router<App> {
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
-    let mut router = Router::new().nest("/api", api());
+    let mut router = Router::new().merge(images(&app.uploads)).nest("/api", api());
     if let Some(folder) = frontend_folder {
         router = router.merge(frontend(folder));
     }

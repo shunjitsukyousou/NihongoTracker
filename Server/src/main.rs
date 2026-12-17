@@ -22,7 +22,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     println!("Database: {}", file.display());
     println!("Server on http://{}", listener.local_addr()?);
-    axum::serve(listener, router(App::new(store), setting("FRONTEND_PATH").map(PathBuf::from)))
+    let app = App::new(store, folder.join("uploads"));
+    axum::serve(listener, router(app, setting("FRONTEND_PATH").map(PathBuf::from)))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

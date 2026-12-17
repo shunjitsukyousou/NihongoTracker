@@ -1,0 +1,160 @@
+//! Goals with a target date. Both dates are whole days of the user.
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use serde_json::{json, Value};
+
+use crate::error::{ApiError, Result};
+use crate::goals::{amounts, is_media_type, metric, week_start, METRICS};
+use crate::log::{date_text, new_id, parse_date};
+use crate::stats::number;
+use crate::store::{Change, Kind, Store};
+use crate::user::{day_rule, owner_id};
+
+const FIELDS: [&str; 7] =
+    ["type", "mediaType", "totalTarget", "targetDate", "displayTimeframe", "startDate", "isActive"];
+
+fn date(goal: &Value, field: &str) -> DateTime<Utc> {
+    goal[field].as_str().and_then(parse_date).unwrap_or_default()
+}
+
+fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
+    let rule = day_rule(store);
+    let today = rule.day_of(now);
+    let week = week_start(store, today);
+    let (start, target) = (date(goal, "startDate").date_naive(), date(goal, "targetDate").date_naive());
+    let metric = metric(goal);
+    let kind = goal["mediaType"].as_str();
+
+    let (mut total, mut in_day, mut in_week, mut in_month) = (0.0, 0.0, 0.0, 0.0);
+    for log in store.logs().filter(|log| log.date <= now && kind.is_none_or(|kind| kind == log.kind)) {
+        let day = rule.day_of(log.date);
+        if day < start || day > target {
+            continue;
+        }
+        let amount = amounts(store, log)[metric];
+        total += amount;
+        let add = |sum: &mut f64, inside: bool| *sum += if inside { amount } else { 0.0 };
+        add(&mut in_day, day == today);
+        add(&mut in_week, day >= week);
+        add(&mut in_month, (day.year(), day.month()) >= (today.year(), today.month()));
+    }
+
+    let wanted = goal["totalTarget"].as_f64().unwrap_or(0.0);
+    let remaining = (wanted - total).max(0.0);
+    let days = (target - today).num_days().max(0);
+    // The target day also counts, and a started week or month is a full one.
+    let periods = |length: i64| (days + length) / length;
+    let (required, name) = match goal["displayTimeframe"].as_str() {
+        _ if target < today => (0.0, ""),
+        Some("weekly") => (remaining / periods(7) as f64, "this week"),
+        Some("monthly") => (remaining / periods(30) as f64, "this month"),
+        _ => (remaining / periods(1) as f64, "today"),
+    };
+
+    // The pace is linear, from the start of the first day to the end of the target day.
+    let clock = (now - Duration::hours(rule.start_hour)).with_timezone(&rule.tz).naive_local();
+    let begin = start.and_time(chrono::NaiveTime::MIN);
+    let length = ((target - start).num_days() + 1) as f64 * 86400.0;
+    let expected = wanted * ((clock - begin).num_seconds() as f64 / length).clamp(0.0, 1.0);
+
+    json!({
+        "goalId": goal["_id"],
+        "totalProgress": number(total),
+        "requiredPerTimeframe": number(required.ceil()),
+        "remainingDays": days,
+        "remainingTarget": number(remaining),
+        "isOnTrack": remaining <= 0.0 || total >= expected,
+        "timeframeName": name,
+        "progressToday": number(in_day),
+        "progressThisWeek": number(in_week),
+        "progressThisMonth": number(in_month),
+    })
+}
+
+fn with_progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
+    let mut goal = goal.clone();
+    goal["progress"] = progress(store, &goal, now);
+    goal
+}
+
+pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
+    let mut goals: Vec<&Value> = store.documents(Kind::LongTermGoal).collect();
+    goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
+    let goals: Vec<Value> = goals.into_iter().map(|goal| with_progress(store, goal, now)).collect();
+    json!({ "goals": goals })
+}
+
+/// Applies the fields of a request to a goal and checks the result.
+fn edit(mut goal: Value, body: &Value, today: NaiveDate, now: DateTime<Utc>) -> Result<Value> {
+    for field in FIELDS {
+        if let Some(value) = body.get(field).filter(|value| field == "mediaType" || !value.is_null()) {
+            goal[field] = value.clone();
+        }
+    }
+    let empty = |field: &str| goal[field].is_null() || goal[field] == "";
+    if ["type", "totalTarget", "targetDate", "startDate"].into_iter().any(empty) {
+        let message = "Type, totalTarget, targetDate, and startDate are required";
+        return Err(ApiError::new("goal.longTermFieldsRequired", 400, message));
+    }
+    if goal["totalTarget"].as_f64().is_none_or(|target| target < 1.0) {
+        return Err(ApiError::new("goal.totalTargetPositive", 400, "Total target must be greater than 0"));
+    }
+    if !goal["type"].as_str().is_some_and(|kind| METRICS.contains(&kind)) {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid goal type"));
+    }
+    if !goal["mediaType"].is_null() && !is_media_type(&goal["mediaType"]) {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
+    }
+    if !goal["displayTimeframe"].as_str().is_some_and(|name| ["daily", "weekly", "monthly"].contains(&name)) {
+        return Err(ApiError::new("goal.invalidTimeframe", 400, "Invalid display timeframe"));
+    }
+    if !goal["isActive"].is_boolean() {
+        return Err(ApiError::invalid("Validation Error: isActive"));
+    }
+    let read = |field: &str| {
+        let date = goal[field].as_str().and_then(parse_date);
+        date.ok_or_else(|| ApiError::invalid(format!("Validation Error: {field}")))
+    };
+    let (start, target) = (read("startDate")?, read("targetDate")?);
+    // The user can still edit the other fields of a goal after its target date.
+    if body.get("targetDate").is_some() && target.date_naive() < today {
+        return Err(ApiError::new("goal.targetInFuture", 400, "Target date must be today or later"));
+    }
+    if start.date_naive() > target.date_naive() {
+        return Err(ApiError::new("goal.startBeforeTarget", 400, "Start date must be on or before target date"));
+    }
+    goal["startDate"] = json!(date_text(&start));
+    goal["targetDate"] = json!(date_text(&target));
+    goal["updatedAt"] = json!(date_text(&now));
+    Ok(goal)
+}
+
+fn save(store: &mut Store, id: &str, goal: Value, body: &Value) -> Result<Value> {
+    let now = Utc::now();
+    let goal = edit(goal, body, day_rule(store).day_of(now), now)?;
+    store.apply(vec![Change::Put(Kind::LongTermGoal, id.into(), goal.clone())])?;
+    Ok(with_progress(store, &goal, now))
+}
+
+pub fn create(store: &mut Store, body: &Value) -> Result<Value> {
+    let id = new_id();
+    let goal = json!({
+        "_id": id, "user": owner_id(store), "mediaType": null, "displayTimeframe": "daily", "isActive": true,
+        "createdAt": date_text(&Utc::now()),
+    });
+    save(store, &id, goal, body)
+}
+
+fn find(store: &Store, id: &str) -> Result<Value> {
+    let goal = store.document(Kind::LongTermGoal, id).cloned();
+    goal.ok_or_else(|| ApiError::new("goal.notFound", 404, "Goal not found"))
+}
+
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
+    let goal = find(store, id)?;
+    save(store, id, goal, body)
+}
+
+pub fn delete(store: &mut Store, id: &str) -> Result<()> {
+    find(store, id)?;
+    store.apply(vec![Change::Delete(Kind::LongTermGoal, id.into())])
+}

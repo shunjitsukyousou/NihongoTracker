@@ -1,0 +1,241 @@
+//! The summary of one year. Only the owner sees it, so it also counts private logs.
+use std::collections::{BTreeMap, HashMap};
+
+use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use serde_json::{json, Map, Value};
+
+use crate::day::streaks;
+use crate::level::level_for_xp;
+use crate::log::{category, Category, Log};
+use crate::stats::{minutes_with_shows, number};
+use crate::store::{Kind, Store};
+use crate::user::day_rule;
+use crate::xp::round;
+
+const TOP_MEDIA: usize = 5;
+const TOP_GENRES: usize = 14;
+/// The other titles of the year have little weight for the genres.
+const GENRE_MEDIA: usize = 300;
+const WATCHED: [&str; 3] = ["anime", "tv show", "movie"];
+const READ: [&str; 5] = ["manga", "light-novel", "vn", "game", "book"];
+const FIRST_YEAR: i32 = 2000;
+
+#[derive(Clone, Copy, Default)]
+struct Sum {
+    time: f64,
+    xp: i64,
+}
+
+impl Sum {
+    fn add(&mut self, log: &Log) {
+        self.time += minutes_with_shows(log);
+        self.xp += log.xp;
+    }
+}
+
+struct Title<'a> {
+    kind: &'a str,
+    media: &'a Value,
+    sum: Sum,
+    first: DateTime<Utc>,
+    last: DateTime<Utc>,
+}
+
+impl Title<'_> {
+    fn report(&self) -> Value {
+        let mut report = json!({
+            "mediaId": self.media["contentId"],
+            "type": self.kind,
+            "title": self.media["title"],
+            "isAdult": self.media["isAdult"] == true,
+            "isAdultImage": self.media["isAdultImage"] == true,
+            "time": whole(self.sum.time),
+            "xp": self.sum.xp,
+        });
+        if self.media["contentImage"].is_string() {
+            report["contentImage"] = self.media["contentImage"].clone();
+        }
+        report
+    }
+}
+
+fn whole(value: f64) -> i64 {
+    round(value, 1.0) as i64
+}
+
+fn january(year: i32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, 1, 1).expect("the year is in the range of the calendar")
+}
+
+/// The titles of the year, with the longest time first.
+fn titles<'a>(store: &'a Store, logs: &[&'a Log]) -> Vec<Title<'a>> {
+    let mut found: BTreeMap<(&str, &str), Title> = BTreeMap::new();
+    for log in logs {
+        let kind = log.kind.as_str();
+        let Some(id) = log.media_id.as_deref().filter(|_| WATCHED.contains(&kind) || READ.contains(&kind)) else {
+            continue;
+        };
+        let Some(media) = store.title(id, kind) else { continue };
+        let title = found.entry((id, kind)).or_insert_with(|| Title {
+            kind,
+            media,
+            sum: Sum::default(),
+            first: log.date,
+            last: log.date,
+        });
+        title.sum.add(log);
+        title.first = title.first.min(log.date);
+        title.last = title.last.max(log.date);
+    }
+    let mut titles: Vec<Title> = found.into_values().collect();
+    titles.sort_by(|a, b| b.sum.time.total_cmp(&a.sum.time).then(b.sum.xp.cmp(&a.sum.xp)));
+    titles
+}
+
+fn genres(titles: &[Title]) -> Vec<Value> {
+    let mut times: HashMap<&str, f64> = HashMap::new();
+    for title in titles.iter().take(GENRE_MEDIA) {
+        for genre in title.media["genres"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            *times.entry(genre).or_default() += title.sum.time;
+        }
+    }
+    let mut times: Vec<_> = times.into_iter().collect();
+    times.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
+    times.into_iter().take(TOP_GENRES).map(|(genre, time)| json!({ "genre": genre, "time": whole(time) })).collect()
+}
+
+/// The index with the most time, or `None` without time.
+fn peak(times: &[f64]) -> Option<usize> {
+    let best = times.iter().copied().fold(0.0, f64::max);
+    times.iter().position(|time| *time > 0.0 && *time == best)
+}
+
+/// The summary of a year. `None` means that the year is not valid.
+pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Value> {
+    let rule = day_rule(store);
+    let this_year = rule.day_of(now).year();
+    let year = year.unwrap_or(f64::from(this_year));
+    if year.fract() != 0.0 || year < f64::from(FIRST_YEAR) || year > f64::from(this_year) {
+        return None;
+    }
+    let year = year as i32;
+    let (start, end) = (rule.start_of(january(year)), rule.start_of(january(year + 1)));
+    let last_year = rule.start_of(january(year - 1));
+    let mut logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();
+    logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
+
+    let mut total = Sum::default();
+    let (mut reading, mut listening) = (0.0, 0.0);
+    let mut days: BTreeMap<NaiveDate, Sum> = BTreeMap::new();
+    let mut months: [BTreeMap<&str, Sum>; 12] = Default::default();
+    let (mut hours, mut weekdays) = ([0.0; 24], [0.0; 7]);
+    let mut types: BTreeMap<&str, Vec<&Log>> = BTreeMap::new();
+    for log in &logs {
+        let (day, time) = (rule.day_of(log.date), minutes_with_shows(log));
+        total.add(log);
+        match category(&log.kind) {
+            Some(Category::Reading) => reading += time,
+            Some(Category::Listening) => listening += time,
+            None => {}
+        }
+        days.entry(day).or_default().add(log);
+        months[day.month0() as usize].entry(&log.kind).or_default().add(log);
+        weekdays[day.weekday().num_days_from_sunday() as usize] += time;
+        if !log.unknown_date {
+            hours[log.date.with_timezone(&rule.tz).hour() as usize] += time;
+        }
+        types.entry(&log.kind).or_default().push(log);
+    }
+    days.retain(|_, sum| sum.time > 0.0 || sum.xp > 0);
+    let mut busiest: Option<(NaiveDate, Sum)> = None;
+    for (&day, &sum) in &days {
+        if busiest.is_none_or(|(_, best)| (sum.time, sum.xp) > (best.time, best.xp)) {
+            busiest = Some((day, sum));
+        }
+    }
+
+    let monthly: Vec<Value> = months
+        .iter()
+        .enumerate()
+        .map(|(index, types)| {
+            let times = types.iter().filter(|(_, sum)| sum.time > 0.0);
+            json!({
+                "month": index + 1,
+                "time": whole(types.values().map(|sum| sum.time).sum()),
+                "xp": types.values().map(|sum| sum.xp).sum::<i64>(),
+                "types": times.map(|(kind, sum)| (kind.to_string(), json!(whole(sum.time)))).collect::<Map<_, _>>(),
+            })
+        })
+        .collect();
+    let amounts = |logs: &[&Log]| {
+        let sum = |value: fn(&Log) -> Option<f64>| number(logs.iter().filter_map(|log| value(log)).sum());
+        json!({
+            "logs": logs.len(),
+            "xp": logs.iter().map(|log| log.xp).sum::<i64>(),
+            "time": whole(logs.iter().map(|log| minutes_with_shows(log)).sum()),
+            "chars": sum(|log| log.chars), "episodes": sum(|log| log.episodes), "pages": sum(|log| log.pages),
+        })
+    };
+    let mut by_type: Vec<Value> = types
+        .iter()
+        .map(|(kind, logs)| {
+            let mut report = amounts(logs);
+            report["type"] = json!(kind);
+            report
+        })
+        .collect();
+    by_type.sort_by_key(|report| std::cmp::Reverse((report["time"].as_i64(), report["xp"].as_i64())));
+    let mut totals = amounts(&logs);
+    totals["readingTime"] = json!(whole(reading));
+    totals["listeningTime"] = json!(whole(listening));
+
+    let mut previous: Option<Sum> = None;
+    store
+        .logs()
+        .filter(|log| log.date >= last_year && log.date < start)
+        .for_each(|log| previous.get_or_insert_default().add(log));
+    let level_at = |date| level_for_xp(store.logs().filter(|log| log.date < date).map(|log| log.xp).sum()).max(1);
+    let first_year = store.logs().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
+
+    let titles = titles(store, &logs);
+    let top = |kinds: &[&str]| {
+        let titles = titles.iter().filter(|title| kinds.contains(&title.kind));
+        titles.take(TOP_MEDIA).map(Title::report).collect::<Vec<_>>()
+    };
+    let mut completed: BTreeMap<&str, i64> = BTreeMap::new();
+    for status in store.documents(Kind::MediaStatus).filter(|status| status["completed"] == true) {
+        let date = status["completedAt"].as_str().and_then(crate::log::parse_date);
+        if date.is_some_and(|date| date >= start && date < end) {
+            *completed.entry(status["type"].as_str().unwrap_or_default()).or_default() += 1;
+        }
+    }
+
+    Some(json!({
+        "year": year,
+        "timezone": rule.tz.name(),
+        "availableYears": (first_year..=this_year).rev().collect::<Vec<_>>(),
+        "daysInYear": (january(year + 1) - january(year)).num_days(),
+        "totals": totals,
+        "previousYear": previous.map(|sum| json!({ "xp": sum.xp, "time": whole(sum.time) })),
+        "daysActive": days.len(),
+        "longestStreak": streaks(&days.keys().copied().collect::<Vec<_>>(), january(year + 1)).1,
+        "mostActiveDay": busiest
+            .map(|(day, sum)| json!({ "date": day.to_string(), "time": whole(sum.time), "xp": sum.xp })),
+        "peakHour": peak(&hours),
+        "peakWeekday": peak(&weekdays),
+        "monthsActive": monthly.iter().filter(|month| month["time"] != 0 || month["xp"] != 0).count(),
+        "monthly": monthly,
+        "level": { "start": level_at(start), "end": level_at(end) },
+        "byType": by_type,
+        "topWatched": top(&WATCHED),
+        "topRead": top(&READ),
+        "firstMedia": titles.iter().min_by_key(|title| title.first).map(Title::report),
+        "lastMedia": titles.iter().max_by_key(|title| title.last).map(Title::report),
+        "genres": genres(&titles),
+        "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
+        "achievementsUnlocked": 0,
+        "reviewsWritten": 0,
+        // There are no other users to compare with.
+        "percentile": null,
+    }))
+}

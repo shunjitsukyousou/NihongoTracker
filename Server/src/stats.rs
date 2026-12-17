@@ -27,6 +27,14 @@ pub fn minutes(log: &Log) -> f64 {
     }
 }
 
+/// Minutes of a log for Insights and Wrapped. A TV show without time also counts its episodes.
+pub fn minutes_with_shows(log: &Log) -> f64 {
+    match (positive(log.time), log.kind.as_str()) {
+        (None, "tv show") => positive(log.episodes).unwrap_or(0.0) * EPISODE_MINUTES,
+        _ => minutes(log),
+    }
+}
+
 fn level_fields(stats: &mut Value, name: &str, xp: i64, has_logs: bool) {
     let level = if has_logs { level_for_xp(xp) } else { 1 };
     stats[format!("{name}Level")] = json!(level);

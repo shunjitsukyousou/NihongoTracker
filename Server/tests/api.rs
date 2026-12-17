@@ -1,10 +1,10 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use chrono::{Duration, Utc};
+use chrono::{Days, Duration, Utc};
 use http_body_util::BodyExt;
 use nihongotracker::api::{router, App};
-use nihongotracker::log::date_text;
+use nihongotracker::log::{date_text, new_id};
 use nihongotracker::store::Store;
 use nihongotracker::user::ensure_owner;
 use serde_json::{json, Value};
@@ -12,7 +12,7 @@ use tower::ServiceExt;
 
 fn server(mut store: Store) -> Router {
     ensure_owner(&mut store, None).unwrap();
-    router(App::new(store), None)
+    router(App::new(store, std::env::temp_dir().join("nihongotracker-tests").join(new_id())), None)
 }
 
 fn new_server() -> Router {
@@ -193,6 +193,255 @@ async fn counts_goals_for_today_and_this_week() {
     assert_eq!(goals["goalProgress"][vn["_id"].as_str().unwrap()], 400);
     assert_eq!(get(&app, "/logs/stats/logscreen?type=anime").await["today"]["minutes"], 24);
     assert_eq!(get(&app, "/users/learner/dashboard").await["currentMonth"], json!({ "totalTime": 44, "readingTime": 20, "listeningTime": 24 }));
+}
+
+fn day(offset: i64) -> String {
+    (Utc::now() + Duration::days(offset)).date_naive().to_string()
+}
+
+#[tokio::test]
+async fn follows_a_long_term_goal() {
+    let app = new_server();
+    let body = json!({ "type": "time", "totalTarget": 1000, "startDate": day(-9), "targetDate": day(9), "displayTimeframe": "weekly" });
+    for (time, offset) in [(500, -20), (100, -9), (60, 0)] {
+        add(&app, json!({ "type": "audio", "time": time, "date": date_text(&(Utc::now() + Duration::days(offset))) })).await;
+    }
+    add(&app, json!({ "type": "anime", "episodes": 2 })).await;
+    let (status, goal) = call(&app, "POST", "/goals/long-term", body).await;
+    assert_eq!(status, 201, "{goal}");
+    let progress = &goal["progress"];
+    assert_eq!((&progress["totalProgress"], &progress["progressToday"]), (&json!(208), &json!(108)));
+    // Ten days are left with today, so this is the first of two weeks.
+    assert_eq!((&progress["remainingDays"], &progress["requiredPerTimeframe"]), (&json!(9), &json!(396)));
+    assert_eq!((&progress["isOnTrack"], &progress["timeframeName"]), (&json!(false), &json!("this week")));
+
+    let path = format!("/goals/long-term/{}", goal["_id"].as_str().unwrap());
+    let (_, edited) = call(&app, "PATCH", &path, json!({ "totalTarget": 200, "mediaType": "audio" })).await;
+    assert_eq!((&edited["progress"]["totalProgress"], &edited["progress"]["remainingTarget"]), (&json!(160), &json!(40)));
+    for (body, code) in [
+        (json!({ "targetDate": day(-2) }), "goal.targetInFuture"),
+        (json!({ "startDate": day(10) }), "goal.startBeforeTarget"),
+        (json!({ "totalTarget": 0 }), "goal.totalTargetPositive"),
+        (json!({ "type": "xp" }), "goal.invalidType"),
+    ] {
+        let (status, error) = call(&app, "PATCH", &path, body).await;
+        assert_eq!((status, &error["code"]), (400, &json!(code)));
+    }
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 200);
+    assert_eq!(get(&app, "/goals/long-term/learner").await, json!({ "goals": [] }));
+}
+
+#[tokio::test]
+async fn reports_statistics() {
+    let app = new_server();
+    let media = json!({ "contentTitleNative": "本", "jitenDifficulty": 2.5, "contentImage": "a.jpg" });
+    let (_, tag) = call(&app, "POST", "/tags", json!({ "name": "t", "color": "#fff" })).await;
+    let week_ago = date_text(&(Utc::now() - Duration::days(7)));
+    add(&app, json!({ "type": "vn", "time": 60, "chars": 9000, "mediaId": "v1", "mediaData": media, "tags": [tag["_id"]] })).await;
+    add(&app, json!({ "type": "anime", "episodes": 5, "date": week_ago })).await;
+    add(&app, json!({ "type": "audio", "time": 600, "private": true })).await;
+    let totals = json!({ "mode": "split", "readingHours": 2, "listeningHours": 1, "chars": 1000 });
+    assert_eq!(call(&app, "POST", "/users/me/immersion-totals", totals).await.0, 200);
+
+    let all = get(&app, "/users/learner/stats?topMedia=3").await;
+    let expected = json!({
+        "totalLogs": 2, "totalXp": all["totals"]["totalXp"], "totalTimeHours": 6, "readingHours": 3, "listeningHours": 3,
+        "untrackedCount": 0, "totalChars": 10000, "dailyAverageHours": 0.375, "dailyAverageChars": 1125, "dayCount": 8,
+    });
+    assert_eq!(all["totals"], expected);
+    assert_eq!(all["readingSpeedData"][0]["charsPerHour"], 9000);
+    assert_eq!(all["readingSpeedByDifficultyData"][0]["difficulty"], 50);
+    assert_eq!((&all["topMedia"][0]["mediaId"], &all["topMedia"][0]["image"]), (&json!("v1"), &json!("a.jpg")));
+    let id = tag["_id"].as_str().unwrap();
+    for (query, hours) in [
+        ("timeRange=today".into(), 1),
+        ("type[]=anime&type[]=audio".into(), 2),
+        (format!("excludedTags={id}"), 2),
+        (format!("includedTags={id}"), 1),
+        (format!("start={}&end={}", day(-7), day(-7)), 2),
+    ] {
+        let stats = get(&app, &format!("/users/learner/stats?{query}")).await;
+        assert_eq!(stats["totals"]["totalTimeHours"], hours, "{query}");
+    }
+    for query in ["timeRange=never", "type=nothing", "start=soon", "timezone=Moon"] {
+        assert_eq!(call(&app, "GET", &format!("/users/learner/stats?{query}"), json!({})).await.0, 400, "{query}");
+    }
+
+    let timeline = get(&app, "/users/learner/gantt").await;
+    assert_eq!((&timeline[0]["title"], &timeline[0]["activeDates"]), (&json!("本"), &json!([day(0)])));
+    let list = get(&app, "/users/learner/immersionlist").await;
+    assert_eq!((&list["vn"][0]["totalChars"], &list["vn"][0]["mediaStatus"]), (&json!(9000), &json!("in_progress")));
+    assert_eq!(get(&app, "/users/learner/immersionlist/stats").await["readingSpeed"]["charsPerHour"], 9000);
+}
+
+#[tokio::test]
+async fn reports_insights_and_the_year() {
+    let app = new_server();
+    for _ in 0..2 {
+        add(&app, json!({ "type": "vn", "time": 30, "chars": 4000 })).await;
+    }
+    let insights = get(&app, "/insights?compareMonths=3").await;
+    assert_eq!(insights["months"].as_array().unwrap().len(), 12);
+    assert_eq!(insights["readingSpeed"]["overall"][11]["charsPerHour"], 8000);
+    assert_eq!(insights["readingSpeed"]["comparison"]["monthsAgo"], 3);
+    let query = format!("aStart={}&aEnd={}&bStart={}&bEnd={}", day(0), day(0), day(-1), day(-1));
+    let periods = get(&app, &format!("/insights/compare?{query}")).await;
+    assert_eq!((&periods["a"]["time"], &periods["b"]["time"], &periods["change"]["time"]), (&json!(60), &json!(0), &Value::Null));
+    let reversed = format!("/insights/compare?aStart={}&aEnd={}&bStart={}&bEnd={}", day(0), day(-1), day(0), day(0));
+    assert_eq!(call(&app, "GET", &reversed, json!({})).await.1["code"], "insights.invalidPeriod");
+    assert_eq!(call(&app, "PUT", "/insights/digest", json!({ "weekly": true })).await.1, json!({ "weekly": true, "monthly": false }));
+
+    let year = get(&app, "/users/learner/wrapped").await;
+    assert_eq!((&year["totals"]["time"], &year["daysActive"], &year["longestStreak"]), (&json!(60), &json!(1), &json!(1)));
+    assert_eq!((&year["previousYear"], &year["percentile"]), (&Value::Null, &Value::Null));
+    assert_eq!(call(&app, "GET", "/users/learner/wrapped?year=1999", json!({})).await.0, 400);
+}
+
+type Part<'a> = (&'a str, Option<&'a str>, Vec<u8>);
+
+async fn send_form(app: &Router, parts: &[Part<'_>]) -> (u16, Value) {
+    let mut body = Vec::new();
+    for (name, mime, bytes) in parts {
+        let file = mime.map(|mime| format!("; filename=\"file\"\r\nContent-Type: {mime}")).unwrap_or_default();
+        body.extend(format!("--edge\r\nContent-Disposition: form-data; name=\"{name}\"{file}\r\n\r\n").bytes());
+        body.extend(bytes);
+        body.extend(b"\r\n");
+    }
+    body.extend(b"--edge--\r\n");
+    let request = Request::put("/api/users").header("content-type", "multipart/form-data; boundary=edge");
+    send(app, request.body(Body::from(body)).unwrap()).await
+}
+
+async fn send_fields(app: &Router, fields: &[(&str, &str)]) -> (u16, Value) {
+    let parts: Vec<Part> = fields.iter().map(|(name, value)| (*name, None, value.as_bytes().to_vec())).collect();
+    send_form(app, &parts).await
+}
+
+async fn file_status(app: &Router, url: &Value) -> u16 {
+    let request = Request::get(url.as_str().unwrap()).body(Body::empty()).unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert!(response.headers()["content-security-policy"].to_str().unwrap().contains("sandbox"));
+    response.status().as_u16()
+}
+
+#[tokio::test]
+async fn changes_the_profile_and_settings() {
+    let app = new_server();
+    let (status, user) = send_fields(&app, &[
+        ("username", "reader_1"), ("displayName", " か\u{3099}く\u{202e}\u{3000} せい "), ("about", "hello"),
+        ("timezone", "America/Sao_Paulo"), ("weekStartsOn", "0"), ("dayStartHour", "4"), ("blurAdultContent", "false"),
+    ]).await;
+    assert_eq!(status, 200, "{user}");
+    assert_eq!((&user["username"], &user["displayName"]), (&json!("reader_1"), &json!("がく せい")));
+    let settings = &get(&app, "/users/reader_1").await["settings"];
+    assert_eq!((&settings["timezone"], &settings["dayStartHour"]), (&json!("America/Sao_Paulo"), &json!(4)));
+    assert_eq!((&settings["weekStartsOn"], &settings["blurAdultContent"]), (&json!(0), &json!(false)));
+    for (field, value, code) in [
+        ("username", "a b", "user.usernameInvalid"),
+        ("username", "deleted", "user.usernameTaken"),
+        ("timezone", "Moon", "user.invalidTimezone"),
+        ("dayStartHour", "13", "common.validationError"),
+        ("language", "xx", "user.invalidLanguage"),
+        ("discordId", "12", "user.invalidDiscordId"),
+    ] {
+        let (status, error) = send_fields(&app, &[("about", "changed"), (field, value)]).await;
+        assert_eq!((status, &error["code"]), (400, &json!(code)), "{field}");
+    }
+    assert_eq!(get(&app, "/users/me").await["about"], "hello", "a wrong field saves nothing");
+}
+
+#[tokio::test]
+async fn replaces_and_removes_images() {
+    let app = new_server();
+    let png = || ("avatar", Some("image/png"), b"first".to_vec());
+    let first = send_form(&app, &[png()]).await.1["avatar"].clone();
+    assert_eq!(file_status(&app, &first).await, 200);
+    let second = send_form(&app, &[png()]).await.1["avatar"].clone();
+    assert_eq!((file_status(&app, &first).await, file_status(&app, &second).await), (404, 200));
+
+    let wrong = [png(), ("dayStartHour", None, b"99".to_vec())];
+    assert_eq!(send_form(&app, &wrong).await.0, 400);
+    assert_eq!(get(&app, "/users/me").await["avatar"], second);
+    for (parts, code) in [
+        (vec![("avatar", Some("text/html"), vec![1])], "upload.invalidImageType"),
+        (vec![("avatar", Some("image/png"), vec![0; 8 * 1024 * 1024 + 1])], "upload.fileTooLarge"),
+        (vec![("avatar", Some("image/png"), vec![0; 18 * 1024 * 1024])], "upload.fileTooLarge"),
+        (vec![png(), ("removeAvatar", None, b"true".to_vec())], "upload.avatarRemoveWithUpload"),
+        (vec![("bannerCrop", None, br#"{"x":0,"y":0,"width":1,"height":1}"#.to_vec())], "upload.bannerCropWithoutFile"),
+    ] {
+        let (status, error) = send_form(&app, &parts).await;
+        assert_eq!((status, &error["code"]), (400, &json!(code)));
+    }
+    assert_eq!(send_fields(&app, &[("removeAvatar", "true")]).await.1["avatar"], "");
+    assert_eq!(file_status(&app, &second).await, 404);
+}
+
+#[tokio::test]
+async fn saves_layouts_themes_and_customization() {
+    let app = new_server();
+    let layout = json!([{ "id": "totals", "visible": true, "cards": [{ "id": "totalXp", "visible": false }] }]);
+    assert_eq!(call(&app, "PATCH", "/users/settings/stats-layout", json!({ "layout": layout })).await.0, 200);
+    let widgets = json!([{ "id": "about", "visible": false }]);
+    assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
+    let twice = json!({ "layout": [widgets[0], widgets[0]] });
+    assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
+    let privacy = json!({ "socialPrivacy": { "statistics": "private", "immersionPresence": false } });
+    assert_eq!(call(&app, "PATCH", "/users/settings/social-privacy", privacy).await.0, 200);
+    let mut theme = json!({ "id": "a", "name": "Mine" });
+    for color in ["background", "foreground", "primary", "secondary", "accent"] {
+        theme[color] = json!("#ABCDEF");
+    }
+    let (status, _) = call(&app, "PUT", "/users/me/custom-themes", json!({ "themes": [theme], "profileThemeId": "a" })).await;
+    assert_eq!(status, 200);
+    let unknown = json!({ "themes": [theme], "profileThemeId": "b" });
+    assert_eq!(call(&app, "PUT", "/users/me/custom-themes", unknown).await.0, 400);
+
+    let change = json!({ "nameEffect": "aura", "frameColor1": "#AABBCC", "signatureStat": "logs", "namePulseSpeed": 1.26 });
+    let (_, saved) = call(&app, "PATCH", "/users/me/customization", change).await;
+    assert_eq!((&saved["customization"]["frameColor1"], &saved["customization"]["namePulseSpeed"]), (&json!("#aabbcc"), &json!(1.3)));
+    for (body, status) in [
+        (json!({ "avatarFrame": "gold" }), 403),
+        (json!({ "avatarFrame": "wood" }), 400),
+        (json!({ "nameColor1": "red" }), 400),
+        (json!({ "profileAccent": "custom" }), 400),
+        (json!({ "equippedTitle": "king" }), 403),
+    ] {
+        assert_eq!(call(&app, "PATCH", "/users/me/customization", body.clone()).await.0, status, "{body}");
+    }
+
+    let profile = get(&app, "/users/learner").await;
+    assert_eq!((&profile["statsLayout"], &profile["profileLayout"]), (&layout, &widgets));
+    assert_eq!((&profile["profileTheme"]["accent"], &profile["signature"]), (&json!("#abcdef"), &json!({ "stat": "logs", "value": 0 })));
+    assert_eq!(profile["settings"]["socialPrivacy"]["immersionPresence"], false);
+}
+
+#[tokio::test]
+async fn hides_titles_and_clears_the_data() {
+    let app = new_server();
+    let media = json!({ "contentTitleNative": "猫" });
+    add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "7", "mediaData": media })).await;
+    let hide = |action: &'static str| call(&app, "PATCH", "/users/settings/hidden-media", json!({ "action": action, "mediaId": "7" }));
+    assert_eq!(hide("add").await.1["hiddenRecentMedia"], json!(["7"]));
+    assert_eq!(get(&app, "/users/learner/recentlogs").await, json!([]));
+    assert_eq!(get(&app, "/users/settings/hidden-media").await[0]["title"]["contentTitleNative"], "猫");
+    assert_eq!(hide("remove").await.1["hiddenRecentMedia"], json!([]));
+    let favorite = json!({ "favorites": [{ "mediaId": "7", "mediaType": "anime", "note": " good " }] });
+    let (_, favorites) = call(&app, "PATCH", "/users/favorites", favorite).await;
+    assert_eq!((&favorites["favorites"][0]["note"], &favorites["favorites"][0]["media"]["contentId"]), (&json!("good"), &json!("7")));
+    call(&app, "POST", "/goals/daily", json!({ "type": "time", "target": 30 })).await;
+    let today = Utc::now().date_naive();
+    let goal = json!({ "type": "time", "totalTarget": 9, "startDate": today.to_string(), "targetDate": (today + Days::new(1)).to_string() });
+    call(&app, "POST", "/goals/long-term", goal).await;
+    send_fields(&app, &[("displayName", "Neko"), ("about", "x")]).await;
+
+    assert_eq!(call(&app, "POST", "/users/cleardata", json!({ "username": "Learner" })).await.0, 400);
+    assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 1);
+    let (status, cleared) = call(&app, "POST", "/users/cleardata", json!({ "username": "learner" })).await;
+    assert_eq!((status, &cleared["user"]["about"], &cleared["user"]["displayName"]), (200, &json!(""), &json!("Neko")));
+    assert_eq!(cleared["user"]["stats"]["userXp"], 0);
+    assert_eq!(get(&app, "/users/learner/logs").await, json!([]));
+    assert_eq!(get(&app, "/goals/daily/learner").await["goals"], json!([]));
+    assert_eq!(get(&app, "/goals/long-term/learner").await["goals"], json!([]));
 }
 
 #[tokio::test]

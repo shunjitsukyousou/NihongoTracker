@@ -12,19 +12,19 @@ const FALLBACK_SPEED: f64 = 9450.0;
 const MIN_SPEED: f64 = 3000.0;
 const MAX_SPEED: f64 = 30000.0;
 /// A log with few characters and a long time gets credit only for this speed.
-const MIN_PLAUSIBLE_SPEED: f64 = 800.0;
+pub const MIN_PLAUSIBLE_SPEED: f64 = 800.0;
 const CHARS_PER_PAGE: f64 = 250.0;
 const MANGA_CHARS_PER_PAGE: f64 = 86.0;
 pub const EPISODE_MINUTES: f64 = 24.0;
 /// Part of the game time is play without language, unless characters prove otherwise.
 const GAME_TIME_FACTOR: f64 = 0.75;
 const MAX_BONUS: f64 = 0.3;
-const JITEN_MAX: f64 = 5.0;
+pub const JITEN_MAX: f64 = 5.0;
 const COMFORT_CURVE_K: f64 = 25.0;
 const CHALLENGE_GAP: f64 = 10.0;
 const HISTORY_LIMIT: f64 = 5.0;
-const HISTORY_DAYS: i64 = 90;
-const HISTORY_MIN_HOURS: f64 = 10.0;
+pub const HISTORY_DAYS: i64 = 90;
+pub const HISTORY_MIN_HOURS: f64 = 10.0;
 const SPEED_SAMPLES: usize = 50;
 const MIN_SPEED_SAMPLES: usize = 5;
 
@@ -54,7 +54,7 @@ pub struct Context {
 }
 
 /// JavaScript rounds a half up, and Rust rounds it away from zero.
-fn round(value: f64, scale: f64) -> f64 {
+pub fn round(value: f64, scale: f64) -> f64 {
     (value * scale + 0.5).floor() / scale
 }
 

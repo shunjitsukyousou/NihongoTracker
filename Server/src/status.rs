@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::log::{date_text, new_id, Log};
 use crate::store::{Change, Kind, Store};
 
-const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
+pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
 
 fn key(kind: &str, media_id: &str) -> String {
     format!("{kind}:{media_id}")

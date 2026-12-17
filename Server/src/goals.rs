@@ -2,13 +2,28 @@ use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id, positive, LOG_TYPES};
+use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner, owner_id};
 use crate::xp::EPISODE_MINUTES;
 
-const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
+pub const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
+
+/// The amounts of a log in the order of `METRICS`. An anime log without time uses the episode
+/// length of its title.
+pub fn amounts(store: &Store, log: &Log) -> [f64; 4] {
+    let time = match positive(log.time) {
+        Some(time) => time,
+        None if log.kind == "anime" => {
+            let media = log.media_id.as_deref().and_then(|id| store.media(id, &log.kind));
+            let length = media.and_then(|media| positive(media["episodeDuration"].as_f64()));
+            log.episodes.unwrap_or(0.0) * length.unwrap_or(EPISODE_MINUTES)
+        }
+        None => 0.0,
+    };
+    [time, log.chars.unwrap_or(0.0), log.episodes.unwrap_or(0.0), log.pages.unwrap_or(0.0)]
+}
 
 fn progress(
     store: &Store,
@@ -21,32 +36,32 @@ fn progress(
         if media_type.is_some_and(|kind| kind != log.kind) {
             continue;
         }
-        sums[0] += match positive(log.time) {
-            Some(time) => time,
-            None if log.kind == "anime" => {
-                let media = log.media_id.as_deref().and_then(|id| store.media(id, &log.kind));
-                let length = media.and_then(|media| positive(media["episodeDuration"].as_f64()));
-                log.episodes.unwrap_or(0.0) * length.unwrap_or(EPISODE_MINUTES)
-            }
-            None => 0.0,
-        };
-        sums[1] += log.chars.unwrap_or(0.0);
-        sums[2] += log.episodes.unwrap_or(0.0);
-        sums[3] += log.pages.unwrap_or(0.0);
+        for (sum, amount) in sums.iter_mut().zip(amounts(store, log)) {
+            *sum += amount;
+        }
     }
     sums
 }
 
-fn metric(goal: &Value) -> usize {
+pub fn metric(goal: &Value) -> usize {
     METRICS.iter().position(|name| goal["type"] == *name).unwrap_or(0)
+}
+
+/// The first day of the week, with the start of the week from the settings.
+pub fn week_start(store: &Store, today: NaiveDate) -> NaiveDate {
+    let first = owner(store)["settings"]["weekStartsOn"].as_i64().unwrap_or(1);
+    let since = (i64::from(today.weekday().num_days_from_sunday()) - first).rem_euclid(7) as u64;
+    today - Days::new(since)
+}
+
+pub fn is_media_type(value: &Value) -> bool {
+    value.as_str().is_some_and(|kind| kind != "other" && LOG_TYPES.contains(&kind))
 }
 
 pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     let rule = day_rule(store);
     let today = rule.day_of(now);
-    let week_start = owner(store)["settings"]["weekStartsOn"].as_i64().unwrap_or(1);
-    let since = (i64::from(today.weekday().num_days_from_sunday()) - week_start).rem_euclid(7) as u64;
-    let monday = today - Days::new(since);
+    let monday = week_start(store, today);
     let window = |from: NaiveDate, days| (rule.start_of(from), rule.start_of(from + Days::new(days)));
     let periods = [(today, window(today, 1)), (monday, window(monday, 7))];
 
@@ -98,8 +113,7 @@ fn edit(store: &Store, mut goal: Value, body: &Value) -> Result<Value> {
         _ => {}
     }
     let media_type = &goal["mediaType"];
-    let known = media_type.as_str().is_some_and(|kind| kind != "other" && LOG_TYPES.contains(&kind));
-    if !media_type.is_null() && !known {
+    if !media_type.is_null() && !is_media_type(media_type) {
         return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
     }
     if goal["cadence"] != "daily" && goal["cadence"] != "weekly" {
