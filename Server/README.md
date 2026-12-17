@@ -70,6 +70,6 @@ To do:
 - [ ] Android sessions, offline changes, and access from the phone
 - [ ] CSV export, log import, and backups
 - [ ] Remove duels, posts, follows, Patreon, and moderation from the frontend
-- [ ] Tauri app and Windows installer, then delete `Backend/`, `Desktop/`, and the Docker files
+- [ ] Tauri app and Windows installer, then delete `Backend/` and `Desktop/`
 
 Decide later: achievements, because this repository has no achievement data.

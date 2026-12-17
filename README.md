@@ -24,7 +24,6 @@ This fork has no leaderboards or clubs. The server keeps its database and upload
   - [Prerequisites](#prerequisites)
   - [Desktop App](#desktop-app)
   - [Quick Start on Windows (Recommended)](#quick-start-on-windows-recommended)
-  - [Docker Setup](#docker-setup)
   - [Manual Setup](#manual-setup-for-development)
   - [Environment Variables](#environment-variables)
 - [Local Database](#local-database)
@@ -103,9 +102,9 @@ All screenshots below are in the dark theme.
 
 ### Desktop App
 
-The desktop app has its own window and needs no browser, terminal, Docker, or Node.js. Run `NihongoTracker-Setup-<version>.exe`. The installer has no code signature, so Windows can show a SmartScreen warning.
+The desktop app has its own window and needs no browser, terminal, or Node.js. Run `NihongoTracker-Setup-<version>.exe`. The installer has no code signature, so Windows can show a SmartScreen warning.
 
-The app starts the server when you open it and stops the server when you close it. It uses the same [data folder](#data-folder) as `start.bat`, so both show the same data. When `start.bat` or Docker already runs the server on port 3000, the app connects to that server and shows its data. Docker keeps its data in its own database, so stop Docker before you open the app. To move your data, export a [backup](#backup-export-and-import) from the old server and import it in the app. Press Alt to show the menu with the settings file (API keys), the data folder, and the server log.
+The app starts the server when you open it and stops the server when you close it. It uses the same [data folder](#data-folder) as `start.bat`, so both show the same data. When `start.bat` already runs the server on port 3000, the app connects to that server and shows its data. To move your data, export a [backup](#backup-export-and-import) from the old server and import it in the app. Press Alt to show the menu with the settings file (API keys), the data folder, and the server log.
 
 To build the installer from this repository, open `build-desktop.bat`. The result is in `Desktop/release/`. A new installer updates the installed app and keeps your data.
 
@@ -114,73 +113,6 @@ To build the installer from this repository, open `build-desktop.bat`. The resul
 Open `start.bat`. The first run installs the packages, creates `Backend/.env`, builds the app, downloads MongoDB, and opens `http://localhost:3000`. If Node.js is not installed, the file offers to install it. Later runs only start the app, and they build it again when the source changed.
 
 Keep the window open while you use the app, and press Ctrl+C to stop it. On macOS and Linux, run `node setup/start.mjs`. Add `--no-start` to only install and build.
-
-### Docker Setup
-
-Docker Compose builds the image from this repository.
-
-#### Requirements
-
-- **Docker Engine** 24+
-- **Docker Compose plugin** (or `docker compose` support)
-
-#### Quick Start
-
-```bash
-# Clone the repository
-git clone <your fork>
-cd NihongoTracker
-
-# Copy and configure environment variables
-cp Backend/.env.example Backend/.env
-# Edit Backend/.env with your configuration
-
-# Build the image and start app + MongoDB
-docker compose --env-file Backend/.env up -d --build
-```
-
-For Docker, make sure these values are correct in `Backend/.env`:
-
-```env
-DATABASE_URL=mongodb://mongo:27017/nihongotracker
-BACKEND_URL=http://localhost:3000
-FRONTEND_URL=http://localhost:3000
-```
-
-Services will be available at:
-
-- **App + API:** `http://localhost:3000`
-- MongoDB is accessible only on the container network. It does not publish a host port.
-
-Use `--env-file Backend/.env` so Compose reads `FRONTEND_URL` for the build.
-The nginx variant connects only the app to the proxy network. Data services use a separate internal network.
-
-When using a reverse proxy, set `TRUST_PROXY` to its actual IP or CIDR so request limits use the client IP.
-Do not trust arbitrary forwarding headers. Authentication and image request limits apply per process.
-The average-color endpoint accepts HTTPS images only from the supported cover CDNs and the R2 public domain. It reads local uploads from the disk. Downloads are limited to 5 MB and five seconds per request.
-
-#### Optional: Run Production Index Migration
-
-```bash
-docker compose --env-file Backend/.env --profile migration up migration
-```
-
-#### Optional: Use nginx external network compose
-
-If you're running behind an existing nginx reverse proxy network:
-
-```bash
-docker network create nginx_default
-docker compose --env-file Backend/.env -f docker-compose.nginx.yml up -d
-```
-
-#### Image publication
-
-`.github/workflows/docker-publish.yml` builds `elaxdev/nihongotracker` on GitHub and pushes it to Docker Hub. It runs when a push to `main` changes `Backend/`, `Frontend/`, or the Docker files. You can also run it manually. Each image gets the `latest` tag and a `sha-<commit>` tag.
-
-The workflow requires the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets. Use a Docker Hub personal access token with read and write access.
-
-The image bakes `VITE_APP_ENV` and `VITE_DOMAIN_URL` into the frontend with the `nihongotracker.app` defaults. To build for another domain, pass `--build-arg VITE_DOMAIN_URL=https://example.com`.
 
 ### Manual Setup (for Development)
 
@@ -235,6 +167,10 @@ npm start
 ```
 
 In production, Express serves both the API and static frontend from a single server.
+
+When using a reverse proxy, set `TRUST_PROXY` to its actual IP or CIDR so request limits use the client IP.
+Do not trust arbitrary forwarding headers. Authentication and image request limits apply per process.
+The average-color endpoint accepts HTTPS images only from the supported cover CDNs and the R2 public domain. It reads local uploads from the disk. Downloads are limited to 5 MB and five seconds per request.
 
 IGDB game search and scheduled dump imports accept Japanese main games, standalone expansions, remakes, remasters, expanded games, and ports. Both use `game_type`, with legacy `category` as a fallback. After deploying a game filter change, an admin can request `POST /api/admin/igdb-dump/sync` with `{ "force": true }` to refresh the catalogue immediately. Otherwise, the next updated games dump applies the filter. First-page searches also query the live IGDB API when the local catalogue returns fewer results than requested.
 
@@ -337,8 +273,6 @@ When `DATABASE_URL` is empty, the server starts `mongod` with its data in the `d
 The database stays MongoDB because the app uses MongoDB queries and aggregations in many places. Only the server process manages it, so you do not install or run a separate database service. The first start downloads MongoDB Community Server (about 100 MB) to the `mongodb` folder of the data folder, and later starts use that copy. To use a `mongod` that you installed, set `MONGOD_PATH`.
 
 Scripts such as `npm run backup:export` start the same database when the server is stopped. When the server runs, they use its database on the same port.
-
-Docker Compose still runs MongoDB in its own container and sets `DATABASE_URL`. It keeps uploads in a volume at `DATA_PATH=/data` and listens on all addresses in the container (`HOST=0.0.0.0`).
 
 Uploaded images (avatars, banners, and post images) go to the `uploads` folder of the data folder (or `UPLOADS_PATH`) when R2 is not set, and the server serves them at `/api/uploads`. Copy this folder with the database folder, or use a backup file, which contains both.
 

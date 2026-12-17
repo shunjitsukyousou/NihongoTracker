@@ -116,10 +116,6 @@ Run from `Desktop/`: `npm test`, `npm start` (uses the built `Backend/`), and `n
 
 `start.bat` (Windows) runs `setup/start.mjs`, which installs, builds, creates `Backend/.env`, starts the server, and creates the production indexes. It skips steps that have nothing to do.
 
-### Docker
-
-`docker compose --env-file Backend/.env up -d` builds the fork and starts the app and MongoDB. `docker-compose.nginx.yml` targets an existing external nginx reverse-proxy network.
-
 ## Backend architecture
 
 - `Backend/src/index.ts`: process bootstrap, database connection, Socket.IO setup, and background schedulers. Await the database connection before starting schedulers or listening.

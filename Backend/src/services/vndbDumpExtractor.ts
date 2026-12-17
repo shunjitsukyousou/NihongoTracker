@@ -3,8 +3,7 @@ import fs from 'fs/promises';
 
 /**
  * Extract a .tar.zst archive by shelling out to `tar --zstd`.
- * Requires `tar` and `zstd` to be installed on the system
- * (add `zstd` to the Dockerfile's apt-get install list).
+ * Requires `tar` and `zstd` to be installed on the system.
  */
 export async function extractVndbDump(
   archivePath: string,
