@@ -18,7 +18,6 @@ use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
 use crate::xp::round;
 
-const LANGUAGES: [&str; 2] = ["en", "es"];
 const MAX_DISPLAY_NAME: usize = 32;
 const MAX_ABOUT: usize = 2000;
 const STATS_GROUPS: [&str; 7] = [
@@ -143,12 +142,6 @@ fn edit(user: &mut Value, form: &Form) -> Result<()> {
             let number = value.parse().ok().filter(|number: &i64| (0..=max).contains(number));
             user["settings"][field] = json!(number.ok_or_else(|| ApiError::invalid(message))?);
         }
-    }
-    if let Some(language) = form.text("language") {
-        if !LANGUAGES.contains(&language) {
-            return fail("user.invalidLanguage", "Invalid language");
-        }
-        user["settings"]["language"] = json!(language);
     }
     if let Some(name) = form.text("displayName") {
         user["displayName"] = json!(display_name(name)?);

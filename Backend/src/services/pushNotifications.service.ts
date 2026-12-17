@@ -2,13 +2,6 @@ import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { Types } from 'mongoose';
 import MobileSession from '../models/mobileSession.model.js';
-import User from '../models/user.model.js';
-import { SupportedLanguage } from '../types.js';
-import {
-  localizePushText,
-  normalizeLanguage,
-  type PushTextSource,
-} from './pushText.js';
 
 const MAX_PUSH_TITLE = 120;
 const MAX_PUSH_BODY = 240;
@@ -52,7 +45,9 @@ function truncate(value: string, length: number) {
   return value.length > length ? `${value.slice(0, length - 1)}…` : value;
 }
 
-export interface PushMessage extends PushTextSource {
+export interface PushMessage {
+  title: string;
+  body?: string | null;
   link?: string | null;
   notificationId?: string;
   /** Android replaces a shown message that has the same tag. */
@@ -62,18 +57,16 @@ export interface PushMessage extends PushTextSource {
 async function sendToTokens(
   app: App,
   tokens: string[],
-  language: SupportedLanguage,
   message: PushMessage
 ) {
-  const text = localizePushText(message, language);
   const invalid: string[] = [];
   for (let start = 0; start < tokens.length; start += MULTICAST_LIMIT) {
     const chunk = tokens.slice(start, start + MULTICAST_LIMIT);
     const response = await getMessaging(app).sendEachForMulticast({
       tokens: chunk,
       notification: {
-        title: truncate(text.title, MAX_PUSH_TITLE),
-        body: text.body ? truncate(text.body, MAX_PUSH_BODY) : undefined,
+        title: truncate(message.title, MAX_PUSH_TITLE),
+        body: message.body ? truncate(message.body, MAX_PUSH_BODY) : undefined,
       },
       data: {
         ...(message.link ? { link: message.link } : {}),
@@ -100,8 +93,7 @@ async function sendToTokens(
 
 /**
  * Send one push message to every active mobile session of the given users.
- * Each user receives the text in their own language. Delete tokens that
- * Firebase reports as invalid. This function never throws.
+ * Delete tokens that Firebase reports as invalid. This function never throws.
  */
 export async function sendPushToUsers(
   userIds: Array<Types.ObjectId | string>,
@@ -115,33 +107,12 @@ export async function sendPushToUsers(
       expiresAt: { $gt: new Date() },
       pushToken: { $type: 'string' },
     })
-      .select('user pushToken')
+      .select('pushToken')
       .lean();
     if (!sessions.length) return;
 
-    const users = await User.find({
-      _id: { $in: [...new Set(sessions.map((s) => String(s.user)))] },
-    })
-      .select('settings.language')
-      .lean();
-    const languages = new Map(
-      users.map((user) => [
-        String(user._id),
-        normalizeLanguage(user.settings?.language),
-      ])
-    );
-    const tokensByLanguage = new Map<SupportedLanguage, string[]>();
-    for (const session of sessions) {
-      if (!session.pushToken) continue;
-      const language = languages.get(String(session.user)) ?? 'en';
-      const tokens = tokensByLanguage.get(language) ?? [];
-      tokens.push(session.pushToken);
-      tokensByLanguage.set(language, tokens);
-    }
-
-    const invalid: string[] = [];
-    for (const [language, tokens] of tokensByLanguage)
-      invalid.push(...(await sendToTokens(app, tokens, language, message)));
+    const tokens = sessions.flatMap((session) => session.pushToken ?? []);
+    const invalid = await sendToTokens(app, tokens, message);
     if (invalid.length) {
       await MobileSession.updateMany(
         { pushToken: { $in: invalid } },

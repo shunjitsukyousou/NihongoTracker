@@ -160,7 +160,6 @@ export interface IUser {
     timezone?: string;
     weekStartsOn?: 0 | 1;
     dayStartHour?: number;
-    language?: 'en' | 'es';
     statsLayout?: StatsGroupLayout[];
     profileLayout?: ProfileWidgetLayout[];
     notificationsLastViewedAt?: string | Date | null;
@@ -708,7 +707,6 @@ export interface updateUserRequest {
   newPassword?: string;
   newPasswordConfirm?: string;
   blurAdultContent?: boolean;
-  language?: 'en' | 'es';
   about?: string;
 }
 

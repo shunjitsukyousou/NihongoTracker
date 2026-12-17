@@ -29,8 +29,6 @@ import {
   ProfileWidgetId,
   ProfileWidgetLayout,
   userRoles,
-  SUPPORTED_LANGUAGES,
-  SupportedLanguage,
   SOCIAL_VISIBILITIES,
   COMMENT_PERMISSIONS,
   ISocialPrivacySettings,
@@ -157,7 +155,6 @@ export async function updateUser(
     timezone,
     weekStartsOn,
     dayStartHour,
-    language,
     about,
     avatarCrop,
     bannerCrop,
@@ -396,8 +393,7 @@ export async function updateUser(
       hideUnmatchedLogsAlert !== undefined ||
       timezone !== undefined ||
       weekStartsOn !== undefined ||
-      dayStartHour !== undefined ||
-      language !== undefined
+      dayStartHour !== undefined
     ) {
       const updatedSettings: any = { ...user.settings };
 
@@ -437,13 +433,6 @@ export async function updateUser(
           throw apiError('common.validationError', 400, 'Invalid day start hour');
         }
         updatedSettings.dayStartHour = hour;
-      }
-
-      if (language !== undefined) {
-        if (!SUPPORTED_LANGUAGES.includes(language as SupportedLanguage)) {
-          throw apiError('user.invalidLanguage', 400, 'Invalid language');
-        }
-        updatedSettings.language = language;
       }
       user.settings = updatedSettings;
     }

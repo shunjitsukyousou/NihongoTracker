@@ -96,9 +96,6 @@ export async function createNotification(
       void sendPushToUser(recipient, {
         title: notification.title,
         body: notification.body,
-        titleKey: notification.titleKey,
-        bodyKey: notification.bodyKey,
-        meta: notification.meta,
         link: notification.link,
         notificationId: String(notification._id),
         tag: notification.groupKey,

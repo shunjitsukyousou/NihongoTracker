@@ -37,8 +37,8 @@ describe.skipIf(!hasSeedScript)('achievement translations', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it.each(['en', 'es'])('has %s text for every seeded achievement', (language) => {
-    const items = translatedItems(language);
+  it('has text for every seeded achievement', () => {
+    const items = translatedItems('en');
     const missing = keys.filter((key) => {
       const entry = items[key] as { name?: string; description?: string } | undefined;
       return !entry?.name || !entry?.description;

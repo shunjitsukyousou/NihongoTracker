@@ -17,7 +17,7 @@ import RootLayout from './components/RootLayout.tsx';
 import QueryProvider from './components/QueryProvider';
 import { isNativeApp } from './utils/nativeRuntime';
 import { I18nextProvider } from 'react-i18next';
-import i18n, { initI18n, resolveInitialLanguage } from './i18n';
+import i18n, { initI18n } from './i18n';
 import { TimezoneProvider } from './contexts/TimezoneContext.tsx';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
@@ -50,8 +50,6 @@ function resolveInitialTheme() {
   return savedTheme;
 }
 
-const initialLanguage = resolveInitialLanguage();
-
 if (typeof document !== 'undefined') {
   if (isMobileApp()) document.documentElement.dataset.nativeApp = 'true';
   let palette: ICustomTheme | undefined;
@@ -72,7 +70,6 @@ if (typeof document !== 'undefined') {
       : resolveInitialTheme(),
     palette,
   );
-  document.documentElement.lang = initialLanguage;
 }
 
 if (typeof window !== 'undefined') {
@@ -258,7 +255,7 @@ async function bootstrap() {
     referrer.content = 'no-referrer';
     document.head.appendChild(referrer);
   }
-  await initI18n(initialLanguage);
+  await initI18n();
   await initializeMobileSession();
   // The app has no sign-in. Refresh the stored owner, because an imported backup can change it.
   if (useUserDataStore.getState().user)

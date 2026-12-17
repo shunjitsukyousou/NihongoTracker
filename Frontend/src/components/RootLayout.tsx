@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router-dom';
 import AchievementRevealHost from './achievements/AchievementRevealHost';
-import LanguageSync from './LanguageSync';
 import LogCelebrationHost from './LogCelebrationHost';
 import OfflineSyncStatus from './OfflineSyncStatus';
 import { ConfirmDialogHost } from './ui/ConfirmDialog';
@@ -17,7 +16,6 @@ import { isMobileApp, isNativeApp } from '../utils/nativeRuntime';
 export default function RootLayout() {
   return (
     <>
-      <LanguageSync />
       <LogCelebrationHost />
       <AchievementRevealHost />
       <OfflineSyncStatus />

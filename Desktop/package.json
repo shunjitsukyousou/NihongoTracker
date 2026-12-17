@@ -37,7 +37,6 @@
     "npmRebuild": false,
     "electronLanguages": [
       "en-US",
-      "es",
       "ja",
       "pt-BR"
     ],

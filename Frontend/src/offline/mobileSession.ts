@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { isNativeApp, apiBaseUrl } from '../utils/nativeRuntime';
-import i18n from '../i18n';
 import { cacheApiResponse } from './offlineStore';
 
 const SESSION_KEY = 'nihongo.mobile.session.v1';
@@ -14,10 +13,6 @@ export interface MobileSession {
 }
 
 const mobileAuthApi = axios.create({ baseURL: apiBaseUrl(), timeout: 12000 });
-mobileAuthApi.interceptors.request.use((config) => {
-  config.headers['Accept-Language'] = i18n.language || 'en';
-  return config;
-});
 let session: MobileSession | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
 let sessionRevision = 0;

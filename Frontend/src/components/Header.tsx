@@ -25,7 +25,6 @@ import {
   Swords,
 } from 'lucide-react';
 
-import LanguageSwitcher, { LanguageMenuItem } from './LanguageSwitcher';
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
 import NotificationBell from './NotificationBell';
@@ -370,7 +369,6 @@ function Header() {
                     {t('links.browse')}
                   </Link>
                 </li>
-                <LanguageMenuItem />
               </ul>
             )}
               </div>
@@ -617,9 +615,6 @@ function Header() {
             </>
           ) : (
             <>
-              <div className="hidden sm:block">
-                <LanguageSwitcher />
-              </div>
               <button
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle"
                 onClick={toggleTheme}

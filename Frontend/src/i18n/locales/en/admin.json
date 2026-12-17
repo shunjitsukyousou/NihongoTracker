@@ -157,9 +157,7 @@
     "cancel": "Cancel",
     "sent_one": "Notification sent to {{count}} user",
     "sent_other": "Notification sent to {{count}} users",
-    "tooMany": "Send to {{max}} users or fewer at a time.",
-    "englishHint": "English is required. Users see it when their language has no translation.",
-    "translationHint": "Optional. Users with this language see it. Empty fields use the English text."
+    "tooMany": "Send to {{max}} users or fewer at a time."
   },
   "features": {
     "title": "Features",

@@ -14,9 +14,6 @@
     "retry": "Try again",
     "server": "The server could not complete the request. Please try again."
   },
-  "language": {
-    "saveError": "Could not save your language preference"
-  },
   "mediaTypeGroups": {
     "anime": "Anime",
     "audio": "Audio",

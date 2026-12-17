@@ -14,9 +14,7 @@ interface MediaListCardProps {
 
 /**
  * i18next context suffix per media type. The noun and its plural live in
- * `media:lists.entries_<context>_<plural>`, so languages whose plural rules
- * differ from English (Spanish has an extra `many` category) get the right
- * form without any logic here.
+ * `media:lists.entries_<context>_<plural>`.
  */
 const TYPE_CONTEXTS: Record<MediaListMediaType, string> = {
   anime: 'anime',

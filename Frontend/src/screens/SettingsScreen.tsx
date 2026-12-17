@@ -80,7 +80,6 @@ import {
   resolveProfileLayout,
 } from '../utils/profileWidgets';
 import { Trans, useTranslation } from 'react-i18next';
-import LanguagePicker from '../components/LanguagePicker';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
@@ -2864,8 +2863,6 @@ function SettingsScreen() {
                     </div>
 
                     <div className="space-y-6">
-                      <LanguagePicker />
-
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium">
                           {t('preferences.theme')}

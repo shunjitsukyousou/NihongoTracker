@@ -1,6 +1,4 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import i18n from '../i18n';
-import { DEFAULT_LANGUAGE } from '../i18n/languages';
 import { useUserDataStore } from '../store/userData';
 import { apiBaseUrl, isNativeApp } from '../utils/nativeRuntime';
 import {
@@ -27,11 +25,7 @@ type MobileAxiosConfig = InternalAxiosRequestConfig & {
   _accountId?: string;
 };
 
-// Request interceptor: tell the backend which language to answer in. Needed for
-// the requests where the server has no user to read `settings.language` from
-// (login/register failures, optionalProtect routes, public pages).
 axiosInstance.interceptors.request.use(async (config) => {
-  config.headers['Accept-Language'] = i18n.language || DEFAULT_LANGUAGE;
   if (isNativeApp()) {
     config.withCredentials = false;
     const mobileConfig = config as MobileAxiosConfig;

@@ -2,7 +2,6 @@ import { FilePlus, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
-import LanguageSwitcher from './LanguageSwitcher';
 import { DISCORD_URL } from '../constants/links';
 
 function GitHubIcon() {
@@ -141,11 +140,6 @@ function Footer() {
           <GitHubIcon />
           {t('footer.github')}
         </a>
-        <LanguageSwitcher
-          className="dropdown-top dropdown-end"
-          buttonClassName="btn btn-ghost btn-sm justify-start gap-2 px-0 font-medium"
-          showLabel
-        />
       </nav>
     </footer>
   );

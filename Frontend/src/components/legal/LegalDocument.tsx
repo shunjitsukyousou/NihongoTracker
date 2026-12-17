@@ -140,7 +140,7 @@ function Block({ block }: { block: LegalBlock }) {
 }
 
 export default function LegalDocument({ doc }: { doc: LegalDocumentId }) {
-  const { t, i18n } = useTranslation('legal');
+  const { t } = useTranslation('legal');
 
   // The document bodies are nested objects rather than flat strings, so the
   // typed `t` signature does not apply. The shape is guarded by the
@@ -158,12 +158,6 @@ export default function LegalDocument({ doc }: { doc: LegalDocumentId }) {
       <p className="text-base-content/70 mb-8">
         {t('common.lastUpdated', { date: data.lastUpdated })}
       </p>
-
-      {i18n.language !== 'en' && (
-        <div role="note" className="alert alert-info mb-8 text-sm">
-          <span>{renderInline(t('common.translationNotice'))}</span>
-        </div>
-      )}
 
       <div className="prose prose-lg max-w-none">
         {data.intro && (

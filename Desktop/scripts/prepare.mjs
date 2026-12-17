@@ -40,8 +40,6 @@ copy('Backend/dist');
 copy('Backend/package.json');
 copy('Backend/package-lock.json');
 copy('Backend/src/scripts/migrate-indexes.js');
-// The server translates push messages with the catalogs of the frontend.
-copy('Frontend/src/i18n/locales');
 
 console.log(`=== Installing the server packages for ${platform}`);
 run(

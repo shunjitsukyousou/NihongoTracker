@@ -93,30 +93,6 @@ describe('admin notifications', () => {
     });
   });
 
-  it('stores the Spanish text in meta next to the English fallback', async () => {
-    mockUserQuery([{ _id: new Types.ObjectId(), username: 'alice' }]);
-
-    await send({
-      audience: 'users',
-      usernames: ['alice'],
-      title: 'Maintenance tonight',
-      body: 'Short downtime.',
-      translations: {
-        es: { title: ' Mantenimiento esta noche ', body: '' },
-        fr: { title: 'Ignored' },
-      },
-    });
-
-    expect(mocks.insertMany.mock.calls[0][0][0]).toMatchObject({
-      title: 'Maintenance tonight',
-      body: 'Short downtime.',
-      meta: { title_es: 'Mantenimiento esta noche' },
-    });
-    expect(mocks.insertMany.mock.calls[0][0][0].meta).not.toHaveProperty(
-      'body_es'
-    );
-  });
-
   it('rejects unknown usernames without sending', async () => {
     mockUserQuery([{ _id: new Types.ObjectId(), username: 'alice' }]);
 

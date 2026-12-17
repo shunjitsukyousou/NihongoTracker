@@ -400,7 +400,7 @@ fn averages_the_colors_of_an_image() {
     assert!(nihongotracker::images::average_color(b"text").is_err());
 }
 
-/// The frontend shows the text of an error code in the language of the user.
+/// The frontend shows its own text for each error code.
 #[test]
 fn has_a_text_for_each_error_code() {
     fn read(folder: &std::path::Path, text: &mut String) {
@@ -412,14 +412,12 @@ fn has_a_text_for_each_error_code() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut code = String::new();
     read(&root.join("src"), &mut code);
-    for language in ["en", "es"] {
-        let file = root.join(format!("../Frontend/src/i18n/locales/{language}/errors.json"));
-        let texts: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
-        let codes = code.split('"').filter_map(|word| word.split_once('.')).filter(|(group, name)| {
-            let is_name = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_alphabetic());
-            is_name(group) && is_name(name) && texts[*group].is_object()
-        });
-        let missing: Vec<_> = codes.filter(|(group, name)| !texts[*group][*name].is_string()).collect();
-        assert!(missing.is_empty(), "{language}: {missing:?}");
-    }
+    let file = root.join("../Frontend/src/i18n/locales/en/errors.json");
+    let texts: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    let codes = code.split('"').filter_map(|word| word.split_once('.')).filter(|(group, name)| {
+        let is_name = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_alphabetic());
+        is_name(group) && is_name(name) && texts[*group].is_object()
+    });
+    let missing: Vec<_> = codes.filter(|(group, name)| !texts[*group][*name].is_string()).collect();
+    assert!(missing.is_empty(), "{missing:?}");
 }

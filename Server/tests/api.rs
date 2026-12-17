@@ -308,7 +308,6 @@ async fn changes_the_profile_and_settings() {
         ("username", "deleted", "user.usernameTaken"),
         ("timezone", "Moon", "user.invalidTimezone"),
         ("dayStartHour", "13", "common.validationError"),
-        ("language", "xx", "user.invalidLanguage"),
         ("discordId", "12", "user.invalidDiscordId"),
     ] {
         let (status, error) = send_fields(&app, &[("about", "changed"), (field, value)]).await;

@@ -36,7 +36,6 @@ export const ERROR_CODES = [
   'user.usernameTaken',
   'user.usernameInvalid',
   'user.invalidTimezone',
-  'user.invalidLanguage',
   'user.aboutTooLong',
   'user.displayNameInvalid',
   'user.displayNameTooLong',

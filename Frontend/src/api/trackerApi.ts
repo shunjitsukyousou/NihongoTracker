@@ -102,7 +102,7 @@ export async function searchUsersFn(
 }
 
 export async function updateUserFn(updateValues: FormData): Promise<ILoginResponse> {
-  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'language', 'blurAdultContent', 'hideAdultFromSearch', 'hideUnmatchedLogsAlert']);
+  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'blurAdultContent', 'hideAdultFromSearch', 'hideUnmatchedLogsAlert']);
   const safeFields: Record<string, string> = {};
   let safe = true;
   for (const [key, value] of updateValues.entries()) {
@@ -1367,8 +1367,6 @@ export async function adminSendNotificationFn(payload: {
   title: string;
   body?: string;
   link?: string;
-  /** Text for other languages. The English title and body are the fallback. */
-  translations?: Record<string, { title?: string; body?: string }>;
 }) {
   const { data } = await api.post<{ sent: number; broadcastId: string }>(
     'admin/notifications',

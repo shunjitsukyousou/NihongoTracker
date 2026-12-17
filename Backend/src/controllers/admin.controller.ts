@@ -4,7 +4,7 @@ import User from '../models/user.model.js';
 import { releaseUnloggedMedia } from '../services/releaseMedia.js';
 import { apiError } from '../i18n/errorCodes.js';
 import Log from '../models/log.model.js';
-import { IUser , IMediaDocument, SUPPORTED_LANGUAGES } from '../types.js';
+import { IUser , IMediaDocument } from '../types.js';
 import { customError } from '../middlewares/errorMiddleware.js';
 import { deleteFile } from '../services/uploadFile.js';
 import { checkPatreonMembershipForUser } from '../controllers/patreon.controller.js';
@@ -1163,7 +1163,6 @@ interface AdminNotificationBody {
   title?: unknown;
   body?: unknown;
   link?: unknown;
-  translations?: unknown;
 }
 
 function readOptionalText(
@@ -1217,46 +1216,6 @@ export async function sendAdminNotification(
       );
     }
 
-    // The English text is the stored fallback. Other languages go in `meta`
-    // as `title_<lang>` and `body_<lang>`, which the client reads first.
-    const meta: Record<string, string> = {};
-    const translations = payload.translations;
-    if (translations !== undefined && translations !== null) {
-      if (typeof translations !== 'object' || Array.isArray(translations)) {
-        throw apiError(
-          'common.validationError',
-          400,
-          'Translations must be an object'
-        );
-      }
-      const byLanguage = translations as Record<string, unknown>;
-      for (const language of SUPPORTED_LANGUAGES) {
-        if (language === 'en') continue;
-        const entry = byLanguage[language];
-        if (entry === undefined || entry === null) continue;
-        if (typeof entry !== 'object' || Array.isArray(entry)) {
-          throw apiError(
-            'common.validationError',
-            400,
-            `Translation "${language}" must be an object`
-          );
-        }
-        const fields = entry as { title?: unknown; body?: unknown };
-        const localizedTitle = readOptionalText(
-          fields.title,
-          `Title (${language})`,
-          300
-        );
-        const localizedBody = readOptionalText(
-          fields.body,
-          `Body (${language})`,
-          1000
-        );
-        if (localizedTitle) meta[`title_${language}`] = localizedTitle;
-        if (localizedBody) meta[`body_${language}`] = localizedBody;
-      }
-    }
-
     // The ID marks every row of this send, so a later cleanup can remove them.
     const broadcastId = new Types.ObjectId().toHexString();
     const notification = {
@@ -1266,7 +1225,6 @@ export async function sendAdminNotification(
       link,
       entityType: 'admin_broadcast',
       entityId: broadcastId,
-      meta: Object.keys(meta).length > 0 ? meta : undefined,
     };
 
     let sent: number;

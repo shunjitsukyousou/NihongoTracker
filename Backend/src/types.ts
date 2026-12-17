@@ -71,14 +71,6 @@ export interface ProfileWidgetLayout {
 }
 
 /**
- * UI languages the app ships translations for.
- * Mirrored in Frontend/src/i18n/languages.ts: there is no shared package in
- * this monorepo, so both lists must be updated together when adding a locale.
- */
-export const SUPPORTED_LANGUAGES = ['en', 'es'] as const;
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
-
-/**
  * Cosmetic profile customization.
  *
  * Every option is gated by either merit (level, streak, unlocked achievements)
@@ -189,7 +181,6 @@ export interface IUserSettings {
   timezone?: string;
   weekStartsOn?: 0 | 1;
   dayStartHour?: number;
-  language?: SupportedLanguage;
   hiddenRecentMedia?: string[];
   statsLayout?: StatsGroupLayout[];
   profileLayout?: ProfileWidgetLayout[];
@@ -1112,8 +1103,6 @@ export interface IUpdateRequest {
   timezone?: string;
   weekStartsOn?: string;
   dayStartHour?: string;
-  // string, not SupportedLanguage: PUT /users is multipart/form-data
-  language?: string;
   about?: string;
   avatarCrop?: string;
   bannerCrop?: string;

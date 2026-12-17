@@ -244,7 +244,6 @@ function LogCard({
       ? renderMarkdownWithSpoilers(description)
       : '';
 
-  /** "1h 30m" in English, "1 h 30 min" in Spanish. */
   const formatDuration = (minutes: number) =>
     minutes >= 60
       ? t('card.hoursMinutes', {

@@ -395,9 +395,6 @@
     "blurAdult": "Blur Adult Content",
     "hideAdultFromSearch": "Hide adult media from search results",
     "hideUnmatched": "Hide Unmatched Logs Alert",
-    "language": {
-      "label": "Language"
-    },
     "theme": "Theme",
     "profileTheme": {
       "label": "Profile theme",

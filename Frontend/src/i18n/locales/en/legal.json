@@ -2,8 +2,7 @@
   "common": {
     "lastUpdated": "Last Updated: {{date}}",
     "tagline": "A Japanese immersion tracker",
-    "seeAlso": "See also:",
-    "translationNotice": "This document is a translation provided for convenience. If you are a consumer, the version in the language in which the Service was presented to you is the one that prevails. Where no version exists in that language, the **English version** applies."
+    "seeAlso": "See also:"
   },
   "privacy": {
     "title": "Privacy Policy",

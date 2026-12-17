@@ -9,11 +9,6 @@ import Button from './ui/Button';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
 import { BTN } from './ui/buttons';
-import {
-  LANGUAGE_LABELS,
-  SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
-} from '../i18n/languages';
 
 /** Keep aligned with MAX_NOTIFICATION_RECIPIENTS in the admin controller. */
 const MAX_RECIPIENTS = 100;
@@ -21,13 +16,6 @@ const TITLE_MAX = 300;
 const BODY_MAX = 1000;
 
 type Audience = 'all' | 'users';
-type Content = Record<SupportedLanguage, { title: string; body: string }>;
-
-function emptyContent(): Content {
-  return Object.fromEntries(
-    SUPPORTED_LANGUAGES.map((language) => [language, { title: '', body: '' }])
-  ) as Content;
-}
 
 function parseUsernames(value: string): string[] {
   return [
@@ -45,8 +33,8 @@ export default function AdminNotificationPanel() {
   const queryClient = useQueryClient();
   const [audience, setAudience] = useState<Audience>('users');
   const [usernamesText, setUsernamesText] = useState('');
-  const [content, setContent] = useState<Content>(emptyContent);
-  const [language, setLanguage] = useState<SupportedLanguage>('en');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
   const [link, setLink] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -56,10 +44,10 @@ export default function AdminNotificationPanel() {
     trimmedLink !== '' &&
     (!trimmedLink.startsWith('/') || trimmedLink.startsWith('//'));
   const tooManyUsers = usernames.length > MAX_RECIPIENTS;
-  const { title, body } = content[language];
-  const englishTitle = content.en.title.trim();
+  const trimmedTitle = title.trim();
+  const trimmedBody = body.trim();
   const canSend =
-    englishTitle !== '' &&
+    trimmedTitle !== '' &&
     !linkInvalid &&
     (audience === 'all' || (usernames.length > 0 && !tooManyUsers));
 
@@ -68,24 +56,15 @@ export default function AdminNotificationPanel() {
       adminSendNotificationFn({
         audience,
         usernames: audience === 'users' ? usernames : undefined,
-        title: englishTitle,
-        body: content.en.body.trim() || undefined,
+        title: trimmedTitle,
+        body: trimmedBody || undefined,
         link: trimmedLink || undefined,
-        translations: Object.fromEntries(
-          SUPPORTED_LANGUAGES.filter((lang) => lang !== 'en').map((lang) => [
-            lang,
-            {
-              title: content[lang].title.trim() || undefined,
-              body: content[lang].body.trim() || undefined,
-            },
-          ])
-        ),
       }),
     onSuccess: (res) => {
       toast.success(t('notifications.sent', { count: res.sent }));
       setConfirmOpen(false);
-      setContent(emptyContent());
-      setLanguage('en');
+      setTitle('');
+      setBody('');
       setLink('');
       setUsernamesText('');
       // The admin can be a recipient too.
@@ -96,13 +75,6 @@ export default function AdminNotificationPanel() {
       toast.error(getApiErrorMessage(error));
     },
   });
-
-  const updateContent = (field: 'title' | 'body', value: string) => {
-    setContent((current) => ({
-      ...current,
-      [language]: { ...current[language], [field]: value },
-    }));
-  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -176,34 +148,10 @@ export default function AdminNotificationPanel() {
               </p>
             )}
 
-            <div className="pt-2">
-              <div role="tablist" className="tabs tabs-border">
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    role="tab"
-                    className={`tab ${language === lang ? 'tab-active' : ''}`}
-                    onClick={() => setLanguage(lang)}
-                  >
-                    {LANGUAGE_LABELS[lang]}
-                    {content[lang].title.trim() && (
-                      <span className="badge badge-xs badge-primary ml-2" />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-base-content/70">
-                {language === 'en'
-                  ? t('notifications.englishHint')
-                  : t('notifications.translationHint')}
-              </p>
-            </div>
-
             <Field
               label={t('notifications.titleField')}
               aside={`${title.length}/${TITLE_MAX}`}
-              required={language === 'en'}
+              required
             >
               {(id) => (
                 <input
@@ -211,7 +159,7 @@ export default function AdminNotificationPanel() {
                   className="input focus:input-primary w-full"
                   value={title}
                   maxLength={TITLE_MAX}
-                  onChange={(event) => updateContent('title', event.target.value)}
+                  onChange={(event) => setTitle(event.target.value)}
                 />
               )}
             </Field>
@@ -228,7 +176,7 @@ export default function AdminNotificationPanel() {
                   value={body}
                   maxLength={BODY_MAX}
                   placeholder={t('notifications.bodyPlaceholder')}
-                  onChange={(event) => updateContent('body', event.target.value)}
+                  onChange={(event) => setBody(event.target.value)}
                 />
               )}
             </Field>
@@ -253,7 +201,7 @@ export default function AdminNotificationPanel() {
 
           <div className="space-y-2">
             <p className="text-sm font-semibold">
-              {t('notifications.preview')} ({LANGUAGE_LABELS[language]})
+              {t('notifications.preview')}
             </p>
             <div className="rounded-box border border-base-300 border-l-4 border-l-primary bg-base-100 px-3 py-2">
               <div className="flex items-start gap-3">
@@ -262,15 +210,15 @@ export default function AdminNotificationPanel() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium leading-snug line-clamp-2 break-words">
-                    {title.trim() || englishTitle || (
+                    {trimmedTitle || (
                       <span className="text-base-content/70">
                         {t('notifications.previewEmpty')}
                       </span>
                     )}
                   </p>
-                  {(body.trim() || content.en.body.trim()) && (
+                  {trimmedBody && (
                     <p className="mt-0.5 text-xs text-base-content/70 line-clamp-1 break-words">
-                      {body.trim() || content.en.body.trim()}
+                      {trimmedBody}
                     </p>
                   )}
                 </div>
