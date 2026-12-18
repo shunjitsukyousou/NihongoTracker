@@ -1,13 +1,21 @@
 import axios from 'axios';
 import api from './axiosConfig';
-import type { IMediaDocument } from '../types';
+import type { ILog, IMediaDocument } from '../types';
 
-type ProgramMedia = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
+/** A program with a name of the user has this type in place of a media type. */
+export const CUSTOM_PROGRAM = 'custom';
+export type ProgramType = IMediaDocument['type'] | typeof CUSTOM_PROGRAM;
+
+type ProgramMedia = Omit<Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>, 'type'> & {
+  type: ProgramType;
+};
 
 export interface IProgram {
   _id: string;
   mediaId: string;
-  type: IMediaDocument['type'];
+  type: ProgramType;
+  /** The log type of a custom program. Null for a program of a title. */
+  logType: ILog['type'] | null;
   path: string;
   arguments: string;
   processName: string;
@@ -28,7 +36,8 @@ export interface IPlaySession {
   _id: string;
   program: string;
   mediaId: string;
-  type: IMediaDocument['type'];
+  type: ProgramType;
+  logType: ILog['type'] | null;
   media: ProgramMedia;
   startedAt: string;
   lastSeenAt: string;
@@ -62,7 +71,44 @@ export async function getProgramFn(type: string, contentId: string) {
   return data;
 }
 
-export async function saveProgramFn(media: IMediaDocument, input: IProgramInput) {
+export interface IDetectedGame {
+  /** The lowercase path of the program file. */
+  _id: string;
+  process: string;
+  path: string;
+  title: string;
+  /** Search text from the window title. */
+  query: string;
+  engine: string | null;
+  seconds: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface IOpenWindow {
+  process: string;
+  path: string;
+  title: string;
+  query: string;
+  /** The ID of the program that this window already belongs to. */
+  linked: string | null;
+}
+
+export interface ICustomProgramInput extends IProgramInput {
+  name: string;
+  logType: ILog['type'];
+}
+
+export interface IIgnoredProgram {
+  _id: string;
+  process: string;
+  createdAt: string;
+}
+
+type ProgramTarget = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
+
+/** With `detected`, the time of that detected game moves to a play session of the new program. */
+export async function saveProgramFn(media: ProgramTarget, input: IProgramInput, detected?: string) {
   const snapshot: ProgramMedia = {
     contentId: media.contentId,
     type: media.type,
@@ -70,7 +116,31 @@ export async function saveProgramFn(media: IMediaDocument, input: IProgramInput)
     contentImage: media.contentImage,
     isAdult: media.isAdult,
   };
-  const { data } = await api.put<IProgram>(programPath(media.type, media.contentId), { ...input, media: snapshot });
+  const { data } = await api.put<IProgram>(programPath(media.type, media.contentId), {
+    ...input,
+    media: snapshot,
+    detected,
+  });
+  return data;
+}
+
+/** Adds a custom program, or changes one when `id` is set. */
+export async function saveCustomProgramFn(input: ICustomProgramInput, id?: string, detected?: string) {
+  if (id) {
+    const { data } = await api.put<IProgram>(programPath(CUSTOM_PROGRAM, id), input);
+    return data;
+  }
+  const { data } = await api.post<IProgram>('programs', { ...input, detected });
+  return data;
+}
+
+export async function getProgramsFn() {
+  const { data } = await api.get<IProgram[]>('programs');
+  return data;
+}
+
+export async function getOpenWindowsFn() {
+  const { data } = await api.get<IOpenWindow[]>('programs/windows');
   return data;
 }
 
@@ -95,4 +165,22 @@ export async function getPlaySessionsFn() {
 
 export async function discardPlaySessionFn(id: string) {
   await api.delete(`play-sessions/${encodeURIComponent(id)}`);
+}
+
+export async function getDetectedGamesFn() {
+  const { data } = await api.get<IDetectedGame[]>('programs/detected');
+  return data;
+}
+
+export async function getIgnoredProgramsFn() {
+  const { data } = await api.get<IIgnoredProgram[]>('programs/ignored');
+  return data;
+}
+
+export async function ignoreProgramFn(id: string) {
+  await api.post('programs/ignored', { id });
+}
+
+export async function restoreProgramFn(id: string) {
+  await api.delete('programs/ignored', { data: { id } });
 }

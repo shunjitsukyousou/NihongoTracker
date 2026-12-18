@@ -31,10 +31,13 @@ impl App {
     /// Saves the open play sessions before the server stops.
     pub(super) fn save_play_sessions(&self) {
         let mut store = self.store();
-        let mut tracker = self.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Err(error) = tracker.save(&mut store) {
+        if let Err(error) = self.tracker().save(&mut store) {
             eprintln!("The play sessions were not saved: {error}");
         }
+    }
+
+    fn tracker(&self) -> std::sync::MutexGuard<'_, programs::Tracker> {
+        self.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub(super) fn start_focus_tracker(&self) {
@@ -49,11 +52,11 @@ impl App {
                 let step = last.elapsed().as_secs_f64();
                 last = Instant::now();
                 let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
-                let process = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS).map(|focus| focus.process);
+                let focus = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS);
                 let step = if step > MAX_STEP_SECONDS { 0.0 } else { step };
                 let mut store = app.store();
                 let mut tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                if let Err(error) = tracker.step(&mut store, process.as_deref(), Utc::now(), step) {
+                if let Err(error) = tracker.step(&mut store, focus.as_ref(), Utc::now(), step) {
                     eprintln!("The focus tracker failed: {error}");
                 }
             }
@@ -69,12 +72,33 @@ async fn list(State(app): State<App>) -> Json<Value> {
     Json(json!(programs::list(&app.store())))
 }
 
+/// Adds a program with a custom name. A program of a title uses `PUT /programs/{type}/{id}`.
+async fn add(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    let mut store = app.store();
+    let program = programs::add_custom(&mut store, &body)?;
+    if let Some(detected) = body["detected"].as_str() {
+        app.tracker().adopt(&mut store, detected, &program, Utc::now())?;
+    }
+    Ok((StatusCode::CREATED, Json(program)))
+}
+
+async fn open_windows(State(app): State<App>) -> Json<Value> {
+    let windows = tokio::task::spawn_blocking(foreground::windows).await.unwrap_or_default();
+    Json(json!(programs::open_windows(&app.store(), windows)))
+}
+
 async fn read(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Json<Value> {
     Json(programs::read(&app.store(), &kind, &id).unwrap_or(Value::Null))
 }
 
+/// Links a program. With `detected`, the time of that detection moves to a play session.
 async fn link(State(app): State<App>, Path((kind, id)): Path<(String, String)>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(programs::link(&mut app.store(), &kind, &id, &body)?))
+    let mut store = app.store();
+    let program = programs::link(&mut store, &kind, &id, &body)?;
+    if let Some(detected) = body["detected"].as_str() {
+        app.tracker().adopt(&mut store, detected, &program, Utc::now())?;
+    }
+    Ok(Json(program))
 }
 
 async fn unlink(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<StatusCode> {
@@ -97,8 +121,28 @@ async fn pick() -> Result<Json<Value>> {
 
 async fn sessions(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    let tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    Json(json!(tracker.sessions(&store)))
+    Json(json!(app.tracker().sessions(&store)))
+}
+
+async fn detected(State(app): State<App>) -> Json<Value> {
+    Json(json!(app.tracker().detected()))
+}
+
+async fn ignore(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let id = body["id"].as_str().filter(|id| !id.trim().is_empty()).ok_or_else(|| ApiError::invalid("id is required"))?;
+    let mut store = app.store();
+    app.tracker().ignore(&mut store, id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn ignored(State(app): State<App>) -> Json<Value> {
+    Json(json!(programs::ignored(&app.store())))
+}
+
+async fn unignore(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let id = body["id"].as_str().ok_or_else(|| ApiError::invalid("id is required"))?;
+    programs::unignore(&mut app.store(), id)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
@@ -108,9 +152,12 @@ async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<Statu
 
 pub fn routes() -> Router<App> {
     Router::new()
-        .route("/programs", get(list))
+        .route("/programs", get(list).post(add))
+        .route("/programs/windows", get(open_windows))
         .route("/programs/status", get(status))
         .route("/programs/pick", post(pick))
+        .route("/programs/detected", get(detected))
+        .route("/programs/ignored", get(ignored).post(ignore).delete(unignore))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/play-sessions", get(sessions))

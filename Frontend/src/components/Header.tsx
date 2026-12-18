@@ -20,6 +20,7 @@ import {
   Layers,
   Compass,
   Send,
+  MonitorPlay,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
@@ -30,6 +31,7 @@ import UserAvatar from './UserAvatar';
 import { applyAppTheme } from '../utils/appTheme';
 import { useTranslation } from 'react-i18next';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
+import { useProgramStatus } from '../hooks/useProgramStatus';
 
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
 
@@ -64,6 +66,7 @@ const resolveThemeForDocument = (theme: ThemeMode) => {
 
 function Header() {
   const { t } = useTranslation(['nav', 'common']);
+  const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
   const { pathname } = useLocation();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
@@ -249,6 +252,17 @@ function Header() {
                     {t('links.lists')}
                   </Link>
                 </li>
+                {programStatus && (
+                  <li>
+                    <Link
+                      to="/programs"
+                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                    >
+                      <MonitorPlay className="w-4 h-4" />
+                      {t('links.programs')}
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link
                     to="/calculator"
@@ -380,6 +394,16 @@ function Header() {
                   {t('links.lists')}
                 </Link>
               </li>
+              {programStatus && (
+                <li>
+                  <Link
+                    className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
+                    to="/programs"
+                  >
+                    {t('links.programs')}
+                  </Link>
+                </li>
+              )}
               <li className="hidden min-[1450px]:block">
                 <Link
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"

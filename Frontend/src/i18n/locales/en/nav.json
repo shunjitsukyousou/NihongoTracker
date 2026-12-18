@@ -158,7 +158,8 @@
     "settings": "Settings",
     "stats": "Stats",
     "texthooker": "Texthooker",
-    "browse": "Browse"
+    "browse": "Browse",
+    "programs": "Programs"
   },
   "sections": {
     "account": "Account",
@@ -206,7 +207,8 @@
     "terms": "Terms of Service",
     "userSection": "{{username}}'s {{section}}",
     "browse": "Browse",
-    "connect": "Computer connection"
+    "connect": "Computer connection",
+    "programs": "Programs"
   },
   "connect": {
     "intro": "On your computer, open Settings, then Data Management, and turn on the Android app. Type the address and the code that it shows.",

@@ -73,13 +73,16 @@ pub enum Kind {
     Program,
     /// The time that a program had the focus, before the user logs it or discards it.
     PlaySession,
+    /// A program that the user marked as not a game. Its ID is the lowercase path of the file.
+    IgnoredProgram,
 }
 
 impl Kind {
-    const ALL: [Kind; 18] = [
+    const ALL: [Kind; 19] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
         Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation, Kind::Anilist,
         Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program, Kind::PlaySession,
+        Kind::IgnoredProgram,
     ];
 
     fn name(self) -> &'static str {
@@ -102,6 +105,7 @@ impl Kind {
             Kind::ApiKey => "apiKey",
             Kind::Program => "program",
             Kind::PlaySession => "playSession",
+            Kind::IgnoredProgram => "ignoredProgram",
         }
     }
 }

@@ -42,3 +42,16 @@ async fn other_sites_cannot_start_programs() {
     let (status, _) = send(&page, request.body(Body::empty()).unwrap()).await;
     assert_eq!(status, 403);
 }
+
+#[tokio::test]
+async fn ignores_and_restores_programs() {
+    let page = new_server();
+    assert_eq!(get(&page, "/programs/detected").await, json!([]));
+    let (status, _) = call(&page, "POST", "/programs/ignored", json!({ "id": "C:/Apps/Reader.exe" })).await;
+    assert_eq!(status, 204);
+    let ignored = get(&page, "/programs/ignored").await;
+    assert_eq!((&ignored[0]["_id"], &ignored[0]["process"]), (&json!("c:\\apps\\reader.exe"), &json!("reader.exe")));
+    let (status, _) = call(&page, "DELETE", "/programs/ignored", json!({ "id": "c:\\apps\\reader.exe" })).await;
+    assert_eq!(status, 204);
+    assert_eq!(get(&page, "/programs/ignored").await, json!([]));
+}
