@@ -1,0 +1,119 @@
+//! The CSV export, the import of log files, and backups.
+use std::time::Duration;
+
+use axum::extract::{DefaultBodyLimit, Multipart, Request, State};
+use axum::http::header;
+use axum::middleware::{from_fn, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use chrono::Utc;
+use serde_json::{json, Value};
+use tokio::time::timeout;
+
+use super::{is_from_app, App};
+use crate::error::{ApiError, Result};
+use crate::library::Ref;
+use crate::log::new_id;
+use crate::status::LISTED;
+use crate::{backup, log_export, log_import, user};
+
+/// The time for the titles of imported logs. A log without its title still imports.
+const TITLES_TIMEOUT: Duration = Duration::from_secs(60);
+
+fn download(bytes: Vec<u8>, mime: &'static str, name: String) -> Response {
+    let disposition = format!("attachment; filename=\"{name}\"");
+    ([(header::CONTENT_TYPE, mime.to_string()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
+}
+
+fn today() -> String {
+    Utc::now().format("%Y-%m-%d").to_string()
+}
+
+pub async fn export_csv(State(app): State<App>) -> Result<Response> {
+    let (text, name) = {
+        let store = app.store();
+        (log_export::csv(&store)?, user::owner(&store)["username"].as_str().unwrap_or("data").to_string())
+    };
+    Ok(download(text.into_bytes(), "text/csv; charset=utf-8", format!("nihongotracker-export-{name}-{}.csv", today())))
+}
+
+fn form_error(error: axum::extract::multipart::MultipartError) -> ApiError {
+    if error.status() == axum::http::StatusCode::PAYLOAD_TOO_LARGE {
+        ApiError::new("import.fileTooLarge", 400, "File size exceeds the 5MB limit")
+    } else {
+        ApiError::invalid(error.body_text())
+    }
+}
+
+/// Reads the file and the text fields of a form.
+async fn read_form(mut parts: Multipart, file_field: &str) -> Result<(Option<Vec<u8>>, Vec<(String, String)>)> {
+    let (mut file, mut fields) = (None, Vec::new());
+    while let Some(part) = parts.next_field().await.map_err(form_error)? {
+        let name = part.name().unwrap_or_default().to_string();
+        if name == file_field {
+            file = Some(part.bytes().await.map_err(form_error)?.to_vec());
+        } else {
+            fields.push((name, part.text().await.map_err(form_error)?));
+        }
+    }
+    Ok((file, fields))
+}
+
+/// Imports the logs of a file. Titles that the store does not have come from the sources first.
+pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Json<Value>> {
+    let (file, fields) = read_form(parts, "logFileImport").await?;
+    let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
+    let format = fields.iter().find(|(name, _)| name == "logImportType").map(|(_, value)| value.as_str()).unwrap_or_default();
+    let rule = user::day_rule(&app.store());
+    let rows = log_import::read(format, &file, &rule)?;
+
+    let missing: Vec<Ref> = {
+        let store = app.store();
+        let mut refs: Vec<Ref> = rows
+            .iter()
+            .filter(|row| LISTED.contains(&row.kind.as_str()))
+            .filter_map(|row| Some((row.kind.clone(), row.media_id.clone()?)))
+            .filter(|(kind, id)| store.title(id, kind).is_none())
+            .collect();
+        refs.sort();
+        refs.dedup();
+        refs
+    };
+    let mut titles = timeout(TITLES_TIMEOUT, app.library.many(&missing)).await.unwrap_or_default();
+    titles.iter_mut().for_each(|title| title["_id"] = json!(new_id()));
+
+    let mut store = app.store();
+    let built = log_import::build(&store, rows, &titles);
+    let imported = built.logs.len();
+    store.apply(built.changes)?;
+    Ok(Json(json!({ "message": log_import::message(imported, built.skipped, built.failed) })))
+}
+
+async fn backup_file(State(app): State<App>) -> Result<Response> {
+    let bytes = backup::create(&app.store(), &app.uploads)?;
+    Ok(download(bytes, "application/octet-stream", format!("nihongotracker-backup-{}.ntbackup", today())))
+}
+
+async fn restore(State(app): State<App>, parts: Multipart) -> Result<Json<Value>> {
+    let (file, _) = read_form(parts, "backup").await?;
+    let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
+    let data_folder = app.uploads.parent().map(|folder| folder.to_path_buf()).unwrap_or_default();
+    backup::restore(&mut app.store(), &file, &data_folder, &app.uploads)?;
+    Ok(Json(json!({ "message": "Backup restored" })))
+}
+
+/// A backup holds all data, and a restore replaces it, so only this computer can use them.
+async fn only_this_computer(request: Request, next: Next) -> Response {
+    if is_from_app(request.headers()) {
+        next.run(request).await
+    } else {
+        ApiError::new("auth.forbidden", 403, "Only this computer can download or restore a backup").into_response()
+    }
+}
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/backup", get(backup_file).post(restore).layer(DefaultBodyLimit::max(backup::MAX_BYTES)))
+        .layer(from_fn(only_this_computer))
+}

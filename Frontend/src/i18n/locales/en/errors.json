@@ -320,5 +320,9 @@
     "sessionNotFound": "Session not found.",
     "cannotPick": "This build cannot show a file dialog. Type the path.",
     "nameRequired": "Enter a name for the program."
+  },
+  "backup": {
+    "invalidFile": "This file is not a NihongoTracker backup",
+    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
   }
 }

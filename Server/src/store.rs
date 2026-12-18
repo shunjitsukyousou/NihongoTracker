@@ -13,7 +13,7 @@ use crate::log::{date_text, Log};
 use crate::media;
 use crate::xp::normalize_jiten;
 
-const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 2;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -160,6 +160,43 @@ impl Store {
     /// Moves the write-ahead log into the database file, so a copy of the file alone is complete.
     pub fn checkpoint(&self) {
         let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    }
+
+    /// Writes a compact copy of the database to a new file.
+    pub fn copy_to(&self, path: &Path) -> Result<()> {
+        self.db.execute("VACUUM INTO ?1", [path.to_string_lossy()])?;
+        Ok(())
+    }
+
+    /// Replaces all data with the data of another database file, then reads it again. The tables
+    /// change in one transaction, so a failure keeps the data as it was.
+    pub fn replace_with(&mut self, path: &Path) -> Result<()> {
+        self.db.execute("ATTACH DATABASE ?1 AS backup", [path.to_string_lossy()])?;
+        let copied = self.copy_tables();
+        self.db.execute("DETACH DATABASE backup", [])?;
+        copied?;
+        self.logs.clear();
+        self.media.clear();
+        self.documents.clear();
+        self.lines.clear();
+        self.read_all()
+    }
+
+    fn copy_tables(&mut self) -> Result<()> {
+        let has_lines: bool = self.db.query_row(
+            "SELECT count(*) FROM backup.sqlite_master WHERE type = 'table' AND name = 'lines'",
+            [],
+            |row| row.get::<_, i64>(0).map(|count| count > 0),
+        )?;
+        let tx = self.db.transaction()?;
+        for table in ["logs", "media", "documents", "lines"] {
+            tx.execute(&format!("DELETE FROM main.{table}"), [])?;
+            if table != "lines" || has_lines {
+                tx.execute(&format!("INSERT INTO main.{table} SELECT * FROM backup.{table}"), [])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn in_memory() -> Result<Self> {

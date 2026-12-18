@@ -14,6 +14,7 @@ mod statistics;
 mod tags;
 mod texthooker;
 mod titles;
+mod transfer;
 mod vn_routes;
 
 use std::net::IpAddr;
@@ -365,6 +366,7 @@ fn api() -> Router<App> {
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/cleardata", post(settings::clear_data))
         .route("/users/search", get(search_users))
+        .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/friends/immersion-presence", get(|| async { Json(json!([])) }))
         .route("/users/{name}/immersion-presence", get(devices::presence))
@@ -397,6 +399,10 @@ fn api() -> Router<App> {
         .route("/logs/untrackedlogs", get(logs::without_title))
         .route("/logs/assign-media", put(logs::assign))
         .route("/logs/dismiss-match", put(logs::dismiss))
+        .route(
+            "/logs/logfileimport",
+            post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
+        )
         .route("/logs/{id}", get(logs::read).patch(logs::update).delete(logs::delete))
         .route("/goals/daily", post(create_goal))
         // The same place in the address holds a username for GET and an ID for changes.
@@ -513,9 +519,10 @@ fn frontend(folder: PathBuf) -> Router<App> {
         )
 }
 
-/// The API with its images and the live rooms. Only the computer gets the routes of programs.
+/// The API with its images and the live rooms. Only the computer gets the routes of programs and
+/// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
-    let api = if on_computer { api().merge(programs::routes()) } else { api() };
+    let api = if on_computer { api().merge(programs::routes()).merge(transfer::routes()) } else { api() };
     Router::new().merge(images(&app.uploads)).nest("/api", api)
 }
 

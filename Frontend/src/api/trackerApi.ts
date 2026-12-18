@@ -523,6 +523,20 @@ export async function importLogFileFn(file: FormData) {
   return data;
 }
 
+export async function downloadBackupFn() {
+  const { data } = await api.get<Blob>('backup', { responseType: 'blob' });
+  return data;
+}
+
+export async function restoreBackupFn(file: File) {
+  const form = new FormData();
+  form.append('backup', file);
+  const { data } = await api.post<{ message: string }>('backup', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
 export async function exportLogsCSVFn() {
   const { data } = await api.get(`users/export/csv`, {
     responseType: 'blob',

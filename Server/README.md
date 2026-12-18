@@ -54,6 +54,9 @@ cargo run --release
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
 - `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Private logs, video, and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
+- `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.
+- `log_import.rs` reads TheMoeWay CSV, Manabe TSV, VN Club Resurrection JSONL, Kechimochi CSV, and the CSV export ("other"). A date without a time is noon of that day of the user, and a time without a zone is a time of the user. Each imported log keeps a hash of its row as its operation ID, so an import of the same file again skips the rows that it already added. XP uses the history before the import. The import reads missing titles from the sources, creates missing tags, and sets the title statuses.
+- `backup.rs` makes one backup file: a compact copy of the database (`VACUUM INTO`), with the uploaded images in `backup_files`. A restore checks the file, keeps the current data in `nihongotracker-before-restore.db` in the data folder, and replaces all tables in one transaction. Only this computer can download or restore a backup (`GET` and `POST /api/backup`).
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -81,6 +84,9 @@ cargo run --release
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry, and a digest never counts achievements.
+- An import of the same file again skips the logs that it added before. The TypeScript server skipped only Manabe logs.
+- The CSV export keeps the time of each log and its language, and the import reads both back.
+- There is no log sync from the Manabe API (`POST /api/logs/import`).
 - VN routes and endings have no votes, moderation, or seed data. A route shows the characters, time, and logs of the owner, not a median of other readers.
 - The deletion of all data also removes past totals, and the owner stays an admin.
 - All logs with a known date are in the feed, also older and imported ones.
@@ -125,7 +131,7 @@ To do:
 - [x] Forecasts (the Immersion Planner), the notification list, and the weekly and monthly Insights digests
 - [x] VN routes and endings that the owner adds by hand, and the route of a VN log
 - [x] The current media widget of the profile
-- [ ] CSV export, log import, and backups
+- [x] CSV export, log file import, and backups
 - [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows
 
 Decide later: achievements, because this repository has no achievement data.

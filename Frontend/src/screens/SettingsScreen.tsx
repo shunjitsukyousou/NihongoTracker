@@ -83,6 +83,7 @@ import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import VndbImportModal from '../components/VndbImportModal';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import IgnoredProgramsCard from '../components/programs/IgnoredProgramsCard';
+import BackupSection from '../components/settings/BackupSection';
 import SocialPrivacySettings from '../components/settings/SocialPrivacySettings';
 import { PercentCrop } from 'react-image-crop';
 import { canvasPreview } from '../utils/canvasPreview';
@@ -3263,6 +3264,10 @@ function SettingsScreen() {
                           )}
                         </button>
                       </div>
+
+                      <div className="divider"></div>
+
+                      <BackupSection />
 
                       <div className="divider"></div>
 
