@@ -1,0 +1,46 @@
+# NihongoTracker desktop app
+
+The desktop app is a Tauri window around the Rust server in `../Server`. The server runs inside the app process and serves the frontend build from `../Frontend/dist`. The data stays in the data folder (`%APPDATA%\NihongoTracker` on Windows), so an update or a new install keeps it.
+
+## Run and build
+
+1. Build the frontend once: `cd Frontend`, then `npm ci` and `npm run build`.
+2. Run the app from `App/`: `cargo run`. It uses `../Frontend/dist`.
+3. Build the Windows installer: double-click `build-app.bat` in the repository folder, or run `npm ci` and `npx tauri build` in `App/`. The installer is in `App/target/release/bundle/nsis/`.
+
+A local build has no updates. Only builds from the release workflow update themselves.
+
+The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also needs the Visual Studio C++ build tools. The Rust installer offers them.
+
+## How it works
+
+- The server tries port 3000 first, because the AniList redirect URL uses it. When the port is in use, it takes a free port.
+- **File > Settings file** opens `settings.txt` in the data folder. The app reads it at start. Values in the environment win.
+- Links to other sites open in the browser. AniList sign-in pages stay in the app, because they go back to it.
+- When the window closes, the app stops the server and closes the database before the program ends.
+- A second start of the app shows the open window.
+
+## Updates with GitHub Releases
+
+Installed apps read `latest.json` from the `desktop-latest` release of the repository. The repository must be public, because the app downloads the files without a sign-in.
+
+Do these steps once:
+
+1. In PowerShell, in `App/`, run `npx tauri signer generate -w "$HOME\.tauri\nihongotracker.key"`. Choose a password, or leave it empty. The key must stay outside the repository.
+2. In the repository on GitHub, open **Settings > Secrets and variables > Actions**.
+3. Add the secret `TAURI_SIGNING_PRIVATE_KEY` with the content of `nihongotracker.key`.
+4. Add the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with the password. Skip it when the password is empty.
+5. On the **Variables** tab, add `NT_UPDATE_PUBKEY` with the content of `nihongotracker.key.pub`.
+
+Keep a copy of the key file in a safe place. Without it, installed apps cannot get updates, and each computer needs a new install.
+
+To release a version, push a tag such as `desktop-v0.2.0`:
+
+```bash
+git tag desktop-v0.2.0
+git push origin desktop-v0.2.0
+```
+
+You can also run the **Desktop release** workflow by hand and type the version. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
+
+The app checks for updates at start and from **File > Check for updates**. It asks before it installs.

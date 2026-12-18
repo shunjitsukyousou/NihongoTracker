@@ -136,6 +136,11 @@ impl Store {
         Self::load(Connection::open(path)?, Cache::open(&cache))
     }
 
+    /// Moves the write-ahead log into the database file, so a copy of the file alone is complete.
+    pub fn checkpoint(&self) {
+        let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    }
+
     pub fn in_memory() -> Result<Self> {
         Self::load(Connection::open_in_memory()?, Cache::in_memory())
     }

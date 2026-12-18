@@ -6,11 +6,12 @@ This file gives Codex and other coding agents repository-specific guidance. It a
 
 NihongoTracker is a gamified Japanese immersion tracker with XP, levels, streaks, achievements, media tracking, and realtime texthooker sessions.
 
-The repository is a monorepo with four independently versioned npm packages and no root `package.json`:
+The repository is a monorepo with five independently versioned npm packages and no root `package.json`:
 
 - `Backend/`: Express, TypeScript, MongoDB/Mongoose, Socket.IO, and Vitest. Source is in `Backend/src`; TypeScript compiles to `Backend/build`.
 - `Frontend/`: React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind CSS v4, and daisyUI v5. Production output is `Frontend/dist`.
-- `Desktop/`: the Electron desktop app. It starts the built server and shows the frontend in a window.
+- `Desktop/`: the old Electron desktop app for `Backend/`. `App/` replaces it.
+- `App/`: the Tauri desktop app. The Rust server runs inside it and serves the frontend build. Read `App/README.md` for builds and releases.
 - `Server/`: the Rust server that will replace `Backend/`. It is not complete, so the app still uses `Backend/`. Read `Server/README.md` for the design and the progress, and update its list with each ported feature.
 - `Mobile/`: the Capacitor Android container. It packages the `Frontend/` build and holds the native `android/` project.
 
@@ -18,7 +19,7 @@ In production, the frontend build is copied to `Backend/dist`; Express serves th
 
 ## Working rules
 
-- Run npm commands from `Backend/`, `Frontend/`, or `Mobile/`, never from the repository root.
+- Run npm commands from `Backend/`, `Frontend/`, `Mobile/`, or `App/`, never from the repository root.
 - Use npm 11. The lock files come from npm 11, and npm 10 rejects them during `npm ci` (for example, "Missing: esbuild@... from lock file").
 - Work directly on `main`. Do not create or switch to other branches.
 - Commit only when asked. Do not push.
@@ -104,7 +105,16 @@ The owner is the only user. The rewrite keeps the texthooker, AniList sync, VNDB
 
 The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`. Statistics screens read the switcher with `useStatsLanguage` from `store/statsLanguage.ts` (undefined means all languages). Put that value in the query key and send it as the `language` parameter.
 
-### Desktop app
+### Tauri app
+
+Run from `App/`: `cargo run` (uses `../Frontend/dist`), `cargo clippy`, and `npx tauri build` (Windows installer in `App/target/release/bundle/nsis/`). `build-app.bat` does all steps on Windows.
+
+- `server::start` in `Server/src/server.rs` starts the server. The command-line program and the app share it. Add start-up work there, not in `Server/src/main.rs`.
+- The app stops the server on exit. `App::close` then writes the database log into the database file. Keep this order, or a copy of the database file alone can miss changes.
+- The window starts on `App/loading/index.html` and moves to the server URL when the server answers. Only the server origin, the loading page, and `anilist.co` open in the window. Other links open in the browser.
+- Updates use the updater plugin only when the build has `NT_UPDATE_PUBKEY`. `.github/workflows/desktop-release.yml` builds releases from `desktop-v*` tags and copies `latest.json` to the `desktop-latest` release. Android releases share the repository, so do not use the latest release for updates.
+
+### Electron app (old)
 
 Run from `Desktop/`: `npm test`, `npm start` (uses the built `Backend/`), and `npm run package` (Windows installer in `Desktop/release/`). `build-desktop.bat` does all steps.
 

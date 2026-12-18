@@ -1,0 +1,6 @@
+/target
+/gen
+# Signing keys must never be committed.
+*.key
+*.key.pub
+/%USERPROFILE%/

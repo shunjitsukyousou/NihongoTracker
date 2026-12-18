@@ -1,0 +1,114 @@
+name: Desktop release
+
+# Push a tag such as desktop-v0.2.0, or run this workflow manually with a version.
+# The run builds the Windows installer, makes a release, and updates the file that installed apps read for updates.
+# Updates need the TAURI_SIGNING_PRIVATE_KEY secret and the NT_UPDATE_PUBKEY variable (see App/README.md).
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, for example 0.2.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION="${GITHUB_REF_NAME#desktop-v}"
+          else
+            VERSION="${INPUT_VERSION#v}"
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The version must use the X.Y.Z format. Received: '$VERSION'"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=desktop-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check the update key
+        shell: bash
+        env:
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.NT_UPDATE_PUBKEY }}
+        run: |
+          if [ -z "$PRIVATE_KEY" ] || [ -z "$PUBLIC_KEY" ]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret and the NT_UPDATE_PUBKEY variable. App/README.md shows how."
+            exit 1
+          fi
+
+      - name: Set the version
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node -e "const f='App/tauri.conf.json';const fs=require('fs');const c=JSON.parse(fs.readFileSync(f,'utf8'));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install npm 11
+        run: npm install -g npm@11
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: App -> target
+
+      - name: Install the frontend packages
+        working-directory: Frontend
+        run: npm ci --no-audit --no-fund
+      - name: Install the app packages
+        working-directory: App
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NT_UPDATE_PUBKEY: ${{ vars.NT_UPDATE_PUBKEY }}
+          NT_UPDATE_URL: https://github.com/${{ github.repository }}/releases/download/desktop-latest/latest.json
+        with:
+          projectPath: App
+          tagName: ${{ steps.version.outputs.tag }}
+          releaseName: NihongoTracker ${{ steps.version.outputs.version }}
+          releaseBody: Download the NihongoTracker setup file below. Installed apps update themselves.
+          releaseDraft: false
+          prerelease: false
+          args: '--config {"bundle":{"createUpdaterArtifacts":true}}'
+
+      # Android releases share this repository, so "latest release" can be an Android one.
+      # Installed apps read latest.json from the fixed desktop-latest release instead.
+      - name: Publish the update file
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern latest.json --dir update
+          if ! gh release view desktop-latest > /dev/null 2>&1; then
+            gh release create desktop-latest --title "Desktop updates" --notes "Installed desktop apps read latest.json from here. Download the app from the newest desktop-v release." --prerelease
+          fi
+          gh release upload desktop-latest update/latest.json --clobber

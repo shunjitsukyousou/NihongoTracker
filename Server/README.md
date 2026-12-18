@@ -99,6 +99,7 @@ Done:
 - [x] Media search in the languages of the user
 - [x] Browse and recommendations for the selected language, with Chinese titles in the catalogue
 - [x] Removal of duels, posts, follows, Patreon, and moderation from the frontend, and wording that is not only about Japanese
+- [x] Tauri desktop app (`App/`), Windows installer, and updates from GitHub Releases
 
 To do:
 
@@ -106,6 +107,6 @@ To do:
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list
 - [ ] CSV export, log import, and backups
-- [ ] Tauri app and Windows installer, then delete `Backend/` and `Desktop/`
+- [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows
 
 Decide later: achievements, because this repository has no achievement data.

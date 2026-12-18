@@ -27,6 +27,7 @@ pub mod media;
 pub mod paths;
 pub mod presence;
 pub mod reviews;
+pub mod server;
 pub mod rooms;
 pub mod settings;
 pub mod sources;
