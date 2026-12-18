@@ -631,5 +631,15 @@
     "lastUsed": "Last used {{date}}",
     "remove": "Remove phone",
     "removeMessage": "{{name}} needs a new code to connect again."
+  },
+  "languages": {
+    "title": "Languages",
+    "hint": "New logs get the default language, or the language of your last log of the same title.",
+    "default": "Default",
+    "makeDefault": "Make default",
+    "remove": "Remove {{language}}",
+    "add": "Add",
+    "choose": "Choose a language",
+    "chooseFirst": "Choose a language to add"
   }
 }

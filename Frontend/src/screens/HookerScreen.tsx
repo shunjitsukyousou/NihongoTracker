@@ -14,6 +14,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getTextSessionFn,
+  setTextSessionLanguageFn,
   addLinesToSessionFn,
   removeLinesFromSessionFn,
   clearSessionLinesFn,
@@ -77,6 +78,9 @@ import NativeHookBridge, { type NativeLine } from '../components/texthooker/Nati
 import { nativeBridgeUrl } from '../utils/nativeHookBridge';
 import Spinner from '../components/ui/Spinner';
 import LogPrivacyToggle from '../components/LogPrivacyToggle';
+import { getApiErrorMessage } from '../utils/apiError';
+import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
+import { useLogLanguage } from '../hooks/useLogLanguage';
 
 type LineEntry = {
   id: string;
@@ -426,6 +430,15 @@ function TextHooker() {
     typeof sessionData?.mediaId === 'object'
       ? (sessionData.mediaId as IMediaDocument)
       : null;
+  const language = useLogLanguage(media?.contentId, sessionData?.language);
+  // The session keeps the choice, so its next logs get the same language.
+  const changeLanguage = (code: string) => {
+    language.setValue(code);
+    if (!contentId) return;
+    setTextSessionLanguageFn(contentId, code)
+      .then((session) => queryClient.setQueryData(['textSession', contentId], session))
+      .catch((error) => toast.error(getApiErrorMessage(error)));
+  };
 
   const inviteRoomFromParams = searchParams.get('roomId');
   const inviteModeFromParams = searchParams.get('mode');
@@ -1924,7 +1937,7 @@ function TextHooker() {
         minutes: totalMinutes % 60,
         private: privateLog,
         comment: logComment,
-        language: sessionData?.language,
+        language: language.chosen ?? sessionData?.language,
       });
       setIsQuickLogOpen(true);
       return;
@@ -1939,7 +1952,7 @@ function TextHooker() {
       description: logComment.trim(),
       isAdult: media.isAdult,
       private: privateLog,
-      language: sessionData?.language,
+      language: language.submitted,
     });
   };
 
@@ -3223,6 +3236,7 @@ function TextHooker() {
                     onChange={(e) => setLogComment(e.target.value)}
                   ></textarea>
                 </Field>
+                <ImmersionLanguagePicker value={language.value} onChange={changeLanguage} />
                 <LogPrivacyToggle
                   checked={privateLog}
                   onChange={setPrivateLog}

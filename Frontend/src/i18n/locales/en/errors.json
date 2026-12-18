@@ -331,6 +331,7 @@
     "invalidAvatar": "That avatar image is not valid",
     "invalidBanner": "That banner image is not valid",
     "invalidDiscordId": "That Discord ID is not valid",
+    "invalidLanguages": "Choose between 1 and 12 languages",
     "invalidTimezone": "That timezone is not valid",
     "noStats": "User does not have stats",
     "notFound": "User not found",

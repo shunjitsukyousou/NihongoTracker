@@ -102,6 +102,8 @@ Run from `Server/`: `cargo test`, `cargo clippy --all-targets`, and `cargo run -
 
 The owner is the only user. The rewrite keeps the texthooker, AniList sync, VNDB import, the Android app, the feed, and notes on media. It drops duels, posts, follows, Patreon, moderation, and the public site. It starts with no old data.
 
+The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`.
+
 ### Desktop app
 
 Run from `Desktop/`: `npm test`, `npm start` (uses the built `Backend/`), and `npm run package` (Windows installer in `Desktop/release/`). `build-desktop.bat` does all steps.

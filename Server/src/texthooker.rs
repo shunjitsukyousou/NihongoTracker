@@ -6,7 +6,8 @@ use serde_json::{json, Value};
 
 use crate::attention;
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id, parse_date, read_language};
+use crate::languages;
+use crate::log::{date_text, new_id, parse_date};
 use crate::media::pick;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::user;
@@ -65,7 +66,7 @@ pub fn create_blank(store: &mut Store, body: &Value) -> Result<Value> {
     let id = format!("{BLANK}{}", new_id());
     session["blankId"] = json!(id);
     session["name"] = json!(name);
-    put_language(&mut session, read_language(body)?);
+    put_language(&mut session, languages::read(body)?);
     store.apply(vec![Change::Put(Kind::TextSession, id.clone(), session)])?;
     present(store, &id)
 }
@@ -133,9 +134,9 @@ fn put_language(session: &mut Value, language: Option<String>) {
     }
 }
 
-/// Sets the language that the logs of a session get. Null means Japanese.
+/// Sets the language that the logs of a session get. Null means the default of the log form.
 pub fn set_language(store: &mut Store, id: &str, body: &Value) -> Result<()> {
-    let language = read_language(body)?;
+    let language = languages::read(body)?;
     let saved = change(store, id, |session| put_language(session, language))?;
     store.apply(vec![saved])
 }

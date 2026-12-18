@@ -217,20 +217,23 @@ async fn joins_the_logs_of_joined_entries() {
     assert_eq!(full(json!({})).await, json!([2, 0, 0, 0]));
     assert_eq!(full(json!({})).await, json!([0, 0, 0, 0]), "a second full sync adds nothing");
     let first = get(&page, "/anilist/logs").await[1]["_id"].clone();
-    call(&page, "PATCH", &format!("/logs/{}", first.as_str().unwrap()), json!({ "description": "With my cat" })).await;
+    call(&page, "PATCH", &format!("/logs/{}", first.as_str().unwrap()), json!({ "description": "With my cat", "language": "zh" })).await;
 
     // AniList deletes both entries and makes a new one for the complete range.
     *sources.activity.lock().unwrap() = vec![entry(13, "watched episode", "1 - 3", 1, -5)];
     assert_eq!(full(json!({})).await, json!([0, 1, 0, 0]));
     assert_eq!(synced(&page).await, [json!([13, "1", 3, 72])]);
     let log = get(&page, "/anilist/logs").await[0].clone();
-    assert_eq!((&log["_id"], &log["description"]), (&first, &json!("With my cat")));
+    assert_eq!((&log["_id"], &log["description"], &log["language"]), (&first, &json!("With my cat"), &json!("zh")));
 
     // The same episodes for a second time are new immersion, and they complete the title.
+    assert_eq!(get(&page, "/anilist/status").await["language"], "ja");
+    assert_eq!(call(&page, "PATCH", "/anilist/settings", json!({ "language": "ko-KR" })).await.1["language"], "ko");
     sources.activity.lock().unwrap().insert(0, entry(14, "rewatched episode", "1 - 3", 1, -1));
     assert_eq!(full(json!({ "includeExistingMedia": false })).await, json!([0, 0, 2, 2]));
     assert_eq!(full(json!({})).await, json!([1, 0, 0, 0]));
     assert_eq!(synced(&page).await.len(), 2);
+    assert_eq!(get(&page, "/anilist/logs").await[0]["language"], "ko", "new synced logs get the chosen language");
     assert_eq!(get(&page, "/media/anime/1?username=learner").await["isCompleted"], true);
     let status = get(&page, "/anilist/status").await;
     assert_eq!((&status["hasCompletedFullSync"], &status["syncedLogCount"], &status["syncFrom"]), (&json!(true), &json!(3), &Value::Null));

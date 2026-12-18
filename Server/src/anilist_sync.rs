@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::api::logs::remove_changes;
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log};
 use crate::media::latin_name;
 use crate::status;
@@ -55,6 +56,7 @@ pub fn report(store: &Store) -> Value {
     ] {
         report[field] = link[field].clone();
     }
+    report["language"] = json!(link["language"].as_str().unwrap_or(languages::JAPANESE));
     report["hasCompletedFullSync"] = json!(link["fullSyncCompletedAt"].is_string());
     report["tokenExpired"] = json!(date(link, "tokenExpiry").is_some_and(|end| end <= Utc::now()));
     report
@@ -94,6 +96,10 @@ pub fn update_settings(store: &mut Store, body: &Value) -> Result<Value> {
     let mut link = linked(store)?.clone();
     if body["autoSync"].is_boolean() {
         link["autoSync"] = body["autoSync"].clone();
+    }
+    // AniList lists anime, so new synced logs are Japanese until the user chooses another language.
+    if body.get("language").is_some() {
+        link["language"] = json!(languages::read(body)?.unwrap_or_else(|| languages::JAPANESE.into()));
     }
     if let Some(shows) = body["excludedMedia"].as_array() {
         let mut seen = HashSet::new();
@@ -240,7 +246,7 @@ fn fill(log: &mut Log, entry: &Watched, media: Option<&Value>, store: &Store) {
     log.date = entry.date;
     log.updated_at = Utc::now();
     let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
-    let (xp, breakdown) = xp::for_new_log(store, &Amounts::from(&*log), difficulty);
+    let (xp, breakdown) = xp::for_new_log(store, &Amounts::from(&*log), languages::of_log(log), difficulty);
     (log.xp, log.xp_breakdown) = (xp, Some(breakdown));
 }
 
@@ -291,7 +297,10 @@ pub fn save_logs(store: &mut Store, new: &[Watched], entries: &[Value], found: &
         let mut old = replaced(store, entry, &alive);
         old.retain(|log| used.insert(log.id.clone()));
         if old.is_empty() {
-            let mut log = Log { id: new_id(), user: owner_id(store), created_at: now, ..Log::default() };
+            // A joined entry keeps the language of its first log, which the user can change.
+            let language = link(store).and_then(|link| link["language"].as_str()).and_then(languages::parse);
+            let language = language.and_then(languages::stored);
+            let mut log = Log { id: new_id(), user: owner_id(store), created_at: now, language, ..Log::default() };
             fill(&mut log, entry, media, store);
             created.push(log);
             continue;

@@ -1,0 +1,75 @@
+//! The languages of immersion. A log without a language is Japanese, because the first versions
+//! knew only Japanese.
+use serde_json::{json, Value};
+
+use crate::error::{ApiError, Result};
+use crate::log::Log;
+use crate::store::Store;
+use crate::user;
+
+pub const JAPANESE: &str = "ja";
+pub const MAX_LANGUAGES: usize = 12;
+
+/// Reads an ISO 639 code. Only the main part stays, so `zh-TW` and `zh` count as one language.
+pub fn parse(text: &str) -> Option<String> {
+    let main = text.trim().split(['-', '_']).next()?.to_ascii_lowercase();
+    ((2..=3).contains(&main.len()) && main.bytes().all(|byte| byte.is_ascii_lowercase())).then_some(main)
+}
+
+/// Reads the `language` field of a request. `None` means that the request gives no language.
+pub fn read(body: &Value) -> Result<Option<String>> {
+    match &body["language"] {
+        Value::Null => Ok(None),
+        value => value.as_str().and_then(parse).map(Some).ok_or_else(|| ApiError::invalid("Validation Error: language")),
+    }
+}
+
+/// The value that a log keeps. A log keeps no value for Japanese.
+pub fn stored(code: String) -> Option<String> {
+    (code != JAPANESE).then_some(code)
+}
+
+pub fn of_log(log: &Log) -> &str {
+    log.language.as_deref().unwrap_or(JAPANESE)
+}
+
+/// The languages that the user learns. The first one is the default.
+pub fn of_user(store: &Store) -> Vec<String> {
+    let saved = user::owner(store)["settings"]["immersionLanguages"].as_array();
+    let codes: Vec<String> = saved.into_iter().flatten().filter_map(|code| code.as_str().and_then(parse)).collect();
+    if codes.is_empty() {
+        vec![JAPANESE.into()]
+    } else {
+        codes
+    }
+}
+
+/// The language of a new log without one: the one of the newest log of the title, or else the
+/// default language of the user.
+pub fn for_new_log(store: &Store, media_id: Option<&str>) -> String {
+    let newest = media_id.and_then(|id| {
+        store.logs().filter(|log| log.media_id.as_deref() == Some(id)).max_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)))
+    });
+    match newest {
+        Some(log) => of_log(log).into(),
+        None => of_user(store).swap_remove(0),
+    }
+}
+
+/// Reads the list of languages for the settings.
+pub fn read_list(body: &Value) -> Result<Vec<String>> {
+    let invalid = || ApiError::new("user.invalidLanguages", 400, "Choose between 1 and 12 valid languages");
+    let items = body["languages"].as_array().filter(|items| (1..=MAX_LANGUAGES).contains(&items.len()));
+    let mut codes = Vec::new();
+    for item in items.ok_or_else(invalid)? {
+        let code = item.as_str().and_then(parse).ok_or_else(invalid)?;
+        if !codes.contains(&code) {
+            codes.push(code);
+        }
+    }
+    Ok(codes)
+}
+
+pub fn list_value(codes: &[String]) -> Value {
+    json!(codes)
+}

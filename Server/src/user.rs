@@ -22,6 +22,7 @@ pub fn default_settings() -> Value {
         "timezone": "UTC",
         "weekStartsOn": 1,
         "dayStartHour": 0,
+        "immersionLanguages": ["ja"],
         "hiddenRecentMedia": [],
         "statsLayout": [],
         "profileLayout": [],

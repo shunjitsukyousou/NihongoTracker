@@ -9,7 +9,7 @@ use crate::settings::{self, Form};
 use crate::stats::user_stats;
 use crate::store::Store;
 use crate::uploads::{self, File};
-use crate::{customization, user};
+use crate::{customization, languages, user};
 
 /// Two images and the text of the form.
 pub const MAX_FORM_BYTES: usize = 2 * uploads::MAX_BYTES + 1024 * 1024;
@@ -86,6 +86,15 @@ pub async fn favorites(State(app): State<App>, Body(body): Body) -> Result<Json<
 
 pub async fn custom_themes(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     Ok(Json(settings::custom_themes(&mut app.store(), &body)?))
+}
+
+/// Saves the languages that the user learns. The first one is the default of new logs.
+pub async fn immersion_languages(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let codes = languages::read_list(&body)?;
+    let mut store = app.store();
+    let change = user::change(&store, |user| user["settings"]["immersionLanguages"] = languages::list_value(&codes));
+    store.apply(vec![change])?;
+    Ok(Json(user::authenticated(&store)))
 }
 
 pub async fn manual_immersion(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {

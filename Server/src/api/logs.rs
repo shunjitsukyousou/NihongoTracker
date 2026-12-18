@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::log::{is_id, new_id, parse_date, positive, read_language, Log, LOG_TYPES};
+use crate::languages;
+use crate::log::{is_id, new_id, parse_date, positive, Log, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
@@ -258,7 +259,11 @@ pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Va
         None => None,
     };
     let store = app.store();
-    let (xp, breakdown) = xp::for_new_log(&store, &amounts, difficulty);
+    let language = match languages::read(&body)? {
+        Some(code) => code,
+        None => languages::for_new_log(&store, body["mediaId"].as_str()),
+    };
+    let (xp, breakdown) = xp::for_new_log(&store, &amounts, &language, difficulty);
     Ok(Json(json!({ "xp": xp, "xpBreakdown": breakdown })))
 }
 
@@ -322,7 +327,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         playlist_batch_title: text(&body, "playlistBatchTitle"),
         unknown_date,
         date: date.unwrap_or(now),
-        language: read_language(&body)?,
+        language: None,
         tags: read_tags(&store, &body)?.unwrap_or_default(),
         created_at: now,
         updated_at: now,
@@ -331,6 +336,12 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     };
     set_amounts(&mut log, &body)?;
     log.validate()?;
+    // A client that knows no languages, such as an older app, sends none.
+    let language = match languages::read(&body)? {
+        Some(code) => code,
+        None => languages::for_new_log(&store, log.media_id.as_deref()),
+    };
+    log.language = languages::stored(language);
 
     let known = log_view::media(&store, &log).filter(|media| media_type(media) == log.kind).cloned();
     let mut media = known.clone().or(found).or_else(|| new_media(&log, &body["mediaData"]));
@@ -341,7 +352,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let media = media.as_ref();
     log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
     let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
-    let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), difficulty);
+    let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), difficulty);
     log.xp = xp;
     log.xp_breakdown = Some(breakdown);
 
@@ -425,6 +436,10 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     if let Some(tags) = read_tags(&store, &body)? {
         log.tags = tags;
     }
+    if body.get("language").is_some() {
+        let language = languages::read(&body)?.unwrap_or_else(|| languages::of_user(&store).swap_remove(0));
+        log.language = languages::stored(language);
+    }
     set_amounts(&mut log, &body)?;
     let saved = save_edits(&mut store, vec![before], vec![log])?;
     Ok(Json(serde_json::to_value(&saved[0])?))
@@ -468,6 +483,11 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
             "tags" => {
                 let tags = read_tags(&store, updates)?.ok_or_else(invalid)?;
                 patch.push(Box::new(move |log| log.tags = tags.clone()));
+                continue;
+            }
+            "language" => {
+                let language = languages::stored(languages::read(updates)?.ok_or_else(invalid)?);
+                patch.push(Box::new(move |log| log.language = language.clone()));
                 continue;
             }
             "time" => 1440,

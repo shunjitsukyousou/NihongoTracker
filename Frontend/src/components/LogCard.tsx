@@ -71,6 +71,9 @@ import { useValidationText } from '../hooks/useValidationText';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import VnRoutePicker from './vn/VnRoutePicker';
+import ImmersionLanguagePicker from './ImmersionLanguagePicker';
+import { languageName, logLanguage } from '../utils/immersionLanguages';
+import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import {
   NO_VN_ROUTE,
   isVndbMediaId,
@@ -203,7 +206,7 @@ function LogCard({
   highlighted = false,
   surface = 'default',
 }: LogCardProps) {
-  const { t } = useTranslation(['logs', 'common', 'nav', 'social']);
+  const { t, i18n } = useTranslation(['logs', 'common', 'nav', 'social']);
   const vt = useValidationText();
   const {
     description,
@@ -292,6 +295,7 @@ function LogCard({
   const [editData, setEditData] = useState<EditLogFormState>(() =>
     buildEditState()
   );
+  const [editLanguage, setEditLanguage] = useState(() => logLanguage(log));
   const [editErrors, setEditErrors] = useState<Record<string, ValidationKey>>(
     {}
   );
@@ -369,6 +373,7 @@ function LogCard({
     setEditErrors({});
     setEditData(buildEditState());
     setEditRoute(log.vnRoute ? { kind: 'route', routeId: log.vnRoute } : NO_VN_ROUTE);
+    setEditLanguage(logLanguage(log));
     editModalRef.current?.showModal();
   }
 
@@ -429,6 +434,7 @@ function LogCard({
       pages: editData.pages || undefined,
       chars: editData.chars || undefined,
       tags: editData.tags,
+      language: editLanguage !== logLanguage(log) ? editLanguage : undefined,
     };
 
     if (editData.type === 'vn' && isVndbMediaId(log.mediaId)) {
@@ -673,6 +679,15 @@ function LogCard({
         toast.success(t('toast.linkCopied'));
       });
   }
+
+  // One learned language needs no label, unless the log has another one.
+  const languages = useImmersionLanguages();
+  const shownLanguage = logLanguage(log);
+  const languageBadge = (languages.length > 1 || shownLanguage !== languages[0]) && (
+    <span className="badge badge-ghost badge-sm shrink-0">
+      {languageName(shownLanguage, i18n.language)}
+    </span>
+  );
 
   const typeBadge = (
     <span className={`native-log-type badge badge-soft badge-sm gap-1 shrink-0 ${typeConfig.bgColor} ${typeConfig.color}`}>
@@ -951,6 +966,7 @@ function LogCard({
           <footer className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
+              {languageBadge}
               <div
                 className="tooltip tooltip-right md:tooltip-top"
                 data-tip={xpTooltip}
@@ -1790,6 +1806,8 @@ function LogCard({
                         preselectLast={false}
                       />
                     )}
+
+                    <ImmersionLanguagePicker value={editLanguage} onChange={setEditLanguage} />
 
                     {(editData.type === 'manga' ||
                       editData.type === 'light-novel') && (

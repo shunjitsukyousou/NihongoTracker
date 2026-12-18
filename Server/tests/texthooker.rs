@@ -108,7 +108,7 @@ async fn carries_the_language_of_sessions_and_logs() {
     assert_eq!(session["language"], "zh");
     let path = format!("/texthooker/{}", session["blankId"].as_str().unwrap());
     assert!(call(&app, "PATCH", &path, json!({ "language": null })).await.1.get("language").is_none());
-    assert_eq!(call(&app, "PATCH", &path, json!({ "language": "zh-Hans" })).await.1["language"], "zh-Hans");
+    assert_eq!(call(&app, "PATCH", &path, json!({ "language": "zh-Hans" })).await.1["language"], "zh");
     assert_eq!(call(&app, "PATCH", &path, json!({ "language": "not a language" })).await.0, 400);
 
     // An offline log arrives later through the same address, with the key of its first attempt.

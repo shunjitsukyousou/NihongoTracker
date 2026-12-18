@@ -44,6 +44,15 @@ cargo run --release
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
+### Languages
+
+- Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.
+- `settings.immersionLanguages` lists the languages of the user. The first one is the default.
+- A new log without a language gets the language of the newest log of its title, or else the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule.
+- XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
+- A texthooker session can keep a language for its logs. The AniList link keeps the language of new synced logs (Japanese by default).
+- Statistics, levels, and streaks still count all languages together.
+
 ### Differences from the TypeScript server
 
 - The reading speed chart shows only the selected types.
@@ -78,8 +87,14 @@ Done:
 - [x] AniList link, sync, and full import, and the VNDB import
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
 - [x] Android: pairing, access from the phone, and offline changes
+- [x] Languages on logs: the log forms, the texthooker, the AniList sync, bulk edits, and per-language XP
 
 To do:
+
+- [ ] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
+- [ ] Media search in other languages (VNDB, Google Books, IGDB, and TVmaze return Japanese titles only)
+- [ ] Browse and recommendations for the selected language
+- [ ] A language switcher in the interface, and wording that is not only about Japanese
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)

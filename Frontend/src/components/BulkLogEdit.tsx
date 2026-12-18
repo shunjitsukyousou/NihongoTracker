@@ -12,12 +12,15 @@ import { zonedDayTimeToUtc } from '../utils/timezone';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { getApiErrorMessage } from '../utils/apiError';
 import DatePickerInput from './ui/DatePickerInput';
+import DropdownSelect from './ui/DropdownSelect';
+import { useImmersionLanguages } from '../hooks/useLogLanguage';
+import { languageName } from '../utils/immersionLanguages';
 import Field from './ui/Field';
 import TagSelector from './TagSelector';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { haptic } from '../native/haptics';
 
-type EditableField = 'description' | 'type' | 'date' | 'time' | 'episodes' | 'volume' | 'pages' | 'chars' | 'tags';
+type EditableField = 'description' | 'type' | 'language' | 'date' | 'time' | 'episodes' | 'volume' | 'pages' | 'chars' | 'tags';
 type BulkEditRequest = { ids: string[]; updates: IUpdateLogRequest };
 
 export function BulkLogEditDialog({
@@ -33,7 +36,8 @@ export function BulkLogEditDialog({
   ownerUsername?: string;
   onUpdated: () => void;
 }) {
-  const { t } = useTranslation(['logs', 'common']);
+  const { t, i18n } = useTranslation(['logs', 'common']);
+  const languages = useImmersionLanguages();
   const { timezone } = useTimezone();
   const { user } = useUserDataStore();
   const queryClient = useQueryClient();
@@ -52,6 +56,7 @@ export function BulkLogEditDialog({
   const [pages, setPages] = useState('');
   const [chars, setChars] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [language, setLanguage] = useState(languages[0]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,6 +131,7 @@ export function BulkLogEditDialog({
       updates.description = description;
     }
     if (enabled.has('type')) updates.type = type;
+    if (enabled.has('language')) updates.language = language;
     if (enabled.has('date')) {
       if (!parseDateValue(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return void toast.error(t('bulk.invalidValue'));
@@ -168,6 +174,7 @@ export function BulkLogEditDialog({
         <form onSubmit={submit} className="mt-4 space-y-3">
           {applyField('description', t('edit.description'), <Field label={t('edit.description')}><textarea className="textarea w-full" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>)}
           {applyField('type', t('edit.type'), <Field label={t('edit.type')}><select className="select w-full" value={type} onChange={(event) => setType(event.target.value as ILog['type'])}>{LOG_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(`common:${option.labelKey}`)}</option>)}</select></Field>)}
+          {languages.length > 1 && applyField('language', t('common:immersionLanguage.label'), <Field label={t('common:immersionLanguage.label')}><DropdownSelect className="select w-full" value={language} onChange={(event) => setLanguage(event.target.value)}>{languages.map((code) => <option key={code} value={code}>{languageName(code, i18n.language)}</option>)}</DropdownSelect></Field>)}
           {applyField('date', t('edit.date'), <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><Field label={t('edit.date')}><DatePickerInput value={date} onChange={setDate} ariaLabel={t('edit.date')} /></Field><Field label={t('edit.timeOfDay')}><input type="time" className="input w-full" value={timeOfDay} onChange={(event) => setTimeOfDay(event.target.value)} /></Field></div>)}
           {applyField('time', t('details.timeSpent'), <div className="grid grid-cols-2 gap-3"><Field label={t('edit.hours')}><input type="number" min="0" max="24" className="input w-full" value={hours} onChange={(event) => setHours(event.target.value)} /></Field><Field label={t('edit.minutes')}><input type="number" min="0" max="59" className="input w-full" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></Field></div>)}
           {([

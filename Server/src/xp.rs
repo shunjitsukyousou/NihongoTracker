@@ -2,6 +2,7 @@
 //! user's comfort adds up to 30 percent, and no title removes XP.
 use chrono::{DateTime, Duration, Utc};
 
+use crate::languages;
 use crate::level::continuous_level;
 use crate::log::{category, positive, Category, Log, XpBreakdown};
 use crate::store::Store;
@@ -177,12 +178,16 @@ pub fn median(mut values: Vec<f64>) -> Option<f64> {
     }
 }
 
-fn reading_speed(store: &Store, kind: &str) -> Option<f64> {
+/// The logs of one language. Speed, level, and comfort in one language say nothing about another.
+fn in_language<'a>(store: &'a Store, language: &'a str) -> impl Iterator<Item = &'a Log> {
+    store.logs().filter(move |log| languages::of_log(log) == language)
+}
+
+fn reading_speed(store: &Store, kind: &str, language: &str) -> Option<f64> {
     if category(kind) != Some(Category::Reading) {
         return None;
     }
-    let mut logs: Vec<&Log> = store
-        .logs()
+    let mut logs: Vec<&Log> = in_language(store, language)
         .filter(|log| category(&log.kind) == Some(Category::Reading))
         .filter(|log| positive(log.chars).is_some() && positive(log.time).is_some())
         .collect();
@@ -196,10 +201,9 @@ fn reading_speed(store: &Store, kind: &str) -> Option<f64> {
     median(logs.iter().take(SPEED_SAMPLES).map(speed).collect())
 }
 
-fn consumed_difficulty(store: &Store, wanted: Category, now: DateTime<Utc>) -> Option<f64> {
+fn consumed_difficulty(store: &Store, wanted: Category, language: &str, now: DateTime<Utc>) -> Option<f64> {
     let since = now - Duration::days(HISTORY_DAYS);
-    let samples: Vec<(f64, f64)> = store
-        .logs()
+    let samples: Vec<(f64, f64)> = in_language(store, language)
         .filter(|log| log.date >= since && category(&log.kind) == Some(wanted))
         .filter_map(|log| {
             let difficulty = store.difficulty(log.media_id.as_deref()?)?;
@@ -214,24 +218,35 @@ pub fn category_xp(store: &Store, wanted: Category) -> i64 {
     store.logs().filter(|log| category(&log.kind) == Some(wanted)).map(|log| log.xp).sum()
 }
 
-/// The difficulty that the user reads or hears without effort, from 0 to 100. The second value
-/// tells whether the user has a history in the category.
+fn level_in(store: &Store, wanted: Category, language: &str) -> f64 {
+    let xp: i64 = in_language(store, language).filter(|log| category(&log.kind) == Some(wanted)).map(|log| log.xp).sum();
+    continuous_level(xp as f64)
+}
+
+/// Jiten rates only Japanese text, so a log in another language gets no difficulty.
+fn difficulty_for(language: &str, difficulty: Option<f64>) -> Option<f64> {
+    difficulty.filter(|_| language == languages::JAPANESE)
+}
+
+/// The Japanese difficulty that the user reads or hears without effort, from 0 to 100. The second
+/// value tells whether the user has a history in the category.
 pub fn comfort(store: &Store, wanted: Category, now: DateTime<Utc>) -> (f64, bool) {
-    let xp = category_xp(store, wanted);
-    let consumed = consumed_difficulty(store, wanted, now);
-    (effective_comfort(continuous_level(xp as f64), consumed), xp > 0 || consumed.is_some())
+    let japanese = languages::JAPANESE;
+    let level = level_in(store, wanted, japanese);
+    let consumed = consumed_difficulty(store, wanted, japanese, now);
+    (effective_comfort(level, consumed), level > 0.0 || consumed.is_some())
 }
 
 /// XP of a new log, with the history of the user before the log.
-pub fn for_new_log(store: &Store, amounts: &Amounts, difficulty: Option<f64>) -> (i64, XpBreakdown) {
+pub fn for_new_log(store: &Store, amounts: &Amounts, language: &str, difficulty: Option<f64>) -> (i64, XpBreakdown) {
     let kind = category(amounts.kind);
     compute(
         amounts,
         &Context {
-            speed: reading_speed(store, amounts.kind),
-            difficulty,
-            category_level: kind.map_or(0.0, |kind| continuous_level(category_xp(store, kind) as f64)),
-            consumed_difficulty: kind.and_then(|kind| consumed_difficulty(store, kind, Utc::now())),
+            speed: reading_speed(store, amounts.kind, language),
+            difficulty: difficulty_for(language, difficulty),
+            category_level: kind.map_or(0.0, |kind| level_in(store, kind, language)),
+            consumed_difficulty: kind.and_then(|kind| consumed_difficulty(store, kind, language, Utc::now())),
             comfort: None,
         },
     )
@@ -241,23 +256,27 @@ pub fn for_new_log(store: &Store, amounts: &Amounts, difficulty: Option<f64>) ->
 pub fn for_edited_log(store: &Store, before: &Log, after: &Log) -> (i64, XpBreakdown) {
     let saved = before.xp_breakdown.as_ref().filter(|saved| saved.version == FORMULA_VERSION);
     let kind = category(&after.kind);
+    let language = languages::of_log(after);
+    // A new language is a new history, so the log loses its saved level and comfort.
+    let saved = saved.filter(|_| languages::of_log(before) == language);
     let difficulty = match saved {
         Some(saved) if before.media_id == after.media_id => saved.difficulty,
         _ => after.media_id.as_deref().and_then(|id| store.difficulty(id)),
     };
+    let difficulty = difficulty_for(language, difficulty);
     let saved = saved.filter(|_| category(&before.kind) == kind);
     let comfort = saved.and_then(|saved| saved.comfort_at);
     compute(
         &after.into(),
         &Context {
-            speed: reading_speed(store, &after.kind),
+            speed: reading_speed(store, &after.kind, language),
             difficulty,
             category_level: saved.map(|saved| saved.category_level_at).unwrap_or_else(|| {
-                kind.map_or(0.0, |kind| continuous_level(category_xp(store, kind) as f64))
+                kind.map_or(0.0, |kind| level_in(store, kind, language))
             }),
             consumed_difficulty: match comfort {
                 Some(_) => None,
-                None => kind.and_then(|kind| consumed_difficulty(store, kind, Utc::now())),
+                None => kind.and_then(|kind| consumed_difficulty(store, kind, language, Utc::now())),
             },
             comfort,
         },

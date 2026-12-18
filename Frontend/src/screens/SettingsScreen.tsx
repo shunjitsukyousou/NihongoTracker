@@ -85,6 +85,8 @@ import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ManualImmersionSettings from '../components/settings/ManualImmersionSettings';
+import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
+import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import VndbImportModal from '../components/VndbImportModal';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import SocialPrivacySettings from '../components/settings/SocialPrivacySettings';
@@ -2850,6 +2852,7 @@ function SettingsScreen() {
 
             {activeTab === 'preferences' && (
               <div className="space-y-6">
+                <ImmersionLanguagesSettings />
                 <div className="card surface">
                   <div className="card-body">
                     <div className="flex items-center gap-3 mb-6">
@@ -3528,6 +3531,11 @@ function SettingsScreen() {
                             }
                           />
                         </div>
+
+                        <ImmersionLanguagePicker
+                          value={anilistStatus.language ?? 'ja'}
+                          onChange={(language) => toggleAnilistAutoSync({ language })}
+                        />
 
                         <section
                           className="space-y-3"

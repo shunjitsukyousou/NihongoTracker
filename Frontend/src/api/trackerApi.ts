@@ -1472,6 +1472,8 @@ export async function unlinkAnilistAccountFn() {
 
 export interface IUpdateAnilistSettings {
   autoSync?: boolean;
+  /** The language of new synced logs. */
+  language?: string;
   excludedMedia?: Array<{
     anilistId: number;
     title?: string;
@@ -1647,6 +1649,20 @@ export async function getTextSessionFn(
   contentId: string
 ): Promise<ITextSession> {
   const { data } = await api.get<ITextSession>(`texthooker/${contentId}`);
+  return data;
+}
+
+/** Sets the language that the logs of a session get. */
+export async function setTextSessionLanguageFn(
+  contentId: string,
+  language: string
+): Promise<ITextSession> {
+  const { data } = await api.patch<ITextSession>(`texthooker/${contentId}`, { language });
+  return data;
+}
+
+export async function setImmersionLanguagesFn(languages: string[]): Promise<ILoginResponse> {
+  const { data } = await api.put<ILoginResponse>('users/me/immersion-languages', { languages });
   return data;
 }
 

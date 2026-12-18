@@ -23,6 +23,8 @@ import {
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
+import { useLogLanguage } from '../hooks/useLogLanguage';
 import VnRoutePicker from '../components/vn/VnRoutePicker';
 import {
   NO_VN_ROUTE,
@@ -240,6 +242,7 @@ function LogScreen() {
   const [logData, setLogData] = useState<logDataType>(() =>
     createInitialLogState()
   );
+  const language = useLogLanguage(logData.mediaId || undefined);
   const [dateInput, setDateInput] = useState('');
   const navigate = useNavigate();
   const [nativeDirty, setNativeDirty] = useState(false);
@@ -399,6 +402,7 @@ function LogScreen() {
             description: override.description || '',
             playlistBatchId,
             playlistBatchTitle,
+            language: language.chosen,
             mediaId: channel.contentId,
             mediaData: {
               contentId: channel.contentId,
@@ -458,6 +462,7 @@ function LogScreen() {
     [
       queryClient,
       user?.username,
+      language.chosen,
       playlistResult?.playlistTitle,
       t,
       timezone,
@@ -603,6 +608,7 @@ function LogScreen() {
         await createLogFn({
           type: 'video',
           mediaId: data.mediaId,
+          language: language.chosen,
           description:
             data.description || (data.mediaId ? '' : data.mediaName),
           mediaTitle: data.mediaId ? undefined : data.mediaName.trim(),
@@ -1026,6 +1032,7 @@ function LogScreen() {
     createLog({
       type: logData.type,
       mediaId: logData.mediaId,
+      language: language.submitted,
       vnRoute,
       description: logData.description || (logData.mediaId ? '' : logData.mediaName),
       mediaTitle: logData.mediaId ? undefined : logData.mediaName.trim(),
@@ -1736,6 +1743,11 @@ function LogScreen() {
                             }
                           />
                         )}
+
+                        <ImmersionLanguagePicker
+                          value={language.value}
+                          onChange={language.setValue}
+                        />
 
                         {(logData.type === 'manga' ||
                           logData.type === 'light-novel') && (

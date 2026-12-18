@@ -27,6 +27,8 @@ import Button from './ui/Button';
 import { Timer } from 'lucide-react';
 import { useStartSession } from '../native/useStartSession';
 import VnRoutePicker from './vn/VnRoutePicker';
+import ImmersionLanguagePicker from './ImmersionLanguagePicker';
+import { useLogLanguage } from '../hooks/useLogLanguage';
 import {
   NO_VN_ROUTE,
   isVndbMediaId,
@@ -57,7 +59,7 @@ export interface QuickLogInitialValues {
   hours?: number;
   minutes?: number;
   private?: boolean;
-  /** The form has no field for it and passes it to the log. */
+  /** Preselects the language, such as the one of a texthooker session. */
   language?: string;
 }
 
@@ -173,6 +175,7 @@ function QuickLog({
   const [hours, setHours] = useState<number>(0);
   const [minutes, setMinutes] = useState<number>(0);
   const [contentId, setContentId] = useState<string | undefined>(undefined);
+  const language = useLogLanguage(contentId, initialValues?.language);
   const [showTime, setShowTime] = useState<boolean>(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
@@ -585,7 +588,7 @@ function QuickLog({
       private: privateLog,
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
-      language: initialValues?.language,
+      language: language.submitted,
     } as ICreateLog);
   }
 
@@ -980,6 +983,11 @@ function QuickLog({
                             }
                           />
                         )}
+
+                        <ImmersionLanguagePicker
+                          value={language.value}
+                          onChange={language.setValue}
+                        />
 
                         {(logType === 'manga' ||
                           logType === 'light-novel' ||

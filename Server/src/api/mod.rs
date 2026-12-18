@@ -292,6 +292,7 @@ fn api() -> Router<App> {
         .route("/users/me", get(me))
         .route("/users/me/customization", get(settings::customization).patch(settings::customize))
         .route("/users/me/custom-themes", put(settings::custom_themes))
+        .route("/users/me/immersion-languages", put(settings::immersion_languages))
         .route("/users/me/immersion-totals", post(settings::manual_immersion))
         .route("/users/settings/stats-layout", patch(settings::stats_layout))
         .route("/users/settings/profile-layout", patch(settings::profile_layout))

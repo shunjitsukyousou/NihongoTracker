@@ -75,6 +75,8 @@ export interface IAnilistStatus {
   anilistUsername?: string;
   anilistAvatar?: string;
   autoSync?: boolean;
+  /** The language of new synced logs. */
+  language?: string;
   excludedMedia?: IAnilistMediaExclusion[];
   linkedAt?: string | Date;
   lastSyncedAt?: string | Date | null;
@@ -160,6 +162,8 @@ export interface IUser {
     timezone?: string;
     weekStartsOn?: 0 | 1;
     dayStartHour?: number;
+    /** The languages that the user learns. The first one is the default of new logs. */
+    immersionLanguages?: string[];
     statsLayout?: StatsGroupLayout[];
     profileLayout?: ProfileWidgetLayout[];
     notificationsLastViewedAt?: string | Date | null;
@@ -734,6 +738,7 @@ export interface IUpdateLogRequest {
   tags?: string[];
   /** VN only: the route of the log, or null to clear it. */
   vnRoute?: string | null;
+  language?: string | null;
 }
 
 export interface IContentMedia {

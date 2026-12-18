@@ -1,4 +1,7 @@
 {
+  "immersionLanguage": {
+    "label": "Language"
+  },
   "allMediaTypes": "All Media Types",
   "allTypes": "All types",
   "avatarAlt": "{{username}}'s Avatar",
