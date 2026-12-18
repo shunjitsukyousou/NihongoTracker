@@ -18,6 +18,7 @@ This fork has no leaderboards or clubs. The server keeps its database and upload
 
 ## Table of Contents
 
+- [Set Up From a Copy of the Files](#set-up-from-a-copy-of-the-files)
 - [Screenshots](#screenshots)
 - [Technology Stack](#technology-stack)
 - [Getting Started](#getting-started)
@@ -31,6 +32,77 @@ This fork has no leaderboards or clubs. The server keeps its database and upload
 - [Backup Export and Import](#backup-export-and-import)
 - [Support](#support)
 - [License](#license)
+
+---
+
+## Set Up From a Copy of the Files
+
+Use this when you still have the project folder, but the GitHub repository is lost or you move to a new account.
+
+### What to keep outside the repository
+
+The repository does not hold these files, so keep your own copies:
+
+| File | Where it is | Why you need it |
+| --- | --- | --- |
+| Desktop update key | `%USERPROFILE%\.tauri\nihongotracker.key` and `nihongotracker.key.pub` | Installed apps accept only updates signed with this key. |
+| Android keystore | `release.keystore`, wherever you keep it | Android installs an update only when its signature matches. |
+| Your data | `%APPDATA%\NihongoTracker` | The database, uploaded images, and `settings.txt` with your API keys. |
+
+Without the update key, each computer needs one new install by hand, and then updates work again with a new key. Without the keystore, each phone needs the app removed and installed again, which deletes its offline data.
+
+### With the script
+
+Double-click `setup-repo.bat` in the project folder. It asks before each change and does these steps:
+
+1. It installs Git, GitHub CLI, and Node.js with winget when they are missing.
+2. It opens GitHub in the browser to sign you in.
+3. It commits the files. It stops if a key, keystore, or `.env` file would go into the commit.
+4. It pushes the files to the old repository, or it makes a new public repository. Updates need a public repository, because the app downloads them without a sign-in.
+5. It adds the desktop update key as the secret `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when the key has a password) and the variable `NT_UPDATE_PUBKEY`. When the key is missing, it can make a new one.
+6. Optional: it adds the Android signing secrets from your `release.keystore`.
+7. Optional: it builds the Windows installer on your computer.
+
+You can run it again at any time, for example to change a key. It does not push tags, because each tag starts a release build.
+
+### By hand
+
+1. Install [Git](https://git-scm.com), [GitHub CLI](https://cli.github.com), and [Node.js](https://nodejs.org) LTS. For local installer builds, also install [Rust](https://rustup.rs) with the Visual Studio C++ build tools.
+2. Sign in: `gh auth login --web --scopes workflow`. The `workflow` scope lets Git push the files in `.github/workflows`.
+3. In the project folder, make the repository and push it:
+
+   ```powershell
+   git init --initial-branch=main   # only when the folder has no .git folder
+   git add --all
+   git commit -m "Set up the repository"
+   gh repo create NihongoTracker --public --source . --remote origin
+   git push --set-upstream origin main
+   ```
+
+4. Add the desktop update secrets. [App/README.md](App/README.md#updates-with-github-releases) shows how to make a new key.
+
+   ```powershell
+   gh secret set TAURI_SIGNING_PRIVATE_KEY --body (Get-Content -Raw "$HOME\.tauri\nihongotracker.key").Trim()
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --body "your key password"   # skip when there is no password
+   gh variable set NT_UPDATE_PUBKEY --body (Get-Content -Raw "$HOME\.tauri\nihongotracker.key.pub").Trim()
+   ```
+
+5. Optional: add the Android secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. [Mobile/README.md](Mobile/README.md) describes them. To get the Base64 text of the keystore:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\release.keystore")) | Set-Clipboard
+   ```
+
+### Release a version
+
+Push a tag. The **Desktop release** workflow builds the installer and publishes the update:
+
+```powershell
+git tag desktop-v0.2.0
+git push origin desktop-v0.2.0
+```
+
+The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`.
 
 ---
 

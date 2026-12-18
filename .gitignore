@@ -59,3 +59,9 @@ Desktop/release/
 
 # Rust server: build files
 Server/target/
+
+# Signing keys and keystores must never be committed.
+*.key
+*.key.pub
+*.keystore
+*.jks
