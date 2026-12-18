@@ -5,6 +5,7 @@ use reqwest::StatusCode;
 use serde_json::{json, Value};
 
 use super::{description, items, request, text, title, year, Failure, Sources};
+use crate::languages;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES, VN_GENRES};
@@ -310,9 +311,14 @@ impl Sources {
         Ok((found["results"].as_array_mut().map(std::mem::take).unwrap_or_default(), has_more))
     }
 
-    /// Searches visual novels with a Japanese release.
-    pub async fn search_vndb(&self, query: &str) -> Result<Vec<Value>> {
-        let filters = json!(["and", ["search", "=", query], ["release", "=", ["lang", "=", "ja"]]]);
+    /// Searches visual novels with a release in one of the languages.
+    pub async fn search_vndb(&self, query: &str, languages: &[String]) -> Result<Vec<Value>> {
+        let codes = languages.iter().flat_map(|code| languages::vndb_codes(code));
+        let mut released = vec![json!("or")];
+        released.extend(codes.map(|code| json!(["lang", "=", code])));
+        // A filter with one condition needs no `or`.
+        let released = if released.len() == 2 { released.pop().unwrap_or_default() } else { json!(released) };
+        let filters = json!(["and", ["search", "=", query], ["release", "=", released]]);
         self.vns(json!({ "filters": filters, "fields": FIELDS, "sort": "searchrank", "results": SEARCH_RESULTS })).await.map_err(Into::into)
     }
 

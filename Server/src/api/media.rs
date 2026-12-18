@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::library::{match_score, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{parse_type, pick};
@@ -29,13 +30,23 @@ fn not_found() -> ApiError {
 }
 
 /// The titles that match a text, with their score. The best match comes first.
-pub(super) async fn find(app: &App, kinds: &[&str], query: &str) -> Vec<(f64, Value)> {
-    let own = {
+/// Searches the titles of the user and the sources. A search without a language looks for
+/// titles in all languages of the user.
+pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>) -> Vec<(f64, Value)> {
+    let (own, wanted) = {
         let store = app.store();
         let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(query, media) > 0.0);
-        own.map(|media| pick(media, &FOUND)).collect()
+        let wanted = language.map_or_else(|| languages::of_user(&store), |code| vec![code]);
+        (own.map(|media| pick(media, &FOUND)).collect(), wanted)
     };
-    app.library.search(own, kinds, query).await
+    app.library.search(own, kinds, query, &wanted).await
+}
+
+fn read_language(params: &Params) -> Result<Option<String>> {
+    match params.one("language") {
+        None => Ok(None),
+        Some(text) => languages::parse(text).map(Some).ok_or_else(|| ApiError::invalid("Invalid language")),
+    }
 }
 
 pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
@@ -52,7 +63,7 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     }
     let limit = params.count("perPage", 10);
     let skip = params.count("page", 1).saturating_sub(1).saturating_mul(limit);
-    let found = find(&app, &[kind], text).await;
+    let found = find(&app, &[kind], text, read_language(&params)?).await;
     Ok(Json(found.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect()))
 }
 
@@ -63,7 +74,7 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     let text = text.ok_or_else(|| ApiError::invalid("Search query too short"))?;
     let limit = params.count("perPage", 3);
     let mut counts = [0; SEARCHABLE.len()];
-    let mut found = find(&app, &SEARCHABLE, text).await;
+    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?).await;
     found.retain(|(_, media)| {
         let Some(index) = SEARCHABLE.iter().position(|kind| *kind == media_type(media)) else { return false };
         counts[index] += 1;

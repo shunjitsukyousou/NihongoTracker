@@ -115,6 +115,7 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             { "show": { "id": 1, "name": "猫の店", "language": "Japanese", "premiered": "2020-04-01" } },
             { "show": { "id": 2, "name": "猫の国", "language": "Japanese" } },
             { "show": { "id": 3, "name": "Cats", "language": "English" } },
+            { "show": { "id": 4, "name": "猫的国度", "language": "Chinese" } },
         ]),
         "/tvmaze/shows/2" => {
             json!({ "id": 2, "name": "猫の国", "language": "Japanese", "_embedded": { "episodes": [{ "season": 1 }, { "season": 1 }] } })

@@ -70,6 +70,34 @@ pub fn read_list(body: &Value) -> Result<Vec<String>> {
     Ok(codes)
 }
 
+/// The English names that sources such as TVmaze and IGDB give a language. An empty list means
+/// that the app knows no name, and such a source then keeps all titles.
+pub fn english_names(code: &str) -> &'static [&'static str] {
+    match code {
+        "ja" => &["Japanese"],
+        "zh" => &["Chinese", "Mandarin", "Cantonese"],
+        "yue" => &["Cantonese", "Chinese"],
+        "ko" => &["Korean"],
+        "en" => &["English"],
+        "es" => &["Spanish"],
+        "pt" => &["Portuguese"],
+        "fr" => &["French"],
+        "de" => &["German"],
+        "it" => &["Italian"],
+        "ru" => &["Russian"],
+        _ => &[],
+    }
+}
+
+/// The codes that VNDB uses for a language.
+pub fn vndb_codes(code: &str) -> Vec<String> {
+    match code {
+        "zh" => vec!["zh".into(), "zh-Hans".into(), "zh-Hant".into()],
+        "pt" => vec!["pt-br".into(), "pt-pt".into()],
+        _ => vec![code.into()],
+    }
+}
+
 pub fn list_value(codes: &[String]) -> Value {
     json!(codes)
 }

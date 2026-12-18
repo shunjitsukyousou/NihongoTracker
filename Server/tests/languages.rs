@@ -160,3 +160,42 @@ async fn counts_goals_for_one_language() {
     let (_, changed) = call(&app, "PATCH", &path, json!({ "language": null })).await;
     assert_eq!(changed["progress"]["totalProgress"], 70);
 }
+
+mod search {
+    use super::common::sources::Sources;
+    use super::common::{call, get, server_with};
+    use nihongotracker::store::Store;
+    use serde_json::{json, Value};
+
+    fn ids(list: &Value) -> Vec<&str> {
+        list.as_array().unwrap().iter().map(|item| item["contentId"].as_str().unwrap()).collect()
+    }
+
+    /// A search looks for titles in the languages of the user, or in the language of the request.
+    #[tokio::test]
+    async fn searches_in_the_languages_of_the_user() {
+        let (sources, config) = Sources::start().await;
+        let app = server_with(Store::in_memory().unwrap(), config);
+        let shows = |query: &'static str| {
+            let app = app.clone();
+            async move { get(&app, &format!("/media/search?type=tv%20show&search=%E7%8C%AB{query}")).await }
+        };
+        assert_eq!(ids(&shows("").await), ["jiten-70", "tvmaze-2"], "only Japanese shows");
+        assert_eq!(sources.take("langRestrict=zh"), 0);
+
+        call(&app, "PUT", "/users/me/immersion-languages", json!({ "languages": ["ja", "zh"] })).await;
+        assert!(ids(&shows("").await).contains(&"tvmaze-4"), "Chinese shows join");
+        sources.take("");
+        let found = shows("&language=zh").await;
+        assert_eq!(ids(&found), ["tvmaze-4"]);
+        assert_eq!(sources.take("/jiten"), 0, "Jiten has only Japanese titles");
+
+        get(&app, "/media/search?type=book&search=%E6%9C%AC").await;
+        let requests = sources.take("/books");
+        assert_eq!(requests, 2, "one request for each language");
+        get(&app, "/media/search?type=vn&search=%E7%89%A9%E8%AA%9E2").await;
+        assert_eq!(sources.take("zh-Hans"), 1, "VNDB looks for Chinese releases too");
+        let (status, _) = call(&app, "GET", "/media/search?type=vn&search=x&language=chinese", json!({})).await;
+        assert_eq!(status, 400);
+    }
+}

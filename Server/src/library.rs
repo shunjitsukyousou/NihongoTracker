@@ -7,6 +7,7 @@ use std::time::Duration;
 use futures_util::future::{join, join_all};
 use serde_json::Value;
 
+use crate::languages;
 use crate::catalogue::Catalogue;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
@@ -114,36 +115,62 @@ impl Library {
         }
     }
 
-    async fn ask(&self, kind: &str, query: &str) -> Result<Vec<Value>> {
+    /// Jiten has only Japanese titles, so it answers only a search with Japanese.
+    async fn jiten_search(&self, kind: &str, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
+        if !wanted.iter().any(|code| code == languages::JAPANESE) {
+            return Ok(Vec::new());
+        }
+        self.sources.search_jiten(kind, query).await
+    }
+
+    /// Google Books takes one language in each request.
+    async fn books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
+        let found = join_all(wanted.iter().map(|code| self.sources.search_google_books(query, code))).await;
+        let mut books = Vec::new();
+        let mut failure = None;
+        for result in found {
+            match result {
+                Ok(found) => books.extend(found),
+                Err(error) => failure = Some(error),
+            }
+        }
+        match failure {
+            Some(error) if books.is_empty() => Err(error),
+            _ => Ok(books),
+        }
+    }
+
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
         let sources = &self.sources;
         match kind {
+            // AniList has titles from all countries, and a title can be watched in another language.
             "anime" | "manga" | "light-novel" => sources.search_anilist(kind, query).await,
-            "vn" => sources.search_vndb(query).await,
-            "book" => sources.search_google_books(query).await,
+            "vn" => sources.search_vndb(query, wanted).await,
+            "book" => self.books(query, wanted).await,
             "movie" => {
-                let (a, b) = join(sources.search_anilist(kind, query), sources.search_jiten(kind, query)).await;
+                let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
                 either(a, b)
             }
             "tv show" => {
-                let (a, b) = join(sources.search_jiten(kind, query), sources.search_tvmaze(query)).await;
+                let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_tvmaze(query, wanted)).await;
                 either(a, b)
             }
             "game" if sources.config.igdb_keys.is_some() => {
-                let (a, b) = join(sources.search_jiten(kind, query), sources.search_igdb(query)).await;
+                let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_igdb(query, wanted)).await;
                 either(a, b)
             }
-            "game" => sources.search_jiten(kind, query).await,
+            "game" => self.jiten_search(kind, query, wanted).await,
             _ => Ok(Vec::new()),
         }
     }
 
     /// Searches the source of one type. A source that fails gives no results.
-    async fn search_type(&self, kind: &str, query: &str) -> Arc<Vec<Value>> {
-        let key = key(kind, &query.to_lowercase());
+    async fn search_type(&self, kind: &str, query: &str, wanted: &[String]) -> Arc<Vec<Value>> {
+        let key = key(kind, &format!("{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (found, keep) = match self.ask(kind, query).await {
+        let (found, keep) = match self.ask(kind, query, wanted).await {
             Ok(found) => (Arc::new(found), KEEP),
             Err(error) => {
                 eprintln!("The {kind} search failed: {error}");
@@ -165,9 +192,11 @@ impl Library {
 
     /// Adds live results and the catalogue to the titles of the user. The best match comes first.
     /// The catalogue also finds popular titles while a source does not answer.
-    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str) -> Vec<(f64, Value)> {
+    /// `wanted` are the languages of the search. Sources that know languages keep only titles in
+    /// them.
+    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str, wanted: &[String]) -> Vec<(f64, Value)> {
         let query = query.trim();
-        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query))).await;
+        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted))).await;
         let mut seen = HashSet::new();
         let mut twins = Twins::default();
         let mut results: Vec<(f64, Value)> = Vec::new();
@@ -179,8 +208,13 @@ impl Library {
             }
         }
         let catalogue = self.catalogue.snapshot();
-        let popular: Vec<&Value> =
-            catalogue.of(kinds).map(|entry| &entry.media).filter(|media| match_score(query, media) > 0.0).collect();
+        // The catalogue has popular Japanese titles.
+        let has_japanese = wanted.iter().any(|code| code == languages::JAPANESE);
+        let popular: Vec<&Value> = catalogue
+            .of(kinds)
+            .map(|entry| &entry.media)
+            .filter(|media| has_japanese && match_score(query, media) > 0.0)
+            .collect();
         let is_jiten = |media: &&&Value| jiten::deck_id(media["contentId"].as_str().unwrap_or_default()).is_some();
         // Browse shows the titles of the catalogue, so a search prefers their IDs.
         let jiten_titles = popular.iter().filter(is_jiten).copied();

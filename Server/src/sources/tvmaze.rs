@@ -1,9 +1,10 @@
-//! Japanese TV shows from TVmaze. Its license requires a link to TVmaze, which the media page shows.
+//! TV shows from TVmaze. Its license requires a link to TVmaze, which the media page shows.
 use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
 use super::{description, items, text, title, year, Sources};
+use crate::languages;
 use crate::error::Result;
 
 const ID_PREFIX: &str = "tvmaze-";
@@ -56,11 +57,17 @@ pub fn convert(show: &Value) -> Value {
 }
 
 impl Sources {
-    /// Searches Japanese shows. Other languages are not immersion in Japanese.
-    pub async fn search_tvmaze(&self, query: &str) -> Result<Vec<Value>> {
+    /// Searches shows in one of the languages. Other shows are not immersion in them.
+    pub async fn search_tvmaze(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
         let url = format!("{}/search/shows", self.config.tvmaze);
         let found = self.get(&url, &[("q", query)]).await?.unwrap_or_default();
-        Ok(items(&found).map(|item| &item["show"]).filter(|show| show["language"] == "Japanese").map(convert).collect())
+        let is_wanted = |show: &&Value| {
+            wanted.iter().any(|code| {
+                let names = languages::english_names(code);
+                names.is_empty() || names.iter().any(|name| show["language"] == *name)
+            })
+        };
+        Ok(items(&found).map(|item| &item["show"]).filter(is_wanted).map(convert).collect())
     }
 
     pub async fn tvmaze_show(&self, content_id: &str) -> Result<Option<Value>> {

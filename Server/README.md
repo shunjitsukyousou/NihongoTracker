@@ -55,6 +55,7 @@ cargo run --release
 - Past totals from the settings count as Japanese, because they come from before the app knew languages.
 - Daily and long-term goals can have a `language`. Null counts all languages.
 - Pages without characters use the same characters per page in all languages.
+- A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
 
 ### Differences from the TypeScript server
 
@@ -92,10 +93,10 @@ Done:
 - [x] Android: pairing, access from the phone, and offline changes
 - [x] Languages on logs: the log forms, the texthooker, the AniList sync, bulk edits, and per-language XP
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
+- [x] Media search in the languages of the user
 
 To do:
 
-- [ ] Media search in other languages (VNDB, Google Books, IGDB, and TVmaze return Japanese titles only)
 - [ ] Browse and recommendations for the selected language
 - [ ] Wording that is not only about Japanese
 

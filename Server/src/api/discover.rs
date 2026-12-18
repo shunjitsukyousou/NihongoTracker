@@ -73,7 +73,7 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Json<V
         page: params.count("page", 1).clamp(1, MAX_PAGE),
         limit: params.count("limit", 24).clamp(1, 48),
     };
-    let found = if text.is_empty() { None } else { Some(media::find(&app, &filters.types, &text).await) };
+    let found = if text.is_empty() { None } else { Some(media::find(&app, &filters.types, &text, None).await) };
     let catalogue = app.library.catalogue.snapshot();
     Json(browse::browse(&app.store(), &catalogue, &filters, found.as_deref(), Utc::now()))
 }

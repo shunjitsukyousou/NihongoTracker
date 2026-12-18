@@ -1,4 +1,4 @@
-//! Japanese books from Google Books. It works without a key, with a lower limit of requests.
+//! Books from Google Books, in the language of the search. It works without a key, with a lower limit of requests.
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -43,9 +43,9 @@ impl Sources {
         query
     }
 
-    pub async fn search_google_books(&self, query: &str) -> Result<Vec<Value>> {
+    pub async fn search_google_books(&self, query: &str, language: &str) -> Result<Vec<Value>> {
         let query = self.with_key(vec![
-            ("q", query), ("langRestrict", "ja"), ("maxResults", "20"), ("printType", "books"), ("orderBy", "relevance"),
+            ("q", query), ("langRestrict", language), ("maxResults", "20"), ("printType", "books"), ("orderBy", "relevance"),
         ]);
         let mut found = self.get(&self.config.google_books, &query).await;
         if found.is_err() {
