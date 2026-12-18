@@ -46,23 +46,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=desktop-v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Check the update key
-        shell: bash
-        env:
-          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          PUBLIC_KEY: ${{ vars.NT_UPDATE_PUBKEY }}
-        run: |
-          if [ -z "$PRIVATE_KEY" ] || [ -z "$PUBLIC_KEY" ]; then
-            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret and the NT_UPDATE_PUBKEY variable. App/README.md shows how."
-            exit 1
-          fi
-
-      - name: Set the version
+      - name: Set the version and the update key
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          node -e "const f='App/tauri.conf.json';const fs=require('fs');const c=JSON.parse(fs.readFileSync(f,'utf8'));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.NT_UPDATE_PUBKEY }}
+        run: node .github/scripts/prepare-desktop-release.mjs
 
       - uses: actions/setup-node@v4
         with:
@@ -88,7 +78,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          NT_UPDATE_PUBKEY: ${{ vars.NT_UPDATE_PUBKEY }}
           NT_UPDATE_URL: https://github.com/${{ github.repository }}/releases/download/desktop-latest/latest.json
         with:
           projectPath: App
@@ -97,7 +86,6 @@ jobs:
           releaseBody: Download the NihongoTracker setup file below. Installed apps update themselves.
           releaseDraft: false
           prerelease: false
-          args: '--config {"bundle":{"createUpdaterArtifacts":true}}'
 
       # Android releases share this repository, so "latest release" can be an Android one.
       # Installed apps read latest.json from the fixed desktop-latest release instead.

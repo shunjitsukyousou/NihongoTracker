@@ -41,6 +41,9 @@ cargo run --release
 - An API key also lets a program with another origin, such as the browser extension, use the main port.
 - All logs come through `POST /api/logs`, also the ones of the texthooker and the waiting logs of the phone. `language` on a log or a session is optional, and a missing value means Japanese. Nothing reads it yet.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
+- `programs.rs` links a program or a link (such as `steam://rungameid/...`) to a title, starts it, and counts play time. Only the main port has these routes, and `api/programs.rs` also refuses API keys, so no phone or other program can start a program.
+- On Windows, the focus tracker reads the focused program (`foreground.rs`) every second. Time counts only for linked programs with tracking on, and not after 5 minutes without input. When programs share a file name, the last launched one gets the time. A session ends after 10 minutes without focus, and a session under a minute is deleted. Open sessions are saved every 30 seconds and when the server stops. A play session is not a log: the dashboard shows it, and the user logs it or discards it.
+- The `file-dialog` feature shows the file dialog of Windows to select a program. The app turns it on.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -103,6 +106,7 @@ Done:
 
 To do:
 
+- [x] Programs: link, launch, and focus tracking of play time on Windows
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list

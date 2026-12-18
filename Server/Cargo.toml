@@ -36,6 +36,20 @@ tower-http = { version = "0.6", features = ["fs", "set-header"] }
 unicode-normalization = "0.1"
 unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6"], optional = true }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+# The desktop app shows the file dialog of the system to select a program.
+file-dialog = ["dep:rfd"]
+
 [dev-dependencies]
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }

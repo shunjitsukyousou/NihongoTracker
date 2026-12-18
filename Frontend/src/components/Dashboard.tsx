@@ -52,6 +52,7 @@ import ActivityCard from './social/ActivityCard';
 import GettingStartedModal from './GettingStartedModal';
 import ImmersionGoals from './ImmersionGoals';
 import LevelRecommendations from './LevelRecommendations';
+import PlaySessions from './programs/PlaySessions';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useStartSession } from '../native/useStartSession';
 import StartSessionModal from './StartSessionModal';
@@ -571,6 +572,8 @@ function Dashboard() {
           </Link>
         </div>
       </div>
+
+      <PlaySessions />
 
       {dashboardLayout === 'compact' && (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">

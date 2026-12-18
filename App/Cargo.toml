@@ -10,7 +10,7 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-nihongotracker = { package = "nihongotracker-server", path = "../Server" }
+nihongotracker = { package = "nihongotracker-server", path = "../Server", features = ["file-dialog"] }
 tauri = { version = "2", features = ["devtools"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"

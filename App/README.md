@@ -30,7 +30,7 @@ Do these steps once:
 2. In the repository on GitHub, open **Settings > Secrets and variables > Actions**.
 3. Add the secret `TAURI_SIGNING_PRIVATE_KEY` with the content of `nihongotracker.key`.
 4. Add the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with the password. Skip it when the password is empty.
-5. On the **Variables** tab, add `NT_UPDATE_PUBKEY` with the content of `nihongotracker.key.pub`.
+5. On the **Variables** tab, add `NT_UPDATE_PUBKEY` with the content of `nihongotracker.key.pub`. Copy the whole file. It is one long line that starts with `dW50cnVzdGVk`. The release workflow also accepts the bare key line (`RW...`) and stops with a clear error when the value is not a key.
 
 Keep a copy of the key file in a safe place. Without it, installed apps cannot get updates, and each computer needs a new install.
 
