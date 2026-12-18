@@ -34,6 +34,8 @@ import {
   X,
   Clock12
 } from 'lucide-react';
+import GoalLanguageSelect from './GoalLanguageSelect';
+import { languageName } from '../utils/immersionLanguages';
 
 /** Module scope: key names, never text. */
 const goalTypeConfig = {
@@ -71,7 +73,7 @@ interface GoalsModalProps {
 }
 
 function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
-  const { t } = useTranslation(['goals', 'common']);
+  const { t, i18n } = useTranslation(['goals', 'common']);
   const { user } = useUserDataStore();
   const timeZone =
     user?.settings?.timezone ||
@@ -200,6 +202,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     goal: {
       type: string;
       mediaType?: IDailyGoal['mediaType'];
+      language?: string | null;
       target: number;
       cadence?: 'daily' | 'weekly';
     },
@@ -234,6 +237,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         (g) =>
           g.type === goal.type &&
           (g.mediaType ?? null) === (goal.mediaType ?? null) &&
+          (g.language ?? null) === (goal.language ?? null) &&
           (g.cadence || 'daily') === (goal.cadence || 'daily') &&
           g.isActive
       );
@@ -337,6 +341,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     setEditGoal({
       type: goal.type,
       mediaType: goal.mediaType ?? null,
+      language: goal.language ?? null,
       cadence: goal.cadence || 'daily',
       target: goal.target,
       isActive: goal.isActive
@@ -469,6 +474,21 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       ))}
                     </DropdownSelect>
                   </Field>
+                  <GoalLanguageSelect
+                    value={
+                      goalDuration === 'long-term'
+                        ? newLongTermGoal.language
+                        : newGoal.language
+                    }
+                    onChange={(language) => {
+                      if (goalDuration === 'long-term') {
+                        setNewLongTermGoal({ ...newLongTermGoal, language });
+                      } else {
+                        setNewGoal({ ...newGoal, language });
+                      }
+                      setErrors({});
+                    }}
+                  />
                   <Field
                     label={
                       goalDuration !== 'long-term'
@@ -731,6 +751,14 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               </option>
                             ))}
                           </DropdownSelect>
+                          <GoalLanguageSelect
+                            compact
+                            value={editGoal.language}
+                            onChange={(language) => {
+                              setEditGoal({ ...editGoal, language });
+                              setErrors({});
+                            }}
+                          />
                           <div>
                             <DropdownSelect
                               className="select select-sm w-full"
@@ -827,6 +855,8 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                                       `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
                                     )
                                   : t('common:allMediaTypes')}
+                                {goal.language &&
+                                  ` · ${languageName(goal.language, i18n.language)}`}
                               </p>
                               <p className="text-sm text-base-content/70">
                                 {t('modal.target', {

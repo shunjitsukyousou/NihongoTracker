@@ -3,14 +3,14 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::goals::{amounts, is_media_type, metric, week_start, METRICS};
+use crate::goals::{amounts, counts, is_media_type, metric, read_language, week_start, METRICS};
 use crate::log::{date_text, new_id, parse_date};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner_id};
 
-const FIELDS: [&str; 7] =
-    ["type", "mediaType", "totalTarget", "targetDate", "displayTimeframe", "startDate", "isActive"];
+const FIELDS: [&str; 8] =
+    ["type", "mediaType", "language", "totalTarget", "targetDate", "displayTimeframe", "startDate", "isActive"];
 
 fn date(goal: &Value, field: &str) -> DateTime<Utc> {
     goal[field].as_str().and_then(parse_date).unwrap_or_default()
@@ -22,10 +22,9 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     let week = week_start(store, today);
     let (start, target) = (date(goal, "startDate").date_naive(), date(goal, "targetDate").date_naive());
     let metric = metric(goal);
-    let kind = goal["mediaType"].as_str();
 
     let (mut total, mut in_day, mut in_week, mut in_month) = (0.0, 0.0, 0.0, 0.0);
-    for log in store.logs().filter(|log| log.date <= now && kind.is_none_or(|kind| kind == log.kind)) {
+    for log in store.logs().filter(|log| log.date <= now && counts(goal, log)) {
         let day = rule.day_of(log.date);
         if day < start || day > target {
             continue;
@@ -86,7 +85,8 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
 /// Applies the fields of a request to a goal and checks the result.
 fn edit(mut goal: Value, body: &Value, today: NaiveDate, now: DateTime<Utc>) -> Result<Value> {
     for field in FIELDS {
-        if let Some(value) = body.get(field).filter(|value| field == "mediaType" || !value.is_null()) {
+        let can_be_null = field == "mediaType" || field == "language";
+        if let Some(value) = body.get(field).filter(|value| can_be_null || !value.is_null()) {
             goal[field] = value.clone();
         }
     }
@@ -104,6 +104,7 @@ fn edit(mut goal: Value, body: &Value, today: NaiveDate, now: DateTime<Utc>) -> 
     if !goal["mediaType"].is_null() && !is_media_type(&goal["mediaType"]) {
         return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
     }
+    goal["language"] = read_language(&goal["language"])?;
     if !goal["displayTimeframe"].as_str().is_some_and(|name| ["daily", "weekly", "monthly"].contains(&name)) {
         return Err(ApiError::new("goal.invalidTimeframe", 400, "Invalid display timeframe"));
     }

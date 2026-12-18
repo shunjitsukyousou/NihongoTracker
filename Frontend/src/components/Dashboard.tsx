@@ -61,6 +61,8 @@ import { useNativePageState } from '../native/useNativePageState';
 import { useStartSession } from '../native/useStartSession';
 import StartSessionModal from './StartSessionModal';
 import { displayNameOf } from '../utils/displayName';
+import { useStatsLanguage } from '../store/statsLanguage';
+import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 
 type DashboardActivityScope = Exclude<ActivityFeedScope, 'user'>;
 type DashboardLayout = 'classic' | 'compact';
@@ -192,9 +194,10 @@ function Dashboard() {
     },
   });
 
+  const statsLanguage = useStatsLanguage();
   const { data: hours, isPending: hoursPending, isError: hoursError, refetch: refetchHours } = useQuery({
-    queryKey: ['logsHero', username],
-    queryFn: () => getDashboardHoursFn(username),
+    queryKey: ['logsHero', username, statsLanguage],
+    queryFn: () => getDashboardHoursFn(username, statsLanguage),
     staleTime: Infinity,
     enabled: !!username,
   });
@@ -210,8 +213,8 @@ function Dashboard() {
   // gets invalidated by LogCard's delete/update mutations, so the streak
   // updates reactively without relying on the stale auth store.
   const { data: liveUserProfile } = useQuery({
-    queryKey: ['user', username],
-    queryFn: () => getUserFn(username!),
+    queryKey: ['user', username, statsLanguage],
+    queryFn: () => getUserFn(username!, statsLanguage),
     enabled: !!username,
     staleTime: 1000 * 60,
   });
@@ -520,6 +523,7 @@ function Dashboard() {
           <div className="min-w-0"><p className="text-sm text-base-content/70">{t('dashboard.welcomeBack')}</p><h2 className="truncate text-2xl font-bold">{displayNameOf(user)}</h2></div>
           <span className="badge badge-secondary gap-1"><Flame className="h-4 w-4" />{streak}</span>
         </div>
+        <StatsLanguageSwitcher className="w-full overflow-x-auto" />
         <div className="space-y-2">
           <Link to="/log" state={{ nativeFrom: '/' }} className="btn btn-primary w-full"><Plus className="h-5 w-5" />{nt('native.createLog')}</Link>
           <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />{at('sessionTimer.start')}</Button>
@@ -582,6 +586,7 @@ function Dashboard() {
               {t('dashboard.layout.compact')}
             </button>
           </div>
+          <StatsLanguageSwitcher className="mt-3 sm:ml-2" />
         </div>
         <div
           className={"hidden md:grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto"}

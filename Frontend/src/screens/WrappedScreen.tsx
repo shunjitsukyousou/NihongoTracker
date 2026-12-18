@@ -22,6 +22,7 @@ import { isNativeApp } from '../utils/nativeRuntime';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
+import { useStatsLanguage } from '../store/statsLanguage';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
@@ -719,13 +720,14 @@ export default function WrappedScreen() {
   const [exporting, setExporting] = useState<'download' | 'share' | null>(null);
   const exportRef = useRef<HTMLDivElement | null>(null);
 
+  const statsLanguage = useStatsLanguage();
   const {
     data: stats,
     isLoading,
     isError,
   } = useQuery({
-    queryKey: ['wrapped', username, yearParam ?? 'current'],
-    queryFn: () => getWrappedFn(username, yearParam),
+    queryKey: ['wrapped', username, yearParam ?? 'current', statsLanguage],
+    queryFn: () => getWrappedFn(username, yearParam, statsLanguage),
     enabled: Boolean(username),
     staleTime: 5 * 60_000,
     retry: false,

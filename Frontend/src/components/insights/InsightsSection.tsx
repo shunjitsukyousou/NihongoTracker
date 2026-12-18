@@ -44,6 +44,7 @@ import LineChart from "../LineChart";
 import DropdownSelect from "../ui/DropdownSelect";
 import DatePickerInput from "../ui/DatePickerInput";
 import { Skeleton } from "../ui/Skeleton";
+import { useStatsLanguage } from '../../store/statsLanguage';
 
 const COMPARE_MONTHS = [3, 6, 12] as const;
 const BAND_COLORS = ["success", "info", "primary", "warning", "error"] as const;
@@ -595,9 +596,10 @@ function PeriodComparisonCard() {
     periods.aStart <= periods.aEnd &&
     periods.bStart <= periods.bEnd;
 
+  const statsLanguage = useStatsLanguage();
   const query = useQuery({
-    queryKey: ["insights", "compare", periods],
-    queryFn: () => compareInsightPeriodsFn(periods),
+    queryKey: ["insights", "compare", periods, statsLanguage],
+    queryFn: () => compareInsightPeriodsFn({ ...periods, language: statsLanguage }),
     enabled: valid,
     staleTime: 60_000,
   });
@@ -930,9 +932,10 @@ export default function InsightsSection() {
   const { user } = useUserDataStore();
   const canUse = hasEnthusiastAccess(user);
   const [compareMonths, setCompareMonths] = useState<number>(6);
+  const statsLanguage = useStatsLanguage();
   const query = useQuery({
-    queryKey: ["insights", "overview", compareMonths],
-    queryFn: () => getInsightsFn(compareMonths),
+    queryKey: ["insights", "overview", compareMonths, statsLanguage],
+    queryFn: () => getInsightsFn(compareMonths, statsLanguage),
     enabled: canUse,
     staleTime: 5 * 60_000,
     placeholderData: (previous) => previous,

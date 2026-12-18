@@ -51,7 +51,10 @@ cargo run --release
 - A new log without a language gets the language of the newest log of its title, or else the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule.
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
 - A texthooker session can keep a language for its logs. The AniList link keeps the language of new synced logs (Japanese by default).
-- Statistics, levels, and streaks still count all languages together.
+- A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.
+- Past totals from the settings count as Japanese, because they come from before the app knew languages.
+- Daily and long-term goals can have a `language`. Null counts all languages.
+- Pages without characters use the same characters per page in all languages.
 
 ### Differences from the TypeScript server
 
@@ -88,13 +91,13 @@ Done:
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
 - [x] Android: pairing, access from the phone, and offline changes
 - [x] Languages on logs: the log forms, the texthooker, the AniList sync, bulk edits, and per-language XP
+- [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 
 To do:
 
-- [ ] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 - [ ] Media search in other languages (VNDB, Google Books, IGDB, and TVmaze return Japanese titles only)
 - [ ] Browse and recommendations for the selected language
-- [ ] A language switcher in the interface, and wording that is not only about Japanese
+- [ ] Wording that is not only about Japanese
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)

@@ -82,6 +82,8 @@ import { numberWithCommas } from '../utils/utils';
 import { useUserDataStore } from '../store/userData';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/ui/Button';
+import { useStatsLanguage } from '../store/statsLanguage';
+import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 
 // Module scope: `t` does not exist here and a plain English label would
 // never react to a language switch, so store keys and translate at render.
@@ -552,9 +554,10 @@ function StatsScreen() {
   const [localGroups, setLocalGroups] = useState<StatsGroupLayout[] | null>(
     null
   );
+  const statsLanguage = useStatsLanguage();
   const { data: profileData } = useQuery({
-    queryKey: ['user', username],
-    queryFn: () => getUserFn(username!),
+    queryKey: ['user', username, statsLanguage],
+    queryFn: () => getUserFn(username!, statsLanguage),
     enabled: Boolean(username),
     staleTime: 1000 * 60 * 5,
   });
@@ -818,10 +821,12 @@ function StatsScreen() {
       excludedTagsParam,
       timezone,
       dayStartHour,
+      statsLanguage,
     ],
     enabled: Boolean(username),
     queryFn: () =>
       getUserStatsFn(username, {
+        language: statsLanguage,
         timeRange: timeRange === 'custom' ? undefined : timeRange,
         type:
           selectedTypes.length === LOG_TYPES.length ? undefined : selectedTypes,
@@ -1161,6 +1166,7 @@ function StatsScreen() {
               <p className="text-base-content/70">{t('subtitle')}</p>
             ) : null}
           </div>
+          <StatsLanguageSwitcher />
           {showLogFilters && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="badge badge-outline text-sm">
@@ -2325,10 +2331,12 @@ function GanttChartSection({
   const { t } = useTranslation('stats');
   const dateRange = computeGanttDateRange(timeFilter, customStart, customEnd);
 
+  const statsLanguage = useStatsLanguage();
   const { data, isLoading, error } = useQuery({
-    queryKey: ['gantt', username, timezone, dateRange.start, dateRange.end],
+    queryKey: ['gantt', username, timezone, dateRange.start, dateRange.end, statsLanguage],
     queryFn: () =>
       getGanttDataFn(username!, {
+        language: statsLanguage,
         timezone,
         start: dateRange.start,
         end: dateRange.end,

@@ -1474,6 +1474,8 @@ export interface IDailyGoal {
   _id?: string;
   type: 'time' | 'chars' | 'episodes' | 'pages';
   mediaType?: GoalMediaType | null;
+  /** The language that the goal counts. Null counts all languages. */
+  language?: string | null;
   cadence?: 'daily' | 'weekly';
   target: number;
   isActive: boolean;
@@ -1520,6 +1522,8 @@ export interface ILongTermGoal {
   _id?: string;
   type: 'time' | 'chars' | 'episodes' | 'pages';
   mediaType?: GoalMediaType | null;
+  /** The language that the goal counts. Null counts all languages. */
+  language?: string | null;
   totalTarget: number; // Total amount to achieve by target date
   targetDate: Date | string; // Deadline for achieving the goal
   displayTimeframe: 'daily' | 'weekly' | 'monthly'; // How to display progress

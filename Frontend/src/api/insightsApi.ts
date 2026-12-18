@@ -6,10 +6,11 @@ import type {
 } from '../types';
 
 export async function getInsightsFn(
-  compareMonths: number
+  compareMonths: number,
+  language?: string
 ): Promise<IInsightsResponse> {
   const { data } = await api.get<IInsightsResponse>('/insights', {
-    params: { compareMonths },
+    params: { compareMonths, language },
   });
   return data;
 }
@@ -19,6 +20,7 @@ export async function compareInsightPeriodsFn(params: {
   aEnd: string;
   bStart: string;
   bEnd: string;
+  language?: string;
 }): Promise<IInsightsComparisonResponse> {
   const { data } = await api.get<IInsightsComparisonResponse>(
     '/insights/compare',

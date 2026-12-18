@@ -42,6 +42,8 @@ import {
 import { parseDateValue } from '../utils/dateInput';
 import { goalTimeframePace } from '../utils/goalPace';
 import { useUserDataStore } from '../store/userData';
+import { languageName } from '../utils/immersionLanguages';
+import { useImmersionLanguages } from '../hooks/useLogLanguage';
 
 const goalTypeConfig = {
   time: {
@@ -71,7 +73,8 @@ const goalTypeConfig = {
 };
 
 function ImmersionGoals({ username }: { username: string | undefined }) {
-  const { t } = useTranslation(['goals', 'common']);
+  const { t, i18n } = useTranslation(['goals', 'common']);
+  const languages = useImmersionLanguages();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<ILongTermGoal | null>(null);
   const [editPeriod, setEditPeriod] = useState<GoalPeriod>({
@@ -357,6 +360,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                                     `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
                                   )
                                 : t('common:allMediaTypes')}
+                              {goal.language &&
+                                ` · ${languageName(goal.language, i18n.language)}`}
                             </div>
                             <div
                               className={`mt-1 text-lg font-bold tabular-nums leading-tight whitespace-nowrap ${
@@ -514,6 +519,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                                   `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
                                 )
                               : t('common:allMediaTypes')}
+                            {goal.language &&
+                              ` · ${languageName(goal.language, i18n.language)}`}
                           </div>
                           <div className="flex items-center gap-2 text-xs text-base-content/70 mt-0.5">
                             <CalendarClock className="w-3 h-3 flex-shrink-0" />
@@ -813,6 +820,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   type: editingGoal.type,
                   mediaType: (formData.get('mediaType') ||
                     null) as ILongTermGoal['mediaType'],
+                  // The field is missing while the user learns one language.
+                  language: formData.has('language')
+                    ? ((formData.get('language') as string) || null)
+                    : undefined,
                   totalTarget: Number(formData.get('totalTarget')),
                   startDate: editPeriod.startDate,
                   targetDate: editPeriod.targetDate,
@@ -863,6 +874,23 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   ))}
                 </DropdownSelect>
               </fieldset>
+
+              {languages.length > 1 && (
+                <Field label={t('common:immersionLanguage.label')}>
+                  <DropdownSelect
+                    name="language"
+                    className="select w-full"
+                    defaultValue={editingGoal.language ?? ''}
+                  >
+                    <option value="">{t('common:immersionLanguage.all')}</option>
+                    {languages.map((code) => (
+                      <option key={code} value={code}>
+                        {languageName(code, i18n.language)}
+                      </option>
+                    ))}
+                  </DropdownSelect>
+                </Field>
+              )}
 
               <fieldset className="fieldset">
                 <legend className="fieldset-legend">

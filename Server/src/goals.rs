@@ -2,6 +2,7 @@ use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
@@ -25,15 +26,16 @@ pub fn amounts(store: &Store, log: &Log) -> [f64; 4] {
     [time, log.chars.unwrap_or(0.0), log.episodes.unwrap_or(0.0), log.pages.unwrap_or(0.0)]
 }
 
-fn progress(
-    store: &Store,
-    from: DateTime<Utc>,
-    to: DateTime<Utc>,
-    media_type: Option<&str>,
-) -> [f64; 4] {
+/// Whether a log counts for a goal. A goal without a media type or a language counts all.
+pub fn counts(goal: &Value, log: &Log) -> bool {
+    goal["mediaType"].as_str().is_none_or(|kind| kind == log.kind)
+        && goal["language"].as_str().is_none_or(|language| language == languages::of_log(log))
+}
+
+fn progress(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>, goal: &Value) -> [f64; 4] {
     let mut sums = [0.0; 4];
     for log in store.logs().filter(|log| log.date >= from && log.date < to) {
-        if media_type.is_some_and(|kind| kind != log.kind) {
+        if !counts(goal, log) {
             continue;
         }
         for (sum, amount) in sums.iter_mut().zip(amounts(store, log)) {
@@ -54,6 +56,15 @@ pub fn week_start(store: &Store, today: NaiveDate) -> NaiveDate {
     today - Days::new(since)
 }
 
+/// Reads the language of a goal. Null means all languages.
+pub fn read_language(value: &Value) -> Result<Value> {
+    if value.is_null() {
+        return Ok(Value::Null);
+    }
+    let code = value.as_str().and_then(languages::parse);
+    code.map(Value::from).ok_or_else(|| ApiError::invalid("Validation Error: language"))
+}
+
 pub fn is_media_type(value: &Value) -> bool {
     value.as_str().is_some_and(|kind| kind != "other" && LOG_TYPES.contains(&kind))
 }
@@ -68,7 +79,7 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     let mut goals: Vec<&Value> = store.documents(Kind::DailyGoal).collect();
     goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
     let mut reports = periods.map(|(day, (from, to))| {
-        let sums = progress(store, from, to, None);
+        let sums = progress(store, from, to, &Value::Null);
         let mut report = json!({ "date": day.to_string() });
         for (name, sum) in METRICS.iter().zip(sums) {
             report[*name] = number(sum);
@@ -80,10 +91,10 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     for goal in goals.iter().filter(|goal| goal["isActive"] != false) {
         let period = usize::from(goal["cadence"] == "weekly");
         let (_, (from, to)) = periods[period];
-        let media_type = goal["mediaType"].as_str();
-        let sum = progress(store, from, to, media_type)[metric(goal)];
+        let sum = progress(store, from, to, goal)[metric(goal)];
         goal_progress.insert(goal["_id"].as_str().unwrap_or_default().into(), number(sum));
-        if media_type.is_none() {
+        // The totals of the day and the week count all logs, so only such a goal completes them.
+        if goal["mediaType"].is_null() && goal["language"].is_null() {
             reports[period]["completed"][METRICS[metric(goal)]] =
                 json!(sum >= goal["target"].as_f64().unwrap_or(f64::MAX));
         }
@@ -94,11 +105,12 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
 
 /// Applies the fields of a request to a goal and checks the result.
 fn edit(store: &Store, mut goal: Value, body: &Value) -> Result<Value> {
-    for field in ["type", "mediaType", "cadence", "target", "isActive"] {
+    for field in ["type", "mediaType", "language", "cadence", "target", "isActive"] {
         if let Some(value) = body.get(field) {
             goal[field] = value.clone();
         }
     }
+    goal["language"] = read_language(&goal["language"])?;
     let Some(kind) = goal["type"].as_str().filter(|kind| !kind.is_empty()) else {
         return Err(ApiError::new("goal.typeAndTargetRequired", 400, "Type and target are required"));
     };
@@ -125,7 +137,7 @@ fn edit(store: &Store, mut goal: Value, body: &Value) -> Result<Value> {
     let same = |other: &&Value| {
         other["_id"] != goal["_id"]
             && other["isActive"] == true
-            && ["type", "mediaType", "cadence"].iter().all(|field| other[*field] == goal[*field])
+            && ["type", "mediaType", "language", "cadence"].iter().all(|field| other[*field] == goal[*field])
     };
     if goal["isActive"] == true && store.documents(Kind::DailyGoal).any(|other| same(&other)) {
         return Err(ApiError::new(

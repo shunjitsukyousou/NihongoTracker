@@ -40,7 +40,7 @@ use crate::presence::Presence;
 use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::store::Store;
-use crate::{goals, long_term_goals, stats, title_match, uploads, user};
+use crate::{goals, languages, long_term_goals, stats, title_match, uploads, user};
 use params::Params;
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
@@ -149,6 +149,47 @@ impl App {
         }
         Ok(store)
     }
+
+    /// The store of the owner with the logs of one language, from the `language` parameter.
+    /// No value or `all` means all languages.
+    pub fn owner_in(&self, username: &str, params: &params::Params) -> Result<Scoped<'_>> {
+        let language = read_scope(params)?;
+        let mut store = self.owner(username)?;
+        store.set_scope(language);
+        Ok(Scoped(store))
+    }
+
+    pub fn store_in(&self, params: &params::Params) -> Result<Scoped<'_>> {
+        let language = read_scope(params)?;
+        let mut store = self.store();
+        store.set_scope(language);
+        Ok(Scoped(store))
+    }
+}
+
+fn read_scope(params: &params::Params) -> Result<Option<String>> {
+    match params.one("language").filter(|value| *value != "all") {
+        None => Ok(None),
+        Some(text) => languages::parse(text).map(Some).ok_or_else(|| ApiError::invalid("Invalid language")),
+    }
+}
+
+/// The store while statistics read the logs of one language. It gives no write access, because
+/// XP and other changes need all logs. The scope ends with the guard.
+pub struct Scoped<'a>(MutexGuard<'a, Store>);
+
+impl std::ops::Deref for Scoped<'_> {
+    type Target = Store;
+
+    fn deref(&self) -> &Store {
+        &self.0
+    }
+}
+
+impl Drop for Scoped<'_> {
+    fn drop(&mut self) {
+        self.0.set_scope(None);
+    }
 }
 
 /// A JSON body with errors in the format of the other errors.
@@ -203,9 +244,9 @@ async fn me(State(app): State<App>) -> Json<Value> {
     Json(user::authenticated(&app.store()))
 }
 
-async fn profile(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+async fn profile(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     app.restore().await;
-    Ok(Json(user::profile(&*app.owner(&name)?)))
+    Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?)))
 }
 
 /// The search field and the mentions also look for users. This app has only the owner.
@@ -219,8 +260,8 @@ async fn search_users(State(app): State<App>, RawQuery(query): RawQuery) -> Json
     Json(json!(found.then(|| crate::media::author(&store)).into_iter().collect::<Vec<_>>()))
 }
 
-async fn dashboard(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    let store = app.owner(&name)?;
+async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let store = app.owner_in(&name, &params::Params::new(query))?;
     Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
 }
 

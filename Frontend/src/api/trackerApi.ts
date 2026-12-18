@@ -85,8 +85,9 @@ export async function loadLocalOwnerFn(): Promise<ILoginResponse> {
   return data;
 }
 
-export async function getUserFn(username: string): Promise<IUser> {
-  const { data } = await api.get<IUser>(`users/${username}`);
+/** `language` limits the statistics of the profile to one language. */
+export async function getUserFn(username: string, language?: string): Promise<IUser> {
+  const { data } = await api.get<IUser>(`users/${username}`, { params: language ? { language } : undefined });
   return overlayUser(data);
 }
 
@@ -397,9 +398,10 @@ export interface IImmersionListStatsData {
   characterCounts: Record<string, number>;
 }
 
-export async function getImmersionListStatsFn(username: string) {
+export async function getImmersionListStatsFn(username: string, language?: string) {
   const { data } = await api.get<IImmersionListStatsData>(
-    `users/${username}/immersionlist/stats`
+    `users/${username}/immersionlist/stats`,
+    { params: language ? { language } : undefined }
   );
   return data;
 }
@@ -507,9 +509,9 @@ export async function updateFeatureFlagFn(
   return data;
 }
 
-export async function getWrappedFn(username: string, year?: number) {
+export async function getWrappedFn(username: string, year?: number, language?: string) {
   const { data } = await api.get<IWrappedStats>(`users/${username}/wrapped`, {
-    params: year ? { year } : undefined,
+    params: { year, language },
   });
   return data;
 }
@@ -579,12 +581,13 @@ interface IDashboardHours {
   };
 }
 
-export async function getDashboardHoursFn(username: string | undefined) {
+export async function getDashboardHoursFn(username: string | undefined, language?: string) {
   if (!username) {
     throw new Error('Username is required to fetch dashboard hours');
   }
   const { data } = await api.get<IDashboardHours>(
-    `users/${username}/dashboard`
+    `users/${username}/dashboard`,
+    { params: language ? { language } : undefined }
   );
   return data;
 }
@@ -621,6 +624,7 @@ export async function getUserStatsFn(
   params?: {
     timeRange?: string;
     type?: string | string[];
+    language?: string;
     start?: string;
     end?: string;
     timezone?: string;
@@ -653,6 +657,7 @@ export async function getUserStatsFn(
     queryParams.append('includedTags', params.includedTags);
   if (params?.excludedTags)
     queryParams.append('excludedTags', params.excludedTags);
+  if (params?.language) queryParams.append('language', params.language);
   const { data } = await api.get<IUserStats>(`users/${username}/stats`, {
     params: queryParams,
   });
@@ -1890,7 +1895,7 @@ export async function updateCustomizationFn(
 
 export async function getGanttDataFn(
   username: string,
-  params?: { type?: string; timezone?: string; start?: string; end?: string }
+  params?: { type?: string; timezone?: string; start?: string; end?: string; language?: string }
 ): Promise<IGanttMediaItem[]> {
   const { data } = await api.get<IGanttMediaItem[]>(`users/${username}/gantt`, {
     params,

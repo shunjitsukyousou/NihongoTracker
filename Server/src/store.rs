@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::cache::Cache;
 use crate::error::Result;
+use crate::languages;
 use crate::log::{date_text, Log};
 use crate::media;
 use crate::xp::normalize_jiten;
@@ -120,6 +121,9 @@ pub struct Store {
     lines: HashMap<String, Vec<Value>>,
     /// Titles without a log.
     cache: Cache,
+    /// The only language that `logs` returns. Statistics of one language set it with
+    /// `api::Scoped`, which gives no write access.
+    scope: Option<String>,
 }
 
 pub fn media_type(media: &Value) -> &str {
@@ -163,6 +167,7 @@ impl Store {
             documents: BTreeMap::new(),
             lines: HashMap::new(),
             cache,
+            scope: None,
         };
         store.read_all()?;
         Ok(store)
@@ -288,7 +293,16 @@ impl Store {
     }
 
     pub fn logs(&self) -> impl Iterator<Item = &Log> {
-        self.logs.values()
+        let scope = self.scope.as_deref();
+        self.logs.values().filter(move |log| scope.is_none_or(|language| languages::of_log(log) == language))
+    }
+
+    pub fn scope(&self) -> Option<&str> {
+        self.scope.as_deref()
+    }
+
+    pub fn set_scope(&mut self, language: Option<String>) {
+        self.scope = language;
     }
 
     pub fn log(&self, id: &str) -> Option<&Log> {

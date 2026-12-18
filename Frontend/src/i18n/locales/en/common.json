@@ -1,6 +1,8 @@
 {
   "immersionLanguage": {
-    "label": "Language"
+    "label": "Language",
+    "all": "All languages",
+    "statsLabel": "Language of the statistics"
   },
   "allMediaTypes": "All Media Types",
   "allTypes": "All types",

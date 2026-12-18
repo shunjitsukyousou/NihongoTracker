@@ -48,6 +48,7 @@ import {
   canManageCustomThemes,
   getSelectedCustomTheme,
 } from '../utils/appTheme';
+import { useStatsLanguage } from '../store/statsLanguage';
 
 function PrivateProfileNotice({ username }: { username: string }) {
   const { t } = useTranslation('profile');
@@ -86,13 +87,14 @@ export default function ProfileHeader() {
   const currentUser = useUserDataStore((state) => state.user);
   const [shareOpen, setShareOpen] = useState(false);
 
+  const statsLanguage = useStatsLanguage();
   const {
     data: user,
     error: userError,
     isLoading: isLoadingUser,
   } = useQuery({
-    queryKey: ['user', username],
-    queryFn: () => getUserFn(username as string),
+    queryKey: ['user', username, statsLanguage],
+    queryFn: () => getUserFn(username as string, statsLanguage),
     staleTime: Infinity,
   });
   const isPrivateProfile = isPrivateProfileError(userError);
@@ -162,7 +164,7 @@ export default function ProfileHeader() {
         ? unfollowUserFn(username)
         : followUserFn(username),
     onSuccess: ({ relationship }) => {
-      queryClient.setQueryData(['user', username], (previous: typeof user) =>
+      queryClient.setQueriesData({ queryKey: ['user', username] }, (previous: typeof user) =>
         previous ? { ...previous, social: relationship } : previous
       );
     },

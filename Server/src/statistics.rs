@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, Days, NaiveDate, Timelike, Utc};
 use serde_json::{json, Value};
 
 use crate::day::DayRule;
+use crate::languages;
 use crate::log::{category, date_text, positive, Category, Log};
 use crate::media;
 use crate::stats::{minutes, number, user_stats};
@@ -186,7 +187,9 @@ fn totals(store: &Store, query: &Query, logs: &[&Log], days: i64) -> Value {
         && query.start.is_none()
         && query.end.is_none()
         && query.included_tags.is_empty()
-        && query.excluded_tags.is_empty();
+        && query.excluded_tags.is_empty()
+        // Past totals come from before the app knew languages, so they count as Japanese.
+        && store.scope().is_none_or(|language| language == languages::JAPANESE);
     if unfiltered {
         let manual = |field: &str| owner(store)["manualImmersion"][field].as_f64().unwrap_or(0.0);
         reading += manual("readingTime");

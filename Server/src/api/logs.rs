@@ -131,7 +131,8 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
 }
 
 pub async fn list(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
-    Ok(Json(json!(search(&*app.owner(&name)?, &Params::new(query))?)))
+    let params = Params::new(query);
+    Ok(Json(json!(search(&*app.owner_in(&name, &params)?, &params)?)))
 }
 
 /// The newest log of each unfinished title.

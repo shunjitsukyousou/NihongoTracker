@@ -63,6 +63,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import Spinner from '../components/ui/Spinner';
+import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 
 /** The shared date formatter adds time and zone unless opted out. */
 const DATE_ONLY: Intl.DateTimeFormatOptions = {
@@ -809,7 +810,10 @@ function ProfileScreen() {
     progressStats: canViewStatistics ? (
       <div className="card w-full surface">
         <div className="card-body w-full p-4 sm:p-6">
-          <h2 className="card-title mb-4">{t('progress.title')}</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title">{t('progress.title')}</h2>
+            <StatsLanguageSwitcher />
+          </div>
           <div className="stats stats-vertical w-full shadow-none bg-transparent">
             <div className="stat px-0 py-4">
               <div className="stat-title">{t('progress.overall')}</div>

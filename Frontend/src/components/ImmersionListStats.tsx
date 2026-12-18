@@ -41,6 +41,7 @@ import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import QueryError from './ui/QueryError';
 import { Skeleton } from './ui/Skeleton';
 import Spinner from './ui/Spinner';
+import { useStatsLanguage } from '../store/statsLanguage';
 
 const STATUS_ORDER: StatusFilter[] = [...MEDIA_STATUSES, 'unset'];
 
@@ -106,9 +107,10 @@ export default function ImmersionListStats({
     enabled: Boolean(username),
     staleTime: 30 * 1000,
   });
+  const statsLanguage = useStatsLanguage();
   const { data: extra, isLoading: extraLoading } = useQuery({
-    queryKey: ['ImmersionListStats', username],
-    queryFn: () => getImmersionListStatsFn(username!),
+    queryKey: ['ImmersionListStats', username, statsLanguage],
+    queryFn: () => getImmersionListStatsFn(username!, statsLanguage),
     enabled: Boolean(username),
     staleTime: 10 * 60 * 1000,
     retry: false,

@@ -87,3 +87,76 @@ async fn counts_xp_in_each_language_alone() {
     assert_eq!(preview(json!("ja")).await, 175);
     assert_eq!(preview(Value::Null).await, 135, "the newest log of the title is Chinese");
 }
+
+async fn add_on(app: &axum::Router, body: Value, days_ago: i64) -> Value {
+    let date = nihongotracker::log::date_text(&(chrono::Utc::now() - chrono::Duration::days(days_ago)));
+    let mut body = body;
+    body["date"] = json!(date);
+    add(app, body).await
+}
+
+/// Each language has its own numbers, and no language parameter counts all of them.
+#[tokio::test]
+async fn reports_each_language_alone_and_together() {
+    let app = new_server();
+    add_on(&app, json!({ "type": "audio", "time": 60 }), 2).await;
+    add_on(&app, json!({ "type": "audio", "time": 120, "language": "zh" }), 1).await;
+    add_on(&app, json!({ "type": "reading", "time": 60, "chars": 6000, "language": "zh" }), 0).await;
+    let totals = json!({ "mode": "split", "readingHours": 1, "listeningHours": 0, "chars": 0 });
+    call(&app, "POST", "/users/me/immersion-totals", totals).await;
+
+    let stats = |query: &'static str| {
+        let app = app.clone();
+        async move { get(&app, &format!("/users/learner{query}")).await["stats"].clone() }
+    };
+    let (all, ja, zh) = (stats("").await, stats("?language=ja").await, stats("?language=zh").await);
+    assert_eq!((&all["userXp"], &ja["userXp"], &zh["userXp"]), (&json!(540), &json!(135), &json!(405)));
+    assert_eq!((&all["currentStreak"], &ja["currentStreak"], &zh["currentStreak"]), (&json!(3), &json!(0), &json!(2)));
+    assert_eq!(get(&app, "/users/me").await["stats"]["userXp"], 540, "the account shows all languages");
+
+    let hours = |query: &'static str| {
+        let app = app.clone();
+        async move { get(&app, &format!("/users/learner/stats{query}")).await["totals"]["totalTimeHours"].clone() }
+    };
+    assert_eq!(hours("").await, 5, "4 hours of logs and 1 hour of past totals");
+    assert_eq!(hours("?language=all").await, 5);
+    assert_eq!(hours("?language=ja").await, 2, "past totals count as Japanese");
+    assert_eq!(hours("?language=zh").await, 3);
+    let dashboard = get(&app, "/users/learner/dashboard?language=zh").await;
+    // The Chinese logs are from today and yesterday, so they share the month after its first day.
+    let month = dashboard["currentMonth"]["totalTime"].clone();
+    assert!(month == 180 || chrono::Datelike::day(&chrono::Utc::now()) < 2, "{dashboard}");
+    assert_eq!(get(&app, "/users/learner/logs?language=zh").await.as_array().unwrap().len(), 2);
+    assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 3);
+    let (status, error) = call(&app, "GET", "/users/learner/stats?language=chinese", json!({})).await;
+    assert_eq!((status, &error["message"]), (400, &json!("Invalid language")));
+
+    // A request after a scoped one sees all logs again and can write.
+    add(&app, json!({ "type": "audio", "time": 60, "language": "ja" })).await;
+    assert_eq!(get(&app, "/users/learner").await["stats"]["userXp"], 675);
+}
+
+#[tokio::test]
+async fn counts_goals_for_one_language() {
+    let app = new_server();
+    let goal = |body: Value| call(&app, "POST", "/goals/daily", body);
+    let (_, all) = goal(json!({ "type": "time", "target": 60 })).await;
+    let (status, zh) = goal(json!({ "type": "time", "target": 60, "language": "zh-CN" })).await;
+    assert_eq!((status, &zh["language"]), (201, &json!("zh")));
+    assert_eq!(goal(json!({ "type": "time", "target": 5, "language": "zh" })).await.0, 400, "one active goal per language");
+    assert_eq!(goal(json!({ "type": "time", "target": 5, "language": "?" })).await.0, 400);
+    add(&app, json!({ "type": "audio", "time": 40, "language": "zh" })).await;
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    let goals = get(&app, "/goals/daily/learner").await;
+    let progress = |goal: &Value| goals["goalProgress"][goal["_id"].as_str().unwrap()].clone();
+    assert_eq!((progress(&all), progress(&zh)), (json!(70), json!(40)));
+    assert_eq!(goals["todayProgress"]["completed"]["time"], true);
+
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let body = json!({ "type": "time", "totalTarget": 100, "startDate": today, "targetDate": today, "language": "ja" });
+    let (status, long) = call(&app, "POST", "/goals/long-term", body).await;
+    assert_eq!((status, &long["progress"]["totalProgress"]), (201, &json!(30)), "{long}");
+    let path = format!("/goals/long-term/{}", long["_id"].as_str().unwrap());
+    let (_, changed) = call(&app, "PATCH", &path, json!({ "language": null })).await;
+    assert_eq!(changed["progress"]["totalProgress"], 70);
+}
