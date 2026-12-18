@@ -14,7 +14,6 @@ import VnCharacterModal from '../components/vn/VnCharacterModal';
 import {
   VnEndingBadges,
   VnEndingFormModal,
-  VnEndingProposals,
   VnEndingsSection,
 } from '../components/vn/VnEndings';
 import { confirmDialog } from '../utils/confirmDialog';
@@ -38,12 +37,9 @@ import type {
 
 const ROLE_ORDER: VnCharacterRole[] = ['main', 'primary', 'side', 'appears'];
 
-/** The route that best represents a character: the highest score. */
-function bestRoute(routes: IVnRoute[]): IVnRoute | undefined {
-  return routes.reduce<IVnRoute | undefined>(
-    (best, route) => (!best || route.score > best.score ? route : best),
-    undefined
-  );
+/** The route that the card of a character shows: the first one that the owner added. */
+function firstRoute(routes: IVnRoute[]): IVnRoute | undefined {
+  return routes[0];
 }
 
 export default function MediaCharacters() {
@@ -57,8 +53,6 @@ export default function MediaCharacters() {
   const { data, isLoading, isError, refetch } = actions.query;
   const endingActions = useVnEndings(isVn ? mediaDocument?.contentId : undefined);
   const endingsQuery = endingActions.query;
-  const canModerate = endingsQuery.data?.canModerate ?? false;
-  const proposals = endingsQuery.data?.pending ?? [];
 
   const [showSpoilers, setShowSpoilers] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -118,8 +112,8 @@ export default function MediaCharacters() {
   );
   const hiddenRoutes =
     (data?.routes ?? []).filter((route) => !route.characterId).length - otherRoutes.length;
-  const acceptedRoutes = (data?.routes ?? []).filter((route) => route.score > 0);
-  const finished = acceptedRoutes.filter((route) => route.completedByMe).length;
+  const allRoutes = data?.routes ?? [];
+  const finished = allRoutes.filter((route) => route.completedByMe).length;
   const selected = characters.find((entry) => entry.characterId === selectedId) ?? null;
 
   const submitRoute = (event: FormEvent) => {
@@ -141,8 +135,8 @@ export default function MediaCharacters() {
   };
 
   const renderCard = (character: IVnCharacter) => {
-    const route = bestRoute(routesByCharacter.get(character.characterId) ?? []);
-    const hasRoute = route && route.score > 0 && (showSpoilers || route.spoiler === 0);
+    const route = firstRoute(routesByCharacter.get(character.characterId) ?? []);
+    const hasRoute = route && (showSpoilers || route.spoiler === 0);
     const endings = endingsByCharacter.get(character.characterId);
     return (
       <li key={character.characterId} className="flex flex-col gap-1">
@@ -206,9 +200,9 @@ export default function MediaCharacters() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t('characters.title')}</h1>
-          {loggedIn && acceptedRoutes.length > 0 && (
+          {loggedIn && allRoutes.length > 0 && (
             <p className="text-sm text-base-content/70">
-              {t('routes.finishedSummary', { finished, total: acceptedRoutes.length })}
+              {t('routes.finishedSummary', { finished, total: allRoutes.length })}
             </p>
           )}
         </div>
@@ -281,14 +275,14 @@ export default function MediaCharacters() {
           </section>
         )}
 
-        {endingsQuery.data && (vnEndings || proposals.length > 0 || loggedIn) && (
+        {endingsQuery.data && (vnEndings || loggedIn) && (
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">{t('endings.title')}</h2>
               {loggedIn && (
                 <Button size="sm" appearance="outline" onClick={() => openEndingForm(null)}>
                   <Plus className="w-4 h-4" />
-                  {canModerate ? t('endings.add') : t('endings.propose')}
+                  {t('endings.add')}
                 </Button>
               )}
             </div>
@@ -297,16 +291,7 @@ export default function MediaCharacters() {
                 group={vnEndings}
                 title={t('endings.otherEndings')}
                 showSpoilers={showSpoilers}
-                onDelete={canModerate ? deleteEnding : undefined}
-              />
-            )}
-            {proposals.length > 0 && (
-              <VnEndingProposals
-                proposals={proposals}
-                characters={characters}
-                canModerate={canModerate}
-                showSpoilers={showSpoilers}
-                actions={endingActions}
+                onDelete={loggedIn ? deleteEnding : undefined}
               />
             )}
           </section>
@@ -322,8 +307,7 @@ export default function MediaCharacters() {
         endings={selected ? endingsByCharacter.get(selected.characterId) : undefined}
         endingsOpen={endingsOpen}
         onAddEnding={loggedIn ? openEndingForm : undefined}
-        addEndingLabel={canModerate ? t('endings.add') : t('endings.propose')}
-        onDeleteEnding={canModerate ? deleteEnding : undefined}
+        onDeleteEnding={loggedIn ? deleteEnding : undefined}
         actions={actions}
         loggedIn={loggedIn}
         showSpoilers={showSpoilers}
@@ -337,7 +321,6 @@ export default function MediaCharacters() {
           onClose={() => setEndingFormCharacter(undefined)}
           characters={characters}
           defaultCharacterId={endingFormCharacter}
-          canModerate={canModerate}
           actions={endingActions}
         />
       )}

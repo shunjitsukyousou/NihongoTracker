@@ -14,6 +14,7 @@ mod statistics;
 mod tags;
 mod texthooker;
 mod titles;
+mod vn_routes;
 
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
@@ -443,8 +444,11 @@ fn api() -> Router<App> {
         .route("/anilist/oauth/init", get(anilist::sign_in))
         .route("/anilist/oauth/callback", get(anilist::signed_in))
         .route("/admin/media/{id}", patch(media::update))
-        .route("/vn-routes/media/{id}", get(media::vn_characters))
-        .route("/vn-routes/media/{id}/endings", get(media::vn_endings))
+        .route("/vn-routes/media/{id}", get(vn_routes::routes).post(vn_routes::add_route))
+        .route("/vn-routes/media/{id}/endings", get(vn_routes::endings).post(vn_routes::add_ending))
+        .route("/vn-routes/endings/{id}", delete(vn_routes::delete_ending))
+        .route("/vn-routes/{id}", patch(vn_routes::update_route).delete(vn_routes::delete_route))
+        .route("/vn-routes/{id}/completion", put(vn_routes::finish).delete(vn_routes::unfinish))
         .route("/lists", get(lists::browse).post(lists::create))
         .route("/lists/mine", get(lists::mine))
         .route("/lists/user/{name}", get(lists::of_user))

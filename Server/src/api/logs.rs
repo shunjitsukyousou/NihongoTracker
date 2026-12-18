@@ -16,7 +16,7 @@ use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
-use crate::{activity, stats, user};
+use crate::{activity, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -337,6 +337,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     };
     set_amounts(&mut log, &body)?;
     log.validate()?;
+    log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
     // A client that knows no languages, such as an older app, sends none.
     let language = match languages::read(&body)? {
         Some(code) => code,
@@ -400,6 +401,10 @@ fn save_edits(store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Resul
     let now = Utc::now();
     for (old, new) in before.iter().zip(after.iter_mut()) {
         new.validate()?;
+        // A log that changes its VN or its type loses its route.
+        if new.vn_route.as_deref().is_some_and(|route| !vn_routes::belongs(store, route, new)) {
+            new.vn_route = None;
+        }
         let (xp, breakdown) = xp::for_edited_log(store, old, new);
         new.xp = xp;
         new.xp_breakdown = Some(breakdown);
@@ -442,6 +447,9 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
         log.language = languages::stored(language);
     }
     set_amounts(&mut log, &body)?;
+    if body.get("vnRoute").is_some() {
+        log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
+    }
     let saved = save_edits(&mut store, vec![before], vec![log])?;
     Ok(Json(serde_json::to_value(&saved[0])?))
 }

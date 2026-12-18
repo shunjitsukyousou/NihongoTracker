@@ -52,6 +52,7 @@ cargo run --release
 - `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
+- `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -79,6 +80,7 @@ cargo run --release
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry, and a digest never counts achievements.
+- VN routes and endings have no votes, moderation, or seed data. A route shows the characters, time, and logs of the owner, not a median of other readers.
 - The deletion of all data also removes past totals, and the owner stays an admin.
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
@@ -120,7 +122,7 @@ To do:
 - [x] Detection of games without a program from the window title, with one confirmation of the title
 - [x] The Programs page, programs with a custom name, and adding a program from the open windows
 - [x] Forecasts (the Immersion Planner), the notification list, and the weekly and monthly Insights digests
-- [ ] VN routes and endings (the Characters tab shows none)
+- [x] VN routes and endings that the owner adds by hand, and the route of a VN log
 - [ ] The current media widget of the profile
 - [ ] CSV export, log import, and backups
 - [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows

@@ -46,6 +46,7 @@ pub mod texthooker;
 pub mod title_match;
 pub mod uploads;
 pub mod user;
+pub mod vn_routes;
 pub mod vndb_import;
 pub mod wrapped;
 pub mod xp;

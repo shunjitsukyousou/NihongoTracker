@@ -1,24 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'react-toastify';
-import { Check, ChevronDown, Flag, Trash2, X } from 'lucide-react';
+import { ChevronDown, Flag, Trash2 } from 'lucide-react';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
 import Modal from '../ui/Modal';
 import DropdownSelect from '../ui/DropdownSelect';
-import { confirmDialog } from '../../utils/confirmDialog';
-import { displayNameOf } from '../../utils/displayName';
 import { VN_SPOILER_LEVELS, type VnEndingActions } from '../../hooks/useVnRoutes';
 import type {
   ICreateVnEndingPayload,
   IVnCharacter,
   IVnEnding,
   IVnEndingGroup,
-  IVnEndingProposal,
   VnEndingKind,
 } from '../../types';
 
-/** Must match `VN_ROUTE_NAME_MAX_LENGTH` in `Backend/src/services/vnRouteVotes.ts`. */
+/** Must match `MAX_NAME` in `Server/src/vn_routes.rs`. */
 const ENDING_NAME_MAX_LENGTH = 80;
 
 const KIND_ORDER: VnEndingKind[] = ['main', 'true', 'good', 'normal', 'harem', 'bad', 'other'];
@@ -77,7 +73,6 @@ export function VnEndingList({
 }: {
   endings: IVnEnding[];
   showSpoilers: boolean;
-  /** Set for moderators */
   onDelete?: (ending: IVnEnding) => void;
 }) {
   const { t } = useTranslation('media');
@@ -159,23 +154,17 @@ export function VnEndingsSection({
   );
 }
 
-/**
- * Form to add an ending. Moderators add it at once.
- * Other users send a proposal that a moderator reviews.
- */
 export function VnEndingFormModal({
   open,
   onClose,
   characters,
   defaultCharacterId,
-  canModerate,
   actions,
 }: {
   open: boolean;
   onClose: () => void;
   characters: IVnCharacter[];
   defaultCharacterId: string | null;
-  canModerate: boolean;
   actions: VnEndingActions;
 }) {
   const { t } = useTranslation('media');
@@ -195,22 +184,14 @@ export function VnEndingFormModal({
       return;
     }
     setNameError(null);
-    actions.create.mutate(
-      { ...draft, name },
-      {
-        onSuccess: () => {
-          if (!canModerate) toast.success(t('endings.proposalSent'));
-          onClose();
-        },
-      }
-    );
+    actions.create.mutate({ ...draft, name }, { onSuccess: onClose });
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={canModerate ? t('endings.addTitle') : t('endings.proposeTitle')}
+      title={t('endings.addTitle')}
       actions={
         <>
           <Button appearance="ghost" onClick={onClose}>
@@ -222,15 +203,12 @@ export function VnEndingFormModal({
             form="vn-ending-form"
             loading={actions.create.isPending}
           >
-            {canModerate ? t('endings.add') : t('endings.propose')}
+            {t('endings.add')}
           </Button>
         </>
       }
     >
       <form id="vn-ending-form" className="flex flex-col gap-3" onSubmit={submit} noValidate>
-        {!canModerate && (
-          <p className="text-sm text-base-content/70">{t('endings.reviewNotice')}</p>
-        )}
         <Field label={t('endings.name')} error={nameError} required>
           {(id) => (
             <input
@@ -288,92 +266,5 @@ export function VnEndingFormModal({
         </Field>
       </form>
     </Modal>
-  );
-}
-
-/** Pending proposals. Moderators approve or reject them. Authors can withdraw their own. */
-export function VnEndingProposals({
-  proposals,
-  characters,
-  canModerate,
-  showSpoilers,
-  actions,
-}: {
-  proposals: IVnEndingProposal[];
-  characters: IVnCharacter[];
-  canModerate: boolean;
-  showSpoilers: boolean;
-  actions: VnEndingActions;
-}) {
-  const { t } = useTranslation('media');
-  const characterName = (characterId: string | null) =>
-    characters.find((character) => character.characterId === characterId)?.name ??
-    t('endings.noCharacter');
-  const busy = actions.approve.isPending || actions.remove.isPending;
-
-  const reject = async (proposal: IVnEndingProposal) => {
-    const confirmed = await confirmDialog(
-      t(proposal.mine && !canModerate ? 'endings.withdrawConfirm' : 'endings.rejectConfirm', {
-        name: proposal.name,
-      }),
-      {
-        destructive: true,
-        confirmLabel: proposal.mine && !canModerate ? t('endings.withdraw') : t('endings.reject'),
-      }
-    );
-    if (confirmed) actions.remove.mutate(proposal._id);
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 className="font-semibold">
-        {canModerate ? t('endings.pendingReview') : t('endings.myProposals')}
-      </h3>
-      <ul className="flex flex-col divide-y divide-base-300">
-        {proposals.map((proposal) => (
-          <li key={proposal._id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            <span className={`${KIND_BADGE[proposal.kind]} w-16 shrink-0 justify-center`}>
-              {t(`endings.kinds.${proposal.kind}`)}
-            </span>
-            <span
-              className={
-                showSpoilers || proposal.spoiler === 0 || proposal.mine
-                  ? 'spoiler revealed'
-                  : 'spoiler'
-              }
-            >
-              {proposal.name}
-            </span>
-            <span className="text-xs text-base-content/70">
-              {characterName(proposal.characterId)}
-              {canModerate &&
-                proposal.proposedBy &&
-                ` · ${t('endings.proposedBy', { name: displayNameOf(proposal.proposedBy) })}`}
-            </span>
-            <span className="badge badge-warning badge-soft badge-sm">
-              {t('endings.pending')}
-            </span>
-            <div className="ml-auto flex gap-1">
-              {canModerate && (
-                <Button
-                  size="xs"
-                  variant="success"
-                  appearance="soft"
-                  disabled={busy}
-                  onClick={() => actions.approve.mutate(proposal._id)}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  {t('endings.approve')}
-                </Button>
-              )}
-              <Button size="xs" appearance="ghost" disabled={busy} onClick={() => reject(proposal)}>
-                <X className="w-3.5 h-3.5" />
-                {canModerate ? t('endings.reject') : t('endings.withdraw')}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -225,18 +225,6 @@ pub async fn community(State(app): State<App>, Path((kind, id)): Path<(String, S
 }
 
 /// The characters of a visual novel. Routes and endings are not part of this server yet.
-pub async fn vn_characters(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    if !vndb::is_vn_id(&id) {
-        return Err(ApiError::new("vnRoute.mediaNotFound", 404, "Visual novel not found"));
-    }
-    let characters = app.library.characters(&id).await?;
-    Ok(Json(json!({ "characters": *characters, "routes": [], "myLastRouteId": null })))
-}
-
-pub async fn vn_endings() -> Json<Value> {
-    Json(json!({ "groups": [], "total": 0, "pending": [], "canModerate": false }))
-}
-
 fn address(query: Option<String>, name: &str) -> Result<String> {
     let params = Params::new(query);
     params.one(name).map(String::from).ok_or_else(|| ApiError::invalid(format!("{name} is required")))

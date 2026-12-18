@@ -58,8 +58,9 @@ export default function VnRoutePicker({
     .filter(
       (route) =>
         route._id === selectedRouteId ||
-        (route.score > 0 &&
-          (route.spoiler === 0 || route.completedByMe || route._id === data?.myLastRouteId))
+        route.spoiler === 0 ||
+        route.completedByMe ||
+        route._id === data?.myLastRouteId
     )
     .sort((a, b) => VN_ROUTE_TYPES.indexOf(a.type) - VN_ROUTE_TYPES.indexOf(b.type));
   const hasCommon = routes.some((route) => route.type === 'common');

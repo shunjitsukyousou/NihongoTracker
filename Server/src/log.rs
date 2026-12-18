@@ -158,6 +158,9 @@ pub struct Log {
     pub language: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// The route of a VN log. `vn_routes::belongs` tells whether it is still valid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vn_route: Option<String>,
     #[serde(with = "date")]
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]

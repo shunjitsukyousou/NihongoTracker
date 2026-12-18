@@ -990,14 +990,9 @@ export interface IVnRoute {
   characterId: string | null;
   type: VnRouteType;
   spoiler: number;
-  score: number;
-  voteCount: number;
-  completedCount: number;
-  myVote: { vote: 1 | -1; type: VnRouteType | null; spoiler: number } | null;
   completedByMe: boolean;
-  canDelete: boolean;
-  /** Median characters of the users who logged and finished the route. */
-  charStats: { median: number; readers: number } | null;
+  /** Totals of the logs that name the route. Null when no log names it. */
+  stats: { chars: number; time: number; logs: number } | null;
 }
 
 export interface IVnRoutesResponse {
@@ -1026,23 +1021,9 @@ export interface IVnEndingGroup {
   endings: IVnEnding[];
 }
 
-export interface IVnEndingProposal {
-  _id: string;
-  characterId: string | null;
-  name: string;
-  kind: VnEndingKind;
-  spoiler: number;
-  createdAt: string;
-  proposedBy: { username: string; displayName?: string | null } | null;
-  mine: boolean;
-}
-
 export interface IVnEndingsResponse {
   groups: IVnEndingGroup[];
   total: number;
-  /** Pending proposals: all of them for moderators, only their own for other users. */
-  pending?: IVnEndingProposal[];
-  canModerate?: boolean;
 }
 
 export interface ICreateVnEndingPayload {

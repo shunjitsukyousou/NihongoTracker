@@ -44,8 +44,6 @@ interface VnCharacterModalProps {
   endingsOpen?: boolean;
   /** Open the ending form for this character. Set for signed-in users. */
   onAddEnding?: (characterId: string) => void;
-  addEndingLabel?: string;
-  /** Set for moderators */
   onDeleteEnding?: (ending: IVnEnding) => void;
   actions: VnRouteActions;
   loggedIn: boolean;
@@ -60,7 +58,6 @@ export default function VnCharacterModal({
   endings,
   endingsOpen = false,
   onAddEnding,
-  addEndingLabel,
   onDeleteEnding,
   actions,
   loggedIn,
@@ -191,7 +188,7 @@ export default function VnCharacterModal({
                   onClick={() => onAddEnding(character.characterId)}
                 >
                   <Plus className="w-4 h-4" />
-                  {addEndingLabel}
+                  {t('endings.add')}
                 </Button>
               )}
             </>

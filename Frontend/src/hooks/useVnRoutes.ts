@@ -1,16 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
-  approveVnEndingFn,
   createVnEndingFn,
   createVnRouteFn,
   deleteVnEndingFn,
   deleteVnRouteFn,
   getVnEndingsFn,
   getVnRoutesFn,
-  removeVnRouteVoteFn,
   setVnRouteCompletionFn,
-  voteVnRouteFn,
+  updateVnRouteFn,
 } from '../api/vnRoutesApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import type {
@@ -32,7 +30,7 @@ export const VN_ROUTE_BADGE: Record<VnRouteType, string> = {
   other: 'badge badge-ghost badge-sm',
 };
 
-/** Characters and community routes of one VN, with the route actions. */
+/** Characters and routes of one VN, with the route actions. */
 export function useVnRoutes(mediaId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = ['vnRoutes', mediaId];
@@ -54,20 +52,15 @@ export function useVnRoutes(mediaId: string | undefined) {
     onError,
   });
 
-  const vote = useMutation({
+  const update = useMutation({
     mutationFn: ({
       route,
-      value,
-      details,
+      changes,
     }: {
       route: IVnRoute;
-      value: 1 | -1 | null;
-      details?: { type: VnRouteType; spoiler: number };
-    }) =>
-      value === null
-        ? removeVnRouteVoteFn(route._id)
-        : voteVnRouteFn(route._id, value, details),
-    onSuccess: refresh,
+      changes: { name?: string; type?: VnRouteType; spoiler?: number };
+    }) => updateVnRouteFn(route._id, changes),
+    onSuccess: (result) => queryClient.setQueryData(queryKey, result),
     onError,
   });
 
@@ -84,12 +77,12 @@ export function useVnRoutes(mediaId: string | undefined) {
     onError,
   });
 
-  return { query, create, vote, toggleCompletion, remove };
+  return { query, create, update, toggleCompletion, remove };
 }
 
 export type VnRouteActions = ReturnType<typeof useVnRoutes>;
 
-/** Endings of one VN, grouped by character, with the proposal and moderation actions. */
+/** Endings of one VN, grouped by character, with their actions. */
 export function useVnEndings(mediaId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = ['vnEndings', mediaId];
@@ -111,19 +104,13 @@ export function useVnEndings(mediaId: string | undefined) {
     onError,
   });
 
-  const approve = useMutation({
-    mutationFn: (endingId: string) => approveVnEndingFn(endingId),
-    onSuccess: refresh,
-    onError,
-  });
-
   const remove = useMutation({
     mutationFn: (endingId: string) => deleteVnEndingFn(endingId),
     onSuccess: refresh,
     onError,
   });
 
-  return { query, create, approve, remove };
+  return { query, create, remove };
 }
 
 export type VnEndingActions = ReturnType<typeof useVnEndings>;
