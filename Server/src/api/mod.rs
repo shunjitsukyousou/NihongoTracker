@@ -6,6 +6,7 @@ mod lists;
 pub(crate) mod logs;
 mod media;
 mod params;
+mod programs;
 mod settings;
 mod statistics;
 mod tags;
@@ -37,6 +38,7 @@ use crate::expiring::Expiring;
 use crate::images::Images;
 use crate::library::Library;
 use crate::presence::Presence;
+use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::store::Store;
@@ -75,6 +77,7 @@ pub struct App {
     pairing: Arc<PairingCode>,
     phone_port: u16,
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
+    tracker: Arc<Mutex<Tracker>>,
 }
 
 impl App {
@@ -99,6 +102,7 @@ impl App {
             pairing: Arc::default(),
             phone_port: DEFAULT_PHONE_PORT,
             phone_server: Arc::default(),
+            tracker: Arc::default(),
         };
         app.serve_rooms();
         app
@@ -112,6 +116,7 @@ impl App {
 
     /// Starts the work that needs no request: the AniList sync and the catalogue of popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
+        self.start_focus_tracker();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -477,13 +482,14 @@ fn frontend(folder: PathBuf) -> Router<App> {
         )
 }
 
-/// The API with its images and the live rooms.
-fn services(app: &App) -> Router<App> {
-    Router::new().merge(images(&app.uploads)).nest("/api", api())
+/// The API with its images and the live rooms. Only the computer gets the routes of programs.
+fn services(app: &App, on_computer: bool) -> Router<App> {
+    let api = if on_computer { api().merge(programs::routes()) } else { api() };
+    Router::new().merge(images(&app.uploads)).nest("/api", api)
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
-    let mut router = services(&app);
+    let mut router = services(&app, true);
     if let Some(folder) = frontend_folder {
         router = router.merge(frontend(folder));
     }
@@ -496,7 +502,7 @@ pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
 
 /// The server for phones. It has no frontend, because the Android app contains it.
 pub fn phone_router(app: App) -> Router {
-    services(&app)
+    services(&app, false)
         .fallback(missing)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(app.socket_layer.clone())

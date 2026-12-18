@@ -2578,6 +2578,7 @@ dependencies = [
  "image",
  "rand 0.9.5",
  "reqwest 0.12.28",
+ "rfd",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2588,6 +2589,7 @@ dependencies = [
  "tower-http",
  "unicode-normalization",
  "unicode-properties",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

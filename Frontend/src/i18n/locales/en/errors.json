@@ -310,5 +310,14 @@
     "notFound": "Phone not found",
     "portFailed": "Port {{port}} is in use by another program",
     "wrongCode": "This code is not valid. Show a new code on the computer."
+  },
+  "programs": {
+    "invalidPath": "Enter the full path of the program or a link.",
+    "processRequired": "A link needs the file name of the program to track it, such as game.exe.",
+    "notFound": "No program is linked to this title.",
+    "launchFailed": "The program did not start: {{error}}",
+    "missing": "{{path}} does not exist.",
+    "sessionNotFound": "Session not found.",
+    "cannotPick": "This build cannot show a file dialog. Type the path."
   }
 }

@@ -523,7 +523,9 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
     let mut changes: Vec<Change> = store.logs().map(|log| Change::DeleteLog(log.id.clone())).collect();
     let media = store.all_media().filter_map(|media| media["contentId"].as_str());
     changes.extend(media.map(|id| Change::DeleteMedia(id.into())));
-    let deleted = [Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Reaction, Kind::Comment];
+    let deleted = [
+        Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Reaction, Kind::Comment, Kind::PlaySession,
+    ];
     for kind in deleted {
         changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));
     }

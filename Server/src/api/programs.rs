@@ -1,0 +1,119 @@
+//! Programs that open titles, and the play sessions of the focus tracker.
+//! Only pages of the app on this computer use these routes. Phones and API keys cannot start programs.
+use std::time::{Duration, Instant};
+
+use axum::extract::{Path, Request, State};
+use axum::http::StatusCode;
+use axum::middleware::{from_fn, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use chrono::Utc;
+use serde_json::{json, Value};
+
+use super::{is_from_app, App, Body};
+use crate::error::{ApiError, Result};
+use crate::{foreground, programs};
+
+const STEP: Duration = Duration::from_secs(1);
+/// A longer step means that the computer was asleep. That time does not count.
+const MAX_STEP_SECONDS: f64 = 5.0;
+
+async fn only_this_computer(request: Request, next: Next) -> Response {
+    if is_from_app(request.headers()) {
+        next.run(request).await
+    } else {
+        ApiError::new("auth.forbidden", 403, "Only the app on this computer can use programs").into_response()
+    }
+}
+
+impl App {
+    /// Saves the open play sessions before the server stops.
+    pub(super) fn save_play_sessions(&self) {
+        let mut store = self.store();
+        let mut tracker = self.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Err(error) = tracker.save(&mut store) {
+            eprintln!("The play sessions were not saved: {error}");
+        }
+    }
+
+    pub(super) fn start_focus_tracker(&self) {
+        if !foreground::SUPPORTED {
+            return;
+        }
+        let app = self.clone();
+        tokio::spawn(async move {
+            let mut last = Instant::now();
+            loop {
+                tokio::time::sleep(STEP).await;
+                let step = last.elapsed().as_secs_f64();
+                last = Instant::now();
+                let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
+                let process = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS).map(|focus| focus.process);
+                let step = if step > MAX_STEP_SECONDS { 0.0 } else { step };
+                let mut store = app.store();
+                let mut tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                if let Err(error) = tracker.step(&mut store, process.as_deref(), Utc::now(), step) {
+                    eprintln!("The focus tracker failed: {error}");
+                }
+            }
+        });
+    }
+}
+
+async fn status() -> Json<Value> {
+    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK }))
+}
+
+async fn list(State(app): State<App>) -> Json<Value> {
+    Json(json!(programs::list(&app.store())))
+}
+
+async fn read(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Json<Value> {
+    Json(programs::read(&app.store(), &kind, &id).unwrap_or(Value::Null))
+}
+
+async fn link(State(app): State<App>, Path((kind, id)): Path<(String, String)>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(programs::link(&mut app.store(), &kind, &id, &body)?))
+}
+
+async fn unlink(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<StatusCode> {
+    programs::unlink(&mut app.store(), &kind, &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn launch(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    Ok(Json(programs::launch(&mut app.store(), &kind, &id)?))
+}
+
+/// Opens the file dialog of the system on this computer.
+async fn pick() -> Result<Json<Value>> {
+    if !foreground::CAN_PICK {
+        return Err(ApiError::new("programs.cannotPick", 404, "This build cannot show a file dialog"));
+    }
+    let path = tokio::task::spawn_blocking(foreground::pick_program).await.ok().flatten();
+    Ok(Json(json!({ "path": path })))
+}
+
+async fn sessions(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    let tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    Json(json!(tracker.sessions(&store)))
+}
+
+async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    programs::discard_session(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/programs", get(list))
+        .route("/programs/status", get(status))
+        .route("/programs/pick", post(pick))
+        .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
+        .route("/programs/{type}/{id}/launch", post(launch))
+        .route("/play-sessions", get(sessions))
+        .route("/play-sessions/{id}", delete(discard))
+        .layer(from_fn(only_this_computer))
+}

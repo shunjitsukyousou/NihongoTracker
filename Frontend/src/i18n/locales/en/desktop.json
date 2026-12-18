@@ -82,5 +82,31 @@
       "title": "Start immersing",
       "description": "Open a video, novel, or game. The companion detects it and logs your time automatically."
     }
+  },
+  "programs": {
+    "launch": "Launch",
+    "link": "Link program",
+    "edit": "Edit program",
+    "launched": "{{name}} started",
+    "modalTitle": "Program for {{title}}",
+    "path": "Program or link",
+    "pathPlaceholder": "C:\\Games\\Title\\game.exe",
+    "browse": "Browse",
+    "arguments": "Arguments",
+    "processName": "Program to track",
+    "processNameHint": "The file name of the window to track, such as game.exe. A launcher or a link starts another program, so enter that one.",
+    "track": "Track the time when this program has the focus",
+    "save": "Save",
+    "remove": "Unlink",
+    "removeConfirm": "Unlink the program from this title? Tracked sessions stay.",
+    "saved": "Program saved",
+    "sessions": {
+      "title": "Tracked play time",
+      "tracking": "Tracking",
+      "log": "Log",
+      "discard": "Discard",
+      "discardConfirm": "Discard {{time}} of tracked time? It is not logged.",
+      "startedAt": "Started {{date}}"
+    }
   }
 }

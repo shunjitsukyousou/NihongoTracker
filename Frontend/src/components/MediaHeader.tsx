@@ -37,6 +37,7 @@ import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import QuickLog from '../components/QuickLog';
+import ProgramActions from './programs/ProgramActions';
 import AddToListModal from '../components/AddToListModal';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
@@ -653,6 +654,7 @@ export default function MediaHeader() {
                       {at('sessionTimer.start')}
                     </button>
                   )}
+                  {user && isOwnProfile && media && <ProgramActions media={media} />}
                   {user && isOwnProfile && media && (
                     <button
                       className="btn btn-outline w-full"

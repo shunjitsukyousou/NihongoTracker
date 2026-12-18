@@ -131,6 +131,7 @@ impl App {
     pub async fn close(&self) {
         self.close_phone_port();
         self.sockets.close().await;
+        self.save_play_sessions();
         self.store().checkpoint();
     }
 
