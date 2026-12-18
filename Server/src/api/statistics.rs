@@ -131,3 +131,20 @@ pub async fn compare_periods(State(app): State<App>, RawQuery(query): RawQuery) 
         ApiError::new("insights.invalidPeriod", 400, "Choose two valid periods of at most two years")
     })
 }
+
+/// Up to three unfinished titles of the last 30 days. A title without a character count reads
+/// Jiten after the store is free.
+pub async fn current_media(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    let candidates = crate::current_media::candidates(&*app.owner(&name)?, Utc::now());
+    let app = &app;
+    let lookups = candidates.iter().filter_map(|candidate| {
+        let (kind, id, media) = candidate.jiten_lookup()?;
+        Some(async move {
+            let detail = app.library.jiten(kind, id, media).await;
+            let count = detail.and_then(|detail| detail["mainDeck"]["characterCount"].as_f64());
+            count.filter(|count| *count > 0.0).map(|count| (candidate.key(), count))
+        })
+    });
+    let jiten = futures_util::future::join_all(lookups).await.into_iter().flatten().collect();
+    Ok(Json(crate::current_media::items(candidates, &jiten)))
+}

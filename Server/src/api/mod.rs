@@ -376,6 +376,7 @@ fn api() -> Router<App> {
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/immersionlist", get(statistics::immersion_list))
+        .route("/users/{name}/current-media", get(statistics::current_media))
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
         .route("/users/{name}/reviews", get(media::user_reviews))
         .route("/users/{name}/lists", get(lists::of_user))

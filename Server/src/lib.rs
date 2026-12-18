@@ -6,6 +6,7 @@ pub mod attention;
 pub mod browse;
 pub mod cache;
 pub mod catalogue;
+pub mod current_media;
 pub mod customization;
 pub mod day;
 pub mod detection;

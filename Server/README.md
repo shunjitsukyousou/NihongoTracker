@@ -53,6 +53,7 @@ cargo run --release
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
+- `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Private logs, video, and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -123,7 +124,7 @@ To do:
 - [x] The Programs page, programs with a custom name, and adding a program from the open windows
 - [x] Forecasts (the Immersion Planner), the notification list, and the weekly and monthly Insights digests
 - [x] VN routes and endings that the owner adds by hand, and the route of a VN log
-- [ ] The current media widget of the profile
+- [x] The current media widget of the profile
 - [ ] CSV export, log import, and backups
 - [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows
 

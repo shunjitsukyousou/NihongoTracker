@@ -240,6 +240,7 @@ fn new_media(log: &Log, data: &Value) -> Option<Value> {
         &[
             "contentImage", "coverImage", "episodes", "episodeDuration", "synonyms", "chapters", "volumes",
             "pageCount", "authors", "publishedDate", "isAdult", "description", "jitenDifficulty", "characters",
+            "runtime",
         ],
     );
     media["_id"] = json!(new_id());
