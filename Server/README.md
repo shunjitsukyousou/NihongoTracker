@@ -44,6 +44,11 @@ cargo run --release
 - `programs.rs` links a program or a link (such as `steam://rungameid/...`) to a title, starts it, and counts play time. Only the main port has these routes, and `api/programs.rs` also refuses API keys, so no phone or other program can start a program.
 - On Windows, the focus tracker reads the focused program (`foreground.rs`) every second. Time counts only for linked programs with tracking on, and not after 5 minutes without input. When programs share a file name, the last launched one gets the time. A session ends after 10 minutes without focus, and a session under a minute is deleted. Open sessions are saved every 30 seconds and when the server stops. A play session is not a log: the dashboard shows it, and the user logs it or discards it.
 - The `file-dialog` feature shows the file dialog of Windows to select a program. The app turns it on.
+- `detection.rs` finds games without a program from the focused window: a known engine window class, an emulator, or Japanese or Chinese text in the title. Browsers, chat programs, and other common programs never count. After a minute of focus, the dashboard shows the game with a search text from the title (`search_text` removes versions, notes, and emulator names). The user picks the title once. That links the program, and its time moves to a play session (`detected` in the body of `PUT /api/programs/{type}/{id}`). Detections stay in memory for 12 hours.
+- A program that tracks its own file matches only the same path, because many engines name their file `game.exe`. A launcher or a link matches by file name.
+- A custom program has the type `custom`, a name of the user, and a log type, in place of a title of the database (`POST /api/programs`). Its play sessions become logs without a title, with the name as the description, so the match page can give them a title later. To move a program to another title or name, the client saves the new one and deletes the old one.
+- `GET /api/programs/windows` lists the visible windows on Windows, so the user can pick a running program to add.
+- "Not a game" stores the path as an ignored program (`/api/programs/ignored`). The Advanced settings list them and can detect them again.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -107,6 +112,8 @@ Done:
 To do:
 
 - [x] Programs: link, launch, and focus tracking of play time on Windows
+- [x] Detection of games without a program from the window title, with one confirmation of the title
+- [x] The Programs page, programs with a custom name, and adding a program from the open windows
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list

@@ -107,6 +107,47 @@
       "discard": "Discard",
       "discardConfirm": "Discard {{time}} of tracked time? It is not logged.",
       "startedAt": "Started {{date}}"
+    },
+    "detected": {
+      "title": "New game detected",
+      "playedFor": "{{time}} played",
+      "linked": "{{title}} linked. Its play time continues.",
+      "ignore": "Not a game",
+      "ignoreConfirm": "Stop detecting {{name}}? You can undo this in Settings.",
+      "customName": "Custom name",
+      "saveCustom": "Save with this name"
+    },
+    "ignored": {
+      "title": "Ignored programs",
+      "empty": "No ignored programs.",
+      "restore": "Detect again"
+    },
+    "library": {
+      "title": "Programs",
+      "add": "Add program",
+      "empty": "No programs yet. Add one to launch it from here and track its play time.",
+      "custom": "Custom",
+      "lastLaunched": "Last launched {{date}}",
+      "notTracked": "Not tracked"
+    },
+    "editor": {
+      "addTitle": "Add program",
+      "editTitle": "Edit {{name}}",
+      "openWindows": "Open windows",
+      "refresh": "Refresh",
+      "noWindows": "No other windows are open.",
+      "alreadyLinked": "Added",
+      "whatIsIt": "What is it?",
+      "modeTitle": "A title",
+      "modeCustom": "Custom name",
+      "searchType": "Type",
+      "search": "Search",
+      "noResults": "No titles found. Try another search or a custom name.",
+      "change": "Change",
+      "name": "Name",
+      "logType": "Log type",
+      "chooseTitle": "Choose a title or switch to a custom name.",
+      "saved": "{{name}} saved"
     }
   }
 }

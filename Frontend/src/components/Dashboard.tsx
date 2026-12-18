@@ -53,6 +53,7 @@ import GettingStartedModal from './GettingStartedModal';
 import ImmersionGoals from './ImmersionGoals';
 import LevelRecommendations from './LevelRecommendations';
 import PlaySessions from './programs/PlaySessions';
+import DetectedGames from './programs/DetectedGames';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useStartSession } from '../native/useStartSession';
 import StartSessionModal from './StartSessionModal';
@@ -573,6 +574,7 @@ function Dashboard() {
         </div>
       </div>
 
+      <DetectedGames />
       <PlaySessions />
 
       {dashboardLayout === 'compact' && (

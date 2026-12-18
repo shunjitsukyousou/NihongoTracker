@@ -7,8 +7,10 @@ use std::process::Command;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
+use crate::detection;
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id, parse_date};
+use crate::foreground::Focus;
+use crate::log::{date_text, new_id, parse_date, LOG_TYPES};
 use crate::media;
 use crate::store::{Change, Kind, Store};
 
@@ -19,7 +21,15 @@ pub const IDLE_SECONDS: u64 = 5 * 60;
 /// A shorter session is deleted when it ends.
 const MIN_SESSION_SECONDS: f64 = 60.0;
 const SAVE_EVERY_SECONDS: i64 = 30;
+/// A detected game shows after this much focus, so a short look at a window shows nothing.
+const DETECT_AFTER_SECONDS: f64 = 60.0;
+/// A detection that nobody confirms goes away after this time without focus.
+const DETECTION_HOURS: i64 = 12;
 const MAX_TEXT: usize = 2048;
+
+/// The type of a program without a title of the database. The user gives its name and log type.
+pub const CUSTOM: &str = "custom";
+const MAX_NAME: usize = 200;
 
 pub fn key(kind: &str, id: &str) -> String {
     format!("{kind}:{id}")
@@ -69,10 +79,41 @@ pub fn read(store: &Store, kind: &str, id: &str) -> Option<Value> {
     store.document(Kind::Program, &key(kind, id)).cloned()
 }
 
+/// A custom program has the name that the user gave in place of a title.
+fn custom_snapshot(id: &str, body: &Value) -> Result<(Value, String)> {
+    let name: String = text(&body["name"]).chars().take(MAX_NAME).collect();
+    if name.is_empty() {
+        return Err(ApiError::new("programs.nameRequired", 400, "Enter a name for the program"));
+    }
+    let log_type = body["logType"].as_str().unwrap_or("other");
+    if !LOG_TYPES.contains(&log_type) {
+        return Err(ApiError::invalid("Invalid log type"));
+    }
+    let media = json!({
+        "contentId": id,
+        "type": CUSTOM,
+        "title": { "contentTitleNative": name, "contentTitleEnglish": "", "contentTitleRomaji": "" },
+        "contentImage": "",
+        "isAdult": false,
+    });
+    Ok((media, log_type.to_string()))
+}
+
+/// Adds a program with a name of the user, without a title of the database.
+pub fn add_custom(store: &mut Store, body: &Value) -> Result<Value> {
+    link(store, CUSTOM, &new_id(), body)
+}
+
 pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Value> {
-    if !media::TYPES.contains(&kind) || id.trim().is_empty() {
+    if !(media::TYPES.contains(&kind) || kind == CUSTOM) || id.trim().is_empty() {
         return Err(ApiError::invalid("Invalid media"));
     }
+    let (media, log_type) = if kind == CUSTOM {
+        let (media, log_type) = custom_snapshot(id, body)?;
+        (media, Value::from(log_type))
+    } else {
+        (media_snapshot(kind, id, body), Value::Null)
+    };
     let path = text(&body["path"]);
     let path = path.trim_matches('"').to_string();
     let link = is_link(&path);
@@ -98,7 +139,8 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "arguments": text(&body["arguments"]),
         "processName": process,
         "track": track,
-        "media": media_snapshot(kind, id, body),
+        "media": media,
+        "logType": log_type,
         "createdAt": old.map_or_else(|| json!(date_text(&Utc::now())), |old| old["createdAt"].clone()),
         "launchedAt": old.map_or(Value::Null, |old| old["launchedAt"].clone()),
     });
@@ -112,6 +154,27 @@ pub fn unlink(store: &mut Store, kind: &str, id: &str) -> Result<()> {
 
 fn not_linked() -> ApiError {
     ApiError::new("programs.notFound", 404, "No program is linked to this title")
+}
+
+/// The visible windows of other programs, for the user to pick one. Programs that are linked come last.
+pub fn open_windows(store: &Store, windows: Vec<Focus>) -> Vec<Value> {
+    let mut list: Vec<(bool, Value)> = windows
+        .into_iter()
+        .filter(|window| !window.process.eq_ignore_ascii_case("nihongotracker.exe"))
+        .map(|window| {
+            let linked = program_of(store, &window).map(|program| program["_id"].clone());
+            let item = json!({
+                "process": window.process,
+                "path": window.path,
+                "title": window.title,
+                "query": detection::search_text(&window.title),
+                "linked": linked,
+            });
+            (linked.is_some(), item)
+        })
+        .collect();
+    list.sort_by_key(|(linked, _)| *linked);
+    list.into_iter().map(|(_, item)| item).collect()
 }
 
 /// Starts the program and records the time, so the tracker prefers it when programs share a file name.
@@ -177,13 +240,64 @@ fn open_link(link: &str) -> std::io::Result<()> {
     Command::new("xdg-open").arg(link).spawn().map(drop)
 }
 
-/// Finds the program of a focused file name. When programs share a file name, the last launched one wins.
-fn program_of<'a>(store: &'a Store, process: &str) -> Option<&'a Value> {
+fn same_path(a: &str, b: &str) -> bool {
+    a.replace('/', "\\").eq_ignore_ascii_case(&b.replace('/', "\\"))
+}
+
+/// Tells whether a program is the focused one. Many engines name their file `game.exe`, so a program
+/// that tracks its own file must also have the same path. A launcher or a link tracks another
+/// program, so only the file name counts for it.
+fn is_focused(program: &Value, focus: &Focus) -> bool {
+    let process = text(&program["processName"]);
+    if program["track"] == false || !process.eq_ignore_ascii_case(&focus.process) {
+        return false;
+    }
+    let path = text(&program["path"]);
+    let tracks_own_file = !is_link(&path) && file_name(&path).eq_ignore_ascii_case(&process);
+    !tracks_own_file || focus.path.is_empty() || same_path(&path, &focus.path)
+}
+
+/// Finds the program of the focused window. When programs match, the last launched one wins.
+fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
     store
         .documents(Kind::Program)
-        .filter(|program| program["track"] != false)
-        .filter(|program| program["processName"].as_str().is_some_and(|name| name.eq_ignore_ascii_case(process)))
+        .filter(|program| is_focused(program, focus))
         .max_by(|a, b| text(&a["launchedAt"]).cmp(&text(&b["launchedAt"])))
+}
+
+/// The ID of an ignored program or a detection: the lowercase path, or the file name without a path.
+pub fn program_id(focus: &Focus) -> String {
+    normal_id(if focus.path.is_empty() { &focus.process } else { &focus.path })
+}
+
+fn normal_id(id: &str) -> String {
+    id.trim().replace('/', "\\").to_lowercase()
+}
+
+/// A focused window that looks like a game and has no linked program.
+#[derive(Clone)]
+struct Detection {
+    focus: Focus,
+    engine: Option<&'static str>,
+    seconds: f64,
+    first_seen: DateTime<Utc>,
+    last_seen: DateTime<Utc>,
+}
+
+impl Detection {
+    fn json(&self, id: &str) -> Value {
+        json!({
+            "_id": id,
+            "process": self.focus.process,
+            "path": self.focus.path,
+            "title": self.focus.title,
+            "query": detection::search_text(&self.focus.title),
+            "engine": self.engine,
+            "seconds": self.seconds.floor() as i64,
+            "firstSeenAt": date_text(&self.first_seen),
+            "lastSeenAt": date_text(&self.last_seen),
+        })
+    }
 }
 
 /// Counts the time of the focused program. One step comes about every second.
@@ -193,6 +307,8 @@ pub struct Tracker {
     open: HashMap<String, Value>,
     saved_at: Option<DateTime<Utc>>,
     loaded: bool,
+    /// Games without a program, by `program_id`. They stay only in memory.
+    detected: HashMap<String, Detection>,
 }
 
 fn seconds(session: &Value) -> f64 {
@@ -211,8 +327,9 @@ fn shown(session: &Value) -> Value {
 }
 
 impl Tracker {
-    /// Adds `step` seconds to the program of `process`. `None` means that no linked program has the focus.
-    pub fn step(&mut self, store: &mut Store, process: Option<&str>, now: DateTime<Utc>, step: f64) -> Result<()> {
+    /// Adds `step` seconds to the program of the focused window. `None` means that no window counts,
+    /// for example because the user is away.
+    pub fn step(&mut self, store: &mut Store, focus: Option<&Focus>, now: DateTime<Utc>, step: f64) -> Result<()> {
         if !self.loaded {
             self.loaded = true;
             for session in store.documents(Kind::PlaySession).filter(|session| session["open"] == true) {
@@ -223,7 +340,11 @@ impl Tracker {
         self.open.retain(|_, session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
 
         let mut changes = Vec::new();
-        if let Some(program) = process.and_then(|process| program_of(store, process)) {
+        let program = focus.and_then(|focus| program_of(store, focus));
+        if let (None, Some(focus)) = (program, focus) {
+            self.detect(store, focus, now, step);
+        }
+        if let Some(program) = program {
             let program_key = text(&program["_id"]);
             let session = self.open.entry(program_key.clone()).or_insert_with(|| {
                 let session = json!({
@@ -232,6 +353,7 @@ impl Tracker {
                     "mediaId": program["mediaId"],
                     "type": program["type"],
                     "media": program["media"],
+                    "logType": program["logType"],
                     "startedAt": date_text(&now),
                     "lastSeenAt": date_text(&now),
                     "seconds": 0.0,
@@ -261,6 +383,8 @@ impl Tracker {
                 changes.push(Change::Put(Kind::PlaySession, id, shown(&session)));
             }
         }
+
+        self.detected.retain(|_, found| now - found.last_seen < Duration::hours(DETECTION_HOURS));
 
         let due = self.saved_at.is_none_or(|saved| now - saved >= Duration::seconds(SAVE_EVERY_SECONDS));
         if due {
@@ -299,6 +423,79 @@ impl Tracker {
     }
 }
 
+impl Tracker {
+    fn detect(&mut self, store: &Store, focus: &Focus, now: DateTime<Utc>, step: f64) {
+        let id = program_id(focus);
+        if store.document(Kind::IgnoredProgram, &id).is_some() || !detection::looks_like_game(focus) {
+            return;
+        }
+        let found = self.detected.entry(id).or_insert_with(|| Detection {
+            focus: focus.clone(),
+            engine: detection::engine(focus),
+            seconds: 0.0,
+            first_seen: now,
+            last_seen: now,
+        });
+        // The title can change with the chapter. The newest one is the best search text.
+        found.focus.title.clone_from(&focus.title);
+        found.seconds += step.max(0.0);
+        found.last_seen = now;
+    }
+
+    /// The games without a program that had the focus long enough, newest first.
+    pub fn detected(&self) -> Vec<Value> {
+        let mut found: Vec<(&String, &Detection)> =
+            self.detected.iter().filter(|(_, found)| found.seconds >= DETECT_AFTER_SECONDS).collect();
+        found.sort_by_key(|(_, found)| std::cmp::Reverse(found.last_seen));
+        found.into_iter().map(|(id, found)| found.json(id)).collect()
+    }
+
+    pub fn ignore(&mut self, store: &mut Store, id: &str) -> Result<()> {
+        let id = normal_id(id);
+        let found = self.detected.remove(&id);
+        let name = found.as_ref().map_or_else(|| file_name(&id).to_string(), |found| found.focus.process.clone());
+        let body = json!({ "_id": id, "process": name, "createdAt": date_text(&Utc::now()) });
+        store.apply(vec![Change::Put(Kind::IgnoredProgram, id, body)])
+    }
+
+    /// Moves the time of a detection to a play session of the program that the user linked to it.
+    pub fn adopt(&mut self, store: &mut Store, id: &str, program: &Value, now: DateTime<Utc>) -> Result<()> {
+        let Some(found) = self.detected.remove(&normal_id(id)) else {
+            return Ok(());
+        };
+        if found.seconds < MIN_SESSION_SECONDS {
+            return Ok(());
+        }
+        let program_key = text(&program["_id"]);
+        let open = now - found.last_seen <= Duration::minutes(SESSION_GAP_MINUTES) && !self.open.contains_key(&program_key);
+        let session = json!({
+            "_id": new_id(),
+            "program": program_key,
+            "mediaId": program["mediaId"],
+            "type": program["type"],
+            "media": program["media"],
+            "logType": program["logType"],
+            "startedAt": date_text(&found.first_seen),
+            "lastSeenAt": date_text(&found.last_seen),
+            "seconds": found.seconds,
+            "open": open,
+        });
+        store.apply(vec![Change::Put(Kind::PlaySession, text(&session["_id"]), shown(&session))])?;
+        if open {
+            self.open.insert(program_key, session);
+        }
+        Ok(())
+    }
+}
+
+pub fn ignored(store: &Store) -> Vec<Value> {
+    store.documents(Kind::IgnoredProgram).cloned().collect()
+}
+
+pub fn unignore(store: &mut Store, id: &str) -> Result<()> {
+    store.apply(vec![Change::Delete(Kind::IgnoredProgram, normal_id(id))])
+}
+
 pub fn discard_session(store: &mut Store, id: &str) -> Result<()> {
     if store.document(Kind::PlaySession, id).is_none() {
         return Err(ApiError::new("programs.sessionNotFound", 404, "Session not found"));
@@ -309,6 +506,10 @@ pub fn discard_session(store: &mut Store, id: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn window(process: &str) -> Focus {
+        Focus { process: process.into(), path: format!("/games/{process}"), ..Focus::default() }
+    }
 
     fn store_with_program(process: &str) -> Store {
         let mut store = Store::in_memory().unwrap();
@@ -337,9 +538,9 @@ mod tests {
         let mut tracker = Tracker::default();
         let start = Utc::now();
         for second in 0..90 {
-            tracker.step(&mut store, Some("GAME.EXE"), start + Duration::seconds(second), 1.0).unwrap();
+            tracker.step(&mut store, Some(&window("GAME.EXE")), start + Duration::seconds(second), 1.0).unwrap();
         }
-        tracker.step(&mut store, Some("other.exe"), start + Duration::seconds(90), 1.0).unwrap();
+        tracker.step(&mut store, Some(&window("other.exe")), start + Duration::seconds(90), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["seconds"], &sessions[0]["open"]), (1, &json!(90), &json!(true)));
         assert_eq!(sessions[0]["media"]["title"]["contentTitleNative"], "ゲーム");
@@ -350,7 +551,7 @@ mod tests {
         assert_eq!((&sessions[0]["seconds"], &sessions[0]["open"]), (&json!(90), &json!(false)));
 
         // The next focus starts a new session.
-        tracker.step(&mut store, Some("game.exe"), later, 1.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), later, 1.0).unwrap();
         assert_eq!(tracker.sessions(&store).len(), 2);
     }
 
@@ -359,14 +560,14 @@ mod tests {
         let mut store = store_with_program("game.exe");
         let mut tracker = Tracker::default();
         let start = Utc::now();
-        tracker.step(&mut store, Some("game.exe"), start, 30.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), start, 30.0).unwrap();
         tracker.step(&mut store, None, start + Duration::minutes(SESSION_GAP_MINUTES + 1), 1.0).unwrap();
         assert!(tracker.sessions(&store).is_empty(), "a session under a minute is deleted");
 
-        tracker.step(&mut store, Some("game.exe"), start, 120.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), start, 120.0).unwrap();
         let id = text(&tracker.sessions(&store)[0]["_id"]);
         discard_session(&mut store, &id).unwrap();
-        tracker.step(&mut store, Some("game.exe"), start + Duration::seconds(1), 1.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(1), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["seconds"]), (1, &json!(1)), "the discarded time does not return");
     }
@@ -379,8 +580,71 @@ mod tests {
         let mut program = read(&store, "game", "g2").unwrap();
         program["launchedAt"] = json!(date_text(&Utc::now()));
         store.apply(vec![Change::Put(Kind::Program, key("game", "g2"), program)]).unwrap();
-        assert_eq!(program_of(&store, "emulator.exe").unwrap()["mediaId"], "g2");
+        assert_eq!(program_of(&store, &window("emulator.exe")).unwrap()["mediaId"], "g2");
         link(&mut store, "game", "g2", &json!({ "path": "/games/emulator.exe", "track": false })).unwrap();
-        assert_eq!(program_of(&store, "emulator.exe").unwrap()["mediaId"], "v1");
+        assert_eq!(program_of(&store, &window("emulator.exe")).unwrap()["mediaId"], "v1");
+    }
+    #[test]
+    fn detects_games_and_adopts_their_time() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        // Another game with the same file name in another folder is not the linked one.
+        let other = Focus {
+            process: "game.exe".into(),
+            path: "/other/game.exe".into(),
+            title: "素晴らしき日々 Ver1.0".into(),
+            ..Focus::default()
+        };
+        for second in 0..59 {
+            tracker.step(&mut store, Some(&other), start + Duration::seconds(second), 1.0).unwrap();
+        }
+        assert!(tracker.detected().is_empty(), "a short look shows nothing");
+        tracker.step(&mut store, Some(&other), start + Duration::seconds(59), 1.0).unwrap();
+        let found = tracker.detected();
+        assert_eq!((found.len(), &found[0]["query"], &found[0]["seconds"]), (1, &json!("素晴らしき日々"), &json!(60)));
+        assert!(tracker.sessions(&store).is_empty());
+
+        let body = json!({ "path": "/other/game.exe", "media": { "title": { "contentTitleNative": "素晴らしき日々" } } });
+        let program = link(&mut store, "vn", "v2", &body).unwrap();
+        tracker.adopt(&mut store, "/other/game.exe", &program, start + Duration::seconds(60)).unwrap();
+        tracker.step(&mut store, Some(&other), start + Duration::seconds(61), 1.0).unwrap();
+        let sessions = tracker.sessions(&store);
+        assert_eq!((sessions.len(), &sessions[0]["mediaId"], &sessions[0]["seconds"]), (1, &json!("v2"), &json!(61)));
+        assert!(tracker.detected().is_empty());
+    }
+
+    #[test]
+    fn ignores_programs() {
+        let mut store = Store::in_memory().unwrap();
+        let mut tracker = Tracker::default();
+        let game = Focus { process: "Reader.exe".into(), path: "C:\\Apps\\Reader.exe".into(), title: "本".into(), ..Focus::default() };
+        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
+        assert_eq!(tracker.detected().len(), 1);
+        tracker.ignore(&mut store, "C:\\Apps\\Reader.exe").unwrap();
+        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
+        assert!(tracker.detected().is_empty());
+        assert_eq!(ignored(&store)[0]["process"], "Reader.exe");
+        unignore(&mut store, "c:\\apps\\reader.exe").unwrap();
+        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
+        assert_eq!(tracker.detected().len(), 1);
+    }
+    #[test]
+    fn tracks_custom_programs() {
+        let mut store = Store::in_memory().unwrap();
+        assert!(add_custom(&mut store, &json!({ "path": "/games/anki.exe" })).is_err(), "a custom program needs a name");
+        let bad = add_custom(&mut store, &json!({ "path": "/games/anki.exe", "name": "Anki", "logType": "nope" }));
+        assert!(bad.is_err());
+        let program = add_custom(&mut store, &json!({ "path": "/games/anki.exe", "name": "Anki", "logType": "reading" })).unwrap();
+        assert_eq!((&program["type"], &program["logType"]), (&json!(CUSTOM), &json!("reading")));
+        assert_eq!(program["media"]["title"]["contentTitleNative"], "Anki");
+
+        let mut tracker = Tracker::default();
+        tracker.step(&mut store, Some(&window("anki.exe")), Utc::now(), 120.0).unwrap();
+        let sessions = tracker.sessions(&store);
+        assert_eq!((&sessions[0]["logType"], &sessions[0]["media"]["title"]["contentTitleNative"]), (&json!("reading"), &json!("Anki")));
+        let windows = open_windows(&store, vec![window("anki.exe"), window("other.exe"), window("NihongoTracker.exe")]);
+        assert_eq!(windows.len(), 2);
+        assert_eq!((&windows[0]["process"], &windows[1]["linked"]), (&json!("other.exe"), &program["_id"]));
     }
 }

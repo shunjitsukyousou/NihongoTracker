@@ -141,6 +141,7 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
   if (segments[0] === 'recommendations')
     return { key: 'titles.recommendations' };
   if (segments[0] === 'browse') return { key: 'titles.browse' };
+  if (segments[0] === 'programs') return { key: 'titles.programs' };
 
   if (segments[0] === 'lists') {
     return { key: segments.length > 1 ? 'titles.list' : 'titles.lists' };

@@ -8,7 +8,7 @@ import Button from '../ui/Button';
 import QuickLog, { type QuickLogInitialValues } from '../QuickLog';
 import OfflineImage from '../OfflineImage';
 import type { IMediaDocument } from '../../types';
-import { discardPlaySessionFn, getPlaySessionsFn, type IPlaySession } from '../../api/programsApi';
+import { CUSTOM_PROGRAM, discardPlaySessionFn, getPlaySessionsFn, type IPlaySession } from '../../api/programsApi';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
@@ -17,7 +17,11 @@ import { confirmDialog } from '../../utils/confirmDialog';
 /** Logs at least one minute, like the session timer. */
 function logValues(session: IPlaySession): QuickLogInitialValues {
   const total = Math.max(1, Math.round(session.seconds / 60));
-  return { hours: Math.floor(total / 60), minutes: total % 60 };
+  const time = { hours: Math.floor(total / 60), minutes: total % 60 };
+  // A custom program has no title, so its log uses the name as the description.
+  return session.type === CUSTOM_PROGRAM
+    ? { ...time, type: session.logType ?? 'other', description: session.media.title.contentTitleNative }
+    : time;
 }
 
 function duration(seconds: number) {
@@ -77,7 +81,7 @@ export default function PlaySessions() {
               ) : null}
               <div className="min-w-0 flex-1">
                 <Link
-                  to={`/${session.type}/${session.mediaId}`}
+                  to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
                   className="link-hover block truncate font-medium"
                 >
                   {session.media.title.contentTitleNative}
@@ -110,7 +114,7 @@ export default function PlaySessions() {
       <QuickLog
         open={logging !== null}
         onClose={() => setLogging(null)}
-        media={logging ? (logging.media as IMediaDocument) : undefined}
+        media={logging && logging.type !== CUSTOM_PROGRAM ? (logging.media as IMediaDocument) : undefined}
         initialValues={logging ? logValues(logging) : undefined}
         onLogged={async () => {
           if (logging) await discardPlaySessionFn(logging._id).catch(() => undefined);

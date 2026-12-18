@@ -318,6 +318,7 @@
     "launchFailed": "The program did not start: {{error}}",
     "missing": "{{path}} does not exist.",
     "sessionNotFound": "Session not found.",
-    "cannotPick": "This build cannot show a file dialog. Type the path."
+    "cannotPick": "This build cannot show a file dialog. Type the path.",
+    "nameRequired": "Enter a name for the program."
   }
 }

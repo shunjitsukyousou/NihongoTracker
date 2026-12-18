@@ -8,6 +8,7 @@ pub mod cache;
 pub mod catalogue;
 pub mod customization;
 pub mod day;
+pub mod detection;
 pub mod devices;
 pub mod error;
 pub mod expiring;
