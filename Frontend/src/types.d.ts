@@ -48,7 +48,6 @@ export type ProfileWidgetId =
   | 'progressStats'
   | 'immersionActivity'
   | 'immersionGoals'
-  | 'duels'
   | 'achievements';
 
 export interface ProfileWidgetLayout {
@@ -118,35 +117,9 @@ export interface IUser {
   email?: string;
   verified?: boolean;
   discordId?: string;
-  patreon?: {
-    patreonId?: string;
-    patreonEmail?: string;
-    tier: 'donator' | 'enthusiast' | 'consumer' | null;
-    customBadgeText?: string;
-    badgeColor?: string;
-    badgeTextColor?: string;
-    hideBadge?: boolean;
-    isActive: boolean;
-    memberSince?: Date | string | null;
-    lastChecked?: Date;
-  };
+
   anilist?: IAnilistStatus;
-  moderation?: {
-    banned: boolean;
-    banReason?: string;
-    updatedAt?: string | Date | null;
-    updatedBy?: string | null;
-    updatedByUsername?: string;
-    history?: {
-      field: 'rankingBanned' | 'banned' | 'banReason';
-      previousValue: boolean | string;
-      newValue: boolean | string;
-      reasonSnapshot?: string;
-      updatedAt: string | Date;
-      updatedBy?: string | null;
-      updatedByUsername?: string;
-    }[];
-  };
+
   stats: IStats;
   titles: string[];
   roles: userRoles;
@@ -177,7 +150,6 @@ export interface IUser {
   profileBaseTheme?: string;
   /** Resolved server-side from `customization.signatureStat` (profile reads). */
   signature?: { stat: SignatureStat; value: number } | null;
-  social?: ISocialSummary;
   socialAccess?: {
     profile: boolean;
     statistics: boolean;
@@ -186,38 +158,9 @@ export interface IUser {
   matchPassword: (enteredPassword: string) => Promise<boolean>;
 }
 
-export interface ISocialRelationship {
-  isFollowing: boolean;
-  isFollowedBy: boolean;
-  mutualFollow: boolean;
-}
+export type SocialVisibility = 'public' | 'private';
 
-export interface ISocialSummary extends ISocialRelationship {
-  followerCount: number;
-  followingCount: number;
-}
-
-export interface IConnectionUser {
-  _id: string;
-  username: string;
-  avatar?: string;
-  followedAt: string;
-}
-
-export interface IConnectionsResponse {
-  users: IConnectionUser[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
-export type SocialVisibility = 'public' | 'followers' | 'following' | 'private';
-
-export type CommentPermission =
-  | 'everyone'
-  | 'followers'
-  | 'following'
-  | 'nobody';
+export type CommentPermission = 'everyone' | 'nobody';
 
 export interface ISocialPrivacySettings {
   profile: SocialVisibility;
@@ -268,62 +211,9 @@ export type ActivityType =
   | 'achievement_unlocked'
   | 'personal_record'
   | 'goal_completed'
-  | 'post'
-  | 'duel_won';
+  | 'post';
 
 export type ActivityReactionType = 'like';
-
-export type PostImageSource = 'external' | 'hosted';
-
-export interface IPostImage {
-  _id: string;
-  url: string;
-  source: PostImageSource;
-  width?: number;
-  height?: number;
-}
-
-export type PostBorderStyle =
-  | 'none'
-  | 'solid'
-  | 'dashed'
-  | 'dotted'
-  | 'double'
-  | 'gradient'
-  | 'glow';
-export type PostBackgroundType = 'none' | 'color' | 'pattern' | 'image';
-export type PostBackgroundPattern =
-  | 'dots'
-  | 'grid'
-  | 'stripes'
-  | 'checks'
-  | 'zigzag'
-  | 'seigaiha';
-
-export interface IPostDecoration {
-  border: { style: PostBorderStyle; color1: string; color2: string };
-  background: {
-    type: PostBackgroundType;
-    color: string;
-    pattern: PostBackgroundPattern;
-    patternColor: string;
-    /** Fill the pattern background with `color`. */
-    patternBackdrop: boolean;
-    /** 0 to 100. */
-    opacity: number;
-    image: { url: string; source: PostImageSource } | null;
-  };
-}
-
-/** Activity metadata of a `post` activity. */
-export interface IPostActivityMetadata {
-  postId: string;
-  content: string;
-  sensitive: boolean;
-  decoration: IPostDecoration | null;
-  editedAt: string | null;
-  images: IPostImage[];
-}
 
 export interface ISocialActivity {
   _id: string;
@@ -350,26 +240,6 @@ export interface ISocialActivity {
   occurredAt: string;
 }
 
-export interface IMediaCommunityFriend {
-  user: { _id: string; username: string; avatar?: string };
-  status?: string | null;
-  completedAt?: string | null;
-  updatedAt: string;
-}
-
-export interface IMediaCommunityPerson extends IMediaCommunityFriend {
-  relation: 'followers' | 'friends' | 'following' | 'global';
-  isFollowing?: boolean;
-  lastLoggedAt?: string | null;
-  progress: {
-    chars: number;
-    episodes: number;
-    pages: number;
-    time: number;
-    volume: number | null;
-  };
-}
-
 export interface IMediaCommunityResponse {
   stats: {
     trackingUsers: number;
@@ -382,11 +252,6 @@ export interface IMediaCommunityResponse {
     reviewCount: number;
     averageRating: number | null;
   };
-  friends: {
-    consuming: IMediaCommunityFriend[];
-    completed: IMediaCommunityFriend[];
-  };
-  people: IMediaCommunityPerson[];
   activities: ISocialActivity[];
 }
 
@@ -469,10 +334,6 @@ export interface IUserCustomization {
 
 export type CustomizationLockReason =
   | 'none'
-  | 'patreon'
-  | 'patreonPlus'
-  /** Consumer tier specifically, not just "one of the higher tiers". */
-  | 'patreonConsumer'
   | 'level'
   | 'achievement';
 
@@ -555,7 +416,6 @@ export type ILoginResponse = Pick<
   | 'titles'
   | 'roles'
   | 'discordId'
-  | 'patreon'
   | 'settings'
   | 'customization'
 >;
@@ -1078,57 +938,6 @@ export interface IWrappedStats {
   reviewsWritten: number;
   /** Share of active users with less XP this year, from 0 to 100. */
   percentile: number | null;
-}
-
-export type MediaRequestStatus = 'pending' | 'approved' | 'rejected';
-
-export type MediaRequestType =
-  | 'anime'
-  | 'manga'
-  | 'light-novel'
-  | 'vn'
-  | 'video'
-  | 'movie'
-  | 'tv show'
-  | 'game'
-  | 'book';
-
-export interface IMediaRequest {
-  _id: string;
-  user: { _id: string; username: string; avatar?: string } | string;
-  title: IMediaTitle;
-  type: MediaRequestType;
-  description?: IMediaDescription[];
-  referenceUrl?: string;
-  coverImage?: string;
-  isAdult: boolean;
-  note?: string;
-  status: MediaRequestStatus;
-  reviewedBy?: { _id: string; username: string } | string | null;
-  reviewNote?: string;
-  reviewedAt?: string | null;
-  createdMediaContentId?: string | null;
-  createdMediaType?: MediaRequestType | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ICreateMediaRequest {
-  title: IMediaTitle;
-  type: MediaRequestType;
-  description?: IMediaDescription[];
-  referenceUrl?: string;
-  coverImage?: string;
-  isAdult?: boolean;
-  note?: string;
-}
-
-export interface IMediaRequestListResponse {
-  requests: IMediaRequest[];
-  page: number;
-  totalPages: number;
-  total: number;
-  pendingCount: number;
 }
 
 export interface IImmersionList {
@@ -1685,7 +1494,6 @@ export interface IMediaReview {
   updatedAt?: Date;
 }
 
-
 /**
  * Mirrors NOTIFICATION_TYPES in Backend/src/types.ts. Keep both in sync when
  * adding a new notification kind.
@@ -1696,23 +1504,8 @@ export type NotificationType =
   | 'comment_reply'
   | 'comment_like'
   | 'mention'
-  | 'follow'
   | 'activity_reaction'
   | 'activity_comment'
-  | 'media_recommendation'
-  | 'duel_challenge'
-  | 'duel_accepted'
-  | 'duel_declined'
-  | 'duel_won'
-  | 'duel_lost'
-  | 'duel_draw'
-  | 'duel_joined'
-  | 'duel_started'
-  | 'duel_call_off'
-  | 'duel_called_off'
-  | 'duel_forfeit'
-  | 'media_request_approved'
-  | 'media_request_rejected'
   | 'vn_ending_approved'
   | 'vn_ending_rejected'
   | 'achievement_unlocked'
@@ -1966,19 +1759,6 @@ export interface ILogCelebration {
     toNextLevel: number;
     level: number;
   };
-  duels?: {
-    _id: string;
-    metric: DuelMetric;
-    target: number;
-    mediaType: string | null;
-    rival: { username: string; avatar?: string };
-    /** Number of other participants besides `rival`. Older servers leave it out. */
-    others?: number;
-    gained: number;
-    you: number;
-    rivalProgress: number;
-    outcome: 'won' | 'lost' | 'draw' | null;
-  }[];
 }
 
 export interface IPendingAchievement {
@@ -1996,32 +1776,11 @@ export type UnifiedFeedItem =
   | { kind: 'achievement'; sortDate: Date; data: IPendingAchievement }
   | { kind: 'post'; sortDate: Date; data: ISocialActivity };
 
-export type UnifiedFeedFilter = 'all' | 'logs' | 'achievements' | 'posts';
+export type UnifiedFeedFilter = 'all' | 'logs' | 'achievements';
 
 // ─── Media Lists ──────────────────────────────────────────────────────────────
 
 export type MediaListMediaType = IMediaDocument['type'];
-
-export type MediaRecommendationStatus =
-  | 'pending'
-  | 'viewed'
-  | 'dismissed'
-  | 'accepted';
-
-export interface IMediaRecommendation {
-  _id: string;
-  sender: { _id: string; username: string; avatar?: string };
-  recipient: { _id: string; username: string; avatar?: string };
-  mediaId: string;
-  mediaType: MediaListMediaType;
-  media: IMediaDocument | null;
-  message?: string;
-  status: MediaRecommendationStatus;
-  viewedAt?: string | null;
-  respondedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export type LevelRecommendationCategory = 'reading' | 'listening';
 
@@ -2142,129 +1901,6 @@ export interface IMediaListComment {
   editedAt?: string;
   createdAt?: string;
   updatedAt?: string;
-}
-
-export type DuelMetric = 'time' | 'chars' | 'pages' | 'episodes' | 'streak';
-export type DuelScope = 'any' | 'types' | 'media' | 'personal';
-export type DuelVisibility = 'private' | 'public';
-export type DuelParticipantStatus =
-  | 'invited'
-  | 'accepted'
-  | 'declined'
-  | 'forfeited'
-  | 'expired';
-export type DuelStatus =
-  | 'pending'
-  | 'active'
-  | 'completed'
-  | 'declined'
-  | 'cancelled'
-  | 'expired';
-export type DuelListGroup = 'active' | 'pending' | 'history' | 'rooms';
-
-export interface IDuelUser {
-  _id: string;
-  username: string;
-  avatar?: string;
-}
-
-export interface IDuelMedia {
-  mediaId: string;
-  mediaType: GoalMediaType;
-  title: IMediaTitle;
-  image?: string | null;
-  isAdult?: boolean;
-}
-
-export interface IDuelParticipant {
-  user: IDuelUser;
-  status: DuelParticipantStatus;
-  joinedAt?: string;
-  media: IDuelMedia[];
-  progress: number;
-  /** A streak participant who missed a day. */
-  broken: boolean;
-}
-
-export interface IDuel {
-  _id: string;
-  challenger: IDuelUser;
-  /** Legacy one-on-one field. Use `participants`. */
-  opponent: IDuelUser;
-  participants: IDuelParticipant[];
-  visibility: DuelVisibility;
-  scope: DuelScope;
-  metric: DuelMetric;
-  target: number;
-  /** Legacy field. Use `mediaTypes`. */
-  mediaType: GoalMediaType | null;
-  mediaTypes: GoalMediaType[];
-  media: IDuelMedia[];
-  durationDays: number;
-  status: DuelStatus;
-  startDate?: string;
-  endDate?: string;
-  acceptedAt?: string;
-  finishedAt?: string;
-  expiresAt: string;
-  winner: string | null;
-  isDraw: boolean;
-  drawn: string[];
-  callOffVotes: string[];
-  rematchOf: string | null;
-  createdAt: string;
-  /** Legacy one-on-one field. Use `participants`. */
-  progress: { challenger: number; opponent: number };
-}
-
-export interface IDuelListResponse {
-  duels: IDuel[];
-  page: number;
-  hasMore: boolean;
-}
-
-export interface IDuelCounts {
-  active: number;
-  incoming: number;
-  outgoing: number;
-}
-
-export interface IDuelRecord {
-  wins: number;
-  losses: number;
-  draws: number;
-  total: number;
-}
-
-export interface IDuelRival extends IDuelRecord {
-  user: IDuelUser;
-}
-
-export interface IDuelStats extends IDuelRecord {
-  winRate: number;
-  currentStreak: number;
-  bestStreak: number;
-  openDuels: number;
-  rivals: IDuelRival[];
-  bestRival: IDuelRival | null;
-  mostFrequentRival: IDuelRival | null;
-}
-
-export interface IDuelMediaRef {
-  mediaId: string;
-  mediaType: GoalMediaType;
-}
-
-export interface ICreateDuelPayload {
-  opponentUsernames: string[];
-  visibility: DuelVisibility;
-  metric: DuelMetric;
-  target?: number;
-  scope: DuelScope;
-  mediaTypes?: GoalMediaType[];
-  media?: IDuelMediaRef[];
-  personalMedia?: IDuelMediaRef[];
-  durationDays: number;
 }
 
 export interface IInsightsSpeedPoint {

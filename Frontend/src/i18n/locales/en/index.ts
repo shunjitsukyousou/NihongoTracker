@@ -1,12 +1,9 @@
 import achievements from "./achievements.json";
-import admin from "./admin.json";
 import android from "./android.json";
 import common from "./common.json";
 import desktop from "./desktop.json";
-import duels from "./duels.json";
 import errors from "./errors.json";
 import goals from "./goals.json";
-import guidelines from "./guidelines.json";
 import home from "./home.json";
 import legal from "./legal.json";
 import logs from "./logs.json";
@@ -22,14 +19,11 @@ import validation from "./validation.json";
 
 const en = {
   achievements,
-  admin,
   android,
   common,
   desktop,
-  duels,
   errors,
   goals,
-  guidelines,
   home,
   legal,
   logs,

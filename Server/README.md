@@ -63,7 +63,8 @@ cargo run --release
 
 - The reading speed chart shows only the selected types.
 - The average of all time counts calendar days, so the first day always counts.
-- All cosmetics are free. Only the metal frames need a level.
+- All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
+- There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
 - Wrapped has no percentile, because there are no other users.
 - The deletion of all data also removes past totals, and the owner stays an admin.
 - All logs with a known date are in the feed, also older and imported ones.
@@ -97,16 +98,14 @@ Done:
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 - [x] Media search in the languages of the user
 - [x] Browse and recommendations for the selected language, with Chinese titles in the catalogue
+- [x] Removal of duels, posts, follows, Patreon, and moderation from the frontend, and wording that is not only about Japanese
 
 To do:
-
-- [ ] Wording that is not only about Japanese
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
 - [ ] VN routes and endings (the Characters tab shows none)
 - [ ] The current media widget of the profile, and the notification list
 - [ ] CSV export, log import, and backups
-- [ ] Remove duels, posts, follows, Patreon, and moderation from the frontend
 - [ ] Tauri app and Windows installer, then delete `Backend/` and `Desktop/`
 
 Decide later: achievements, because this repository has no achievement data.

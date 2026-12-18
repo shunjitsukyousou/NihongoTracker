@@ -200,10 +200,3 @@ pub async fn show_again(State(app): State<App>, Path((kind, id)): Path<(String, 
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Recommendations from other people. This app has no other people.
-pub async fn from_people(RawQuery(query): RawQuery) -> Json<Value> {
-    let params = Params::new(query);
-    Json(json!({
-        "recommendations": [], "page": params.count("page", 1), "limit": params.count("limit", 20), "total": 0, "pages": 0,
-    }))
-}

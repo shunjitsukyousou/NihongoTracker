@@ -3,8 +3,7 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { Download, Heart, RotateCcw, Share2, Trophy } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Download, Palette, RotateCcw, Share2, Trophy } from 'lucide-react';
 import { getUserFn, getUserStatsFn } from '../api/trackerApi';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useThemeColors } from '../hooks/useThemeColors';
@@ -288,7 +287,6 @@ export default function ShareStatsModal({
           streak: t('cards.currentStreak'),
           days: t('share.days'),
           logs: t('cards.logCount'),
-          supporter: t('share.supporter'),
           topMedia: t('share.topMediaHeading'),
           mediaTypes: {
             ...Object.fromEntries(
@@ -515,11 +513,9 @@ export default function ShareStatsModal({
 
           <div className="surface-muted space-y-3 p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <Heart className="h-4 w-4 text-secondary" />
-              {t('share.supporterStyle')}
+              <Palette className="h-4 w-4 text-secondary" />
+              {t('share.cardStyle')}
             </div>
-            {supporter ? (
-              <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label={t('share.style')}>
                     {(id) => (
@@ -651,37 +647,6 @@ export default function ShareStatsModal({
                     }
                   />
                 </label>
-                {profile?.patreon?.isActive && !profile.patreon.hideBadge && (
-                  <label className="flex items-center justify-between gap-3 text-sm">
-                    {t('share.showBadge')}
-                    <input
-                      type="checkbox"
-                      className="toggle toggle-sm"
-                      checked={effectiveDesign.showBadge}
-                      onChange={(event) =>
-                        setDesign((value) => ({
-                          ...value,
-                          showBadge: event.target.checked,
-                        }))
-                      }
-                    />
-                  </label>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-base-content/70">
-                  {t('share.supporterHint')}
-                </p>
-                <Link
-                  to="/support"
-                  onClick={onClose}
-                  className="link link-hover text-sm font-semibold"
-                >
-                  {t('share.exploreSupport')}
-                </Link>
-              </>
-            )}
           </div>
         </div>
 

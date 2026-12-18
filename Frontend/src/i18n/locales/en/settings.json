@@ -185,10 +185,7 @@
       "sakura": "Sakura"
     },
     "locks": {
-      "level": "Reach level {{level}}",
-      "patreon": "Any active Patreon tier",
-      "patreonConsumer": "Consumer tier only",
-      "patreonPlus": "Enthusiast or Consumer tier"
+      "level": "Reach level {{level}}"
     },
     "nameEffect": "Name effect",
     "nameEffects": {
@@ -350,47 +347,6 @@
     "splitView": "Split view",
     "spoiler": "Spoiler"
   },
-  "patreon": {
-    "background": "Background",
-    "badgeBackgroundColor": "Badge Background Color",
-    "badgeColors": "Badge Color Customization",
-    "badgeTextColor": "Badge Text Color",
-    "badgeVisibility": "Show Supporter Badge",
-    "becomeConsumer": "Become a Consumer patron to unlock custom badge colors",
-    "benefits": "Benefits",
-    "connect": "Connect with Patreon",
-    "connected": "Connected",
-    "consumerOnly": "Consumer Tier Only",
-    "customBadgeText": "Custom Badge Text",
-    "customTextPlaceholder": "Enter custom text",
-    "enthusiastOnly": "Enthusiast+ exclusive",
-    "errors": {
-      "accountAlreadyLinked": "This Patreon account is already linked to another user",
-      "invalidState": "Invalid or expired authorization state",
-      "linkFailed": "Failed to link Patreon account",
-      "missingParams": "Missing authorization parameters",
-      "noActiveMembership": "Your Patreon account is linked, but we could not verify an active membership in the NihongoTracker campaign. Check that you authorized the account with your active pledge.",
-      "oauthFailed": "OAuth authentication failed",
-      "oauthNotConfigured": "Patreon OAuth is not configured on the server",
-      "userNotFound": "User not found"
-    },
-    "freeTier": "Free Tier",
-    "oauthNote": "Secure OAuth - credentials never shared",
-    "membershipRechecked": "Patreon membership checked.",
-    "recheckMembership": "Recheck membership",
-    "recheckingMembership": "Checking membership...",
-    "pledge": "Pledge on Patreon",
-    "primary": "Primary",
-    "primaryText": "Primary Text",
-    "saveBadgeColors": "Save Badge Colors",
-    "secondary": "Secondary",
-    "secondaryText": "Secondary Text",
-    "support": "Support on Patreon",
-    "text": "Text",
-    "title": "Patreon",
-    "unlink": "Unlink Patreon",
-    "unlockBadgeColors": "Unlock custom badge colors by becoming a Consumer patron"
-  },
   "preferences": {
     "blurAdult": "Blur Adult Content",
     "hideAdultFromSearch": "Hide adult media from search results",
@@ -506,9 +462,6 @@
       "label": "Current Content",
       "description": "Up to three works you have logged recently and have not finished."
     },
-    "duels": {
-      "label": "Duels"
-    },
     "hide": "Hide widget",
     "immersionActivity": {
       "label": "Immersion Activity"
@@ -566,7 +519,6 @@
       "updated": "Tag updated successfully",
       "createTag": "Create Tag",
       "maxReached": "You've reached the maximum of {{max}} tags",
-      "upgradeSuffix": "- <link>Upgrade to Patreon</link> for more tags",
       "cancel": "Cancel",
       "deleting": "Deleting..."
     },
@@ -579,7 +531,6 @@
       "label": "Tags",
       "loading": "Loading tags...",
       "maxReachedFree": "You've reached the maximum of {{max}} tags. Upgrade to Patreon for more!",
-      "maxReachedTier": "You've reached the maximum of {{max}} tags for your tier",
       "selected": "{{total}} selected"
     },
     "title": "Tags"
@@ -595,20 +546,11 @@
     "apiKeyCreateFailed": "Failed to create API key",
     "apiKeyRevokeFailed": "Failed to revoke API key",
     "apiKeyRevoked": "API key revoked",
-    "badgeColorsFailed": "Failed to update badge colors",
-    "badgeColorsUpdated": "Badge colors updated!",
-    "badgeTextFailed": "Failed to update badge text",
-    "badgeTextUpdated": "Custom badge text updated!",
-    "badgeVisibilityFailed": "Failed to update badge visibility",
-    "badgeVisibilityUpdated": "Badge visibility updated!",
     "exportFailed": "Failed to export data",
     "exportSuccess": "Data exported successfully!",
     "imageUrlRequired": "Please provide an image URL",
     "layoutSaveFailed": "Failed to save profile layout",
     "layoutSaveFailedDetail": "Failed to save layout: {{message}}",
-    "patreonLinked": "Patreon account linked successfully!",
-    "patreonOauthFailed": "Failed to initiate Patreon OAuth",
-    "patreonUnlinkFailed": "Failed to unlink Patreon account",
     "preferenceSaveFailed": "Failed to save preference",
     "selectFile": "Please select a file",
     "userUpdated": "User updated",

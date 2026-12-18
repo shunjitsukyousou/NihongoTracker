@@ -1,7 +1,5 @@
-import { FilePlus, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useUserDataStore } from '../store/userData';
 import { DISCORD_URL } from '../constants/links';
 
 function GitHubIcon() {
@@ -30,7 +28,6 @@ function DiscordIcon() {
 
 function Footer() {
   const { t } = useTranslation('nav');
-  const { user } = useUserDataStore();
 
   return (
     <footer className="site-footer footer footer-vertical sm:footer-horizontal mt-auto border-t border-base-300 bg-base-300 p-10 text-base-content">
@@ -64,17 +61,11 @@ function Footer() {
 
       <nav>
         <h6 className="footer-title">{t('footer.legal')}</h6>
-        <Link to="/guidelines" className="link link-hover">
-          {t('footer.guidelines')}
-        </Link>
         <Link to="/privacy" className="link link-hover">
           {t('footer.privacy')}
         </Link>
         <Link to="/terms" className="link link-hover">
           {t('footer.terms')}
-        </Link>
-        <Link to="/refund-policy" className="link link-hover">
-          {t('footer.refund')}
         </Link>
       </nav>
 
@@ -105,23 +96,10 @@ function Footer() {
         <Link to="/recommendations" className="link link-hover">
           {t('links.recommendations')}
         </Link>
-        {user && (
-          <Link
-            to="/media-request"
-            className="link link-hover flex items-center gap-2"
-          >
-            <FilePlus className="h-4 w-4" />
-            {t('footer.requestMedia')}
-          </Link>
-        )}
       </nav>
 
       <nav>
         <h6 className="footer-title">{t('footer.connect')}</h6>
-        <Link to="/support" className="link link-hover flex items-center gap-2">
-          <Heart className="h-4 w-4" />
-          {t('footer.support')}
-        </Link>
         <a
           href={DISCORD_URL}
           target="_blank"

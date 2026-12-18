@@ -13,7 +13,7 @@
     "startSession": "Start Session",
     "stats": {
       "characters": "Total Characters",
-      "charactersDesc": "Japanese characters read",
+      "charactersDesc": "Characters read",
       "lines": "Total Lines",
       "linesDesc": "Lines captured",
       "sessions": "Total Sessions",

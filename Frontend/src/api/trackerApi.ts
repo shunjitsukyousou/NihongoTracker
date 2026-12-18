@@ -8,7 +8,7 @@ import {
 } from '../offline/offlineQueue';
 import { useUserDataStore } from '../store/userData';
 import { readCachedApiResponse } from '../offline/offlineStore';
-import { queuedLog, matchesLog, profileFields, followingSummary, overlayUser } from '../offline/offlineViews';
+import { queuedLog, matchesLog, profileFields, overlayUser } from '../offline/offlineViews';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
 import { fetchAnilistSyncPayload } from './anilistApi';
@@ -31,8 +31,6 @@ import {
   ILongTermGoalsResponse,
   IJitenResponse,
   IMediaReview,
-  IConnectionsResponse,
-  ISocialSummary,
   ITag,
   SearchResultType,
   ITextSession,
@@ -49,10 +47,6 @@ import {
   IAnilistSyncResult,
   ILogCelebration,
   IPendingAchievement,
-  IMediaRequest,
-  ICreateMediaRequest,
-  IMediaRequestListResponse,
-  MediaRequestStatus,
   IFavoriteEntry,
   MediaListMediaType,
   IHiddenRecentMediaItem,
@@ -477,38 +471,6 @@ export async function getFeatureFlagsFn() {
   return data;
 }
 
-export interface IBackupSummary {
-  collections: number;
-  documents: number;
-  files: number;
-}
-
-export async function downloadBackupFn() {
-  const { data } = await api.get<Blob>('admin/backup', {
-    responseType: 'blob',
-    timeout: 0,
-  });
-  return data;
-}
-
-export async function restoreBackupFn(file: File) {
-  const { data } = await api.post<IBackupSummary>('admin/backup', file, {
-    headers: { 'Content-Type': 'application/octet-stream' },
-    timeout: 0,
-  });
-  return data;
-}
-
-export async function updateFeatureFlagFn(
-  key: keyof IFeatureFlags,
-  enabled: boolean
-) {
-  const { data } = await api.patch<IFeatureFlags>(`features/${key}`, {
-    enabled,
-  });
-  return data;
-}
-
 export async function getWrappedFn(username: string, year?: number, language?: string) {
   const { data } = await api.get<IWrappedStats>(`users/${username}/wrapped`, {
     params: { year, language },
@@ -785,57 +747,6 @@ export async function addManualImmersionFn(
   return data;
 }
 
-export async function followUserFn(
-  username: string
-): Promise<{ relationship: ISocialSummary }> {
-  if (isNativeApp()) {
-    const target = await getUserFn(username);
-    return queueOfflineMutation('follow', { username }, () => ({ relationship: followingSummary(target.social, true) }));
-  }
-  try {
-    const { data } = await api.post(`users/${encodeURIComponent(username)}/follow`);
-    return data;
-  } catch (error) {
-    if (!isOfflineMutationError(error)) throw error;
-    return queueOfflineMutation('follow', { username }, () => ({
-      relationship: followingSummary(undefined, true),
-    }));
-  }
-}
-
-export async function unfollowUserFn(
-  username: string
-): Promise<{ relationship: NonNullable<IUser['social']> }> {
-  if (isNativeApp()) {
-    const target = await getUserFn(username);
-    return queueOfflineMutation('unfollow', { username }, () => ({ relationship: followingSummary(target.social, false) }));
-  }
-  try {
-    const { data } = await api.delete(
-      `users/${encodeURIComponent(username)}/follow`
-    );
-    return data;
-  } catch (error) {
-    if (!isOfflineMutationError(error)) throw error;
-    return queueOfflineMutation('unfollow', { username }, () => ({
-      relationship: followingSummary(undefined, false),
-    }));
-  }
-}
-
-export async function getConnectionsFn(
-  username: string,
-  direction: 'followers' | 'following',
-  page = 1,
-  limit = 20
-): Promise<IConnectionsResponse> {
-  const { data } = await api.get<IConnectionsResponse>(
-    `users/${encodeURIComponent(username)}/${direction}`,
-    { params: { page, limit } }
-  );
-  return data;
-}
-
 export async function getImmersionForecastsFn() {
   const { data } = await api.get<IImmersionForecastsResponse>(
     'goals/forecasts'
@@ -1064,234 +975,6 @@ export async function getGlobalMediaStatsFn(
   return data;
 }
 
-// Admin API functions
-export async function getAdminStatsFn() {
-  const { data } = await api.get('admin/stats');
-  return data;
-}
-
-export async function getAdminUsersFn(params: {
-  page?: number;
-  limit?: number;
-  search?: string;
-}) {
-  const { data } = await api.get('admin/users', { params });
-  return data;
-}
-
-export interface IAdminBannedUser {
-  _id: string;
-  username: string;
-  roles: string[];
-  banned: boolean;
-  banReason: string;
-  updatedAt: string | null;
-  updatedByUsername: string;
-}
-
-export interface IAdminBannedUsersResponse {
-  users: IAdminBannedUser[];
-  total: number;
-  page: number;
-  totalPages: number;
-  type: 'all' | 'site';
-}
-
-export async function getAdminBannedUsersFn(params: {
-  page?: number;
-  limit?: number;
-  type?: 'all' | 'site';
-}): Promise<IAdminBannedUsersResponse> {
-  const { data } = await api.get<IAdminBannedUsersResponse>(
-    'admin/users/banned',
-    { params }
-  );
-  return data;
-}
-
-export async function deleteUserFn(userId: string) {
-  const { data } = await api.delete(`admin/users/${userId}`);
-  return data;
-}
-
-export async function recalculateStatsFn({
-  type,
-  dryRun = false,
-}: {
-  type: 'streaks' | 'xp';
-  dryRun?: boolean;
-}) {
-  const endpoint =
-    type === 'streaks' ? 'recalculateStreaks' : 'recalculateStats';
-  const { data } = await api.get(`admin/${endpoint}`, {
-    params: type === 'xp' ? { dryRun } : undefined,
-  });
-  return data;
-}
-
-export async function syncManabeIdsFn() {
-  const { data } = await api.post('logs/sync-manabe-ids');
-  return data;
-}
-
-export interface IIgdbDumpEndpointStatus {
-  fileName: string;
-  updatedAt: number | null;
-  schemaVersion: string;
-  sizeBytes: number;
-  processedAt: string | null;
-}
-
-export interface IIgdbDumpSyncStatus {
-  isRunning: boolean;
-  currentPhase: string;
-  currentMessage: string;
-  lastTrigger: 'manual' | 'scheduled' | 'unknown';
-  lastStartedAt: string | null;
-  lastFinishedAt: string | null;
-  lastSuccessfulAt: string | null;
-  lastFailedAt: string | null;
-  lastError: string;
-  counters: {
-    scanned: number;
-    upserted: number;
-    skipped: number;
-    failed: number;
-  };
-  dumps: {
-    games: IIgdbDumpEndpointStatus;
-    genres: IIgdbDumpEndpointStatus;
-    platforms: IIgdbDumpEndpointStatus;
-  };
-  updatedAt: string | null;
-}
-
-export interface ITriggerIgdbDumpSyncResponse {
-  started: boolean;
-  message: string;
-  status: IIgdbDumpSyncStatus;
-}
-
-export async function triggerIgdbDumpSyncFn(
-  force: boolean = false
-): Promise<ITriggerIgdbDumpSyncResponse> {
-  const { data } = await api.post('admin/igdb-dump/sync', { force });
-  return data;
-}
-
-export async function getIgdbDumpSyncStatusFn(): Promise<IIgdbDumpSyncStatus> {
-  const { data } = await api.get('admin/igdb-dump/status');
-  return data;
-}
-
-export interface IVndbDumpSyncStatus {
-  isRunning: boolean;
-  currentPhase: string;
-  currentMessage: string;
-  lastTrigger: 'manual' | 'scheduled' | 'unknown';
-  lastStartedAt: string | null;
-  lastFinishedAt: string | null;
-  lastSuccessfulAt: string | null;
-  lastFailedAt: string | null;
-  lastError: string;
-  lastDumpFileName: string;
-  counters: {
-    scanned: number;
-    upserted: number;
-    skipped: number;
-    failed: number;
-  };
-  updatedAt: string | null;
-}
-
-export interface ITriggerVndbDumpSyncResponse {
-  started: boolean;
-  message: string;
-  status: IVndbDumpSyncStatus;
-}
-
-export async function triggerVndbDumpSyncFn(
-  force: boolean = false
-): Promise<ITriggerVndbDumpSyncResponse> {
-  const { data } = await api.post('admin/vndb-dump/sync', { force });
-  return data;
-}
-
-export async function getVndbDumpSyncStatusFn(): Promise<IVndbDumpSyncStatus> {
-  const { data } = await api.get('admin/vndb-dump/status');
-  return data;
-}
-
-export interface IJitenBackfillStatus {
-  running: boolean;
-  total: number;
-  processed: number;
-  matched: number;
-  decksIndexed: number;
-  startedAt: string | null;
-  finishedAt: string | null;
-  error: string | null;
-}
-
-export async function adminTriggerJitenDifficultyBackfillFn(
-  force = false
-): Promise<IJitenBackfillStatus & { message: string }> {
-  const { data } = await api.post('admin/jiten-difficulty/backfill', null, {
-    params: force ? { force: 'true' } : undefined,
-  });
-  return data;
-}
-
-export async function getJitenDifficultyBackfillStatusFn(): Promise<IJitenBackfillStatus> {
-  const { data } = await api.get('admin/jiten-difficulty/backfill/status');
-  return data;
-}
-
-// Admin: logs management
-export async function searchAdminLogsFn(params: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  type?: string;
-  username?: string;
-  start?: string; // YYYY-MM-DD
-  end?: string; // YYYY-MM-DD
-}) {
-  const { data } = await api.get(`admin/logs`, { params });
-  return data as {
-    logs: Array<{
-      _id: string;
-      username?: string;
-      user: string;
-      type: string;
-      description: string;
-      episodes?: number;
-      pages?: number;
-      chars?: number;
-      time?: number;
-      xp: number;
-      date: string;
-      mediaTitle?: string;
-    }>;
-    total: number;
-    page: number;
-    totalPages: number;
-  };
-}
-
-export async function adminUpdateLogFn(
-  logId: string,
-  payload: Partial<IUpdateLogRequest>
-) {
-  const { data } = await api.put(`admin/logs/${logId}`, payload);
-  return data;
-}
-
-export async function adminDeleteLogFn(logId: string) {
-  const { data } = await api.delete(`admin/logs/${logId}`);
-  return data;
-}
-
 export async function deleteLogsBulkFn(ids: string[]) {
   const { data } = await api.delete<{ deletedCount: number }>('logs/bulk', {
     data: { ids },
@@ -1304,158 +987,6 @@ export async function adminDeleteLogsBulkFn(ids: string[]) {
     'admin/logs/bulk',
     { data: { ids } }
   );
-  return data;
-}
-
-export async function adminUpdateUserFn(
-  userId: string,
-  payload: Partial<Omit<IUser, 'roles'>> & { roles?: string[] }
-) {
-  const { data } = await api.put(`admin/users/${userId}`, payload);
-  return data;
-}
-
-export async function adminMarkUntrackedToInProgressFn() {
-  const { data } = await api.post('admin/logs/mark-untracked-inprogress');
-  return data as {
-    created: number;
-    updated: number;
-    completed: number;
-    inProgress: number;
-    totalAffected: number;
-  };
-}
-
-export async function adminGetUserModerationFn(username: string) {
-  const { data } = await api.get(`admin/users/username/${username}/moderation`);
-  return data as {
-    username: string;
-    roles: string[];
-    moderation: {
-      banned: boolean;
-      banReason?: string;
-      updatedAt?: string | null;
-      updatedBy?: string | null;
-      updatedByUsername?: string;
-      history?: {
-        field: 'rankingBanned' | 'banned' | 'banReason';
-        previousValue: boolean | string;
-        newValue: boolean | string;
-        reasonSnapshot?: string;
-        updatedAt: string;
-        updatedBy?: string | null;
-        updatedByUsername?: string;
-      }[];
-    };
-  };
-}
-
-export async function adminUpdateUserModerationFn(
-  username: string,
-  payload: {
-    banned?: boolean;
-    banReason?: string;
-  }
-) {
-  const { data } = await api.patch(
-    `admin/users/username/${username}/moderation`,
-    payload
-  );
-  return data;
-}
-
-export async function adminSendNotificationFn(payload: {
-  audience: 'all' | 'users';
-  usernames?: string[];
-  title: string;
-  body?: string;
-  link?: string;
-}) {
-  const { data } = await api.post<{ sent: number; broadcastId: string }>(
-    'admin/notifications',
-    payload
-  );
-  return data;
-}
-
-export async function adminRecalculateUserStreakFn(username: string) {
-  const { data } = await api.post(
-    `admin/users/username/${username}/recalculate-streaks`
-  );
-  return data as {
-    message: string;
-    username: string;
-    streaks: {
-      currentStreak: number;
-      longestStreak: number;
-      lastStreakDate: string | null;
-    };
-  };
-}
-
-// Patreon API functions
-export async function getPatreonStatusFn(): Promise<{
-  patreonEmail?: string;
-  patreonId?: string;
-  tier?: 'donator' | 'enthusiast' | 'consumer' | null;
-  isActive: boolean;
-  lastChecked?: Date;
-  customBadgeText?: string;
-  badgeColor?: string;
-  badgeTextColor?: string;
-  hideBadge?: boolean;
-}> {
-  const { data } = await api.get('patreon/status');
-  return data;
-}
-
-export async function recheckPatreonMembershipFn(): Promise<{
-  tier: string | null;
-  isActive: boolean;
-  updated: boolean;
-}> {
-  const { data } = await api.post('patreon/membership/recheck');
-  return data;
-}
-
-export async function initiatePatreonOAuthFn(): Promise<{
-  authUrl: string;
-  message: string;
-}> {
-  const { data } = await api.get('patreon/oauth/init');
-  return data;
-}
-
-export async function linkPatreonAccountFn(patreonEmail: string) {
-  const { data } = await api.post('patreon/link', { patreonEmail });
-  return data;
-}
-
-export async function unlinkPatreonAccountFn() {
-  const { data } = await api.post('patreon/unlink');
-  return data;
-}
-
-export async function updateCustomBadgeTextFn(customBadgeText: string) {
-  const { data } = await api.patch('patreon/badge', { customBadgeText });
-  return data;
-}
-
-export async function updateBadgeColorsFn(
-  badgeColor: string,
-  badgeTextColor: string
-) {
-  const { data } = await api.patch('patreon/badge-colors', {
-    badgeColor,
-    badgeTextColor,
-  });
-  return data;
-}
-
-export async function updateBadgeVisibilityFn(
-  hideBadge: boolean
-): Promise<{ message: string; hideBadge: boolean }> {
-  const { data } = await api.patch('patreon/badge-visibility', { hideBadge });
   return data;
 }
 
@@ -1511,29 +1042,6 @@ export async function backfillAnilistFn(
     ...payload,
     includeExistingMedia,
   });
-  return data;
-}
-
-export async function getPatronStatsFn() {
-  const { data } = await api.get('admin/stats/patrons');
-  return data;
-}
-
-export async function adminSetPatreonStatusFn(
-  userId: string,
-  payload: { tier: 'donator' | 'enthusiast' | 'consumer' | null; days?: number }
-) {
-  const { data } = await api.post(`admin/users/${userId}/patreon`, payload);
-  return data;
-}
-
-export async function syncPatreonMembersFn(): Promise<{
-  message: string;
-  checked: number;
-  updated: number;
-  failed: number;
-}> {
-  const { data } = await api.post('admin/patreon/sync');
   return data;
 }
 
@@ -1593,48 +1101,9 @@ export async function getChangelogsFn(): Promise<IChangelog[]> {
   return data.data;
 }
 
-export async function getAdminChangelogsFn(): Promise<IChangelog[]> {
-  const { data } = await api.get('changelogs/admin/all');
-  return data.data;
-}
-
 export async function getChangelogByIdFn(id: string): Promise<IChangelog> {
   const { data } = await api.get(`changelogs/${id}`);
   return data.data;
-}
-
-export async function createChangelogFn(payload: {
-  version: string;
-  title: string;
-  description?: string;
-  changes: IChangelogChange[];
-  date?: Date;
-  published?: boolean;
-}): Promise<IChangelog> {
-  const { data } = await api.post('changelogs', payload);
-  return data.data;
-}
-
-export async function updateChangelogFn(
-  id: string,
-  payload: Partial<{
-    version: string;
-    title: string;
-    description: string;
-    changes: IChangelogChange[];
-    date: Date;
-    published: boolean;
-  }>
-): Promise<IChangelog> {
-  const { data } = await api.patch(`changelogs/${id}`, payload);
-  return data.data;
-}
-
-export async function deleteChangelogFn(
-  id: string
-): Promise<{ message: string }> {
-  const { data } = await api.delete(`changelogs/${id}`);
-  return data;
 }
 
 export async function getRecentTextSessionsFn(): Promise<{
@@ -1953,125 +1422,6 @@ export async function getUserAchievementActivityFn(
     `achievements/user/${username}/recent`,
     { params: { limit } }
   );
-  return data;
-}
-
-// Admin
-export async function adminGetAchievementsFn(): Promise<IAchievement[]> {
-  const { data } = await api.get<IAchievement[]>('achievements/admin');
-  return data;
-}
-
-export async function adminCreateAchievementFn(
-  achievement: Partial<IAchievement>
-) {
-  const { data } = await api.post('achievements/admin', achievement);
-  return data;
-}
-
-export async function adminUpdateAchievementFn(
-  id: string,
-  achievement: Partial<IAchievement>
-) {
-  const { data } = await api.put(`achievements/admin/${id}`, achievement);
-  return data;
-}
-
-export async function adminDeleteAchievementFn(id: string) {
-  const { data } = await api.delete(`achievements/admin/${id}`);
-  return data;
-}
-
-export async function adminGrantAchievementFn(
-  username: string,
-  achievementKey: string
-) {
-  const { data } = await api.post('achievements/admin/grant', {
-    username,
-    achievementKey,
-  });
-  return data;
-}
-
-export async function adminRevokeAchievementFn(
-  username: string,
-  achievementKey: string
-) {
-  const { data } = await api.post('achievements/admin/revoke', {
-    username,
-    achievementKey,
-  });
-  return data;
-}
-
-export async function adminBackfillAchievementsFn(): Promise<{
-  message: string;
-  totalGranted: number;
-  totalRevoked: number;
-  usersProcessed: number;
-  usersWithNewAchievements: number;
-}> {
-  const { data } = await api.post('achievements/admin/backfill-all', {
-    revoke: false,
-  });
-  return data;
-}
-
-
-export interface IActivityBackfillStatus {
-  running: boolean;
-  total: number;
-  processed: number;
-  created: number;
-  existing: number;
-  skipped: number;
-  startedAt: string | null;
-  finishedAt: string | null;
-  error: string | null;
-}
-
-export async function adminTriggerActivityBackfillFn(): Promise<
-  IActivityBackfillStatus & { message: string }
-> {
-  const { data } = await api.post('admin/activity-feed/backfill');
-  return data;
-}
-
-export async function getActivityBackfillStatusFn(): Promise<IActivityBackfillStatus> {
-  const { data } = await api.get('admin/activity-feed/backfill/status');
-  return data;
-}
-
-// ---- Media requests ----
-
-export async function createMediaRequestFn(
-  payload: ICreateMediaRequest
-): Promise<{ message: string; request: IMediaRequest }> {
-  const { data } = await api.post('media-requests', payload);
-  return data;
-}
-
-export async function getMyMediaRequestsFn(): Promise<{
-  requests: IMediaRequest[];
-}> {
-  const { data } = await api.get('media-requests/mine');
-  return data;
-}
-
-export async function getMediaRequestsFn(params: {
-  page?: number;
-  limit?: number;
-  status?: MediaRequestStatus;
-}): Promise<IMediaRequestListResponse> {
-  const { data } = await api.get('media-requests', { params });
-  return data;
-}
-
-export async function reviewMediaRequestFn(
-  id: string,
-  payload: { action: 'approve' | 'reject'; reviewNote?: string }
-): Promise<{ message: string; request: IMediaRequest }> {
-  const { data } = await api.patch(`media-requests/${id}/review`, payload);
   return data;
 }
 

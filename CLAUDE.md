@@ -100,7 +100,7 @@ cd ../Backend && npm run build:frontend && npm run build && npm start
 
 Run from `Server/`: `cargo test`, `cargo clippy --all-targets`, and `cargo run --release`.
 
-The owner is the only user. The rewrite keeps the texthooker, AniList sync, VNDB import, the Android app, the feed, and notes on media. It drops duels, posts, follows, Patreon, moderation, and the public site. It starts with no old data.
+The owner is the only user. The rewrite keeps the texthooker, AniList sync, VNDB import, the Android app, the feed, and notes on media. It drops duels, posts, follows, Patreon, moderation, and the public site. It starts with no old data. The frontend has no screens for the dropped features. Its tier checks (`hasEnthusiastAccess`, `canManageCustomThemes`, `canCustomizeStatsCard`) pass for any signed-in owner, so do not add tier locks or upgrade links. The profile keeps the Share stats button (`ShareStatsModal`).
 
 The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`. Statistics screens read the switcher with `useStatsLanguage` from `store/statsLanguage.ts` (undefined means all languages). Put that value in the query key and send it as the `language` parameter.
 

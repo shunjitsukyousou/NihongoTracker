@@ -10,10 +10,8 @@ import {
   ArrowRight,
   BookOpen,
   CalendarCheck,
-  ExternalLink,
   Gamepad2,
   Headphones,
-  Heart,
   ListPlus,
   Plus,
   Trophy,
@@ -22,14 +20,12 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../components/ui/Button";
 import VndbImportModal from "../components/VndbImportModal";
-import { buttonClass } from "../components/ui/buttons";
-import { PATREON_URL, SUPPORT_PLANS } from "../constants/supportPlans";
 import {
   ONBOARDING_STEP_COUNT,
   useNativeOnboardingStore,
 } from "./onboardingStore";
 
-const SCREENS = ["welcome", "logs", "progress", "plans"] as const;
+const SCREENS = ["welcome", "logs", "progress"] as const;
 
 export default function NativeOnboarding({ account }: { account: string }) {
   const { t } = useTranslation("nav");
@@ -117,7 +113,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
           </div>
 
           <div
-            className={last ? "space-y-2 text-center" : "space-y-3 text-center"}
+            className="space-y-3 text-center"
           >
             {screen === "welcome" ? (
               <img
@@ -127,16 +123,11 @@ export default function NativeOnboarding({ account }: { account: string }) {
               />
             ) : (
               <div
-                className={
-                  last
-                    ? "mx-auto grid h-12 w-12 place-items-center rounded-box bg-primary/10 text-primary"
-                    : "mx-auto grid h-20 w-20 place-items-center rounded-box bg-primary/10 text-primary"
-                }
+                className="mx-auto grid h-20 w-20 place-items-center rounded-box bg-primary/10 text-primary"
                 aria-hidden="true"
               >
                 {screen === "logs" && <Plus className="h-10 w-10" />}
                 {screen === "progress" && <Trophy className="h-10 w-10" />}
-                {screen === "plans" && <Heart className="h-6 w-6" />}
               </div>
             )}
             <h1
@@ -252,47 +243,15 @@ export default function NativeOnboarding({ account }: { account: string }) {
             </div>
           )}
 
-          {screen === "plans" && (
-            <div className="space-y-3">
-              {SUPPORT_PLANS.map((plan) => (
-                <section key={plan.id} className="surface space-y-2 p-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h2 className="min-w-0 font-semibold">{plan.name}</h2>
-                    <p className="text-sm font-semibold text-primary">
-                      {t("onboarding.plans.price", { price: plan.price })}
-                    </p>
-                  </div>
-                  <p className="text-sm text-base-content/70">
-                    {t(`onboarding.plans.${plan.id}`)}
-                  </p>
-                </section>
-              ))}
-              <p className="text-center text-xs text-base-content/70">
-                {t("onboarding.plans.hint")}
-              </p>
-            </div>
-          )}
         </section>
       </main>
 
       <footer className="native-onboarding-actions shrink-0 bg-base-100">
         <div className="mx-auto max-w-md space-y-2">
           {last ? (
-            <>
-              <a
-                href={PATREON_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClass({ variant: "primary", block: true })}
-              >
-                <Heart className="h-5 w-5" aria-hidden="true" />
-                {t("onboarding.plans.support")}
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </a>
-              <Button appearance="ghost" block onClick={complete}>
-                {t("onboarding.plans.continueFree")}
-              </Button>
-            </>
+            <Button variant="primary" block onClick={complete}>
+              {t("onboarding.finish")}
+            </Button>
           ) : (
             <Button
               variant="primary"

@@ -491,7 +491,6 @@ function LogScreen() {
         titles: updatedUser.titles || user.titles,
         roles: updatedUser.roles || user.roles,
         discordId: updatedUser.discordId ?? '',
-        patreon: updatedUser.patreon ?? user.patreon,
         settings: updatedUser.settings ?? user.settings,
         about: updatedUser.about ?? user.about,
       };

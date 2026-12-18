@@ -399,7 +399,6 @@ fn api() -> Router<App> {
         .route("/media/{type}/{id}/reviews", get(media::reviews).post(media::add_review))
         .route("/media/{type}/{id}/reviews/{review}", put(media::edit_review).delete(media::delete_review))
         .route("/media/{type}/{id}/reviews/{review}/like", post(media::like_review))
-        .route("/media-recommendations", get(discover::from_people))
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))

@@ -7,11 +7,9 @@ import {
   ShieldCheck,
   Settings2,
   Lock,
-  Heart,
   CloudDownload,
   Monitor,
 } from "lucide-react";
-import { useUserDataStore } from "../store/userData";
 
 const categories = [
   { id: "profile", key: "native.settingsProfile", icon: UserRound },
@@ -19,31 +17,25 @@ const categories = [
   { id: "account", key: "native.account", icon: ShieldCheck },
   { id: "preferences", key: "native.preferences", icon: Settings2 },
   { id: "privacy", key: "native.privacy", icon: Lock },
-  { id: "patreon", key: "native.subscription", icon: Heart },
   { id: "advanced", key: "native.advanced", icon: CloudDownload },
 ] as const;
 const tools = [
   { path: "/browse", key: "titles.browse" },
-  { path: "/duels", key: "titles.duels" },
   { path: "/recommendations", key: "titles.recommendations" },
   { path: "/lists", key: "titles.lists" },
   { path: "/calculator", key: "titles.calculator" },
   { path: "/texthooker", key: "native.texthooker" },
 ] as const;
 const help = [
-  { path: "/support", key: "titles.support" },
-  { path: "/guidelines", key: "titles.guidelines" },
   { path: "/changelog", key: "titles.changelog" },
 ] as const;
 const legal = [
   { path: "/terms", key: "titles.terms" },
   { path: "/privacy", key: "titles.privacy" },
-  { path: "/refund-policy", key: "native.refunds" },
 ] as const;
 
 export default function NativeSettingsIndex() {
   const { t } = useTranslation("nav");
-  const user = useUserDataStore((store) => store.user);
   return (
     <section className="native-page space-y-6">
       <nav
@@ -90,11 +82,6 @@ export default function NativeSettingsIndex() {
           </nav>
         </section>
       ))}
-      {user?.roles?.includes("admin") && (
-        <Link to="/admin" className="btn w-full">
-          {t("titles.admin")}
-        </Link>
-      )}
     </section>
   );
 }

@@ -81,17 +81,7 @@ async function sendOperation(operation: OfflineOperation) {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   }
-  if (type === 'follow') {
-    return axiosInstance.post(
-      `users/${encodeURIComponent(String(payload.username))}/follow`,
-    );
-  }
-  if (type === 'unfollow') {
-    return axiosInstance.delete(
-      `users/${encodeURIComponent(String(payload.username))}/follow`,
-    );
-  }
-  // Older app versions can have queued club changes. Clubs no longer exist, so drop them.
+  // Older app versions can have queued club and follow changes. These features no longer exist, so drop them.
   return { data: { message: 'Discarded' } };
 }
 
@@ -101,8 +91,6 @@ async function sendOperation(operation: OfflineOperation) {
  */
 function operationTarget(operation: OfflineOperation): string | null {
   const { type, payload } = operation;
-  if (type === 'follow' || type === 'unfollow')
-    return `user:${String(payload.username).toLowerCase()}`;
   if (type === 'settings') return `settings:${String(payload.key)}`;
   if (type === 'profile') return 'profile';
   return null;

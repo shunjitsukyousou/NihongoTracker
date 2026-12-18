@@ -94,8 +94,7 @@ pub fn change(store: &Store, edit: impl FnOnce(&mut Value)) -> Change {
     Change::Put(Kind::User, owner_id(store), user)
 }
 
-/// The account as the frontend reads it. All cosmetics are free in this version, so the client
-/// gets the highest tier with a hidden badge until the interface drops the tiers.
+/// The account as the frontend reads it.
 pub fn authenticated(store: &Store) -> Value {
     let mut user = owner(store).clone();
     user["stats"] = stats::user_stats(store, day_rule(store), Utc::now());
@@ -103,8 +102,6 @@ pub fn authenticated(store: &Store) -> Value {
     if user["discordId"].is_null() {
         user["discordId"] = json!("");
     }
-    user["patreon"] = json!({ "tier": "consumer", "isActive": true, "hideBadge": true });
-    user["moderation"] = json!({ "banned": false, "banReason": "" });
     user
 }
 

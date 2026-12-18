@@ -37,17 +37,6 @@ export default function TagSelector({
     getQuickCreateModal()?.close();
   };
 
-  // Determine max tags based on Patreon tier
-  const getMaxTags = () => {
-    const tier = user?.patreon?.tier;
-    if (tier === 'consumer') return 25;
-    if (tier === 'enthusiast') return 15;
-    if (tier === 'donator') return 7;
-    return 3; // Default for non-patrons
-  };
-
-  const maxTags = getMaxTags();
-
   const { data: tags = [], isLoading } = useQuery({
     queryKey: ['tags', user?.username],
     queryFn: () => getUserTagsByUsernameFn(user?.username || ''),
@@ -154,26 +143,12 @@ export default function TagSelector({
             );
           })}
 
-          <div
-            className={tags.length >= maxTags ? 'tooltip' : ''}
-            data-tip={
-              tags.length >= maxTags
-                ? user?.patreon?.tier
-                  ? t('tags.selector.maxReachedTier', { max: maxTags })
-                  : t('tags.selector.maxReachedFree', { max: maxTags })
-                : undefined
-            }
-          >
+          <div>
             <button
               type="button"
               className="btn btn-primary btn-outline btn-sm btn-square"
               onClick={openQuickCreateModal}
-              disabled={tags.length >= maxTags}
-              title={
-                tags.length < maxTags
-                  ? t('tags.selector.createNewTag')
-                  : undefined
-              }
+              title={t('tags.selector.createNewTag')}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"

@@ -111,9 +111,6 @@ const USER_SECTION_TITLE_KEYS: Record<string, TitleKey> = {
   list: 'titles.sections.immersionList',
   lists: 'titles.sections.lists',
   goals: 'titles.sections.goals',
-  moderation: 'titles.sections.moderation',
-  followers: 'titles.sections.followers',
-  following: 'titles.sections.following',
 };
 
 interface TitleDescriptor {
@@ -140,11 +137,9 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
 
   if (segments[0] === 'settings') return { key: 'titles.settings' };
   if (segments[0] === 'connect') return { key: 'titles.connect' };
-  if (segments[0] === 'media-request') return { key: 'titles.requestMedia' };
   if (segments[0] === 'notifications') return { key: 'titles.notifications' };
   if (segments[0] === 'recommendations')
     return { key: 'titles.recommendations' };
-  if (segments[0] === 'duels') return { key: 'titles.duels' };
   if (segments[0] === 'browse') return { key: 'titles.browse' };
 
   if (segments[0] === 'lists') {
@@ -156,14 +151,11 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
   if (segments[0] === 'desktop') return { key: 'titles.desktop' };
   if (segments[0] === 'extension') return { key: 'titles.extensionConnect' };
   if (segments[0] === 'android') return { key: 'titles.android' };
-  if (segments[0] === 'guidelines') return { key: 'titles.guidelines' };
   if (segments[0] === 'about') return { key: 'titles.about' };
-  if (segments[0] === 'support') return { key: 'titles.support' };
   if (segments[0] === 'privacy') return { key: 'titles.privacy' };
   if (segments[0] === 'terms') return { key: 'titles.terms' };
   if (segments[0] === 'changelog') return { key: 'titles.changelog' };
 
-  if (segments[0] === 'admin') return { key: 'titles.admin' };
 
   if (segments[0] === 'shared-log') return { key: 'titles.sharedLog' };
 

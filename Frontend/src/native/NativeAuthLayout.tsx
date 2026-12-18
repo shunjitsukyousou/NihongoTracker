@@ -29,9 +29,6 @@ export default function NativeAuthLayout({
         <Link className="link link-hover" to="/privacy">
           {t("titles.privacy")}
         </Link>
-        <Link className="link link-hover" to="/support">
-          {t("titles.support")}
-        </Link>
       </nav>
     </section>
   );

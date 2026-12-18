@@ -15,7 +15,7 @@ import {
   formatThemeName,
   getProfileBaseThemeName,
   getSavedCustomThemes,
-  PATREON_THEMES,
+  EXTRA_THEMES,
   PROFILE_BASE_THEMES,
   toProfileBaseThemeId,
 } from '../utils/appTheme';
@@ -33,9 +33,6 @@ export default function ThemeSwitcher() {
   const { t } = useTranslation('settings');
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
-  const hasPatreonAccess =
-    !!(user?.patreon?.isActive && user.patreon.tier) ||
-    user?.roles?.includes('admin');
   const hasCustomAccess = canManageCustomThemes(user);
   const hasProfileThemeAccess = canShowProfileTheme(user);
   const savedThemes = useMemo(
@@ -216,14 +213,12 @@ export default function ThemeSwitcher() {
             tabIndex={0}
             className="dropdown-content surface-raised z-50 w-56 max-h-72 overflow-y-auto p-2"
           >
-            {[...FREE_THEMES, ...PATREON_THEMES].map((item) => {
-              const locked = !hasPatreonAccess && PATREON_THEMES.includes(item);
+            {[...FREE_THEMES, ...EXTRA_THEMES].map((item) => {
               return (
                 <li key={item}>
                   <button
                     type="button"
-                    className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
-                    disabled={locked}
+                    className="w-full rounded-field p-2 text-left hover:bg-base-200"
                     onClick={() => chooseTheme(item)}
                   >
                     {item}

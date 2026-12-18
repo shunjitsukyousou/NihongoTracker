@@ -144,7 +144,6 @@ async fn hides_a_title_from_the_recommendations() {
     assert_eq!(call(&app, "GET", "/media-recommendations/taste?minScore=11", json!({})).await.0, 400);
     assert_eq!(call(&app, "GET", "/media-recommendations/taste?type=book", json!({})).await.0, 400);
     assert_eq!(call(&app, "GET", "/media-recommendations/taste?genres=a,b,c,d,e,f", json!({})).await.0, 400);
-    assert_eq!(get(&app, "/media-recommendations?direction=received").await["total"], 0);
 
     let listed = json!(first(get(&app, taste).await));
     let body = json!({ "type": "vn", "mediaId": listed, "status": "planning" });

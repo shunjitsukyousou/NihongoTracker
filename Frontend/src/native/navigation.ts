@@ -15,7 +15,6 @@ const settingTitles: Record<string, ParseKeys<"nav">> = {
   account: "native.account",
   preferences: "native.preferences",
   privacy: "native.privacy",
-  patreon: "native.subscription",
   advanced: "native.advanced",
 };
 const sectionTitles: Record<string, ParseKeys<"nav">> = {
@@ -25,9 +24,6 @@ const sectionTitles: Record<string, ParseKeys<"nav">> = {
   achievements: "native.achievements",
   list: "titles.sections.immersionList",
   lists: "titles.lists",
-  followers: "titles.sections.followers",
-  following: "titles.sections.following",
-  moderation: "titles.admin",
 };
 
 export function nativeRoute(
@@ -95,22 +91,16 @@ export function nativeRoute(
     matchmedia: "titles.matchMedia",
     notifications: "titles.notifications",
     recommendations: "titles.recommendations",
-    duels: "titles.duels",
     browse: "titles.browse",
     lists: "titles.lists",
     calculator: "titles.calculator",
     achievements: "native.achievements",
     privacy: "titles.privacy",
     terms: "titles.terms",
-    guidelines: "titles.guidelines",
-    support: "titles.support",
     changelog: "titles.changelog",
-    "refund-policy": "native.refunds",
     features: "native.help",
-    admin: "titles.admin",
     texthooker: "native.texthooker",
     "shared-log": "native.sharedLog",
-    "media-request": "titles.requestMedia",
   };
   if (parts[0] === "log")
     return {

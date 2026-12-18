@@ -1,30 +1,17 @@
 import api from '../api/axiosConfig';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
-import type {
-  IConnectionsResponse,
-  ILog,
-  SearchResultType,
-} from '../types';
+import type { ILog, SearchResultType } from '../types';
 import { rememberMedia } from './mediaCache';
 import { pruneImageCache } from './imageCache';
 import { pruneApiCache } from './offlineStore';
 import { refreshOfflineAccount } from './offlineQueue';
 
 const MAX_MEDIA_DETAILS = 10;
-const MAX_FOLLOWED_PROFILES = 20;
 
 let prefetching = false;
 let lastFetchedAt = 0;
 let lastAccount = '';
-
-/** Skip optional downloads when the user turned on Android Data Saver. */
-function saveData() {
-  const connection = (navigator as Navigator & {
-    connection?: { saveData?: boolean };
-  }).connection;
-  return connection?.saveData === true;
-}
 
 export async function prefetchPersonalData() {
   const user = useUserDataStore.getState().user;
@@ -62,17 +49,6 @@ export async function prefetchPersonalData() {
           .get<SearchResultType>(`media/${path}`)
           .catch(() => null);
         if (result && sameAccount()) await rememberMedia([result.data]);
-      }
-    }
-    if (!saveData()) {
-      const response = await api
-        .get<IConnectionsResponse>(`users/${user.username}/following`, {
-          params: { page: 1, limit: MAX_FOLLOWED_PROFILES },
-        })
-        .catch(() => null);
-      for (const connection of response?.data.users ?? []) {
-        if (!sameAccount()) return;
-        await api.get(`users/${connection.username}`).catch(() => undefined);
       }
     }
     if (sameAccount()) {

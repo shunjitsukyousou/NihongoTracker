@@ -47,8 +47,6 @@ import {
 import {
   deleteLogFn,
   updateLogFn,
-  adminDeleteLogFn,
-  adminUpdateLogFn,
 } from '../api/trackerApi';
 import { toast } from 'react-toastify';
 import queryClient from '../queryClient';
@@ -267,8 +265,6 @@ function LogCard({
   };
   const detailsModalRef = useRef<HTMLDialogElement>(null);
   const isOwner = logUser === user?.username;
-  const isAdmin = user?.roles?.includes('admin');
-  const shouldUseAdminLogEndpoints = isAdmin && !isOwner;
 
   const buildEditState = (): EditLogFormState => ({
     // Logs without a comment store the custom title as the description.
@@ -325,7 +321,7 @@ function LogCard({
 
   const { mutate: deleteLog, isPending: loadingDeleteLog } = useMutation({
     mutationFn: (id: string) =>
-      shouldUseAdminLogEndpoints ? adminDeleteLogFn(id) : deleteLogFn(id),
+      deleteLogFn(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         predicate: (query) => {
@@ -346,9 +342,7 @@ function LogCard({
 
   const { mutate: updateLog, isPending: loadingUpdateLog } = useMutation({
     mutationFn: (data: IUpdateLogRequest) =>
-      shouldUseAdminLogEndpoints
-        ? adminUpdateLogFn(log._id, data)
-        : updateLogFn(log._id, data),
+      updateLogFn(log._id, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         predicate: (query) => {
@@ -623,7 +617,6 @@ function LogCard({
   }
 
   const quantityInfo = getQuantityInfo();
-  const canModerateLog = isOwner || isAdmin;
   const readingSpeed = getReadingSpeed();
 
   // Difficulty bonus: XP earned above the time-based base because the content
@@ -829,7 +822,7 @@ function LogCard({
                   {relativeDate}
                 </time>
               </div>
-              {canModerateLog && !selectionMode && !log.offlineStatus && (
+              {isOwner && !selectionMode && !log.offlineStatus && (
                 <div className="dropdown dropdown-end">
                   <button
                     tabIndex={0}

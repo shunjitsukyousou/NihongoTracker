@@ -4,7 +4,6 @@ import type {
   ILoginResponse,
   ILogsParams,
   IUser,
-  ISocialSummary,
 } from '../types';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
@@ -114,30 +113,8 @@ export function profileFields(
   return next;
 }
 
-export function followingSummary(
-  social: ISocialSummary | undefined,
-  following: boolean,
-): ISocialSummary {
-  const current = social ?? {
-    followerCount: 0,
-    followingCount: 0,
-    isFollowing: false,
-    isFollowedBy: false,
-    mutualFollow: false,
-  };
-  return {
-    ...current,
-    isFollowing: following,
-    mutualFollow: following && current.isFollowedBy,
-    followerCount: Math.max(
-      0,
-      current.followerCount + Number(following) - Number(current.isFollowing),
-    ),
-  };
-}
-
 export async function overlayUser<
-  T extends ILoginResponse & { social?: ISocialSummary },
+  T extends ILoginResponse,
 >(user: T): Promise<T> {
   const current = useUserDataStore.getState().user;
   if (!isNativeApp() || !current) return user;
@@ -145,12 +122,6 @@ export async function overlayUser<
   let next = { ...user };
   for (const operation of operations) {
     if (operation.status === 'failed') continue;
-    if (
-      String(operation.payload.username).toLowerCase() === user.username.toLowerCase() &&
-      ['follow', 'unfollow'].includes(operation.type)
-    ) {
-      next.social = followingSummary(next.social, operation.type === 'follow');
-    }
     if (user._id !== current._id) continue;
     if (operation.type === 'profile') {
       const updated = profileFields(

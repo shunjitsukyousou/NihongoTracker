@@ -7,12 +7,10 @@ import {
   ChartLine,
   Calculator,
   List,
-  ShieldUser,
   House,
   Star,
   Menu,
   X,
-  Heart,
   FileText,
   Search,
   Sun,
@@ -22,14 +20,12 @@ import {
   Layers,
   Compass,
   Send,
-  Swords,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
-import { hasAvatarFrame } from '../utils/customization';
 import UserAvatar from './UserAvatar';
 import { applyAppTheme } from '../utils/appTheme';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +82,6 @@ function Header() {
   });
 
   const equippedFrame = user?.customization?.avatarFrame;
-  const hasEquippedFrame = hasAvatarFrame(equippedFrame);
 
   const MAX_BADGE_COUNT = 99;
   const totalCount = useNotificationCount();
@@ -98,9 +93,6 @@ function Header() {
     return `${count}`;
   };
 
-  const isAdmin = Array.isArray(user?.roles)
-    ? (user?.roles as string[]).includes('admin')
-    : user?.roles === 'admin';
   useEffect(() => {
     navigationDialogRef.current?.close();
   }, [pathname]);
@@ -215,22 +207,6 @@ function Header() {
                 className="menu min-h-0 w-full flex-1 overflow-y-auto p-4"
                 onClick={closeNavigationOnLinkClick}
               >
-                {isAdmin && (
-                  <>
-                    <li>
-                      <Link
-                        to="/admin"
-                        className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                      >
-                        <ShieldUser className="w-4 h-4" />
-                        {t('links.admin')}
-                      </Link>
-                    </li>
-                    <li>
-                      <div className="divider my-1"></div>
-                    </li>
-                  </>
-                )}
 
                 <li className="menu-title px-2">
                   <span className="text-xs font-bold text-base-content/70">
@@ -244,15 +220,6 @@ function Header() {
                   >
                     <Send className="w-4 h-4" />
                     {t('links.recommendations')}
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/duels"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <Swords className="w-4 h-4" />
-                    {t('links.duels')}
                   </Link>
                 </li>
                 <li>
@@ -527,23 +494,17 @@ function Header() {
                   role="button"
                   aria-label={t('a11y.userMenu', { username: user.username })}
                   // Not btn-circle: that pins the button to the same 40px as the
-                  // avatar, so the ring would spill outside it. p-1 leaves room.
+                  // avatar, so a frame would spill outside it. p-1 leaves room.
                   className="btn btn-ghost avatar m-1 h-auto min-h-0 w-auto rounded-full p-1"
                 >
                   {/* Shared UserAvatar structure: no empty wrapper when there is
-                      no frame, so the daisyUI .avatar overflow-clip can't cut the
-                      supporter ring's box-shadow, and the image is round on its
-                      own. An equipped frame replaces the ring. */}
+                      no frame, so the image is round on its own. */}
                   <UserAvatar
                     username={user.username}
                     avatar={user.avatar}
                     frame={equippedFrame}
                     customization={user?.customization}
-                    containerClassName={`w-8 h-8 sm:w-10 sm:h-10 rounded-full ${
-                      user?.patreon?.isActive && !hasEquippedFrame
-                        ? 'ring-2 ring-primary ring-offset-neutral ring-offset-1'
-                        : ''
-                    }`}
+                    containerClassName="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
                   />
                 </div>
                 <ul
@@ -554,17 +515,6 @@ function Header() {
                     (document.activeElement as HTMLElement | null)?.blur()
                   }
                 >
-                  {isAdmin && (
-                    <li>
-                      <Link
-                        to="/admin"
-                        className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                      >
-                        <ShieldUser className="w-4 h-4" />
-                        {t('links.admin')}
-                      </Link>
-                    </li>
-                  )}
                   <li>
                     <Link
                       to={`/user/${user.username}`}
@@ -572,15 +522,6 @@ function Header() {
                     >
                       <User className="w-4 h-4" />
                       {t('links.profile')}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/duels"
-                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                    >
-                      <Swords className="w-4 h-4" />
-                      {t('links.duels')}
                     </Link>
                   </li>
                   <li>
@@ -599,15 +540,6 @@ function Header() {
                     >
                       <Settings className="w-4 h-4" />
                       {t('links.settings')}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/support"
-                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                    >
-                      <Heart className="w-4 h-4" />
-                      {t('links.donate')}
                     </Link>
                   </li>
                 </ul>

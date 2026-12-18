@@ -23,13 +23,6 @@ import {
   importLogsFn,
   exportLogsCSVFn,
   updateUserFn,
-  getPatreonStatusFn,
-  recheckPatreonMembershipFn,
-  unlinkPatreonAccountFn,
-  updateCustomBadgeTextFn,
-  updateBadgeColorsFn,
-  updateBadgeVisibilityFn,
-  initiatePatreonOAuthFn,
   listApiKeysFn,
   generateApiKeyFn,
   deleteApiKeyFn,
@@ -95,7 +88,6 @@ import { canvasPreview } from '../utils/canvasPreview';
 import ImageCropDialog, {
   ImageCropResult,
 } from '../components/ImageCropDialog';
-import Wheel from '@uiw/react-color-wheel';
 import { getUserTimezone } from '../utils/timezone';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
@@ -113,8 +105,6 @@ import {
   Heading1,
   Heading2,
   Heading3,
-  Heart,
-  HeartHandshake,
   Info,
   Image as ImageIcon,
   Italic,
@@ -158,13 +148,6 @@ import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName
 
 const ABOUT_MAX_LENGTH = 2000;
 const DAY_START_HOURS = Array.from({ length: 13 }, (_, hour) => hour);
-const DEFAULT_BADGE_COLOR = '#ff69b4';
-const DEFAULT_BADGE_TEXT_COLOR = '#ffffff';
-const PRESET_BADGE_BACKGROUNDS = ['primary', 'secondary', 'rainbow'] as const;
-const PRESET_BADGE_TEXT_COLORS = [
-  'primary-content',
-  'secondary-content',
-] as const;
 const IMPORT_TYPE_LABELS: Record<
   'tmw' | 'manabe' | 'vncr' | 'kechimochi' | 'other',
   string
@@ -176,17 +159,6 @@ const IMPORT_TYPE_LABELS: Record<
   other: 'NihongoTracker | Other (.csv)',
 };
 
-type PatreonStatus = {
-  patreonEmail?: string;
-  patreonId?: string;
-  tier?: 'donator' | 'enthusiast' | 'consumer' | null;
-  customBadgeText?: string;
-  badgeColor?: string;
-  badgeTextColor?: string;
-  hideBadge?: boolean;
-  isActive: boolean;
-};
-
 type GifCropMetadata = {
   x: number;
   y: number;
@@ -196,9 +168,7 @@ type GifCropMetadata = {
   sourceHeight: number;
 };
 
-const MAX_AVATAR_SIZE_MB_DEFAULT = 3;
-const MAX_BANNER_SIZE_MB_DEFAULT = 6;
-const MAX_MEDIA_SIZE_MB_PATREON = 8;
+const MAX_MEDIA_SIZE_MB = 8;
 
 // Kept out of the t() call: inline string options confuse the i18next
 // extractor, which reads them as namespace names.
@@ -218,58 +188,6 @@ const isGifMimeType = (mimeType?: string | null): boolean =>
 
 const isGifUploadFile = (file: File): boolean =>
   isGifMimeType(file.type) || file.name.toLowerCase().endsWith('.gif');
-
-const sanitizeHex = (value: string): string | null => {
-  if (!value) {
-    return null;
-  }
-  const trimmed = value.trim();
-  const normalized = trimmed.startsWith('#')
-    ? trimmed.toLowerCase()
-    : `#${trimmed.toLowerCase()}`;
-  const hexRegex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/;
-  return hexRegex.test(normalized) ? normalized : null;
-};
-
-const expandHex = (hex: string): string => {
-  if (hex.length === 4) {
-    const [, r, g, b] = hex;
-    return `#${r}${r}${g}${g}${b}${b}`;
-  }
-  return hex;
-};
-
-const getContrastColor = (value: string | null): string => {
-  if (!value) {
-    return '#1f2937';
-  }
-  const sanitized = sanitizeHex(value);
-  if (!sanitized) {
-    return '#1f2937';
-  }
-  const hex = expandHex(sanitized);
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? '#1f2937' : '#ffffff';
-};
-
-const isPresetBackground = (value: string | null | undefined): boolean => {
-  return value
-    ? PRESET_BADGE_BACKGROUNDS.includes(
-        value as (typeof PRESET_BADGE_BACKGROUNDS)[number],
-      )
-    : false;
-};
-
-const isPresetTextColor = (value: string | null | undefined): boolean => {
-  return value
-    ? PRESET_BADGE_TEXT_COLORS.includes(
-        value as (typeof PRESET_BADGE_TEXT_COLORS)[number],
-      )
-    : false;
-};
 
 type AboutEditorProps = {
   aboutRef: React.MutableRefObject<string>;
@@ -467,7 +385,6 @@ type SettingsTab =
   | 'account'
   | 'preferences'
   | 'privacy'
-  | 'patreon'
   | 'advanced';
 
 const TAB_CONFIG = [
@@ -476,7 +393,6 @@ const TAB_CONFIG = [
   { id: 'account', labelKey: 'tabs.account', icon: ShieldCheck },
   { id: 'preferences', labelKey: 'tabs.preferences', icon: Settings2 },
   { id: 'privacy', labelKey: 'tabs.privacy', icon: Lock },
-  { id: 'patreon', labelKey: 'tabs.patreon', icon: Heart },
   { id: 'advanced', labelKey: 'tabs.advanced', icon: CloudDownload },
 ] as const satisfies readonly {
   id: SettingsTab;
@@ -498,9 +414,6 @@ function SettingsScreen() {
       : 'profile',
   );
   const [nativeDirty, setNativeDirty] = useState(false);
-  const [patreonStatus, setPatreonStatus] = useState<PatreonStatus>({
-    isActive: false,
-  });
   const [apiKeys, setApiKeys] = useState<IApiKey[]>([]);
   const [apiKeyName, setApiKeyName] = useState('');
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<ICreatedApiKey | null>(
@@ -515,23 +428,6 @@ function SettingsScreen() {
   const [aboutViewMode, setAboutViewMode] = useState<
     'edit' | 'preview' | 'split'
   >(isMobileApp() ? 'edit' : 'split');
-  const [customBadgeText, setCustomBadgeText] = useState(
-    user?.patreon?.customBadgeText || '',
-  );
-  const [hideBadge, setHideBadge] = useState(user?.patreon?.hideBadge ?? false);
-  const [badgeColor, setBadgeColor] = useState<string>(
-    user?.patreon?.badgeColor || DEFAULT_BADGE_COLOR,
-  );
-  const [badgeTextColor, setBadgeTextColor] = useState<string>(
-    user?.patreon?.badgeTextColor || DEFAULT_BADGE_TEXT_COLOR,
-  );
-  const [pendingBadgeColor, setPendingBadgeColor] = useState<string | null>(
-    null,
-  );
-  const [pendingBadgeTextColor, setPendingBadgeTextColor] = useState<
-    string | null
-  >(null);
-  const [isInitiatingOAuth, setIsInitiatingOAuth] = useState(false);
   const [vndbImportOpen, setVndbImportOpen] = useState(false);
   const [blurAdult, setBlurAdult] = useState(
     user?.settings?.blurAdultContent || false,
@@ -590,16 +486,8 @@ function SettingsScreen() {
   const [imageAlt, setImageAlt] = useState('');
   const imageUrlInputRef = useRef<HTMLInputElement>(null);
 
-  const hasPatreonMediaAccess =
-    user?.patreon?.isActive &&
-    (user?.patreon?.tier === 'enthusiast' ||
-      user?.patreon?.tier === 'consumer');
-  const avatarMaxSizeMb = hasPatreonMediaAccess
-    ? MAX_MEDIA_SIZE_MB_PATREON
-    : MAX_AVATAR_SIZE_MB_DEFAULT;
-  const bannerMaxSizeMb = hasPatreonMediaAccess
-    ? MAX_MEDIA_SIZE_MB_PATREON
-    : MAX_BANNER_SIZE_MB_DEFAULT;
+  const avatarMaxSizeMb = MAX_MEDIA_SIZE_MB;
+  const bannerMaxSizeMb = MAX_MEDIA_SIZE_MB;
   const avatarMaxSizeBytes = toBytesFromMb(avatarMaxSizeMb);
   const bannerMaxSizeBytes = toBytesFromMb(bannerMaxSizeMb);
 
@@ -1070,59 +958,6 @@ function SettingsScreen() {
     },
   });
 
-  const { mutate: unlinkPatreon, isPending: isUnlinkingPatreon } = useMutation({
-    mutationFn: unlinkPatreonAccountFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-      // Reset Patreon state
-      setCustomBadgeText('');
-      setBadgeColor('#ff69b4');
-      setBadgeTextColor('#ffffff');
-      setPatreonStatus({ isActive: false });
-      const currentUser = useUserDataStore.getState().user;
-      if (currentUser) {
-        useUserDataStore.getState().setUser({
-          ...currentUser,
-          patreon: {
-            ...currentUser.patreon,
-            patreonId: undefined,
-            patreonEmail: undefined,
-            tier: null,
-            isActive: false,
-          },
-        });
-      }
-      // Invalidate user query to update profile display
-      void queryClient.invalidateQueries({
-        queryKey: ['user'],
-      });
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(getApiErrorMessage(error));
-      } else {
-        toast.error(t('toast.patreonUnlinkFailed'));
-      }
-    },
-  });
-
-  const {
-    mutate: recheckPatreonMembership,
-    isPending: isRecheckingPatreon,
-  } = useMutation({
-    mutationFn: recheckPatreonMembershipFn,
-    onSuccess: async (result) => {
-      await fetchPatreonStatus();
-      if (result.isActive) {
-        toast.success(t('patreon.membershipRechecked'));
-      } else {
-        toast.info(t('patreon.errors.noActiveMembership'));
-      }
-      void queryClient.invalidateQueries({ queryKey: ['user'] });
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
-
   // ── AniList integration ──
   const { data: anilistStatus, refetch: refetchAnilistStatus } = useQuery({
     queryKey: ['anilist', 'status'],
@@ -1258,116 +1093,14 @@ function SettingsScreen() {
     }
   }
 
-  const { mutate: updateBadgeText, isPending: isUpdatingBadge } = useMutation({
-    mutationFn: updateCustomBadgeTextFn,
-    onSuccess: (data) => {
-      toast.success(t('toast.badgeTextUpdated'));
-      setUser(data.user);
-      fetchPatreonStatus();
-      // Invalidate user query to update profile display
-      void queryClient.invalidateQueries({
-        queryKey: ['user'],
-      });
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(getApiErrorMessage(error));
-      } else {
-        toast.error(t('toast.badgeTextFailed'));
-      }
-    },
-  });
-
-  const { mutate: updateBadgeColors, isPending: isUpdatingColors } =
-    useMutation({
-      mutationFn: () => updateBadgeColorsFn(badgeColor, badgeTextColor),
-      onSuccess: (data) => {
-        toast.success(t('toast.badgeColorsUpdated'));
-        setUser(data.user);
-        fetchPatreonStatus();
-        // Invalidate user queries to update ProfileHeader
-        void queryClient.invalidateQueries({
-          queryKey: ['user'],
-        });
-      },
-      onError: (error) => {
-        if (error instanceof AxiosError) {
-          toast.error(getApiErrorMessage(error));
-        } else {
-          toast.error(t('toast.badgeColorsFailed'));
-        }
-      },
-    });
-
-  const { mutate: updateBadgeVisibility, isPending: isUpdatingVisibility } =
-    useMutation({
-      mutationFn: updateBadgeVisibilityFn,
-      // Optimistic: the switch is the only control, so it has to move on click.
-      onMutate: (nextHidden: boolean) => {
-        const previous = hideBadge;
-        setHideBadge(nextHidden);
-        return previous;
-      },
-      onSuccess: (data) => {
-        toast.success(t('toast.badgeVisibilityUpdated'));
-        setHideBadge(data.hideBadge);
-        if (user?.patreon) {
-          setUser({
-            ...user,
-            patreon: { ...user.patreon, hideBadge: data.hideBadge },
-          });
-        }
-        void queryClient.invalidateQueries({ queryKey: ['user'] });
-      },
-      onError: (error, _next, previous) => {
-        setHideBadge(previous ?? false);
-        if (error instanceof AxiosError) {
-          toast.error(getApiErrorMessage(error));
-        } else {
-          toast.error(t('toast.badgeVisibilityFailed'));
-        }
-      },
-    });
-
-  // Fetch Patreon status and API keys on mount
+  // Fetch API keys on mount
   useEffect(() => {
-    fetchPatreonStatus();
     fetchApiKeys();
 
-    // Handle OAuth callback from Patreon
     const params = new URLSearchParams(window.location.search);
-    const patreonStatus = params.get('patreon');
     const message = params.get('message');
 
-    if (patreonStatus === 'success') {
-      if (message === 'no_active_membership') {
-        toast.info(t('patreon.errors.noActiveMembership'));
-      } else {
-        toast.success(t('toast.patreonLinked'));
-      }
-      // Limpiar URL sin recargar la página
-      window.history.replaceState({}, '', '/settings');
-      // Recargar el estado de Patreon
-      fetchPatreonStatus();
-    } else if (patreonStatus === 'error') {
-      const errorKeys = {
-        missing_params: 'patreon.errors.missingParams',
-        invalid_state: 'patreon.errors.invalidState',
-        oauth_not_configured: 'patreon.errors.oauthNotConfigured',
-        account_already_linked: 'patreon.errors.accountAlreadyLinked',
-        user_not_found: 'patreon.errors.userNotFound',
-        oauth_failed: 'patreon.errors.oauthFailed',
-      } as const;
-      const errorMessage = t(
-        (message && errorKeys[message as keyof typeof errorKeys]) ||
-          'patreon.errors.linkFailed',
-      );
-      toast.error(`❌ ${errorMessage}`);
-      // Limpiar URL
-      window.history.replaceState({}, '', '/settings');
-    }
-
-    // AniList uses the same ?<provider>=success|error contract as Patreon.
+    // AniList reports the OAuth result with ?anilist=success|error.
     const anilistResult = params.get('anilist');
     if (anilistResult === 'success') {
       // No refetch needed: the OAuth redirect is a full page load, so the
@@ -1395,40 +1128,6 @@ function SettingsScreen() {
       window.history.replaceState({}, '', '/settings');
     }
   }, [fetchApiKeys, t]);
-
-  async function fetchPatreonStatus() {
-    try {
-      const status = await getPatreonStatusFn();
-      setPatreonStatus(status);
-      const currentUser = useUserDataStore.getState().user;
-      if (currentUser) {
-        useUserDataStore.getState().setUser({
-          ...currentUser,
-          patreon: {
-            ...currentUser.patreon,
-            ...status,
-            tier:
-              status.tier !== undefined
-                ? status.tier
-                : (currentUser.patreon?.tier ?? null),
-          },
-        });
-      }
-
-      if (status.customBadgeText) {
-        setCustomBadgeText(status.customBadgeText);
-      }
-      if (status.badgeColor) {
-        setBadgeColor(status.badgeColor);
-      }
-      if (status.badgeTextColor) {
-        setBadgeTextColor(status.badgeTextColor);
-      }
-      setHideBadge(status.hideBadge ?? false);
-    } catch (error) {
-      console.error('Failed to fetch Patreon status:', error);
-    }
-  }
 
   async function handleSyncLogs(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1486,83 +1185,6 @@ function SettingsScreen() {
     setIsUsernameMatch(false);
     clearData(inputValue);
   }
-
-  async function handleUnlinkPatreon() {
-    unlinkPatreon();
-  }
-
-  async function handlePatreonOAuth() {
-    setIsInitiatingOAuth(true);
-    try {
-      const { authUrl } = await initiatePatreonOAuthFn();
-      // Redirigir al usuario a Patreon para autorizar
-      window.location.href = authUrl;
-    } catch (error) {
-      setIsInitiatingOAuth(false);
-      toast.error(t('toast.patreonOauthFailed'));
-      console.error('OAuth initiation error:', error);
-    }
-  }
-
-  const openBadgeColorModal = useCallback(() => {
-    setPendingBadgeColor(badgeColor);
-    const modal = document.getElementById(
-      'bg_color_modal',
-    ) as HTMLDialogElement | null;
-    modal?.showModal();
-  }, [badgeColor]);
-
-  const openBadgeTextColorModal = useCallback(() => {
-    setPendingBadgeTextColor(badgeTextColor);
-    const modal = document.getElementById(
-      'text_color_modal',
-    ) as HTMLDialogElement | null;
-    modal?.showModal();
-  }, [badgeTextColor]);
-
-  const handleBadgeColorModalClose = useCallback(() => {
-    setPendingBadgeColor(null);
-  }, []);
-
-  const handleBadgeTextModalClose = useCallback(() => {
-    setPendingBadgeTextColor(null);
-  }, []);
-
-  const handleBadgeColorDone = useCallback(() => {
-    const modal = document.getElementById(
-      'bg_color_modal',
-    ) as HTMLDialogElement | null;
-    const rawValue =
-      pendingBadgeColor === null || pendingBadgeColor === ''
-        ? badgeColor
-        : pendingBadgeColor;
-    const finalColor = isPresetBackground(rawValue)
-      ? rawValue
-      : (sanitizeHex(rawValue) ?? badgeColor);
-    if (finalColor && finalColor !== badgeColor) {
-      setBadgeColor(finalColor);
-    }
-    modal?.close();
-    setPendingBadgeColor(null);
-  }, [pendingBadgeColor, badgeColor]);
-
-  const handleBadgeTextDone = useCallback(() => {
-    const modal = document.getElementById(
-      'text_color_modal',
-    ) as HTMLDialogElement | null;
-    const rawValue =
-      pendingBadgeTextColor === null || pendingBadgeTextColor === ''
-        ? badgeTextColor
-        : pendingBadgeTextColor;
-    const finalColor = isPresetTextColor(rawValue)
-      ? rawValue
-      : (sanitizeHex(rawValue) ?? badgeTextColor);
-    if (finalColor && finalColor !== badgeTextColor) {
-      setBadgeTextColor(finalColor);
-    }
-    modal?.close();
-    setPendingBadgeTextColor(null);
-  }, [pendingBadgeTextColor, badgeTextColor]);
 
   const insertHeading = useCallback(
     (level: 1 | 2 | 3) => {
@@ -2042,48 +1664,6 @@ function SettingsScreen() {
     reader.readAsDataURL(file);
   }
 
-  const badgeHexInputValue = (() => {
-    if (isPresetBackground(pendingBadgeColor ?? badgeColor)) return '';
-    return pendingBadgeColor ?? badgeColor;
-  })();
-
-  const badgeInputBackgroundColor = (() => {
-    const value = pendingBadgeColor ?? badgeColor;
-    if (isPresetBackground(value)) return undefined;
-    return sanitizeHex(value) ?? undefined;
-  })();
-
-  const badgeInputTextColor = (() => {
-    return getContrastColor(badgeInputBackgroundColor ?? null);
-  })();
-
-  const badgeWheelColor = (() => {
-    const value = pendingBadgeColor ?? badgeColor;
-    if (isPresetBackground(value)) return DEFAULT_BADGE_COLOR;
-    return sanitizeHex(value) ?? DEFAULT_BADGE_COLOR;
-  })();
-
-  const badgeTextHexInputValue = (() => {
-    if (isPresetTextColor(pendingBadgeTextColor ?? badgeTextColor)) return '';
-    return pendingBadgeTextColor ?? badgeTextColor;
-  })();
-
-  const badgeTextInputBackgroundColor = (() => {
-    const value = pendingBadgeTextColor ?? badgeTextColor;
-    if (isPresetTextColor(value)) return undefined;
-    return sanitizeHex(value) ?? undefined;
-  })();
-
-  const badgeTextInputTextColor = (() => {
-    return getContrastColor(badgeTextInputBackgroundColor ?? null);
-  })();
-
-  const badgeTextWheelColor = (() => {
-    const value = pendingBadgeTextColor ?? badgeTextColor;
-    if (isPresetTextColor(value)) return DEFAULT_BADGE_TEXT_COLOR;
-    return sanitizeHex(value) ?? DEFAULT_BADGE_TEXT_COLOR;
-  })();
-
   const renderedAboutPreview = useMemo(() => {
     if (!aboutPreviewText.trim()) return '';
     return renderMarkdownWithSpoilers(aboutPreviewText);
@@ -2532,11 +2112,7 @@ function SettingsScreen() {
                                 id="avatar"
                                 ref={avatarInputRef}
                                 className="file-input file-input-primary join-item flex-1"
-                                accept={
-                                  hasPatreonMediaAccess
-                                    ? 'image/*'
-                                    : 'image/jpeg,image/jpg,image/png,image/webp'
-                                }
+                                accept="image/*"
                                 onChange={onSelectAvatarFile}
                               />
                               {canToggleAvatarRemoval &&
@@ -2565,7 +2141,7 @@ function SettingsScreen() {
                             <label className="label pt-1 flex flex-col items-start gap-1">
                               <span className="text-base-content/70 leading-relaxed">
                                 {t('profile.allowedFormats', {
-                                  gif: hasPatreonMediaAccess ? ', GIF' : '',
+                                  gif: ', GIF',
                                   maxSize: avatarMaxSizeMb,
                                   dimensions: AVATAR_DIMENSIONS,
                                 })}
@@ -2633,11 +2209,7 @@ function SettingsScreen() {
                                 id="banner"
                                 ref={bannerInputRef}
                                 className="file-input file-input-primary join-item flex-1"
-                                accept={
-                                  hasPatreonMediaAccess
-                                    ? 'image/*'
-                                    : 'image/jpeg,image/jpg,image/png,image/webp'
-                                }
+                                accept="image/*"
                                 onChange={onSelectBannerFile}
                               />
                               {canToggleBannerRemoval &&
@@ -2666,7 +2238,7 @@ function SettingsScreen() {
                             <label className="label pt-1 flex flex-col items-start gap-1">
                               <span className="text-base-content/70 leading-relaxed">
                                 {t('profile.allowedFormats', {
-                                  gif: hasPatreonMediaAccess ? ', GIF' : '',
+                                  gif: ', GIF',
                                   maxSize: bannerMaxSizeMb,
                                   dimensions: BANNER_DIMENSIONS,
                                 })}
@@ -3041,376 +2613,6 @@ function SettingsScreen() {
                     </div>
                   </div>
                   <SocialPrivacySettings />
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'patreon' && (
-              <div className="space-y-6">
-                <div className="card surface">
-                  <div className="card-body">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="p-3 bg-primary/10 rounded-lg">
-                        <Heart className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-bold">
-                          {t('patreon.title')}
-                        </h2>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4">
-                      {patreonStatus.patreonId ? (
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between p-4 bg-success/10 border border-success/20 rounded-lg">
-                            <div className="flex items-center gap-3">
-                              <HeartHandshake className="w-5 h-5 text-success" />
-                              <div>
-                                <div className="font-semibold text-success">
-                                  {t('patreon.connected')}
-                                </div>
-                                {patreonStatus.patreonEmail && (
-                                  <div className="text-xs text-base-content/70">
-                                    {patreonStatus.patreonEmail}
-                                  </div>
-                                )}
-                                <div className="text-xs text-base-content/70 mt-1">
-                                  ID: {patreonStatus.patreonId}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {patreonStatus.tier ? (
-                                <span className="badge badge-primary badge-sm">
-                                  {patreonStatus.tier === 'donator' &&
-                                    'Donator'}
-                                  {patreonStatus.tier === 'enthusiast' &&
-                                    'Enthusiast'}
-                                  {patreonStatus.tier === 'consumer' &&
-                                    'Consumer'}
-                                </span>
-                              ) : (
-                                <span className="badge badge-ghost badge-sm">
-                                  {t('patreon.freeTier')}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm w-full"
-                            onClick={() => recheckPatreonMembership()}
-                            disabled={isRecheckingPatreon}
-                          >
-                            {isRecheckingPatreon ? (
-                              <Spinner size="sm" />
-                            ) : (
-                              <>
-                                <RefreshCw className="h-4 w-4" />
-                                {t('patreon.recheckMembership')}
-                              </>
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn btn-error btn-outline btn-sm w-full"
-                            onClick={handleUnlinkPatreon}
-                            disabled={isUnlinkingPatreon}
-                          >
-                            {isUnlinkingPatreon ? (
-                              <Spinner size="sm" />
-                            ) : (
-                              <>
-                                <Unlink2 className="h-4 w-4" />
-                                {t('patreon.unlink')}
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              className="btn btn-primary flex-1 gap-2"
-                              onClick={handlePatreonOAuth}
-                              disabled={isInitiatingOAuth}
-                            >
-                              {isInitiatingOAuth ? (
-                                <Spinner size="sm" />
-                              ) : (
-                                <>
-                                  <HeartHandshake className="size-5" />
-                                  {t('patreon.connect')}
-                                </>
-                              )}
-                            </button>
-                            <a
-                              href={`${import.meta.env.VITE_DOMAIN_URL}/support`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-ghost btn-sm gap-1"
-                            >
-                              <Info className="h-4 w-4" />
-                              {t('patreon.benefits')}
-                            </a>
-                          </div>
-                          <div className="text-xs text-center text-base-content/70">
-                            <Lock className="h-4 w-4" />
-                            {t('patreon.oauthNote')}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {patreonStatus.isActive && patreonStatus.tier && (
-                  <div className="card surface">
-                    <div className="card-body">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="p-3 bg-primary/10 rounded-lg">
-                            {hideBadge ? (
-                              <EyeOff className="h-5 w-5 text-primary" />
-                            ) : (
-                              <Eye className="h-5 w-5 text-primary" />
-                            )}
-                          </div>
-                          <div>
-                            <h3 className="text-xl font-bold">
-                              {t('patreon.badgeVisibility')}
-                            </h3>
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          className="toggle toggle-primary"
-                          checked={!hideBadge}
-                          disabled={isUpdatingVisibility}
-                          onChange={(e) =>
-                            updateBadgeVisibility(!e.target.checked)
-                          }
-                          aria-label={t('patreon.badgeVisibility')}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Custom Badge Text - Enthusiast+ Only */}
-                {patreonStatus.patreonId &&
-                  (patreonStatus.tier === 'enthusiast' ||
-                    patreonStatus.tier === 'consumer') && (
-                    <div className="card surface">
-                      <div className="card-body">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="p-3 bg-primary/10 rounded-lg">
-                            <Tag className="h-5 w-5 text-primary" />
-                          </div>
-                          <div>
-                            <h3 className="text-xl font-bold">
-                              {t('patreon.customBadgeText')}
-                            </h3>
-                            <p className="text-base-content/70 text-sm">
-                              {t('patreon.enthusiastOnly')}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            className="input focus:input-primary transition-colors flex-1"
-                            placeholder={t('patreon.customTextPlaceholder')}
-                            value={customBadgeText}
-                            onChange={(e) =>
-                              setCustomBadgeText(e.target.value.slice(0, 20))
-                            }
-                            maxLength={20}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => updateBadgeText(customBadgeText)}
-                            disabled={isUpdatingBadge}
-                          >
-                            {isUpdatingBadge ? (
-                              <Spinner size="sm" />
-                            ) : (
-                              <>
-                                <Check className="h-4 w-4" />
-                                {t('common.save')}
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <label className="label">
-                          <span className="text-base-content/70">
-                            {customBadgeText.length}/20 · Leave empty to use
-                            default tier name
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-                  )}
-
-                {/* Badge Color Customization - Consumer Only */}
-                <div className="card surface relative overflow-hidden">
-                  {!(
-                    patreonStatus.isActive && patreonStatus.tier === 'consumer'
-                  ) && (
-                    <div className="absolute inset-0 bg-base-300/70 backdrop-blur-sm rounded-xl z-10 flex items-center justify-center">
-                      <div className="text-center p-6">
-                        <div className="p-4 bg-base-100/80 rounded-lg inline-block">
-                          <Lock className="h-12 w-12 text-primary mx-auto mb-3" />
-                          <h3 className="text-xl font-bold mb-2">
-                            {t('patreon.consumerOnly')}
-                          </h3>
-                          {patreonStatus.patreonId ? (
-                            <>
-                              <p className="text-sm text-base-content/70 mb-4">
-                                {t('patreon.becomeConsumer')}
-                              </p>
-                              <a
-                                href="https://www.patreon.com/nihongotracker"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-primary btn-sm gap-2"
-                              >
-                                <HeartHandshake className="w-4 h-4" />
-                                {t('patreon.pledge')}
-                              </a>
-                            </>
-                          ) : (
-                            <>
-                              <p className="text-sm text-base-content/70 mb-4">
-                                {t('patreon.unlockBadgeColors')}
-                              </p>
-                              <button
-                                className="btn btn-primary btn-sm gap-2"
-                                onClick={handlePatreonOAuth}
-                                disabled={isInitiatingOAuth}
-                              >
-                                <HeartHandshake className="size-5" />
-                                {t('patreon.support')}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="card-body">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="p-3 bg-primary/10 rounded-lg">
-                        <Heart className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-bold">
-                          {t('patreon.badgeColors')}
-                        </h2>
-                      </div>
-                    </div>
-
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-center p-6 surface-muted">
-                        <div
-                          className={`badge badge-lg gap-2 px-4 py-3 font-bold ${badgeColor === 'rainbow' ? 'badge-rainbow' : badgeColor === 'primary' ? 'badge-primary' : badgeColor === 'secondary' ? 'badge-secondary' : ''}`}
-                          style={
-                            badgeColor !== 'rainbow' &&
-                            badgeColor !== 'primary' &&
-                            badgeColor !== 'secondary'
-                              ? {
-                                  backgroundColor: badgeColor,
-                                  color:
-                                    badgeTextColor === 'primary-content'
-                                      ? undefined
-                                      : badgeTextColor === 'secondary-content'
-                                        ? undefined
-                                        : badgeTextColor,
-                                  border: 'none',
-                                }
-                              : {
-                                  color:
-                                    badgeTextColor === 'primary-content' ||
-                                    badgeTextColor === 'secondary-content'
-                                      ? undefined
-                                      : badgeTextColor,
-                                }
-                          }
-                        >
-                          <Heart className="inline-block w-4 h-4" />
-                          <span className="font-bold">
-                            {user?.patreon?.customBadgeText || 'Consumer'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-center gap-4">
-                        <button
-                          type="button"
-                          className="flex flex-col items-center gap-2 hover:opacity-80 transition-opacity"
-                          onClick={openBadgeColorModal}
-                        >
-                          <div
-                            className={`w-16 h-16 rounded-lg border-2 border-base-300 cursor-pointer hover:border-primary transition-colors ${badgeColor === 'rainbow' ? 'badge-rainbow' : badgeColor === 'primary' ? 'bg-primary' : badgeColor === 'secondary' ? 'bg-secondary' : ''}`}
-                            style={
-                              badgeColor !== 'rainbow' &&
-                              badgeColor !== 'primary' &&
-                              badgeColor !== 'secondary'
-                                ? { backgroundColor: badgeColor }
-                                : undefined
-                            }
-                          />
-                          <span className="text-xs text-base-content/70">
-                            {t('patreon.background')}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className="flex flex-col items-center gap-2 hover:opacity-80 transition-opacity"
-                          onClick={openBadgeTextColorModal}
-                        >
-                          <div
-                            className={`w-16 h-16 rounded-lg border-2 border-base-300 cursor-pointer hover:border-primary transition-colors ${badgeTextColor === 'primary-content' ? 'bg-primary-content' : badgeTextColor === 'secondary-content' ? 'bg-secondary-content' : ''}`}
-                            style={
-                              badgeTextColor !== 'primary-content' &&
-                              badgeTextColor !== 'secondary-content'
-                                ? { backgroundColor: badgeTextColor }
-                                : undefined
-                            }
-                          />
-                          <span className="text-xs text-base-content/70">
-                            {t('patreon.text')}
-                          </span>
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn btn-primary w-full"
-                        onClick={() => updateBadgeColors()}
-                        disabled={isUpdatingColors}
-                      >
-                        {isUpdatingColors ? (
-                          <>
-                            <Spinner size="sm" />
-                            {t('profile.saving')}
-                          </>
-                        ) : (
-                          <>
-                            <Check className="h-5 w-5" />
-                            {t('patreon.saveBadgeColors')}
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}
@@ -4437,155 +3639,6 @@ function SettingsScreen() {
         </div>
         <form method="dialog" className="modal-backdrop cursor-default">
           <button className="cursor-default">close</button>
-        </form>
-      </dialog>
-
-      <dialog
-        id="bg_color_modal"
-        className="modal modal-bottom sm:modal-middle"
-        onClose={handleBadgeColorModalClose}
-      >
-        <div className="modal-box max-w-md">
-          <h3 className="font-bold text-lg mb-4">
-            {t('patreon.badgeBackgroundColor')}
-          </h3>
-
-          <div className="space-y-3 mb-4">
-            <button
-              type="button"
-              className="btn btn-outline w-full justify-start"
-              onClick={() => setPendingBadgeColor('primary')}
-            >
-              <div className="w-6 h-6 rounded bg-primary"></div>
-              <span>{t('patreon.primary')}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline w-full justify-start"
-              onClick={() => setPendingBadgeColor('secondary')}
-            >
-              <div className="w-6 h-6 rounded bg-secondary"></div>
-              <span>{t('patreon.secondary')}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline w-full justify-start badge-rainbow"
-              style={{ justifyContent: 'flex-start' }}
-              onClick={() => setPendingBadgeColor('rainbow')}
-            >
-              <div className="w-6 h-6 rounded badge-rainbow"></div>
-              <span style={{ color: 'inherit' }}>🌈 Rainbow</span>
-            </button>
-          </div>
-
-          <div className="divider">OR</div>
-
-          <div className="flex flex-col items-center gap-3">
-            <div style={{ width: '200px', height: '200px' }}>
-              <Wheel
-                color={badgeWheelColor}
-                onChange={(color: { hex: string }) =>
-                  setPendingBadgeColor(color.hex)
-                }
-              />
-            </div>
-            <input
-              type="text"
-              className="input input-sm w-full text-center"
-              value={badgeHexInputValue}
-              onChange={(e) => setPendingBadgeColor(e.target.value)}
-              placeholder="#ff69b4"
-              style={{
-                backgroundColor: badgeInputBackgroundColor,
-                color: badgeInputBackgroundColor
-                  ? badgeInputTextColor
-                  : undefined,
-              }}
-            />
-          </div>
-
-          <div className="modal-action">
-            <button
-              className="btn btn-sm"
-              type="button"
-              onClick={handleBadgeColorDone}
-            >
-              {t('common.done')}
-            </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop cursor-default">
-          <button className="cursor-default">close</button>
-        </form>
-      </dialog>
-
-      <dialog
-        id="text_color_modal"
-        className="modal modal-bottom sm:modal-middle"
-        onClose={handleBadgeTextModalClose}
-      >
-        <div className="modal-box max-w-md">
-          <h3 className="font-bold text-lg mb-4">
-            {t('patreon.badgeTextColor')}
-          </h3>
-
-          <div className="space-y-3 mb-4">
-            <button
-              type="button"
-              className="btn btn-outline w-full justify-start"
-              onClick={() => setPendingBadgeTextColor('primary-content')}
-            >
-              <div className="w-6 h-6 rounded bg-primary-content border border-base-300"></div>
-              <span>{t('patreon.primaryText')}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline w-full justify-start"
-              onClick={() => setPendingBadgeTextColor('secondary-content')}
-            >
-              <div className="w-6 h-6 rounded bg-secondary-content border border-base-300"></div>
-              <span>{t('patreon.secondaryText')}</span>
-            </button>
-          </div>
-
-          <div className="divider">OR</div>
-
-          <div className="flex flex-col items-center gap-3">
-            <div style={{ width: '200px', height: '200px' }}>
-              <Wheel
-                color={badgeTextWheelColor}
-                onChange={(color: { hex: string }) =>
-                  setPendingBadgeTextColor(color.hex)
-                }
-              />
-            </div>
-            <input
-              type="text"
-              className="input input-sm w-full text-center"
-              value={badgeTextHexInputValue}
-              onChange={(e) => setPendingBadgeTextColor(e.target.value)}
-              placeholder="#ffffff"
-              style={{
-                backgroundColor: badgeTextInputBackgroundColor,
-                color: badgeTextInputBackgroundColor
-                  ? badgeTextInputTextColor
-                  : undefined,
-              }}
-            />
-          </div>
-
-          <div className="modal-action">
-            <button
-              className="btn btn-sm"
-              type="button"
-              onClick={handleBadgeTextDone}
-            >
-              {t('common.done')}
-            </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
         </form>
       </dialog>
 

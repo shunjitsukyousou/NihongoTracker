@@ -32,7 +32,6 @@ import {
   Star,
   Lightbulb,
   ListChecks,
-  Swords,
   Timer,
   TrendingUp,
   X,
@@ -70,7 +69,6 @@ import GanttChart from '../components/GanttChart';
 import TagFilter from '../components/TagFilter';
 import { getMediaTypeColor } from '../constants/mediaColors';
 import { useTimezone } from '../hooks/useTimezone';
-import DuelStatsSection from '../components/duels/DuelStatsSection';
 import InsightsSection from '../components/insights/InsightsSection';
 import ImmersionListStats from '../components/ImmersionListStats';
 import {
@@ -91,7 +89,6 @@ const CATEGORY_OPTIONS = [
   { id: 'overview', labelKey: 'tabs.overview', Icon: Gauge },
   { id: 'charts', labelKey: 'tabs.charts', Icon: LineChart },
   { id: 'timeline', labelKey: 'tabs.timeline', Icon: BarChart3 },
-  { id: 'duels', labelKey: 'tabs.duels', Icon: Swords },
   { id: 'list', labelKey: 'tabs.list', Icon: ListChecks },
   { id: 'insights', labelKey: 'tabs.insights', Icon: Lightbulb },
 ] as const;
@@ -2254,7 +2251,6 @@ function StatsScreen() {
             </div>
           </div>
         )}
-        {visibleCategory === 'duels' && <DuelStatsSection username={username} />}
         {visibleCategory === 'insights' && <InsightsSection />}
         {visibleCategory === 'list' && <ImmersionListStats username={username} />}
       </div>

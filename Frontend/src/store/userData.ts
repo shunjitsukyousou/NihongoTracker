@@ -88,12 +88,6 @@ function mergeUserState(
           ...incomingUser.settings,
         }
       : currentUser.settings,
-    patreon: incomingUser.patreon
-      ? {
-          ...currentUser.patreon,
-          ...incomingUser.patreon,
-        }
-      : currentUser.patreon,
   };
 }
 

@@ -29,8 +29,6 @@ import {
   Minus,
   Settings2,
   Eye,
-  Globe2,
-  Users,
   LayoutGrid,
   List,
   Timer,
@@ -48,32 +46,20 @@ import InfiniteScrollSentinel from './ui/InfiniteScrollSentinel';
 import Button from './ui/Button';
 import Field from './ui/Field';
 import {
-  ActivityFeedScope,
   getActivityFeedFn,
 } from '../api/activitiesApi';
 import ActivityCard from './social/ActivityCard';
-import FeedPostComposer from './social/FeedPostComposer';
 import GettingStartedModal from './GettingStartedModal';
 import ImmersionGoals from './ImmersionGoals';
 import LevelRecommendations from './LevelRecommendations';
 import { isMobileApp } from '../utils/nativeRuntime';
-import { useNativePageState } from '../native/useNativePageState';
 import { useStartSession } from '../native/useStartSession';
 import StartSessionModal from './StartSessionModal';
 import { displayNameOf } from '../utils/displayName';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 
-type DashboardActivityScope = Exclude<ActivityFeedScope, 'user'>;
 type DashboardLayout = 'classic' | 'compact';
-
-const ACTIVITY_SCOPES: Array<{
-  value: DashboardActivityScope;
-  icon: React.ElementType;
-}> = [
-  { value: 'following', icon: Users },
-  { value: 'global', icon: Globe2 },
-];
 
 const RECENT_MEDIA_LIMIT_STORAGE_KEY = 'dashboard:recentMediaLimit';
 const COMPACT_MEDIA_LIMIT_STORAGE_KEY = 'dashboard:compactMediaLimit';
@@ -124,7 +110,6 @@ function Dashboard() {
   const username = user?.username;
   const [searchParams] = useSearchParams();
   const focusedActivityId = searchParams.get('activity');
-  const requestedFeed = searchParams.get('feed');
 
   // Pick the key once so the greeting stays put, but translate on every render
   // so it follows a language change.
@@ -144,12 +129,6 @@ function Dashboard() {
   const [selectedMedia, setSelectedMedia] = useState<
     IMediaDocument | undefined
   >();
-  const [activityScope, setActivityScope] = useNativePageState<DashboardActivityScope>('home:feed', () =>
-    requestedFeed === 'following' ||
-    requestedFeed === 'global'
-      ? requestedFeed
-      : 'global'
-  );
   const [mediaToRemove, setMediaToRemove] = useState<{
     mediaId: string;
     title: string;
@@ -228,10 +207,10 @@ function Dashboard() {
     hasNextPage: hasNextActivityPage,
     isFetchingNextPage: isFetchingNextActivityPage,
   } = useInfiniteQuery({
-    queryKey: ['socialActivities', activityScope],
+    queryKey: ['socialActivities', 'global'],
     queryFn: ({ pageParam }) =>
       getActivityFeedFn({
-        scope: activityScope,
+        scope: 'global',
         before: pageParam,
         limit: 20,
       }),
@@ -245,15 +224,6 @@ function Dashboard() {
     () => activityPages?.pages.flatMap((page) => page.activities) ?? [],
     [activityPages]
   );
-
-  useEffect(() => {
-    if (
-      requestedFeed === 'following' ||
-        requestedFeed === 'global'
-    ) {
-      setActivityScope(requestedFeed);
-    }
-  }, [requestedFeed, setActivityScope]);
 
   useEffect(() => {
     if (!focusedActivityId) return;
@@ -455,7 +425,6 @@ function Dashboard() {
         titles: updatedUser.titles || user.titles,
         roles: updatedUser.roles || user.roles,
         discordId: updatedUser.discordId ?? '',
-        patreon: updatedUser.patreon ?? user.patreon,
         settings: updatedUser.settings ?? user.settings,
         about: updatedUser.about ?? user.about,
       };
@@ -546,9 +515,7 @@ function Dashboard() {
         <LevelRecommendations limit={6} compact />
         <section className="space-y-3">
           <h2 className="font-semibold">{nt('native.activity')}</h2>
-          <div className="join flex w-full">{ACTIVITY_SCOPES.map(({ value, icon: Icon }) => <Button key={value} className="join-item flex-1" variant={activityScope === value ? 'primary' : 'default'} appearance={activityScope === value ? 'solid' : 'outline'} aria-pressed={activityScope === value} onClick={() => setActivityScope(value)}><Icon className="h-4 w-4" /><span className="text-xs">{t(`dashboard.feed.scopes.${value}`)}</span></Button>)}</div>
-          <FeedPostComposer />
-          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? t('dashboard.feed.loadError') : nt('native.offline')}</p><Button onClick={() => void refetchActivity()}>{nt('native.retry')}</Button></div> : socialActivities.length ? socialActivities.map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">{t(`dashboard.feed.emptyScopes.${activityScope}`)}</p>}
+          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? t('dashboard.feed.loadError') : nt('native.offline')}</p><Button onClick={() => void refetchActivity()}>{nt('native.retry')}</Button></div> : socialActivities.length ? socialActivities.map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">{t('dashboard.feed.empty')}</p>}
           <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} />
         </section>
       </div>}
@@ -823,28 +790,9 @@ function Dashboard() {
                     {t('dashboard.feed.subtitle')}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:shrink-0">
-                  <div role="tablist" className="join" aria-label={t('dashboard.feed.globalFeed')}>
-                    {ACTIVITY_SCOPES.map(({ value, icon: Icon }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        role="tab"
-                        className={`join-item btn btn-sm gap-2 ${activityScope === value ? 'btn-primary' : 'btn-outline'}`}
-                        aria-selected={activityScope === value}
-                        onClick={() => setActivityScope(value)}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {t(`dashboard.feed.scopes.${value}`)}
-                      </button>
-                    ))}
-                  </div>
-
-                </div>
               </div>
 
               <div className="space-y-3">
-                <FeedPostComposer />
                 {activityLoading ? (
                   Array.from({ length: 5 }).map((_, index) => (
                     <div key={index} className="skeleton h-32 w-full" />
@@ -870,12 +818,7 @@ function Dashboard() {
                   ))
                 ) : (
                   <div className="surface-muted p-6 text-center text-sm text-base-content/70">
-                    <p>{t(`dashboard.feed.emptyScopes.${activityScope}`)}</p>
-                    {activityScope === 'following' && (
-                      <p className="mt-1 text-xs">
-                        {t('dashboard.feed.followingHint')}
-                      </p>
-                    )}
+                    <p>{t('dashboard.feed.empty')}</p>
                   </div>
                 )}
               </div>

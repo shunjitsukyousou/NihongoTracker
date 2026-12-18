@@ -34,19 +34,9 @@ const FIELDS: PrivacyKey[] = [
   'commenting',
 ];
 
-const SOCIAL_VISIBILITIES: SocialVisibility[] = [
-  'public',
-  'followers',
-  'following',
-  'private',
-];
+const SOCIAL_VISIBILITIES: SocialVisibility[] = ['public', 'private'];
 
-const COMMENT_PERMISSIONS: CommentPermission[] = [
-  'everyone',
-  'followers',
-  'following',
-  'nobody',
-];
+const COMMENT_PERMISSIONS: CommentPermission[] = ['everyone', 'nobody'];
 
 export default function SocialPrivacySettings() {
   const { t } = useTranslation('settings');

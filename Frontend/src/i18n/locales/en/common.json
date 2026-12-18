@@ -64,11 +64,6 @@
     "hint": "While we are here go immerse a bit!",
     "title": "404 - Page Not Found"
   },
-  "patreonTiers": {
-    "consumer": "Consumer",
-    "donator": "Donator",
-    "enthusiast": "Enthusiast"
-  },
   "save": "Save",
   "time": {
     "justNow": "Just now"

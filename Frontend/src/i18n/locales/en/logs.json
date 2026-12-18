@@ -38,14 +38,6 @@
     "tagsLabel": "Tags (optional)"
   },
   "celebration": {
-    "duels": {
-      "draw": "The duel ended in a draw",
-      "gained": "+{{amount}} {{metric}}",
-      "lost": "{{username}} won this duel",
-      "title": "Duel progress",
-      "won": "You won the duel!",
-      "you": "You"
-    },
     "success": "Log successful!"
   },
   "common": {
@@ -107,7 +99,7 @@
     "submitting": "Logging...",
     "submitVideos_one": "Log {{count}} video",
     "submitVideos_other": "Log {{count}} videos",
-    "subtitle": "Log what you read, watch, play, or hear in Japanese",
+    "subtitle": "Log what you read, watch, play, or hear",
     "tagsLabel": "Tags (Optional)",
     "timeSpent": "Time Spent",
     "timeSpentOptional": "Time Spent (optional)",

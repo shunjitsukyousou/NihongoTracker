@@ -15,7 +15,6 @@
     "fieldMustBeNumber": "{{field}} must be a number",
     "invalidMediaId": "Invalid media id",
     "mediaNotFound": "Media not found",
-    "moderationFieldRequired": "At least one moderation field must be provided",
     "nativeTitleRequired": "Native title cannot be empty",
     "unknownUsers": "Unknown users: {{usernames}}"
   },
@@ -62,33 +61,6 @@
     "invalidValue": "That customization option does not exist",
     "locked": "You have not unlocked that customization option yet",
     "titleNotUnlocked": "You have not unlocked that title yet"
-  },
-  "duel": {
-    "expired": "This challenge has expired",
-    "invalidDuration": "The duel must last between 1 and {{max}} days",
-    "invalidId": "Invalid duel ID",
-    "invalidMediaType": "Invalid media type for the duel",
-    "invalidMetric": "Invalid duel metric",
-    "invalidTarget": "The duel target must be greater than 0",
-    "notChallenger": "Only the challenger can cancel this duel",
-    "notFinished": "Only finished duels can be replayed",
-    "notFound": "Duel not found",
-    "notOpponent": "Only the challenged user can respond to this duel",
-    "notParticipant": "You are not part of this duel",
-    "notPending": "This duel is no longer pending",
-    "opponentRequired": "Choose an opponent",
-    "self": "You cannot duel yourself",
-    "tooMany": "Too many open duels (maximum {{max}})",
-    "invalidMedia": "Choose up to {{max}} valid works",
-    "mediaRequired": "Choose at least one work",
-    "invalidScope": "Invalid duel scope",
-    "invalidVisibility": "Invalid duel visibility",
-    "full": "This duel is full (maximum {{max}} players)",
-    "private": "This duel is private",
-    "alreadyJoined": "You already joined this duel",
-    "creatorLeave": "Cancel the duel instead of leaving it",
-    "notEnoughParticipants": "At least two players must join",
-    "notActive": "This duel is not active"
   },
   "favorites": {
     "invalidAction": "The action must be add or remove",
@@ -206,30 +178,6 @@
     "notFound": "Review not found",
     "summaryLength": "The summary must have {{min}} to {{max}} characters"
   },
-  "mediaRequest": {
-    "alreadyReviewed": "This request has already been reviewed",
-    "invalidAction": "action must be \"approve\" or \"reject\"",
-    "invalidId": "Invalid request id",
-    "invalidType": "A valid media type is required",
-    "nativeTitleRequired": "A native title is required",
-    "notFound": "Media request not found",
-    "tooManyPending": "You already have {{max}} pending requests. Wait for them to be reviewed before submitting more."
-  },
-  "patreon": {
-    "badgeColorTierRequired": "Custom badge colors are only available for Consumer tier supporters",
-    "badgeTextNotAllowed": "Custom badge text contains language that is not allowed",
-    "badgeTextTierRequired": "Custom badge text is only available for Enthusiast and Consumer tier supporters",
-    "badgeTextTooLong": "Custom badge text must be 20 characters or less",
-    "badgeVisibilityTierRequired": "Badge visibility can only be changed by active supporters",
-    "invalidBadgeColor": "Badge color must be a valid hex color, \"rainbow\", \"primary\", or \"secondary\"",
-    "invalidBadgeTextColor": "Badge text color must be a valid hex color, \"primary-content\", or \"secondary-content\"",
-    "invalidBadgeVisibility": "Badge visibility must be a boolean value",
-    "membershipCheckFailed": "Could not check Patreon membership. Try again or reconnect Patreon.",
-    "notConfigured": "Patreon OAuth is not configured on this server",
-    "notLinked": "Link a Patreon account before checking its membership",
-    "oauthNotConfigured": "OAuth is not configured properly on this server",
-    "useOauthFlow": "Please use the OAuth flow to link your Patreon account"
-  },
   "search": {
     "failed": "Search operation failed"
   },
@@ -240,7 +188,6 @@
     "fieldsRequired": "Name and color are required",
     "invalidId": "Invalid tag ID",
     "limitReached": "You can only create up to {{max}} tags",
-    "limitReachedTier": "You can only create up to {{max}} tags with your current tier",
     "nameExists": "A tag with this name already exists",
     "notFound": "Tag not found"
   },
@@ -270,8 +217,6 @@
     "fieldNotFinite": "{{field}} must be a finite number",
     "fieldNotJsonString": "{{field}} must be a JSON string",
     "fileTooLarge": "File size exceeds the {{max}}MB limit",
-    "gifAvatarTierRequired": "Animated GIF avatars are only available on the Enthusiast and Consumer Patreon tiers",
-    "gifBannerTierRequired": "Animated GIF banners are only available on the Enthusiast and Consumer Patreon tiers",
     "gifCropFailed": "Failed to crop animated GIF",
     "gifDimensionsUnknown": "Could not determine GIF dimensions for cropping",
     "gifOnlyMetadata": "GIF crop metadata can only be used with GIF files",
@@ -287,7 +232,6 @@
     "invalidCursor": "That feed cursor is invalid",
     "invalidScope": "That feed scope is invalid",
     "invalidType": "That activity type is invalid",
-    "pinTierRequired": "Pinning to your profile requires an Enthusiast or Consumer membership",
     "unavailable": "This log cannot appear in the feed",
     "invalidReaction": "Choose a supported reaction",
     "notFound": "Activity not found",
@@ -297,26 +241,10 @@
     "commentNotFound": "Comment not found",
     "commentNotFoundOrForbidden": "Comment not found or you are not its author"
   },
-  "follow": {
-    "self": "You cannot follow yourself"
-  },
   "levelRecommendations": {
     "dismissalLimit": "You reached the limit of hidden titles",
     "invalidMedia": "Choose a valid title to hide",
     "tierRequired": "Filters and hidden titles require an active Enthusiast or Consumer tier"
-  },
-  "mediaRecommendation": {
-    "alreadyResolved": "This recommendation was already resolved",
-    "duplicate": "You already recommended this title to this user",
-    "fieldsRequired": "Choose a recipient and media",
-    "followRequired": "You can only recommend media to users who follow you",
-    "invalidId": "That recommendation ID is invalid",
-    "invalidMediaType": "That media type is invalid",
-    "invalidStatus": "That recommendation status is invalid",
-    "mediaNotFound": "Media not found",
-    "messageTooLong": "Messages must be {{max}} characters or less",
-    "notFound": "Recommendation not found",
-    "self": "You cannot recommend media to yourself"
   },
   "privacy": {
     "immersionRestricted": "This user has limited who can see their immersion activity",
@@ -343,23 +271,6 @@
     "usernameTaken": "That username is already taken",
     "displayNameInvalid": "Invalid display name",
     "displayNameTooLong": "Display name must be 32 characters or less"
-  },
-  "post": {
-    "disabled": "Posts are not available yet",
-    "notFound": "Post not found",
-    "empty": "Write something or add an image",
-    "contentTooLong": "Posts must be {{max}} characters or less",
-    "tooManyImages": "A post can have at most {{max}} images",
-    "invalidImageList": "The image list is invalid",
-    "invalidImageUrl": "That image link is not valid",
-    "unsupportedImageHost": "Images from {{host}} are not supported. Use a link from a supported site.",
-    "hostedImagesTierRequired": "Uploading images requires an Enthusiast or Consumer membership. You can still add image links.",
-    "hostedImageQuota": "You can upload {{max}} images every 30 days. You have {{remaining}} left.",
-    "invalidImage": "Only JPEG, PNG, WebP, and GIF images are allowed",
-    "imageTooLarge": "Images must be {{max}} MB or less",
-    "invalidDecoration": "The post decoration is invalid",
-    "decorationTierRequired": "Post decorations require an Enthusiast or Consumer membership",
-    "decorationImageRequired": "Choose a background image"
   },
   "insights": {
     "tierRequired": "Insights require an active Enthusiast or Consumer tier",

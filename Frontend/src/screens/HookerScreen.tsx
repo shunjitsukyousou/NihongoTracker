@@ -54,7 +54,6 @@ import {
   ChevronRight,
   ChevronLeft,
   Brain,
-  LockKeyhole,
 } from 'lucide-react';
 import useMutationObserver from '../hooks/useMutationObserver';
 import type { Socket } from 'socket.io-client';
@@ -272,24 +271,7 @@ function TextHooker() {
   useEffect(() => { setNativeSource('lunahook'); }, [nativeBridge]);
   const queryClient = useQueryClient();
   const user = useUserDataStore((state) => state.user);
-  const hasPatreonAccess =
-    (user?.patreon?.isActive && user?.patreon?.tier) ||
-    user?.roles?.includes('admin');
-  const hasSessionIntelligenceAccess = Boolean(
-    user?.roles?.includes('admin') ||
-      (user?.patreon?.isActive &&
-        (user.patreon.tier === 'enthusiast' ||
-          user.patreon.tier === 'consumer'))
-  );
-  const availableHookerThemes = hasPatreonAccess
-    ? HOOKER_THEME_OPTIONS
-    : HOOKER_THEME_OPTIONS.filter(
-        (themeOption) =>
-          themeOption.value === '' ||
-          themeOption.value === 'light' ||
-          themeOption.value === 'dark' ||
-          themeOption.value === 'system'
-      );
+  const availableHookerThemes = HOOKER_THEME_OPTIONS;
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(false);
   const [quickLogDefaults, setQuickLogDefaults] =
     useState<QuickLogInitialValues | null>(null);
@@ -1239,18 +1221,6 @@ function TextHooker() {
       mediaQuery.removeEventListener('change', onSystemThemeChange);
     };
   }, []);
-
-  useEffect(() => {
-    if (
-      !hasPatreonAccess &&
-      hookerTheme !== '' &&
-      hookerTheme !== 'light' &&
-      hookerTheme !== 'dark' &&
-      hookerTheme !== 'system'
-    ) {
-      setHookerTheme('system');
-    }
-  }, [hasPatreonAccess, hookerTheme]);
 
   useEffect(() => {
     localStorage.setItem('texthooker_websocketUrl', websocketUrl);
@@ -3177,8 +3147,7 @@ function TextHooker() {
                           </div>
                         </div>
                         <div className="mt-3 border-t border-base-content/10 pt-3">
-                          {hasSessionIntelligenceAccess ? (
-                            entry.intelligence ? (
+                          {entry.intelligence ? (
                               <button
                                 type="button"
                                 className="btn btn-outline btn-sm w-full"
@@ -3193,18 +3162,7 @@ function TextHooker() {
                               <p className="text-xs text-base-content/70">
                                 {t('hooker.intelligence.historicalUnavailable')}
                               </p>
-                            )
-                          ) : (
-                            <a
-                              href="https://www.patreon.com/nihongotracker"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-ghost btn-sm w-full"
-                            >
-                              <LockKeyhole className="w-4 h-4" />
-                              {t('hooker.intelligence.enthusiastOnly')}
-                            </a>
-                          )}
+                            )}
                         </div>
                       </div>
                     ))}
@@ -3541,7 +3499,7 @@ function TextHooker() {
                       {t('hooker.intelligence.settingsTitle')}
                     </h4>
 
-                    {hasSessionIntelligenceAccess && currentSessionLines > 0 && (
+                    {currentSessionLines > 0 && (
                       <div className="surface-muted p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <h5 className="font-semibold">
@@ -3607,8 +3565,7 @@ function TextHooker() {
                       </div>
                     )}
 
-                    {hasSessionIntelligenceAccess ? (
-                      <>
+                    <>
                         <p className="text-sm text-base-content/70">
                           {t('hooker.intelligence.settingsHint')}
                         </p>
@@ -3676,23 +3633,7 @@ function TextHooker() {
                           </DropdownSelect>
                         </Field>
                       )}
-                      </>
-                    ) : (
-                      <div role="alert" className="alert alert-soft alert-info">
-                        <LockKeyhole className="w-5 h-5" />
-                        <div className="min-w-0">
-                          <p className="text-sm">
-                            {t('hooker.intelligence.lockedHint')}
-                          </p>
-                          <RouterLink
-                            to="/support"
-                            className="link link-hover text-sm font-semibold"
-                          >
-                            {t('hooker.intelligence.upgrade')}
-                          </RouterLink>
-                        </div>
-                      </div>
-                    )}
+                    </>
                   </div>
                 )}
 

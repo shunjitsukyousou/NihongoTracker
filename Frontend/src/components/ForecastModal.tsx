@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,7 +23,6 @@ import Field from './ui/Field';
 import Button from './ui/Button';
 import DatePickerInput from './ui/DatePickerInput';
 import RowButton from './ui/RowButton';
-import { buttonClass } from './ui/buttons';
 
 type InitialMedia = Pick<
   IMediaDocument,
@@ -113,12 +111,7 @@ export default function ForecastModal({
   } | null>(null);
   const [searching, setSearching] = useState(false);
   const debouncedQuery = useDebounce(query, 300);
-  const tier = user?.patreon?.tier;
-  const canManage = Boolean(
-    user?.roles?.includes('admin') ||
-      (user?.patreon?.isActive &&
-        (tier === 'enthusiast' || tier === 'consumer'))
-  );
+  const canManage = Boolean(user);
 
   useEffect(() => {
     if (!open) return;
@@ -287,21 +280,7 @@ export default function ForecastModal({
       actions={actions}
       size="lg"
     >
-      {!canManage ? (
-        <div role="alert" className="alert alert-info alert-vertical">
-          <div>
-            <p className="font-semibold">{t('forecast.lockedTitle')}</p>
-            <p className="text-sm">{t('forecast.lockedBody')}</p>
-          </div>
-          <Link
-            to="/support"
-            className={buttonClass({ variant: 'primary', size: 'sm' })}
-            onClick={onClose}
-          >
-            {t('forecast.upgrade')}
-          </Link>
-        </div>
-      ) : (
+      {canManage && (
         <div className="space-y-4">
           {!forecast && !selected && (
             <Field label={t('forecast.media')}>

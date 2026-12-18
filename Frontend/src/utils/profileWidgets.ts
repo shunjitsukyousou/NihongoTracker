@@ -44,11 +44,6 @@ export const PROFILE_WIDGETS: ProfileWidgetMeta[] = [
     ownerOnly: true,
   },
   {
-    id: 'duels',
-    labelKey: 'profileWidgets.duels.label',
-    ownerOnly: true,
-  },
-  {
     id: 'achievements',
     labelKey: 'profileWidgets.achievements.label',
   },

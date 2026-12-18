@@ -10,7 +10,7 @@ export const DEFAULT_CUSTOM_THEME: ICustomTheme = {
 };
 
 export const FREE_THEMES = ['system', 'light', 'dark'];
-export const PATREON_THEMES = [
+export const EXTRA_THEMES = [
   'winter',
   'cupcake',
   'bumblebee',
@@ -30,7 +30,7 @@ export const PATREON_THEMES = [
   'abyss',
 ];
 // Keep aligned with PROFILE_BASE_THEMES in Backend services/customThemes.ts.
-export const PROFILE_BASE_THEMES = ['light', 'dark', ...PATREON_THEMES];
+export const PROFILE_BASE_THEMES = ['light', 'dark', ...EXTRA_THEMES];
 const BASE_THEME_PREFIX = 'builtin:';
 
 export function toProfileBaseThemeId(theme: string): string {
@@ -49,22 +49,14 @@ export function formatThemeName(theme: string): string {
   return theme.charAt(0).toUpperCase() + theme.slice(1);
 }
 
-type ThemeAccessUser = Pick<IUser, 'patreon' | 'roles'> | null;
+type ThemeAccessUser = Pick<IUser, 'roles'> | null;
 
 export function canManageCustomThemes(user?: ThemeAccessUser): boolean {
-  return Boolean(
-    user?.roles?.includes('admin') ||
-      (user?.patreon?.isActive &&
-        (user.patreon.tier === 'enthusiast' ||
-          user.patreon.tier === 'consumer')),
-  );
+  return Boolean(user);
 }
 
 export function canShowProfileTheme(user?: ThemeAccessUser): boolean {
-  return Boolean(
-    user?.roles?.includes('admin') ||
-      (user?.patreon?.isActive && user.patreon.tier === 'consumer'),
-  );
+  return Boolean(user);
 }
 
 export function getSavedCustomThemes(

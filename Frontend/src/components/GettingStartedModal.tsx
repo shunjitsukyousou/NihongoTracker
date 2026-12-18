@@ -192,17 +192,6 @@ export default function GettingStartedModal({
               </p>
             </div>
           </section>
-          <p className="mt-4 text-sm text-base-content/70">
-            {t('onboarding.guidelinesPrefix')}{' '}
-            <Link
-              to="/guidelines"
-              className="link link-primary font-medium"
-              onClick={onClose}
-            >
-              {t('onboarding.guidelinesLink')}
-            </Link>
-            .
-          </p>
         </>
       )}
     </Modal>

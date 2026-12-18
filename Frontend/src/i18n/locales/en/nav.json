@@ -1,6 +1,5 @@
 {
   "native": {
-    "supportTitle": "Support NihongoTracker",
     "achievements": "Achievements",
     "mediaDetails": "Media",
     "home": "Home",
@@ -12,11 +11,9 @@
     "account": "Account",
     "preferences": "Preferences",
     "privacy": "Privacy",
-    "subscription": "Subscription",
     "advanced": "Advanced",
     "help": "Help",
     "legal": "Help and legal documents",
-    "refunds": "Refunds",
     "texthooker": "Texthooker",
     "sharedLog": "Shared log",
     "unsavedTitle": "Unsaved changes",
@@ -62,10 +59,11 @@
   "onboarding": {
     "skip": "Skip",
     "next": "Next",
+    "finish": "Get started",
     "step": "{{current}} of {{total}}",
     "welcome": {
       "title": "Welcome to NihongoTracker",
-      "description": "Turn the stories you enjoy into a Japanese learning habit.",
+      "description": "Turn the stories you enjoy into a language learning habit.",
       "media": "Anime, novels, manga, games, and more",
       "hint": "Log your immersion, see your progress, and grow at your own pace."
     },
@@ -81,20 +79,9 @@
     },
     "progress": {
       "title": "Find your rhythm",
-      "description": "Choose a small goal and make Japanese part of your day.",
+      "description": "Choose a small goal and make immersion part of your day.",
       "goalsTitle": "Goals that fit you",
       "goalsDescription": "Set daily, weekly, or deadline-based goals."
-    },
-    "plans": {
-      "title": "Help NihongoTracker grow",
-      "description": "Core tracking is free. If you want to support the project, these plans add tools and customization.",
-      "price": "{{price}} USD/month",
-      "donator": "A supporter badge, more themes, and name effects in your own colors.",
-      "enthusiast": "Includes Donator, immersion planning, session insights, and animated customization.",
-      "consumer": "Includes Enthusiast, exclusive frames, and a custom theme on your public profile.",
-      "hint": "Choose your plan and complete payment on Patreon. You can also support later using the heart in the top bar.",
-      "support": "Support on Patreon",
-      "continueFree": "Continue for free"
     }
   },
   "offline": {
@@ -150,11 +137,7 @@
     "explore": "Explore",
     "community": "Community",
     "connect": "Connect",
-    "guidelines": "Community Guidelines",
     "privacy": "Privacy Policy",
-    "refund": "Refund Policy",
-    "requestMedia": "Request Media",
-    "support": "Support",
     "terms": "Terms of Service"
   },
   "mobileNavigation": {
@@ -163,11 +146,8 @@
     "profile": "Profile"
   },
   "links": {
-    "admin": "Admin",
     "calculator": "Calculator",
     "android": "Android app",
-    "donate": "Donate",
-    "duels": "Duels",
     "desktop": "Desktop app",
     "features": "Features",
     "home": "Home",
@@ -193,18 +173,15 @@
   "titles": {
     "notFound": "Page not found",
     "about": "About",
-    "admin": "Admin",
     "calculator": "Calculator",
     "changelog": "Changelog",
     "createLog": "Create Log",
     "sessionTimer": "Session timer",
     "android": "Android app",
     "desktop": "Desktop app",
-    "duels": "Duels",
     "extensionConnect": "Connect extension",
     "features": "Features",
     "goals": "Goals",
-    "guidelines": "Community Guidelines",
     "home": "Home",
     "list": "List",
     "lists": "Lists",
@@ -213,16 +190,12 @@
     "notifications": "Notifications",
     "recommendations": "Recommendations",
     "privacy": "Privacy Policy",
-    "requestMedia": "Request Media",
     "sections": {
       "activity": "Activity",
-      "followers": "followers",
-      "following": "following",
       "goals": "goals",
       "immersionList": "immersion list",
       "lists": "lists",
       "media": "Media",
-      "moderation": "moderation",
       "profile": "profile",
       "reviews": "Reviews",
       "stats": "stats",
@@ -230,7 +203,6 @@
     },
     "settings": "Settings",
     "sharedLog": "Shared Log",
-    "support": "Support",
     "terms": "Terms of Service",
     "userSection": "{{username}}'s {{section}}",
     "browse": "Browse",

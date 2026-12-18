@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   BookOpen,
@@ -6,11 +5,7 @@ import {
   Flame,
   Gamepad2,
   Headphones,
-  MessageCircle,
-  Pencil,
   Pin,
-  PinOff,
-  Trash2,
   Tv,
   Video,
   Star,
@@ -18,28 +13,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
-import { deletePostFn } from "../../api/postsApi";
-import { pinActivityFn, unpinActivityFn } from "../../api/activitiesApi";
 import LogCard from "../LogCard";
-import {
-  IPostActivityMetadata,
-  IPostDecoration,
-  IPostImage,
-  ISocialActivity,
-} from "../../types";
-import { renderMarkdownWithSpoilers } from "../../utils/markdown";
-import MarkdownContent from "../ui/MarkdownContent";
-import Button from "../ui/Button";
-import Modal from "../ui/Modal";
-import PostComposer from "./PostComposer";
-import PostImages from "./PostImages";
-import {
-  backgroundLayerStyle,
-  borderFrameStyle,
-  hasPostDecoration,
-} from "../../utils/postDecoration";
-import { getApiErrorMessage } from "../../utils/apiError";
+import { ISocialActivity } from "../../types";
 import { formatRelativeDateInTimezone } from "../../utils/timezone";
 import { getMediaTypeClasses } from "../../constants/mediaColors";
 import { getLogTypeLabelKey } from "../../utils/logTypes";
@@ -47,8 +22,6 @@ import UserAvatar from "../UserAvatar";
 import ActivityComments from "./ActivityComments";
 import FeedCard from "./FeedCard";
 import SocialActions from "./SocialActions";
-import { invalidateSocialQueries } from "../../utils/socialQueries";
-import { hasEnthusiastAccess } from "../../utils/premiumAccess";
 import { useUserDataStore } from "../../store/userData";
 import { useDateFormatting } from "../../hooks/useDateFormatting";
 import { displayNameOf } from '../../utils/displayName';
@@ -144,26 +117,6 @@ function metadataString(activity: ISocialActivity, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-function postMetadata(activity: ISocialActivity): IPostActivityMetadata | null {
-  if (activity.type !== "post" || !activity.metadata) return null;
-  const metadata = activity.metadata;
-  const images = Array.isArray(metadata.images)
-    ? (metadata.images as IPostImage[])
-    : [];
-  return {
-    postId: typeof metadata.postId === "string" ? metadata.postId : activity.targetId,
-    content: typeof metadata.content === "string" ? metadata.content : "",
-    sensitive: metadata.sensitive === true,
-    editedAt: typeof metadata.editedAt === "string" ? metadata.editedAt : null,
-    decoration: hasPostDecoration(
-      metadata.decoration as IPostDecoration | null | undefined,
-    )
-      ? (metadata.decoration as IPostDecoration)
-      : null,
-    images,
-  };
-}
-
 function metadataNumber(activity: ISocialActivity, key: string): number {
   const value = activity.metadata?.[key];
   return typeof value === "number" ? value : 0;
@@ -213,41 +166,8 @@ export default function ActivityCard({
   const { t } = useTranslation("social");
   const { t: tCommon } = useTranslation("common");
   const { formatDateTime } = useDateFormatting();
-  const queryClient = useQueryClient();
   const { user: currentUser } = useUserDataStore();
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [editingPost, setEditingPost] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const post = postMetadata(activity);
-  const frameStyle = post?.decoration
-    ? borderFrameStyle(post.decoration.border)
-    : null;
-  const backgroundStyle = post?.decoration
-    ? backgroundLayerStyle(post.decoration.background)
-    : null;
-  const isOwnActivity = currentUser?._id === activity.actor._id;
-  const canModerate = Boolean(
-    currentUser?.roles?.includes("admin") || currentUser?.roles?.includes("mod"),
-  );
-  const deletePostMutation = useMutation({
-    mutationFn: () => deletePostFn(post?.postId ?? activity.targetId),
-    onSuccess: async () => {
-      setConfirmingDelete(false);
-      toast.success(t("posts.deleted"));
-      await invalidateSocialQueries(queryClient);
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
-  const canPin = hasEnthusiastAccess(currentUser);
-  const pinMutation = useMutation({
-    mutationFn: () =>
-      pinned ? unpinActivityFn() : pinActivityFn(activity._id),
-    onSuccess: async () => {
-      toast.success(t(pinned ? "posts.unpinnedToast" : "posts.pinnedToast"));
-      await invalidateSocialQueries(queryClient);
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const handleDescriptionExpandedChange = useCallback(
     (expanded: boolean) => setDescriptionExpanded(expanded),
@@ -319,14 +239,6 @@ export default function ActivityCard({
         };
       case "media_review":
         return { Icon: Star, action: t("activity.review"), subject: summary };
-      case "duel_won":
-        return {
-          Icon: Award,
-          action: t("activity.duelWon"),
-          subject: metadataString(activity, "opponentUsername"),
-        };
-      case "post":
-        return { Icon: MessageCircle, action: "", subject: "" };
       default:
         return { Icon: BookOpen, action: t("activity.generic"), subject: "" };
     }
@@ -337,7 +249,7 @@ export default function ActivityCard({
     (mediaType === "vn"
       ? Boolean(activity.metadata?.isAdultImage)
       : Boolean(activity.metadata?.isAdult));
-  const hasMediaCover = Boolean(mediaImage && linkedMediaPath && !post);
+  const hasMediaCover = Boolean(mediaImage && linkedMediaPath);
   const commentsId = `activity-${activity._id}-comments`;
 
   // Log activities show the same card as the profile log list, built from the current log.
@@ -368,8 +280,6 @@ export default function ActivityCard({
         id={`activity-${activity._id}`}
         surface={surface}
         highlighted={highlighted}
-        frameStyle={frameStyle}
-        backgroundStyle={backgroundStyle}
         expanded={descriptionExpanded}
         cover={
           hasMediaCover && linkedMediaPath
@@ -441,23 +351,6 @@ export default function ActivityCard({
               </div>
             </header>
 
-            {post ? (
-              <>
-                {post.content && (
-                  <MarkdownContent
-                    className="prose prose-sm mt-2 max-w-none break-words text-base-content/90"
-                    html={renderMarkdownWithSpoilers(post.content, {
-                      allowImages: false,
-                    })}
-                  />
-                )}
-                <PostImages
-                  images={post.images}
-                  username={activity.actor.username}
-                  sensitive={post.sensitive}
-                />
-              </>
-            ) : (
             <div className="mt-2 flex min-w-0 items-start gap-2 text-sm leading-relaxed">
               {!hasMediaCover && (
                 <Icon
@@ -487,9 +380,8 @@ export default function ActivityCard({
                 )}
               </p>
             </div>
-            )}
 
-            {!post && description && description !== activityCopy.subject && (
+            {description && description !== activityCopy.subject && (
               <ExpandableActivityText
                 text={description}
                 readMoreLabel={t("activity.readMore")}
@@ -524,75 +416,9 @@ export default function ActivityCard({
                     {metricParts.join(" · ")}
                   </span>
                 )}
-                {post?.editedAt && (
-                  <span className="text-xs text-base-content/70">
-                    {t("posts.edited")}
-                  </span>
-                )}
               </div>
 
               <div className="card-actions ml-auto items-center gap-0">
-                {post && isOwnActivity && (pinned || canPin) && (
-                  <Button
-                    appearance="ghost"
-                    size="sm"
-                    shape="square"
-                    className="text-base-content/60"
-                    aria-label={t(pinned ? "posts.unpin" : "posts.pin")}
-                    title={t(pinned ? "posts.unpin" : "posts.pin")}
-                    disabled={pinMutation.isPending}
-                    onClick={() => pinMutation.mutate()}
-                  >
-                    {pinned ? (
-                      <PinOff className="h-4 w-4" />
-                    ) : (
-                      <Pin className="h-4 w-4" />
-                    )}
-                  </Button>
-                )}
-                {post && isOwnActivity && !pinned && !canPin && (
-                  <span
-                    className="tooltip tooltip-left"
-                    data-tip={t("posts.pinLocked")}
-                  >
-                    <Button
-                      appearance="ghost"
-                      size="sm"
-                      shape="square"
-                      className="text-base-content/60"
-                      aria-label={t("posts.pinLocked")}
-                      disabled
-                    >
-                      <Pin className="h-4 w-4" />
-                    </Button>
-                  </span>
-                )}
-                {post && isOwnActivity && (
-                  <Button
-                    appearance="ghost"
-                    size="sm"
-                    shape="square"
-                    className="text-base-content/60"
-                    aria-label={t("posts.edit")}
-                    title={t("posts.edit")}
-                    onClick={() => setEditingPost(true)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                )}
-                {post && (isOwnActivity || canModerate) && (
-                  <Button
-                    appearance="ghost"
-                    size="sm"
-                    shape="square"
-                    className="text-base-content/60"
-                    aria-label={t("posts.delete")}
-                    title={t("posts.delete")}
-                    onClick={() => setConfirmingDelete(true)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
                 <SocialActions
                   activityId={activity._id}
                   likes={activity.reactionCounts.like ?? 0}
@@ -613,48 +439,6 @@ export default function ActivityCard({
         </div>
       )}
 
-      {post && editingPost && (
-        <Modal
-          open
-          size="lg"
-          title={t("posts.editTitle")}
-          onClose={() => setEditingPost(false)}
-        >
-          <PostComposer
-            post={{ ...post, visibility: activity.visibility }}
-            onDone={() => setEditingPost(false)}
-            onCancel={() => setEditingPost(false)}
-          />
-        </Modal>
-      )}
-
-      {post && (
-        <Modal
-          open={confirmingDelete}
-          size="sm"
-          title={t("posts.deleteTitle")}
-          onClose={() => setConfirmingDelete(false)}
-          actions={
-            <>
-              <Button
-                appearance="ghost"
-                onClick={() => setConfirmingDelete(false)}
-              >
-                {t("posts.cancel")}
-              </Button>
-              <Button
-                variant="error"
-                loading={deletePostMutation.isPending}
-                onClick={() => deletePostMutation.mutate()}
-              >
-                {t("posts.deleteConfirm")}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-base-content/70">{t("posts.deleteBody")}</p>
-        </Modal>
-      )}
     </div>
   );
 }

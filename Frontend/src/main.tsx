@@ -110,31 +110,19 @@ const MediaWriteReview = lazy(() => import('./screens/MediaWriteReview.tsx'));
 const ReviewDetailScreen = lazy(
   () => import('./screens/ReviewDetailScreen.tsx'),
 );
-const AdminScreen = lazy(() => import('./screens/AdminScreen.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
-const GuidelinesScreen = lazy(() => import('./screens/GuidelinesScreen.tsx'));
-const SupportScreen = lazy(() => import('./screens/SupportScreen.tsx'));
 const PrivacyPolicyScreen = lazy(
   () => import('./screens/PrivacyPolicyScreen.tsx'),
 );
 const TermsOfServiceScreen = lazy(
   () => import('./screens/TermsOfServiceScreen.tsx'),
 );
-const RefundPolicyScreen = lazy(
-  () => import('./screens/RefundPolicyScreen.tsx'),
-);
 const ChangelogScreen = lazy(() => import('./screens/ChangelogScreen.tsx'));
 const TextHookerDashboard = lazy(
   () => import('./screens/TextHookerDashboard.tsx'),
 );
-const ProfileModerationScreen = lazy(
-  () => import('./screens/ProfileModerationScreen.tsx'),
-);
 const AchievementsScreen = lazy(
   () => import('./screens/AchievementsScreen.tsx'),
-);
-const MediaRequestScreen = lazy(
-  () => import('./screens/MediaRequestScreen.tsx'),
 );
 const BrowseScreen = lazy(() => import('./screens/BrowseScreen.tsx'));
 const ListsDiscoverScreen = lazy(
@@ -144,11 +132,9 @@ const MediaListDetailScreen = lazy(
   () => import('./screens/MediaListDetailScreen.tsx'),
 );
 const UserListsScreen = lazy(() => import('./screens/UserListsScreen.tsx'));
-const ConnectionsScreen = lazy(() => import('./screens/ConnectionsScreen.tsx'));
 const ExtensionConnectScreen = lazy(
   () => import('./screens/ExtensionConnectScreen.tsx'),
 );
-const DuelsScreen = lazy(() => import('./screens/DuelsScreen.tsx'));
 const RecommendationsScreen = lazy(
   () => import('./screens/RecommendationsScreen.tsx'),
 );
@@ -177,14 +163,10 @@ const router = createBrowserRouter(
         <Route path="desktop" element={<DesktopAppScreen />} />
         <Route path="android" element={<AndroidAppScreen />} />
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
-        <Route path="guidelines" element={<GuidelinesScreen />} />
-        <Route path="support" element={<SupportScreen />} />
         <Route path="privacy" element={<PrivacyPolicyScreen />} />
         <Route path="terms" element={<TermsOfServiceScreen />} />
-        <Route path="refund-policy" element={<RefundPolicyScreen />} />
         <Route path="changelog" element={<ChangelogScreen />} />
         <Route path="texthooker" element={<TextHookerDashboard />} />
-        <Route path="admin" element={<AdminScreen />} />
         <Route path="/shared-log/:logId" element={<SharedLogScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
@@ -195,16 +177,7 @@ const router = createBrowserRouter(
           <Route path="list" element={<ListScreen />} />
           <Route path="lists" element={<UserListsScreen />} />
           <Route path="goals" element={<GoalsScreen />} />
-          <Route path="moderation" element={<ProfileModerationScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
-          <Route
-            path="followers"
-            element={<ConnectionsScreen direction="followers" />}
-          />
-          <Route
-            path="following"
-            element={<ConnectionsScreen direction="following" />}
-          />
         </Route>
         <Route path="review/:reviewId" element={<ReviewDetailScreen />} />
         <Route element={<ProtectedRoutes />}>
@@ -215,9 +188,7 @@ const router = createBrowserRouter(
           <Route path="matchmedia" element={<MatchMedia />} />
           <Route path="notifications" element={<NotificationsScreen />} />
           <Route path="recommendations" element={<RecommendationsScreen />} />
-          <Route path="duels" element={<DuelsScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
-          <Route path="media-request" element={<MediaRequestScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
           <Route
             path=":mediaType/:mediaId/texthooker"

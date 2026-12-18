@@ -3,7 +3,6 @@ import LogCard from '../components/LogCard';
 import PlaylistBatchCard from '../components/PlaylistBatchCard';
 import ActivityCard from '../components/social/ActivityCard';
 import { getActivityFeedFn } from '../api/activitiesApi';
-import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import { isMobileApp } from '../utils/nativeRuntime';
 import ProgressBar from '../components/ProgressBar';
@@ -12,7 +11,6 @@ import ImmersionGoals from '../components/ImmersionGoals';
 import ImmersionHeatmap from '../components/ImmersionHeatmap';
 import FavoriteMedia from '../components/FavoriteMedia';
 import CurrentMedia from '../components/CurrentMedia';
-import DuelsWidget from '../components/duels/DuelsWidget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
@@ -56,7 +54,6 @@ import {
   LayoutList,
   Trophy,
   Star,
-  MessageCircle,
   Tag,
   X,
 } from 'lucide-react';
@@ -157,12 +154,8 @@ function ProfileScreen() {
   const canBulkEditLogs = Boolean(loggedUser?.username && username && loggedUser.username === username) ||
     Boolean(loggedUser?.roles?.includes('admin'));
   const [visibleActivityCount, setVisibleActivityCount] = useState(limit);
-  const featureFlags = useFeatureFlags();
   // The activity API needs a session, so anonymous visitors see only logs and achievements.
   const canSeeActivities = Boolean(loggedUser);
-  const canSeePosts =
-    canSeeActivities &&
-    (featureFlags.posts || Boolean(loggedUser?.roles?.includes('admin')));
 
   const feedKindOptions: Array<{
     label: string;
@@ -172,17 +165,12 @@ function ProfileScreen() {
     { label: t('feed.all'), value: 'all', icon: Star },
     { label: t('feed.logs'), value: 'logs', icon: LayoutList },
     { label: t('feed.achievements'), value: 'achievements', icon: Trophy },
-    ...(canSeePosts
-      ? [{ label: t('feed.posts'), value: 'posts' as const, icon: MessageCircle }]
-      : []),
   ];
   const showsLogs = feedKind === 'all' || feedKind === 'logs';
   const showsAchievements = feedKind === 'all' || feedKind === 'achievements';
 
   const sortFieldOptions =
-    feedKind === 'posts'
-      ? [{ value: 'date', label: t('sort.date') }]
-      : feedKind === 'achievements'
+    feedKind === 'achievements'
       ? [
           { value: 'date', label: t('sort.date') },
           { value: 'rarity', label: t('sort.rarity') },
@@ -244,9 +232,7 @@ function ProfileScreen() {
       'readingSpeed',
     ];
     const achievementOnlyFields = ['rarity', 'points'];
-    if (feedKind === 'posts' && sortBy !== 'date') {
-      setSortBy('date');
-    } else if (feedKind === 'achievements' && logOnlyFields.includes(sortBy)) {
+    if (feedKind === 'achievements' && logOnlyFields.includes(sortBy)) {
       setSortBy('date');
     } else if (feedKind === 'logs' && achievementOnlyFields.includes(sortBy)) {
       setSortBy('date');
@@ -565,7 +551,6 @@ function ProfileScreen() {
     data: postPages,
     fetchNextPage: fetchNextPosts,
     hasNextPage: hasNextPosts,
-    isFetchingNextPage: isFetchingNextPosts,
   } = useInfiniteQuery({
     queryKey: ['profilePosts', username],
     queryFn: ({ pageParam }) =>
@@ -613,7 +598,6 @@ function ProfileScreen() {
     };
     const kindMatches = (activity: ISocialActivity) => {
       if (feedKind === 'all') return true;
-      if (feedKind === 'posts') return activity.type === 'post';
       if (feedKind === 'logs') {
         return Boolean(
           activity.log && (filterType === 'all' || activity.log.type === filterType)
@@ -626,7 +610,6 @@ function ProfileScreen() {
       pinnedActivity: pinned && kindMatches(pinned) && matches(pinned) ? pinned : null,
       filteredPosts: postPages.pages
         .flatMap((page) => page.activities)
-        .filter((activity) => feedKind !== 'posts' || activity.type === 'post')
         .filter(matches)
         .sort((a, b) => {
           const diff =
@@ -887,7 +870,6 @@ function ProfileScreen() {
       </div>
     ) : null,
     immersionGoals: username ? <ImmersionGoals username={username} /> : null,
-    duels: username && isOwner ? <DuelsWidget username={username} /> : null,
     achievements: username ? (
       <AchievementShowcaseWidget username={username} />
     ) : null,
@@ -1525,36 +1507,6 @@ function ProfileScreen() {
                   ))}
                 </div>
               )
-            ) : feedKind === 'posts' ? (
-              <>
-                {!pinnedActivity && filteredPosts.length === 0 ? (
-                  <div className="card w-full surface p-4">
-                    <p className="text-center text-base-content/70">
-                      {searchTerm || dateRange
-                        ? t('feed.noPostsMatch')
-                        : t('feed.noPosts')}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {pinnedActivity && (
-                      <ActivityCard activity={pinnedActivity} surface="default" pinned />
-                    )}
-                    {filteredPosts.map((post) => (
-                      <ActivityCard key={post._id} activity={post} surface="default" />
-                    ))}
-                  </div>
-                )}
-                {hasNextPosts && (
-                  <button
-                    className="btn btn-primary w-full sm:btn-wide mt-2 self-center"
-                    onClick={() => void fetchNextPosts()}
-                    disabled={isFetchingNextPosts}
-                  >
-                    {isFetchingNextPosts ? <Spinner size="sm" /> : t('loadMore')}
-                  </button>
-                )}
-              </>
             ) : feedKind === 'logs' ? (
               // Show ONLY logs (original log card rendering)
               <>

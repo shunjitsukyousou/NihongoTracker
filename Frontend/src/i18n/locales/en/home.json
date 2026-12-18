@@ -55,8 +55,25 @@
     "noDifficulty": "No data",
     "comfort": "Estimated comfort",
     "fullBonusAt": "Full bonus at {{target}} Jiten",
-    "units": { "time": "minutes", "chars": "characters", "pages": "pages", "episodes": "episodes" },
-    "types": { "reading": "Reading", "lightNovel": "Light Novel", "manga": "Manga", "vn": "Visual Novel", "game": "Video Game", "book": "Book", "anime": "Anime", "video": "Video", "movie": "Movie", "tvShow": "TV Show", "audio": "Audio" }
+    "units": {
+      "time": "minutes",
+      "chars": "characters",
+      "pages": "pages",
+      "episodes": "episodes"
+    },
+    "types": {
+      "reading": "Reading",
+      "lightNovel": "Light Novel",
+      "manga": "Manga",
+      "vn": "Visual Novel",
+      "game": "Video Game",
+      "book": "Book",
+      "anime": "Anime",
+      "video": "Video",
+      "movie": "Movie",
+      "tvShow": "TV Show",
+      "audio": "Audio"
+    }
   },
   "common": {
     "close": "Close"
@@ -85,22 +102,13 @@
       "all": "All activity",
       "logs": "Logs",
       "achievements": "Achievements",
-      "globalFeed": "Global Feed",
+      "globalFeed": "Activity",
       "allTypes": "All types",
-      "subtitle": "See what the community is immersing in right now",
-      "empty": "No activity for the selected filters.",
-      "emptyScopes": {
-        "following": "There is no activity from people you follow yet.",
-        "global": "There is no public activity yet."
-      },
-      "followingHint": "Follow learners from their profiles to build your feed.",
+      "subtitle": "Your recent logs, achievements, and notes",
+      "empty": "There is no activity yet.",
       "loadError": "The activity feed could not be loaded.",
       "loadMore": "Load more activity",
       "retry": "Try again",
-      "scopes": {
-        "following": "Following",
-        "global": "Global"
-      },
       "tracked": "tracked"
     },
     "time": {
@@ -160,8 +168,6 @@
   "onboarding": {
     "back": "Back",
     "beFair": "Keep dates honest",
-    "guidelinesLink": "community guidelines",
-    "guidelinesPrefix": "For more details, read the",
     "importBody": "Already have logs in another tracker? You can import them from Settings. Or skip this and start fresh today.",
     "importLink": "Go to import settings",
     "importTitle": "Bring your old logs, if you want",
@@ -183,7 +189,7 @@
   "features": {
     "hero": {
       "badge": "Built for immersion",
-      "title": "Track the Japanese you <hl>read, watch, and hear</hl>",
+      "title": "Track the languages you <hl>read, watch, and hear</hl>",
       "subtitle": "Log your immersion, see the numbers, earn XP, and join clubs with other learners.",
       "ctaPrimary": "Start for Free"
     },
@@ -199,7 +205,7 @@
     "categories": {
       "tracking": {
         "title": "Smart Immersion Tracking",
-        "description": "Log the Japanese content you read, watch, play, and hear",
+        "description": "Log the content you read, watch, play, and hear",
         "items": {
           "multiMedia": {
             "title": "Multi-Media Support",
@@ -271,7 +277,7 @@
         "items": {
           "xpLeveling": {
             "title": "XP & Leveling System",
-            "description": "Earn experience points and level up your Japanese skills"
+            "description": "Earn experience points and level up your language skills"
           },
           "streaks": {
             "title": "Daily Streak Tracking",
@@ -371,7 +377,7 @@
       "steps": {
         "track": {
           "title": "Track Everything",
-          "description": "Log anime, manga, books, and any Japanese content with detailed metrics."
+          "description": "Log anime, manga, books, and any content in the languages you study, with detailed metrics."
         },
         "analyze": {
           "title": "Analyze Progress",
@@ -420,7 +426,7 @@
     "statsBullet2": "Activity heatmap, streaks & daily averages",
     "statsBullet3": "Filter by time range, medium, or tags",
     "trackEveryType": "Track every type of immersion",
-    "tagline": "The best way to <verb></verb> your Japanese immersion",
+    "tagline": "The best way to <verb></verb> your language immersion",
     "taglineVerbs": {
       "track": "track",
       "gamify": "gamify",

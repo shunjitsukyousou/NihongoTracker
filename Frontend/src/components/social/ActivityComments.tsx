@@ -503,12 +503,6 @@ export default function ActivityComments({
                   {t('comments.count', { count: content.length })}
                 </span>
                 <div className="flex flex-col items-end gap-2">
-                  <Link
-                    to="/guidelines"
-                    className="link link-primary text-right text-xs"
-                  >
-                    {t('comments.readGuidelines')}
-                  </Link>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

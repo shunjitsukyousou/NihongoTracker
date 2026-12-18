@@ -8,29 +8,12 @@ import {
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
-import {
-  Handshake,
-  Heart,
-  Inbox,
-  Lock,
-  Share2,
-  Swords,
-  UserRoundCheck,
-  UserRoundPlus,
-} from 'lucide-react';
-import { getDuelHeadToHeadFn } from '../api/duelsApi';
-import CreateDuelModal from './duels/CreateDuelModal';
-import {
-  followUserFn,
-  getUserFn,
-  unfollowUserFn,
-} from '../api/trackerApi';
+import { Inbox, Lock, Share2 } from 'lucide-react';
+import { getUserFn } from '../api/trackerApi';
 import { AxiosError } from 'axios';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { OutletProfileContextType } from '../types';
-import { getPatreonBadgeProps } from '../utils/patreonBadge';
-import { usePatreonBadgeText } from '../hooks/usePatreonBadgeText';
 import {
   getNameEffectRender,
   getProfileAccentStyle,
@@ -42,7 +25,6 @@ import UserAvatar from './UserAvatar';
 import ImmersionPresence from './ImmersionPresence';
 import { useOfflineImage } from '../hooks/useOfflineImage';
 import { useUserDataStore } from '../store/userData';
-import Spinner from './ui/Spinner';
 import {
   applyAppTheme,
   canManageCustomThemes,
@@ -80,10 +62,8 @@ function PrivateProfileNotice({ username }: { username: string }) {
 
 export default function ProfileHeader() {
   const { t } = useTranslation('profile');
-  const badgeText = usePatreonBadgeText();
   const { username = '' } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const currentUser = useUserDataStore((state) => state.user);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -137,7 +117,6 @@ export default function ProfileHeader() {
     toast.error(getApiErrorMessage(userError));
   }, [isPrivateProfile, navigate, userError]);
 
-  const patreonBadge = getPatreonBadgeProps(user?.patreon);
   const customization = user?.customization;
   const nameEffect = getNameEffectRender(customization);
   const equippedTitle = customization?.equippedTitle
@@ -148,28 +127,6 @@ export default function ProfileHeader() {
     user?.signature?.value
   );
   const isOwnProfile = currentUser?.username === user?.username;
-  const [duelOpen, setDuelOpen] = useState(false);
-  const { t: tDuels } = useTranslation('duels');
-  const headToHeadQuery = useQuery({
-    queryKey: ['duels', 'h2h', user?.username],
-    queryFn: () => getDuelHeadToHeadFn(user?.username as string),
-    enabled: Boolean(currentUser && user && !isOwnProfile),
-    staleTime: 60_000,
-    meta: { persist: false },
-  });
-  const headToHead = headToHeadQuery.data;
-  const followMutation = useMutation({
-    mutationFn: () =>
-      user?.social?.isFollowing
-        ? unfollowUserFn(username)
-        : followUserFn(username),
-    onSuccess: ({ relationship }) => {
-      queryClient.setQueriesData({ queryKey: ['user', username] }, (previous: typeof user) =>
-        previous ? { ...previous, social: relationship } : previous
-      );
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
 
   if (isPrivateProfile) {
     return <PrivateProfileNotice username={username} />;
@@ -249,15 +206,6 @@ export default function ProfileHeader() {
                     {equippedTitle}
                   </span>
                 )}
-                {patreonBadge && (
-                  <div
-                    className={`badge badge-sm gap-1.5 shadow-sm ${patreonBadge.colorClass}`}
-                    style={patreonBadge.style}
-                  >
-                    <Heart className="h-3 w-3 fill-current" />
-                    <span className="font-bold">{badgeText(patreonBadge)}</span>
-                  </div>
-                )}
               </div>
               {signatureStat && (
                 <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
@@ -271,62 +219,8 @@ export default function ProfileHeader() {
               {!isLoadingUser && user?.username && (
                 <ImmersionPresence username={user.username} />
               )}
-              {!isLoadingUser && user?.social && (
-                <div className="mt-2 flex items-center justify-center gap-4 text-sm text-white/90 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] sm:justify-start">
-                  <Link
-                    to={`/user/${encodeURIComponent(user.username)}/followers`}
-                    className="link link-hover"
-                  >
-                    <span className="font-semibold">
-                      {user.social.followerCount.toLocaleString()}
-                    </span>{' '}
-                    {t('social.followers')}
-                  </Link>
-                  <Link
-                    to={`/user/${encodeURIComponent(user.username)}/following`}
-                    className="link link-hover"
-                  >
-                    <span className="font-semibold">
-                      {user.social.followingCount.toLocaleString()}
-                    </span>{' '}
-                    {t('social.following')}
-                  </Link>
-                </div>
-              )}
-              {currentUser && !isOwnProfile && user && headToHead && headToHead.total > 0 && (
-                <div
-                  className="mt-1 flex items-center justify-center gap-1.5 text-sm text-white/90 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] sm:justify-start"
-                  title={tDuels('h2h.title', { username: user.username })}
-                >
-                  <Swords className="h-4 w-4" aria-hidden="true" />
-                  {tDuels('h2h.chip', {
-                    wins: headToHead.wins,
-                    losses: headToHead.losses,
-                    draws: headToHead.draws,
-                  })}
-                </div>
-              )}
             </div>
             <div className="native-profile-actions flex items-center gap-2 sm:ml-auto">
-              {currentUser && isOwnProfile && (
-                <Link
-                  to="/duels"
-                  className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
-                >
-                  <Swords className="h-4 w-4" />
-                  {tDuels('page.title')}
-                </Link>
-              )}
-              {currentUser && !isOwnProfile && user && (
-                <button
-                  type="button"
-                  onClick={() => setDuelOpen(true)}
-                  className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
-                >
-                  <Swords className="h-4 w-4" />
-                  {tDuels('modal.challengeButton')}
-                </button>
-              )}
               {currentUser && isOwnProfile && (
                 <Link
                   to="/recommendations"
@@ -335,35 +229,6 @@ export default function ProfileHeader() {
                   <Inbox className="h-4 w-4" />
                   {t('social.recommendations')}
                 </Link>
-              )}
-              {currentUser && !isOwnProfile && user && (
-                <button
-                  type="button"
-                  onClick={() => followMutation.mutate()}
-                  className={`btn btn-sm gap-2 shadow-sm backdrop-blur-sm ${
-                    user.social?.isFollowing
-                      ? 'bg-base-100/95 text-base-content hover:bg-base-100'
-                      : 'btn-primary'
-                  }`}
-                  disabled={followMutation.isPending}
-                >
-                  {followMutation.isPending ? (
-                    <Spinner size="sm" />
-                  ) : user.social?.isFollowing ? (
-                    user.social.mutualFollow ? (
-                      <Handshake className="h-4 w-4" />
-                    ) : (
-                      <UserRoundCheck className="h-4 w-4" />
-                    )
-                  ) : (
-                    <UserRoundPlus className="h-4 w-4" />
-                  )}
-                  {user.social?.isFollowing
-                    ? user.social.mutualFollow
-                      ? t('social.friends')
-                      : t('social.followingLabel')
-                    : t('social.follow')}
-                </button>
               )}
               {currentUser && isOwnProfile && user?.socialAccess?.statistics !== false && (
                 <button
@@ -380,13 +245,6 @@ export default function ProfileHeader() {
           </div>
         </div>
       </div>
-      {currentUser && !isOwnProfile && user && (
-        <CreateDuelModal
-          open={duelOpen}
-          onClose={() => setDuelOpen(false)}
-          opponent={{ username: user.username, avatar: user.avatar }}
-        />
-      )}
       {username && (
         <ShareStatsModal
           username={username}

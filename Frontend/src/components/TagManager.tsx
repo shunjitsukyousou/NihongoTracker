@@ -1,7 +1,7 @@
 import Spinner from './ui/Spinner';
 import { useState } from 'react';
 import Field from './ui/Field';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getUserTagsByUsernameFn,
@@ -23,17 +23,6 @@ export default function TagManager() {
   const [editColor, setEditColor] = useState('#3b82f6');
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
-
-  // Determine max tags based on Patreon tier
-  const getMaxTags = () => {
-    const tier = user?.patreon?.tier;
-    if (tier === 'consumer') return 25;
-    if (tier === 'enthusiast') return 15;
-    if (tier === 'donator') return 7;
-    return 3; // Default for non-patrons
-  };
-
-  const maxTags = getMaxTags();
 
   const { data: tags = [], isLoading } = useQuery({
     queryKey: ['tags', user?.username],
@@ -157,7 +146,6 @@ export default function TagManager() {
           <button
             className="btn btn-primary btn-sm"
             onClick={openCreateModal}
-            disabled={tags.length >= maxTags}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -176,39 +164,6 @@ export default function TagManager() {
             {t('tags.manager.createTag')}
           </button>
         </div>
-
-        {tags.length >= maxTags && (
-          <div className="alert alert-warning">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-            <span>
-              {t('tags.manager.maxReached', { max: maxTags })}
-              {!user?.patreon?.tier && (
-                <span className="ml-1">
-                  <Trans
-                    i18nKey="tags.manager.upgradeSuffix"
-                    ns="settings"
-                    components={{
-                      link: <a href="/support" className="link" />,
-                    }}
-                  />
-                </span>
-              )}
-            </span>
-          </div>
-        )}
 
         <div className="space-y-2">
           {tags.length === 0 ? (

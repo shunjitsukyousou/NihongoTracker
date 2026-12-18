@@ -33,7 +33,6 @@ export interface StatsCardDesign {
   accent: string;
   caption: string;
   showBanner: boolean;
-  showBadge: boolean;
   showTopMedia: boolean;
   topMediaCount: number;
   titleLanguage: StatsCardTitleLanguage;
@@ -46,7 +45,6 @@ export const DEFAULT_STATS_CARD_DESIGN: StatsCardDesign = {
   accent: '',
   caption: '',
   showBanner: false,
-  showBadge: true,
   showTopMedia: true,
   topMediaCount: 3,
   titleLanguage: 'native',
@@ -62,13 +60,8 @@ export function maxTopMedia(format: StatsCardFormat) {
   return MAX_TOP_MEDIA[format];
 }
 
-export function canCustomizeStatsCard(
-  user?: Pick<IUser, 'roles' | 'patreon'> | null
-) {
-  return Boolean(
-    user?.roles?.includes('admin') ||
-      (user?.patreon?.isActive && user.patreon.tier)
-  );
+export function canCustomizeStatsCard(user?: Pick<IUser, 'roles'> | null) {
+  return Boolean(user);
 }
 
 export function normalizeStatsCardDesign(
@@ -97,7 +90,6 @@ export function normalizeStatsCardDesign(
         : '',
     caption: supporter ? (design.caption ?? '').trim().slice(0, 60) : '',
     showBanner: supporter && Boolean(design.showBanner),
-    showBadge: design.showBadge !== false,
     showTopMedia: design.showTopMedia !== false,
     topMediaCount: Math.min(MAX_TOP_MEDIA[format], Math.max(1, count || 3)),
     titleLanguage:
@@ -120,13 +112,12 @@ export interface StatsCardLabels {
   streak: string;
   days: string;
   logs: string;
-  supporter: string;
   topMedia: string;
   mediaTypes: Record<string, string>;
 }
 
 export interface StatsCardData {
-  user: Pick<IUser, 'username' | 'avatar' | 'banner' | 'patreon'>;
+  user: Pick<IUser, 'username' | 'avatar' | 'banner'>;
   stats: Pick<IUserStats, 'totals' | 'streaks' | 'topMedia'>;
   dateLabel: string;
   labels: StatsCardLabels;
@@ -208,14 +199,6 @@ function toRgb(color: string): [number, number, number] {
 function withAlpha(color: string, alpha: number) {
   const [r, g, b] = toRgb(color);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function readableOn(color: string) {
-  const [r, g, b] = toRgb(color).map((channel) => {
-    const value = channel / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#14110f' : '#ffffff';
 }
 
 function seededRandom(seed: string) {
@@ -345,29 +328,6 @@ function blurredCover(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(small, x, y, w, h);
   ctx.restore();
-}
-
-function heart(ctx: Context, x: number, y: number, size: number) {
-  const s = size / 2;
-  ctx.beginPath();
-  ctx.moveTo(x, y + s * 0.9);
-  ctx.bezierCurveTo(
-    x - s * 1.4,
-    y - s * 0.1,
-    x - s * 0.7,
-    y - s * 1.2,
-    x,
-    y - s * 0.45
-  );
-  ctx.bezierCurveTo(
-    x + s * 0.7,
-    y - s * 1.2,
-    x + s * 1.4,
-    y - s * 0.1,
-    x,
-    y + s * 0.9
-  );
-  ctx.fill();
 }
 
 function sparkle(ctx: Context, x: number, y: number, size: number) {
@@ -536,16 +496,6 @@ function mediaTitle(
   return order.find((value) => value?.trim()) ?? item.mediaId;
 }
 
-function supporterTierLabel(
-  tier: NonNullable<IUser['patreon']>['tier'],
-  fallback: string
-) {
-  if (tier === 'consumer') return 'Avid Consumer';
-  if (tier === 'enthusiast') return 'Immersion Enthusiast';
-  if (tier === 'donator') return 'Donator';
-  return fallback;
-}
-
 export function drawStatsCard(
   ctx: Context,
   data: StatsCardData,
@@ -650,18 +600,10 @@ export function drawStatsCard(
   text(ctx, l.heading, w - PAD, 56 + top, 14, muted, 300, 500);
   ctx.restore();
 
-  const supporterBadge =
-    d.showBadge &&
-    Boolean(user.patreon?.isActive && user.patreon.tier) &&
-    !user.patreon?.hideBadge;
   const avatarCx = PAD + avatarSize / 2;
   const avatarCy = avatarY + avatarSize / 2;
   ctx.save();
   ctx.fillStyle = p.base100;
-  if (supporterBadge) {
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 22;
-  }
   ctx.beginPath();
   ctx.arc(avatarCx, avatarCy, avatarSize / 2 + 5, 0, Math.PI * 2);
   ctx.fill();
@@ -688,7 +630,7 @@ export function drawStatsCard(
   }
   ctx.restore();
   ctx.strokeStyle = accent;
-  ctx.lineWidth = supporterBadge ? 4 : 3;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(avatarCx, avatarCy, avatarSize / 2 + 3, 0, Math.PI * 2);
   ctx.stroke();
@@ -716,22 +658,15 @@ export function drawStatsCard(
   );
   ctx.restore();
 
-  let badgeWidth = 0;
-  let badgeLabel = '';
-  if (supporterBadge) {
-    badgeLabel = supporterTierLabel(user.patreon?.tier ?? null, l.supporter);
-    setFont(ctx, 14, 700);
-    badgeWidth = Math.min(220, ctx.measureText(badgeLabel).width + 50);
-  }
   const nameY = avatarCy + 10 + shift;
-  const nameWidth = text(
+  text(
     ctx,
     user.username,
     infoX,
     nameY,
     36,
     p.baseContent,
-    infoWidth - (badgeWidth ? badgeWidth + 14 : 0),
+    infoWidth,
     800
   );
   if (hasCaption) {
@@ -747,22 +682,6 @@ export function drawStatsCard(
     );
   }
   ctx.restore();
-
-  if (supporterBadge) {
-    const bx = infoX + nameWidth + 14;
-    const by = nameY - 24;
-    ctx.save();
-    ctx.shadowColor = withAlpha(accent, 0.55);
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = accent;
-    box(ctx, bx, by, badgeWidth, 30, 15);
-    ctx.fill();
-    ctx.restore();
-    const ink = readableOn(accent);
-    ctx.fillStyle = ink;
-    heart(ctx, bx + 19, by + 15, 14);
-    text(ctx, badgeLabel, bx + 32, by + 20, 14, ink, badgeWidth - 44, 700);
-  }
 
   const totals = stats.totals;
   const reading = safeNumber(totals.readingHours);

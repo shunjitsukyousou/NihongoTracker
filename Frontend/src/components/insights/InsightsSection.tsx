@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { ChartData, Point } from "chart.js";
@@ -10,7 +9,6 @@ import {
   ArrowUpRight,
   BellRing,
   Gauge,
-  Heart,
   Info,
   Lock,
   Mountain,
@@ -28,7 +26,6 @@ import type {
   IInsightsSpeedComparison,
   IInsightsSpeedPoint,
 } from "../../types";
-import { useUserDataStore } from "../../store/userData";
 import { useTimezone } from "../../hooks/useTimezone";
 import { useThemeColors } from "../../hooks/useThemeColors";
 import { getMediaTypeColor } from "../../constants/mediaColors";
@@ -38,7 +35,6 @@ import {
   getLocale,
   shiftByDayStart,
 } from "../../utils/timezone";
-import { hasEnthusiastAccess } from "../../utils/premiumAccess";
 import { numberWithCommas } from "../../utils/utils";
 import LineChart from "../LineChart";
 import DropdownSelect from "../ui/DropdownSelect";
@@ -241,49 +237,6 @@ function speedSeries(points: IInsightsSpeedPoint[]) {
 }
 
 // ─── Locked state ────────────────────────────────────────────────────────────
-
-function LockedInsights() {
-  const { t } = useTranslation("stats");
-  const features = [
-    { Icon: Gauge, key: "insights.locked.speed" },
-    { Icon: Mountain, key: "insights.locked.comfort" },
-    { Icon: Scale, key: "insights.locked.compare" },
-    { Icon: BellRing, key: "insights.locked.digest" },
-  ] as const;
-  return (
-    <section className="card surface">
-      <div className="card-body gap-4">
-        <div className="flex items-center gap-2">
-          <Lock className="h-5 w-5 text-secondary" />
-          <h2 className="card-title">{t("insights.title")}</h2>
-          <span className="badge badge-secondary badge-sm">
-            {t("insights.locked.badge")}
-          </span>
-        </div>
-        <p className="text-base-content/70">
-          {t("insights.locked.description")}
-        </p>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {features.map(({ Icon, key }) => (
-            <li
-              key={key}
-              className="surface-muted flex items-start gap-3 rounded-box p-3"
-            >
-              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-              <span className="text-sm">{t(key)}</span>
-            </li>
-          ))}
-        </ul>
-        <div>
-          <Link to="/support" className="btn btn-primary">
-            <Heart className="h-4 w-4" />
-            {t("insights.locked.cta")}
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 // ─── Reading speed ───────────────────────────────────────────────────────────
 
@@ -929,20 +882,15 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
 
 export default function InsightsSection() {
   const { t } = useTranslation("stats");
-  const { user } = useUserDataStore();
-  const canUse = hasEnthusiastAccess(user);
   const [compareMonths, setCompareMonths] = useState<number>(6);
   const statsLanguage = useStatsLanguage();
   const query = useQuery({
     queryKey: ["insights", "overview", compareMonths, statsLanguage],
     queryFn: () => getInsightsFn(compareMonths, statsLanguage),
-    enabled: canUse,
     staleTime: 5 * 60_000,
     placeholderData: (previous) => previous,
     retry: false,
   });
-
-  if (!canUse) return <LockedInsights />;
 
   return (
     <div className="space-y-6">

@@ -3,12 +3,10 @@ import {
   BookOpen,
   EyeOff,
   Headphones,
-  Lock,
   Play,
   Target,
   Users,
 } from 'lucide-react';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -141,15 +139,7 @@ function LevelRecommendations({
     placeholderData: (previous) => previous,
   });
   const data = query.data;
-  const canFilter = data?.canFilter ?? false;
-
-  useEffect(() => {
-    // A downgrade or expired tier must not leave filters that the server refuses.
-    // The type filter is free, so it stays.
-    if (data && !data.canFilter && hasPaidFilters) {
-      setFilters({ ...EMPTY_FILTERS, types: activeFilters.types });
-    }
-  }, [data, hasPaidFilters, activeFilters.types, setFilters]);
+  const canFilter = Boolean(data) && !data?.languageWithoutDifficulty;
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ['levelRecommendations'] });
@@ -342,17 +332,6 @@ function LevelRecommendations({
           </Button>
         )}
       </div>
-      {data && !canFilter && (
-        <div className="surface-muted flex flex-wrap items-center justify-between gap-3 p-3">
-          <p className="flex items-center gap-2 text-sm text-base-content/75">
-            <Lock className="h-4 w-4 shrink-0" />
-            {t('levelRecommendations.locked')}
-          </p>
-          <Link to="/support" className={BTN.actionPrimary}>
-            {t('levelRecommendations.lockedCta')}
-          </Link>
-        </div>
-      )}
     </div>
   );
 
