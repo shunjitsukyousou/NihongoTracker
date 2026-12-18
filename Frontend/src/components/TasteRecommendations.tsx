@@ -16,6 +16,7 @@ import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import { BTN } from './ui/buttons';
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
+import { useStatsLanguage } from '../store/statsLanguage';
 
 function itemTitle(item: ITasteRecommendationItem): string {
   return item.title.contentTitleEnglish || item.title.contentTitleRomaji || item.title.contentTitleNative;
@@ -42,9 +43,10 @@ function TasteRecommendations({ limit }: { limit: number }) {
     'recommendations:tasteFilters',
     () => EMPTY_FILTERS,
   );
+  const language = useStatsLanguage();
   const query = useQuery({
-    queryKey: ['tasteRecommendations', type, filters, limit],
-    queryFn: () => getTasteRecommendationsFn(type, filters, limit),
+    queryKey: ['tasteRecommendations', type, filters, limit, language],
+    queryFn: () => getTasteRecommendationsFn(type, filters, limit, language),
     staleTime: 10 * 60 * 1000,
     placeholderData: keepPreviousData,
   });

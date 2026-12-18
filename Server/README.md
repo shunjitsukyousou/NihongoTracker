@@ -30,7 +30,7 @@ cargo run --release
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
 - The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and reviews in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
 - `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
-- `catalogue.rs` keeps popular titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
+- `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - `anilist_sync.rs` makes logs from AniList activity every 30 minutes, and also when the server starts. The link with its access token is a document of its own, so no answer about the user contains the token.
 - A source that fails must not stop a log, a list, or a review.
@@ -56,6 +56,8 @@ cargo run --release
 - Daily and long-term goals can have a `language`. Null counts all languages.
 - Pages without characters use the same characters per page in all languages.
 - A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
+- Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
+- "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 
 ### Differences from the TypeScript server
 
@@ -94,10 +96,10 @@ Done:
 - [x] Languages on logs: the log forms, the texthooker, the AniList sync, bulk edits, and per-language XP
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 - [x] Media search in the languages of the user
+- [x] Browse and recommendations for the selected language, with Chinese titles in the catalogue
 
 To do:
 
-- [ ] Browse and recommendations for the selected language
 - [ ] Wording that is not only about Japanese
 
 - [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)

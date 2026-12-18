@@ -19,6 +19,8 @@ import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
 import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { useUserDataStore } from '../store/userData';
+import { useStatsLanguage } from '../store/statsLanguage';
+import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 
 const PAGE_SIZE = 24;
 const SECTION_SIZE = 6;
@@ -173,14 +175,16 @@ function BrowseSection({
   onViewAll: () => void;
 }) {
   const { t } = useTranslation('media');
+  const language = useStatsLanguage();
   const params: BrowseParams = {
     types,
+    language,
     sort: section.sort,
     limit: SECTION_SIZE,
     ...(section.difficulty ? DIFFICULTIES[section.difficulty] : {}),
   };
   const query = useQuery({
-    queryKey: ['browse', 'section', section.id, types],
+    queryKey: ['browse', 'section', section.id, types, language],
     queryFn: () => browseMediaFn(params),
     staleTime: 10 * 60 * 1000,
   });
@@ -311,9 +315,10 @@ export default function BrowseScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
 
+  const language = useStatsLanguage();
   const genresQuery = useQuery({
-    queryKey: ['browse', 'genres', types],
-    queryFn: () => getBrowseGenresFn(types),
+    queryKey: ['browse', 'genres', types, language],
+    queryFn: () => getBrowseGenresFn(types, language),
     staleTime: 60 * 60 * 1000,
   });
 
@@ -324,6 +329,7 @@ export default function BrowseScreen() {
   const params: BrowseParams = {
     q: q || undefined,
     types,
+    language,
     genres,
     year,
     sort,
@@ -355,6 +361,7 @@ export default function BrowseScreen() {
   return (
     <PageContainer className="space-y-10">
       <h1 className="sr-only">{t('browse.title')}</h1>
+      <StatsLanguageSwitcher />
       <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-3 lg:grid-cols-6">
         <div className="col-span-2 md:col-span-3 lg:col-span-1">
           <label htmlFor="browse-search" className={labelClass}>

@@ -568,7 +568,9 @@
     "subtitleNoHistory": "Easy titles to start with. Log some immersion and these suggestions will adapt to your level.",
     "tab": "For your level",
     "title": "For your level",
-    "undo": "Undo"
+    "undo": "Undo",
+    "noDifficulty": "Only Japanese titles have difficulty ratings, so this list is empty for other languages. Switch to Japanese or All languages, or try For you.",
+    "noDifficultyTitle": "Difficulty ratings exist only for Japanese titles."
   },
   "recommendations": {
     "accept": "Accept",

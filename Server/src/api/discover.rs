@@ -13,7 +13,7 @@ use crate::level_picks::{self, LISTENING, MAX_BONUS_PERCENT, READING};
 use crate::library::SEARCHABLE;
 use crate::log::Category;
 use crate::store::{Change, Kind};
-use crate::taste;
+use crate::{languages, taste};
 use crate::xp::{round, JITEN_MAX};
 
 const MAX_GENRES: usize = 5;
@@ -32,6 +32,14 @@ fn list<'a>(params: &'a Params, name: &'a str) -> Vec<&'a str> {
     values
 }
 
+/// The languages of the titles: the one of the request, or else all languages of the user.
+fn languages_of(app: &App, params: &Params) -> Result<Vec<String>> {
+    match params.one("language").filter(|value| *value != "all") {
+        None => Ok(languages::of_user(&app.store())),
+        Some(text) => languages::parse(text).map(|code| vec![code]).ok_or_else(|| ApiError::invalid("Invalid language")),
+    }
+}
+
 fn genres_of(params: &Params) -> Vec<String> {
     let genres = list(params, "genres").into_iter().filter(|genre| genre.chars().count() <= MAX_GENRE);
     genres.map(String::from).collect()
@@ -44,8 +52,9 @@ fn types_of(params: &Params, allowed: &[&'static str]) -> Vec<&'static str> {
     if types.is_empty() { allowed.to_vec() } else { types }
 }
 
-pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
+pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
+    let wanted = languages_of(&app, &params)?;
     let text: String = params.one("q").map(str::trim).unwrap_or_default().chars().take(MAX_QUERY).collect();
     let difficulty = |name| params.number(name).map(|value| round(value.clamp(0.0, JITEN_MAX), 100.0));
     let (mut low, mut high) = (difficulty("minJiten"), difficulty("maxJiten"));
@@ -72,21 +81,34 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Json<V
         },
         page: params.count("page", 1).clamp(1, MAX_PAGE),
         limit: params.count("limit", 24).clamp(1, 48),
+        languages: wanted,
     };
-    let found = if text.is_empty() { None } else { Some(media::find(&app, &filters.types, &text, None).await) };
+    let found = if text.is_empty() {
+        None
+    } else {
+        let language = (filters.languages.len() == 1).then(|| filters.languages[0].clone());
+        Some(media::find(&app, &filters.types, &text, language).await)
+    };
     let catalogue = app.library.catalogue.snapshot();
-    Json(browse::browse(&app.store(), &catalogue, &filters, found.as_deref(), Utc::now()))
+    Ok(Json(browse::browse(&app.store(), &catalogue, &filters, found.as_deref(), Utc::now())))
 }
 
-pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
-    let types = types_of(&Params::new(query), &SEARCHABLE);
+pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let wanted = languages_of(&app, &params)?;
+    let types = types_of(&params, &SEARCHABLE);
     let catalogue = app.library.catalogue.snapshot();
-    Json(json!({ "genres": browse::all_genres(&app.store(), &catalogue, &types) }))
+    Ok(Json(json!({ "genres": browse::all_genres(&app.store(), &catalogue, &types, &wanted) })))
 }
 
-/// Titles near the level of the user.
+/// Titles near the level of the user. The level uses Jiten difficulty, which only Japanese titles
+/// have, so another language gets no titles.
 pub async fn level(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
     let params = Params::new(query);
+    let language = params.one("language").filter(|value| *value != "all").and_then(languages::parse);
+    if language.as_deref().is_some_and(|code| code != languages::JAPANESE) {
+        return Json(json!({ "items": [], "hasHistory": false, "languageWithoutDifficulty": true }));
+    }
     let category = if params.one("category") == Some("listening") { Category::Listening } else { Category::Reading };
     // The bonus filter has steps of 5 percent.
     let percent = |name, or| params.number(name).map_or(or, |value: f64| round(value.clamp(0.0, MAX_BONUS_PERCENT) / 5.0, 1.0) * 5.0);
@@ -138,6 +160,7 @@ pub async fn taste(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
         },
         hide_listed: matches!(params.one("hideListed"), Some("true" | "1")),
         limit: params.count("limit", 12).clamp(1, 30),
+        languages: languages_of(&app, &params)?,
     };
     let history = taste::history(&app.store(), kind);
     let ids: Vec<&str> = history.iter().map(|(id, _)| id.as_str()).collect();

@@ -88,14 +88,16 @@ export async function getLevelRecommendationsFn(params: {
   category: LevelRecommendationCategory;
   limit?: number;
   filters?: LevelRecommendationFilters;
+  language?: string;
 }): Promise<ILevelRecommendationsResponse> {
-  const { category, limit, filters } = params;
+  const { category, limit, filters, language } = params;
   const { data } = await api.get<ILevelRecommendationsResponse>(
     '/media-recommendations/level',
     {
       params: {
         category,
         limit,
+        language,
         types: filters?.types.length ? filters.types.join(',') : undefined,
         genres: filters?.genres.length ? filters.genres.join(',') : undefined,
         shift: filters?.shift ? filters.shift : undefined,
@@ -134,7 +136,8 @@ export async function restoreLevelRecommendationFn(
 export async function getTasteRecommendationsFn(
   type: TasteRecommendationType,
   filters: TasteRecommendationFilters,
-  limit?: number
+  limit?: number,
+  language?: string
 ): Promise<ITasteRecommendationsResponse> {
   const { data } = await api.get<ITasteRecommendationsResponse>(
     '/media-recommendations/taste',
@@ -142,6 +145,7 @@ export async function getTasteRecommendationsFn(
       params: {
         type,
         limit,
+        language,
         genres: filters.genres.length ? filters.genres.join(',') : undefined,
         minScore: filters.minScore > 0 ? filters.minScore : undefined,
         sort: filters.sort === 'match' ? undefined : filters.sort,

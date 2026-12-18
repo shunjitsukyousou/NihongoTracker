@@ -16,6 +16,7 @@ import Spinner from '../components/ui/Spinner';
 import LevelRecommendations from '../components/LevelRecommendations';
 import TasteRecommendations from '../components/TasteRecommendations';
 import { displayNameOf } from '../utils/displayName';
+import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 
 const STATUS_CLASS: Record<MediaRecommendationStatus, string> = {
   pending: 'badge badge-warning badge-sm',
@@ -75,6 +76,7 @@ export default function RecommendationsScreen() {
         <p className="mt-1 text-base-content/70">
           {t('recommendations.pageSubtitle')}
         </p>
+        <StatsLanguageSwitcher className="mt-3" />
       </div>
 
       <div className="join mb-6" role="tablist">

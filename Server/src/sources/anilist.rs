@@ -75,13 +75,22 @@ pub struct List {
     kind_there: &'static str,
     formats: &'static [&'static str],
     pub pages: usize,
+    /// The country of the titles, and the language that the catalogue gives them.
+    country: &'static str,
+    pub language: &'static str,
 }
 
-pub const LISTS: [List; 4] = [
-    List { kind: "anime", kind_there: "ANIME", formats: &["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL"], pages: 12 },
-    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 10 },
-    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 6 },
-    List { kind: "movie", kind_there: "ANIME", formats: &["MOVIE"], pages: 4 },
+const SERIES: &[&str] = &["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL"];
+
+pub const LISTS: [List; 7] = [
+    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 12, country: "JP", language: "ja" },
+    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 10, country: "JP", language: "ja" },
+    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 6, country: "JP", language: "ja" },
+    List { kind: "movie", kind_there: "ANIME", formats: &["MOVIE"], pages: 4, country: "JP", language: "ja" },
+    // Donghua, manhua, and Chinese web novels. AniList has fewer of them.
+    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 4, country: "CN", language: "zh" },
+    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 3, country: "CN", language: "zh" },
+    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 2, country: "CN", language: "zh" },
 ];
 
 /// A tag needs this rank to describe a title.
@@ -218,10 +227,11 @@ pub fn features(media: &Value) -> Features {
     }
 }
 
-pub fn entry(media: &Value, kind: &str, trending: Option<i64>) -> Entry {
+pub fn entry(media: &Value, list: &List, trending: Option<i64>) -> Entry {
     Entry {
         source: Source::Anilist,
-        media: as_kind(convert(media), kind),
+        languages: vec![list.language.into()],
+        media: as_kind(convert(media), list.kind),
         votes: media["popularity"].as_i64(),
         // AniList uses 0 for a title without a score.
         rating: media["averageScore"].as_f64().filter(|score| *score > 0.0),
@@ -251,20 +261,20 @@ impl Sources {
         Ok(answer["data"].take())
     }
 
-    /// One page of popular Japanese titles, and whether more pages follow.
+    /// One page of popular titles of the country of the list, and whether more pages follow.
     pub async fn anilist_page(&self, list: &List, sort: &str, page: usize) -> std::result::Result<(Vec<Value>, bool), Failure> {
         let query = format!(
-            "query ($page: Int, $type: MediaType, $formats: [MediaFormat]) {{
+            "query ($page: Int, $type: MediaType, $formats: [MediaFormat], $country: CountryCode) {{
   Page(page: $page, perPage: {PAGE_SIZE}) {{
     pageInfo {{ hasNextPage }}
-    media(type: $type, format_in: $formats, countryOfOrigin: \"JP\", isAdult: false, sort: {sort}) {{
+    media(type: $type, format_in: $formats, countryOfOrigin: $country, isAdult: false, sort: {sort}) {{
       {TASTE_FIELDS}
       {MEDIA_FIELDS}
     }}
   }}
 }}"
         );
-        let variables = json!({ "page": page, "type": list.kind_there, "formats": list.formats });
+        let variables = json!({ "page": page, "type": list.kind_there, "formats": list.formats, "country": list.country });
         let mut data = self.graphql(&query, variables, None).await?;
         let has_more = data["Page"]["pageInfo"]["hasNextPage"] == true;
         let Value::Array(media) = data["Page"]["media"].take() else { return Ok((Vec::new(), false)) };

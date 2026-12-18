@@ -37,6 +37,22 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("Viewer")) => {
             json!({ "data": { "Viewer": { "id": 77, "name": "cat", "avatar": { "large": "https://s4.anilist.co/c.jpg" } } } })
         }
+        // Chinese titles: one donghua and one manhua.
+        "/anilist" if body["variables"]["country"] == "CN" => {
+            let format = body["variables"]["formats"][0].clone();
+            let mut media = match format.as_str() {
+                Some("TV") => vec![anime(50, "斗罗大陆", "Douluo Dalu", json!(26))],
+                Some("MANGA") => vec![anime(51, "斗破苍穹", "Doupo Cangqiong", Value::Null)],
+                _ => vec![],
+            };
+            for media in &mut media {
+                (media["popularity"], media["averageScore"]) = (json!(500), json!(75));
+                if format == "MANGA" {
+                    (media["type"], media["format"]) = (json!("MANGA"), json!("MANGA"));
+                }
+            }
+            json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
+        }
         "/anilist" if body["variables"]["formats"].is_array() => {
             let is_anime = body["variables"]["formats"][0] == "TV";
             let mut media = vec![anime(1, "猫物語", "Nekomonogatari", json!(4)), anime(3, "犬物語", "Inumonogatari", json!(12))];
@@ -76,6 +92,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         } else {
             json!([{ "id": "v3", "labels": [{ "id": 5 }], "vn": vn("v3") }])
         } }),
+        // Only v2 has a Chinese release.
+        "/vndb/vn" if body["sort"] == "votecount" && body["filters"].to_string().contains("zh-Hans") => {
+            json!({ "results": [{ "id": "v2" }], "more": false })
+        }
         "/vndb/vn" if body["sort"] == "votecount" => json!({ "results": [{ "id": "v1" }, { "id": "v2" }], "more": false }),
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
         "/vndb/vn" => {

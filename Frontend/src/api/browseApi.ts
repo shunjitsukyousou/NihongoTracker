@@ -32,6 +32,8 @@ export interface BrowseParams {
   sort?: BrowseSort;
   page?: number;
   limit?: number;
+  /** One language, or undefined for all languages of the user. */
+  language?: string;
 }
 
 export interface IBrowseItem {
@@ -71,16 +73,18 @@ export async function browseMediaFn(
       sort: params.sort,
       page: params.page,
       limit: params.limit,
+      language: params.language,
     },
   });
   return data;
 }
 
 export async function getBrowseGenresFn(
-  types: BrowseMediaType[]
+  types: BrowseMediaType[],
+  language?: string
 ): Promise<string[]> {
   const { data } = await api.get<{ genres: string[] }>('/media/browse/genres', {
-    params: { types: types.length ? types.join(',') : undefined },
+    params: { types: types.length ? types.join(',') : undefined, language },
   });
   return data.genres;
 }

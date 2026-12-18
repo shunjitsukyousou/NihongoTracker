@@ -2050,6 +2050,8 @@ export interface ILevelRecommendationsResponse {
   /** True when the user can use filters and hide titles. */
   canFilter: boolean;
   availableGenres?: string[];
+  /** The language has no difficulty ratings, so no titles fit a level. */
+  languageWithoutDifficulty?: boolean;
 }
 
 export type TasteReasonKind = 'tag' | 'writer' | 'director' | 'seiyuu' | 'developer';

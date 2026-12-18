@@ -5,6 +5,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
 use crate::catalogue::Snapshot;
+use crate::languages;
 use crate::library::Twins;
 use crate::media::card;
 use crate::reviews;
@@ -39,6 +40,8 @@ pub struct Filters<'a> {
     pub sort: Sort,
     pub page: usize,
     pub limit: usize,
+    /// Titles in other languages stay hidden.
+    pub languages: Vec<String>,
 }
 
 struct Candidate<'a> {
@@ -75,16 +78,24 @@ fn candidates<'a>(
     store: &'a Store,
     catalogue: &'a Snapshot,
     types: &'a [&'a str],
+    wanted: &'a [String],
     found: Option<&'a [(f64, Value)]>,
 ) -> Vec<Candidate<'a>> {
     let mut twins = Twins::default();
     let mut known: HashMap<(&str, &str), &Value> = HashMap::new();
     let key = |media: &'a Value| (media_type(media), media["contentId"].as_str().unwrap_or_default());
-    for media in store.all_media().filter(|media| types.contains(&media_type(media))) {
+    // A logged title is in the languages of its logs.
+    let logged: HashSet<&str> = store
+        .logs()
+        .filter(|log| wanted.iter().any(|code| code == languages::of_log(log)))
+        .filter_map(|log| log.media_id.as_deref())
+        .collect();
+    let is_logged = |media: &&Value| logged.contains(media["contentId"].as_str().unwrap_or_default());
+    for media in store.all_media().filter(|media| types.contains(&media_type(media))).filter(is_logged) {
         twins.add(media);
         known.insert(key(media), media);
     }
-    for entry in catalogue.of(types) {
+    for entry in catalogue.of(types).filter(|entry| entry.is_in(wanted)) {
         if !known.contains_key(&key(&entry.media)) && !twins.contains(&entry.media) {
             known.insert(key(&entry.media), &entry.media);
         }
@@ -155,7 +166,7 @@ pub fn browse(
     now: DateTime<Utc>,
 ) -> Value {
     let hides_adult = hides_adult(store);
-    let mut titles = candidates(store, catalogue, &filters.types, found);
+    let mut titles = candidates(store, catalogue, &filters.types, &filters.languages, found);
     titles.retain(|title| {
         // Without a search, these sorts show only titles that have a place or a rating.
         let has_rank = match filters.sort {
@@ -190,9 +201,9 @@ pub fn browse(
 }
 
 /// The most common genres of the types, by name.
-pub fn all_genres(store: &Store, catalogue: &Snapshot, types: &[&str]) -> Vec<String> {
+pub fn all_genres(store: &Store, catalogue: &Snapshot, types: &[&str], wanted: &[String]) -> Vec<String> {
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for title in candidates(store, catalogue, types, None) {
+    for title in candidates(store, catalogue, types, wanted, None) {
         genres(title.media).for_each(|genre| *counts.entry(genre).or_default() += 1);
     }
     let mut genres: Vec<(&str, usize)> = counts.into_iter().collect();

@@ -31,6 +31,7 @@ import Button from './ui/Button';
 import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import { BTN } from './ui/buttons';
+import { useStatsLanguage } from '../store/statsLanguage';
 
 const CATEGORIES: {
   value: LevelRecommendationCategory;
@@ -120,6 +121,7 @@ function LevelRecommendations({
     activeFilters.sort !== 'recommended';
   const hasActiveFilters = activeFilters.types.length > 0 || hasPaidFilters;
 
+  const language = useStatsLanguage();
   const query = useQuery({
     queryKey: [
       'levelRecommendations',
@@ -131,9 +133,10 @@ function LevelRecommendations({
       activeFilters.bonusMin,
       activeFilters.bonusMax,
       activeFilters.sort,
+      language,
     ],
     queryFn: () =>
-      getLevelRecommendationsFn({ category, limit, filters: activeFilters }),
+      getLevelRecommendationsFn({ category, limit, filters: activeFilters, language }),
     staleTime: 10 * 60 * 1000,
     placeholderData: (previous) => previous,
   });
@@ -443,9 +446,11 @@ function LevelRecommendations({
     </div>
   ) : (
     <p className="surface-muted p-4 text-sm text-base-content/65">
-      {hasActiveFilters
-        ? t('levelRecommendations.emptyFiltered')
-        : t('levelRecommendations.empty')}
+      {data?.languageWithoutDifficulty
+        ? t('levelRecommendations.noDifficulty')
+        : hasActiveFilters
+          ? t('levelRecommendations.emptyFiltered')
+          : t('levelRecommendations.empty')}
     </p>
   );
 
@@ -460,7 +465,9 @@ function LevelRecommendations({
             </h2>
             <p className="text-sm text-base-content/65">
               {data
-                ? data.hasHistory
+                ? data.languageWithoutDifficulty
+                  ? t('levelRecommendations.noDifficultyTitle')
+                  : data.hasHistory
                   ? t('levelRecommendations.subtitle', {
                       comfort: data.comfortJiten.toFixed(2),
                     })

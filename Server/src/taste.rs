@@ -176,6 +176,8 @@ pub struct Filters {
     /// Leaves out the titles of the immersion list.
     pub hide_listed: bool,
     pub limit: usize,
+    /// Titles in other languages stay out.
+    pub languages: Vec<String>,
 }
 
 /// `liked` has the features of the titles in the history.
@@ -192,7 +194,7 @@ pub fn recommend(
     }
     let least = if kind == "vn" { MIN_VN_VOTES } else { MIN_ANILIST_VOTES };
     let has_votes = |entry: &&Entry| entry.votes.unwrap_or(0) >= least;
-    let pool = catalogue.of(std::slice::from_ref(&kind)).filter(has_votes);
+    let pool = catalogue.of(std::slice::from_ref(&kind)).filter(has_votes).filter(|entry| entry.is_in(&filters.languages));
     let pool: Vec<(&Entry, &Features)> = pool.filter_map(|entry| Some((entry, entry.features.as_ref()?))).collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
     pool.iter().flat_map(|(_, features)| features.genres(kind)).for_each(|genre| *counts.entry(genre).or_default() += 1);

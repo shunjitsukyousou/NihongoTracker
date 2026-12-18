@@ -44,6 +44,18 @@ async fn fills_the_catalogue_once_a_week() {
     assert_eq!(ids(&easiest["items"]), ["v2", "3"], "the complete lists of Jiten give the difficulty");
     assert_eq!((&easiest["items"][0]["genres"], &easiest["items"][0]["rating"]), (&json!(["Drama"]), &json!(3.8)));
 
+    // Chinese titles stay out until the user learns Chinese, and one language shows only its titles.
+    let mut chinese = ids(&get(&page, "/media/browse?language=zh").await["items"]).into_iter().map(String::from).collect::<Vec<_>>();
+    chinese.sort();
+    assert_eq!(chinese, ["50", "51", "v2"]);
+    assert!(!ids(&get(&page, "/media/browse?language=ja").await["items"]).contains(&"50"));
+    call(&page, "PUT", "/users/me/immersion-languages", json!({ "languages": ["ja", "zh"] })).await;
+    let both = get(&page, "/media/browse").await;
+    assert!(ids(&both["items"]).contains(&"50") && ids(&both["items"]).contains(&"3"));
+    let level = get(&page, "/media-recommendations/level?language=zh").await;
+    assert_eq!((&level["items"], &level["languageWithoutDifficulty"]), (&json!([]), &json!(true)));
+    call(&page, "PUT", "/users/me/immersion-languages", json!({ "languages": ["ja"] })).await;
+
     sources.take("");
     app.refresh_catalogue().await;
     assert_eq!(sources.take(""), 0, "the catalogue is new");

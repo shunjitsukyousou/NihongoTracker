@@ -12,6 +12,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::languages;
 use crate::sources::{anilist, jiten, Failure, Sources};
 use crate::store::media_type;
 use crate::taste::Features;
@@ -30,7 +31,8 @@ const REFRESH_AFTER: i64 = 7 * 24 * 60 * 60 * 1000;
 const ANILIST_PAUSE: Duration = Duration::from_secs(4);
 /// VNDB allows 200 requests in 5 minutes, and one batch needs at least three.
 const VNDB_PAUSE: Duration = Duration::from_secs(5);
-const VNDB_PAGES: usize = 10;
+/// The languages of the VN lists, with their number of pages. Fewer VNs have a Chinese release.
+const VNDB_LANGUAGES: [(&str, usize); 2] = [("ja", 10), ("zh", 4)];
 const VNDB_BATCH: usize = 25;
 /// Jiten allows 120 requests in a minute.
 const JITEN_PAUSE: Duration = Duration::from_secs(1);
@@ -65,6 +67,14 @@ pub struct Entry {
     /// The place in the trending list of the source. 0 is the first.
     pub trending: Option<i64>,
     pub features: Option<Features>,
+    /// The languages in which the title exists, such as the languages of the releases of a VN.
+    /// Entries from before this field are Japanese.
+    #[serde(default = "japanese")]
+    pub languages: Vec<String>,
+}
+
+fn japanese() -> Vec<String> {
+    vec![languages::JAPANESE.into()]
 }
 
 fn key(kind: &str, id: &str) -> String {
@@ -78,6 +88,11 @@ impl Entry {
 
     fn key(&self) -> String {
         key(media_type(&self.media), self.id())
+    }
+
+    /// Whether the title exists in one of the languages.
+    pub fn is_in(&self, wanted: &[String]) -> bool {
+        self.languages.iter().any(|code| wanted.contains(code))
     }
 }
 
@@ -201,10 +216,19 @@ impl Catalogue {
     pub fn add(&self, mut added: Vec<Entry>) {
         let mut titles = self.snapshot().titles.clone();
         for entry in &mut added {
+            let Some(old) = titles.get(&entry.key()) else { continue };
             // The old difficulty stays until Jiten answers.
-            let old = titles.get(&entry.key()).map(|old| &old.media["jitenDifficulty"]);
-            if let Some(old) = old.filter(|old| !old.is_null() && entry.media["jitenDifficulty"].is_null()) {
-                entry.media["jitenDifficulty"] = old.clone();
+            let difficulty = &old.media["jitenDifficulty"];
+            if !difficulty.is_null() && entry.media["jitenDifficulty"].is_null() {
+                entry.media["jitenDifficulty"] = difficulty.clone();
+            }
+            // The lists of two languages can have the same VN.
+            if old.source == entry.source {
+                for code in &old.languages {
+                    if !entry.languages.contains(code) {
+                        entry.languages.push(code.clone());
+                    }
+                }
             }
         }
         self.write(|db| {
@@ -285,7 +309,7 @@ impl Catalogue {
                 let named = found.iter().filter(|media| media["title"]["native"].is_string());
                 let entry = |media: &Value| {
                     let place = media["id"].as_i64().and_then(|id| trending.get(&id).copied());
-                    anilist::entry(media, list.kind, place)
+                    anilist::entry(media, list, place)
                 };
                 self.collect(named.map(entry).collect(), added);
                 sources.pause(ANILIST_PAUSE).await;
@@ -298,16 +322,19 @@ impl Catalogue {
     }
 
     async fn read_vndb(&self, sources: &Sources, added: &mut HashSet<String>) -> Result<(), Failure> {
-        for page in 1..=VNDB_PAGES {
-            let (ids, has_more) = sources.patiently(|| sources.popular_vns(page)).await?;
-            for ids in ids.chunks(VNDB_BATCH) {
-                let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
-                let entries = sources.patiently(|| sources.vn_entries(&ids)).await?;
-                self.collect(entries, added);
-                sources.pause(VNDB_PAUSE).await;
-            }
-            if !has_more {
-                break;
+        for (language, pages) in VNDB_LANGUAGES {
+            for page in 1..=pages {
+                let (ids, has_more) = sources.patiently(|| sources.popular_vns(page, language)).await?;
+                for ids in ids.chunks(VNDB_BATCH) {
+                    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+                    let mut entries = sources.patiently(|| sources.vn_entries(&ids)).await?;
+                    entries.iter_mut().for_each(|entry| entry.languages = vec![language.into()]);
+                    self.collect(entries, added);
+                    sources.pause(VNDB_PAUSE).await;
+                }
+                if !has_more {
+                    break;
+                }
             }
         }
         Ok(())

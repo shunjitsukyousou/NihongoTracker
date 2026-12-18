@@ -257,11 +257,14 @@ impl Sources {
         Ok(found)
     }
 
-    /// The IDs of one page of VNs with a Japanese release, the most voted first, and whether more
-    /// pages follow.
-    pub async fn popular_vns(&self, page: usize) -> std::result::Result<(Vec<String>, bool), Failure> {
+    /// The IDs of one page of VNs with a release in a language, the most voted first, and whether
+    /// more pages follow.
+    pub async fn popular_vns(&self, page: usize, language: &str) -> std::result::Result<(Vec<String>, bool), Failure> {
+        let mut released = vec![json!("or")];
+        released.extend(languages::vndb_codes(language).into_iter().map(|code| json!(["lang", "=", code])));
+        let released = if released.len() == 2 { released.pop().unwrap_or_default() } else { json!(released) };
         let body = json!({
-            "filters": ["and", ["release", "=", ["lang", "=", "ja"]], ["votecount", ">=", MIN_VN_VOTES]],
+            "filters": ["and", ["release", "=", released], ["votecount", ">=", MIN_VN_VOTES]],
             "sort": "votecount", "reverse": true, "results": 100, "page": page,
         });
         let found = self.vndb_query("vn", &body).await?;
@@ -291,6 +294,7 @@ impl Sources {
                 rating: vn["rating"].as_f64(),
                 trending: None,
                 features: Some(features),
+                languages: vec![languages::JAPANESE.into()],
             }
         };
         Ok(vns.iter().map(entry).collect())
