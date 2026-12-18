@@ -49,6 +49,9 @@ cargo run --release
 - A custom program has the type `custom`, a name of the user, and a log type, in place of a title of the database (`POST /api/programs`). Its play sessions become logs without a title, with the name as the description, so the match page can give them a title later. To move a program to another title or name, the client saves the new one and deletes the old one.
 - `GET /api/programs/windows` lists the visible windows on Windows, so the user can pick a running program to add.
 - "Not a game" stores the path as an ignored program (`/api/programs/ignored`). The Advanced settings list them and can detect them again.
+- `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the TypeScript server. A plan keeps its title in the cache.
+- `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
+- `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
 
@@ -74,6 +77,8 @@ cargo run --release
 - All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
 - Wrapped has no percentile, because there are no other users.
+- The estimated time of a plan uses the reading speed of the language of the title.
+- The notifications have no changelog entry, and a digest never counts achievements.
 - The deletion of all data also removes past totals, and the owner stays an admin.
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
@@ -114,9 +119,9 @@ To do:
 - [x] Programs: link, launch, and focus tracking of play time on Windows
 - [x] Detection of games without a program from the window title, with one confirmation of the title
 - [x] The Programs page, programs with a custom name, and adding a program from the open windows
-- [ ] Forecasts and the weekly and monthly digest notifications (the settings are saved)
+- [x] Forecasts (the Immersion Planner), the notification list, and the weekly and monthly Insights digests
 - [ ] VN routes and endings (the Characters tab shows none)
-- [ ] The current media widget of the profile, and the notification list
+- [ ] The current media widget of the profile
 - [ ] CSV export, log import, and backups
 - [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows
 

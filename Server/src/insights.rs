@@ -98,7 +98,7 @@ fn speed_by_month(logs: &[&Log], months: &[Month]) -> (Vec<Value>, Speed) {
     (points.collect(), total)
 }
 
-fn percent_change(current: f64, previous: f64) -> Option<Value> {
+pub fn percent_change(current: f64, previous: f64) -> Option<Value> {
     (previous > 0.0).then(|| number(round((current - previous) / previous * 100.0, 10.0)))
 }
 
@@ -238,7 +238,7 @@ pub fn report(store: &Store, months_ago: Option<f64>, now: DateTime<Utc>) -> Val
 }
 
 /// The summary of a period. The first and the last day are included.
-fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
+pub fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
     let rule = day_rule(store);
     let (start, end) = (rule.start_of(first), rule.start_of(last + Days::new(1)));
     let logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();

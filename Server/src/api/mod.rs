@@ -2,9 +2,11 @@ mod activities;
 mod anilist;
 mod devices;
 mod discover;
+mod forecasts;
 mod lists;
 pub(crate) mod logs;
 mod media;
+mod notifications;
 mod params;
 mod programs;
 mod settings;
@@ -46,6 +48,8 @@ use crate::{goals, languages, long_term_goals, stats, title_match, uploads, user
 use params::Params;
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
+/// A digest is due at a local hour, so the check runs more often than once an hour.
+const DIGEST_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// A restored session can send many lines in one message.
 const MAX_SOCKET_MESSAGE: usize = 8 * 1024 * 1024;
 /// The events that wait for a slow device.
@@ -124,6 +128,13 @@ impl App {
                 tokio::time::sleep(Duration::from_secs(60)).await;
             }
         });
+        let app = self.clone();
+        tokio::spawn(async move {
+            loop {
+                app.send_digests();
+                tokio::time::sleep(DIGEST_INTERVAL).await;
+            }
+        });
         if !with_catalogue {
             return;
         }
@@ -134,6 +145,12 @@ impl App {
                 tokio::time::sleep(Duration::from_secs(60 * 60)).await;
             }
         });
+    }
+
+    fn send_digests(&self) {
+        if let Err(error) = crate::digest::run(&mut self.store(), Utc::now()) {
+            eprintln!("Insights digests failed: {error}");
+        }
     }
 
     pub async fn refresh_catalogue(&self) {
@@ -387,6 +404,15 @@ fn api() -> Router<App> {
             "/goals/long-term/{id}",
             get(long_term_goals).patch(update_long_term_goal).delete(delete_long_term_goal),
         )
+        .route("/goals/forecasts", get(forecasts::list).post(forecasts::create))
+        .route("/goals/forecasts/target-availability", get(forecasts::availability))
+        .route("/goals/forecasts/preview", post(forecasts::preview))
+        .route("/goals/forecasts/{id}", patch(forecasts::update).delete(forecasts::delete))
+        .route("/notifications/summary", get(notifications::summary))
+        .route("/notifications/list", get(notifications::list))
+        .route("/notifications/read", patch(notifications::read))
+        .route("/notifications/unread", patch(notifications::unread))
+        .route("/notifications/{id}", delete(notifications::delete))
         .route("/tags", post(tags::create))
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))

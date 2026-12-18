@@ -75,14 +75,17 @@ pub enum Kind {
     PlaySession,
     /// A program that the user marked as not a game. Its ID is the lowercase path of the file.
     IgnoredProgram,
+    /// A plan to finish a title by a date.
+    Forecast,
+    Notification,
 }
 
 impl Kind {
-    const ALL: [Kind; 19] = [
+    const ALL: [Kind; 21] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
         Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation, Kind::Anilist,
         Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program, Kind::PlaySession,
-        Kind::IgnoredProgram,
+        Kind::IgnoredProgram, Kind::Forecast, Kind::Notification,
     ];
 
     fn name(self) -> &'static str {
@@ -106,6 +109,8 @@ impl Kind {
             Kind::Program => "program",
             Kind::PlaySession => "playSession",
             Kind::IgnoredProgram => "ignoredProgram",
+            Kind::Forecast => "forecast",
+            Kind::Notification => "notification",
         }
     }
 }

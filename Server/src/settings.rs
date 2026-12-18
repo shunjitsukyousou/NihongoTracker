@@ -336,7 +336,14 @@ pub fn digest(store: &mut Store, body: &Value) -> Result<Value> {
             Some(_) => return fail("insights.invalidDigest", "Use true or false"),
         }
     }
-    set(store, "insightsDigest", next.clone())?;
+    // Keep the keys of the sent periods, so a toggle does not send a period again.
+    let mut saved = owner(store)["settings"]["insightsDigest"].clone();
+    if !saved.is_object() {
+        saved = json!({});
+    }
+    saved["weekly"] = next["weekly"].clone();
+    saved["monthly"] = next["monthly"].clone();
+    set(store, "insightsDigest", saved)?;
     Ok(next)
 }
 
@@ -525,6 +532,7 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
     changes.extend(media.map(|id| Change::DeleteMedia(id.into())));
     let deleted = [
         Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Reaction, Kind::Comment, Kind::PlaySession,
+        Kind::Forecast, Kind::Notification,
     ];
     for kind in deleted {
         changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));

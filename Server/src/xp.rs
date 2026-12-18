@@ -187,6 +187,16 @@ fn reading_speed(store: &Store, kind: &str, language: &str) -> Option<f64> {
     if category(kind) != Some(Category::Reading) {
         return None;
     }
+    speed_of(store, kind, language)
+}
+
+/// The reading speed for a title of any type. A type outside reading uses all reading logs.
+pub fn title_reading_speed(store: &Store, kind: &str, language: &str) -> Option<f64> {
+    speed_of(store, kind, language)
+}
+
+/// The median speed of the recent logs of one type, or of all reading when the type has few.
+fn speed_of(store: &Store, kind: &str, language: &str) -> Option<f64> {
     let mut logs: Vec<&Log> = in_language(store, language)
         .filter(|log| category(&log.kind) == Some(Category::Reading))
         .filter(|log| positive(log.chars).is_some() && positive(log.time).is_some())
