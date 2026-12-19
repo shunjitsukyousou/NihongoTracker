@@ -20,6 +20,7 @@ import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from './PlaylistSelectorModal';
 import { useTranslation } from 'react-i18next';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 interface VideoLogsProps {
   username?: string;
@@ -181,7 +182,7 @@ function VideoLogs({ username, isActive = true }: VideoLogsProps) {
           predicate: (query) =>
             query.queryKey[0] === 'user',
         });
-        queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+        invalidateProgressQueries(queryClient);
 
         toast.success(
           t('video.assignedChannels', {
@@ -500,7 +501,7 @@ function VideoLogs({ username, isActive = true }: VideoLogsProps) {
           predicate: (query) =>
             query.queryKey[0] === 'user',
         });
-        queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+        invalidateProgressQueries(queryClient);
       } else {
         toast.info(t('video.noValidChannels'));
       }

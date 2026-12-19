@@ -16,6 +16,7 @@ import { useFilteredGroupedLogs } from '../hooks/useFilteredGroupedLogs.tsx';
 import { useGroupLogs } from '../hooks/useGroupLogs.tsx';
 import DismissLogsButton from './DismissLogsButton';
 import { useTranslation } from 'react-i18next';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 interface ReadingLogsProps {
   username?: string;
@@ -121,7 +122,7 @@ function ReadingLogs({ username, isActive = true }: ReadingLogsProps) {
         predicate: (query) =>
           query.queryKey[0] === 'user',
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       toast.success(t('matcher.assignSuccess'));
     },

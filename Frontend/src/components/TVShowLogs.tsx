@@ -12,6 +12,7 @@ import { useFilteredGroupedLogs } from '../hooks/useFilteredGroupedLogs.tsx';
 import { useGroupLogs } from '../hooks/useGroupLogs.tsx';
 import DismissLogsButton from './DismissLogsButton';
 import { useTranslation } from 'react-i18next';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 interface TVShowLogsProps {
   username?: string;
@@ -118,7 +119,7 @@ function TVShowLogs({ username, isActive = true }: TVShowLogsProps) {
         predicate: (query) =>
           query.queryKey[0] === 'user',
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       toast.success(t('video.convertedToTvShows'));
     },
