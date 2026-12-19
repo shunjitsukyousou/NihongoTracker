@@ -176,5 +176,5 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = React.memo(
 
 ImageCropDialog.displayName = 'ImageCropDialog';
 
-export type { ImageCropDialogProps, ImageCropResult };
+export type { ImageCropResult };
 export default ImageCropDialog;

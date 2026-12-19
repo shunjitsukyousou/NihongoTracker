@@ -16,7 +16,7 @@ import {
 
 let syncInFlight: Promise<Map<string, unknown>> | null = null;
 
-export function isNetworkFailure(error: unknown) {
+function isNetworkFailure(error: unknown) {
   return axios.isAxiosError(error) && !error.response && !axios.isCancel(error);
 }
 

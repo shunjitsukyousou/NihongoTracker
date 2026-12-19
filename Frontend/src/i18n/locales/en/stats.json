@@ -291,7 +291,6 @@
     "compare": {
       "title": "Compare periods",
       "preset": "Comparison",
-      "presetHint": "Presets compare the same number of days in both periods.",
       "presets": {
         "monthVsLastYear": "This month vs same month last year",
         "monthVsLastMonth": "This month vs last month",

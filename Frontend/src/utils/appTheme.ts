@@ -137,7 +137,7 @@ function mixHex(
   return `#${channels.join('')}`;
 }
 
-export function getCustomThemeStyle(customTheme: ICustomTheme): CSSProperties {
+function getCustomThemeStyle(customTheme: ICustomTheme): CSSProperties {
   if (!isCustomTheme(customTheme)) return {};
   const neutral = mixHex(customTheme.background, customTheme.foreground, 0.15);
   const style: Record<string, string> = {

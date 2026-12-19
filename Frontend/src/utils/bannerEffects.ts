@@ -1,7 +1,7 @@
 import constellations from '../assets/avatar-frames/constellations.svg?raw';
 import type { BannerEffect } from '../types';
 
-export type ActiveBannerEffect = Exclude<BannerEffect, 'none'>;
+type ActiveBannerEffect = Exclude<BannerEffect, 'none'>;
 export const BANNER_STAR_PATH =
   constellations.match(/<g id="star"[^>]*>\s*<path d="([^"]+)"/)?.[1] ?? '';
 export const BANNER_PETAL_PATH =
@@ -13,7 +13,7 @@ export const BANNER_SNOW_PATH = Array.from({ length: 6 }, (_, i) => {
   return `M0 0 L${point(5, 0)} M${point(3, 0)} L${point(4, 1.3)} M${point(3, 0)} L${point(4, -1.3)}`;
 }).join(' ');
 
-export interface BannerParticle {
+interface BannerParticle {
   x: number;
   y: number;
   size: number;

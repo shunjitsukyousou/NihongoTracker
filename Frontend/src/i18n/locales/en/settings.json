@@ -441,7 +441,6 @@
       "updateFailed": "Failed to update tag",
       "updated": "Tag updated successfully",
       "createTag": "Create Tag",
-      "maxReached": "You've reached the maximum of {{max}} tags",
       "cancel": "Cancel",
       "deleting": "Deleting..."
     },
@@ -453,7 +452,6 @@
       "emptyHint": "No tags yet. Click the + button to create your first tag!",
       "label": "Tags",
       "loading": "Loading tags...",
-      "maxReachedFree": "You've reached the maximum of {{max}} tags. Upgrade to Patreon for more!",
       "selected": "{{total}} selected"
     },
     "title": "Tags"

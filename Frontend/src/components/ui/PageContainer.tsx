@@ -1,12 +1,7 @@
 import type { ReactNode } from 'react';
 
-/**
- * The absolute navbar overlaps page content and is 80px high.
- * Use `HEADER_OFFSET` when a child container adds top padding.
- * Use `HEADER_OFFSET_CONTENT` when content starts directly below the navbar.
- */
-export const HEADER_OFFSET = 'pt-20';
-export const HEADER_OFFSET_CONTENT = 'pt-28';
+/** The absolute navbar overlaps page content and is 80px high. */
+const HEADER_OFFSET = 'pt-20';
 
 const PAGE_WIDTH = {
   md: 'max-w-3xl',
@@ -15,7 +10,7 @@ const PAGE_WIDTH = {
   full: '',
 } as const;
 
-export type PageWidth = keyof typeof PAGE_WIDTH;
+type PageWidth = keyof typeof PAGE_WIDTH;
 
 interface PageContainerProps {
   width?: PageWidth;

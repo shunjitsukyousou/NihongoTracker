@@ -263,9 +263,7 @@
     "selectGroupOrTitle": "Select a log group or enter a {{type}} title to search",
     "selectOne": "You need to select a media entry!",
     "selectedLogs": "Selected Logs",
-    "serverError": "Server error during assignment",
-    "unassignedLogs": "Unassigned Logs",
-    "unknownError": "Unknown error during assignment"
+    "unassignedLogs": "Unassigned Logs"
   },
   "playlist": {
     "closeModal": "Close modal",

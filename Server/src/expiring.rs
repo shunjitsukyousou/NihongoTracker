@@ -21,13 +21,6 @@ impl<T: Clone> Expiring<T> {
         self.entries().get(key).filter(|(end, _)| *end > Instant::now()).map(|(_, value)| value.clone())
     }
 
-    /// Gets an entry and removes it, so nobody can use it again.
-    pub fn take(&self, key: &str) -> Option<T> {
-        let found = self.get(key);
-        self.entries().remove(key);
-        found
-    }
-
     pub fn set(&self, key: String, value: T, keep: Duration) {
         let mut entries = self.entries();
         if entries.len() >= self.limit && !entries.contains_key(&key) {

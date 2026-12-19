@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type TexthookerSocketStatus =
+type TexthookerSocketStatus =
   | 'disconnected'
   | 'connecting'
   | 'connected'

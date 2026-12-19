@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
  * guaranteed to have the same section structure.
  */
 
-export type LegalDocumentId = 'privacy' | 'terms';
+type LegalDocumentId = 'privacy' | 'terms';
 
 interface ListBlock {
   type: 'ul' | 'ol' | 'plain';

@@ -29,7 +29,7 @@ export function useSessionLabels() {
   );
 }
 
-export function toSessionMedia(media: IMediaDocument): SessionMedia {
+function toSessionMedia(media: IMediaDocument): SessionMedia {
   return {
     contentId: media.contentId,
     type: media.type,

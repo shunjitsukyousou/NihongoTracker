@@ -168,7 +168,6 @@
     "status": {
       "unset": "No status",
       "all": "All",
-      "allStatuses": "All statuses",
       "completed": "Completed",
       "dropped": "Dropped",
       "inProgress": "In Progress",
@@ -185,8 +184,6 @@
       "title": "List stats",
       "titlesCount_one": "{{count}} title",
       "titlesCount_other": "{{count}} titles",
-      "completedShort": "completed",
-      "plannedShort": "planned",
       "planned": "Planned",
       "remaining": "Left in progress",
       "backlog": "Total backlog",

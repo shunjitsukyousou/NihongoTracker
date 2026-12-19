@@ -14,7 +14,7 @@ const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
   book: ['bookLogs'],
 };
 
-export function invalidateGoalQueries(queryClient: QueryClient, username?: string) {
+function invalidateGoalQueries(queryClient: QueryClient, username?: string) {
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['dailyGoals', 'longTermGoals'].includes(String(query.queryKey[1])) &&
     (!username || query.queryKey[0] === username),

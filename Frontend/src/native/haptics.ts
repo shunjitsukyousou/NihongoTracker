@@ -1,7 +1,7 @@
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { isNativeApp } from '../utils/nativeRuntime';
 
-export type HapticKind = 'light' | 'medium' | 'success' | 'warning';
+type HapticKind = 'light' | 'medium' | 'success' | 'warning';
 
 /** Vibrate for a touch. Devices without a vibration motor ignore the call. */
 export function haptic(kind: HapticKind = 'light') {

@@ -25,7 +25,7 @@ export function getMediaTypeColor(mediaType: string): string {
   return MEDIA_TYPE_COLORS[mediaType] || MEDIA_TYPE_COLORS.other;
 }
 
-export interface MediaTypeClasses {
+interface MediaTypeClasses {
   /** Foreground for the icon and the type label. */
   color: string;
   /** Tinted fill behind the icon. */

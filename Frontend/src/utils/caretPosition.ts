@@ -24,7 +24,7 @@ const MIRRORED_PROPERTIES = [
   'tabSize',
 ] as const;
 
-export interface CaretRect {
+interface CaretRect {
   left: number;
   top: number;
   height: number;

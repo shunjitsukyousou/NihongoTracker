@@ -191,7 +191,7 @@ export const getCommonTimezones = (): { label: string; value: string }[] => {
 };
 
 // Get timezone offset in minutes
-export const getTimezoneOffset = (timezone: string): number => {
+const getTimezoneOffset = (timezone: string): number => {
   try {
     const now = new Date();
     const utcDate = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
@@ -205,7 +205,7 @@ export const getTimezoneOffset = (timezone: string): number => {
 };
 
 // Format timezone offset as string (e.g., "UTC+5", "UTC-3")
-export const formatTimezoneOffset = (offsetMinutes: number): string => {
+const formatTimezoneOffset = (offsetMinutes: number): string => {
   const hours = Math.floor(Math.abs(offsetMinutes) / 60);
   const minutes = Math.abs(offsetMinutes) % 60;
   const sign = offsetMinutes <= 0 ? '+' : '-';

@@ -18,7 +18,7 @@ const UNCACHED_REQUESTS =
 const IMAGE_SOURCE_REQUESTS =
   /\/api\/(?:users\/[^/?]+(?:\/(?:logs|recentlogs|dashboard))?|users\/me(?:\/customization)?|media\/[^/?]+\/[^/?]+)(?:\?|$)/;
 
-export function isCacheableRequest(requestKey: string) {
+function isCacheableRequest(requestKey: string) {
   return !UNCACHED_REQUESTS.test(requestKey);
 }
 
@@ -144,13 +144,4 @@ export async function updateOfflineOperation(operation: OfflineOperation) {
 export async function removeOfflineOperation(operation: OfflineOperation) {
   await del(operationKey(operation), outboxStore);
   notifyOfflineQueueChanged();
-}
-
-export async function discardFailedOfflineOperations(userId: string) {
-  const operations = await getOfflineOperations(userId);
-  await Promise.all(
-    operations
-      .filter((operation) => operation.status === 'failed')
-      .map(removeOfflineOperation),
-  );
 }

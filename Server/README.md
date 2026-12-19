@@ -66,8 +66,8 @@ cargo run --release
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
   - A sync runs at the start, every minute, on "Sync now", and when the app closes. A restore of a backup records all its data again, so the other computers get it. A backup does not contain the sync values.
   - The phone uses the server of the computer that it is paired with. That computer sends the changes of the phone to the others.
-- `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`. `tests/make-rules.mjs` made these results.
-- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse and the recommendations, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests. The `make-*.mjs` scripts read `Backend/`, so they cannot run now. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
+- `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`.
+- `tests/sources.rs` does the same for title scores and the titles of the sources. `tests/discovery.rs` does it for Browse and the recommendations, and `tests/texthooker.rs` for the session analysis. `tests/common/sources.rs` is a small copy of the sources for the other tests. Scripts that read the old server made the saved results, and the repository no longer has them. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
 
 ### Languages
 

@@ -6,7 +6,7 @@ import {
   MediaListMediaType,
 } from '../types';
 
-export interface IMediaListsResponse {
+interface IMediaListsResponse {
   lists: IMediaList[];
   total: number;
   page: number;
@@ -14,7 +14,7 @@ export interface IMediaListsResponse {
   hasMore: boolean;
 }
 
-export interface IBrowseListsParams {
+interface IBrowseListsParams {
   page?: number;
   limit?: number;
   sort?: 'popular' | 'recent' | 'updated';
@@ -22,7 +22,7 @@ export interface IBrowseListsParams {
   mediaType?: MediaListMediaType;
 }
 
-export interface IMediaListPayload {
+interface IMediaListPayload {
   title: string;
   description?: string;
   isRanked?: boolean;

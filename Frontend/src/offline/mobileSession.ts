@@ -9,7 +9,7 @@ import { cacheApiResponse } from './offlineStore';
 
 const SESSION_KEY = 'nihongo.mobile.session.v1';
 
-export interface MobileSession {
+interface MobileSession {
   accessToken: string;
   refreshToken: string;
   sessionId: string;
@@ -46,7 +46,7 @@ export function getMobileSessionUserId(): string | null {
   return null;
 }
 
-export async function saveMobileSession(nextSession: MobileSession) {
+async function saveMobileSession(nextSession: MobileSession) {
   const revision = ++sessionRevision;
   const write = storageWrite
     .catch(() => undefined)

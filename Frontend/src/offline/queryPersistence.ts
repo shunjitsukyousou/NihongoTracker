@@ -8,7 +8,7 @@ import { useUserDataStore } from '../store/userData';
 import { queryCacheStore } from './queryCacheStore';
 
 /** Cached screens older than this are not worth showing before the refresh. */
-export const PERSISTED_QUERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const PERSISTED_QUERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const PERSIST_THROTTLE_MS = 2000;
 
 /** Searches change with each keystroke, so a saved result has no later use. */

@@ -660,46 +660,4 @@
 ["/media-recommendations/taste?type=anime&genres=Drama,Action",[{"type":"anime","mediaId":"105","time":1000},{"type":"manga","mediaId":"203","time":0},{"type":"light-novel","mediaId":"301","time":5000},{"type":"anime","mediaId":"140","time":24}],{"basedOn":4,"items":[{"contentId":"108","type":"anime","title":{"contentTitleNative":"作品108","contentTitleRomaji":"Sakuhin 108","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/108.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":33312,"rating":92,"match":100,"reasons":[{"kind":"writer","name":"Staff 9"},{"kind":"tag","name":"Tag 23"}]},{"contentId":"103","type":"anime","title":{"contentTitleNative":"作品103","contentTitleRomaji":null,"contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/103.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":74806,"rating":57,"match":31,"reasons":[{"kind":"developer","name":"Studio 6"},{"kind":"tag","name":"Tag 23"}]}],"availableGenres":["Sci-Fi","Fantasy","Slice of Life","Comedy","Romance","Action","Drama"]}],
 ["/media-recommendations/taste?type=vn&genres=Romance&minScore=6.5",[{"type":"anime","mediaId":"105","time":1000},{"type":"manga","mediaId":"203","time":0},{"type":"light-novel","mediaId":"301","time":5000},{"type":"anime","mediaId":"140","time":24}],{"basedOn":0,"items":[],"availableGenres":[]}],
 ["/media-recommendations/taste?type=anime&minScore=7.77",[{"type":"anime","mediaId":"105","time":1000},{"type":"manga","mediaId":"203","time":0},{"type":"light-novel","mediaId":"301","time":5000},{"type":"anime","mediaId":"140","time":24}],{"basedOn":4,"items":[{"contentId":"111","type":"anime","title":{"contentTitleNative":"作品111","contentTitleRomaji":"Sakuhin 111","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/111.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":68408,"rating":86,"match":100,"reasons":[{"kind":"writer","name":"Staff 22"},{"kind":"tag","name":"Tag 15"},{"kind":"tag","name":"Tag 26"}]},{"contentId":"132","type":"anime","title":{"contentTitleNative":"作品132","contentTitleRomaji":null,"contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/132.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":58220,"rating":86,"match":55,"reasons":[{"kind":"writer","name":"Staff 20"},{"kind":"tag","name":"Tag 29"},{"kind":"tag","name":"Sci-Fi"}]},{"contentId":"106","type":"anime","title":{"contentTitleNative":"作品106","contentTitleRomaji":null,"contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/106.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":60215,"rating":94,"match":37,"reasons":[{"kind":"developer","name":"Studio 5"},{"kind":"writer","name":"Staff 4"},{"kind":"tag","name":"Comedy"}]},{"contentId":"120","type":"anime","title":{"contentTitleNative":"作品120","contentTitleRomaji":null,"contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/120.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":39670,"rating":93,"match":25,"reasons":[{"kind":"writer","name":"Staff 9"},{"kind":"tag","name":"Tag 15"},{"kind":"tag","name":"Tag 29"}]},{"contentId":"115","type":"anime","title":{"contentTitleNative":"作品115","contentTitleRomaji":"Sakuhin 115","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/115.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":20412,"rating":87,"match":17,"reasons":[{"kind":"writer","name":"Staff 11"},{"kind":"tag","name":"Tag 15"},{"kind":"tag","name":"Comedy"}]},{"contentId":"130","type":"anime","title":{"contentTitleNative":"作品130","contentTitleRomaji":"Sakuhin 130","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/130.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":31431,"rating":89,"match":10,"reasons":[{"kind":"tag","name":"Tag 29"},{"kind":"tag","name":"Slice of Life"},{"kind":"tag","name":"Sci-Fi"}]},{"contentId":"127","type":"anime","title":{"contentTitleNative":"作品127","contentTitleRomaji":"Sakuhin 127","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/127.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":8439,"rating":89,"match":8,"reasons":[{"kind":"writer","name":"Staff 11"},{"kind":"tag","name":"Slice of Life"},{"kind":"tag","name":"Sci-Fi"}]},{"contentId":"108","type":"anime","title":{"contentTitleNative":"作品108","contentTitleRomaji":"Sakuhin 108","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/108.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":33312,"rating":92,"match":8,"reasons":[{"kind":"writer","name":"Staff 9"},{"kind":"tag","name":"Tag 23"}]},{"contentId":"104","type":"anime","title":{"contentTitleNative":"作品104","contentTitleRomaji":"Sakuhin 104","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/104.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":20338,"rating":78,"match":7,"reasons":[{"kind":"writer","name":"Staff 9"},{"kind":"tag","name":"Slice of Life"}]},{"contentId":"121","type":"anime","title":{"contentTitleNative":"作品121","contentTitleRomaji":"Sakuhin 121","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/121.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":46041,"rating":79,"match":6,"reasons":[{"kind":"developer","name":"Studio 6"},{"kind":"tag","name":"Comedy"},{"kind":"tag","name":"Tag 21"}]},{"contentId":"119","type":"anime","title":{"contentTitleNative":"作品119","contentTitleRomaji":null,"contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/119.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":45686,"rating":82,"match":3,"reasons":[{"kind":"tag","name":"Comedy"},{"kind":"tag","name":"Tag 4"}]},{"contentId":"118","type":"anime","title":{"contentTitleNative":"作品118","contentTitleRomaji":"Sakuhin 118","contentTitleEnglish":null},"contentImage":"https://s4.anilist.co/118.jpg","coverImage":null,"isAdult":false,"isAdultImage":false,"votes":34351,"rating":83,"match":1,"reasons":[{"kind":"tag","name":"Tag 17"},{"kind":"tag","name":"Tag 9"}]}],"availableGenres":["Sci-Fi","Fantasy","Slice of Life","Comedy","Romance","Action","Drama"]}]
-],
-"progress":[
-["watched episode","5",{"from":5,"to":5}],
-["Watched episode","12 - 14",{"from":12,"to":14}],
-["rewatched episode","3",{"from":3,"to":3}],
-["watched episode","9 - 2",{"from":9,"to":9}],
-["watched episode","1 - 900",{"from":1,"to":1}],
-["watched episode","1 - 500",{"from":1,"to":500}],
-["watched episode","1 - 501",{"from":1,"to":1}],
-["completed",null,null],
-["watched episode","",null],
-["plans to watch","3",null],
-["watched episode","x",null],
-[null,"3",null],
-["watched episode"," 7 - x",{"from":7,"to":7}],
-["watched episode","4a",{"from":4,"to":4}]
-],
-"users":[
-["u123","u123"],
-[" U45 ","u45"],
-["https://vndb.org/u77/ulist","u77"],
-["http://VNDB.org/U8","u8"],
-["name_1-x","name_1-x"],
-["a",null],
-["has space",null],
-["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",null],
-["vndb.org/v5",null],
-["u",null],
-["uu","uu"],
-["猫猫",null],
-["",null],
-["vndb.org/up/vndb.org/u6","u6"]
-],
-"labels":[
-[[],null],
-[[{"id":1}],"in_progress"],
-[[{"id":2},{"id":1}],"completed"],
-[[{"id":5},{"id":3}],"paused"],
-[[{"id":4},{"id":3}],"dropped"],
-[[{"id":6},{"id":2}],null],
-[[{"id":10}],null],
-[[{"id":5},{"id":12}],"planning"]
 ]}

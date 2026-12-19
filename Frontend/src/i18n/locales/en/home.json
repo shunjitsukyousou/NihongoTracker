@@ -79,10 +79,6 @@
     "close": "Close"
   },
   "cta": {
-    "body": "Track your immersion for free.",
-    "joinNow": "Join Now",
-    "madeBy": "Made with ❤️ by a fellow learner",
-    "seeFeatures": "See all features →",
     "title": "Ready to start?"
   },
   "dashboard": {
@@ -395,32 +391,7 @@
     }
   },
   "hero": {
-    "builtForVn": "Built for visual<br />novel readers",
-    "dashboardAlt": "NihongoTracker Dashboard",
-    "freeForever": "Core tracking features are free",
-    "friendly": "A little friendly<br />competition",
-    "hookerAlt": "TextHooker Dashboard",
-    "hookerBody": "Capture lines and log VN reading sessions from one screen.",
-    "hookerBullet1": "Multiplayer texthooker rooms for shared reading sessions",
-    "hookerBullet2": "Full session history per title",
-    "hookerBullet3": "Easy one-click reading session logging",
-    "learnBetter": "Learn better<br />together",
-    "logBody": "Search a title, add your numbers, and save the log.",
-    "logBullet1": "Anime, manga, VNs, audio, light novels & more",
-    "logBullet2": "AniList & VNDB integration for instant metadata",
-    "logBullet3": "XP and streaks calculated automatically",
-    "logInstant": "Log in an instant",
-    "logTracking": "Log Tracking",
-    "seeFeatures": "See all features",
-    "seeHowFar": "See exactly how far<br />you've come",
-    "startTracking": "Start Tracking",
     "statistics": "Statistics",
-    "statsBody": "Charts break down your time, XP, reading speed, and streaks.",
-    "statsBullet1": "Overall, listening & reading level progress",
-    "statsBullet2": "Activity heatmap, streaks & daily averages",
-    "statsBullet3": "Filter by time range, medium, or tags",
-    "trackEveryType": "Track every type of immersion",
-    "tagline": "The best way to <verb></verb> your language immersion",
     "taglineVerbs": {
       "track": "track",
       "gamify": "gamify",
@@ -437,8 +408,6 @@
       "games": "Video Games"
     },
     "alt": {
-      "screenshot": "Screenshot",
-      "logTracking": "Log Tracking",
       "statistics": "Statistics"
     }
   }

@@ -3,7 +3,7 @@ import { createVnRouteFn } from '../api/vnRoutesApi';
 import type { IVnRoute } from '../types';
 
 /** Name that the backend gives the common route when the user gives none. */
-export const VN_COMMON_ROUTE_NAME = 'Common route';
+const VN_COMMON_ROUTE_NAME = 'Common route';
 
 export type VnRouteChoice =
   | { kind: 'none' }

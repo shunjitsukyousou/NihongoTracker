@@ -66,7 +66,7 @@ export function VnEndingBadges({ counts }: { counts: IVnEndingGroup['counts'] })
 }
 
 /** Ending names stay behind the click-to-reveal spoiler style until spoilers are on. */
-export function VnEndingList({
+function VnEndingList({
   endings,
   showSpoilers,
   onDelete,

@@ -120,7 +120,7 @@ interface CommentFormattingToolbarProps {
   extraTools?: ReactNode;
 }
 
-export function CommentFormattingToolbar({
+function CommentFormattingToolbar({
   value,
   onChange,
   textareaRef,

@@ -24,7 +24,7 @@ import type {
 /** Fallback gradient when the user has not picked custom colors. */
 const DEFAULT_NAME_COLORS = ['var(--color-primary)', 'var(--color-secondary)'];
 
-export type NameEffectRender = {
+type NameEffectRender = {
   className: string;
   style: CSSProperties;
 };
@@ -185,7 +185,7 @@ export function getProfileAccentStyle(
  * Black or white, whichever stays legible on `color`. Falls back to white for
  * non-hex values (the theme variable), which sit on their own content color.
  */
-export function readableTextColor(color: string): string {
+function readableTextColor(color: string): string {
   const hex = color.trim();
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
 
@@ -222,7 +222,7 @@ export function getHeatmapCellColor(
     : `color-mix(in oklab, ${color} ${strength}%, transparent)`;
 }
 
-export type SignatureStatValue = {
+type SignatureStatValue = {
   /** i18n key under the `profile` namespace for the label. */
   labelKey: ParseKeys<'profile'>;
   value: number;

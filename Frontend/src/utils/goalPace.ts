@@ -1,4 +1,4 @@
-export type GoalPaceInput = {
+type GoalPaceInput = {
   totalTarget: number;
   totalProgress: number;
   remainingTarget: number;
@@ -7,7 +7,7 @@ export type GoalPaceInput = {
   timeframeProgress: number;
 };
 
-export type GoalPace = {
+type GoalPace = {
   completed: boolean;
   requirement: number;
   remaining: number;

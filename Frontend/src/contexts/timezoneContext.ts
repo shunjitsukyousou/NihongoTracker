@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-export interface TimezoneContextType {
+interface TimezoneContextType {
   timezone: string;
   /** Local hour when the user's day starts. Earlier activity counts toward the previous day. */
   dayStartHour: number;

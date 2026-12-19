@@ -7,7 +7,7 @@ import { buttonClass, BTN_SPINNER, type ButtonStyleProps } from './buttons';
  * behind a prop here, so sizes and colours stay consistent by construction.
  * For elements that must not be a `<button>`, use `buttonClass()` instead.
  */
-export interface ButtonProps
+interface ButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>,
     ButtonStyleProps {
   /** Shows a spinner and disables the button. */

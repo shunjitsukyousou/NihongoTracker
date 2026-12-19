@@ -367,45 +367,6 @@ export type ILoginResponse = Pick<
   | 'customization'
 >;
 
-// Add validation interfaces
-export interface IValidationError {
-  field: string;
-  message: string;
-}
-
-export interface IFormValidation {
-  isValid: boolean;
-  errors: Record<string, string>;
-}
-
-export interface IPasswordValidation {
-  minLength: boolean;
-  hasUppercase: boolean;
-  hasLowercase: boolean;
-  hasNumber: boolean;
-  hasSpecialChar: boolean;
-}
-
-export interface IUsernameValidation {
-  minLength: boolean;
-  maxLength: boolean;
-  validCharacters: boolean;
-  notEmpty: boolean;
-}
-
-export interface ILogValidation {
-  type: boolean;
-  mediaName: boolean;
-  episodes: boolean;
-  timeSpent: boolean;
-  activity: boolean;
-  reasonableValues: boolean;
-}
-
-export type logoutResponseType = {
-  message: string;
-};
-
 export type sortTypes = 'asc' | 'desc';
 
 export type filterTypes =
@@ -480,54 +441,6 @@ export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
   time?: number;
   timeMin?: number;
   timeMax?: number;
-}
-
-// Add interface for MatchMedia logs (minimal required fields)
-export interface IMatchMediaLog {
-  _id: string;
-  type:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'reading'
-    | 'vn'
-    | 'game'
-    | 'video'
-    | 'movie'
-    | 'tv show'
-    | 'audio'
-    | 'other'
-    | 'book';
-  description: string;
-  mediaId?: string;
-  date: Date;
-  episodes?: number;
-  volume?: number;
-  pages?: number;
-  chars?: number;
-  time?: number;
-  xp: number;
-}
-
-export interface updateUserRequest {
-  username?: string;
-  email?: string;
-  password?: string;
-  discordId?: string;
-  avatar?: string;
-  newPassword?: string;
-  newPasswordConfirm?: string;
-  blurAdultContent?: boolean;
-  about?: string;
-}
-
-export interface IEditedFields {
-  episodes?: number;
-  volume?: number;
-  pages?: number;
-  chars?: number;
-  time?: number;
-  xp?: number;
 }
 
 export interface IUpdateLogRequest {
@@ -731,65 +644,6 @@ export interface ILog {
   tags?: ITag[] | string[];
   private: boolean;
   isAdult: boolean;
-}
-
-export interface AnilistSearchResult {
-  Page: {
-    pageInfo: {
-      total: number;
-      currentPage: number;
-      lastPage: number;
-      hasNextPage: boolean;
-      perPage: number;
-    };
-    media: {
-      id: number;
-      title: {
-        romaji: string;
-        english: string;
-        native: string;
-      };
-      format: 'NOVEL' | 'MANGA' | 'ONE_SHOT';
-      type: 'ANIME' | 'MANGA';
-      coverImage: {
-        extraLarge: string;
-        medium: string;
-        large: string;
-        color: string;
-      };
-      synonyms: string[];
-      episodes?: number;
-      duration?: number;
-      chapters?: number;
-      volumes?: number;
-      isAdult: boolean;
-      bannerImage: string;
-      siteUrl: string;
-      description: string;
-    }[];
-  };
-}
-
-export interface IAnimeDocument {
-  _id: string;
-  sources?: string[];
-  title: string;
-  type: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL' | 'UNKNOWN';
-  episodes?: number;
-  status: 'FINISHED' | 'ONGOING' | 'UPCOMING' | 'UNKNOWN';
-  animeSeason: {
-    season?: 'SPRING' | 'SUMMER' | 'FALL' | 'WINTER' | 'UNDEFINED';
-    year: number | null;
-  };
-  picture?: string;
-  thumbnail?: string;
-  duration?: {
-    value?: number;
-    unit?: 'SECONDS';
-  } | null;
-  synonyms?: string[];
-  relatedAnime?: string[];
-  tags?: string[];
 }
 
 export interface IMediaTitle {
@@ -1084,28 +938,6 @@ export interface IAverageColor {
   isDark: boolean;
   isLight: boolean;
   error?: Error;
-}
-
-export interface ILogData {
-  type: string | null;
-  titleNative: string;
-  titleRomaji: string | null;
-  titleEnglish: string | null;
-  description: string | null;
-  mediaDescription: string;
-  mediaName: string;
-  mediaId: string;
-  episodes: number;
-  time: number;
-  chars: number;
-  pages: number;
-  hours: number;
-  minutes: number;
-  showTime: boolean;
-  showChars: boolean;
-  img: string;
-  cover: string;
-  date: Date | null;
 }
 
 interface IUserStatsTopMedia {

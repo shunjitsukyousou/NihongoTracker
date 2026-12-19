@@ -5,7 +5,7 @@ const SPINNER_SIZE = {
   lg: 'loading-lg',
 } as const;
 
-export type SpinnerSize = keyof typeof SPINNER_SIZE;
+type SpinnerSize = keyof typeof SPINNER_SIZE;
 
 interface SpinnerProps {
   size?: SpinnerSize;

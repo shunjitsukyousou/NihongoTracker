@@ -1,7 +1,7 @@
 import type { ParseKeys } from "i18next";
 
-export type NativeTab = "home" | "records" | "profile";
-export interface NativeRoute {
+type NativeTab = "home" | "records" | "profile";
+interface NativeRoute {
   title: ParseKeys<"nav">;
   parent: string | null;
   tab: NativeTab | null;

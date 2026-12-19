@@ -5,7 +5,7 @@ import {
   ISocialActivity,
 } from '../types';
 
-export type ActivityFeedScope = 'following' | 'global' | 'user';
+type ActivityFeedScope = 'following' | 'global' | 'user';
 
 export async function getActivityFeedFn(params: {
   scope: ActivityFeedScope;

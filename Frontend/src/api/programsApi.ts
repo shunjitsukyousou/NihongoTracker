@@ -94,12 +94,12 @@ export interface IOpenWindow {
   linked: string | null;
 }
 
-export interface ICustomProgramInput extends IProgramInput {
+interface ICustomProgramInput extends IProgramInput {
   name: string;
   logType: ILog['type'];
 }
 
-export interface IIgnoredProgram {
+interface IIgnoredProgram {
   _id: string;
   process: string;
   createdAt: string;

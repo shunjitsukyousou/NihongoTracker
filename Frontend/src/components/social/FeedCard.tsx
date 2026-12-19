@@ -7,7 +7,7 @@ const FEED_CARD_SURFACE_CLASSES = {
   default: 'surface',
 } as const;
 
-export interface FeedCardCover {
+interface FeedCardCover {
   src: string;
   href: string;
   alt: string;

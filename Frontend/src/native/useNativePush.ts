@@ -44,7 +44,7 @@ export async function requestPushPermission() {
   return granted;
 }
 
-export function isPushPromptDismissed(accountId: string) {
+function isPushPromptDismissed(accountId: string) {
   try {
     return localStorage.getItem(`${DISMISS_KEY}:${accountId}`) === 'true';
   } catch {

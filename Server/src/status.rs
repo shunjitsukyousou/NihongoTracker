@@ -114,12 +114,6 @@ pub fn read_title(kind: &Value, media_id: &Value) -> Result<(String, String)> {
     Ok((kind, id))
 }
 
-/// The status of a title in the list. An old record can have only `completed`.
-pub fn current<'a>(store: &'a Store, kind: &str, media_id: &str) -> Option<&'a str> {
-    let status = store.document(Kind::MediaStatus, &key(kind, media_id))?;
-    status["status"].as_str().or_else(|| (status["completed"] == true).then_some("completed"))
-}
-
 /// The record of a title after the user chose its status. `date` is for a completed title.
 pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, date: DateTime<Utc>) -> Value {
     let completed = wanted == Some("completed");

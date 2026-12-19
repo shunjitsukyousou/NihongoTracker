@@ -14,7 +14,7 @@ const MODAL_SIZE = {
   xl: 'max-w-4xl',
 } as const;
 
-export type ModalSize = keyof typeof MODAL_SIZE;
+type ModalSize = keyof typeof MODAL_SIZE;
 
 interface ModalProps {
   open: boolean;

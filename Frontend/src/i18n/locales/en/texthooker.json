@@ -66,9 +66,7 @@
       "copy": "Copy",
       "disconnect": "Disconnect",
       "guest": "Guest",
-      "guestShort": "Guest",
       "host": "Host",
-      "hostShort": "Host",
       "inviteHint": "Share this URL so guests auto-join your room.",
       "inviteLink": "Invite Link",
       "join": "Join",
@@ -100,7 +98,6 @@
       "undoDelete": "Undo delete",
       "viewStats": "View Stats"
     },
-    "documentTitle": "TextHooker • NihongoTracker",
     "duplicates": {
       "apply": "Apply to current lines",
       "body": "This setting blocks adding new lines that match existing text. You can also remove already duplicated lines in this session now.",
@@ -128,7 +125,6 @@
     },
     "settings": {
       "allowNewLineDuringPause": "Allow New Line during Pause",
-      "alwaysVertical": "Always vertical control bar",
       "alwaysVerticalBar": "Always vertical control bar",
       "autostartByLine": "Autostart Timer by Line during Pause",
       "autostartByPaste": "Autostart Timer by Paste during Pause",
@@ -187,8 +183,6 @@
       "distractions": "Distractions",
       "distracted": "Distracted",
       "distractedTime": "Estimated distraction",
-      "enthusiastBadge": "Enthusiast",
-      "enthusiastOnly": "Enthusiast session analysis",
       "estimateNote": "Attention values are estimates based on the gaps between captured lines.",
       "firstThirty": "First 30 min",
       "fiveMinutes": "5 minutes",
@@ -197,7 +191,6 @@
       "focusedTime": "Estimated reading",
       "historicalUnavailable": "Detailed analysis is unavailable for this older session.",
       "lastThirty": "Last 30 min",
-      "lockedHint": "Adaptive attention insights and per-session charts are available to Enthusiast and Consumer supporters.",
       "longestDistraction": "Longest distraction",
       "minuteLabel": "Min {{minute}}",
       "mode": {
@@ -213,7 +206,6 @@
       "speedValue": "{{value}} chars/h",
       "tenMinutes": "10 minutes",
       "title": "Session Intelligence",
-      "upgrade": "Unlock with Patreon",
       "viewAnalysis": "View analysis"
     },
     "timer": {
@@ -265,7 +257,6 @@
     }
   },
   "mediaSession": {
-    "enter": "Enter",
     "mediaType": "Media Type",
     "namePlaceholder": "e.g. Random reading practice",
     "noResults": "No results found",
@@ -273,8 +264,7 @@
     "searchPlaceholder_game": "Search for a video game...",
     "searchPlaceholder_vn": "Search for a visual novel...",
     "title": "Start Media Session",
-    "videoGame": "Video Game",
-    "visualNovel": "Visual Novel"
+    "videoGame": "Video Game"
   },
   "room": {
     "checkFailed": "Failed to check room availability",

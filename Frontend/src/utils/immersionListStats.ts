@@ -45,7 +45,7 @@ export interface TitleEstimate {
   progress: number | null;
 }
 
-export interface TypeBreakdown {
+interface TypeBreakdown {
   type: IMediaDocument['type'];
   total: number;
   byStatus: Record<StatusFilter, number>;
@@ -53,7 +53,7 @@ export interface TypeBreakdown {
   remainingMinutes: number;
 }
 
-export interface ImmersionListStats {
+interface ImmersionListStats {
   /** Entries that can have a status. YouTube channels are not counted. */
   total: number;
   byStatus: Record<StatusFilter, number>;

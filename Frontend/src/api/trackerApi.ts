@@ -448,7 +448,7 @@ export async function removeMediaFromImmersionListFn(payload: {
   };
 }
 
-export interface IFeatureFlags {
+interface IFeatureFlags {
   wrapped: boolean;
   posts: boolean;
 }
@@ -567,19 +567,6 @@ export async function getRecentLogsFn(username: string | undefined) {
   if (!owner || !currentUser) return data;
   const operations = await getPendingOfflineLogs(currentUser._id);
   return [...operations.map((operation) => queuedLog(operation, currentUser)), ...data].slice(0, 10);
-}
-
-export async function getGlobalFeedFn(params?: {
-  type?: ILog['type'] | 'all';
-  timeRange?: 'day' | 'week' | 'month' | 'year' | 'all';
-  limit?: number;
-  page?: number;
-  includeSelf?: boolean;
-}) {
-  const { data } = await api.get<ILog[]>('logs/feed', {
-    params,
-  });
-  return data;
 }
 
 export async function getUserStatsFn(
@@ -818,22 +805,6 @@ export async function deleteImmersionForecastFn(forecastId: string) {
   return data;
 }
 
-export const getLogDetailsFn = async (logId: string) => {
-  const response = await api.get(`/logs/${logId}/details`);
-  return response.data;
-};
-
-export async function getRecentMediaLogsFn(
-  mediaId: string,
-  type: string,
-  limit = 50
-) {
-  const { data } = await api.get<ILog[]>(`logs/media/recent`, {
-    params: { mediaId, type, limit },
-  });
-  return data;
-}
-
 export interface IComparisonStats {
   totalXp: number;
   totalTime: number;
@@ -846,7 +817,7 @@ export interface IComparisonStats {
   readingPercentage: number | null; // null when no character count data available
 }
 
-export interface IComparisonResult {
+interface IComparisonResult {
   user1: {
     username: string;
     stats: IComparisonStats;
@@ -860,56 +831,6 @@ export interface IComparisonResult {
     type: string;
     totalCharCount?: number;
   };
-}
-
-// Log screen statistics interface
-export interface ILogScreenStats {
-  type: string;
-  total: {
-    logs: number;
-    episodes: number;
-    characters: number;
-    pages: number;
-    minutes: number;
-    hours: number;
-    xp: number;
-  };
-  today: {
-    logs: number;
-    episodes: number;
-    characters: number;
-    pages: number;
-    minutes: number;
-    hours: number;
-    xp: number;
-  };
-  thisWeek: {
-    logs: number;
-    episodes: number;
-    characters: number;
-    pages: number;
-    minutes: number;
-    hours: number;
-    xp: number;
-  };
-  thisMonth: {
-    logs: number;
-    episodes: number;
-    characters: number;
-    pages: number;
-    minutes: number;
-    hours: number;
-    xp: number;
-  };
-}
-
-export async function getLogScreenStatsFn(
-  type?: string
-): Promise<ILogScreenStats> {
-  const { data } = await api.get<ILogScreenStats>('logs/stats/logscreen', {
-    params: type ? { type } : undefined,
-  });
-  return data;
 }
 
 // Media-specific statistics interface
@@ -961,16 +882,6 @@ export async function getUserMediaStatsFn(
   type: string
 ): Promise<IMediaStats> {
   const { data } = await api.get<IMediaStats>('logs/stats/media', {
-    params: { mediaId, type },
-  });
-  return data;
-}
-
-export async function getGlobalMediaStatsFn(
-  mediaId: string,
-  type: string
-): Promise<IMediaStats> {
-  const { data } = await api.get<IMediaStats>('logs/stats/media/global', {
     params: { mediaId, type },
   });
   return data;
@@ -1210,15 +1121,6 @@ export async function updateSocialPrivacyFn(
   }>('users/settings/social-privacy', { socialPrivacy });
   return data;
   }, { message: 'Saved for sync', socialPrivacy });
-}
-
-export interface IStatsCardTiles {
-  timeSpentHours: number;
-  dailyAvgHours: number;
-  readingHours: number;
-  listeningHours: number;
-  chars: number;
-  streakDays: number;
 }
 
 export interface IFavoriteInput {

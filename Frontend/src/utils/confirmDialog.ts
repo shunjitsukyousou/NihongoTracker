@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 
-export interface ConfirmOptions {
+interface ConfirmOptions {
   title?: string;
   confirmLabel?: string;
   /** Show the confirm action in the error color. */
   destructive?: boolean;
 }
 
-export interface ConfirmRequest extends ConfirmOptions {
+interface ConfirmRequest extends ConfirmOptions {
   message: string;
   resolve: (confirmed: boolean) => void;
 }

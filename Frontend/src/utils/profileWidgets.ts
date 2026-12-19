@@ -58,7 +58,7 @@ export const PROFILE_WIDGET_META: Record<ProfileWidgetId, ProfileWidgetMeta> =
     {} as Record<ProfileWidgetId, ProfileWidgetMeta>
   );
 
-export const DEFAULT_PROFILE_LAYOUT: ProfileWidgetLayout[] =
+const DEFAULT_PROFILE_LAYOUT: ProfileWidgetLayout[] =
   PROFILE_WIDGETS.map((w) => ({ id: w.id, visible: true }));
 
 /**

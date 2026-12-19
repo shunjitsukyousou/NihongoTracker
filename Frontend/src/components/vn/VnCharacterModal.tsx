@@ -19,7 +19,7 @@ import type {
 const SPOILER_PATTERN = /\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi;
 
 /** Render VNDB text. Spoiler parts use the shared click-to-reveal `.spoiler` style. */
-export function VndbText({ text, revealed }: { text: string; revealed: boolean }) {
+function VndbText({ text, revealed }: { text: string; revealed: boolean }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(SPOILER_PATTERN)) {

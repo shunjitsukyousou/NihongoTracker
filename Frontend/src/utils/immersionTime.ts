@@ -11,7 +11,7 @@
  * `Backend/src/services/achievements/conditions/effectiveMinutes.ts`. Change
  * the rule in both places or the profile will disagree with the stats screen.
  */
-export const MINUTES_PER_ANIME_EPISODE = 24;
+const MINUTES_PER_ANIME_EPISODE = 24;
 
 export function effectiveLogMinutes(log: {
   type?: string;
@@ -22,15 +22,4 @@ export function effectiveLogMinutes(log: {
     return (log.episodes as number) * MINUTES_PER_ANIME_EPISODE;
   }
   return Math.max(0, Number(log.time) || 0);
-}
-
-/** Total effective minutes across a list of logs. */
-export function totalEffectiveMinutes(
-  logs: ReadonlyArray<{
-    type?: string;
-    time?: number | null;
-    episodes?: number | null;
-  }>
-): number {
-  return logs.reduce((total, log) => total + effectiveLogMinutes(log), 0);
 }

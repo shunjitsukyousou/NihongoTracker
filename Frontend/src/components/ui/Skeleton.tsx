@@ -4,7 +4,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 }
 
 /** Placeholder paragraph. The last line is short so it reads as prose. */
-export function SkeletonText({
+function SkeletonText({
   lines = 3,
   className = '',
 }: {
@@ -32,5 +32,3 @@ export function SkeletonCard({ className = '' }: { className?: string }) {
     </div>
   );
 }
-
-export default Skeleton;

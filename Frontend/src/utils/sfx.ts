@@ -78,7 +78,7 @@ export function isSfxMuted(): boolean {
   }
 }
 
-export function setSfxMuted(muted: boolean) {
+function setSfxMuted(muted: boolean) {
   try {
     localStorage.setItem(MUTE_KEY, String(muted));
   } catch {

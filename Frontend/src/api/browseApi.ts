@@ -53,7 +53,7 @@ export interface IBrowseItem {
   reviewCount: number;
 }
 
-export interface IBrowseResponse {
+interface IBrowseResponse {
   items: IBrowseItem[];
   page: number;
   hasMore: boolean;

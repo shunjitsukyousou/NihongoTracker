@@ -99,7 +99,7 @@ export function normalizeStatsCardDesign(
   };
 }
 
-export interface StatsCardLabels {
+interface StatsCardLabels {
   heading: string;
   hours: string;
   total: string;
@@ -116,7 +116,7 @@ export interface StatsCardLabels {
   mediaTypes: Record<string, string>;
 }
 
-export interface StatsCardData {
+interface StatsCardData {
   user: Pick<IUser, 'username' | 'avatar' | 'banner'>;
   stats: Pick<IUserStats, 'totals' | 'streaks' | 'topMedia'>;
   dateLabel: string;
@@ -163,7 +163,7 @@ const FIXED_PALETTES: Record<Exclude<StatsCardPalette, 'theme'>, Palette> = {
 
 const SAKURA_PETALS = ['#f8b4cb', '#f49ac1', '#fbd0e0', '#f7a8c4'];
 
-export function statsCardSize(format: StatsCardFormat) {
+function statsCardSize(format: StatsCardFormat) {
   const height = format === 'square' ? 720 : format === 'story' ? 1280 : 900;
   return { width: WIDTH, height, scale: 1.5 };
 }
@@ -496,7 +496,7 @@ function mediaTitle(
   return order.find((value) => value?.trim()) ?? item.mediaId;
 }
 
-export function drawStatsCard(
+function drawStatsCard(
   ctx: Context,
   data: StatsCardData,
   assets: CardAssets = {}
@@ -994,7 +994,7 @@ async function fetchCardImage(url: string) {
   return decodeImage(resolved.href, true);
 }
 
-export function loadCardImage(
+function loadCardImage(
   url?: string | null
 ): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);

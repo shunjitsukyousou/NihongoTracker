@@ -64,7 +64,7 @@ export type RandomPickScope = 'planning' | 'backlog';
  * Statuses of each random pick scope. The backlog is every unfinished title that is not dropped.
  * It includes logged titles without a status, because most titles in the list never get one.
  */
-export const RANDOM_PICK_STATUSES: Record<RandomPickScope, StatusFilter[]> = {
+const RANDOM_PICK_STATUSES: Record<RandomPickScope, StatusFilter[]> = {
   planning: ['planning'],
   backlog: ['planning', 'in_progress', 'paused', 'unset'],
 };

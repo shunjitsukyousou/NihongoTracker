@@ -8,68 +8,10 @@ import { ILog } from '../types';
  */
 export type ValidationKey = ParseKeys<'validation'> | '';
 
-export interface ValidationResult {
+interface ValidationResult {
   isValid: boolean;
   errors: Record<string, ValidationKey>;
 }
-
-export const validateUsername = (username: string): ValidationKey => {
-  if (!username.trim()) return 'username.required';
-  if (username.length < 1) return 'username.minLength';
-  if (username.length > 20) return 'username.maxLength';
-  if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
-    return 'username.charset';
-  }
-  return '';
-};
-
-export const validateEmail = (email: string): ValidationKey => {
-  if (!email.trim()) return '';
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) return 'email.invalid';
-  return '';
-};
-
-export const validateLogin = (usernameOrEmail: string): ValidationKey => {
-  if (!usernameOrEmail.trim()) return 'login.required';
-
-  // Check if it looks like an email (contains @)
-  if (usernameOrEmail.includes('@')) {
-    // Validate as email
-    const emailError = validateEmail(usernameOrEmail);
-    if (emailError) return emailError;
-  } else {
-    // Validate as username
-    const usernameError = validateUsername(usernameOrEmail);
-    if (usernameError) return usernameError;
-  }
-
-  return '';
-};
-
-export const validatePassword = (password: string): ValidationKey | null => {
-  if (password.length < 8) {
-    return 'password.minLength';
-  }
-  return null;
-};
-
-export const validatePasswordMatch = (
-  password: string,
-  confirmPassword: string
-): ValidationKey => {
-  if (!confirmPassword && password) return 'password.confirmRequired';
-  if (password !== confirmPassword) return 'password.mismatch';
-  return '';
-};
-
-export const validateDiscordId = (discordId: string): ValidationKey => {
-  if (!discordId.trim()) return '';
-  if (!/^\d{17,19}$/.test(discordId.trim())) {
-    return 'discordId.format';
-  }
-  return '';
-};
 
 export const validateLogData = (
   logData: {
@@ -298,30 +240,6 @@ export const validateUpdateLogData = (logData: {
     isValid: Object.keys(errors).length === 0,
     errors,
   };
-};
-
-export const validateGoalTarget = (
-  type: string,
-  target: number
-): ValidationKey => {
-  if (target <= 0) return 'goal.targetPositive';
-
-  switch (type) {
-    case 'time':
-      if (target > 1440) return 'goal.timeMax';
-      break;
-    case 'chars':
-      if (target > 100000) return 'goal.charsMax';
-      break;
-    case 'episodes':
-      if (target > 50) return 'goal.episodesMax';
-      break;
-    case 'pages':
-      if (target > 500) return 'goal.pagesMax';
-      break;
-  }
-
-  return '';
 };
 
 export const validateSharedLogData = (logData: {
