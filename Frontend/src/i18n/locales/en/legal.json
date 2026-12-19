@@ -703,19 +703,5 @@
         "href": "/support"
       }
     ]
-  },
-  "changelog": {
-    "title": "Changelog",
-    "subtitle": "Stay up to date with the latest features, improvements, and bug fixes",
-    "labels": {
-      "feature": "New",
-      "improvement": "Improved",
-      "bugfix": "Fixed",
-      "breaking": "Breaking"
-    },
-    "empty": {
-      "title": "No changelogs available yet",
-      "description": "Check back later for updates and new features"
-    }
   }
 }

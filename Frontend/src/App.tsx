@@ -155,7 +155,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
   if (segments[0] === 'about') return { key: 'titles.about' };
   if (segments[0] === 'privacy') return { key: 'titles.privacy' };
   if (segments[0] === 'terms') return { key: 'titles.terms' };
-  if (segments[0] === 'changelog') return { key: 'titles.changelog' };
 
 
   if (segments[0] === 'shared-log') return { key: 'titles.sharedLog' };

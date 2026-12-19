@@ -127,7 +127,6 @@
   },
   "footer": {
     "and": "and",
-    "changelog": "Changelog",
     "dataProvidedBy": "Data provided by",
     "discord": "NihongoTracker Discord",
     "github": "NihongoTracker GitHub",
@@ -173,7 +172,6 @@
     "notFound": "Page not found",
     "about": "About",
     "calculator": "Calculator",
-    "changelog": "Changelog",
     "createLog": "Create Log",
     "sessionTimer": "Session timer",
     "android": "Android app",

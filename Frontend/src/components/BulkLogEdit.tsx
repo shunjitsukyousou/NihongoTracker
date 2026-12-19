@@ -4,8 +4,7 @@ import { AlertTriangle, Pencil } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import type { ILog, IUpdateLogRequest } from '../types';
-import { adminUpdateLogsBulkFn, updateLogsBulkFn } from '../api/trackerApi';
-import { useUserDataStore } from '../store/userData';
+import { updateLogsBulkFn } from '../api/trackerApi';
 import { useTimezone } from '../hooks/useTimezone';
 import { parseDateValue } from '../utils/dateInput';
 import { zonedDayTimeToUtc } from '../utils/timezone';
@@ -27,19 +26,16 @@ export function BulkLogEditDialog({
   open,
   onClose,
   selectedIds,
-  ownerUsername,
   onUpdated,
 }: {
   open: boolean;
   onClose: () => void;
   selectedIds: Set<string>;
-  ownerUsername?: string;
   onUpdated: () => void;
 }) {
   const { t, i18n } = useTranslation(['logs', 'common']);
   const languages = useImmersionLanguages();
   const { timezone } = useTimezone();
-  const { user } = useUserDataStore();
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLDialogElement>(null);
@@ -81,12 +77,7 @@ export function BulkLogEditDialog({
   }, [pendingRequest]);
 
   const mutation = useMutation({
-    mutationFn: ({ ids, updates }: BulkEditRequest) => {
-      const isAdminEdit = user?.roles?.includes('admin') && ownerUsername !== user.username;
-      return isAdminEdit
-        ? adminUpdateLogsBulkFn(ids, updates)
-        : updateLogsBulkFn(ids, updates);
-    },
+    mutationFn: ({ ids, updates }: BulkEditRequest) => updateLogsBulkFn(ids, updates),
     onSuccess: (result) => {
       void queryClient.invalidateQueries();
       toast.success(t('bulk.updated', { count: result.updatedCount }));
@@ -258,14 +249,12 @@ export function BulkLogToolbar({
   loadAllIds,
   selectedIds,
   setSelectedIds,
-  ownerUsername,
   scopeKey,
 }: {
   shownIds: string[];
   loadAllIds: () => Promise<string[]>;
   selectedIds: Set<string>;
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
-  ownerUsername?: string;
   scopeKey: string;
 }) {
   const { t } = useTranslation('logs');
@@ -343,7 +332,7 @@ export function BulkLogToolbar({
           </div>
         </div>
       )}
-      <BulkLogEditDialog open={editing} onClose={() => setEditing(false)} selectedIds={selectedIds} ownerUsername={ownerUsername} onUpdated={() => setSelectedIds(new Set())} />
+      <BulkLogEditDialog open={editing} onClose={() => setEditing(false)} selectedIds={selectedIds} onUpdated={() => setSelectedIds(new Set())} />
     </>
   );
 }

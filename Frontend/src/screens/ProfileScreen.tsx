@@ -1529,7 +1529,6 @@ function ProfileScreen() {
                     }}
                     selectedIds={selectedLogIds}
                     setSelectedIds={setSelectedLogIds}
-                    ownerUsername={username}
                     scopeKey={JSON.stringify([username, searchTerm, filterType, dateFilter,
                       customStartDate?.toISOString(), customEndDate?.toISOString(),
                       showUnknownDates, backendSortBy, backendSortDirection])}

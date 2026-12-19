@@ -86,9 +86,6 @@ function Footer() {
         <Link to="/android" className="link link-hover">
           {t('links.android')}
         </Link>
-        <Link to="/changelog" className="link link-hover">
-          {t('footer.changelog')}
-        </Link>
       </nav>
 
       <nav>

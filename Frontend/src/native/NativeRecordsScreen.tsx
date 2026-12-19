@@ -282,7 +282,6 @@ export default function NativeRecordsScreen() {
           }}
           selectedIds={selectedIds}
           setSelectedIds={setSelectedIds}
-          ownerUsername={user?.username}
           scopeKey={JSON.stringify([user?.username, filters])}
         />}
         {logs.map((log) => (

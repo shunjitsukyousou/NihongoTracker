@@ -147,11 +147,6 @@ export async function updateLogsBulkFn(ids: string[], updates: IUpdateLogRequest
   return data;
 }
 
-export async function adminUpdateLogsBulkFn(ids: string[], updates: IUpdateLogRequest) {
-  const { data } = await api.patch<{ updatedCount: number }>('admin/logs/bulk', { ids, updates });
-  return data;
-}
-
 export async function searchMediaFn(params: {
   type: string;
   search: string;
@@ -988,14 +983,6 @@ export async function deleteLogsBulkFn(ids: string[]) {
   return data;
 }
 
-export async function adminDeleteLogsBulkFn(ids: string[]) {
-  const { data } = await api.delete<{ deletedCount: number }>(
-    'admin/logs/bulk',
-    { data: { ids } }
-  );
-  return data;
-}
-
 // Tags API
 export async function getUserTagsByUsernameFn(
   username: string
@@ -1023,38 +1010,6 @@ export async function updateTagFn(
 export async function deleteTagFn(id: string): Promise<{ message: string }> {
   const { data } = await api.delete(`tags/${id}`);
   return data;
-}
-
-// Changelog API
-export interface IChangelogChange {
-  type: 'feature' | 'improvement' | 'bugfix' | 'breaking';
-  description: string;
-}
-
-export interface IChangelog {
-  _id: string;
-  version: string;
-  title: string;
-  description?: string;
-  changes: IChangelogChange[];
-  date: Date;
-  createdBy: {
-    _id: string;
-    username: string;
-  };
-  published: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export async function getChangelogsFn(): Promise<IChangelog[]> {
-  const { data } = await api.get('changelogs');
-  return data.data;
-}
-
-export async function getChangelogByIdFn(id: string): Promise<IChangelog> {
-  const { data } = await api.get(`changelogs/${id}`);
-  return data.data;
 }
 
 export async function getRecentTextSessionsFn(): Promise<{
@@ -1264,17 +1219,6 @@ export interface IStatsCardTiles {
   listeningHours: number;
   chars: number;
   streakDays: number;
-}
-
-export async function generateStatsCardFn(payload: {
-  username: string;
-  dateLabel: string;
-  tiles: IStatsCardTiles;
-}): Promise<Blob> {
-  const { data } = await api.post<Blob>('og-image/stats-card', payload, {
-    responseType: 'blob',
-  });
-  return data;
 }
 
 export interface IFavoriteInput {

@@ -97,7 +97,6 @@ export function nativeRoute(
     achievements: "native.achievements",
     privacy: "titles.privacy",
     terms: "titles.terms",
-    changelog: "titles.changelog",
     features: "native.help",
     texthooker: "native.texthooker",
     "shared-log": "native.sharedLog",

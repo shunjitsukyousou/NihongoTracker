@@ -26,9 +26,6 @@ const tools = [
   { path: "/calculator", key: "titles.calculator" },
   { path: "/texthooker", key: "native.texthooker" },
 ] as const;
-const help = [
-  { path: "/changelog", key: "titles.changelog" },
-] as const;
 const legal = [
   { path: "/terms", key: "titles.terms" },
   { path: "/privacy", key: "titles.privacy" },
@@ -61,7 +58,6 @@ export default function NativeSettingsIndex() {
       </nav>
       {[
         { title: "native.tools", items: tools },
-        { title: "native.help", items: help },
         { title: "native.legal", items: legal },
       ].map(({ title, items }) => (
         <section key={title} className="space-y-2">

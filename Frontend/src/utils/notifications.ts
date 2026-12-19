@@ -102,11 +102,6 @@ export function getNotificationLink(item: INotificationListItem): string {
   if (item.link) {
     return item.link;
   }
-
-  if (item.type === 'changelog') {
-    return '/changelog';
-  }
-
   return '/';
 }
 

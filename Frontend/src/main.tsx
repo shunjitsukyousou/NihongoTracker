@@ -118,7 +118,6 @@ const PrivacyPolicyScreen = lazy(
 const TermsOfServiceScreen = lazy(
   () => import('./screens/TermsOfServiceScreen.tsx'),
 );
-const ChangelogScreen = lazy(() => import('./screens/ChangelogScreen.tsx'));
 const TextHookerDashboard = lazy(
   () => import('./screens/TextHookerDashboard.tsx'),
 );
@@ -166,7 +165,6 @@ const router = createBrowserRouter(
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
         <Route path="privacy" element={<PrivacyPolicyScreen />} />
         <Route path="terms" element={<TermsOfServiceScreen />} />
-        <Route path="changelog" element={<ChangelogScreen />} />
         <Route path="texthooker" element={<TextHookerDashboard />} />
         <Route path="/shared-log/:logId" element={<SharedLogScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>

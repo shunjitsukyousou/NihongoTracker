@@ -21,7 +21,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import { toast } from 'react-toastify';
 import queryClient from '../queryClient';
 import { AxiosError } from 'axios';
-import { deleteLogsBulkFn, adminDeleteLogsBulkFn } from '../api/trackerApi';
+import { deleteLogsBulkFn } from '../api/trackerApi';
 import { useUserDataStore } from '../store/userData';
 import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
@@ -49,20 +49,14 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   // How many logs are currently rendered in the modal list
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Determine which delete function to use (same logic as LogCard)
   const isAdmin = currentUser?.roles?.includes('admin');
-  const isOwner = user === currentUser?.username;
-  const shouldUseAdminEndpoints = isAdmin && !isOwner;
 
   // ── Bulk delete mutation ────────────────────────────────────────────────────
   // onSuccess receives (data, variables): variables is the logIds array,
   // so we can always show the correct count in the toast without stale closures.
   const { mutate: bulkDeleteLogs, isPending: loadingBulkDelete } = useMutation({
     mutationFn: async (logIds: string[]) => {
-      // Single bulk-delete request: avoids concurrent Mongoose VersionError
-      await (shouldUseAdminEndpoints
-        ? adminDeleteLogsBulkFn(logIds)
-        : deleteLogsBulkFn(logIds));
+      await deleteLogsBulkFn(logIds);
     },
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({
@@ -543,7 +537,6 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
         open={bulkEditOpen}
         onClose={() => setBulkEditOpen(false)}
         selectedIds={selectedLogIds}
-        ownerUsername={user}
         onUpdated={() => setSelectedLogIds(new Set())}
       />
 

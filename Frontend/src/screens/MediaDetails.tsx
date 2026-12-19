@@ -2570,7 +2570,6 @@ function MediaDetails() {
                           loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
                           selectedIds={selectedLogIds}
                           setSelectedIds={setSelectedLogIds}
-                          ownerUsername={username}
                           scopeKey={JSON.stringify([username, mediaDocument?.contentId,
                             mediaDocument?.type, searchTerm, dateFilter,
                             customStartDate?.toISOString(), customEndDate?.toISOString(),

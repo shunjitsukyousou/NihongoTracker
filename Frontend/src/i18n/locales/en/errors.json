@@ -34,12 +34,6 @@
     "tokenExpired": "Your session has expired. Please sign in again.",
     "tokenNotActive": "Your session is not active yet. Please sign in again."
   },
-  "changelog": {
-    "fieldsRequired": "Version, title, and at least one change are required",
-    "invalidChangeType": "Invalid change type. Must be: feature, improvement, bugfix, or breaking",
-    "notFound": "Changelog not found",
-    "versionExists": "A changelog with this version already exists"
-  },
   "common": {
     "internal": "Something went wrong on our side",
     "resourceNotFound": "Resource not found",
