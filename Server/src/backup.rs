@@ -170,6 +170,22 @@ mod tests {
     }
 
     #[test]
+    fn a_restore_keeps_the_shared_owner_id() {
+        let to = folder();
+        let mut store = Store::in_memory().unwrap();
+        crate::user::ensure_owner(&mut store, None).unwrap();
+        let backup = create(&store, &to.join("uploads")).unwrap();
+
+        let mut synced = Store::in_memory().unwrap();
+        crate::user::ensure_owner(&mut synced, None).unwrap();
+        let shared = crate::user::owner_id(&synced);
+        synced.set_sync_info(&[("owner", Some(&shared))]).unwrap();
+        restore(&mut synced, &backup, &to, &to.join("uploads")).unwrap();
+        assert_eq!(crate::user::owner_id(&synced), shared);
+        assert_eq!(synced.documents(Kind::User).count(), 1);
+    }
+
+    #[test]
     fn refuses_other_files() {
         let to = folder();
         let mut store = Store::in_memory().unwrap();

@@ -254,6 +254,13 @@ impl Store {
         self.documents.clear();
         self.lines.clear();
         self.read_all()?;
+        // A backup from before the first sync has another owner ID. The other computers ignore it.
+        if let Some(shared) = self.sync_info("owner") {
+            let local = crate::user::owner_id(self);
+            if !local.is_empty() {
+                self.rename_owner(&local, &shared)?;
+            }
+        }
         // The other computers must get the data of the backup, and lose the records that it does not have.
         if self.journal.is_some() {
             self.journal_all(true)?;

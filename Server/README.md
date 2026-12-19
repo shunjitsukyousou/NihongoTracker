@@ -72,7 +72,7 @@ cargo run --release
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
-  - A sync runs at the start, every minute, on "Sync now", and when the app closes. A restore of a backup records all its data again, so the other computers get it. A backup does not contain the sync values.
+  - A sync runs at the start, every minute, on "Sync now", and when the app closes. A restore of a backup takes the shared owner ID and records all its data again, so the other computers get it. A backup does not contain the sync values.
   - The phone uses the server of the computer that it is paired with. That computer sends the changes of the phone to the others.
 - `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`.
 - `tests/sources.rs` does the same for title scores and the titles of the sources. `tests/discovery.rs` does it for Browse and the recommendations, and `tests/texthooker.rs` for the session analysis. `tests/common/sources.rs` is a small copy of the sources for the other tests. Scripts that read the old server made the saved results, and the repository no longer has them. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
