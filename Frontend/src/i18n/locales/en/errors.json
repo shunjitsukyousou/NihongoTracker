@@ -18,6 +18,15 @@
     "nativeTitleRequired": "Native title cannot be empty",
     "unknownUsers": "Unknown users: {{usernames}}"
   },
+  "ankiConnect": {
+    "unavailable": "Anki did not answer. Open Anki with the AnkiConnect add-on."
+  },
+  "ankiDeck": {
+    "exists": "This deck is already attached",
+    "invalid": "Select a deck",
+    "notFound": "Deck not found",
+    "tooMany": "You can attach up to {{max}} decks"
+  },
   "apiKey": {
     "limitReached": "You can have a maximum of {{max}} API keys",
     "nameRequired": "API key name is required",

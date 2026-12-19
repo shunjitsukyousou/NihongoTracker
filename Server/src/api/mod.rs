@@ -1,4 +1,5 @@
 mod activities;
+mod anki;
 mod devices;
 mod discover;
 mod forecasts;
@@ -81,6 +82,7 @@ pub struct App {
     tracker: Arc<Mutex<Tracker>>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
+    anki: Arc<crate::anki::AnkiConnect>,
 }
 
 impl App {
@@ -91,6 +93,7 @@ impl App {
             .ws_max_frame_size(MAX_SOCKET_MESSAGE)
             .max_buffer_size(MAX_SOCKET_EVENTS)
             .build_layer();
+        let anki = crate::anki::AnkiConnect::new(&sources.anki, sources.anki_key.clone());
         let app = Self {
             store: Arc::new(Mutex::new(store)),
             uploads: Arc::new(uploads),
@@ -105,6 +108,7 @@ impl App {
             phone_server: Arc::default(),
             tracker: Arc::default(),
             sync_lock: Arc::default(),
+            anki: Arc::new(anki),
         };
         app.serve_rooms();
         app
@@ -463,6 +467,9 @@ fn api() -> Router<App> {
         .route("/auth/mobile/logout", post(devices::leave))
         .route("/api-keys", get(devices::keys).post(devices::create_key))
         .route("/api-keys/{id}", delete(devices::delete_key))
+        .route("/anki", get(anki::overview))
+        .route("/anki/decks", post(anki::attach))
+        .route("/anki/decks/{id}", patch(anki::update).delete(anki::detach))
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))

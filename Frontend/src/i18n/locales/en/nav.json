@@ -156,7 +156,8 @@
     "stats": "Stats",
     "texthooker": "Texthooker",
     "browse": "Browse",
-    "programs": "Programs"
+    "programs": "Programs",
+    "anki": "Anki"
   },
   "sections": {
     "account": "Account",
@@ -204,7 +205,8 @@
     "userSection": "{{username}}'s {{section}}",
     "browse": "Browse",
     "connect": "Computer connection",
-    "programs": "Programs"
+    "programs": "Programs",
+    "anki": "Anki"
   },
   "connect": {
     "intro": "On your computer, open Settings, then Data Management, and turn on the Android app. Type the address and the code that it shows.",

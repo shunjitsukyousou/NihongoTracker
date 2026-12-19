@@ -96,15 +96,17 @@ pub enum Kind {
     /// A route of a visual novel, which the owner adds by hand.
     VnRoute,
     VnEnding,
+    /// An Anki deck that counts toward a language.
+    AnkiDeck,
 }
 
 impl Kind {
-    const ALL: [Kind; 22] = [
+    const ALL: [Kind; 23] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
         Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation,
         Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program, Kind::PlaySession,
         Kind::IgnoredProgram, Kind::Forecast, Kind::Notification, Kind::VnRoute,
-        Kind::VnEnding,
+        Kind::VnEnding, Kind::AnkiDeck,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
@@ -151,6 +153,7 @@ impl Kind {
             Kind::Notification => "notification",
             Kind::VnRoute => "vnRoute",
             Kind::VnEnding => "vnEnding",
+            Kind::AnkiDeck => "ankiDeck",
         }
     }
 }

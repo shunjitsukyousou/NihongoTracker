@@ -21,6 +21,7 @@ import {
   Compass,
   Send,
   MonitorPlay,
+  SquareStack,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
@@ -265,6 +266,15 @@ function Header() {
                 )}
                 <li>
                   <Link
+                    to="/anki"
+                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                  >
+                    <SquareStack className="w-4 h-4" />
+                    {t('links.anki')}
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     to="/calculator"
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
@@ -404,6 +414,14 @@ function Header() {
                   </Link>
                 </li>
               )}
+              <li>
+                <Link
+                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
+                  to="/anki"
+                >
+                  {t('links.anki')}
+                </Link>
+              </li>
               <li className="hidden min-[1450px]:block">
                 <Link
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"

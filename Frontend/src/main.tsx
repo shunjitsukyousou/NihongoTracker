@@ -82,6 +82,7 @@ const CalculatorScreen = lazy(() => import('./screens/CalculatorScreen.tsx'));
 const FeaturesScreen = lazy(() => import('./screens/FeaturesScreen.tsx'));
 const DesktopAppScreen = lazy(() => import('./screens/DesktopAppScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
+const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
 const AndroidAppScreen = lazy(() => import('./screens/AndroidAppScreen.tsx'));
 const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
@@ -188,6 +189,7 @@ const router = createBrowserRouter(
           <Route path="notifications" element={<NotificationsScreen />} />
           <Route path="recommendations" element={<RecommendationsScreen />} />
           {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
+          <Route path="anki" element={<AnkiScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
           <Route

@@ -1,5 +1,6 @@
 import achievements from "./achievements.json";
 import android from "./android.json";
+import anki from "./anki.json";
 import common from "./common.json";
 import desktop from "./desktop.json";
 import errors from "./errors.json";
@@ -20,6 +21,7 @@ import validation from "./validation.json";
 const en = {
   achievements,
   android,
+  anki,
   common,
   desktop,
   errors,

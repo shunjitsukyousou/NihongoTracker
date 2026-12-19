@@ -22,6 +22,8 @@ cargo run --release
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
 | `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
 | `GITHUB_API_URL` | Address of the GitHub API for the sync | `https://api.github.com` |
+| `ANKICONNECT_URL` | Address of AnkiConnect for the Anki page. Empty turns it off | `http://127.0.0.1:8765` |
+| `ANKICONNECT_KEY` | API key of AnkiConnect, when its settings require one | None |
 
 ## Design
 
@@ -53,6 +55,11 @@ cargo run --release
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
 - `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Private logs, video, and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
+- `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
+  - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".
+  - `GET /api/anki` reads the review time after `loggedUntil` of each deck and its subdecks with one `multi` request. `cardReviews` creates a deck that does not exist, so the server asks only for names that `deckNames` gives.
+  - The owner logs the time by hand: the frontend creates an `other` log with the language of the deck through `QuickLog`, then moves `loggedUntil` with `PATCH /api/anki/decks/{id}`. Nothing logs on its own.
+  - Reviews in a filtered deck count for the filtered deck, not for the home deck of the card.
 - `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.
 - `log_import.rs` reads the CSV export back (the only import format). A date without a time is noon of that day of the user, and a time without a zone is a time of the user. Each imported log keeps a hash of its row as its operation ID, so an import of the same file again skips the rows that it already added. XP uses the history before the import. The import reads missing titles from the sources, creates missing tags, and sets the title statuses.
 - `backup.rs` makes one backup file: a compact copy of the database (`VACUUM INTO`), with the uploaded images in `backup_files`. A restore checks the file, keeps the current data in `nihongotracker-before-restore.db` in the data folder, and replaces all tables in one transaction. Only this computer can download or restore a backup (`GET` and `POST /api/backup`).
@@ -60,7 +67,7 @@ cargo run --release
   - After the first connection, `Store::apply` records each change of a synced record in `sync_out`, with a stamp (milliseconds and device ID) that is larger than all stamps that the computer knows. `sync_stamps` keeps the newest stamp of each record, also of deleted ones.
   - Each computer writes its changes as new files in `nihongotracker/devices/<device>/` and never changes a file. So two computers never write the same file, and git has no conflicts.
   - Each computer applies the files of the others with `Store::apply_remote`. For each record, the newest change wins, so the order of the files does not matter. A computer can work offline and sync later.
-  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, and VN routes sync. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
+  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.

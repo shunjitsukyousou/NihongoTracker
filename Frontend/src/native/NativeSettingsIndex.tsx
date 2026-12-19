@@ -24,6 +24,7 @@ const tools = [
   { path: "/recommendations", key: "titles.recommendations" },
   { path: "/lists", key: "titles.lists" },
   { path: "/calculator", key: "titles.calculator" },
+  { path: "/anki", key: "titles.anki" },
   { path: "/texthooker", key: "native.texthooker" },
 ] as const;
 const legal = [
