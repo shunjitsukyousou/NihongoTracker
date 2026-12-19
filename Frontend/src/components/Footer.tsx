@@ -77,9 +77,6 @@ function Footer() {
         <Link to="/features" className="link link-hover">
           {t('links.features')}
         </Link>
-        <Link to="/calculator" className="link link-hover">
-          {t('links.calculator')}
-        </Link>
         <Link to="/desktop" className="link link-hover">
           {t('links.desktop')}
         </Link>

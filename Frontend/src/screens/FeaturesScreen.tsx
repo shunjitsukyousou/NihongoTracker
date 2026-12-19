@@ -120,7 +120,6 @@ const FEATURE_CATEGORIES: FeatureCategory[] = [
       'p-3 rounded-xl bg-base-200 text-success shrink-0',
     itemIconClass: 'w-4 h-4 text-success',
     features: [
-      { id: 'calculator', icon: Timer },
       { id: 'discovery', icon: Search },
       { id: 'lists', icon: ClipboardList },
       { id: 'goals', icon: ClipboardList },

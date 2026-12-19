@@ -93,7 +93,6 @@ export function nativeRoute(
     recommendations: "titles.recommendations",
     browse: "titles.browse",
     lists: "titles.lists",
-    calculator: "titles.calculator",
     anki: "titles.anki",
     achievements: "native.achievements",
     privacy: "titles.privacy",

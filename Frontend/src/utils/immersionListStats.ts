@@ -6,7 +6,7 @@ import {
   STATUS_FILTERS,
 } from './immersionList';
 
-/** Fallback speed when the owner has too few reading logs. Matches the XP calculator default. */
+/** Fallback speed when the owner has too few reading logs. */
 export const DEFAULT_READING_SPEED_CPH = 9450;
 /** Episode length when AniList gives no duration. */
 const DEFAULT_EPISODE_MINUTES = 24;

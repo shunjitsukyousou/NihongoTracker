@@ -49,23 +49,11 @@ import {
   IHiddenRecentMediaItem,
   IImmersionForecast,
   IImmersionForecastsResponse,
-  IXpCalculatorRequest,
-  IXpCalculatorResponse,
   ISocialPrivacySettings,
   IImmersionPresence,
 } from '../types';
 
 const api = axiosInstance;
-
-export async function calculateXpScenarioFn(
-  request: IXpCalculatorRequest
-): Promise<IXpCalculatorResponse> {
-  const { data } = await api.post<IXpCalculatorResponse>(
-    'logs/calculate-xp',
-    request
-  );
-  return data;
-}
 
 /**
  * Loads the account that the app uses. The app has no sign-in, so the server

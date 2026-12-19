@@ -78,7 +78,6 @@ if (typeof window !== 'undefined') {
 }
 
 const App = lazy(() => import('./App.tsx'));
-const CalculatorScreen = lazy(() => import('./screens/CalculatorScreen.tsx'));
 const FeaturesScreen = lazy(() => import('./screens/FeaturesScreen.tsx'));
 const DesktopAppScreen = lazy(() => import('./screens/DesktopAppScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
@@ -159,7 +158,6 @@ const router = createBrowserRouter(
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
-        <Route path="calculator" element={<CalculatorScreen />} />
         <Route path="features" element={<FeaturesScreen />} />
         <Route path="desktop" element={<DesktopAppScreen />} />
         <Route path="android" element={<AndroidAppScreen />} />

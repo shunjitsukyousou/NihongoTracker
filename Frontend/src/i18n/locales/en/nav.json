@@ -143,7 +143,6 @@
     "profile": "Profile"
   },
   "links": {
-    "calculator": "Calculator",
     "android": "Android app",
     "desktop": "Desktop app",
     "features": "Features",
@@ -172,7 +171,6 @@
   "titles": {
     "notFound": "Page not found",
     "about": "About",
-    "calculator": "Calculator",
     "createLog": "Create Log",
     "sessionTimer": "Session timer",
     "android": "Android app",

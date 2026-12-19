@@ -528,47 +528,6 @@ export interface IXpBreakdown {
   version: number;
 }
 
-export type XpCalculatorMode = 'direct' | 'inverse';
-export type XpCalculatorContextMode = 'personal' | 'simulation';
-export type XpCalculatorUnit = 'time' | 'chars' | 'pages' | 'episodes';
-
-export interface IXpCalculatorRequest {
-  mode: XpCalculatorMode;
-  contextMode: XpCalculatorContextMode;
-  type: ILog['type'];
-  mediaId?: string;
-  difficultyJiten?: number | null;
-  input?: Pick<ILog, 'time' | 'chars' | 'pages' | 'episodes'>;
-  targetXp?: number;
-  unit?: XpCalculatorUnit;
-  simulation?: {
-    categoryLevel?: number;
-    consumedDifficultyJiten?: number | null;
-    personalSpeedCph?: number | null;
-  };
-}
-
-export interface IXpCalculatorResponse {
-  xp: number;
-  breakdown: IXpBreakdown;
-  context: {
-    mode: XpCalculatorContextMode;
-    category: 'reading' | 'listening' | null;
-    categoryLevel: number;
-    consumedDifficultyJiten: number | null;
-    personalSpeedCph: number;
-    difficultyJiten: number | null;
-    comfortJiten: number;
-    targetDifficultyJiten: number;
-    bonusPercent: number;
-  };
-  inverse: {
-    targetXp: number;
-    unit: XpCalculatorUnit;
-    quantity: number;
-  } | null;
-}
-
 /** The feed activity of a log, so the log card can show likes and comments. */
 export interface ILogSocial {
   /** Null when the log has no feed activity yet. The first like, comment, or pin creates it. */
