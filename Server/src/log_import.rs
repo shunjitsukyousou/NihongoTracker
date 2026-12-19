@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::log::{date_text, new_id, Log, LOG_TYPES};
+use crate::log::{date_text, is_id, new_id, Log, LOG_TYPES};
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
 use crate::xp::{self, Amounts};
@@ -33,8 +33,13 @@ pub struct Row {
     pub chars: Option<f64>,
     pub episodes: Option<f64>,
     pub pages: Option<f64>,
+    pub volume: Option<f64>,
     pub language: Option<String>,
     pub tags: Vec<String>,
+    pub media_title: Option<String>,
+    pub private: bool,
+    pub unknown_date: bool,
+    pub vn_route: Option<String>,
 }
 
 fn fail(code: &'static str, message: &str) -> ApiError {
@@ -48,6 +53,15 @@ fn number(text: &str) -> Option<f64> {
 
 fn rounded(text: &str) -> Option<f64> {
     number(text).map(f64::round).filter(|value| *value > 0.0)
+}
+
+/// Reads a time in minutes. It keeps fractions, and zero is valid for some types.
+fn minutes(text: &str) -> Option<f64> {
+    text.trim().parse::<f64>().ok().filter(|value| value.is_finite() && *value >= 0.0)
+}
+
+fn yes(text: &str) -> bool {
+    matches!(text.trim().to_lowercase().as_str(), "true" | "yes" | "1")
 }
 
 /// Reads a date. A date without a time is noon of that day of the user, so it stays on that day.
@@ -114,12 +128,17 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
             date: read_date(cell(row, "date"), rule),
             description: cell(row, "description").into(),
             media_id,
-            time: rounded(cell(row, "time")),
+            time: minutes(cell(row, "time")),
             chars: rounded(cell(row, "characters")),
             episodes: rounded(cell(row, "episodes")),
             pages: rounded(cell(row, "pages")),
+            volume: rounded(cell(row, "volume")),
             language: languages::parse(cell(row, "language")),
             tags,
+            media_title: Some(cell(row, "mediaTitle").trim().to_string()).filter(|title| !title.is_empty()),
+            private: yes(cell(row, "private")),
+            unknown_date: yes(cell(row, "unknownDate")),
+            vn_route: Some(cell(row, "vnRoute").trim().to_string()).filter(|id| is_id(id)),
             kind,
         })
     });
@@ -209,13 +228,19 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             user: owner_id(store),
             kind: row.kind,
             media_id: row.media_id,
+            media_title: row.media_title,
             client_operation_id: Some(key),
             description: row.description,
+            private: row.private,
+            unknown_date: row.unknown_date,
             date,
             time: row.time,
             chars: row.chars,
             episodes: row.episodes,
             pages: row.pages,
+            volume: row.volume,
+            // A route of another database does not exist here.
+            vn_route: row.vn_route.filter(|id| store.document(Kind::VnRoute, id).is_some()),
             tags,
             created_at: now,
             updated_at: now,

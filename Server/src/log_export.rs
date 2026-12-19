@@ -6,8 +6,15 @@ use crate::languages;
 use crate::log::{date_text, Log};
 use crate::store::{Kind, Store};
 
-const HEADERS: [&str; 10] =
-    ["date", "type", "mediaId", "time", "characters", "episodes", "pages", "description", "tags", "language"];
+/// New columns go at the end, so files of older versions stay valid.
+const HEADERS: [&str; 15] = [
+    "date", "type", "mediaId", "time", "characters", "episodes", "pages", "description", "tags", "language", "volume",
+    "mediaTitle", "private", "unknownDate", "vnRoute",
+];
+
+fn flag(value: bool) -> String {
+    if value { "true".into() } else { String::new() }
+}
 
 fn amount(value: Option<f64>) -> String {
     value.map(|value| value.to_string()).unwrap_or_default()
@@ -36,6 +43,11 @@ pub fn csv(store: &Store) -> Result<String> {
                 log.description.clone(),
                 names.join(";"),
                 languages::of_log(log).to_string(),
+                amount(log.volume),
+                log.media_title.clone().unwrap_or_default(),
+                flag(log.private),
+                flag(log.unknown_date),
+                log.vn_route.clone().unwrap_or_default(),
             ])
             .map_err(failed)?;
     }
