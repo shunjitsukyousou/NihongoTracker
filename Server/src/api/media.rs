@@ -12,9 +12,9 @@ use crate::languages;
 use crate::library::{match_score, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{parse_type, pick};
-use crate::sources::{jiten, vndb, youtube};
+use crate::sources::{jiten, youtube};
 use crate::store::{media_type, Change, Kind};
-use crate::{activity, reviews, status, user, vndb_import};
+use crate::{activity, reviews, status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 18] = [
@@ -356,40 +356,4 @@ pub async fn delete_review(State(app): State<App>, Path((kind, media_id, id)): R
 
 pub async fn like_review(State(app): State<App>, Path((kind, media_id, id)): ReviewPath) -> Result<Json<Value>> {
     Ok(Json(reviews::toggle_like(&mut app.store(), parse_type(&kind)?, &media_id, &id)?))
-}
-
-const VNDB_LIST_PAGES: usize = 20;
-
-pub async fn preview_vndb_import(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let query = body["user"].as_str().and_then(vndb_import::read_user);
-    let query = query.ok_or_else(|| ApiError::new("vndbImport.invalidUser", 400, "Invalid VNDB user"))?;
-    let sources = &app.library.sources;
-    let user = sources.vndb_user(&query).await.map_err(vndb_import::failed)?;
-    let user = user.ok_or_else(|| ApiError::new("vndbImport.userNotFound", 404, "VNDB user not found"))?;
-    let (mut rows, mut has_more) = (Vec::new(), true);
-    for page in 1..=VNDB_LIST_PAGES {
-        let found = sources.vndb_list(user["id"].as_str().unwrap_or_default(), page).await.map_err(vndb_import::failed)?;
-        rows.extend(found.0);
-        has_more = found.1;
-        if !has_more {
-            break;
-        }
-    }
-    let items = vndb_import::preview(&app.store(), &rows);
-    Ok(Json(json!({ "vndbUser": pick(&user, &["id", "username"]), "items": items, "unmatched": 0, "truncated": has_more })))
-}
-
-pub async fn import_vndb(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let items = vndb_import::read_items(&body)?;
-    let missing: Vec<&str> = {
-        let store = app.store();
-        items.keys().map(String::as_str).filter(|id| store.known(id, "vn").is_none()).collect()
-    };
-    // Each part is saved at once, so a second try continues after an error.
-    for ids in missing.chunks(vndb::PAGE_SIZE) {
-        let found = app.library.sources.vndb_titles(ids).await.map_err(vndb_import::failed)?;
-        let mut store = app.store();
-        found.into_iter().for_each(|media| store.keep(media));
-    }
-    Ok(Json(vndb_import::import(&mut app.store(), &items, body["overwrite"] == true)?))
 }

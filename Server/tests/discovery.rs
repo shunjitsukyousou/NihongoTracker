@@ -10,7 +10,6 @@ use nihongotracker::catalogue::{Catalogue, Entry};
 use nihongotracker::log::{new_id, Log};
 use nihongotracker::sources::{anilist, vndb, Config};
 use nihongotracker::store::{Change, Store};
-use nihongotracker::{anilist_sync, vndb_import};
 use serde_json::{json, Value};
 
 fn rows(name: &str) -> Vec<Value> {
@@ -68,20 +67,6 @@ fn features_are_the_same() {
     }
     for row in rows("vndb") {
         assert_eq!(plain(&json!(vndb::features(&row[0], vndb::cast(&row[0])))), plain(&row[1]), "{}", row[0]["id"]);
-    }
-}
-
-#[test]
-fn import_rules_are_the_same() {
-    for row in rows("progress") {
-        let found = anilist_sync::episodes(row[0].as_str(), row[1].as_str());
-        assert_eq!(json!(found.map(|(from, to)| json!({ "from": from, "to": to }))), row[2], "{row}");
-    }
-    for row in rows("users") {
-        assert_eq!(json!(vndb_import::read_user(row[0].as_str().unwrap())), row[1], "{row}");
-    }
-    for row in rows("labels") {
-        assert_eq!(json!(vndb_import::status_of_labels(&row[0])), row[1], "{row}");
     }
 }
 

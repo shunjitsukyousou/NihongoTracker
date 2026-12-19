@@ -9,13 +9,11 @@ import React, {
   useMemo,
 } from 'react';
 import Field from '../components/ui/Field';
-import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import NativeSettingsIndex from '../native/NativeSettingsIndex';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
-import { buttonClass } from '../components/ui/buttons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   clearUserDataFn,
@@ -26,28 +24,16 @@ import {
   generateApiKeyFn,
   deleteApiKeyFn,
   updateProfileLayoutFn,
-  getAnilistStatusFn,
-  initiateAnilistOAuthFn,
-  unlinkAnilistAccountFn,
-  updateAnilistSettingsFn,
-  syncAnilistNowFn,
-  backfillAnilistFn,
-  type IUpdateAnilistSettings,
   type IApiKey,
   type ICreatedApiKey,
 } from '../api/trackerApi';
-import { searchAnilist } from '../api/anilistApi';
-import { useDebounce } from '../hooks/useDebounce';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import {
   ILoginResponse,
   ProfileWidgetLayout,
-  type IAnilistMediaExclusion,
-  type IAnilistStatus,
-  type IMediaDocument,
 } from '../types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useUserDataStore } from '../store/userData';
 import {
   DndContext,
@@ -78,8 +64,6 @@ import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ManualImmersionSettings from '../components/settings/ManualImmersionSettings';
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
-import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
-import VndbImportModal from '../components/VndbImportModal';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import IgnoredProgramsCard from '../components/programs/IgnoredProgramsCard';
 import BackupSection from '../components/settings/BackupSection';
@@ -93,7 +77,6 @@ import ImageCropDialog, {
 import { getUserTimezone } from '../utils/timezone';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
-import type { ParseKeys } from 'i18next';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from '../components/ui/MarkdownContent';
 import { MentionButton } from '../components/mentions/MentionPicker';
@@ -102,7 +85,6 @@ import {
   Bold,
   CloudDownload,
   CloudUpload,
-  Clock3,
   Code,
   Heading1,
   Heading2,
@@ -116,16 +98,13 @@ import {
   Lock,
   List,
   ListOrdered,
-  MonitorPlay,
   Palette,
   Quote,
-  RefreshCw,
   Settings2,
   ShieldCheck,
   Tag,
   TriangleAlert,
   Type,
-  Unlink2,
   UserRound,
   XCircle,
   EyeOff,
@@ -141,10 +120,6 @@ import {
   GripVertical,
   LayoutList,
   RotateCcw,
-  Search,
-  Film,
-  X,
-  ListPlus,
 } from 'lucide-react';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 
@@ -419,7 +394,6 @@ function SettingsScreen() {
   const [aboutViewMode, setAboutViewMode] = useState<
     'edit' | 'preview' | 'split'
   >(isMobileApp() ? 'edit' : 'split');
-  const [vndbImportOpen, setVndbImportOpen] = useState(false);
   const [blurAdult, setBlurAdult] = useState(
     user?.settings?.blurAdultContent || false,
   );
@@ -919,176 +893,11 @@ function SettingsScreen() {
     },
   });
 
-  // ── AniList integration ──
-  const { data: anilistStatus, refetch: refetchAnilistStatus } = useQuery({
-    queryKey: ['anilist', 'status'],
-    queryFn: getAnilistStatusFn,
-    enabled: Boolean(user),
-  });
-
-  // Prefer the server's error `code` translated into the active language, and
-  // only fall back to a local string when the failure carries no code.
-  function reportAnilistError(
-    error: unknown,
-    fallbackKey: ParseKeys<'errors'>,
-  ) {
-    toast.error(getApiErrorMessage(error, fallbackKey));
-  }
-
-  /** A sync writes logs, so every view of the user's data is now stale. */
-  function invalidateAfterAnilistSync() {
-    void refetchAnilistStatus();
-    void queryClient.invalidateQueries({ queryKey: ['logs'] });
-    void queryClient.invalidateQueries({ queryKey: ['user'] });
-  }
-
-  const { mutate: syncAnilist, isPending: isSyncingAnilist } = useMutation({
-    mutationFn: () => {
-      if (!anilistStatus?.linked) throw new Error('AniList is not linked');
-      return syncAnilistNowFn(anilistStatus);
-    },
-    onSuccess: (result) => {
-      if (result.created > 0) {
-        toast.success(t('anilist.syncCreated', { count: result.created }));
-      } else {
-        toast.info(t('anilist.syncNothingNew'));
-      }
-      invalidateAfterAnilistSync();
-    },
-    onError: (error) => reportAnilistError(error, 'anilist.syncFailed'),
-  });
-
-  const [includeExistingAnilistMedia, setIncludeExistingAnilistMedia] =
-    useState(false);
-
-  const { mutate: backfillAnilist, isPending: isBackfillingAnilist } =
-    useMutation({
-      mutationFn: (includeExistingMedia: boolean) => {
-        if (!anilistStatus?.linked) throw new Error('AniList is not linked');
-        return backfillAnilistFn(anilistStatus, includeExistingMedia);
-      },
-      onSuccess: (result) => {
-        toast.success(
-          t('anilist.backfillDone', {
-            count: result.created,
-            scanned: result.scanned,
-          }),
-        );
-        invalidateAfterAnilistSync();
-      },
-      onError: (error) => reportAnilistError(error, 'anilist.syncFailed'),
-    });
-
-  const {
-    mutate: toggleAnilistAutoSync,
-    isPending: isUpdatingAnilistSettings,
-  } = useMutation({
-    mutationFn: updateAnilistSettingsFn,
-    onSuccess: () => {
-      void refetchAnilistStatus();
-    },
-    onError: (error) => reportAnilistError(error, 'common.unexpected'),
-  });
-
-  // ── AniList exclusion list ──
-  const excludedMedia = useMemo(
-    () => anilistStatus?.excludedMedia ?? [],
-    [anilistStatus],
-  );
-
-  function saveAnilistExclusions(
-    next: IAnilistMediaExclusion[],
-    successMessage?: string,
-  ) {
-    const payload: IUpdateAnilistSettings = { excludedMedia: next };
-    updateAnilistSettings(payload, {
-      onSuccess: (updated) => {
-        void queryClient.setQueryData<IAnilistStatus>(
-          ['anilist', 'status'],
-          updated,
-        );
-        if (successMessage) toast.success(successMessage);
-      },
-      onError: (error) => reportAnilistError(error, 'common.unexpected'),
-    });
-  }
-
-  const { mutate: updateAnilistSettings, isPending: isSavingAnilistSettings } =
-    useMutation({
-      mutationFn: updateAnilistSettingsFn,
-      onSuccess: () => {
-        void refetchAnilistStatus();
-      },
-      onError: () => {
-        /* handled by saveAnilistExclusions */
-      },
-    });
-
-  const [isExclusionPickerOpen, setIsExclusionPickerOpen] = useState(false);
-
-  const { mutate: unlinkAnilist, isPending: isUnlinkingAnilist } = useMutation({
-    mutationFn: unlinkAnilistAccountFn,
-    onSuccess: () => {
-      (
-        document.getElementById(
-          'anilist_unlink_modal',
-        ) as HTMLDialogElement | null
-      )?.close();
-      toast.success(t('anilist.unlinked'));
-      void refetchAnilistStatus();
-    },
-    onError: (error) => reportAnilistError(error, 'common.unexpected'),
-  });
-
-  const [isInitiatingAnilistOAuth, setIsInitiatingAnilistOAuth] =
-    useState(false);
-
-  async function handleAnilistOAuth() {
-    setIsInitiatingAnilistOAuth(true);
-    try {
-      const { authUrl } = await initiateAnilistOAuthFn();
-      window.location.href = authUrl;
-    } catch (error) {
-      setIsInitiatingAnilistOAuth(false);
-      reportAnilistError(error, 'anilist.notConfigured');
-    }
-  }
-
   // Fetch API keys on mount
   useEffect(() => {
     fetchApiKeys();
 
-    const params = new URLSearchParams(window.location.search);
-    const message = params.get('message');
-
-    // AniList reports the OAuth result with ?anilist=success|error.
-    const anilistResult = params.get('anilist');
-    if (anilistResult === 'success') {
-      // No refetch needed: the OAuth redirect is a full page load, so the
-      // status query is already fetching fresh data.
-      toast.success(`${t('anilist.linked')}`);
-      setActiveTab('advanced');
-      window.history.replaceState({}, '', '/settings');
-    } else if (anilistResult === 'error') {
-      const anilistErrorKeys = {
-        missing_params: 'anilist.errors.missingParams',
-        invalid_state: 'anilist.errors.invalidState',
-        oauth_not_configured: 'anilist.errors.notConfigured',
-        account_already_linked: 'anilist.errors.accountAlreadyLinked',
-        user_not_found: 'anilist.errors.userNotFound',
-        oauth_failed: 'anilist.errors.oauthFailed',
-      } as const;
-      toast.error(
-        `❌ ${t(
-          (message &&
-            anilistErrorKeys[message as keyof typeof anilistErrorKeys]) ||
-            'anilist.errors.oauthFailed',
-        )}`,
-      );
-      setActiveTab('advanced');
-      window.history.replaceState({}, '', '/settings');
-    }
-  }, [fetchApiKeys, t]);
+  }, [fetchApiKeys]);
 
   async function handleFileImport(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -2548,443 +2357,6 @@ function SettingsScreen() {
               <div className="space-y-6">
                 <PhoneAccessCard />
                 <IgnoredProgramsCard />
-                {/* AniList lives here rather than in its own tab: it is how logs
-                    get in automatically, alongside the manual import/export. */}
-                <div className="card surface overflow-hidden">
-                  <div className="flex flex-col items-start gap-4 border-b border-base-300/50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-box bg-primary/10 p-3">
-                        <MonitorPlay className="size-6 text-primary" />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-bold">
-                          {t('anilist.title')}
-                        </h2>
-                        <p className="text-base-content/70">
-                          {t('anilist.subtitle')}
-                        </p>
-                      </div>
-                    </div>
-                    {anilistStatus?.linked && (
-                      <span className="badge badge-success badge-soft gap-2">
-                        <span
-                          className="size-2 rounded-full bg-success"
-                          aria-hidden="true"
-                        />
-                        {t('anilist.connected')}
-                      </span>
-                    )}
-                  </div>
-
-                  {anilistStatus?.linked ? (
-                    <>
-                      <div className="space-y-6 p-5 sm:p-6">
-                        <div className="surface-muted flex flex-col items-start gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex min-w-0 items-center gap-3">
-                            {anilistStatus.anilistAvatar ? (
-                              <img
-                                src={anilistStatus.anilistAvatar}
-                                alt={anilistStatus.anilistUsername ?? 'AniList'}
-                                className="size-11 shrink-0 rounded-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                                <Link2 className="size-5 text-primary" />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <div className="truncate font-semibold">
-                                {anilistStatus.anilistUsername}
-                              </div>
-                              <div className="text-sm text-base-content/70">
-                                {t('anilist.syncedLogs', {
-                                  count: anilistStatus.syncedLogCount ?? 0,
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                          <a
-                            href={`https://anilist.co/user/${anilistStatus.anilistUsername}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={buttonClass({
-                              appearance: 'ghost',
-                              size: 'sm',
-                              className: 'gap-2',
-                            })}
-                          >
-                            <LinkIcon className="size-4" />
-                            {t('anilist.viewProfile')}
-                          </a>
-                        </div>
-
-                        {anilistStatus.tokenExpired && (
-                          <div role="alert" className="alert alert-warning">
-                            <TriangleAlert className="size-5" />
-                            <span>{t('anilist.tokenExpired')}</span>
-                          </div>
-                        )}
-
-                        {anilistStatus.lastSyncStatus === 'error' && (
-                          <div role="alert" className="alert alert-error">
-                            <XCircle className="size-5" />
-                            <div>
-                              <div>{t('anilist.lastSyncFailed')}</div>
-                              {anilistStatus.lastSyncError && (
-                                <div className="text-xs opacity-80">
-                                  {anilistStatus.lastSyncError}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between gap-4 border-y border-base-300/50 py-4">
-                          <div>
-                            <div className="font-medium">
-                              {t('anilist.autoSync')}
-                            </div>
-                            <p className="text-sm text-base-content/70">
-                              {t('anilist.autoSyncHint')}
-                            </p>
-                          </div>
-                          <input
-                            type="checkbox"
-                            className="toggle toggle-primary shrink-0"
-                            aria-label={t('anilist.autoSync')}
-                            checked={anilistStatus.autoSync ?? true}
-                            disabled={isUpdatingAnilistSettings}
-                            onChange={(event) =>
-                              toggleAnilistAutoSync({
-                                autoSync: event.target.checked,
-                              })
-                            }
-                          />
-                        </div>
-
-                        <ImmersionLanguagePicker
-                          value={anilistStatus.language ?? 'ja'}
-                          onChange={(language) => toggleAnilistAutoSync({ language })}
-                        />
-
-                        <section
-                          className="space-y-3"
-                          aria-labelledby="anilist-excluded-shows"
-                        >
-                          <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
-                            <div>
-                              <h3
-                                id="anilist-excluded-shows"
-                                className="font-semibold"
-                              >
-                                {t('anilist.excludedMedia')}
-                              </h3>
-                              <p className="text-sm text-base-content/70">
-                                {t('anilist.excludedMediaHint')}
-                              </p>
-                            </div>
-                            <Button
-                              size="sm"
-                              appearance="outline"
-                              className="gap-2"
-                              disabled={isSavingAnilistSettings}
-                              onClick={() => setIsExclusionPickerOpen(true)}
-                            >
-                              <Plus className="size-4" />
-                              {t('anilist.excludedAdd')}
-                            </Button>
-                          </div>
-
-                          {excludedMedia.length === 0 ? (
-                            <div className="surface-muted flex items-center gap-3 p-4 text-sm text-base-content/70">
-                              <List className="size-5 shrink-0" />
-                              <span>{t('anilist.excludedMediaEmpty')}</span>
-                            </div>
-                          ) : (
-                            <ul className="list surface-muted overflow-hidden">
-                              {excludedMedia.map((ex) => (
-                                <li key={ex.anilistId} className="list-row">
-                                  {ex.image ? (
-                                    <img
-                                      src={ex.image}
-                                      alt={ex.title ?? ''}
-                                      className="h-12 w-9 shrink-0 rounded-field object-cover"
-                                      loading="lazy"
-                                    />
-                                  ) : (
-                                    <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded-field bg-base-300">
-                                      <Film className="size-4 opacity-50" />
-                                    </div>
-                                  )}
-                                  <span className="list-col-grow min-w-0 self-center truncate text-sm">
-                                    {ex.title || t('anilist.excludedUntitled')}
-                                  </span>
-                                  <Button
-                                    appearance="ghost"
-                                    size="sm"
-                                    shape="square"
-                                    aria-label={`${t('anilist.excludedRemove')}: ${ex.title || t('anilist.excludedUntitled')}`}
-                                    disabled={isSavingAnilistSettings}
-                                    onClick={() =>
-                                      saveAnilistExclusions(
-                                        excludedMedia.filter(
-                                          (item) =>
-                                            item.anilistId !== ex.anilistId,
-                                        ),
-                                        t('anilist.excludedRemoved'),
-                                      )
-                                    }
-                                  >
-                                    <X className="size-4" />
-                                  </Button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-
-                        <section
-                          className="flex flex-col items-start gap-4 lg:flex-row lg:items-center lg:justify-between"
-                          aria-labelledby="anilist-manual-sync"
-                        >
-                          <div>
-                            <h3
-                              id="anilist-manual-sync"
-                              className="font-semibold"
-                            >
-                              {t('anilist.manualSync')}
-                            </h3>
-                            <div className="mt-1 flex items-center gap-2 text-sm text-base-content/70">
-                              <Clock3 className="size-4 shrink-0" />
-                              <span>
-                                {anilistStatus.lastSyncedAt
-                                  ? t('anilist.lastSyncedAt', {
-                                      date: new Date(
-                                        anilistStatus.lastSyncedAt,
-                                      ).toLocaleString(),
-                                    })
-                                  : t('anilist.neverSynced')}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              className="gap-2"
-                              loading={isSyncingAnilist}
-                              loadingText={t('anilist.syncNow')}
-                              onClick={() => syncAnilist()}
-                              disabled={isBackfillingAnilist}
-                            >
-                              <RefreshCw className="size-4" />
-                              {t('anilist.syncNow')}
-                            </Button>
-                            <Button
-                              appearance="outline"
-                              size="sm"
-                              className="gap-2"
-                              loading={isBackfillingAnilist}
-                              loadingText={t('anilist.backfill')}
-                              onClick={() => {
-                                setIncludeExistingAnilistMedia(
-                                  anilistStatus.fullSyncIncludeExistingMedia ??
-                                    false,
-                                );
-                                (
-                                  document.getElementById(
-                                    'anilist_backfill_modal',
-                                  ) as HTMLDialogElement | null
-                                )?.showModal();
-                              }}
-                              disabled={isSyncingAnilist}
-                            >
-                              <CloudDownload className="size-4" />
-                              {t('anilist.backfill')}
-                            </Button>
-                          </div>
-                        </section>
-
-                        <div
-                          role="note"
-                          className="alert alert-info alert-soft"
-                        >
-                          <Info className="size-5" />
-                          <span>{t('anilist.animeOnlyNote')}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-start gap-4 border-t border-base-300/50 bg-base-200/50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                        <div>
-                          <h3 className="font-semibold">
-                            {t('anilist.connection')}
-                          </h3>
-                        </div>
-                        <Button
-                          variant="error"
-                          appearance="outline"
-                          size="sm"
-                          className="gap-2"
-                          onClick={() =>
-                            (
-                              document.getElementById(
-                                'anilist_unlink_modal',
-                              ) as HTMLDialogElement | null
-                            )?.showModal()
-                          }
-                        >
-                          <Unlink2 className="size-4" />
-                          {t('anilist.unlink')}
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="space-y-4 p-5 sm:p-6">
-                      <Button
-                        variant="primary"
-                        block
-                        className="gap-2"
-                        loading={isInitiatingAnilistOAuth}
-                        loadingText={t('anilist.connect')}
-                        onClick={handleAnilistOAuth}
-                      >
-                        <Link2 className="size-5" />
-                        {t('anilist.connect')}
-                      </Button>
-                      <div className="flex items-center justify-center gap-2 text-center text-xs text-base-content/70">
-                        <Lock className="size-4" />
-                        {t('anilist.oauthNote')}
-                      </div>
-                      <div role="note" className="alert alert-info alert-soft">
-                        <Info className="size-5" />
-                        <span>{t('anilist.animeOnlyNote')}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <dialog
-                  id="anilist_backfill_modal"
-                  className="modal modal-bottom sm:modal-middle"
-                >
-                  <div className="modal-box max-w-2xl p-5 sm:p-6">
-                    <h3 className="text-xl font-bold leading-tight">
-                      {t('anilist.backfillConfirmTitle')}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-base-content/80 sm:text-base">
-                      {t('anilist.backfillConfirmBody')}
-                    </p>
-                    {!anilistStatus?.hasCompletedFullSync && (
-                      <label
-                        htmlFor="anilist-include-existing-media"
-                        className="surface-muted mt-5 flex cursor-pointer items-start gap-3 p-4"
-                      >
-                        <input
-                          id="anilist-include-existing-media"
-                          type="checkbox"
-                          className="checkbox checkbox-primary mt-0.5 shrink-0"
-                          checked={includeExistingAnilistMedia}
-                          onChange={(event) =>
-                            setIncludeExistingAnilistMedia(event.target.checked)
-                          }
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-semibold leading-snug">
-                            {t('anilist.includeExistingMedia')}
-                          </span>
-                          <span className="mt-1 block text-sm leading-relaxed text-base-content/70">
-                            {t('anilist.includeExistingMediaHint')}
-                          </span>
-                        </span>
-                      </label>
-                    )}
-                    <div className="modal-action mt-6">
-                      <form
-                        method="dialog"
-                        className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row"
-                      >
-                        <button className="btn btn-ghost sm:btn-sm">
-                          {t('common.cancel')}
-                        </button>
-                        <button
-                          className="btn btn-primary whitespace-normal sm:btn-sm"
-                          onClick={() =>
-                            backfillAnilist(includeExistingAnilistMedia)
-                          }
-                        >
-                          {t('anilist.backfill')}
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                  <form method="dialog" className="modal-backdrop">
-                    <button>close</button>
-                  </form>
-                </dialog>
-
-                <dialog
-                  id="anilist_unlink_modal"
-                  className="modal modal-bottom sm:modal-middle"
-                >
-                  <div className="modal-box p-5 sm:p-6">
-                    <h3 className="text-xl font-bold leading-tight">
-                      {t('anilist.unlinkConfirmTitle')}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-base-content/75 sm:text-base">
-                      {t('anilist.unlinkConfirmBody')}
-                    </p>
-                    <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row">
-                      <Button
-                        appearance="ghost"
-                        size="sm"
-                        onClick={() =>
-                          (
-                            document.getElementById(
-                              'anilist_unlink_modal',
-                            ) as HTMLDialogElement | null
-                          )?.close()
-                        }
-                      >
-                        {t('common.cancel')}
-                      </Button>
-                      <Button
-                        variant="error"
-                        size="sm"
-                        className="gap-2"
-                        loading={isUnlinkingAnilist}
-                        loadingText={t('anilist.unlinkConfirm')}
-                        onClick={() => unlinkAnilist()}
-                      >
-                        <Unlink2 className="size-4" />
-                        {t('anilist.unlinkConfirm')}
-                      </Button>
-                    </div>
-                  </div>
-                  <form method="dialog" className="modal-backdrop">
-                    <button>{t('common.close')}</button>
-                  </form>
-                </dialog>
-
-                <AnilistExclusionPickerModal
-                  isOpen={isExclusionPickerOpen}
-                  onClose={() => setIsExclusionPickerOpen(false)}
-                  existingIds={new Set(excludedMedia.map((ex) => ex.anilistId))}
-                  onSelect={(media) => {
-                    if (
-                      excludedMedia.some(
-                        (ex) => ex.anilistId === media.anilistId,
-                      )
-                    ) {
-                      return;
-                    }
-                    saveAnilistExclusions(
-                      [...excludedMedia, media],
-                      t('anilist.excludedAdded'),
-                    );
-                    setIsExclusionPickerOpen(false);
-                  }}
-                />
-
                 <div className="card surface">
                   <div className="card-body">
                     <div className="flex items-center gap-3 mb-6">
@@ -3044,30 +2416,6 @@ function SettingsScreen() {
                             )}
                           </button>
                         </form>
-                      </div>
-
-                      <div className="divider"></div>
-
-                      <div id="vndb-import">
-                        <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
-                          <ListPlus className="h-4 w-4 text-info" />
-                          {t('data.vndbImportTitle')}
-                        </h3>
-                        <p className="text-base-content/70 text-sm mb-3">
-                          {t('data.vndbImportHint')}
-                        </p>
-                        <button
-                          type="button"
-                          className="btn btn-info btn-outline w-full"
-                          onClick={() => setVndbImportOpen(true)}
-                        >
-                          <ListPlus className="h-5 w-5" />
-                          {t('list.vndbImport.button', { ns: 'media' })}
-                        </button>
-                        <VndbImportModal
-                          open={vndbImportOpen}
-                          onClose={() => setVndbImportOpen(false)}
-                        />
                       </div>
 
                       <div className="divider"></div>
@@ -3746,166 +3094,6 @@ function ProfileLayoutEditor() {
         </p>
       </div>
     </div>
-  );
-}
-
-interface IAnilistExclusionPickerModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  /** AniList ids already excluded, hidden from results. */
-  existingIds: Set<number>;
-  /** Called with the chosen show's display data. */
-  onSelect: (media: IAnilistMediaExclusion) => void;
-}
-
-function AnilistExclusionPickerModal({
-  isOpen,
-  onClose,
-  existingIds,
-  onSelect,
-}: IAnilistExclusionPickerModalProps) {
-  const { t } = useTranslation('settings');
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<IMediaDocument[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const debouncedQuery = useDebounce(query, 300);
-
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setResults([]);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!debouncedQuery.trim() || debouncedQuery.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-    const controller = new AbortController();
-    void (async () => {
-      setIsSearching(true);
-      try {
-        const found = await searchAnilist(debouncedQuery, 'ANIME', 1, 10);
-        if (controller.signal.aborted) return;
-        setResults(found);
-      } catch {
-        if (!controller.signal.aborted) setResults([]);
-      } finally {
-        if (!controller.signal.aborted) setIsSearching(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [debouncedQuery]);
-
-  if (!isOpen) return null;
-
-  const hasQuery = debouncedQuery.trim().length >= 2;
-  const visibleResults = results.filter(
-    (m) => !existingIds.has(Number(m.contentId)),
-  );
-
-  return (
-    <dialog
-      className="modal modal-bottom sm:modal-middle modal-open"
-      onClick={onClose}
-    >
-      <div
-        className="modal-box max-w-2xl p-0 overflow-hidden border border-base-300"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-base-content/10">
-          <Search className="w-5 h-5 text-base-content/70 flex-shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            className="flex-1 bg-transparent outline-none text-base placeholder:text-base-content/30"
-            placeholder={t('anilist.exclusionSearchPlaceholder')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {isSearching && (
-            <Spinner size="sm" className="text-primary" />
-          )}
-          <button className="btn btn-ghost btn-sm btn-circle" onClick={onClose}>
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="max-h-[28rem] overflow-y-auto overscroll-contain">
-          {!hasQuery && (
-            <div className="px-4 py-16 text-center text-base-content/70">
-              <Search className="w-8 h-8 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">{t('anilist.exclusionSearchHint')}</p>
-            </div>
-          )}
-
-          {hasQuery && !isSearching && visibleResults.length === 0 && (
-            <div className="px-4 py-16 text-center text-base-content/70">
-              <p className="text-sm">
-                {t('anilist.excludedNoResults')} &ldquo;{debouncedQuery}&rdquo;
-              </p>
-            </div>
-          )}
-
-          {visibleResults.length > 0 && (
-            <div className="divide-y divide-base-content/5">
-              {visibleResults.map((media) => (
-                <button
-                  key={media.contentId}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-all duration-200 hover:bg-base-content/5"
-                  onClick={() => {
-                    onSelect({
-                      anilistId: Number(media.contentId),
-                      title:
-                        media.title.contentTitleNative ||
-                        media.title.contentTitleRomaji ||
-                        media.title.contentTitleEnglish ||
-                        '',
-                      image: media.contentImage ?? media.coverImage,
-                    });
-                  }}
-                >
-                  <div className="w-9 h-12 rounded-md overflow-hidden flex-shrink-0 ring-1 ring-base-content/10">
-                    {media.contentImage ? (
-                      <img
-                        src={media.contentImage}
-                        alt={media.title.contentTitleNative}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex items-center justify-center w-full h-full bg-base-300">
-                        <Film className="w-4 h-4 opacity-50" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm truncate leading-tight">
-                      {media.title.contentTitleNative ||
-                        media.title.contentTitleEnglish ||
-                        media.title.contentTitleRomaji}
-                    </p>
-                    {media.title.contentTitleEnglish &&
-                      media.title.contentTitleNative && (
-                        <p className="text-xs text-base-content/70 truncate mt-0.5">
-                          {media.title.contentTitleEnglish}
-                        </p>
-                      )}
-                  </div>
-                  <Plus className="w-4 h-4 text-base-content/70 flex-shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      <form method="dialog" className="modal-backdrop">
-        <button onClick={onClose}>close</button>
-      </form>
-    </dialog>
   );
 }
 

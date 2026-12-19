@@ -12,7 +12,7 @@ const QUEUE_EVENT = 'nihongo:offline-queue-change';
  * A cached immersion presence would show an old session as live.
  */
 const UNCACHED_REQUESTS =
-  /\/api\/(?:users\/search|media\/(?:search|multi-search|utils|youtube)|users\/compare|users\/[^/]+\/immersion-presence|anilist|changelogs\/admin)\b/;
+  /\/api\/(?:users\/search|media\/(?:search|multi-search|utils|youtube)|users\/compare|users\/[^/]+\/immersion-presence|changelogs\/admin)\b/;
 
 /** Image URLs are cached only from responses that the app shows offline. */
 const IMAGE_SOURCE_REQUESTS =

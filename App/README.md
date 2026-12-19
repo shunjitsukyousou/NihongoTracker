@@ -14,9 +14,9 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 
 ## How it works
 
-- The server tries port 3000 first, because the AniList redirect URL uses it. When the port is in use, it takes a free port.
+- The server tries port 3000 first, so the address stays the same between starts. When the port is in use, it takes a free port.
 - **File > Settings file** opens `settings.txt` in the data folder. The app reads it at start. Values in the environment win.
-- Links to other sites open in the browser. AniList sign-in pages stay in the app, because they go back to it.
+- Links to other sites open in the browser.
 - When the window closes, the app stops the server and closes the database before the program ends.
 - A second start of the app shows the open window.
 

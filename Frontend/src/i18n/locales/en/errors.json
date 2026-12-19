@@ -18,13 +18,6 @@
     "nativeTitleRequired": "Native title cannot be empty",
     "unknownUsers": "Unknown users: {{usernames}}"
   },
-  "anilist": {
-    "alreadyLinked": "That AniList account is already linked to another user",
-    "notConfigured": "AniList integration is not configured on this server",
-    "notLinked": "No AniList account is linked",
-    "syncCooldown": "Please wait a moment before syncing again",
-    "syncFailed": "Could not reach AniList. Please try again later"
-  },
   "apiKey": {
     "limitReached": "You can have a maximum of {{max}} API keys",
     "nameRequired": "API key name is required",
@@ -293,13 +286,6 @@
     "exists": "This ending already exists",
     "tooMany": "This visual novel already has {{max}} endings",
     "forbidden": "You cannot change this ending"
-  },
-  "vndbImport": {
-    "invalidUser": "Enter a VNDB username, user ID, or profile link",
-    "userNotFound": "No VNDB user has that name",
-    "unavailable": "VNDB did not answer. Try again later.",
-    "rateLimited": "VNDB is limiting requests. Try again in a few minutes.",
-    "invalidItems": "The import list is not valid"
   },
   "phone": {
     "codeRequired": "Enter the code that the computer shows",

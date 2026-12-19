@@ -15,8 +15,6 @@ pub struct Sources {
     down: Arc<AtomicBool>,
     /// Texts of requests that get an error status once.
     refused: Arc<Mutex<Vec<(String, u16)>>>,
-    /// The AniList activity, with the newest entry first.
-    pub activity: Arc<Mutex<Vec<Value>>>,
 }
 
 fn anime(id: i64, native: &str, romaji: &str, episodes: Value) -> Value {
@@ -33,10 +31,6 @@ fn vn(id: &str) -> Value {
 
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
-        "/anilist/token" => json!({ "access_token": "secret-token", "expires_in": 1000 }),
-        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("Viewer")) => {
-            json!({ "data": { "Viewer": { "id": 77, "name": "cat", "avatar": { "large": "https://s4.anilist.co/c.jpg" } } } })
-        }
         // Chinese titles: one donghua and one manhua.
         "/anilist" if body["variables"]["country"] == "CN" => {
             let format = body["variables"]["formats"][0].clone();
@@ -82,17 +76,6 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             };
             json!({ "data": { "Page": { "media": all.into_iter().filter(wanted).collect::<Vec<_>>() } } })
         }
-        "/vndb/user" => json!({ "cat": { "id": "u5", "username": "Cat" }, "nobody": null }),
-        "/vndb/ulist" => json!({ "more": body["page"] == 1, "results": if body["page"] == 1 {
-            json!([
-                { "id": "v1", "labels": [{ "id": 2 }, { "id": 7 }], "finished": "2024-02-03", "vn": vn("v1") },
-                { "id": "v2", "labels": [{ "id": 1 }], "finished": null, "vn": vn("v2") },
-                { "id": "v9", "labels": [{ "id": 12 }], "vn": vn("v9") },
-            ])
-        } else {
-            json!([{ "id": "v3", "labels": [{ "id": 5 }], "vn": vn("v3") }])
-        } }),
-        // Only v2 has a Chinese release.
         "/vndb/vn" if body["sort"] == "votecount" && body["filters"].to_string().contains("zh-Hans") => {
             json!({ "results": [{ "id": "v2" }], "more": false })
         }
@@ -168,13 +151,6 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             return StatusCode::from_u16(code).unwrap().into_response();
         }
     }
-    if path == "/anilist" && text.contains("activities(") {
-        let page = body["variables"]["page"].as_u64().unwrap() as usize;
-        let all = sources.activity.lock().unwrap().clone();
-        let items: Vec<Value> = all.iter().skip((page - 1) * 50).take(50).cloned().collect();
-        let more = all.len() > page * 50;
-        return Json(json!({ "data": { "Page": { "pageInfo": { "hasNextPage": more }, "activities": items } } })).into_response();
-    }
     match answer(&path, &query, &body) {
         Value::Null => StatusCode::NOT_FOUND.into_response(),
         answer => Json(answer).into_response(),
@@ -190,8 +166,6 @@ impl Sources {
         tokio::spawn(async move { axum::serve(listener, app).await });
         let config = Config {
             anilist: format!("{base}/anilist"),
-            anilist_sign_in: format!("{base}/anilist"),
-            anilist_keys: Some(("client".into(), "key".into())),
             vndb: format!("{base}/vndb"),
             jiten: format!("{base}/jiten"),
             tvmaze: format!("{base}/tvmaze"),

@@ -58,17 +58,6 @@ const MEDIA_FIELDS: &str = "
   isAdult
   startDate { year month day }
   endDate { year month day }";
-const VIEWER_QUERY: &str = "query { Viewer { id name avatar { large } } }";
-const ACTIVITY_QUERY: &str = "
-query ($userId: Int, $page: Int, $perPage: Int, $createdAtGreater: Int) {
-  Page(page: $page, perPage: $perPage) {
-    pageInfo { hasNextPage }
-    activities(userId: $userId, type: ANIME_LIST, createdAt_greater: $createdAtGreater, sort: ID_DESC) {
-      ... on ListActivity { id status progress createdAt media { id type } }
-    }
-  }
-}";
-
 /// A list of popular titles for the catalogue.
 pub struct List {
     pub kind: &'static str,
@@ -240,19 +229,10 @@ pub fn entry(media: &Value, list: &List, trending: Option<i64>) -> Entry {
     }
 }
 
-/// One page of the list activity of a user, with the newest first.
-pub struct Activities {
-    pub items: Vec<Value>,
-    pub has_more: bool,
-}
-
 impl Sources {
     /// Sends a query and gives its data.
-    async fn graphql(&self, query: &str, variables: Value, token: Option<&str>) -> std::result::Result<Value, Failure> {
-        let mut builder = self.http.post(&self.config.anilist).header(header::ACCEPT, "application/json");
-        if let Some(token) = token {
-            builder = builder.bearer_auth(token);
-        }
+    async fn graphql(&self, query: &str, variables: Value) -> std::result::Result<Value, Failure> {
+        let builder = self.http.post(&self.config.anilist).header(header::ACCEPT, "application/json");
         let mut answer: Value = request(builder.json(&json!({ "query": query, "variables": variables }))).await?;
         if answer["data"].is_null() {
             let reason = answer["errors"][0]["message"].as_str().unwrap_or("no data");
@@ -275,7 +255,7 @@ impl Sources {
 }}"
         );
         let variables = json!({ "page": page, "type": list.kind_there, "formats": list.formats, "country": list.country });
-        let mut data = self.graphql(&query, variables, None).await?;
+        let mut data = self.graphql(&query, variables).await?;
         let has_more = data["Page"]["pageInfo"]["hasNextPage"] == true;
         let Value::Array(media) = data["Page"]["media"].take() else { return Ok((Vec::new(), false)) };
         Ok((media, has_more))
@@ -285,51 +265,8 @@ impl Sources {
     pub async fn anilist_features(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Features)>, Failure> {
         let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();
         let query = format!("query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ {TASTE_FIELDS} }} }} }}");
-        let data = self.graphql(&query, json!({ "ids": ids }), None).await?;
+        let data = self.graphql(&query, json!({ "ids": ids })).await?;
         Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), features(media))).collect())
-    }
-
-    /// The address of the AniList page that asks for the permission of the user. `None` means that
-    /// the server has no keys.
-    pub fn anilist_permission_url(&self, redirect: &str, state: &str) -> Option<String> {
-        let (id, _) = self.config.anilist_keys.as_ref()?;
-        let mut query = form_urlencoded::Serializer::new(String::new());
-        query.append_pair("client_id", id).append_pair("redirect_uri", redirect);
-        query.append_pair("response_type", "code").append_pair("state", state);
-        Some(format!("{}/authorize?{}", self.config.anilist_sign_in, query.finish()))
-    }
-
-    /// Exchanges the code of the permission page for `access_token` and `expires_in`.
-    pub async fn anilist_token(&self, code: &str, redirect: &str) -> std::result::Result<Value, Failure> {
-        let (id, secret) = self.config.anilist_keys.as_ref().ok_or_else(|| Failure::Other("no AniList keys".into()))?;
-        let body = json!({
-            "grant_type": "authorization_code", "client_id": id, "client_secret": secret, "redirect_uri": redirect, "code": code,
-        });
-        let url = format!("{}/token", self.config.anilist_sign_in);
-        request(self.http.post(url).header(header::ACCEPT, "application/json").json(&body)).await
-    }
-
-    /// The account of an access token.
-    pub async fn anilist_viewer(&self, token: &str) -> std::result::Result<Value, Failure> {
-        Ok(self.graphql(VIEWER_QUERY, json!({}), Some(token)).await?["Viewer"].take())
-    }
-
-    /// `since` is a time in seconds.
-    pub async fn anilist_activities(
-        &self,
-        user: i64,
-        page: usize,
-        since: Option<i64>,
-        token: Option<&str>,
-    ) -> std::result::Result<Activities, Failure> {
-        let mut variables = json!({ "userId": user, "page": page, "perPage": PAGE_SIZE });
-        if let Some(since) = since {
-            variables["createdAtGreater"] = json!(since);
-        }
-        let mut data = self.graphql(ACTIVITY_QUERY, variables, token).await?;
-        let has_more = data["Page"]["pageInfo"]["hasNextPage"] == true;
-        let items = data["Page"]["activities"].as_array_mut().map(std::mem::take).unwrap_or_default();
-        Ok(Activities { items, has_more })
     }
 
     async fn anilist(&self, variables: Value) -> Result<Vec<Value>> {

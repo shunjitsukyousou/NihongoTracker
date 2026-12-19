@@ -40,7 +40,7 @@ Download `NihongoTracker_<version>_x64-setup.exe` from the newest `desktop-v*` r
 
 The app opens straight into your account, because it has no sign-in. On the first start it makes an account named `learner`. Change the name in Settings.
 
-**File > Settings file** opens `settings.txt` in the data folder. It holds API keys and other settings, such as the AniList client for the account link. [Server/README.md](Server/README.md#run-it) lists all settings.
+**File > Settings file** opens `settings.txt` in the data folder. It holds API keys and other settings. [Server/README.md](Server/README.md#run-it) lists all settings.
 
 The app plays the role of the server for the phone and the browser on the same computer. Only the app on this computer can start programs, track play time, and download or restore a backup.
 

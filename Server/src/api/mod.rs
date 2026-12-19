@@ -1,5 +1,4 @@
 mod activities;
-mod anilist;
 mod devices;
 mod discover;
 mod forecasts;
@@ -39,7 +38,6 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
-use crate::expiring::Expiring;
 use crate::images::Images;
 use crate::library::Library;
 use crate::presence::Presence;
@@ -73,10 +71,6 @@ pub struct App {
     uploads: Arc<PathBuf>,
     library: Arc<Library>,
     images: Arc<Images>,
-    /// The open AniList sign-ins, with the address that AniList returns to.
-    sign_ins: Arc<Expiring<String>>,
-    /// Only one AniList sync runs at a time.
-    syncing: Arc<tokio::sync::Mutex<()>>,
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
     rooms: Arc<Rooms>,
@@ -102,8 +96,6 @@ impl App {
             uploads: Arc::new(uploads),
             library: Arc::new(Library::new(sources, catalogue)),
             images: Arc::default(),
-            sign_ins: Arc::new(Expiring::new(anilist::MAX_SIGN_INS)),
-            syncing: Arc::default(),
             sockets,
             socket_layer,
             rooms: Arc::default(),
@@ -124,18 +116,11 @@ impl App {
         self
     }
 
-    /// Starts the work that needs no request: the AniList sync, the GitHub sync, and the catalogue of
+    /// Starts the work that needs no request: the GitHub sync, the digests, and the catalogue of
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
         self.start_sync();
-        let app = self.clone();
-        tokio::spawn(async move {
-            loop {
-                app.sync_anilist_when_due().await;
-                tokio::time::sleep(Duration::from_secs(60)).await;
-            }
-        });
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -389,8 +374,6 @@ fn api() -> Router<App> {
         .route("/users/{name}/reviews", get(media::user_reviews))
         .route("/users/{name}/lists", get(lists::of_user))
         .route("/users/media/status", post(media::set_status))
-        .route("/users/media/vndb-import", post(media::import_vndb))
-        .route("/users/media/vndb-import/preview", post(media::preview_vndb_import))
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
@@ -448,14 +431,6 @@ fn api() -> Router<App> {
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
         .route("/media-recommendations/taste", get(discover::taste))
-        .route("/anilist/status", get(anilist::status))
-        .route("/anilist/logs", get(anilist::logs))
-        .route("/anilist/settings", patch(anilist::settings))
-        .route("/anilist/unlink", post(anilist::unlink))
-        .route("/anilist/sync", post(anilist::sync))
-        .route("/anilist/backfill", post(anilist::sync_all))
-        .route("/anilist/oauth/init", get(anilist::sign_in))
-        .route("/anilist/oauth/callback", get(anilist::signed_in))
         .route("/admin/media/{id}", patch(media::update))
         .route("/vn-routes/media/{id}", get(vn_routes::routes).post(vn_routes::add_route))
         .route("/vn-routes/media/{id}/endings", get(vn_routes::endings).post(vn_routes::add_ending))

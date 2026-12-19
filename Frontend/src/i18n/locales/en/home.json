@@ -182,9 +182,7 @@
     "title": "Welcome to NihongoTracker",
     "unknownDate": "When adding very old logs, if you do not know the date, open Advanced Options and choose Unknown date instead of guessing. This keeps date-based rankings fair.",
     "whenBody": "Log while you immerse or as soon as you can afterward. The date defaults to today, so timely logs are the most accurate.",
-    "whenTitle": "Log close to the session",
-    "vndbTitle": "Track VNs on VNDB?",
-    "vndbBody": "Bring the statuses of your public VNDB list into your immersion list."
+    "whenTitle": "Log close to the session"
   },
   "features": {
     "hero": {
@@ -230,10 +228,6 @@
           "importExport": {
             "title": "Import/Export Logs",
             "description": "Import from other trackers and export your data"
-          },
-          "anilistSync": {
-            "title": "Automatic AniList Sync",
-            "description": "Link AniList to automatically log watched anime episodes"
           },
           "texthooker": {
             "title": "TextHooker Integration",

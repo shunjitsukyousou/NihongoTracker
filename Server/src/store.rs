@@ -76,8 +76,6 @@ pub enum Kind {
     Comment,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
-    /// The link to the AniList account. It holds the access token, so no answer can contain it.
-    Anilist,
     /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
     TextSession,
     /// A paired phone, with the hash of its token.
@@ -101,22 +99,20 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 23] = [
+    const ALL: [Kind; 22] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
-        Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation, Kind::Anilist,
+        Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation,
         Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program, Kind::PlaySession,
         Kind::IgnoredProgram, Kind::Forecast, Kind::Notification, Kind::VnRoute,
         Kind::VnEnding,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
-    /// sessions, texthooker sessions, and notifications belong to one computer. The AniList link stays
-    /// on one computer, so only one computer makes logs from AniList.
+    /// sessions, texthooker sessions, and notifications belong to one computer.
     pub fn syncs(self) -> bool {
         !matches!(
             self,
-            Kind::Anilist
-                | Kind::TextSession
+            Kind::TextSession
                 | Kind::Phone
                 | Kind::PhoneAccess
                 | Kind::ApiKey
@@ -144,7 +140,6 @@ impl Kind {
             Kind::Reaction => "reaction",
             Kind::Comment => "comment",
             Kind::HiddenRecommendation => "hiddenRecommendation",
-            Kind::Anilist => "anilist",
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",
             Kind::PhoneAccess => "phoneAccess",
@@ -309,6 +304,8 @@ impl Store {
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
+        // Older versions kept the AniList link here, with its access token.
+        db.execute("DELETE FROM documents WHERE kind = 'anilist'", [])?;
         let mut store = Self {
             db,
             logs: HashMap::new(),

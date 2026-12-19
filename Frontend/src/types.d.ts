@@ -55,57 +55,6 @@ export interface ProfileWidgetLayout {
   visible: boolean;
 }
 
-/** A media title the user asked AniList sync to skip. */
-export interface IAnilistMediaExclusion {
-  /** AniList id of the excluded media. */
-  anilistId: number;
-  /** Denormalized for display in the settings UI. */
-  title?: string;
-  image?: string | null;
-}
-
-/**
- * State of the AniList link. `linked: false` is the whole payload when no
- * account is connected, so every other field can be read safely once linked.
- */
-export interface IAnilistStatus {
-  linked: boolean;
-  anilistId?: number;
-  anilistUsername?: string;
-  anilistAvatar?: string;
-  autoSync?: boolean;
-  /** The language of new synced logs. */
-  language?: string;
-  excludedMedia?: IAnilistMediaExclusion[];
-  linkedAt?: string | Date;
-  lastSyncedAt?: string | Date | null;
-  lastSyncStatus?: 'ok' | 'error' | null;
-  lastSyncError?: string | null;
-  syncedLogCount?: number;
-  /** Whether this account has completed at least one full-history import. */
-  hasCompletedFullSync?: boolean;
-  /** Choice retained for later full-history re-runs. */
-  fullSyncIncludeExistingMedia?: boolean;
-  /** Incremental-sync cursor used by the browser-side AniList query. */
-  lastActivityId?: number;
-  /** Oldest timestamp included by the first incremental sync. */
-  syncFrom?: string | Date | null;
-  tokenExpiry?: string | Date;
-  /** AniList tokens last a year and cannot be refreshed: re-link when true. */
-  tokenExpired?: boolean;
-}
-
-export interface IAnilistSyncResult {
-  scanned: number;
-  created: number;
-  updated?: number;
-  skipped: number;
-  skippedExistingMedia?: number;
-  mediaCreated: number;
-  lastActivityId: number;
-  status?: IAnilistStatus;
-}
-
 export interface IUser {
   _id: string;
   /** Free text shown instead of the username. It is not unique. */
@@ -117,8 +66,6 @@ export interface IUser {
   email?: string;
   verified?: boolean;
   discordId?: string;
-
-  anilist?: IAnilistStatus;
 
   stats: IStats;
   titles: string[];

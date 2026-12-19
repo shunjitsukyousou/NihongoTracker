@@ -19,8 +19,6 @@ const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,alia
     image.sexual,votecount,rating,tags.id,tags.name,tags.category,tags.rating,tags.spoiler,tags.lie,developers.id,\
     developers.name,staff.id,staff.name,staff.role";
 const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
-const LIST_FIELDS: &str =
-    "id,finished,labels.id,vn.olang,vn.titles.lang,vn.titles.title,vn.titles.latin,vn.image.url,vn.image.sexual";
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
@@ -298,21 +296,6 @@ impl Sources {
             }
         };
         Ok(vns.iter().map(entry).collect())
-    }
-
-    /// Finds a user by name or ID. `None` means that VNDB has no such user.
-    pub async fn vndb_user(&self, query: &str) -> std::result::Result<Option<Value>, Failure> {
-        let url = format!("{}/user", self.config.vndb);
-        let mut found: Value = request(self.http.get(url).query(&[("q", query)])).await?;
-        Ok(Some(found[query].take()).filter(|user| user["id"].is_string()))
-    }
-
-    /// One page of the public list of a user, and whether more pages follow.
-    pub async fn vndb_list(&self, user: &str, page: usize) -> std::result::Result<(Vec<Value>, bool), Failure> {
-        let body = json!({ "user": user, "fields": LIST_FIELDS, "sort": "id", "results": 100, "page": page });
-        let mut found = self.vndb_query("ulist", &body).await?;
-        let has_more = found["more"] == true;
-        Ok((found["results"].as_array_mut().map(std::mem::take).unwrap_or_default(), has_more))
     }
 
     /// Searches visual novels with a release in one of the languages.

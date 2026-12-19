@@ -20,7 +20,6 @@ cargo run --release
 | `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
 | `YOUTUBE_API_KEY` | Needed for YouTube links | None |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
-| `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET` | Needed to link an AniList account. The redirect URL of the AniList client is `http://localhost:3000/api/anilist/oauth/callback`, with the same host and port that you open the app with | None |
 | `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
 | `GITHUB_API_URL` | Address of the GitHub API for the sync | `https://api.github.com` |
 
@@ -33,7 +32,6 @@ cargo run --release
 - `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
-- `anilist_sync.rs` makes logs from AniList activity every 30 minutes, and also when the server starts. The link with its access token is a document of its own, so no answer about the user contains the token.
 - A source that fails must not stop a log, a list, or a review.
 - `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only likes, comments, and the pin.
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
@@ -62,14 +60,14 @@ cargo run --release
   - After the first connection, `Store::apply` records each change of a synced record in `sync_out`, with a stamp (milliseconds and device ID) that is larger than all stamps that the computer knows. `sync_stamps` keeps the newest stamp of each record, also of deleted ones.
   - Each computer writes its changes as new files in `nihongotracker/devices/<device>/` and never changes a file. So two computers never write the same file, and git has no conflicts.
   - Each computer applies the files of the others with `Store::apply_remote`. For each record, the newest change wins, so the order of the files does not matter. A computer can work offline and sync later.
-  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, and VN routes sync. Programs, play sessions, phones, API keys, texthooker sessions, notifications, and the AniList link stay on one computer. Link AniList on one computer only, or both computers make the same logs.
+  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, and VN routes sync. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
   - A sync runs at the start, every minute, on "Sync now", and when the app closes. A restore of a backup records all its data again, so the other computers get it. A backup does not contain the sync values.
   - The phone uses the server of the computer that it is paired with. That computer sends the changes of the phone to the others.
 - `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`. `tests/make-rules.mjs` made these results.
-- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests. The `make-*.mjs` scripts read `Backend/`, so they cannot run now. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
+- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse and the recommendations, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests. The `make-*.mjs` scripts read `Backend/`, so they cannot run now. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
 
 ### Languages
 
@@ -77,7 +75,7 @@ cargo run --release
 - `settings.immersionLanguages` lists the languages of the user. The first one is the default.
 - A new log without a language gets the language of the newest log of its title, or else the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule.
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
-- A texthooker session can keep a language for its logs. The AniList link keeps the language of new synced logs (Japanese by default).
+- A texthooker session can keep a language for its logs.
 - A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.
 - Past totals from the settings count as Japanese, because they come from before the app knew languages.
 - Daily and long-term goals can have a `language`. Null counts all languages.
@@ -103,9 +101,7 @@ cargo run --release
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
 - A list, a status, or a review works while its source does not answer. The title follows later.
-- A synced log of AniList also changes the status of its title, as other logs do.
-- A joined AniList entry replaces only logs whose entries AniList deleted, so a rewatch does not replace the first watch. The joined log keeps its description, tags, and comments.
-- The AniList sync reads titles from AniList and uses the titles of the page only when that fails.
+- There is no AniList account link or sync, and no VNDB list import. AniList and VNDB are only sources of titles. A database of an older version loses its AniList link when it opens.
 - An edit of a review without a rating removes the rating.
 - A phone connects once with a code and stays connected until the user removes it. Its token has no end, so nothing refreshes it. There are no push messages.
 - The texthooker does not create a nameless session again after its deletion.
@@ -124,10 +120,9 @@ Done:
 - [x] Titles for logs without one (the match page)
 - [x] Changes of the immersion list, media lists, reviews, notes (comments on feed entries and lists), and the feed with likes and the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
-- [x] AniList link, sync, and full import, and the VNDB import
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
 - [x] Android: pairing, access from the phone, and offline changes
-- [x] Languages on logs: the log forms, the texthooker, the AniList sync, bulk edits, and per-language XP
+- [x] Languages on logs: the log forms, the texthooker, bulk edits, and per-language XP
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 - [x] Media search in the languages of the user
 - [x] Browse and recommendations for the selected language, with Chinese titles in the catalogue

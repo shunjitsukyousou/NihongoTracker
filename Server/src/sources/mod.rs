@@ -27,8 +27,6 @@ const MAX_RETRY_SECONDS: u64 = 5 * 60;
 #[derive(Clone, Default)]
 pub struct Config {
     pub anilist: String,
-    /// The sign-in pages of AniList.
-    pub anilist_sign_in: String,
     pub vndb: String,
     pub jiten: String,
     pub tvmaze: String,
@@ -40,8 +38,6 @@ pub struct Config {
     pub youtube_key: Option<String>,
     /// The client ID and the secret.
     pub igdb_keys: Option<(String, String)>,
-    /// The client ID and the secret.
-    pub anilist_keys: Option<(String, String)>,
     /// Multiplies the pauses between the requests of background work. Tests use 0.
     pub pace: u32,
 }
@@ -51,7 +47,6 @@ impl Config {
         let setting = |name: &str| env::var(name).ok().map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
         Self {
             anilist: "https://graphql.anilist.co".into(),
-            anilist_sign_in: "https://anilist.co/api/v2/oauth".into(),
             vndb: "https://api.vndb.org/kana".into(),
             jiten: setting("JITEN_API_URL")
                 .map_or_else(|| "https://api.jiten.moe/api".into(), |url| url.trim_end_matches('/').into()),
@@ -63,7 +58,6 @@ impl Config {
             google_books_key: setting("GOOGLE_BOOKS_API_KEY"),
             youtube_key: setting("YOUTUBE_API_KEY"),
             igdb_keys: setting("IGDB_CLIENT_ID").zip(setting("IGDB_CLIENT_SECRET")),
-            anilist_keys: setting("ANILIST_CLIENT_ID").zip(setting("ANILIST_CLIENT_SECRET")),
             pace: 1,
         }
     }

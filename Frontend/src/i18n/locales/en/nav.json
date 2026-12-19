@@ -73,9 +73,7 @@
       "example": "An example log",
       "session": "An episode of anime",
       "duration": "25 minutes of immersion",
-      "hint": "Use Create log on Home. Add time, episodes, pages, or characters depending on the media.",
-      "vndbTitle": "Track VNs on VNDB?",
-      "vndbBody": "Bring the statuses of your public VNDB list into your immersion list."
+      "hint": "Use Create log on Home. Add time, episodes, pages, or characters depending on the media."
     },
     "progress": {
       "title": "Find your rhythm",

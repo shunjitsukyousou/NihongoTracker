@@ -1,6 +1,5 @@
 //! Local NihongoTracker server. One person uses it, so every request acts as the owner.
 pub mod activity;
-pub mod anilist_sync;
 pub mod backup;
 pub mod api;
 pub mod attention;
@@ -52,6 +51,5 @@ pub mod title_match;
 pub mod uploads;
 pub mod user;
 pub mod vn_routes;
-pub mod vndb_import;
 pub mod wrapped;
 pub mod xp;

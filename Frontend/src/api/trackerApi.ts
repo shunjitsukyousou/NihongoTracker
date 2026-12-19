@@ -11,7 +11,6 @@ import { readCachedApiResponse } from '../offline/offlineStore';
 import { queuedLog, matchesLog, profileFields, overlayUser } from '../offline/offlineViews';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
-import { fetchAnilistSyncPayload } from './anilistApi';
 import {
   ILoginResponse,
   ICreateLog,
@@ -43,8 +42,6 @@ import {
   IUserCustomization,
   IGanttMediaItem,
   IAchievement,
-  IAnilistStatus,
-  IAnilistSyncResult,
   ILogCelebration,
   IPendingAchievement,
   IFavoriteEntry,
@@ -999,61 +996,6 @@ export async function adminDeleteLogsBulkFn(ids: string[]) {
   return data;
 }
 
-// AniList integration (automatic anime logging)
-export async function getAnilistStatusFn(): Promise<IAnilistStatus> {
-  const { data } = await api.get<IAnilistStatus>('anilist/status');
-  return data;
-}
-
-export async function initiateAnilistOAuthFn(): Promise<{ authUrl: string }> {
-  const { data } = await api.get('anilist/oauth/init');
-  return data;
-}
-
-export async function unlinkAnilistAccountFn() {
-  const { data } = await api.post('anilist/unlink');
-  return data;
-}
-
-export interface IUpdateAnilistSettings {
-  autoSync?: boolean;
-  /** The language of new synced logs. */
-  language?: string;
-  excludedMedia?: Array<{
-    anilistId: number;
-    title?: string;
-    image?: string | null;
-  }>;
-}
-
-export async function updateAnilistSettingsFn(
-  settings: IUpdateAnilistSettings
-): Promise<IAnilistStatus> {
-  const { data } = await api.patch<IAnilistStatus>('anilist/settings', settings);
-  return data;
-}
-
-export async function syncAnilistNowFn(
-  status: IAnilistStatus
-): Promise<IAnilistSyncResult> {
-  const payload = await fetchAnilistSyncPayload(status, false);
-  const { data } = await api.post<IAnilistSyncResult>('anilist/sync', payload);
-  return data;
-}
-
-/** Walks the whole AniList activity feed instead of only what is new. */
-export async function backfillAnilistFn(
-  status: IAnilistStatus,
-  includeExistingMedia: boolean
-): Promise<IAnilistSyncResult> {
-  const payload = await fetchAnilistSyncPayload(status, true);
-  const { data } = await api.post<IAnilistSyncResult>('anilist/backfill', {
-    ...payload,
-    includeExistingMedia,
-  });
-  return data;
-}
-
 // Tags API
 export async function getUserTagsByUsernameFn(
   username: string
@@ -1439,53 +1381,5 @@ export async function adminUpdateMediaFn(
   payload: Partial<IMediaDocument>
 ): Promise<{ message: string; media: IMediaDocument }> {
   const { data } = await api.patch(`admin/media/${id}`, payload);
-  return data;
-}
-
-export type VndbImportStatus =
-  | 'completed'
-  | 'dropped'
-  | 'paused'
-  | 'in_progress'
-  | 'planning';
-
-export interface VndbImportPreviewItem {
-  mediaId: string;
-  title: IMediaDocument['title'];
-  contentImage: string | null;
-  isAdult: boolean;
-  status: VndbImportStatus;
-  finished: string | null;
-  current: string | null;
-  state: 'new' | 'same' | 'conflict';
-}
-
-export interface VndbImportPreview {
-  vndbUser: { id: string; username: string };
-  items: VndbImportPreviewItem[];
-  unmatched: number;
-  truncated: boolean;
-}
-
-export async function previewVndbImportFn(user: string) {
-  const { data } = await api.post<VndbImportPreview>(
-    'users/media/vndb-import/preview',
-    { user }
-  );
-  return data;
-}
-
-export async function applyVndbImportFn(payload: {
-  items: Array<{
-    mediaId: string;
-    status: VndbImportStatus;
-    finished: string | null;
-  }>;
-  overwrite: boolean;
-}) {
-  const { data } = await api.post<{ imported: number; skipped: number }>(
-    'users/media/vndb-import',
-    payload
-  );
   return data;
 }

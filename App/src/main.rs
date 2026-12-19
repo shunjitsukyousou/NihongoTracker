@@ -16,9 +16,7 @@ use tokio::sync::Mutex;
 use url::Url;
 
 const WINDOW: &str = "main";
-/// AniList sign-in pages go back to the app, so they stay in the app window.
-const IN_APP_HOSTS: [&str; 1] = ["anilist.co"];
-/// The AniList redirect URL of the settings file uses this port.
+/// The phone and the browser extension find the app at this port.
 const PREFERRED_PORT: u16 = 3000;
 /// A release build sets these. A build without a key has no updates.
 const UPDATE_KEY: Option<&str> = option_env!("NT_UPDATE_PUBKEY");
@@ -39,11 +37,6 @@ const SETTINGS_TEMPLATE: &str = "# NihongoTracker settings. Remove the # at the 
 
 # A higher limit for book search
 # GOOGLE_BOOKS_API_KEY=
-
-# AniList account sync: https://anilist.co/settings/developer
-# Redirect URL: http://localhost:3000/api/anilist/oauth/callback
-# ANILIST_CLIENT_ID=
-# ANILIST_CLIENT_SECRET=
 ";
 
 /// The origin of the local server, such as `http://127.0.0.1:3000`.
@@ -111,8 +104,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .min_inner_size(420.0, 480.0)
         .zoom_hotkeys_enabled(true)
         .on_navigation(move |url| {
-            let host = url.host_str().unwrap_or_default();
-            if is_app_url(url) || is_loading_page(url) || IN_APP_HOSTS.contains(&host) {
+            if is_app_url(url) || is_loading_page(url) {
                 return true;
             }
             open_outside(&for_navigation, url);

@@ -251,35 +251,6 @@
         "planning": "No title with the Planning status matches the type filter.",
         "backlog": "No unfinished title that is not dropped matches the type filter."
       }
-    },
-    "vndbImport": {
-      "button": "Import from VNDB",
-      "title": "Import a VNDB list",
-      "user": "VNDB username, user ID, or profile link",
-      "load": "Load list",
-      "cancel": "Cancel",
-      "apply_one": "Import {{count}} title",
-      "apply_other": "Import {{count}} titles",
-      "summary_one": "{{username}} has {{count}} visual novel that NihongoTracker knows.",
-      "summary_other": "{{username}} has {{count}} visual novels that NihongoTracker knows.",
-      "states": {
-        "new": "{{count}} new",
-        "conflict": "{{count}} different",
-        "same": "{{count}} unchanged"
-      },
-      "stateLabels": {
-        "new": "New",
-        "conflict": "Different",
-        "same": "Unchanged"
-      },
-      "currently": "now {{status}}",
-      "unmatched_one": "{{count}} title is not in NihongoTracker and is skipped.",
-      "unmatched_other": "{{count}} titles are not in NihongoTracker and are skipped.",
-      "truncated": "Only the first 2000 entries of this list were read.",
-      "overwrite": "Replace my statuses that differ",
-      "empty": "This list has no public entries to import.",
-      "done_one": "Imported {{count}} title",
-      "done_other": "Imported {{count}} titles"
     }
   },
   "lists": {
