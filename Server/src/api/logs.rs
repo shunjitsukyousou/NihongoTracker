@@ -446,6 +446,10 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     }
     if let Some(date) = read_date(&body)? {
         log.date = date;
+        log.unknown_date = false;
+    }
+    if let Some(unknown) = body["unknownDate"].as_bool() {
+        log.unknown_date = unknown;
     }
     if let Some(tags) = read_tags(&store, &body)? {
         log.tags = tags;

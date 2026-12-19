@@ -95,6 +95,17 @@ async fn a_day_filter_counts_the_whole_end_day() {
 }
 
 #[tokio::test]
+async fn a_date_replaces_an_unknown_date() {
+    let app = new_server();
+    let log = add(&app, json!({ "type": "audio", "time": 10, "unknownDate": true })).await;
+    assert_eq!(log["unknownDate"], true);
+    let id = log["_id"].as_str().unwrap();
+    let (status, edited) = call(&app, "PATCH", &format!("/logs/{id}"), json!({ "date": "2026-03-11T12:00:00Z" })).await;
+    assert_eq!(status, 200, "{edited}");
+    assert_eq!(edited["unknownDate"], false);
+}
+
+#[tokio::test]
 async fn groups_the_videos_of_a_playlist() {
     let app = new_server();
     for batch in [Some("a"), Some("a"), None] {
