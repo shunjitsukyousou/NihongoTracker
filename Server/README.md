@@ -1,6 +1,6 @@
 # Rust server
 
-This server replaces `Backend/`. It is one program with a SQLite database and needs no Node.js or MongoDB. `Backend/` stays the server of the app until this one has all kept features.
+This is the server of the app. It is one program with a SQLite database and needs no Node.js or MongoDB. The Tauri app in `App/` runs it and serves the frontend with it. It replaced the TypeScript server of `Backend/`, which the repository no longer has.
 
 ## Run it
 
@@ -49,7 +49,7 @@ cargo run --release
 - A custom program has the type `custom`, a name of the user, and a log type, in place of a title of the database (`POST /api/programs`). Its play sessions become logs without a title, with the name as the description, so the match page can give them a title later. To move a program to another title or name, the client saves the new one and deletes the old one.
 - `GET /api/programs/windows` lists the visible windows on Windows, so the user can pick a running program to add.
 - "Not a game" stores the path as an ignored program (`/api/programs/ignored`). The Advanced settings list them and can detect them again.
-- `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the TypeScript server. A plan keeps its title in the cache.
+- `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the old TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
@@ -57,8 +57,8 @@ cargo run --release
 - `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.
 - `log_import.rs` reads the CSV export back (the only import format). A date without a time is noon of that day of the user, and a time without a zone is a time of the user. Each imported log keeps a hash of its row as its operation ID, so an import of the same file again skips the rows that it already added. XP uses the history before the import. The import reads missing titles from the sources, creates missing tags, and sets the title statuses.
 - `backup.rs` makes one backup file: a compact copy of the database (`VACUUM INTO`), with the uploaded images in `backup_files`. A restore checks the file, keeps the current data in `nihongotracker-before-restore.db` in the data folder, and replaces all tables in one transaction. Only this computer can download or restore a backup (`GET` and `POST /api/backup`).
-- `tests/rules.rs` compares XP, levels, and days with results of the TypeScript server. `tests/make-rules.mjs` makes these results.
-- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests.
+- `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`. `tests/make-rules.mjs` made these results.
+- `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests. The `make-*.mjs` scripts read `Backend/`, so they cannot run now. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
 
 ### Languages
 
@@ -75,7 +75,7 @@ cargo run --release
 - Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 
-### Differences from the TypeScript server
+### Differences from the old TypeScript server
 
 - The reading speed chart shows only the selected types.
 - The average of all time counts calendar days, so the first day always counts.
@@ -132,6 +132,6 @@ To do:
 - [x] VN routes and endings that the owner adds by hand, and the route of a VN log
 - [x] The current media widget of the profile
 - [x] CSV export, log file import, and backups
-- [ ] Delete `Backend/` and `Desktop/` after the Tauri app works on Windows
+- [x] Delete `Backend/` and `Desktop/`
 
 Decide later: achievements, because this repository has no achievement data.

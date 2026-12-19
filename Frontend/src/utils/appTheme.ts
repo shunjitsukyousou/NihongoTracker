@@ -29,7 +29,7 @@ export const EXTRA_THEMES = [
   'sunset',
   'abyss',
 ];
-// Keep aligned with PROFILE_BASE_THEMES in Backend services/customThemes.ts.
+// Keep aligned with BASE_THEMES in Server/src/settings.rs.
 export const PROFILE_BASE_THEMES = ['light', 'dark', ...EXTRA_THEMES];
 const BASE_THEME_PREFIX = 'builtin:';
 
