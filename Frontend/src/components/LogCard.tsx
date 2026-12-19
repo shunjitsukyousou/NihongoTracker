@@ -167,6 +167,12 @@ type EditLogFormState = {
   tags: string[];
 };
 
+/** Null clears an amount that the log had. Undefined keeps the saved amount. */
+function amountChange(value: number, saved?: number | null): number | null | undefined {
+  if (value) return value;
+  return saved ? null : undefined;
+}
+
 function extractTagIds(tags?: ILog['tags']): string[] {
   if (!tags) return [];
 
@@ -422,11 +428,11 @@ function LogCard({
               timezone
             )
           : undefined,
-      time: totalMinutes || undefined,
-      episodes: editData.episodes || undefined,
-      volume: editData.volume || undefined,
-      pages: editData.pages || undefined,
-      chars: editData.chars || undefined,
+      time: amountChange(totalMinutes, log.time),
+      episodes: amountChange(editData.episodes, log.episodes),
+      volume: amountChange(editData.volume, log.volume),
+      pages: amountChange(editData.pages, log.pages),
+      chars: amountChange(editData.chars, log.chars),
       tags: editData.tags,
       language: editLanguage !== logLanguage(log) ? editLanguage : undefined,
     };

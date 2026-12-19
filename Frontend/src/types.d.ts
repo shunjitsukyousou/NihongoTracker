@@ -446,14 +446,15 @@ export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
 export interface IUpdateLogRequest {
   description?: string;
   mediaTitle?: string;
-  time?: number;
+  /** Null clears the amount. Undefined keeps it. */
+  time?: number | null;
   date?: Date;
   type?: ILog['type'];
   contentId?: number;
-  episodes?: number;
-  volume?: number;
-  pages?: number;
-  chars?: number;
+  episodes?: number | null;
+  volume?: number | null;
+  pages?: number | null;
+  chars?: number | null;
   mediaId?: string;
   tags?: string[];
   /** VN only: the route of the log, or null to clear it. */
