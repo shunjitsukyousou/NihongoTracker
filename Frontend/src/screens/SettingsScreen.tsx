@@ -122,6 +122,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 const ABOUT_MAX_LENGTH = 2000;
 const DAY_START_HOURS = Array.from({ length: 13 }, (_, hour) => hour);
@@ -799,7 +800,7 @@ function SettingsScreen() {
           ].includes(query.queryKey[0] as string);
         },
       });
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
     },
     onError: (error) => {
       if (error instanceof AxiosError) {

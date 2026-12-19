@@ -21,6 +21,20 @@ function invalidateGoalQueries(queryClient: QueryClient, username?: string) {
   });
 }
 
+/**
+ * Refresh the goals and the profile stats after a log changes.
+ * The goal keys start with the username, so the key ['dailyGoals'] does not match them.
+ * The Android widgets read these queries.
+ */
+export function invalidateProgressQueries(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ predicate: (query) =>
+    ['dailyGoals', 'longTermGoals'].some((key) =>
+      query.queryKey[0] === key || query.queryKey[1] === key
+    ),
+  });
+  void queryClient.invalidateQueries({ queryKey: ['user'] });
+}
+
 export function invalidateMediaAssignmentQueries(queryClient: QueryClient, type: ILog['type'], username?: string) {
   invalidateLogScreenQueries(queryClient, type, username);
   invalidateGoalQueries(queryClient, username);
@@ -38,6 +52,7 @@ export const invalidateLogScreenQueries = (
   // A new log creates a social activity entry. Refresh every dashboard feed
   // scope so the entry appears without a manual reload.
   void queryClient.invalidateQueries({ queryKey: ['socialActivities'] });
+  invalidateProgressQueries(queryClient);
 
   if (!type) return;
   queryClient.invalidateQueries({ queryKey: ['immersionForecasts'] });

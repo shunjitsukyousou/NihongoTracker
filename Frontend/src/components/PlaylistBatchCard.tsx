@@ -26,6 +26,7 @@ import { useUserDataStore } from '../store/userData';
 import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 const PAGE_SIZE = 10;
 
@@ -66,7 +67,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
           return key.some((k) => k === 'logs' || k === 'user');
         },
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       // variables = the logIds array passed to mutate(): always correct
       const count = variables.length;

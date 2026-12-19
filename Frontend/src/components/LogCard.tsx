@@ -80,6 +80,7 @@ import {
 } from '../utils/vnRoutes';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { displayNameOf } from '../utils/displayName';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -336,7 +337,7 @@ function LogCard({
           return key.some((k) => k === 'logs' || k === 'user');
         },
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
       toast.success(t('toast.deleted'));
       deleteModalRef.current?.close();
@@ -357,7 +358,7 @@ function LogCard({
           return key.some((k) => k === 'logs' || k === 'user');
         },
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
       toast.success(t('toast.updated'));
       setNativeEditDirty(false);

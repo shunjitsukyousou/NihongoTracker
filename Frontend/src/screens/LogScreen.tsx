@@ -36,7 +36,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import useSearch from '../hooks/useSearch';
 import { useUserDataStore } from '../store/userData';
 import { validateLogData } from '../utils/validation';
-import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation.js';
+import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import MediaStats from '../components/MediaStats';
 import TagSelector from '../components/TagSelector';
 import {
@@ -449,7 +449,7 @@ function LogScreen() {
             q.queryKey[0] as string
           ),
       });
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       invalidateLogScreenQueries(queryClient, 'video', user?.username);
 
       toast.success(
@@ -651,7 +651,7 @@ function LogScreen() {
           query.queryKey[0] as string
         ),
     });
-    void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+    invalidateProgressQueries(queryClient);
     invalidateLogScreenQueries(queryClient, 'video', user?.username);
 
     const message = t('toast.videosLogged', {
@@ -757,7 +757,7 @@ function LogScreen() {
             query.queryKey[0] as string
           ),
       });
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['vnRoutes'] });
       setVnRouteState({ mediaId: '', choice: NO_VN_ROUTE });
       invalidateLogScreenQueries(queryClient, currentType, user?.username);
