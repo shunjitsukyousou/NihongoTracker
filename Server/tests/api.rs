@@ -84,6 +84,17 @@ async fn filters_sorts_and_pages_logs() {
 }
 
 #[tokio::test]
+async fn a_day_filter_counts_the_whole_end_day() {
+    let app = new_server();
+    for (time, date) in [(1, "2026-03-10T23:30:00Z"), (2, "2026-03-11T00:30:00Z"), (3, "2026-03-11T23:30:00Z"), (4, "2026-03-12T00:30:00Z")] {
+        add(&app, json!({ "type": "audio", "time": time, "date": date })).await;
+    }
+    let list = get(&app, "/users/learner/logs?start=2026-03-11&end=2026-03-11&sortBy=time&sortDirection=asc").await;
+    let times: Vec<i64> = list.as_array().unwrap().iter().map(|log| log["time"].as_i64().unwrap()).collect();
+    assert_eq!(times, [2, 3]);
+}
+
+#[tokio::test]
 async fn groups_the_videos_of_a_playlist() {
     let app = new_server();
     for batch in [Some("a"), Some("a"), None] {

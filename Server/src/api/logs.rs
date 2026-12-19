@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use super::params::Params;
@@ -54,8 +54,15 @@ fn range(params: &Params, field: &'static str) -> Result<Option<(&'static str, f
 
 fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     let types: Vec<&str> = params.all("type").collect();
+    // A plain day is a day of the user, and the end day counts in full.
+    let rule = user::day_rule(store);
+    let day = |name| params.one(name).and_then(|value| value.parse::<NaiveDate>().ok());
     let date = |name| params.one(name).and_then(parse_date);
-    let (start, end) = (date("start"), date("end"));
+    let start = day("start").map(|day| rule.start_of(day)).or_else(|| date("start"));
+    let end = match day("end") {
+        Some(day) => day.succ_opt().map(|next| rule.start_of(next) - Duration::milliseconds(1)),
+        None => date("end"),
+    };
     let text = params.one("search").map(str::to_lowercase);
     let title = params.one("mediaTitle").map(|text| text.trim().to_lowercase()).filter(|text| !text.is_empty());
     let media_id = params.one("mediaId");
