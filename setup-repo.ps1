@@ -64,8 +64,10 @@ function Install-Tool([string]$Command, [string]$WingetId, [string]$Name) {
     }
 }
 
+# The error text does not show the value, because the value is a secret.
 function Set-RepoSecret([string]$Repo, [string]$Name, [string]$Value) {
-    Invoke-Native 'gh' @('secret', 'set', $Name, '--repo', $Repo, '--body', $Value)
+    & gh secret set $Name --repo $Repo --body $Value
+    if ($LASTEXITCODE -ne 0) { throw "Could not set the secret $Name in $Repo." }
 }
 
 # ---------------------------------------------------------------------------
@@ -124,7 +126,8 @@ $origin = (& git remote get-url origin 2>$null)
 if ($origin) {
     & git ls-remote origin *> $null
     if ($LASTEXITCODE -eq 0 -and (Test-Yes "Use the existing repository $origin?")) {
-        $repo = (& gh repo view --json nameWithOwner --jq .nameWithOwner).Trim()
+        # Give the origin URL. Without it, gh can choose the upstream remote.
+        $repo = (& gh repo view $origin --json nameWithOwner --jq .nameWithOwner).Trim()
     } else {
         Invoke-Native 'git' @('remote', 'remove', 'origin')
     }
