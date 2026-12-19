@@ -1,7 +1,6 @@
 //! Anki decks that count toward a language. AnkiConnect, an add-on of Anki, gives the decks and the
 //! time of their reviews. The owner logs this time by hand, so a deck keeps the ID of the newest
 //! review that a log or a skip covers.
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 use chrono::Utc;
@@ -127,10 +126,27 @@ impl Pending {
     }
 }
 
-/// The deck and its subdecks, because `cardReviews` reads only the cards of one deck.
-fn deck_family<'a>(deck: &'a str, names: &'a [String]) -> impl Iterator<Item = &'a String> {
-    let prefix = format!("{deck}::");
-    names.iter().filter(move |name| *name == deck || name.starts_with(&prefix))
+/// Whether `name` is `deck` or one of its subdecks.
+fn in_family(deck: &str, name: &str) -> bool {
+    name == deck || name.strip_prefix(deck).is_some_and(|rest| rest.starts_with("::"))
+}
+
+/// The index of the attached deck that owns each deck of Anki. `cardReviews` reads only the cards of
+/// one deck, so the server asks for each deck of Anki. A deck and its subdeck can both be attached.
+/// Then a review counts once, for the most specific attached deck.
+fn owners<'a>(attached: &[Value], names: &'a [String]) -> Vec<(&'a String, usize)> {
+    names
+        .iter()
+        .filter_map(|name| {
+            attached
+                .iter()
+                .enumerate()
+                .filter_map(|(index, deck)| deck["name"].as_str().map(|deck| (index, deck)))
+                .filter(|(_, deck)| in_family(deck, name))
+                .max_by_key(|(_, deck)| deck.len())
+                .map(|(index, _)| (name, index))
+        })
+        .collect()
 }
 
 fn decks(store: &Store) -> Vec<Value> {
@@ -149,12 +165,11 @@ pub async fn overview(anki: &AnkiConnect, attached: Vec<Value>) -> Value {
             return json!({ "connected": false, "error": error.message, "ankiDecks": [], "decks": decks });
         }
     };
-    let mut requests = Vec::new();
-    for deck in &attached {
-        let since = deck["loggedUntil"].as_i64().unwrap_or_default();
-        let name = deck["name"].as_str().unwrap_or_default();
-        requests.extend(deck_family(name, &names).map(|name| (name.clone(), since)));
-    }
+    let owners = owners(&attached, &names);
+    let requests: Vec<(String, i64)> = owners
+        .iter()
+        .map(|(name, index)| ((*name).clone(), attached[*index]["loggedUntil"].as_i64().unwrap_or_default()))
+        .collect();
     let rows = match anki.reviews(&requests).await {
         Ok(rows) => rows,
         Err(error) => {
@@ -162,25 +177,14 @@ pub async fn overview(anki: &AnkiConnect, attached: Vec<Value>) -> Value {
             return json!({ "connected": false, "error": error.message, "ankiDecks": names, "decks": decks });
         }
     };
-    let mut pending: BTreeMap<&str, Pending> = BTreeMap::new();
-    for ((name, _), rows) in requests.iter().zip(&rows) {
-        pending.entry(name).or_default().add(rows);
-    }
-    let decks: Vec<Value> = attached
-        .into_iter()
-        .map(|deck| {
-            let name = deck["name"].as_str().unwrap_or_default().to_string();
-            let mut total = Pending { until: deck["loggedUntil"].as_i64().unwrap_or_default(), ..Pending::default() };
-            for member in deck_family(&name, &names) {
-                if let Some(part) = pending.get(member.as_str()) {
-                    total.reviews += part.reviews;
-                    total.time += part.time;
-                    total.until = total.until.max(part.until);
-                }
-            }
-            with_pending(deck, Some(&names), Some(total))
-        })
+    let mut pending: Vec<Pending> = attached
+        .iter()
+        .map(|deck| Pending { until: deck["loggedUntil"].as_i64().unwrap_or_default(), ..Pending::default() })
         .collect();
+    for ((_, index), rows) in owners.iter().zip(&rows) {
+        pending[*index].add(rows);
+    }
+    let decks: Vec<Value> = attached.into_iter().zip(pending).map(|(deck, total)| with_pending(deck, Some(&names), Some(total))).collect();
     json!({ "connected": true, "error": null, "ankiDecks": names, "decks": decks })
 }
 
@@ -271,8 +275,20 @@ mod tests {
 
     #[test]
     fn finds_subdecks() {
-        let names: Vec<String> = ["日本語", "日本語::Kanji", "日本語2", "Other"].map(String::from).into();
-        let family: Vec<&String> = deck_family("日本語", &names).collect();
-        assert_eq!(family, ["日本語", "日本語::Kanji"]);
+        assert!(in_family("日本語", "日本語"));
+        assert!(in_family("日本語", "日本語::Kanji"));
+        assert!(!in_family("日本語", "日本語2"));
+        assert!(!in_family("日本語", "Other"));
+    }
+
+    #[test]
+    fn gives_each_deck_to_the_most_specific_attached_deck() {
+        let names: Vec<String> = ["Languages", "Languages::Chinese", "Languages::Chinese::Hanzi", "Languages::Korean", "Other"].map(String::from).into();
+        let attached = [json!({ "name": "Languages::Chinese" }), json!({ "name": "Languages" })];
+        let owners: Vec<(&str, usize)> = owners(&attached, &names).into_iter().map(|(name, index)| (name.as_str(), index)).collect();
+        assert_eq!(
+            owners,
+            [("Languages", 1), ("Languages::Chinese", 0), ("Languages::Chinese::Hanzi", 0), ("Languages::Korean", 1)]
+        );
     }
 }

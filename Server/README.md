@@ -58,6 +58,7 @@ cargo run --release
 - `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
   - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".
   - `GET /api/anki` reads the review time after `loggedUntil` of each deck and its subdecks with one `multi` request. `cardReviews` creates a deck that does not exist, so the server asks only for names that `deckNames` gives.
+  - When a deck and one of its subdecks are both attached, the reviews of the subdeck count only for the subdeck. Each review counts once, for the most specific attached deck.
   - The owner logs the time by hand: the frontend creates an `other` log with the language of the deck through `QuickLog`, then moves `loggedUntil` with `PATCH /api/anki/decks/{id}`. Nothing logs on its own.
   - Reviews in a filtered deck count for the filtered deck, not for the home deck of the card.
 - `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.

@@ -20,6 +20,10 @@ async fn answer(Json(request): Json<Value>) -> Json<Value> {
         "deckNames" => json!(["Default", "日本語", "日本語::Kanji", "中文"]),
         "multi" => {
             let actions = request["params"]["actions"].as_array().unwrap();
+            let mut decks: Vec<&str> = actions.iter().map(|action| action["params"]["deck"].as_str().unwrap()).collect();
+            decks.sort();
+            decks.dedup();
+            assert_eq!(decks.len(), actions.len(), "each deck is read once");
             let results: Vec<Value> = actions
                 .iter()
                 .map(|action| {
@@ -82,6 +86,19 @@ async fn counts_the_review_time_since_the_last_log() {
     let (status, _) = call(&app, "DELETE", &format!("/anki/decks/{id}"), json!({})).await;
     assert_eq!(status, 204);
     assert_eq!(get(&app, "/anki").await["decks"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn counts_a_review_once_for_the_most_specific_deck() {
+    let app = with_anki().await;
+    let (status, _) = call(&app, "POST", "/anki/decks", json!({ "name": "日本語", "language": "ja", "since": 0 })).await;
+    assert_eq!(status, 201);
+    let (status, _) = call(&app, "POST", "/anki/decks", json!({ "name": "日本語::Kanji", "language": "zh", "since": 0 })).await;
+    assert_eq!(status, 201);
+
+    let overview = get(&app, "/anki").await;
+    assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 2, "time": 90_000, "until": 200 }));
+    assert_eq!(deck(&overview, "日本語::Kanji")["pending"], json!({ "reviews": 1, "time": 90_000, "until": 300 }));
 }
 
 #[tokio::test]
