@@ -132,6 +132,7 @@ impl App {
         self.close_phone_port();
         self.sockets.close().await;
         self.save_play_sessions();
+        self.sync_before_close().await;
         self.store().checkpoint();
     }
 

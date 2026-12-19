@@ -565,5 +565,25 @@
     "add": "Add",
     "choose": "Choose a language",
     "chooseFirst": "Choose a language to add"
+  },
+  "sync": {
+    "title": "Sync between computers",
+    "setupHint": "Make a private GitHub repository for the sync and a fine-grained token with read and write access to its Contents. Use the same repository on each computer. The phone syncs through the computer that it is paired with.",
+    "repository": "Repository",
+    "token": "Token",
+    "repositoryRequired": "Enter the repository as owner/name.",
+    "tokenRequired": "Enter a token.",
+    "connect": "Connect",
+    "connecting": "Connecting...",
+    "connected": "Sync connected",
+    "connectedTo": "Connected to {{repository}}",
+    "lastSync": "last sync {{time}}",
+    "neverSynced": "not synced yet",
+    "pending_one": "{{count}} change waits",
+    "pending_other": "{{count}} changes wait",
+    "syncNow": "Sync now",
+    "syncing": "Syncing...",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Stop the sync on this computer? The app forgets the token. Your changes stay here and go to GitHub when you connect the same repository again."
   }
 }

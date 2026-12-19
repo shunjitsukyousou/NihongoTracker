@@ -111,3 +111,17 @@ async fn restores_a_backup() {
     let (status, error) = send_file(&app, "POST", "/backup", ("backup", b"nope"), &[]).await;
     assert_eq!((status, &error["code"]), (400, &json!("backup.invalidFile")));
 }
+
+#[tokio::test]
+async fn sync_starts_off_and_checks_the_repository() {
+    let app = new_server();
+    let status = get(&app, "/sync").await;
+    assert_eq!(status["connected"], json!(false));
+    assert_eq!(status["pending"], json!(0));
+    let (code, body) = call(&app, "PUT", "/sync", json!({ "repository": "not a repository", "token": "x" })).await;
+    assert_eq!((code, body["code"].as_str()), (400, Some("sync.invalidRepository")));
+    let (code, body) = call(&app, "PUT", "/sync", json!({ "repository": "me/data" })).await;
+    assert_eq!((code, body["code"].as_str()), (400, Some("sync.tokenRequired")));
+    let (code, _) = call(&app, "POST", "/sync/run", json!({})).await;
+    assert_eq!(code, 200, "a sync without settings does nothing");
+}

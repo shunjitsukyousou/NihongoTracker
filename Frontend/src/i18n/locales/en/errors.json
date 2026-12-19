@@ -320,5 +320,14 @@
   "backup": {
     "invalidFile": "This file is not a NihongoTracker backup",
     "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
+  },
+  "sync": {
+    "failed": "The sync with GitHub failed: {{message}}",
+    "badToken": "GitHub refused the token. Check that it is correct and not expired.",
+    "repositoryNotFound": "GitHub has no repository with this name, or the token cannot read it.",
+    "publicRepository": "Use a private repository, because your data is personal.",
+    "noWriteAccess": "The token cannot write to this repository. Give it the Contents permission with read and write access.",
+    "invalidRepository": "Write the repository as owner/name.",
+    "tokenRequired": "Enter a token."
   }
 }

@@ -65,6 +65,8 @@ pub fn create(store: &Store, uploads: &Path) -> Result<Vec<u8>> {
     let file = TempFile::new();
     store.copy_to(&file.0)?;
     let db = Connection::open(&file.0)?;
+    // The sync values contain the GitHub token, and they belong to this computer.
+    db.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps;")?;
     db.execute_batch(
         "CREATE TABLE backup_info (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
          CREATE TABLE backup_files (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;",

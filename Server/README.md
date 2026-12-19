@@ -22,6 +22,7 @@ cargo run --release
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
 | `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET` | Needed to link an AniList account. The redirect URL of the AniList client is `http://localhost:3000/api/anilist/oauth/callback`, with the same host and port that you open the app with | None |
 | `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
+| `GITHUB_API_URL` | Address of the GitHub API for the sync | `https://api.github.com` |
 
 ## Design
 
@@ -57,6 +58,16 @@ cargo run --release
 - `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.
 - `log_import.rs` reads the CSV export back (the only import format). A date without a time is noon of that day of the user, and a time without a zone is a time of the user. Each imported log keeps a hash of its row as its operation ID, so an import of the same file again skips the rows that it already added. XP uses the history before the import. The import reads missing titles from the sources, creates missing tags, and sets the title statuses.
 - `backup.rs` makes one backup file: a compact copy of the database (`VACUUM INTO`), with the uploaded images in `backup_files`. A restore checks the file, keeps the current data in `nihongotracker-before-restore.db` in the data folder, and replaces all tables in one transaction. Only this computer can download or restore a backup (`GET` and `POST /api/backup`).
+- `sync.rs` syncs the computers of the owner through a private GitHub repository (`/api/sync`, only on this computer). The settings keep the repository and a fine-grained token with read and write access to Contents.
+  - After the first connection, `Store::apply` records each change of a synced record in `sync_out`, with a stamp (milliseconds and device ID) that is larger than all stamps that the computer knows. `sync_stamps` keeps the newest stamp of each record, also of deleted ones.
+  - Each computer writes its changes as new files in `nihongotracker/devices/<device>/` and never changes a file. So two computers never write the same file, and git has no conflicts.
+  - Each computer applies the files of the others with `Store::apply_remote`. For each record, the newest change wins, so the order of the files does not matter. A computer can work offline and sync later.
+  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, and VN routes sync. Programs, play sessions, phones, API keys, texthooker sessions, notifications, and the AniList link stay on one computer. Link AniList on one computer only, or both computers make the same logs.
+  - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
+  - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
+  - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
+  - A sync runs at the start, every minute, on "Sync now", and when the app closes. A restore of a backup records all its data again, so the other computers get it. A backup does not contain the sync values.
+  - The phone uses the server of the computer that it is paired with. That computer sends the changes of the phone to the others.
 - `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`. `tests/make-rules.mjs` made these results.
 - `tests/sources.rs` does the same for title scores and the titles of the sources, with `tests/make-media.mjs`. `tests/discovery.rs` does it for Browse, the recommendations, and the import rules, with `tests/make-discovery.mjs`. `tests/texthooker.rs` does it for the session analysis, with `tests/make-texthooker.mjs`. `tests/common/sources.rs` is a small copy of the sources for the other tests. The `make-*.mjs` scripts read `Backend/`, so they cannot run now. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
 
@@ -133,5 +144,6 @@ To do:
 - [x] The current media widget of the profile
 - [x] CSV export, log file import, and backups
 - [x] Delete `Backend/` and `Desktop/`
+- [x] Sync between computers through a private GitHub repository
 
 Decide later: achievements, because this repository has no achievement data.

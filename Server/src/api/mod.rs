@@ -11,6 +11,7 @@ mod params;
 mod programs;
 mod settings;
 mod statistics;
+mod sync;
 mod tags;
 mod texthooker;
 mod titles;
@@ -84,6 +85,8 @@ pub struct App {
     phone_port: u16,
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
     tracker: Arc<Mutex<Tracker>>,
+    /// Only one sync with GitHub runs at a time.
+    sync_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl App {
@@ -109,6 +112,7 @@ impl App {
             phone_port: DEFAULT_PHONE_PORT,
             phone_server: Arc::default(),
             tracker: Arc::default(),
+            sync_lock: Arc::default(),
         };
         app.serve_rooms();
         app
@@ -120,9 +124,11 @@ impl App {
         self
     }
 
-    /// Starts the work that needs no request: the AniList sync and the catalogue of popular titles.
+    /// Starts the work that needs no request: the AniList sync, the GitHub sync, and the catalogue of
+    /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
+        self.start_sync();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -522,7 +528,11 @@ fn frontend(folder: PathBuf) -> Router<App> {
 /// The API with its images and the live rooms. Only the computer gets the routes of programs and
 /// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
-    let api = if on_computer { api().merge(programs::routes()).merge(transfer::routes()) } else { api() };
+    let api = if on_computer {
+        api().merge(programs::routes()).merge(transfer::routes()).merge(sync::routes())
+    } else {
+        api()
+    };
     Router::new().merge(images(&app.uploads)).nest("/api", api)
 }
 

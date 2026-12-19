@@ -45,6 +45,7 @@ pub mod statistics;
 pub mod stats;
 pub mod status;
 pub mod store;
+pub mod sync;
 pub mod taste;
 pub mod texthooker;
 pub mod title_match;

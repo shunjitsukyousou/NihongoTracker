@@ -83,6 +83,7 @@ import VndbImportModal from '../components/VndbImportModal';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import IgnoredProgramsCard from '../components/programs/IgnoredProgramsCard';
 import BackupSection from '../components/settings/BackupSection';
+import SyncSection from '../components/settings/SyncSection';
 import SocialPrivacySettings from '../components/settings/SocialPrivacySettings';
 import { PercentCrop } from 'react-image-crop';
 import { canvasPreview } from '../utils/canvasPreview';
@@ -3101,6 +3102,8 @@ function SettingsScreen() {
                       <BackupSection />
 
                       <div className="divider"></div>
+
+                      <SyncSection />
 
                       <div>
                         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">

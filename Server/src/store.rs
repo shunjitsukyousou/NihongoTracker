@@ -13,7 +13,7 @@ use crate::log::{date_text, Log};
 use crate::media;
 use crate::xp::normalize_jiten;
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -41,6 +41,23 @@ CREATE TABLE lines (
   id TEXT NOT NULL,
   body TEXT NOT NULL,
   PRIMARY KEY (session, id)
+) STRICT;
+";
+
+/// The tables of the sync (`sync.rs`). `sync_out` keeps the changes that this computer did not send
+/// yet. `sync_stamps` keeps the stamp of the newest change of each record, also of deleted records.
+const SYNC_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS sync_out (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS sync_stamps (
+  key TEXT PRIMARY KEY,
+  stamp TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS sync_info (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 ) STRICT;
 ";
 
@@ -92,6 +109,28 @@ impl Kind {
         Kind::VnEnding,
     ];
 
+    /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
+    /// sessions, texthooker sessions, and notifications belong to one computer. The AniList link stays
+    /// on one computer, so only one computer makes logs from AniList.
+    pub fn syncs(self) -> bool {
+        !matches!(
+            self,
+            Kind::Anilist
+                | Kind::TextSession
+                | Kind::Phone
+                | Kind::PhoneAccess
+                | Kind::ApiKey
+                | Kind::Program
+                | Kind::PlaySession
+                | Kind::IgnoredProgram
+                | Kind::Notification
+        )
+    }
+
+    pub fn from_name(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
     fn name(self) -> &'static str {
         match self {
             Kind::User => "user",
@@ -134,6 +173,41 @@ pub enum Change {
     DeleteLines(String),
 }
 
+/// Makes the stamps of the changes of this computer. A stamp is the time in milliseconds and the
+/// device ID. A stamp is always larger than all stamps that this computer knows, also when the
+/// clock of another computer is ahead.
+struct Journal {
+    device: String,
+    last: u64,
+}
+
+impl Journal {
+    fn next(&mut self) -> String {
+        let now = u64::try_from(chrono::Utc::now().timestamp_millis()).unwrap_or_default();
+        self.last = now.max(self.last + 1);
+        stamp_text(self.last, &self.device)
+    }
+
+    fn see(&mut self, stamp: &str) {
+        self.last = self.last.max(stamp_time(stamp));
+    }
+}
+
+fn stamp_text(time: u64, device: &str) -> String {
+    format!("{time:016}-{device}")
+}
+
+fn stamp_time(stamp: &str) -> u64 {
+    stamp.split('-').next().and_then(|time| time.parse().ok()).unwrap_or_default()
+}
+
+/// A row of `sync_stamps`, and the entry for `sync_out` when the change is one of this computer.
+struct Stamp {
+    key: String,
+    stamp: String,
+    entry: Option<String>,
+}
+
 pub struct Store {
     db: Connection,
     logs: HashMap<String, Log>,
@@ -145,6 +219,8 @@ pub struct Store {
     /// The only language that `logs` returns. Statistics of one language set it with
     /// `api::Scoped`, which gives no write access.
     scope: Option<String>,
+    /// Set while the sync records the changes of this computer.
+    journal: Option<Journal>,
 }
 
 pub fn media_type(media: &Value) -> &str {
@@ -179,7 +255,12 @@ impl Store {
         self.media.clear();
         self.documents.clear();
         self.lines.clear();
-        self.read_all()
+        self.read_all()?;
+        // The other computers must get the data of the backup, and lose the records that it does not have.
+        if self.journal.is_some() {
+            self.journal_all(true)?;
+        }
+        Ok(())
     }
 
     fn copy_tables(&mut self) -> Result<()> {
@@ -219,7 +300,12 @@ impl Store {
             if version < 1 {
                 tx.execute_batch(SCHEMA)?;
             }
-            tx.execute_batch(LINES_SCHEMA)?;
+            if version < 2 {
+                tx.execute_batch(LINES_SCHEMA)?;
+            }
+            if version < 3 {
+                tx.execute_batch(SYNC_SCHEMA)?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -231,8 +317,13 @@ impl Store {
             lines: HashMap::new(),
             cache,
             scope: None,
+            journal: None,
         };
         store.read_all()?;
+        if let Some(device) = store.sync_info("device").filter(|_| store.sync_info("journal").is_some()) {
+            let newest: Option<String> = store.db.query_row("SELECT max(stamp) FROM sync_stamps", [], |row| row.get(0))?;
+            store.journal = Some(Journal { device, last: newest.as_deref().map_or(0, stamp_time) });
+        }
         Ok(store)
     }
 
@@ -265,7 +356,19 @@ impl Store {
 
     /// Saves all changes or none of them.
     pub fn apply(&mut self, changes: Vec<Change>) -> Result<()> {
+        let stamps = self.journal_entries(&changes);
+        self.save(changes, stamps)
+    }
+
+    fn save(&mut self, changes: Vec<Change>, stamps: Vec<Stamp>) -> Result<()> {
         let tx = self.db.transaction()?;
+        for stamp in &stamps {
+            tx.prepare_cached("INSERT OR REPLACE INTO sync_stamps (key, stamp) VALUES (?1, ?2)")?
+                .execute([&stamp.key, &stamp.stamp])?;
+            if let Some(entry) = &stamp.entry {
+                tx.prepare_cached("INSERT INTO sync_out (entry) VALUES (?1)")?.execute([entry])?;
+            }
+        }
         for change in &changes {
             match change {
                 Change::PutLog(log) => tx.execute(
@@ -428,5 +531,299 @@ impl Store {
     /// The lines of a texthooker session in the order that they arrived.
     pub fn lines(&self, session: &str) -> &[Value] {
         self.lines.get(session).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The key of a record in `sync_stamps`.
+fn log_key(id: &str) -> String {
+    format!("log/{id}")
+}
+
+fn media_key(kind: &str, id: &str) -> String {
+    format!("media/{kind}/{id}")
+}
+
+fn document_key(kind: Kind, id: &str) -> String {
+    format!("doc/{}/{id}", kind.name())
+}
+
+/// The sync. `sync.rs` sends and reads the entries, and this part keeps them.
+impl Store {
+    pub fn sync_info(&self, key: &str) -> Option<String> {
+        self.db.query_row("SELECT value FROM sync_info WHERE key = ?1", [key], |row| row.get(0)).ok()
+    }
+
+    /// Sets values of the sync. `None` removes a value.
+    pub fn set_sync_info(&mut self, values: &[(&str, Option<&str>)]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        for (key, value) in values {
+            match value {
+                Some(value) => tx.execute("INSERT OR REPLACE INTO sync_info (key, value) VALUES (?1, ?2)", [key, value])?,
+                None => tx.execute("DELETE FROM sync_info WHERE key = ?1", [key])?,
+            };
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Removes the values of the sync whose key starts with `prefix`.
+    pub fn clear_sync_info(&mut self, prefix: &str) -> Result<()> {
+        self.db.execute("DELETE FROM sync_info WHERE substr(key, 1, length(?1)) = ?1", [prefix])?;
+        Ok(())
+    }
+
+    pub fn sync_info_keys(&self, prefix: &str) -> Result<HashSet<String>> {
+        let mut rows = self.db.prepare("SELECT key FROM sync_info WHERE substr(key, 1, length(?1)) = ?1")?;
+        let keys = rows.query_map([prefix], |row| row.get::<_, String>(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(keys)
+    }
+
+    pub fn is_journaling(&self) -> bool {
+        self.journal.is_some()
+    }
+
+    /// Starts to record the changes of this computer with the stamps of `device`.
+    pub fn start_journal(&mut self, device: &str) -> Result<()> {
+        self.set_sync_info(&[("device", Some(device)), ("journal", Some("on"))])?;
+        let newest: Option<String> = self.db.query_row("SELECT max(stamp) FROM sync_stamps", [], |row| row.get(0))?;
+        self.journal = Some(Journal { device: device.into(), last: newest.as_deref().map_or(0, stamp_time) });
+        Ok(())
+    }
+
+    /// The entries of the changes that the other computers must get, with new stamps.
+    fn journal_entries(&mut self, changes: &[Change]) -> Vec<Stamp> {
+        if self.journal.is_none() {
+            return Vec::new();
+        }
+        let found: Vec<(String, Value)> = changes.iter().filter_map(|change| self.entry(change, changes)).collect();
+        let journal = self.journal.as_mut().expect("the journal is on");
+        found
+            .into_iter()
+            .map(|(key, mut entry)| {
+                let stamp = journal.next();
+                entry["s"] = Value::String(stamp.clone());
+                Stamp { key, stamp, entry: Some(entry.to_string()) }
+            })
+            .collect()
+    }
+
+    /// The key and the entry of a change, without the stamp. Deleted titles have no entry, because
+    /// each computer removes a title when it has no log. A log entry contains its title, so a
+    /// computer that removed the title can add it again.
+    fn entry(&self, change: &Change, all: &[Change]) -> Option<(String, Value)> {
+        let entry = match change {
+            Change::PutLog(log) => {
+                let title = log.media_id.as_deref().and_then(|id| {
+                    let same = |media: &Value| media["contentId"].as_str() == Some(id);
+                    let added = all.iter().rev().find_map(|change| match change {
+                        Change::PutMedia(media) if same(media) => Some(media),
+                        _ => None,
+                    });
+                    added.or_else(|| self.media(id, &log.kind)).cloned()
+                });
+                let body = serde_json::to_value(log).ok()?;
+                (log_key(&log.id), serde_json::json!({ "t": "log", "id": log.id, "b": body, "m": title }))
+            }
+            Change::DeleteLog(id) => (log_key(id), serde_json::json!({ "t": "log", "id": id, "b": null })),
+            Change::PutMedia(media) => {
+                let (kind, id) = (media_type(media), media["contentId"].as_str()?);
+                (media_key(kind, id), serde_json::json!({ "t": "media", "type": kind, "id": id, "b": media }))
+            }
+            Change::Put(kind, id, body) if kind.syncs() => (
+                document_key(*kind, id),
+                serde_json::json!({ "t": "doc", "kind": kind.name(), "id": id, "b": body }),
+            ),
+            Change::Delete(kind, id) if kind.syncs() => (
+                document_key(*kind, id),
+                serde_json::json!({ "t": "doc", "kind": kind.name(), "id": id, "b": null }),
+            ),
+            _ => return None,
+        };
+        Some(entry)
+    }
+
+    /// Records all data that the sync sends, with new stamps. Records that the store knew before
+    /// and does not have now are recorded as deleted. Without `with_owner`, the owner is not
+    /// recorded, so the owner of the other computers stays.
+    pub fn journal_all(&mut self, with_owner: bool) -> Result<usize> {
+        let mut changes: Vec<Change> = self.logs.values().map(|log| Change::PutLog(Box::new(log.clone()))).collect();
+        changes.extend(self.all_media().cloned().map(Change::PutMedia));
+        changes.extend(
+            self.documents
+                .iter()
+                .filter(|((kind, _), _)| kind.syncs() && (with_owner || *kind != Kind::User))
+                .map(|((kind, id), body)| Change::Put(*kind, id.clone(), body.clone())),
+        );
+        let mut known = self.db.prepare("SELECT key FROM sync_stamps WHERE key NOT LIKE 'media/%'")?;
+        let keys: Vec<String> = known.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        drop(known);
+        for key in keys {
+            if let Some(id) = key.strip_prefix("log/") {
+                if !self.logs.contains_key(id) {
+                    changes.push(Change::DeleteLog(id.into()));
+                }
+            } else if let Some((kind, id)) = key.strip_prefix("doc/").and_then(|rest| rest.split_once('/')) {
+                let kind = Kind::from_name(kind).filter(|kind| kind.syncs());
+                if let Some(kind) = kind.filter(|kind| self.document(*kind, id).is_none()) {
+                    changes.push(Change::Delete(kind, id.into()));
+                }
+            }
+        }
+        let stamps = self.journal_entries(&changes);
+        let count = stamps.len();
+        // Deletions of records that the store does not have change nothing in the tables.
+        let changes = changes.into_iter().filter(|change| !matches!(change, Change::DeleteLog(_) | Change::Delete(..))).collect();
+        self.save(changes, stamps)?;
+        Ok(count)
+    }
+
+    /// The entries that this computer did not send yet, oldest first.
+    pub fn sync_pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {
+        let mut rows = self.db.prepare("SELECT seq, entry FROM sync_out ORDER BY seq LIMIT ?1")?;
+        let found = rows.query_map([limit as i64], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn sync_pending_count(&self) -> i64 {
+        self.db.query_row("SELECT count(*) FROM sync_out", [], |row| row.get(0)).unwrap_or_default()
+    }
+
+    /// Forgets the entries up to `seq`, because the remote has them.
+    pub fn sync_sent(&mut self, seq: i64) -> Result<()> {
+        self.db.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+        Ok(())
+    }
+
+    /// Removes all entries that wait, so a new remote gets the data again from `journal_all`.
+    pub fn clear_sync_pending(&mut self) -> Result<()> {
+        self.db.execute("DELETE FROM sync_out", [])?;
+        Ok(())
+    }
+
+    fn stamp_of(&self, key: &str) -> Option<String> {
+        self.db.query_row("SELECT stamp FROM sync_stamps WHERE key = ?1", [key], |row| row.get(0)).ok()
+    }
+
+    /// Applies the entries of another computer. For each record, the entry with the newest stamp
+    /// wins, so the order of the entries does not matter. Returns the number of applied entries.
+    pub fn apply_remote(&mut self, entries: &[Value]) -> Result<usize> {
+        let mut newest: HashMap<String, &Value> = HashMap::new();
+        for entry in entries {
+            let Some(key) = remote_key(entry) else { continue };
+            let stamp = entry["s"].as_str().unwrap_or_default();
+            if newest.get(&key).is_none_or(|known| known["s"].as_str().unwrap_or_default() < stamp) {
+                newest.insert(key, entry);
+            }
+        }
+        let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
+        let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
+        for (key, entry) in newest {
+            let stamp = entry["s"].as_str().unwrap_or_default().to_string();
+            if self.stamp_of(&key).is_some_and(|known| known >= stamp) {
+                continue;
+            }
+            let id = entry["id"].as_str().unwrap_or_default();
+            let body = &entry["b"];
+            match entry["t"].as_str() {
+                Some("log") if body.is_null() => {
+                    if let Some(log) = self.logs.get(id) {
+                        titles.extend(log.media_id.clone());
+                        changes.push(Change::DeleteLog(id.into()));
+                    }
+                }
+                Some("log") => {
+                    let Ok(log) = serde_json::from_value::<Log>(body.clone()) else { continue };
+                    let title = &entry["m"];
+                    let content = title["contentId"].as_str();
+                    if let Some(content) = content.filter(|content| !self.media.contains_key(*content)) {
+                        changes.push(Change::PutMedia(title.clone()));
+                        titles.insert(content.to_string());
+                    }
+                    if let Some(old) = self.logs.get(id) {
+                        titles.extend(old.media_id.clone());
+                    }
+                    changes.push(Change::PutLog(Box::new(log)));
+                }
+                Some("media") if body.is_object() => {
+                    titles.insert(id.to_string());
+                    changes.push(Change::PutMedia(body.clone()));
+                }
+                Some("doc") => {
+                    let Some(kind) = entry["kind"].as_str().and_then(Kind::from_name).filter(|kind| kind.syncs()) else {
+                        continue;
+                    };
+                    // Only one owner exists. `sync.rs` gives all computers the same owner ID first.
+                    if kind == Kind::User && owner.as_deref() != Some(id) {
+                        continue;
+                    }
+                    if body.is_null() {
+                        if self.document(kind, id).is_some() {
+                            changes.push(Change::Delete(kind, id.into()));
+                        }
+                    } else if body.is_object() {
+                        changes.push(Change::Put(kind, id.into(), body.clone()));
+                    }
+                }
+                _ => continue,
+            }
+            if let Some(journal) = self.journal.as_mut() {
+                journal.see(&stamp);
+            }
+            stamps.push(Stamp { key, stamp, entry: None });
+        }
+        let applied = stamps.len();
+        self.save(changes, stamps)?;
+        self.remove_unlogged(titles)?;
+        Ok(applied)
+    }
+
+    /// Removes the titles that have no log, as the log routes do.
+    fn remove_unlogged(&mut self, titles: HashSet<String>) -> Result<()> {
+        let used: HashSet<&str> = self.logs.values().filter_map(|log| log.media_id.as_deref()).collect();
+        let unused: Vec<Change> = titles
+            .into_iter()
+            .filter(|id| !used.contains(id.as_str()) && self.media.contains_key(id))
+            .map(Change::DeleteMedia)
+            .collect();
+        if unused.is_empty() {
+            return Ok(());
+        }
+        self.save(unused, Vec::new())
+    }
+
+    /// Gives the owner another ID, in the owner and in all records that contain the old ID.
+    pub fn rename_owner(&mut self, old: &str, new: &str) -> Result<()> {
+        if old == new {
+            return Ok(());
+        }
+        let mut changes = Vec::new();
+        for log in self.logs.values().filter(|log| log.user == old) {
+            changes.push(Change::PutLog(Box::new(Log { user: new.into(), ..log.clone() })));
+        }
+        for ((kind, id), body) in &self.documents {
+            let text = body.to_string();
+            if !text.contains(old) {
+                continue;
+            }
+            let body: Value = serde_json::from_str(&text.replace(old, new))?;
+            if *kind == Kind::User && id == old {
+                changes.push(Change::Delete(Kind::User, old.into()));
+                changes.push(Change::Put(Kind::User, new.into(), body));
+            } else {
+                changes.push(Change::Put(*kind, id.clone(), body));
+            }
+        }
+        self.apply(changes)
+    }
+}
+
+fn remote_key(entry: &Value) -> Option<String> {
+    let id = entry["id"].as_str()?;
+    entry["s"].as_str()?;
+    match entry["t"].as_str()? {
+        "log" => Some(log_key(id)),
+        "media" => Some(media_key(entry["type"].as_str()?, id)),
+        "doc" => Some(document_key(Kind::from_name(entry["kind"].as_str()?)?, id)),
+        _ => None,
     }
 }
