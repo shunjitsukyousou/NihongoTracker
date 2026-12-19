@@ -1,7 +1,8 @@
 //! The program that has the focus on this computer, and the time since the last input.
 //! Only Windows has an implementation. On other systems the tracker stays off.
 
-/// The focused program and the seconds since the user last used the keyboard or the mouse.
+/// The focused program and the seconds since the user last used the keyboard, the mouse, or a
+/// controller.
 #[derive(Clone, Debug, Default)]
 pub struct Focus {
     /// The file name of the program, such as `game.exe`.
@@ -73,7 +74,77 @@ pub fn current() -> Option<Focus> {
         if GetLastInputInfo(&mut input) != 0 {
             focus.idle_seconds = u64::from(GetTickCount().wrapping_sub(input.dwTime) / 1000);
         }
+        if let Some(seconds) = gamepads::idle_seconds() {
+            focus.idle_seconds = focus.idle_seconds.min(seconds);
+        }
         Some(focus)
+    }
+}
+
+/// Controller input does not change the input time of Windows, so games and emulators that the
+/// user plays with a gamepad seem idle. A thread reads the XInput controllers instead.
+#[cfg(windows)]
+mod gamepads {
+    use std::sync::{Mutex, Once, PoisonError};
+    use std::time::{Duration, Instant};
+
+    use windows_sys::Win32::UI::Input::XboxController::{XInputGetState, XINPUT_GAMEPAD, XINPUT_STATE};
+
+    const SLOTS: usize = 4;
+    /// A short press, such as a press to show the next line of text, takes about 100 milliseconds.
+    const STEP: Duration = Duration::from_millis(50);
+    /// `XInputGetState` is slow for an empty slot, so the thread reads an empty slot every 2 seconds.
+    const EMPTY_SLOT_ROUNDS: u32 = 40;
+    /// The dead zones of the XInput documentation. A stick at rest moves a little inside them.
+    /// The packet number changes with these small movements, so it does not show input.
+    const LEFT_STICK_DEAD_ZONE: i64 = 7849;
+    const RIGHT_STICK_DEAD_ZONE: i64 = 8689;
+    const TRIGGER_THRESHOLD: u8 = 30;
+
+    static LAST_INPUT: Mutex<Option<Instant>> = Mutex::new(None);
+
+    fn in_use(pad: &XINPUT_GAMEPAD) -> bool {
+        let outside = |x: i16, y: i16, dead_zone: i64| {
+            let (x, y) = (i64::from(x), i64::from(y));
+            x * x + y * y > dead_zone * dead_zone
+        };
+        pad.wButtons != 0
+            || pad.bLeftTrigger > TRIGGER_THRESHOLD
+            || pad.bRightTrigger > TRIGGER_THRESHOLD
+            || outside(pad.sThumbLX, pad.sThumbLY, LEFT_STICK_DEAD_ZONE)
+            || outside(pad.sThumbRX, pad.sThumbRY, RIGHT_STICK_DEAD_ZONE)
+    }
+
+    fn poll() {
+        let mut connected = [true; SLOTS];
+        let mut round: u32 = 0;
+        loop {
+            for (slot, connected) in connected.iter_mut().enumerate() {
+                if !*connected && !round.is_multiple_of(EMPTY_SLOT_ROUNDS) {
+                    continue;
+                }
+                let mut state = XINPUT_STATE::default();
+                // SAFETY: The call writes only into the local value.
+                let found = unsafe { XInputGetState(slot as u32, &mut state) } == 0;
+                *connected = found;
+                if found && in_use(&state.Gamepad) {
+                    *LAST_INPUT.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+                }
+            }
+            round = round.wrapping_add(1);
+            std::thread::sleep(STEP);
+        }
+    }
+
+    /// The seconds since the last input of a controller, or `None` before the first input.
+    pub fn idle_seconds() -> Option<u64> {
+        static POLLER: Once = Once::new();
+        POLLER.call_once(|| {
+            if let Err(error) = std::thread::Builder::new().name("gamepads".into()).spawn(poll) {
+                eprintln!("The controllers are not read: {error}");
+            }
+        });
+        LAST_INPUT.lock().unwrap_or_else(PoisonError::into_inner).map(|time| time.elapsed().as_secs())
     }
 }
 
