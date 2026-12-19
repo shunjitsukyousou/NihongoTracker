@@ -716,12 +716,22 @@ impl Store {
             }
         }
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
+        let fresh: Vec<(String, &Value)> = newest
+            .into_iter()
+            .filter(|(key, entry)| {
+                let stamp = entry["s"].as_str().unwrap_or_default();
+                !self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp)
+            })
+            .collect();
+        let deleted: HashSet<&str> = fresh
+            .iter()
+            .filter(|(_, entry)| entry["t"].as_str() == Some("log") && entry["b"].is_null())
+            .filter_map(|(_, entry)| entry["id"].as_str())
+            .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
-        for (key, entry) in newest {
+        let mut duplicates = Vec::new();
+        for (key, entry) in fresh {
             let stamp = entry["s"].as_str().unwrap_or_default().to_string();
-            if self.stamp_of(&key).is_some_and(|known| known >= stamp) {
-                continue;
-            }
             let id = entry["id"].as_str().unwrap_or_default();
             let body = &entry["b"];
             match entry["t"].as_str() {
@@ -733,6 +743,26 @@ impl Store {
                 }
                 Some("log") => {
                     let Ok(log) = serde_json::from_value::<Log>(body.clone()) else { continue };
+                    // Two computers can have the same log with different IDs, for example after
+                    // the same import on both. All computers keep the log with the lower ID.
+                    let twin = log.client_operation_id.as_deref().and_then(|key| {
+                        self.logs.values().find(|other| {
+                            other.id != log.id
+                                && other.client_operation_id.as_deref() == Some(key)
+                                && !deleted.contains(other.id.as_str())
+                        })
+                    });
+                    if let Some(twin) = twin {
+                        if twin.id < log.id {
+                            if let Some(journal) = self.journal.as_mut() {
+                                journal.see(&stamp);
+                            }
+                            stamps.push(Stamp { key, stamp, entry: None });
+                            continue;
+                        }
+                        titles.extend(twin.media_id.clone());
+                        duplicates.push(Change::DeleteLog(twin.id.clone()));
+                    }
                     let title = &entry["m"];
                     let content = title["contentId"].as_str();
                     if let Some(content) = content.filter(|content| !self.media.contains_key(*content)) {
@@ -772,7 +802,15 @@ impl Store {
             stamps.push(Stamp { key, stamp, entry: None });
         }
         let applied = stamps.len();
-        self.save(changes, stamps)?;
+        // The other computers must also lose the duplicates, so these deletions go to the journal.
+        stamps.extend(self.journal_entries(&duplicates));
+        // A deleted log can have the same operation ID as a new log. Delete first, because the
+        // operation ID is unique.
+        let (mut ordered, others): (Vec<Change>, Vec<Change>) =
+            changes.into_iter().partition(|change| matches!(change, Change::DeleteLog(_)));
+        ordered.extend(duplicates);
+        ordered.extend(others);
+        self.save(ordered, stamps)?;
         self.remove_unlogged(titles)?;
         Ok(applied)
     }
