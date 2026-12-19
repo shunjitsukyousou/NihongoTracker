@@ -91,7 +91,7 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     }
     let first = match query.range {
         Range::Today => today,
-        Range::Week => today - Days::new(u64::from(today.weekday().num_days_from_sunday())),
+        Range::Week => crate::goals::week_start(store, today),
         Range::Month => today.with_day(1).unwrap_or(today),
         Range::Year => today.with_ordinal(1).unwrap_or(today),
         Range::Total => {

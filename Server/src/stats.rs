@@ -90,14 +90,18 @@ pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
     };
     json!({
         "currentMonth": sum(rule.start_of(month), now),
-        "previousMonth": sum(rule.start_of(last_month), rule.start_of(same_day)),
+        // The same time of the day, so both months count the same part of a day.
+        "previousMonth": sum(
+            rule.start_of(last_month),
+            (rule.start_of(same_day) + (now - rule.start_of(today))).min(rule.start_of(month)),
+        ),
     })
 }
 
-/// Totals for all time, today, this week from Sunday, and this month.
+/// Totals for all time, today, this week from `weekStartsOn`, and this month.
 fn periods(store: &Store, rule: DayRule, now: DateTime<Utc>, includes: impl Fn(&Log) -> bool) -> Value {
     let today = rule.day_of(now);
-    let week = today - Days::new(u64::from(today.weekday().num_days_from_sunday()));
+    let week = crate::goals::week_start(store, today);
     let month = today.with_day(1).expect("each month has a first day");
     let sum = |from: Option<DateTime<Utc>>| {
         let (mut logs, mut xp) = (0, 0);
@@ -140,4 +144,25 @@ pub fn of_title(store: &Store, rule: DayRule, kind: &str, media_id: &str, now: D
     totals["mediaId"] = json!(media_id);
     totals["type"] = json!(kind);
     totals
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Change;
+    use chrono::TimeZone;
+
+    fn log(id: &str, date: DateTime<Utc>) -> Change {
+        Change::PutLog(Box::new(Log { id: id.into(), kind: "audio".into(), time: Some(60.0), date, ..Log::default() }))
+    }
+
+    #[test]
+    fn last_month_counts_the_same_part_of_the_day() {
+        let mut store = Store::in_memory().unwrap();
+        let at = |day, hour| Utc.with_ymd_and_hms(2026, 3, day, hour, 0, 0).unwrap();
+        store.apply(vec![log("a", at(1, 8)), log("b", at(1, 20))]).unwrap();
+        let now = Utc.with_ymd_and_hms(2026, 4, 1, 12, 0, 0).unwrap();
+        let totals = dashboard(&store, DayRule::new("UTC", 0), now);
+        assert_eq!(totals["previousMonth"]["totalTime"], json!(60), "the morning of March 1 counts, the evening does not");
+    }
 }
