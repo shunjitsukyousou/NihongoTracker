@@ -62,6 +62,7 @@ import {
   parseStatusFilters,
   type StatusFilter,
 } from '../utils/immersionList';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'title' | 'type' | 'recent';
@@ -352,7 +353,7 @@ function ListScreen() {
           queryKey: ['recentLogs', username],
         });
       }
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       toast.success(
         data.deletedLogs > 0

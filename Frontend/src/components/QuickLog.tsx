@@ -13,7 +13,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { validateQuickLogData } from '../utils/validation';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
-import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation.js';
+import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
 import type { ValidationKey } from '../utils/validation';
@@ -28,6 +28,10 @@ import { Timer } from 'lucide-react';
 import { useStartSession } from '../native/useStartSession';
 import VnRoutePicker from './vn/VnRoutePicker';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
+import DatePickerInput from './ui/DatePickerInput';
+import { formatDateValue, parseDateValue } from '../utils/dateInput';
+import { pickedDayToUtc } from '../utils/timezone';
+import { useTimezone } from '../hooks/useTimezone';
 import { useLogLanguage } from '../hooks/useLogLanguage';
 import {
   NO_VN_ROUTE,
@@ -64,6 +68,28 @@ export interface QuickLogInitialValues {
 }
 
 const LAST_LOGGED_VOLUME_KEY_PREFIX = 'nt_last_logged_volume';
+
+// Types that show an amount in the main form. The advanced options show the other amounts.
+const TIME_IN_MAIN = new Set<string>([
+  'video',
+  'audio',
+  'manga',
+  'light-novel',
+  'reading',
+  'book',
+  'movie',
+  'vn',
+  'game',
+]);
+const CHARS_IN_MAIN = new Set<string>([
+  'vn',
+  'game',
+  'manga',
+  'light-novel',
+  'reading',
+  'book',
+]);
+const PAGES_IN_MAIN = new Set<string>(['manga', 'light-novel', 'book']);
 
 const getLastLoggedVolumeKey = (type: 'manga' | 'light-novel', mediaId: string) =>
   `${LAST_LOGGED_VOLUME_KEY_PREFIX}:${type}:${mediaId}`;
@@ -187,6 +213,10 @@ function QuickLog({
     undefined
   );
   const [privateLog, setPrivateLog] = useState(false);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [unknownDate, setUnknownDate] = useState(false);
+  const [dateInput, setDateInput] = useState('');
+  const { timezone } = useTimezone();
   // A seeded time (for example from the session timer) wins over type resets and episode math.
   const [seededTimeType, setSeededTimeType] = useState<ILog['type'] | null>(null);
   const timeSeeded = seededTimeType !== null && seededTimeType === logType;
@@ -194,6 +224,7 @@ function QuickLog({
   const { t: at } = useTranslation('android');
   const suggestionRef = useRef<HTMLDivElement>(null);
   const lastSeedRef = useRef<string | null>(null);
+  const resetTypeRef = useRef<ILog['type'] | null>(null);
   const pendingVolumeRef = useRef<{
     type: ILog['type'] | null;
     mediaId?: string;
@@ -306,20 +337,17 @@ function QuickLog({
       setDefaultDuration(0);
     }
 
-    // Reset type-specific fields when changing log type
+    // Reset the type-specific fields only when the type changes.
+    // The advanced options can set any amount, so a later run must keep it.
+    if (resetTypeRef.current === logType) return;
+    resetTypeRef.current = logType;
     if (logType !== 'anime' && logType !== 'movie' && logType !== 'tv show') {
       setEpisodes(0);
     }
-    if (
-      logType !== 'vn' &&
-      logType !== 'game' &&
-      logType !== 'manga' &&
-      logType !== 'light-novel' &&
-      logType !== 'book'
-    ) {
+    if (!CHARS_IN_MAIN.has(logType ?? '')) {
       setChars(0);
     }
-    if (logType !== 'manga' && logType !== 'light-novel' && logType !== 'book') {
+    if (!PAGES_IN_MAIN.has(logType ?? '')) {
       setPages(0);
     }
     // Volumes are a series concept: books are standalone
@@ -331,16 +359,7 @@ function QuickLog({
       // Keep the seeded time.
     } else if ((logType === 'anime' || logType === 'tv show') && episodes > 0) {
       // Do not reset time for anime as it is auto-calculated
-    } else if (
-      logType !== 'video' &&
-      logType !== 'audio' &&
-      logType !== 'manga' &&
-      logType !== 'light-novel' &&
-      logType !== 'book' &&
-      logType !== 'movie' &&
-      logType !== 'vn' &&
-      logType !== 'game'
-    ) {
+    } else if (!TIME_IN_MAIN.has(logType ?? '')) {
       // Reset manual time for types that do not typically use it
       setHours(0);
       setMinutes(0);
@@ -454,7 +473,7 @@ function QuickLog({
         },
       });
 
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey.includes('comparison'),
       });
@@ -483,6 +502,21 @@ function QuickLog({
   });
 
   const isSubmitDisabled = isPending || !hasActivity;
+  const parsedDateInput = parseDateValue(dateInput);
+  const pickedDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(dateInput) &&
+    parsedDateInput &&
+    parsedDateInput <= new Date()
+      ? parsedDateInput
+      : undefined;
+  const isDateInputInvalid = !unknownDate && dateInput !== '' && !pickedDate;
+  const typeKey = logType ?? '';
+  const showEpisodesInMain = logType === 'anime' || logType === 'tv show';
+  const showTimeInMain =
+    timeSeeded ||
+    (TIME_IN_MAIN.has(typeKey) && (logType !== 'movie' || !episodes));
+  const showCharsInMain = CHARS_IN_MAIN.has(typeKey);
+  const showPagesInMain = PAGES_IN_MAIN.has(typeKey);
 
   function resetForm() {
     setLogType(null);
@@ -504,6 +538,9 @@ function QuickLog({
     setCustomDuration(undefined);
     setShowTime(false);
     setPrivateLog(false);
+    setIsAdvancedOpen(false);
+    setUnknownDate(false);
+    setDateInput('');
     setSeededTimeType(null);
     lastSeedRef.current = null;
     onClose();
@@ -535,7 +572,8 @@ function QuickLog({
     });
 
     setErrors(validation.errors);
-    return validation.isValid;
+    if (isDateInputInvalid) setIsAdvancedOpen(true);
+    return validation.isValid && !isDateInputInvalid;
   };
 
   async function logSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -584,7 +622,13 @@ function QuickLog({
       mediaId: contentId,
       chars,
       pages,
-      date: new Date(),
+      // Anchor a picked day in the user's timezone, as the Create Log page does.
+      date: unknownDate
+        ? undefined
+        : pickedDate
+          ? pickedDayToUtc(pickedDate, timezone)
+          : new Date(),
+      unknownDate,
       private: privateLog,
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
@@ -773,7 +817,7 @@ function QuickLog({
                           ></textarea>
                         </Field>
 
-                        {(logType === 'anime' || logType === 'tv show') && (
+                        {showEpisodesInMain && (
                           <Field label={t('quick.episodesWatched')}>
                             <input
                               type="number"
@@ -788,6 +832,10 @@ function QuickLog({
                                 // Auto-calculate time based on duration for anime
                                 if (timeSeeded) {
                                   // Keep the measured time.
+                                } else if (count <= 0) {
+                                  // The time came from the episodes, so it goes with them.
+                                  setHours(0);
+                                  setMinutes(0);
                                 } else if (logType === 'anime') {
                                   const effectiveDuration =
                                     customDuration || defaultDuration || 24;
@@ -951,12 +999,7 @@ function QuickLog({
                           </Field>
                         )}
 
-                        {/* Characters field for VN, Manga, Reading, Book */}
-                        {(logType === 'vn' ||
-                          logType === 'game' ||
-                          logType === 'manga' ||
-                          logType === 'light-novel' ||
-                          logType === 'book') && (
+                        {showCharsInMain && (
                           <Field label={t('quick.charactersRead')}>
                             <input
                               type="number"
@@ -989,9 +1032,7 @@ function QuickLog({
                           onChange={language.setValue}
                         />
 
-                        {(logType === 'manga' ||
-                          logType === 'light-novel' ||
-                          logType === 'book') && (
+                        {showPagesInMain && (
                           <Field label={t('quick.pagesRead')}>
                             <input
                               type="number"
@@ -1005,16 +1046,7 @@ function QuickLog({
                           </Field>
                         )}
 
-                        {/* Time fields for Video, Audio, Manga, Reading, Book, VN, and when not auto-calculated */}
-                        {(logType === 'video' ||
-                          logType === 'audio' ||
-                          logType === 'manga' ||
-                          logType === 'light-novel' ||
-                          logType === 'book' ||
-                          logType === 'vn' ||
-                          logType === 'game' ||
-                          timeSeeded ||
-                          (logType === 'movie' && !episodes)) && (
+                        {showTimeInMain && (
                           <Field label={t('quick.timeSpent')}>
                             <div className="flex gap-2">
                               <div className="flex-1">
@@ -1120,10 +1152,120 @@ function QuickLog({
                 )}
 
                 {logType && (
-                  <LogPrivacyToggle
-                    checked={privateLog}
-                    onChange={setPrivateLog}
-                  />
+                  <div className="collapse collapse-arrow surface-muted overflow-visible">
+                    <input
+                      type="checkbox"
+                      aria-label={t('create.advancedOptions')}
+                      checked={isAdvancedOpen}
+                      onChange={() => setIsAdvancedOpen(!isAdvancedOpen)}
+                    />
+                    <div className="collapse-title font-medium">
+                      {t('create.advancedOptions')}
+                    </div>
+                    <div className="collapse-content space-y-4">
+                      {!showEpisodesInMain && (
+                        <Field label={t('create.episodesWatchedOptional')}>
+                          <input
+                            type="number"
+                            min="0"
+                            onInput={preventNegativeValues}
+                            className="input w-full"
+                            value={episodes || ''}
+                            onChange={(e) => setEpisodes(Number(e.target.value))}
+                          />
+                        </Field>
+                      )}
+                      {!showTimeInMain && (
+                        <Field label={t('create.timeSpentOptional')}>
+                          <div className="flex gap-2">
+                            <input
+                              type="number"
+                              min="0"
+                              onInput={preventNegativeValues}
+                              aria-label={t('quick.hours')}
+                              placeholder={t('create.hoursPlaceholder')}
+                              className="input w-1/2"
+                              value={hours || ''}
+                              onChange={(e) => setHours(Number(e.target.value))}
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              max="59"
+                              onInput={preventNegativeValues}
+                              aria-label={t('quick.minutes')}
+                              placeholder={t('create.minutesPlaceholder')}
+                              className="input w-1/2"
+                              value={minutes || ''}
+                              onChange={(e) => setMinutes(Number(e.target.value))}
+                            />
+                          </div>
+                        </Field>
+                      )}
+                      {!showCharsInMain && (
+                        <Field label={t('create.charsReadOptional')}>
+                          <input
+                            type="number"
+                            min="0"
+                            onInput={preventNegativeValues}
+                            className="input w-full"
+                            value={chars || ''}
+                            onChange={(e) => setChars(Number(e.target.value))}
+                          />
+                        </Field>
+                      )}
+                      {!showPagesInMain && (
+                        <Field label={t('create.pagesReadOptional')}>
+                          <input
+                            type="number"
+                            min="0"
+                            onInput={preventNegativeValues}
+                            className="input w-full"
+                            value={pages || ''}
+                            onChange={(e) => setPages(Number(e.target.value))}
+                          />
+                        </Field>
+                      )}
+                      <LogPrivacyToggle
+                        checked={privateLog}
+                        onChange={setPrivateLog}
+                      />
+                      <label className="label cursor-pointer justify-start gap-3">
+                        <input
+                          type="checkbox"
+                          className="checkbox"
+                          checked={unknownDate}
+                          onChange={(e) => {
+                            setUnknownDate(e.target.checked);
+                            if (e.target.checked) setDateInput('');
+                          }}
+                        />
+                        <span className="font-medium">
+                          {t('create.unknownDate')}
+                        </span>
+                      </label>
+                      {!unknownDate && (
+                        <Field label={t('create.date')}>
+                          <DatePickerInput
+                            value={dateInput}
+                            onChange={(nextValue) => {
+                              setNativeDirty(true);
+                              setDateInput(nextValue);
+                            }}
+                            max={formatDateValue(new Date())}
+                            placeholder={t('create.datePlaceholder')}
+                            ariaLabel={t('create.date')}
+                            className={isDateInputInvalid ? 'input-error' : ''}
+                          />
+                          {isDateInputInvalid && (
+                            <p className="mt-1 text-sm text-error">
+                              {t('create.invalidDate')}
+                            </p>
+                          )}
+                        </Field>
+                      )}
+                    </div>
+                  </div>
                 )}
 
                 {logType && (

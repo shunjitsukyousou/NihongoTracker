@@ -36,12 +36,15 @@ export default function NativeWidgetSync() {
     queryFn: () => getUserFn(username!),
     enabled: !!username,
     staleTime: 1000 * 60,
+    // Logs can come from the computer, so read again each time the app opens.
+    refetchOnWindowFocus: 'always',
   });
   const { data: goalsData } = useQuery({
     queryKey: [username, 'dailyGoals'],
     queryFn: () => getDailyGoalsFn(username),
     enabled: !!username,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: 'always',
   });
 
   useEffect(() => {

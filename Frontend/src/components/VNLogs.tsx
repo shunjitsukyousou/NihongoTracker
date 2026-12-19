@@ -14,6 +14,7 @@ import useSearch from '../hooks/useSearch';
 import { useGroupLogs } from '../hooks/useGroupLogs.tsx';
 import DismissLogsButton from './DismissLogsButton';
 import { useTranslation } from 'react-i18next';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 interface VNLogsProps {
   username?: string;
@@ -120,7 +121,7 @@ function VNLogs({ username, isActive = true }: VNLogsProps) {
           query.queryKey[0] === 'user',
       });
       // Invalidate daily goals as XP changes affect goal progress
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       toast.success(t('matcher.assignSuccess'));
     },

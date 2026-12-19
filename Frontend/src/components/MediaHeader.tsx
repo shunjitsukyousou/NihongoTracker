@@ -44,6 +44,7 @@ import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTranslation } from 'react-i18next';
 import ForecastModal from './ForecastModal';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 const getMediaTypeIcon = (type: string) => {
   switch (type.toLowerCase()) {
@@ -332,7 +333,7 @@ export default function MediaHeader() {
             queryKey: ['recentLogs', targetUsername],
           });
         }
-        void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+        invalidateProgressQueries(queryClient);
 
         toast.success(
           data.deletedLogs > 0
