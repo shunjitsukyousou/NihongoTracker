@@ -20,7 +20,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   clearUserDataFn,
   importLogFileFn,
-  importLogsFn,
   exportLogsCSVFn,
   updateUserFn,
   listApiKeysFn,
@@ -150,16 +149,6 @@ import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName
 
 const ABOUT_MAX_LENGTH = 2000;
 const DAY_START_HOURS = Array.from({ length: 13 }, (_, hour) => hour);
-const IMPORT_TYPE_LABELS: Record<
-  'tmw' | 'manabe' | 'vncr' | 'kechimochi' | 'other',
-  string
-> = {
-  tmw: 'TheMoeWay (.csv)',
-  manabe: 'Manabe (.tsv)',
-  vncr: 'VN-CSV (.csv)',
-  kechimochi: 'Kechimochi (.csv)',
-  other: 'NihongoTracker | Other (.csv)',
-};
 
 type GifCropMetadata = {
   x: number;
@@ -424,7 +413,6 @@ function SettingsScreen() {
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [username, setUsername] = useState(user?.username || '');
   const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [discordId, setDiscordId] = useState(user?.discordId || '');
   const aboutRef = useRef(user?.about || '');
   const [aboutPreviewText, setAboutPreviewText] = useState(user?.about || '');
   const [aboutViewMode, setAboutViewMode] = useState<
@@ -472,16 +460,12 @@ function SettingsScreen() {
   >(null);
   const [avatarMarkedForRemoval, setAvatarMarkedForRemoval] = useState(false);
   const [bannerMarkedForRemoval, setBannerMarkedForRemoval] = useState(false);
-  const [importType, setImportType] = useState<
-    'tmw' | 'manabe' | 'vncr' | 'kechimochi' | 'other' | null
-  >(null);
   const confirmUsernameRef = useRef<HTMLInputElement>(null);
   const [isUsernameMatch, setIsUsernameMatch] = useState(false);
   const avatarPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const bannerPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
-  const advancedOptionsRef = useRef<HTMLDetailsElement>(null);
   const aboutEditorRef = useRef<AboutEditorHandle>(null);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
@@ -657,7 +641,6 @@ function SettingsScreen() {
   // Initialize state from user data once
   useEffect(() => {
     if (user && !isInitialized) {
-      setDiscordId(user.discordId || '');
       setUsername(user.username || '');
       setDisplayName(user.displayName || '');
       setBlurAdult(user.settings?.blurAdultContent || false);
@@ -820,31 +803,6 @@ function SettingsScreen() {
     debouncedUpdatePreferences,
     isInitialized,
   ]);
-
-  const { mutate: syncLogs, isPending: isSyncPending } = useMutation({
-    mutationFn: importLogsFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          return [
-            'logs',
-            'user',
-            'ImmersionList',
-            'userStats',
-          ].includes(query.queryKey[0] as string);
-        },
-      });
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(getApiErrorMessage(error));
-      } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
-      }
-    },
-  });
 
   const { mutate: importFileLogs, isPending: isImportPending } = useMutation({
     mutationFn: importLogFileFn,
@@ -1131,11 +1089,6 @@ function SettingsScreen() {
     }
   }, [fetchApiKeys, t]);
 
-  async function handleSyncLogs(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    syncLogs();
-  }
-
   async function handleFileImport(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const logImportInput = document.getElementById(
@@ -1148,30 +1101,8 @@ function SettingsScreen() {
     const file = logImportInput.files[0];
     const formData = new FormData();
     formData.append('logFileImport', file);
-    formData.append('logImportType', importType ?? '');
     importFileLogs(formData);
   }
-
-  const handleAdvancedOptionsToggle = useCallback(
-    (event: React.SyntheticEvent<HTMLDetailsElement>) => {
-      const advancedOptions = event.currentTarget;
-      if (!advancedOptions.open) {
-        return;
-      }
-      (
-        document.getElementById(
-          'advanced_options_info_modal',
-        ) as HTMLDialogElement | null
-      )?.showModal();
-    },
-    [],
-  );
-
-  const closeAdvancedOptions = useCallback(() => {
-    if (advancedOptionsRef.current) {
-      advancedOptionsRef.current.open = false;
-    }
-  }, []);
 
   async function handleClearData() {
     if (!user) return;
@@ -1276,13 +1207,6 @@ function SettingsScreen() {
     if (trimmedUsername && trimmedUsername !== (user?.username || '')) {
       formData.append('username', trimmedUsername);
     }
-    updateUser(formData);
-  }
-
-  async function handleUpdateDiscord(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData();
-    formData.append('discordId', discordId);
     updateUser(formData);
   }
 
@@ -3085,115 +3009,22 @@ function SettingsScreen() {
                             type="file"
                             id="logFileImport"
                             className="file-input file-input-info w-full"
-                            accept=".csv,.tsv,.jsonl"
+                            accept=".csv"
                           />
-                          <div className="dropdown dropdown-center w-full">
-                            <div
-                              tabIndex={0}
-                              role="button"
-                              className="btn btn-outline w-full gap-2"
-                            >
-                              {importType
-                                ? IMPORT_TYPE_LABELS[importType]
-                                : t('data.chooseFormat')}
-                            </div>
-                            <ul
-                              tabIndex={0}
-                              className="dropdown-content menu surface-raised z-1 w-full p-2"
-                            >
-                              <li>
-                                <button
-                                  type="button"
-                                  className={`hover:bg-base-200 ${importType === 'tmw' ? 'active' : ''}`}
-                                  onClick={() => {
-                                    setImportType('tmw');
-                                    (
-                                      document.activeElement as HTMLElement
-                                    )?.blur();
-                                  }}
-                                >
-                                  TheMoeWay
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className={`hover:bg-base-200 ${importType === 'manabe' ? 'active' : ''}`}
-                                  onClick={() => {
-                                    setImportType('manabe');
-                                    (
-                                      document.activeElement as HTMLElement
-                                    )?.blur();
-                                  }}
-                                >
-                                  Manabe
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className={`hover:bg-base-200 ${importType === 'vncr' ? 'active' : ''}`}
-                                  onClick={() => {
-                                    setImportType('vncr');
-                                    (
-                                      document.activeElement as HTMLElement
-                                    )?.blur();
-                                  }}
-                                >
-                                  VN Club Resurrection
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className={`hover:bg-base-200 ${importType === 'kechimochi' ? 'active' : ''}`}
-                                  onClick={() => {
-                                    setImportType('kechimochi');
-                                    (
-                                      document.activeElement as HTMLElement
-                                    )?.blur();
-                                  }}
-                                >
-                                  Kechimochi
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  className={`hover:bg-base-200 ${importType === 'other' ? 'active' : ''}`}
-                                  onClick={() => {
-                                    setImportType('other');
-                                    (
-                                      document.activeElement as HTMLElement
-                                    )?.blur();
-                                  }}
-                                >
-                                  NihongoTracker | Other
-                                </button>
-                              </li>
-                            </ul>
-                          </div>
-                          {(importType === 'other' ||
-                            importType === 'kechimochi') && (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm gap-1 text-info self-start"
-                              onClick={() =>
-                                (
-                                  document.getElementById(
-                                    importType === 'other'
-                                      ? 'other_csv_help_modal'
-                                      : 'kechimochi_csv_help_modal',
-                                  ) as HTMLDialogElement
-                                ).showModal()
-                              }
-                            >
-                              <HelpCircle className="w-4 h-4" />
-                              {importType === 'other'
-                                ? t('data.csvFormatHelp')
-                                : t('data.kechimochiHelp')}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm gap-1 text-info self-start"
+                            onClick={() =>
+                              (
+                                document.getElementById(
+                                  'other_csv_help_modal',
+                                ) as HTMLDialogElement
+                              ).showModal()
+                            }
+                          >
+                            <HelpCircle className="w-4 h-4" />
+                            {t('data.csvFormatHelp')}
+                          </button>
                           <button
                             type="submit"
                             className="btn btn-info w-full"
@@ -3442,108 +3273,6 @@ function SettingsScreen() {
                         )}
                       </div>
 
-                      <div className="divider"></div>
-
-                      <details
-                        ref={advancedOptionsRef}
-                        className="collapse collapse-arrow bg-base-200 border border-base-300"
-                        onToggle={handleAdvancedOptionsToggle}
-                      >
-                        <summary className="collapse-title font-semibold text-base-content">
-                          {t('advanced.title')}
-                        </summary>
-                        <div className="collapse-content space-y-6 pt-2">
-                          <form
-                            onSubmit={handleUpdateDiscord}
-                            className="space-y-4"
-                          >
-                            {/* The field's own legend is the heading here:
-                                a separate <h3> repeated the same string. */}
-                            <Field
-                              label={t('advanced.discordId')}
-                              className="w-full"
-                            >
-                              <div className="relative w-full">
-                                <input
-                                  type="text"
-                                  className="input focus:input-primary transition-colors w-full pr-10"
-                                  placeholder={t(
-                                    'advanced.discordIdPlaceholder',
-                                  )}
-                                  value={discordId}
-                                  onChange={(e) => setDiscordId(e.target.value)}
-                                />
-                                {discordId && (
-                                  <button
-                                    type="button"
-                                    aria-label={t('advanced.clearDiscordId')}
-                                    className="btn btn-ghost btn-xs btn-circle absolute right-2 top-1/2 -translate-y-1/2 text-base-content/70 hover:text-error"
-                                    onClick={() => setDiscordId('')}
-                                  >
-                                    <XCircle className="h-4 w-4" />
-                                  </button>
-                                )}
-                              </div>
-                              <label className="label flex-col items-start gap-1">
-                                <span className="text-base-content/70 break-all">
-                                  {user?.discordId
-                                    ? `Current: ${user.discordId}`
-                                    : null}
-                                </span>
-                                <span className="text-base-content/70">
-                                  {t('advanced.unlinkHint')}
-                                </span>
-                              </label>
-                            </Field>
-                            <div className="flex justify-end">
-                              <button
-                                type="submit"
-                                className="btn btn-primary btn-sm"
-                                disabled={
-                                  isPending ||
-                                  discordId === (user?.discordId || '')
-                                }
-                              >
-                                {isPending ? (
-                                  <Spinner size="sm" />
-                                ) : (
-                                  <>
-                                    <Check className="h-4 w-4" />
-                                    {t('advanced.saveDiscordId')}
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </form>
-
-                          <div className="divider my-1"></div>
-
-                          <div>
-                            <h3 className="font-semibold mb-3 text-base-content">
-                              {t('data.syncExternal')}
-                            </h3>
-                            <form onSubmit={handleSyncLogs}>
-                              <button
-                                type="submit"
-                                className="btn btn-warning w-full"
-                                disabled={isSyncPending}
-                              >
-                                {isSyncPending ? (
-                                  <>
-                                    <Spinner size="sm" />
-                                    {t('data.syncing')}
-                                  </>
-                                ) : (
-                                  <>
-                                    <RefreshCw className="h-5 w-5" />
-                                    {t('data.syncLogs')}
-                                  </>
-                                )}
-                              </button>
-                            </form>
-                          </div>
-                        </div>
-                      </details>
                     </div>
                   </div>
                 </div>
@@ -3642,54 +3371,6 @@ function SettingsScreen() {
             >
               {t('markdown.insert')}
             </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop cursor-default">
-          <button className="cursor-default">close</button>
-        </form>
-      </dialog>
-
-      <dialog
-        id="advanced_options_info_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box">
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <Info className="h-5 w-5 text-info" />
-              <h3 className="text-lg font-bold">{t('advanced.aboutTitle')}</h3>
-            </div>
-            <form method="dialog">
-              <button
-                className="btn btn-ghost btn-sm btn-circle"
-                type="submit"
-                aria-label={t('common.close')}
-              >
-                ✕
-              </button>
-            </form>
-          </div>
-
-          <div className="space-y-3 text-base-content/80">
-            <p>{t('advanced.manabeNote')}</p>
-            <p>{t('advanced.ignoreNote')}</p>
-          </div>
-
-          <div className="modal-action">
-            <form method="dialog">
-              <button
-                className="btn btn-ghost"
-                type="submit"
-                onClick={closeAdvancedOptions}
-              >
-                {t('advanced.decline')}
-              </button>
-            </form>
-            <form method="dialog">
-              <button className="btn btn-primary" type="submit">
-                {t('advanced.confirm')}
-              </button>
-            </form>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop cursor-default">
@@ -3808,6 +3489,21 @@ function SettingsScreen() {
                     />
                   </td>
                 </tr>
+                <tr>
+                  <td>
+                    <code className="badge badge-neutral badge-sm">
+                      language
+                    </code>
+                  </td>
+                  <td>{t('csvHelp.no')}</td>
+                  <td>
+                    <Trans
+                      i18nKey="csvHelp.language"
+                      ns="settings"
+                      components={{ code: <code className="text-xs" /> }}
+                    />
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -3828,46 +3524,6 @@ function SettingsScreen() {
         </form>
       </dialog>
 
-      <dialog
-        id="kechimochi_csv_help_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box">
-          <h3 className="text-lg font-bold mb-4">
-            {t('csvHelp.kechimochiTitle')}
-          </h3>
-          <div role="alert" className="alert alert-info alert-soft mb-4">
-            <span>{t('csvHelp.kechimochiHint')}</span>
-          </div>
-          <div role="alert" className="alert alert-warning alert-soft mb-4">
-            <span>{t('csvHelp.kechimochiOnlyActivity')}</span>
-          </div>
-          <div className="mt-3 p-3 surface-muted">
-            <p className="text-sm font-semibold mb-2">
-              {t('csvHelp.importedAsOther')}
-            </p>
-            <ul className="list-disc pl-5 text-sm text-base-content/80 space-y-1">
-              <li>{t('csvHelp.noneOrUnknown')}</li>
-              <li>{t('csvHelp.unrecognized')}</li>
-            </ul>
-          </div>
-          <div className="mt-3 p-3 surface-muted">
-            <p className="text-sm font-semibold mb-2">{t('csvHelp.notes')}</p>
-            <ul className="list-disc pl-5 text-sm text-base-content/80 space-y-1">
-              <li>{t('csvHelp.kechimochiWatching')}</li>
-              <li>{t('csvHelp.readingListening')}</li>
-            </ul>
-          </div>
-          <div className="modal-action">
-            <form method="dialog">
-              <button className="btn btn-primary">{t('account.gotIt')}</button>
-            </form>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop cursor-default">
-          <button className="cursor-default">close</button>
-        </form>
-      </dialog>
     </div>
   );
 }

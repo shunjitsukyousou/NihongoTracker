@@ -64,7 +64,7 @@ async fn read_form(mut parts: Multipart, file_field: &str) -> Result<(Option<Vec
 pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Json<Value>> {
     let (file, fields) = read_form(parts, "logFileImport").await?;
     let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
-    let format = fields.iter().find(|(name, _)| name == "logImportType").map(|(_, value)| value.as_str()).unwrap_or_default();
+    let format = fields.iter().find(|(name, _)| name == "logImportType").map(|(_, value)| value.as_str());
     let rule = user::day_rule(&app.store());
     let rows = log_import::read(format, &file, &rule)?;
 

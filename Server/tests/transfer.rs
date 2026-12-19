@@ -22,8 +22,10 @@ async fn send_file(app: &Router, method: &str, path: &str, file: (&str, &[u8]), 
     common::send(app, request.body(Body::from(body)).unwrap()).await
 }
 
-async fn import(app: &Router, format: &str, text: &str) -> (u16, Value) {
-    send_file(app, "POST", "/logs/logfileimport", ("logFileImport", text.as_bytes()), &[("logImportType", format)]).await
+/// Imports a file. An old app also sends the format.
+async fn import(app: &Router, format: Option<&str>, text: &str) -> (u16, Value) {
+    let fields: Vec<(&str, &str)> = format.map(|format| ("logImportType", format)).into_iter().collect();
+    send_file(app, "POST", "/logs/logfileimport", ("logFileImport", text.as_bytes()), &fields).await
 }
 
 /// The bytes and the headers of a download.
@@ -58,7 +60,7 @@ async fn exports_logs_and_reads_them_back() {
     assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja"), "{text}");
 
     let other = new_server();
-    let (status, result) = import(&other, "other", &text).await;
+    let (status, result) = import(&other, Some("other"), &text).await;
     assert_eq!((status, &result["message"]), (200, &json!("2 logs imported successfully")));
     let logs = get(&other, "/users/learner/logs").await;
     assert_eq!(times(&logs), [20, 30]);
@@ -68,26 +70,26 @@ async fn exports_logs_and_reads_them_back() {
     assert!(logs.as_array().unwrap().iter().any(|log| log["language"] == "zh"));
     assert!(podcast["xp"].as_i64().unwrap() > 0);
 
-    let (_, again) = import(&other, "other", &text).await;
+    let (_, again) = import(&other, Some("other"), &text).await;
     assert_eq!(again["message"], "0 logs imported successfully\n2 duplicate logs skipped");
     assert_eq!(get(&other, "/users/learner/logs").await.as_array().unwrap().len(), 2);
 }
 
 #[tokio::test]
-async fn imports_other_trackers_and_reports_failures() {
+async fn reports_failures_and_keeps_equal_rows() {
     let app = new_server();
-    let text = "Log Date,Media Type,Media Name,Comment,Amount Logged\n\
-        2026-01-02,Reading Time,N/A,blog,45\n\
-        2026-01-02,Reading Time,N/A,blog,45\n\
-        not a date,Reading Time,x,,10\n\
-        2026-01-03,Manga,Book,,0\n";
-    let (status, result) = import(&app, "tmw", text).await;
+    let text = "date,type,time,description\n\
+        2026-01-02,audio,45,podcast\n\
+        2026-01-02,audio,45,podcast\n\
+        not a date,audio,10,x\n\
+        2026-01-03,manga,0,no amount\n";
+    let (status, result) = import(&app, None, text).await;
     assert_eq!((status, &result["message"]), (200, &json!("2 logs imported successfully\n2 logs failed to import")));
     assert_eq!(times(&get(&app, "/users/learner/logs").await), [45, 45], "equal rows of one file all stay");
 
-    let (status, error) = import(&app, "nope", text).await;
-    assert_eq!((status, &error["code"]), (400, &json!("import.invalidType")));
-    let (status, error) = send_file(&app, "POST", "/logs/logfileimport", ("other", b"x"), &[("logImportType", "tmw")]).await;
+    let (status, error) = import(&app, Some("tmw"), text).await;
+    assert_eq!((status, &error["code"]), (400, &json!("import.invalidType")), "other formats are gone");
+    let (status, error) = send_file(&app, "POST", "/logs/logfileimport", ("other", b"x"), &[]).await;
     assert_eq!((status, &error["code"]), (400, &json!("import.noFile")));
 }
 

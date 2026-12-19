@@ -10,19 +10,6 @@
     "username": "Username",
     "usernamePlaceholder": "Enter your username"
   },
-  "advanced": {
-    "aboutTitle": "About Advanced Options",
-    "clearDiscordId": "Clear Discord ID",
-    "confirm": "I know what I'm doing",
-    "decline": "Okay, forget it",
-    "discordId": "Discord ID",
-    "discordIdPlaceholder": "Discord ID (e.g., 123456789012345678)",
-    "ignoreNote": "If you do not know what that is, you can safely ignore this section.",
-    "manabeNote": "This menu is only useful for members of the Manabe Discord server and users of Iniesta bot.",
-    "saveDiscordId": "Save Discord ID",
-    "title": "Advanced Options",
-    "unlinkHint": "Leave empty and save to unlink"
-  },
   "anilist": {
     "animeOnlyNote": "Only anime is synced. AniList tracks manga in chapters, which can't be turned into reading time honestly, so manga updates are ignored.",
     "autoSync": "Automatic sync",
@@ -111,23 +98,15 @@
     "example": "Example:",
     "field": "Field",
     "headerNote": "Your CSV file should have the following columns as headers in the first row:",
-    "importedAsOther": "Imported as Other",
-    "kechimochiHint": "Export your Activity Logs from Kechimochi and upload that file directly here. You do not need to edit the CSV format manually.",
-    "kechimochiOnlyActivity": "Use only the Activity Logs export. Milestones and Media Library exports are not imported by this option.",
-    "kechimochiTitle": "Kechimochi Import Help",
-    "kechimochiWatching": "Watching logs are imported as video unless Kechimochi provides a specific subtype like anime, movie, or TV show.",
     "mediaId": "AniList, VNDB or content ID for the media",
-    "noneOrUnknown": "Entries marked as None or Unknown.",
-    "notes": "Notes",
     "pages": "Number of pages read",
-    "readingListening": "Reading and listening logs keep their corresponding log types.",
     "required": "Required",
     "time": "Time spent in minutes",
     "title": "Custom CSV Format",
-    "unrecognized": "Any unrecognized Media Type or Activity Type.",
     "yes": "Yes",
     "no": "No",
-    "tags": "Tag names separated by semicolons (e.g. <code>tag1;tag2</code>)"
+    "tags": "Tag names separated by semicolons (e.g. <code>tag1;tag2</code>)",
+    "language": "Language code, such as <code>ja</code> or <code>zh</code>. Without it, the log gets the language of the last log of its title, or your first language."
   },
   "customization": {
     "accentColor": "Accent color",
@@ -229,7 +208,6 @@
     "warning": "Warning!"
   },
   "data": {
-    "chooseFormat": "Choose the file format",
     "csvFormatHelp": "CSV Format Help",
     "export": "Export Data",
     "exportCsv": "Export as CSV",
@@ -245,10 +223,6 @@
     "import": "Import File",
     "importFrom": "Import from File",
     "importing": "Importing...",
-    "kechimochiHelp": "Kechimochi Import Help",
-    "syncExternal": "Sync External Data",
-    "syncLogs": "Sync Logs",
-    "syncing": "Syncing...",
     "title": "Data Management",
     "vndbImportTitle": "VNDB list",
     "vndbImportHint": "Adds the statuses of your public VNDB list to your immersion list. It does not create logs."

@@ -1,5 +1,5 @@
-//! Reads log files of other trackers and of the CSV export. Each format becomes `Row`s, and `build`
-//! turns the rows into logs.
+//! Reads the CSV export of this app back as logs. `read` makes `Row`s, and `build` turns them into
+//! logs.
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
@@ -15,7 +15,8 @@ use crate::user::owner_id;
 use crate::xp::{self, Amounts};
 
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
-pub const FORMATS: [&str; 5] = ["tmw", "manabe", "vncr", "other", "kechimochi"];
+/// The name of the format in the requests of the old server. It is the only one.
+pub const FORMAT: &str = "other";
 /// The color of a tag that an import creates.
 const TAG_COLOR: &str = "#6b7280";
 /// The prefix of the operation ID of an imported log. The rest is a hash of the row.
@@ -90,137 +91,6 @@ fn cell<'a>(row: &'a HashMap<String, String>, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
 }
 
-fn is_youtube(text: &str) -> bool {
-    ["https://www.youtube.com/", "http://www.youtube.com/", "https://youtube.com/", "http://youtube.com/", "https://youtu.be/", "http://youtu.be/"]
-        .iter()
-        .any(|start| text.starts_with(start))
-}
-
-fn is_digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn is_vn_id(text: &str) -> bool {
-    text.strip_prefix('v').is_some_and(is_digits)
-}
-
-/// TheMoeWay exports.
-fn tmw(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
-    let rows = table(text, b',')?;
-    if rows.is_empty() {
-        return Err(fail("import.emptyCsv", "No data found in the CSV file"));
-    }
-    let found = rows.iter().filter_map(|row| {
-        let media_type = cell(row, "Media Type");
-        let kind = match media_type {
-            "Listening Time" => "audio",
-            "Reading Time" | "Book" | "Reading" => "reading",
-            "Anime" => "anime",
-            "Manga" => "manga",
-            "VN" | "Visual Novel" => "vn",
-            _ => return None,
-        };
-        let amount = number(cell(row, "Amount Logged")).map(f64::round);
-        let name = cell(row, "Media Name");
-        let comment = cell(row, "Comment");
-        let has_comment = !comment.is_empty() && !comment.eq_ignore_ascii_case("no comment");
-        let mut result = Row { kind: kind.into(), date: read_date(cell(row, "Log Date"), rule), description: name.into(), ..Row::default() };
-        if name.eq_ignore_ascii_case("N/A") && has_comment {
-            result.description = comment.into();
-        }
-        if kind == "audio" && is_youtube(name) {
-            result.kind = "video".into();
-        }
-        match (kind, media_type) {
-            ("audio", _) => result.time = amount,
-            ("anime", _) => result.episodes = amount,
-            ("manga", _) | (_, "Book") => result.pages = amount,
-            (_, "Reading") | ("vn", _) => result.chars = amount,
-            _ => result.time = amount,
-        }
-        if matches!(media_type, "Anime" | "Manga") && is_digits(name) || kind == "vn" && is_vn_id(name) {
-            result.media_id = Some(name.into());
-        }
-        if has_comment && (is_digits(name.trim_start_matches('v')) || is_youtube(comment)) {
-            result.description = comment.into();
-        }
-        Some(result)
-    });
-    Ok(found.collect())
-}
-
-/// Manabe TSV exports. The column names are Spanish.
-fn manabe(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
-    let rows = table(text, b'\t')?;
-    if rows.is_empty() {
-        return Err(fail("import.emptyTsv", "No data found in the TSV file"));
-    }
-    let found = rows.iter().filter_map(|row| {
-        let (kind, field) = match cell(row, "Medio") {
-            "ANIME" => ("anime", "episodes"),
-            "MANGA" => ("manga", "pages"),
-            "LECTURA" => ("reading", "chars"),
-            "TIEMPOLECTURA" => ("reading", "time"),
-            "VN" => ("vn", "chars"),
-            "VIDEO" => ("video", "time"),
-            "AUDIO" => ("audio", "time"),
-            "OUTPUT" | "JUEGO" => ("other", "time"),
-            "LIBRO" => ("reading", "pages"),
-            _ => return None,
-        };
-        let description = cell(row, "Descripción");
-        let mut result = Row {
-            kind: kind.into(),
-            date: read_date(cell(row, "Fecha"), rule),
-            description: if description.is_empty() { "No description".into() } else { description.into() },
-            ..Row::default()
-        };
-        let amount = number(cell(row, "Cantidad"));
-        match field {
-            "episodes" => result.episodes = amount,
-            "pages" => result.pages = amount,
-            "chars" => result.chars = amount,
-            _ => result.time = amount,
-        }
-        result.time = number(cell(row, "Tiempo")).or(result.time);
-        result.chars = number(cell(row, "Caracteres")).or(result.chars);
-        Some(result)
-    });
-    Ok(found.collect())
-}
-
-/// VN Club Resurrection JSONL exports. One JSON object on each line, with seconds of time.
-fn vncr(text: &str) -> Result<Vec<Row>> {
-    let lines: Vec<Value> = text.lines().filter_map(|line| serde_json::from_str(line.trim()).ok()).collect();
-    if lines.is_empty() {
-        return Err(fail("import.emptyJsonl", "No valid data found in the JSONL file"));
-    }
-    let found = lines.iter().filter_map(|line| {
-        let kind = match line["media_type"].as_str()? {
-            "anime" => "anime",
-            "manga" => "manga",
-            "visual_novel" => "vn",
-            "book" => "reading",
-            _ => return None,
-        };
-        let meta = &line["meta"];
-        let positive = |value: &Value| value.as_f64().filter(|value| *value > 0.0);
-        let id = meta["anilist_id"].as_i64().map(|id| id.to_string()).or_else(|| meta["vn"]["id"].as_str().map(String::from));
-        Some(Row {
-            kind: kind.into(),
-            date: line["date"].as_str().and_then(|date| DateTime::parse_from_rfc3339(date).ok()).map(|date| date.with_timezone(&Utc)),
-            description: line["name"].as_str().unwrap_or_default().into(),
-            media_id: id,
-            time: line["duration"].as_f64().map(|seconds| (seconds / 60.0).round()).filter(|minutes| *minutes > 0.0),
-            chars: positive(&meta["characters"]),
-            pages: positive(&meta["pages"]),
-            episodes: positive(&meta["episodes"]),
-            ..Row::default()
-        })
-    });
-    Ok(found.collect())
-}
-
 /// The CSV export of this app, and other files with the same columns.
 fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
     let rows = table(text, b',')?;
@@ -256,79 +126,16 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
     Ok(found.collect())
 }
 
-/// Kechimochi activity exports. The medium can be in one of four columns, as the export version
-/// changes. The first column that names a known type wins.
-fn kechimochi_type(row: &HashMap<String, String>) -> &'static str {
-    let columns = ["Media Variant", "Media Type", "Activity Type", "Default Activity Type"];
-    for column in columns {
-        let label = cell(row, column).to_lowercase().replace(['_', '-'], " ");
-        let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
-        if label.is_empty() {
-            continue;
-        }
-        let kind = match label.replace(' ', "").as_str() {
-            "anime" => "anime",
-            "manga" => "manga",
-            "vn" | "visualnovel" => "vn",
-            "movie" => "movie",
-            "drama" | "tvshow" | "tvseries" => "tv show",
-            "youtubevideo" | "youtube" | "livestream" | "video" | "watching" => "video",
-            "reading" | "novel" | "lightnovel" | "ln" | "webnovel" | "nonfiction" | "book" => "reading",
-            "audio" | "listening" | "podcast" => "audio",
-            "videogame" | "game" | "playing" => "game",
-            "none" | "unknown" => "other",
-            _ => continue,
-        };
-        return kind;
+/// Reads a file. A request of an old app can name the format, and only `FORMAT` is valid.
+pub fn read(format: Option<&str>, bytes: &[u8], rule: &DayRule) -> Result<Vec<Row>> {
+    if format.is_some_and(|format| !format.is_empty() && format != FORMAT) {
+        return Err(fail("import.invalidType", "Import type is invalid"));
     }
-    "other"
-}
-
-fn kechimochi(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
-    let rows = table(text, b',')?;
-    if rows.is_empty() {
-        return Err(fail("import.emptyCsv", "No data found in the CSV file"));
-    }
-    let medium = |row: &HashMap<String, String>| {
-        ["Media Variant", "Activity Type", "Default Activity Type", "Media Type"].iter().any(|column| !cell(row, column).is_empty())
-    };
-    if rows.iter().any(|row| cell(row, "Date").is_empty() || cell(row, "Log Name").is_empty() || cell(row, "Duration").is_empty() || !medium(row)) {
-        let message = "Each row must have \"Date\", \"Log Name\", \"Duration\", and an activity or media type column";
-        return Err(fail("import.rowMissingColumns", message));
-    }
-    let found = rows.iter().filter_map(|row| {
-        let (time, chars) = (rounded(cell(row, "Duration")), rounded(cell(row, "Characters")));
-        // A row without time or characters has nothing to count.
-        if time.is_none() && chars.is_none() {
-            return None;
-        }
-        Some(Row {
-            kind: kechimochi_type(row).into(),
-            date: Some(read_date(cell(row, "Date"), rule)?),
-            description: cell(row, "Log Name").into(),
-            time,
-            chars,
-            ..Row::default()
-        })
-    });
-    Ok(found.collect())
-}
-
-/// Reads a file of one of `FORMATS`.
-pub fn read(format: &str, bytes: &[u8], rule: &DayRule) -> Result<Vec<Row>> {
     if bytes.len() > MAX_BYTES {
         return Err(fail("import.fileTooLarge", "File size exceeds the 5MB limit"));
     }
     let text = String::from_utf8_lossy(bytes);
-    let text = text.trim_start_matches('\u{feff}');
-    match format {
-        "tmw" => tmw(text, rule),
-        "manabe" => manabe(text, rule),
-        "vncr" => vncr(text),
-        "other" => own_csv(text, rule),
-        "kechimochi" => kechimochi(text, rule),
-        _ => Err(fail("import.invalidType", "Import type is invalid")),
-    }
+    own_csv(text.trim_start_matches('\u{feff}'), rule)
 }
 
 /// The operation ID of a row. The same row of a later import gets the same ID, so it is skipped.
@@ -485,45 +292,20 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_moe_way() {
-        let text = "Log Date,Media Type,Media Name,Comment,Amount Logged\n\
-            2026-01-02,Anime,12345,Ep 3,2\n\
-            2026-01-02,Listening Time,https://youtu.be/abc,No comment,30\n\
-            2026-01-02,Reading,N/A,a blog,4000\n\
-            2026-01-02,Unknown,x,,1\n";
-        let rows = tmw(text, &rule()).unwrap();
-        assert_eq!(rows.len(), 3);
-        assert_eq!((rows[0].kind.as_str(), rows[0].episodes, rows[0].media_id.as_deref(), rows[0].description.as_str()), ("anime", Some(2.0), Some("12345"), "Ep 3"));
-        assert_eq!((rows[1].kind.as_str(), rows[1].time), ("video", Some(30.0)));
-        assert_eq!((rows[2].chars, rows[2].description.as_str()), (Some(4000.0), "a blog"));
-    }
-
-    #[test]
-    fn reads_kechimochi_types_from_any_column() {
-        let text = "Date,Log Name,Duration,Characters,Media Variant,Activity Type\n\
-            2026/01/02,Book,60,12000,Light Novel,Reading\n\
-            2026/01/02,Show,30,,,Watching\n\
-            2026/01/02,Nothing,0,0,,Reading\n";
-        let rows = kechimochi(text, &rule()).unwrap();
-        assert_eq!(rows.iter().map(|row| row.kind.as_str()).collect::<Vec<_>>(), ["reading", "video"]);
-        assert_eq!((rows[0].time, rows[0].chars), (Some(60.0), Some(12000.0)));
-    }
-
-    #[test]
-    fn reads_manabe_and_vn_club_files() {
-        let text = "Fecha\tMedio\tCantidad\tDescripción\tTiempo\tCaracteres\n2026-01-02\tVN\t5000\tUn VN\t45\t\n";
-        let rows = manabe(text, &rule()).unwrap();
-        assert_eq!((rows[0].kind.as_str(), rows[0].chars, rows[0].time), ("vn", Some(5000.0), Some(45.0)));
-        let line = r#"{"date":"2026-01-02T10:00:00Z","media_type":"visual_novel","name":"VN","duration":3600,"meta":{"characters":9000,"vn":{"id":"v17"}}}"#;
-        let rows = vncr(&format!("{line}\nnot json\n")).unwrap();
-        assert_eq!((rows[0].media_id.as_deref(), rows[0].time, rows[0].chars), (Some("v17"), Some(60.0), Some(9000.0)));
+    fn reads_the_export_columns() {
+        let text = "date,type,mediaId,time,characters,episodes,pages,description,tags,language\n\
+            2026-01-02T10:00:00Z,VN,17,30,9000.4,,,\"A, B\",fun; work,zh\n\
+            2026-01-02,unknown,,10,,,,,,\n";
+        let rows = own_csv(text, &rule()).unwrap();
+        assert_eq!(rows.len(), 1, "an unknown type is left out");
+        assert_eq!((rows[0].kind.as_str(), rows[0].media_id.as_deref(), rows[0].chars), ("vn", Some("v17"), Some(9000.0)));
+        assert_eq!((rows[0].description.as_str(), rows[0].tags.clone(), rows[0].language.as_deref()), ("A, B", vec!["fun".to_string(), "work".into()], Some("zh")));
     }
 
     #[test]
     fn refuses_files_without_rows() {
-        assert_eq!(read("other", b"date,type\n", &rule()).unwrap_err().code, "import.emptyCsv");
-        assert_eq!(read("vncr", b"nope", &rule()).unwrap_err().code, "import.emptyJsonl");
-        assert_eq!(read("other", b"date,type\n,anime\n", &rule()).unwrap_err().code, "import.rowMissingFields");
-        assert_eq!(read("csv", b"", &rule()).unwrap_err().code, "import.invalidType");
+        assert_eq!(read(None, b"date,type\n", &rule()).unwrap_err().code, "import.emptyCsv");
+        assert_eq!(read(Some("other"), b"date,type\n,anime\n", &rule()).unwrap_err().code, "import.rowMissingFields");
+        assert_eq!(read(Some("tmw"), b"", &rule()).unwrap_err().code, "import.invalidType");
     }
 }
