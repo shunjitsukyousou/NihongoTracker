@@ -216,6 +216,16 @@ function QuickLog({
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [unknownDate, setUnknownDate] = useState(false);
   const [dateInput, setDateInput] = useState('');
+  // Episodes fill the time only until the user types a time.
+  const [timeEditedByHand, setTimeEditedByHand] = useState(false);
+  // The dialog stays mounted while it is closed.
+  // Clear the date, so that the next log starts from today.
+  useEffect(() => {
+    if (open) return;
+    setDateInput('');
+    setUnknownDate(false);
+    setIsAdvancedOpen(false);
+  }, [open]);
   const { timezone } = useTimezone();
   // A seeded time (for example from the session timer) wins over type resets and episode math.
   const [seededTimeType, setSeededTimeType] = useState<ILog['type'] | null>(null);
@@ -363,6 +373,7 @@ function QuickLog({
       // Reset manual time for types that do not typically use it
       setHours(0);
       setMinutes(0);
+      setTimeEditedByHand(false);
     }
   }, [logType, defaultDuration, episodes, seededTimeType]);
 
@@ -421,6 +432,7 @@ function QuickLog({
     }
     const seedsTime =
       (initialValues.hours ?? 0) > 0 || (initialValues.minutes ?? 0) > 0;
+    if (seedsTime) setTimeEditedByHand(false);
     setSeededTimeType(seedsTime ? initialValues.type ?? media?.type ?? null : null);
     if (Object.prototype.hasOwnProperty.call(initialValues, 'private')) {
       setPrivateLog(initialValues.private ?? false);
@@ -541,6 +553,7 @@ function QuickLog({
     setIsAdvancedOpen(false);
     setUnknownDate(false);
     setDateInput('');
+    setTimeEditedByHand(false);
     setSeededTimeType(null);
     lastSeedRef.current = null;
     onClose();
@@ -830,8 +843,8 @@ function QuickLog({
                                 setEpisodes(count);
 
                                 // Auto-calculate time based on duration for anime
-                                if (timeSeeded) {
-                                  // Keep the measured time.
+                                if (timeSeeded || timeEditedByHand) {
+                                  // Keep the measured or typed time.
                                 } else if (count <= 0) {
                                   // The time came from the episodes, so it goes with them.
                                   setHours(0);
@@ -922,6 +935,7 @@ function QuickLog({
                                           const newMinutes = totalMinutes % 60;
                                           setHours(newHours);
                                           setMinutes(newMinutes);
+                                          setTimeEditedByHand(false);
                                         }
                                       }}
                                       value={customDuration || ''}
@@ -1057,9 +1071,10 @@ function QuickLog({
                                   onInput={preventNegativeValues}
                                   placeholder={t('create.hoursPlaceholder')}
                                   className="input w-full"
-                                  onChange={(e) =>
-                                    setHours(Number(e.target.value))
-                                  }
+                                  onChange={(e) => {
+                                    setTimeEditedByHand(true);
+                                    setHours(Number(e.target.value));
+                                  }}
                                   value={hours || ''}
                                 />
                                 <label className="label">
@@ -1074,9 +1089,10 @@ function QuickLog({
                                   onInput={preventNegativeValues}
                                   placeholder={t('create.minutesPlaceholder')}
                                   className="input w-full"
-                                  onChange={(e) =>
-                                    setMinutes(Number(e.target.value))
-                                  }
+                                  onChange={(e) => {
+                                    setTimeEditedByHand(true);
+                                    setMinutes(Number(e.target.value));
+                                  }}
                                   value={minutes || ''}
                                 />
                                 <label className="label">
@@ -1186,7 +1202,10 @@ function QuickLog({
                               placeholder={t('create.hoursPlaceholder')}
                               className="input w-1/2"
                               value={hours || ''}
-                              onChange={(e) => setHours(Number(e.target.value))}
+                              onChange={(e) => {
+                                setTimeEditedByHand(true);
+                                setHours(Number(e.target.value));
+                              }}
                             />
                             <input
                               type="number"
@@ -1197,7 +1216,10 @@ function QuickLog({
                               placeholder={t('create.minutesPlaceholder')}
                               className="input w-1/2"
                               value={minutes || ''}
-                              onChange={(e) => setMinutes(Number(e.target.value))}
+                              onChange={(e) => {
+                                setTimeEditedByHand(true);
+                                setMinutes(Number(e.target.value));
+                              }}
                             />
                           </div>
                         </Field>
