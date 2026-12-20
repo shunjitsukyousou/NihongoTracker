@@ -85,6 +85,12 @@ fn remove_retired(db: &Connection) -> Result<()> {
             [field],
         )?;
     }
+    // The likes of lists and reviews.
+    db.execute(
+        "UPDATE documents SET body = json_remove(body, '$.liked')
+         WHERE kind IN ('mediaList', 'review') AND json_type(body, '$.liked') IS NOT NULL",
+        [],
+    )?;
     Ok(())
 }
 
@@ -903,7 +909,7 @@ mod tests {
         let user = r#"{"_id":"u","manualImmersion":{"time":60},"settings":{"timezone":"Asia/Tokyo",
             "socialPrivacy":{"immersionPresence":false},"hideUnmatchedLogsAlert":true}}"#;
         let rows = [("user", "u", user), ("tag", "t", "{}"), ("reaction", "a", "{}"), ("comment", "c", "{}"),
-            ("listComment", "l", "{}"), ("ignoredProgram", "p", "{}")];
+            ("listComment", "l", "{}"), ("ignoredProgram", "p", "{}"), ("review", "r", r#"{"liked":true}"#)];
         for (kind, id, body) in rows {
             db.execute("INSERT INTO documents (kind, id, body) VALUES (?1, ?2, ?3)", [kind, id, body]).unwrap();
         }
@@ -916,7 +922,8 @@ mod tests {
         let log = store.log("a").unwrap();
         assert_eq!((log.time, log.xp), (Some(10.0), 5), "an old private log loads and counts");
         let count = |sql: &str| store.db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
-        assert_eq!(count("SELECT count(*) FROM documents"), 2);
+        assert_eq!(count("SELECT count(*) FROM documents"), 3);
+        assert_eq!(store.document(Kind::Review, "r"), Some(&serde_json::json!({})), "a review loses its like");
         assert_eq!(count("SELECT count(*) FROM sync_stamps"), 0);
         assert_eq!(store.sync_pending_count(), 1);
         let user = crate::user::owner(&store);

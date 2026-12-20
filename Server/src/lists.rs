@@ -54,8 +54,6 @@ fn present(store: &Store, list: &Value) -> Value {
     view["user"] = author(store);
     view["entryCount"] = json!(entries(list).len());
     view["entryTypeCounts"] = json!(types);
-    view["likeCount"] = json!(i64::from(list["liked"] == true));
-    view["isLiked"] = json!(list["liked"] == true);
     view
 }
 
@@ -93,9 +91,6 @@ pub fn browse(store: &Store, query: &Query) -> Value {
             && list["title"].as_str().unwrap_or_default().to_lowercase().contains(&search)
             && kind.is_none_or(|kind| entries(list).iter().any(|entry| entry["mediaType"] == kind))
     });
-    if !matches!(query.sort, Some("recent" | "updated")) {
-        lists.sort_by_key(|list| list["liked"] != true);
-    }
     let shown = lists.iter().skip((page - 1).saturating_mul(limit)).take(limit);
     json!({
         "lists": shown.map(|list| with_preview(store, list)).collect::<Vec<_>>(),
@@ -224,7 +219,7 @@ fn save(store: &mut Store, mut list: Value, message: &str) -> Result<Value> {
 fn new_list(store: &Store) -> Value {
     json!({
         "_id": new_id(), "user": owner_id(store), "description": "", "isRanked": false, "isPublic": true,
-        "entries": [], "liked": false, "clonedFrom": null, "createdAt": date_text(&Utc::now()),
+        "entries": [], "clonedFrom": null, "createdAt": date_text(&Utc::now()),
     })
 }
 
@@ -275,15 +270,6 @@ pub fn remove_entry(store: &mut Store, id: &str, kind: &str, media_id: &str) -> 
     }
     set_entries(&mut list, left);
     save(store, list, "Removed from list")
-}
-
-/// A like does not count as an edit, so the date of the list stays.
-pub fn toggle_like(store: &mut Store, id: &str) -> Result<Value> {
-    let mut list = find(store, id)?;
-    let liked = list["liked"] != true;
-    list["liked"] = json!(liked);
-    store.apply(vec![Change::Put(Kind::MediaList, id.into(), list)])?;
-    Ok(json!({ "isLiked": liked, "likeCount": i64::from(liked) }))
 }
 
 /// Copies a list to a new private list.

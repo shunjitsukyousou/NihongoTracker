@@ -205,7 +205,8 @@ async fn manages_media_lists() {
     let (_, copy) = call(&app, "POST", &format!("{path}/clone"), json!({})).await;
     let copied = get(&app, &format!("/lists/{}", copy["list"]["_id"].as_str().unwrap())).await["list"].clone();
     assert_eq!((&copied["title"], &copied["clonedFrom"]["title"]), (&json!("Cats (copy)"), &json!("Cats")));
-    assert_eq!(call(&app, "POST", &format!("{path}/like"), json!({})).await.1, json!({ "isLiked": true, "likeCount": 1 }));
+    assert!(copied.get("likeCount").is_none(), "{copied}");
+    assert_eq!(call(&app, "POST", &format!("{path}/like"), json!({})).await.0, 404);
 
     assert_eq!(call(&app, "DELETE", &format!("{path}/entries/vn/v1"), json!({})).await.1["list"]["entryCount"], 1);
     assert_eq!(error(&app, "DELETE", &format!("{path}/entries/vn/v1"), json!({})).await.1, "mediaList.entryNotFound");
@@ -259,15 +260,16 @@ async fn writes_one_review_for_a_title() {
     assert_eq!(error(&app, "POST", path, review("Short", json!(4))).await.1, "review.summaryLength");
     assert_eq!(error(&app, "POST", path, review(SUMMARY, json!(4.2))).await.1, "review.invalidRating");
     let (status, created) = call(&app, "POST", path, review(SUMMARY, json!(4.5))).await;
-    assert_eq!((status, &created["review"]["content"], &created["review"]["likes"]), (201, &json!("Good"), &json!([])));
+    assert_eq!((status, &created["review"]["content"]), (201, &json!("Good")));
     assert_eq!(error(&app, "POST", path, review(SUMMARY, json!(4))).await.1, "review.exists");
     let id = created["review"]["_id"].as_str().unwrap();
 
     let (_, edited) = call(&app, "PUT", &format!("{path}/{id}"), review(SUMMARY, Value::Null)).await;
     assert!(edited["review"]["rating"].is_null() && edited["review"]["editedAt"].is_string());
-    assert_eq!(call(&app, "POST", &format!("{path}/{id}/like"), json!({})).await.1["likesCount"], 1);
+    assert_eq!(call(&app, "POST", &format!("{path}/{id}/like"), json!({})).await.0, 404);
     let read = get(&app, &format!("/media/reviews/{id}")).await;
-    assert_eq!((&read["media"]["contentId"], read["review"]["likes"].as_array().unwrap().len()), (&json!("v1"), 1));
+    assert_eq!(&read["media"]["contentId"], &json!("v1"));
+    assert!(read["review"].get("likes").is_none() && read["review"].get("liked").is_none(), "{read}");
     assert_eq!(get(&app, path).await["reviews"][0]["user"]["username"], "learner");
     assert_eq!(get(&app, "/users/learner/reviews").await["total"], 1);
     assert_eq!(get(&app, "/media/vn/v1/community").await["activities"][0]["type"], "media_review");

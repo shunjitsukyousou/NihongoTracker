@@ -97,7 +97,7 @@ cargo run --release
 - The average of all time counts calendar days, so the first day always counts.
 - All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
-- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, comments on lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
+- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, likes on reviews, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry, and a digest never counts achievements.

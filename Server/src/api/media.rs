@@ -353,7 +353,3 @@ pub async fn edit_review(
 pub async fn delete_review(State(app): State<App>, Path((kind, media_id, id)): ReviewPath) -> Result<Json<Value>> {
     Ok(Json(reviews::delete(&mut app.store(), parse_type(&kind)?, &media_id, &id)?))
 }
-
-pub async fn like_review(State(app): State<App>, Path((kind, media_id, id)): ReviewPath) -> Result<Json<Value>> {
-    Ok(Json(reviews::toggle_like(&mut app.store(), parse_type(&kind)?, &media_id, &id)?))
-}

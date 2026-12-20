@@ -46,7 +46,7 @@ fn edit(review: &mut Value, body: &Value) -> Result<()> {
 fn present(store: &Store, review: &Value) -> Value {
     let mut view = review.clone();
     view["user"] = author(store);
-    view["likes"] = if review["liked"] == true { json!([owner_id(store)]) } else { json!([]) };
+    // A review that an older computer sends can have a `liked` field.
     if let Some(fields) = view.as_object_mut() {
         fields.retain(|name, value| name != "liked" && !value.is_null());
     }
@@ -111,7 +111,7 @@ pub fn create(store: &mut Store, kind: &str, media_id: &str, body: &Value) -> Re
     let now = date_text(&Utc::now());
     let mut review = json!({
         "_id": new_id(), "user": owner_id(store), "mediaContentId": media_id, "mediaType": kind, "rating": null,
-        "liked": false, "createdAt": now, "updatedAt": now,
+        "createdAt": now, "updatedAt": now,
     });
     edit(&mut review, body)?;
     if of_title(store, kind, media_id).next().is_some() {
@@ -126,15 +126,6 @@ pub fn update(store: &mut Store, kind: &str, media_id: &str, id: &str, body: &Va
     review["editedAt"] = json!(date_text(&Utc::now()));
     review["updatedAt"] = review["editedAt"].clone();
     Ok(json!({ "message": "Review updated successfully", "review": save(store, review)? }))
-}
-
-pub fn toggle_like(store: &mut Store, kind: &str, media_id: &str, id: &str) -> Result<Value> {
-    let mut review = find(store, kind, media_id, id)?;
-    let liked = review["liked"] != true;
-    review["liked"] = json!(liked);
-    save(store, review)?;
-    let message = if liked { "Review liked" } else { "Review unliked" };
-    Ok(json!({ "message": message, "liked": liked, "likesCount": i64::from(liked) }))
 }
 
 pub fn delete(store: &mut Store, kind: &str, media_id: &str, id: &str) -> Result<Value> {
