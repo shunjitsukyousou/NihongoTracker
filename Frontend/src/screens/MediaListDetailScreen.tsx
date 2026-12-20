@@ -23,7 +23,6 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   Copy,
   GripVertical,
-  Heart,
   Lock,
   Pencil,
   Save,
@@ -34,7 +33,6 @@ import {
   cloneMediaListFn,
   deleteMediaListFn,
   getMediaListFn,
-  toggleMediaListLikeFn,
   updateMediaListFn,
 } from '../api/listsApi';
 import { IMediaListEntry } from '../types';
@@ -42,7 +40,6 @@ import { useUserDataStore } from '../store/userData';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { getLogTypeLabelKey } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
-import MediaListComments from '../components/MediaListComments';
 import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
@@ -253,12 +250,6 @@ function MediaListDetailScreen() {
     onError: () => toast.error(t('lists.detail.toast.deleteFailed')),
   });
 
-  const toggleLike = useMutation({
-    mutationFn: () => toggleMediaListLikeFn(listId as string),
-    onSuccess: () => refresh(),
-    onError: () => toast.error(t('lists.detail.toast.likeFailed')),
-  });
-
   const cloneList = useMutation({
     mutationFn: () => cloneMediaListFn(listId as string),
     onSuccess: (result) => {
@@ -350,18 +341,6 @@ function MediaListDetailScreen() {
           )}
 
           <div className="flex flex-wrap items-center gap-2 mt-5">
-            <button
-              type="button"
-              className={`btn btn-sm ${list.isLiked ? 'btn-error' : 'btn-outline'}`}
-              disabled={!currentUser || toggleLike.isPending}
-              onClick={() => toggleLike.mutate()}
-            >
-              <Heart
-                className={`w-4 h-4 ${list.isLiked ? 'fill-current' : ''}`}
-              />
-              {list.likeCount}
-            </button>
-
             {currentUser && (
               <button
                 type="button"
@@ -483,12 +462,6 @@ function MediaListDetailScreen() {
             </SortableContext>
           </DndContext>
         )}
-
-        <MediaListComments
-          listId={list._id}
-          listOwnerId={list.user?._id}
-          currentUserId={currentUser?._id}
-        />
       </div>
 
       <MediaListFormModal

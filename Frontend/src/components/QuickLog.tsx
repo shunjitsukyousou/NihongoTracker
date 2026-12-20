@@ -18,7 +18,6 @@ import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
 import type { ValidationKey } from '../utils/validation';
 import { useValidationText } from '../hooks/useValidationText';
-import LogPrivacyToggle from './LogPrivacyToggle';
 import TagSelector from './TagSelector';
 import { isMobileApp } from '../utils/nativeRuntime';
 import Modal from './ui/Modal';
@@ -62,7 +61,6 @@ export interface QuickLogInitialValues {
   pages?: number;
   hours?: number;
   minutes?: number;
-  private?: boolean;
   /** Preselects the language, such as the one of a texthooker session. */
   language?: string;
 }
@@ -212,7 +210,6 @@ function QuickLog({
   const [customDuration, setCustomDuration] = useState<number | undefined>(
     undefined
   );
-  const [privateLog, setPrivateLog] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [unknownDate, setUnknownDate] = useState(false);
   const [dateInput, setDateInput] = useState('');
@@ -434,9 +431,6 @@ function QuickLog({
       (initialValues.hours ?? 0) > 0 || (initialValues.minutes ?? 0) > 0;
     if (seedsTime) setTimeEditedByHand(false);
     setSeededTimeType(seedsTime ? initialValues.type ?? media?.type ?? null : null);
-    if (Object.prototype.hasOwnProperty.call(initialValues, 'private')) {
-      setPrivateLog(initialValues.private ?? false);
-    }
   }, [open, initialValues, media?.type]);
 
   // Keep the route choice with its VN, so a change of media clears it.
@@ -549,7 +543,6 @@ function QuickLog({
     setDefaultDuration(0);
     setCustomDuration(undefined);
     setShowTime(false);
-    setPrivateLog(false);
     setIsAdvancedOpen(false);
     setUnknownDate(false);
     setDateInput('');
@@ -642,7 +635,6 @@ function QuickLog({
           ? pickedDayToUtc(pickedDate, timezone)
           : new Date(),
       unknownDate,
-      private: privateLog,
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
       language: language.submitted,
@@ -1248,10 +1240,6 @@ function QuickLog({
                           />
                         </Field>
                       )}
-                      <LogPrivacyToggle
-                        checked={privateLog}
-                        onChange={setPrivateLog}
-                      />
                       <label className="label cursor-pointer justify-start gap-3">
                         <input
                           type="checkbox"

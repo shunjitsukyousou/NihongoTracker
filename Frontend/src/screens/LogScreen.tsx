@@ -59,7 +59,6 @@ import { useTranslation } from 'react-i18next';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { useTimezone } from '../hooks/useTimezone';
 import { pickedDayToUtc } from '../utils/timezone';
-import LogPrivacyToggle from '../components/LogPrivacyToggle';
 import { useNavigate } from 'react-router-dom';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
@@ -101,7 +100,6 @@ interface logDataType {
   showChars: boolean;
   img: undefined | string;
   cover: undefined | string;
-  private: boolean;
   unknownDate: boolean;
   date: Date | undefined;
   runtime?: number;
@@ -148,7 +146,6 @@ const createInitialLogState = (
   showChars: false,
   img: undefined,
   cover: undefined,
-  private: false,
   unknownDate: false,
   date: undefined,
   runtime: undefined,
@@ -421,7 +418,6 @@ function LogScreen() {
                 ? undefined
                 : pickedDayToUtc(override.date, timezone),
             unknownDate: override.unknownDate,
-            private: logData.private,
             isAdult: false,
           } as ICreateLog);
           loggedCount++;
@@ -466,7 +462,6 @@ function LogScreen() {
       playlistResult?.playlistTitle,
       t,
       timezone,
-      logData.private,
     ]
   );
 
@@ -522,7 +517,6 @@ function LogScreen() {
   const loadVideoIntoForm = (data: logDataType) => {
     setLogData((prev) => ({
       ...data,
-      private: prev.private,
       unknownDate: prev.unknownDate,
       date: prev.date,
     }));
@@ -615,7 +609,6 @@ function LogScreen() {
           time: getVideoMinutes(data) || undefined,
           date,
           unknownDate: logData.unknownDate,
-          private: logData.private,
           tags: selectedTags.length > 0 ? selectedTags : undefined,
         } as ICreateLog);
       } catch (err) {
@@ -743,7 +736,6 @@ function LogScreen() {
         showChars: false,
         img: undefined,
         cover: undefined,
-        private: false,
         unknownDate: false,
         date: undefined,
         youtubeChannelInfo: null,
@@ -1053,7 +1045,6 @@ function LogScreen() {
           ? undefined
           : pickedDayToUtc(logData.date, timezone),
       unknownDate: logData.unknownDate,
-      private: logData.private,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
     } as ICreateLog);
   };
@@ -1994,12 +1985,6 @@ function LogScreen() {
                               />
                             </Field>
                           )}
-                          <LogPrivacyToggle
-                            checked={logData.private}
-                            onChange={(privateLog) =>
-                              handleInputChange('private', privateLog)
-                            }
-                          />
                           <div>
                             <label className="label cursor-pointer justify-start gap-3">
                               <input

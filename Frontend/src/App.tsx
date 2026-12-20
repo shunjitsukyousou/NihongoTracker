@@ -176,7 +176,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
   if (segments[0] === 'log') return { key: 'titles.createLog' };
   if (segments[0] === 'session') return { key: 'titles.sessionTimer' };
   if (segments[0] === 'records') return { key: 'native.records' };
-  if (segments[0] === 'matchmedia') return { key: 'titles.matchMedia' };
   return { key: null };
 }
 

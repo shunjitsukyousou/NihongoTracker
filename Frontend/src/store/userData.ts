@@ -134,7 +134,7 @@ export const useUserDataStore = create(
         useUserDataStore.persist.clearStorage();
 
         if (typeof window !== 'undefined') {
-          const protectedRoutes = ['/log', '/matchmedia', '/settings'];
+          const protectedRoutes = ['/log', '/settings'];
           const currentPath = window.location.pathname;
 
           const isProtectedRoute = protectedRoutes.some(

@@ -153,7 +153,6 @@
   },
   "mediaList": {
     "alreadyInList": "This title is already in the list",
-    "commentTooLong": "Comments must be {{max}} characters or less",
     "descriptionTooLong": "The description must be {{max}} characters or less",
     "entryNotFound": "This title is not in the list",
     "invalidEntry": "Choose a valid title for the list",
@@ -220,30 +219,16 @@
   },
   "activity": {
     "invalidId": "That activity ID is invalid",
-    "invalidCommentId": "That comment ID is invalid",
     "invalidCursor": "That feed cursor is invalid",
     "invalidScope": "That feed scope is invalid",
     "invalidType": "That activity type is invalid",
     "unavailable": "This log cannot appear in the feed",
-    "invalidReaction": "Choose a supported reaction",
-    "notFound": "Activity not found",
-    "commentRequired": "Enter a comment",
-    "commentTooLong": "Comments must be 1000 characters or less",
-    "commentingNotAllowed": "This user does not allow you to comment on their activity",
-    "commentNotFound": "Comment not found",
-    "commentNotFoundOrForbidden": "Comment not found or you are not its author"
+    "notFound": "Activity not found"
   },
   "levelRecommendations": {
     "dismissalLimit": "You reached the limit of hidden titles",
     "invalidMedia": "Choose a valid title to hide",
     "tierRequired": "Filters and hidden titles require an active Enthusiast or Consumer tier"
-  },
-  "privacy": {
-    "immersionRestricted": "This user has limited who can see their immersion activity",
-    "invalidSettings": "Social privacy settings are required",
-    "invalidVisibility": "Choose a valid privacy option",
-    "profileRestricted": "This profile is private",
-    "statisticsRestricted": "This user has limited who can see their statistics"
   },
   "user": {
     "aboutTooLong": "Your bio must be 2000 characters or less",

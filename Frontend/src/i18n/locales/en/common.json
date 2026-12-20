@@ -47,18 +47,6 @@
     "video": "Video",
     "vn": "Visual Novel"
   },
-  "mediaTypesPlural": {
-    "anime": "anime",
-    "book": "books",
-    "game": "video games",
-    "manga": "manga",
-    "movie": "movies",
-    "light-novel": "light novels",
-    "reading": "reading",
-    "tvShow": "TV shows",
-    "video": "video",
-    "vn": "visual novels"
-  },
   "notFound": {
     "description": "Oops! The page you are looking for does not exist.",
     "hint": "While we are here go immerse a bit!",

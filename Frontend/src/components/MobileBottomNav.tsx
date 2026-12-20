@@ -23,7 +23,7 @@ function MobileBottomNav() {
       to: '/log',
       label: t('mobileNavigation.log'),
       icon: Plus,
-      active: pathname === '/log' || pathname === '/matchmedia',
+      active: pathname === '/log',
     },
     {
       to: profilePath,

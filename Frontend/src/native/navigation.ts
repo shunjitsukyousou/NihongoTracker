@@ -14,7 +14,6 @@ const settingTitles: Record<string, ParseKeys<"nav">> = {
   customization: "native.customization",
   account: "native.account",
   preferences: "native.preferences",
-  privacy: "native.privacy",
   advanced: "native.advanced",
 };
 const sectionTitles: Record<string, ParseKeys<"nav">> = {
@@ -88,7 +87,6 @@ export function nativeRoute(
   }
   const titles: Record<string, ParseKeys<"nav">> = {
     log: "titles.createLog",
-    matchmedia: "titles.matchMedia",
     notifications: "titles.notifications",
     recommendations: "titles.recommendations",
     browse: "titles.browse",

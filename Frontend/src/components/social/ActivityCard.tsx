@@ -19,9 +19,7 @@ import { formatRelativeDateInTimezone } from "../../utils/timezone";
 import { getMediaTypeClasses } from "../../constants/mediaColors";
 import { getLogTypeLabelKey } from "../../utils/logTypes";
 import UserAvatar from "../UserAvatar";
-import ActivityComments from "./ActivityComments";
 import FeedCard from "./FeedCard";
-import SocialActions from "./SocialActions";
 import { useUserDataStore } from "../../store/userData";
 import { useDateFormatting } from "../../hooks/useDateFormatting";
 import { displayNameOf } from '../../utils/displayName';
@@ -167,7 +165,6 @@ export default function ActivityCard({
   const { t: tCommon } = useTranslation("common");
   const { formatDateTime } = useDateFormatting();
   const { user: currentUser } = useUserDataStore();
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const handleDescriptionExpandedChange = useCallback(
     (expanded: boolean) => setDescriptionExpanded(expanded),
@@ -250,7 +247,6 @@ export default function ActivityCard({
       ? Boolean(activity.metadata?.isAdultImage)
       : Boolean(activity.metadata?.isAdult));
   const hasMediaCover = Boolean(mediaImage && linkedMediaPath);
-  const commentsId = `activity-${activity._id}-comments`;
 
   // Log activities show the same card as the profile log list, built from the current log.
   if (isImmersionActivity && activity.log) {
@@ -259,13 +255,7 @@ export default function ActivityCard({
         log={activity.log}
         user={activity.actor.deleted ? undefined : activity.actor.username}
         actor={activity.actor}
-        social={{
-          activityId: activity._id,
-          likes: activity.reactionCounts.like ?? 0,
-          commentCount: activity.commentCount,
-          currentReaction: activity.currentReaction,
-          canComment: activity.canComment !== false,
-        }}
+        social={{ activityId: activity._id }}
         pinned={pinned}
         domId={`activity-${activity._id}`}
         highlighted={highlighted}
@@ -417,28 +407,8 @@ export default function ActivityCard({
                   </span>
                 )}
               </div>
-
-              <div className="card-actions ml-auto items-center gap-0">
-                <SocialActions
-                  activityId={activity._id}
-                  likes={activity.reactionCounts.like ?? 0}
-                  commentCount={activity.commentCount}
-                  currentReaction={activity.currentReaction}
-                  canComment={activity.canComment !== false}
-                  commentsOpen={commentsOpen}
-                  commentsId={commentsId}
-                  onToggleComments={() => setCommentsOpen((open) => !open)}
-                />
-              </div>
             </div>
       </FeedCard>
-
-      {commentsOpen && (
-        <div id={commentsId} className="pl-3 sm:pl-6">
-          <ActivityComments activityId={activity._id} />
-        </div>
-      )}
-
     </div>
   );
 }

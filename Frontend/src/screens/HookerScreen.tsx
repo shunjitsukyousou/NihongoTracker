@@ -77,7 +77,6 @@ import SessionIntelligenceChart from '../components/texthooker/SessionIntelligen
 import NativeHookBridge, { type NativeLine } from '../components/texthooker/NativeHookBridge';
 import { nativeBridgeUrl } from '../utils/nativeHookBridge';
 import Spinner from '../components/ui/Spinner';
-import LogPrivacyToggle from '../components/LogPrivacyToggle';
 import { getApiErrorMessage } from '../utils/apiError';
 import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import { useLogLanguage } from '../hooks/useLogLanguage';
@@ -397,7 +396,6 @@ function TextHooker() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
-  const [privateLog, setPrivateLog] = useState(false);
   const [logComment, setLogComment] = useState('');
   const logCommentRef = useRef<HTMLTextAreaElement>(null);
   const [selectedIntelligenceEntry, setSelectedIntelligenceEntry] =
@@ -1891,7 +1889,6 @@ function TextHooker() {
   const { mutate: createLog, isPending: isLogging } = useMutation({
     mutationFn: createLogFn,
     onSuccess: async () => {
-      setPrivateLog(false);
       setLogComment('');
       await persistPendingHistoryEntry();
       triggerLogAnimation(clearSessionLineHistoryAfterLog);
@@ -1939,7 +1936,6 @@ function TextHooker() {
         chars: currentSessionChars > 0 ? currentSessionChars : undefined,
         hours: Math.floor(totalMinutes / 60),
         minutes: totalMinutes % 60,
-        private: privateLog,
         comment: logComment,
         language: language.chosen ?? sessionData?.language,
       });
@@ -1955,7 +1951,6 @@ function TextHooker() {
       type: media.type,
       description: logComment.trim(),
       isAdult: media.isAdult,
-      private: privateLog,
       language: language.submitted,
     });
   };
@@ -3229,10 +3224,6 @@ function TextHooker() {
                   ></textarea>
                 </Field>
                 <ImmersionLanguagePicker value={language.value} onChange={changeLanguage} />
-                <LogPrivacyToggle
-                  checked={privateLog}
-                  onChange={setPrivateLog}
-                />
                 <div className="flex justify-end">
                   <button
                     onClick={handleLogSession}

@@ -89,7 +89,6 @@ const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
 const ConnectScreen = lazy(() => import('./native/ConnectScreen'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
-const MatchMedia = lazy(() => import('./screens/MatchMedia.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
 const MediaHeader = lazy(() => import('./components/MediaHeader.tsx'));
 const NotFound = lazy(() => import('./screens/NotFound.tsx'));
@@ -183,7 +182,6 @@ const router = createBrowserRouter(
           {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
           {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
           <Route index path="log" element={<LogScreen />} />
-          <Route path="matchmedia" element={<MatchMedia />} />
           <Route path="notifications" element={<NotificationsScreen />} />
           <Route path="recommendations" element={<RecommendationsScreen />} />
           {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}

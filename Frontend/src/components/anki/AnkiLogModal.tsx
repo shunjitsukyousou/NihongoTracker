@@ -57,7 +57,6 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
       time: total,
       date: new Date(),
       language,
-      private: false,
       isAdult: false,
     });
   };

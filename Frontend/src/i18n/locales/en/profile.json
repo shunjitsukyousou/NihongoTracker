@@ -117,12 +117,6 @@
     "label": "{{verb}} {{title}} now, {{duration}} (via {{source}})",
     "labelHidden": "{{verb}} now, {{duration}} (via {{source}})"
   },
-  "privateProfile": {
-    "title": "This profile is private",
-    "description": "{{username}} has chosen to keep their profile private.",
-    "hint": "You cannot view this profile's activity or details.",
-    "backHome": "Back to home"
-  },
   "loadMore": "Load More",
   "nothingMore": "Nothing more to load",
   "progress": {

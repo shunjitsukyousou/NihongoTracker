@@ -98,11 +98,7 @@ export function profileFields(
     },
   };
   if (fields.about !== undefined) next.about = fields.about;
-  for (const key of [
-    'blurAdultContent',
-    'hideAdultFromSearch',
-    'hideUnmatchedLogsAlert',
-  ] as const) {
+  for (const key of ['blurAdultContent', 'hideAdultFromSearch'] as const) {
     if (fields[key] !== undefined) next.settings[key] = fields[key] === 'true';
   }
   if (fields.timezone !== undefined) next.settings.timezone = fields.timezone;
@@ -143,13 +139,6 @@ export async function overlayUser<
         next.settings = {
           ...next.settings!,
           profileLayout: body.layout as IUser['profileLayout'],
-        };
-      if (operation.payload.key === 'socialPrivacy')
-        next.settings = {
-          ...next.settings!,
-          socialPrivacy: body.socialPrivacy as NonNullable<
-            IUser['settings']
-          >['socialPrivacy'],
         };
       if (operation.payload.key === 'customThemes')
         next.settings = {

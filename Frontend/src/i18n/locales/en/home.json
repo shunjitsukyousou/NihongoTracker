@@ -93,8 +93,6 @@
     "importTitle": "Bring your old logs, if you want",
     "logBody": "Open Create Log, choose what you read, watched, played, or listened to, fill in the details, then save.",
     "logTitle": "How to log",
-    "manualTotals": "Know your past hours and characters, but do not want to recreate every log? Add them in <settings>Settings</settings>. They count toward your all-time totals, but not rankings.",
-    "manualTotalsTitle": "Add past totals",
     "next": "Next",
     "startLogging": "Start logging",
     "stepCounter": "Step {{current}} of {{total}}",

@@ -15,7 +15,6 @@ import { useUserDataStore } from '../store/userData';
 import {
   getMediaReviewsFn,
   editMediaReviewFn,
-  toggleMediaReviewLikeFn,
   deleteMediaReviewFn,
 } from '../api/trackerApi';
 import EditReviewModal from '../components/EditReviewModal';
@@ -27,8 +26,7 @@ type ReviewSortOption =
   | 'newest'
   | 'oldest'
   | 'highest-rated'
-  | 'lowest-rated'
-  | 'most-liked';
+  | 'lowest-rated';
 
 const REVIEW_SORT_OPTIONS: {
   value: ReviewSortOption;
@@ -47,7 +45,6 @@ const REVIEW_SORT_OPTIONS: {
     label: 'Lowest rated',
     shortLabel: 'Lowest rated',
   },
-  { value: 'most-liked', label: 'Most liked', shortLabel: 'Most liked' },
 ];
 
 function MediaReviews() {
@@ -148,37 +145,6 @@ function MediaReviews() {
       },
     });
 
-  const { mutate: likeReviewMutation, isPending: isLikingReview } = useMutation(
-    {
-      mutationFn: (reviewId: string) => {
-        if (!mediaDocument?.contentId || !mediaDocument?.type) {
-          throw new Error('Media ID and type are required');
-        }
-        return toggleMediaReviewLikeFn(
-          mediaDocument.contentId,
-          mediaDocument.type,
-          reviewId
-        );
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: [
-            'mediaReviews',
-            mediaDocument?.contentId,
-            mediaDocument?.type,
-          ],
-        });
-      },
-      onError: (error: unknown) => {
-        const errorMessage =
-          error instanceof AxiosError
-            ? error.response?.data?.message || error.message
-            : 'Failed to update like';
-        toast.error(errorMessage);
-      },
-    }
-  );
-
   const mediaReviews = mediaReviewsData?.reviews || [];
 
   const parseScoreInput = (value: string): number | null => {
@@ -243,14 +209,6 @@ function MediaReviews() {
 
     if (reviewSort === 'oldest') {
       return getReviewTimestamp(a) - getReviewTimestamp(b);
-    }
-
-    if (reviewSort === 'most-liked') {
-      const likesDiff = b.likes.length - a.likes.length;
-      if (likesDiff !== 0) {
-        return likesDiff;
-      }
-      return getReviewTimestamp(b) - getReviewTimestamp(a);
     }
 
     const aRating = typeof a.rating === 'number' ? a.rating : null;
@@ -512,8 +470,6 @@ function MediaReviews() {
                       currentUserId={currentUser?._id}
                       onEdit={setEditingReview}
                       onDelete={setDeletingReviewId}
-                      onLike={likeReviewMutation}
-                      likeDisabled={isLikingReview || !currentUser}
                       ratingColorClass="bg-primary"
                     />
                   ))}

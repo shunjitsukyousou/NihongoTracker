@@ -49,7 +49,6 @@ import {
   IHiddenRecentMediaItem,
   IImmersionForecast,
   IImmersionForecastsResponse,
-  ISocialPrivacySettings,
   IImmersionPresence,
 } from '../types';
 
@@ -80,7 +79,7 @@ export async function searchUsersFn(
 }
 
 export async function updateUserFn(updateValues: FormData): Promise<ILoginResponse> {
-  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'blurAdultContent', 'hideAdultFromSearch', 'hideUnmatchedLogsAlert']);
+  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'blurAdultContent', 'hideAdultFromSearch']);
   const safeFields: Record<string, string> = {};
   let safe = true;
   for (const [key, value] of updateValues.entries()) {
@@ -230,19 +229,6 @@ export async function editMediaReviewFn(
   return data;
 }
 
-export async function toggleMediaReviewLikeFn(
-  mediaId: string,
-  mediaType: string,
-  reviewId: string
-): Promise<{ message: string; liked: boolean; likesCount: number }> {
-  const { data } = await api.post<{
-    message: string;
-    liked: boolean;
-    likesCount: number;
-  }>(`media/${mediaType}/${mediaId}/reviews/${reviewId}/like`);
-  return data;
-}
-
 export async function deleteMediaReviewFn(
   mediaId: string,
   mediaType: string,
@@ -251,16 +237,6 @@ export async function deleteMediaReviewFn(
   const { data } = await api.delete<{ message: string }>(
     `media/${mediaType}/${mediaId}/reviews/${reviewId}`
   );
-  return data;
-}
-
-interface IAssignData {
-  logsId: string[];
-  contentMedia: IMediaDocument;
-}
-
-export async function assignMediaFn(assignData: Array<IAssignData>) {
-  const { data } = await api.put(`logs/assign-media`, assignData);
   return data;
 }
 
@@ -476,19 +452,6 @@ export async function getAverageColorFn(imageUrl?: string) {
   }
 }
 
-export async function getUntrackedLogsFn() {
-  const { data } = await api.get<ILog[]>(`logs/untrackedlogs`);
-  return data;
-}
-
-export async function dismissLogsFn(logsId: string[], dismissed = true) {
-  const { data } = await api.put<{ modifiedCount: number }>(
-    `logs/dismiss-match`,
-    { logsId, dismissed }
-  );
-  return data;
-}
-
 export async function importLogFileFn(file: FormData) {
   const { data } = await api.post(`logs/logfileimport`, file, {
     headers: {
@@ -701,25 +664,6 @@ export async function updateLongTermGoalFn(
 
 export async function deleteLongTermGoalFn(goalId: string) {
   const { data } = await api.delete(`goals/long-term/${goalId}`);
-  return data;
-}
-
-export async function addManualImmersionFn(
-  payload:
-    | { mode: 'total'; totalHours: number; chars: number }
-    | {
-        mode: 'split';
-        readingHours: number;
-        listeningHours: number;
-        chars: number;
-      }
-) {
-  const { data } = await api.post<{
-    time: number;
-    readingTime: number;
-    listeningTime: number;
-    chars: number;
-  }>('users/me/immersion-totals', payload);
   return data;
 }
 
@@ -1097,18 +1041,6 @@ export async function updateProfileLayoutFn(
   }>('users/settings/profile-layout', { layout });
   return data;
   }, { message: 'Saved for sync', profileLayout: layout });
-}
-
-export async function updateSocialPrivacyFn(
-  socialPrivacy: ISocialPrivacySettings
-): Promise<{ message: string; socialPrivacy: typeof socialPrivacy }> {
-  return saveOfflineSetting('socialPrivacy', { socialPrivacy }, async () => {
-  const { data } = await api.patch<{
-    message: string;
-    socialPrivacy: typeof socialPrivacy;
-  }>('users/settings/social-privacy', { socialPrivacy });
-  return data;
-  }, { message: 'Saved for sync', socialPrivacy });
 }
 
 export interface IFavoriteInput {
