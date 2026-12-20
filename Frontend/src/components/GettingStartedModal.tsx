@@ -2,11 +2,10 @@ import { useState } from 'react';
 import {
   BookOpenCheck,
   CalendarClock,
-  Clock3,
   FileUp,
   Scale,
 } from 'lucide-react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
@@ -106,7 +105,7 @@ export default function GettingStartedModal({
       )}
 
       {step === 1 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <section className="card surface-muted">
             <div className="card-body gap-3 p-4">
               <FileUp className="size-6 text-info" />
@@ -123,29 +122,6 @@ export default function GettingStartedModal({
               >
                 {t('onboarding.importLink')}
               </Link>
-            </div>
-          </section>
-          <section className="card surface-muted">
-            <div className="card-body gap-3 p-4">
-              <Clock3 className="size-6 text-primary" />
-              <h3 className="card-title text-base">
-                {t('onboarding.manualTotalsTitle')}
-              </h3>
-              <p className="text-sm leading-relaxed text-base-content/70">
-                <Trans
-                  i18nKey="onboarding.manualTotals"
-                  ns="home"
-                  components={{
-                    settings: (
-                      <Link
-                        to="/settings?tab=advanced#manual-immersion-settings"
-                        className="link link-primary font-medium"
-                        onClick={onClose}
-                      />
-                    ),
-                  }}
-                />
-              </p>
             </div>
           </section>
         </div>

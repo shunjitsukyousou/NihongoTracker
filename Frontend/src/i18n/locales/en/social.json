@@ -13,31 +13,6 @@
     "review": "published a review",
     "showLess": "Show less"
   },
-  "comments": {
-    "add": "Add a comment",
-    "cancel": "Cancel",
-    "count": "{{count}}/1000",
-    "delete": "Delete",
-    "deleteConfirm": "Delete this comment? This cannot be undone.",
-    "edit": "Edit",
-    "edited": "Edited",
-    "empty": "No comments yet.",
-    "loadError": "Comments could not be loaded.",
-    "like": "Like reply",
-    "hideReplies": "Hide replies",
-    "jumpToParent": "Jump to replied comment",
-    "moreActions": "More comment actions",
-    "placeholder": "Write a reply...",
-    "reply": "Reply",
-    "replyingTo": "Replying to @{{username}}",
-    "replyingToComment": "Replying to @{{username}}: {{content}}",
-    "post": "Publish",
-    "save": "Save",
-    "show": "Show comments",
-    "showReplies_one": "View {{count}} reply",
-    "showReplies_other": "View {{count}} replies",
-    "unlike": "Unlike reply"
-  },
   "feed": {
     "empty": {
       "global": "There is no public activity yet."
@@ -60,9 +35,6 @@
     "minutes_other": "{{count}} minutes",
     "pages_one": "{{count}} page",
     "pages_other": "{{count}} pages"
-  },
-  "reactions": {
-    "like": "Like"
   },
   "posts": {
     "pin": "Pin to profile",

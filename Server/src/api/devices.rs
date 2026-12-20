@@ -223,6 +223,6 @@ pub async fn share_presence(State(app): State<App>, Body(body): Body) -> Result<
 }
 
 pub async fn presence(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    let is_shown = user::owner(&*app.owner(&name)?)["settings"]["socialPrivacy"]["immersionPresence"] != false;
-    Ok(Json(if is_shown { app.presence.current() } else { json!({ "active": false }) }))
+    drop(app.owner(&name)?);
+    Ok(Json(app.presence.current()))
 }

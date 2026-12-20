@@ -78,7 +78,6 @@ export interface IUser {
     customTheme?: ICustomTheme;
     customThemes?: ISavedCustomTheme[];
     profileThemeId?: string | null;
-    hideUnmatchedLogsAlert?: boolean;
     timezone?: string;
     weekStartsOn?: 0 | 1;
     dayStartHour?: number;
@@ -87,7 +86,6 @@ export interface IUser {
     statsLayout?: StatsGroupLayout[];
     profileLayout?: ProfileWidgetLayout[];
     notificationsLastViewedAt?: string | Date | null;
-    socialPrivacy?: ISocialPrivacySettings;
   };
   statsLayout?: StatsGroupLayout[];
   profileLayout?: ProfileWidgetLayout[];
@@ -97,25 +95,7 @@ export interface IUser {
   profileBaseTheme?: string;
   /** Resolved server-side from `customization.signatureStat` (profile reads). */
   signature?: { stat: SignatureStat; value: number } | null;
-  socialAccess?: {
-    profile: boolean;
-    statistics: boolean;
-    immersionActivity: boolean;
-  };
   matchPassword: (enteredPassword: string) => Promise<boolean>;
-}
-
-export type SocialVisibility = 'public' | 'private';
-
-export type CommentPermission = 'everyone' | 'nobody';
-
-export interface ISocialPrivacySettings {
-  profile: SocialVisibility;
-  immersionActivity: SocialVisibility;
-  statistics: SocialVisibility;
-  commenting?: CommentPermission;
-  /** A missing value means true. */
-  immersionPresence?: boolean;
 }
 
 /** The current Desktop Companion or extension session, from `GET /users/:username/immersion-presence`. */
@@ -160,8 +140,6 @@ export type ActivityType =
   | 'goal_completed'
   | 'post';
 
-export type ActivityReactionType = 'like';
-
 export interface ISocialActivity {
   _id: string;
   /** `deleted` is true when the author no longer exists. */
@@ -176,12 +154,7 @@ export interface ISocialActivity {
   targetType: string;
   targetId: string;
   metadata?: Record<string, unknown>;
-  visibility: SocialVisibility;
   importance: 'normal' | 'important';
-  reactionCounts: Partial<Record<ActivityReactionType, number>>;
-  currentReaction: ActivityReactionType | null;
-  commentCount: number;
-  canComment?: boolean;
   /** Log activities only: the current log, so the feed shows the same card as the profile. */
   log?: ILog | null;
   occurredAt: string;
@@ -200,23 +173,6 @@ export interface IMediaCommunityResponse {
     averageRating: number | null;
   };
   activities: ISocialActivity[];
-}
-
-export interface IActivityComment {
-  _id: string;
-  activity: string;
-  user: { _id: string; username: string; avatar?: string };
-  parentComment?: string | null;
-  parentCommentPreview?: {
-    _id: string;
-    user: { _id: string; username: string; avatar?: string };
-    content: string;
-  } | null;
-  content: string;
-  likeCount: number;
-  currentUserLiked: boolean;
-  editedAt?: string;
-  createdAt: string;
 }
 
 /** Mirrors Backend/src/types.ts: keep both lists in sync. */
@@ -446,14 +402,15 @@ export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
 export interface IUpdateLogRequest {
   description?: string;
   mediaTitle?: string;
-  time?: number;
+  /** Null clears the amount. Undefined keeps it. */
+  time?: number | null;
   date?: Date;
   type?: ILog['type'];
   contentId?: number;
-  episodes?: number;
-  volume?: number;
-  pages?: number;
-  chars?: number;
+  episodes?: number | null;
+  volume?: number | null;
+  pages?: number | null;
+  chars?: number | null;
   mediaId?: string;
   tags?: string[];
   /** VN only: the route of the log, or null to clear it. */
@@ -527,55 +484,10 @@ export interface IXpBreakdown {
   version: number;
 }
 
-export type XpCalculatorMode = 'direct' | 'inverse';
-export type XpCalculatorContextMode = 'personal' | 'simulation';
-export type XpCalculatorUnit = 'time' | 'chars' | 'pages' | 'episodes';
-
-export interface IXpCalculatorRequest {
-  mode: XpCalculatorMode;
-  contextMode: XpCalculatorContextMode;
-  type: ILog['type'];
-  mediaId?: string;
-  difficultyJiten?: number | null;
-  input?: Pick<ILog, 'time' | 'chars' | 'pages' | 'episodes'>;
-  targetXp?: number;
-  unit?: XpCalculatorUnit;
-  simulation?: {
-    categoryLevel?: number;
-    consumedDifficultyJiten?: number | null;
-    personalSpeedCph?: number | null;
-  };
-}
-
-export interface IXpCalculatorResponse {
-  xp: number;
-  breakdown: IXpBreakdown;
-  context: {
-    mode: XpCalculatorContextMode;
-    category: 'reading' | 'listening' | null;
-    categoryLevel: number;
-    consumedDifficultyJiten: number | null;
-    personalSpeedCph: number;
-    difficultyJiten: number | null;
-    comfortJiten: number;
-    targetDifficultyJiten: number;
-    bonusPercent: number;
-  };
-  inverse: {
-    targetXp: number;
-    unit: XpCalculatorUnit;
-    quantity: number;
-  } | null;
-}
-
-/** The feed activity of a log, so the log card can show likes and comments. */
+/** The feed activity of a log, so the log card can pin it. */
 export interface ILogSocial {
-  /** Null when the log has no feed activity yet. The first like, comment, or pin creates it. */
+  /** Null when the log has no feed activity yet. The first pin creates it. */
   activityId: string | null;
-  likes: number;
-  commentCount: number;
-  currentReaction: ActivityReactionType | null;
-  canComment: boolean;
 }
 
 export interface ILog {
@@ -624,7 +536,6 @@ export interface ILog {
   language?: string;
   /** VN only: the route read in this log. */
   vnRoute?: string | null;
-  matchDismissed?: boolean;
   manabeId?: string;
   media?: Pick<
     IContentMedia,
@@ -642,7 +553,6 @@ export interface ILog {
     };
   };
   tags?: ITag[] | string[];
-  private: boolean;
   isAdult: boolean;
 }
 
@@ -1248,7 +1158,6 @@ export interface IMediaReview {
   content: string;
   rating?: number;
   hasSpoilers: boolean;
-  likes: string[];
   editedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
@@ -1259,13 +1168,7 @@ export interface IMediaReview {
  * adding a new notification kind.
  */
 export type NotificationType =
-  | 'review_like'
-  | 'review_comment'
-  | 'comment_reply'
-  | 'comment_like'
   | 'mention'
-  | 'activity_reaction'
-  | 'activity_comment'
   | 'vn_ending_approved'
   | 'vn_ending_rejected'
   | 'achievement_unlocked'
@@ -1639,9 +1542,6 @@ export interface IMediaList {
   entryCount: number;
   /** Entry count per media type, e.g. { vn: 30 }. */
   entryTypeCounts?: Partial<Record<MediaListMediaType, number>>;
-  likeCount: number;
-  isLiked: boolean;
-  commentCount: number;
   clonedFrom?: { _id: string; title: string; user: string } | string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1651,16 +1551,6 @@ export interface IMediaList {
   preview?: IMediaDocument[];
   /** Only present on the "my lists" response when a media query is given. */
   containsMedia?: boolean;
-}
-
-export interface IMediaListComment {
-  _id: string;
-  list: string;
-  user: IUser;
-  content: string;
-  editedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export interface IInsightsSpeedPoint {

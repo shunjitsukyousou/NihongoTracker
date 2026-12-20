@@ -17,7 +17,6 @@ pub fn default_settings() -> Value {
         "blurAdultContent": true,
         "customThemes": [],
         "profileThemeId": null,
-        "hideUnmatchedLogsAlert": false,
         "hideAdultFromSearch": false,
         "timezone": "UTC",
         "weekStartsOn": 1,
@@ -28,11 +27,7 @@ pub fn default_settings() -> Value {
         "profileLayout": [],
         "notificationsLastViewedAt": null,
         "insightsDigest": { "weekly": false, "monthly": false },
-        "lastSeenChangelogAt": null,
-        "socialPrivacy": {
-            "profile": "public", "immersionActivity": "public", "statistics": "public",
-            "commenting": "everyone", "immersionPresence": true
-        }
+        "lastSeenChangelogAt": null
     })
 }
 
@@ -125,10 +120,6 @@ pub fn profile(store: &Store) -> Value {
             "followerCount": 0, "followingCount": 0,
             "isFollowing": false, "isFollowedBy": false, "mutualFollow": false
         }),
-    );
-    fields.insert(
-        "socialAccess".into(),
-        json!({ "profile": true, "statistics": true, "immersionActivity": true }),
     );
     user
 }

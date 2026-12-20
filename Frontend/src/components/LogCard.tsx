@@ -2,8 +2,6 @@ import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import { isMobileApp } from '../utils/nativeRuntime';
 import FeedCard from './social/FeedCard';
-import SocialActions from './social/SocialActions';
-import ActivityComments from './social/ActivityComments';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import { useMutation } from '@tanstack/react-query';
@@ -80,6 +78,7 @@ import {
 } from '../utils/vnRoutes';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { displayNameOf } from '../utils/displayName';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -167,6 +166,12 @@ type EditLogFormState = {
   tags: string[];
 };
 
+/** Null clears an amount that the log had. Undefined keeps the saved amount. */
+function amountChange(value: number, saved?: number | null): number | null | undefined {
+  if (value) return value;
+  return saved ? null : undefined;
+}
+
 function extractTagIds(tags?: ILog['tags']): string[] {
   if (!tags) return [];
 
@@ -185,7 +190,7 @@ interface LogCardProps {
   selectionMode?: boolean;
   /** Show the owner above the title, as in the global feed. */
   actor?: { username: string; avatar?: string; deleted?: boolean };
-  /** Replace `log.social`, for example with the counts of a feed activity. */
+  /** Replace `log.social`, for example with the feed activity of the log. */
   social?: ILogSocial | null;
   pinned?: boolean;
   domId?: string;
@@ -256,7 +261,6 @@ function LogCard({
   const editModalRef = useRef<HTMLDialogElement>(null);
   const { t: nt } = useTranslation('nav');
   const [nativeEditDirty, setNativeEditDirty] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
   const [discardEditOpen, setDiscardEditOpen] = useState(false);
   const requestEditClose = () => {
@@ -330,7 +334,7 @@ function LogCard({
           return key.some((k) => k === 'logs' || k === 'user');
         },
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
       toast.success(t('toast.deleted'));
       deleteModalRef.current?.close();
@@ -351,7 +355,7 @@ function LogCard({
           return key.some((k) => k === 'logs' || k === 'user');
         },
       });
-      queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
       toast.success(t('toast.updated'));
       setNativeEditDirty(false);
@@ -422,11 +426,11 @@ function LogCard({
               timezone
             )
           : undefined,
-      time: totalMinutes || undefined,
-      episodes: editData.episodes || undefined,
-      volume: editData.volume || undefined,
-      pages: editData.pages || undefined,
-      chars: editData.chars || undefined,
+      time: amountChange(totalMinutes, log.time),
+      episodes: amountChange(editData.episodes, log.episodes),
+      volume: amountChange(editData.volume, log.volume),
+      pages: amountChange(editData.pages, log.pages),
+      chars: amountChange(editData.chars, log.chars),
       tags: editData.tags,
       language: editLanguage !== logLanguage(log) ? editLanguage : undefined,
     };
@@ -691,9 +695,8 @@ function LogCard({
 
   const social = socialOverride !== undefined ? socialOverride : log.social;
   const activityId = social?.activityId ?? createdActivityId;
-  const commentsId = `log-${log._id}-comments`;
 
-  // Older logs and imports get their feed activity on the first like, comment, or pin.
+  // Older logs and imports get their feed activity on the first pin.
   async function ensureActivityId() {
     if (activityId) return activityId;
     const result = await ensureLogActivityFn(log._id);
@@ -715,16 +718,6 @@ function LogCard({
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
-  const { mutate: openComments, isPending: openingComments } = useMutation({
-    mutationFn: ensureActivityId,
-    onSuccess: () => setCommentsOpen(true),
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
-  function toggleComments() {
-    if (commentsOpen) setCommentsOpen(false);
-    else if (activityId) setCommentsOpen(true);
-    else if (!openingComments) openComments();
-  }
   const mediaHref =
     media && typeof media === 'object' && media.contentId && media.type
       ? `/${encodeURIComponent(media.type)}/${media.contentId}${logUser ? `/${encodeURIComponent(logUser)}` : ''}`
@@ -981,30 +974,8 @@ function LogCard({
                 </span>
               )}
             </div>
-
-            {social && !selectionMode && (
-              <div className="card-actions ml-auto items-center gap-0">
-                <SocialActions
-                  activityId={activityId}
-                  ensureActivityId={ensureActivityId}
-                  likes={social.likes}
-                  commentCount={social.commentCount}
-                  currentReaction={social.currentReaction}
-                  canComment={social.canComment}
-                  commentsOpen={commentsOpen}
-                  commentsId={commentsId}
-                  onToggleComments={toggleComments}
-                />
-              </div>
-            )}
           </footer>
       </FeedCard>
-
-      {social && commentsOpen && activityId && (
-        <div id={commentsId} className="pl-3 sm:pl-6">
-          <ActivityComments activityId={activityId} />
-        </div>
-      )}
       </div>
 
       <dialog

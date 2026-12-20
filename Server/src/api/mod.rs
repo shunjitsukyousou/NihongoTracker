@@ -353,10 +353,8 @@ fn api() -> Router<App> {
         .route("/users/me/customization", get(settings::customization).patch(settings::customize))
         .route("/users/me/custom-themes", put(settings::custom_themes))
         .route("/users/me/immersion-languages", put(settings::immersion_languages))
-        .route("/users/me/immersion-totals", post(settings::manual_immersion))
         .route("/users/settings/stats-layout", patch(settings::stats_layout))
         .route("/users/settings/profile-layout", patch(settings::profile_layout))
-        .route("/users/settings/social-privacy", patch(settings::social_privacy))
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/cleardata", post(settings::clear_data))
@@ -389,9 +387,6 @@ fn api() -> Router<App> {
         .route("/logs/stats/media", get(logs::title_stats))
         .route("/logs/stats/media/global", get(logs::title_stats))
         .route("/logs/media/recent", get(logs::of_title))
-        .route("/logs/untrackedlogs", get(logs::without_title))
-        .route("/logs/assign-media", put(logs::assign))
-        .route("/logs/dismiss-match", put(logs::dismiss))
         .route(
             "/logs/logfileimport",
             post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
@@ -430,7 +425,6 @@ fn api() -> Router<App> {
         .route("/media/{type}/{id}/community", get(media::community))
         .route("/media/{type}/{id}/reviews", get(media::reviews).post(media::add_review))
         .route("/media/{type}/{id}/reviews/{review}", put(media::edit_review).delete(media::delete_review))
-        .route("/media/{type}/{id}/reviews/{review}/like", post(media::like_review))
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
@@ -447,10 +441,7 @@ fn api() -> Router<App> {
         .route("/lists/{id}", get(lists::read).put(lists::update).delete(lists::delete))
         .route("/lists/{id}/entries", post(lists::add_entry))
         .route("/lists/{id}/entries/{type}/{media}", delete(lists::remove_entry))
-        .route("/lists/{id}/like", post(lists::like))
         .route("/lists/{id}/clone", post(lists::copy))
-        .route("/lists/{id}/comments", get(lists::comments).post(lists::add_comment))
-        .route("/lists/{id}/comments/{comment}", delete(lists::delete_comment))
         .route("/texthooker/recent", get(texthooker::recent))
         .route("/texthooker/blank", post(texthooker::create))
         .route("/texthooker/room/{id}/exists", get(texthooker::room_exists))
@@ -474,16 +465,6 @@ fn api() -> Router<App> {
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))
         .route("/activities/{id}/pin", put(activities::pin))
-        .route("/activities/{id}/reaction", put(activities::react).delete(activities::unreact))
-        .route("/activities/{id}/comments", get(activities::comments).post(activities::add_comment))
-        .route(
-            "/activities/{id}/comments/{comment}",
-            patch(activities::edit_comment).delete(activities::delete_comment),
-        )
-        .route(
-            "/activities/{id}/comments/{comment}/like",
-            put(activities::like_comment).delete(activities::unlike_comment),
-        )
         .fallback(missing)
         .method_not_allowed_fallback(missing)
 }

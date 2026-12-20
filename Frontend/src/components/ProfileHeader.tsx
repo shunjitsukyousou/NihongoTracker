@@ -1,14 +1,11 @@
 import ProfileNavbar from './ProfileNavbar';
 import { displayNameOf, hasDisplayName } from '../utils/displayName';
 import { useTranslation } from 'react-i18next';
-import {
-  getApiErrorMessage,
-  isPrivateProfileError,
-} from '../utils/apiError';
+import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { Inbox, Lock, Share2 } from 'lucide-react';
+import { Inbox, Share2 } from 'lucide-react';
 import { getUserFn } from '../api/trackerApi';
 import { AxiosError } from 'axios';
 import { useQuery } from '@tanstack/react-query';
@@ -32,34 +29,6 @@ import {
 } from '../utils/appTheme';
 import { useStatsLanguage } from '../store/statsLanguage';
 
-function PrivateProfileNotice({ username }: { username: string }) {
-  const { t } = useTranslation('profile');
-
-  return (
-    <main className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-base-200 px-4 pb-16 pt-28">
-      <div className="card surface w-full max-w-xl">
-        <div className="card-body items-center gap-4 p-8 text-center sm:p-12">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Lock className="h-8 w-8" aria-hidden="true" />
-          </div>
-          <h1 className="card-title text-2xl">
-            {t('privateProfile.title')}
-          </h1>
-          <p className="max-w-md text-base-content/80">
-            {t('privateProfile.description', { username })}
-          </p>
-          <p className="max-w-md text-sm text-base-content/70">
-            {t('privateProfile.hint')}
-          </p>
-          <Link to="/" className="btn btn-primary mt-2">
-            {t('privateProfile.backHome')}
-          </Link>
-        </div>
-      </div>
-    </main>
-  );
-}
-
 export default function ProfileHeader() {
   const { t } = useTranslation('profile');
   const { username = '' } = useParams<{ username: string }>();
@@ -77,14 +46,11 @@ export default function ProfileHeader() {
     queryFn: () => getUserFn(username as string, statsLanguage),
     staleTime: Infinity,
   });
-  const isPrivateProfile = isPrivateProfileError(userError);
   const banner = useOfflineImage(user?.banner);
 
   useLayoutEffect(() => {
-    const profileTheme = isPrivateProfile ? undefined : user?.profileTheme;
-    const profileBaseTheme = isPrivateProfile
-      ? undefined
-      : user?.profileBaseTheme;
+    const profileTheme = user?.profileTheme;
+    const profileBaseTheme = user?.profileBaseTheme;
     if (!profileTheme && !profileBaseTheme) return;
 
     const applyProfileTheme = () =>
@@ -104,10 +70,10 @@ export default function ProfileHeader() {
           : undefined,
       );
     };
-  }, [isPrivateProfile, user?.profileTheme, user?.profileBaseTheme, currentUser]);
+  }, [user?.profileTheme, user?.profileBaseTheme, currentUser]);
 
   useEffect(() => {
-    if (!userError || isPrivateProfile) return;
+    if (!userError) return;
 
     if (userError instanceof AxiosError && userError.response?.status === 404) {
       navigate('/404', { replace: true });
@@ -115,7 +81,7 @@ export default function ProfileHeader() {
     }
 
     toast.error(getApiErrorMessage(userError));
-  }, [isPrivateProfile, navigate, userError]);
+  }, [navigate, userError]);
 
   const customization = user?.customization;
   const nameEffect = getNameEffectRender(customization);
@@ -127,10 +93,6 @@ export default function ProfileHeader() {
     user?.signature?.value
   );
   const isOwnProfile = currentUser?.username === user?.username;
-
-  if (isPrivateProfile) {
-    return <PrivateProfileNotice username={username} />;
-  }
 
   return (
     // The owner's profile accent stays scoped here when no full profile theme
@@ -230,7 +192,7 @@ export default function ProfileHeader() {
                   {t('social.recommendations')}
                 </Link>
               )}
-              {currentUser && isOwnProfile && user?.socialAccess?.statistics !== false && (
+              {currentUser && isOwnProfile && (
                 <button
                   type="button"
                   onClick={() => setShareOpen(true)}
@@ -252,11 +214,7 @@ export default function ProfileHeader() {
           onClose={() => setShareOpen(false)}
         />
       )}
-      <ProfileNavbar
-        username={user?.username}
-        canViewStatistics={user?.socialAccess?.statistics}
-        canViewImmersionActivity={user?.socialAccess?.immersionActivity}
-      />
+      <ProfileNavbar username={user?.username} />
       <Outlet context={{ user, username } satisfies OutletProfileContextType} />
     </div>
   );

@@ -12,11 +12,9 @@ use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, Log};
 use crate::media::{pick, PREVIEW, TYPES};
-use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
-use crate::xp::round;
 
 const MAX_DISPLAY_NAME: usize = 32;
 const MAX_ABOUT: usize = 2000;
@@ -33,8 +31,6 @@ const PROFILE_WIDGETS: [&str; 9] = [
     "profileStats", "about", "favorites", "currentMedia", "progressStats", "immersionActivity", "immersionGoals",
     "duels", "achievements",
 ];
-const VISIBILITIES: [&str; 4] = ["public", "followers", "following", "private"];
-const COMMENT_PERMISSIONS: [&str; 4] = ["everyone", "followers", "following", "nobody"];
 /// Keep this list aligned with the themes in the frontend.
 const BASE_THEMES: [&str; 19] = [
     "light", "dark", "winter", "cupcake", "bumblebee", "emerald", "corporate", "valentine", "garden", "cmyk", "retro",
@@ -44,8 +40,6 @@ const THEME_COLORS: [&str; 5] = ["background", "foreground", "primary", "seconda
 const MAX_THEMES: usize = 10;
 const MAX_FAVORITES: usize = 50;
 const MAX_FAVORITE_NOTE: usize = 500;
-const MAX_MANUAL_HOURS: f64 = 100_000.0;
-const MAX_MANUAL_CHARS: f64 = 10_000_000_000.0;
 
 /// The profile form. It sends all values as text.
 #[derive(Default)]
@@ -123,7 +117,7 @@ fn edit(user: &mut Value, form: &Form) -> Result<()> {
         }
         user["discordId"] = json!(id);
     }
-    for field in ["blurAdultContent", "hideAdultFromSearch", "hideUnmatchedLogsAlert"] {
+    for field in ["blurAdultContent", "hideAdultFromSearch"] {
         if let Some(value) = form.text(field) {
             user["settings"][field] = json!(value == "true");
         }
@@ -295,38 +289,6 @@ pub fn profile_layout(store: &mut Store, body: &Value) -> Result<Value> {
     Ok(json!({ "message": "Profile layout updated successfully", "profileLayout": layout }))
 }
 
-pub fn social_privacy(store: &mut Store, body: &Value) -> Result<Value> {
-    let wanted = &body["socialPrivacy"];
-    if !wanted.is_object() {
-        return fail("privacy.invalidSettings", "Social privacy settings are required");
-    }
-    let invalid = |field: &str| {
-        let error = ApiError::new("privacy.invalidVisibility", 400, format!("Invalid visibility for {field}"));
-        error.params(json!({ "field": field }))
-    };
-    let mut next = json!({});
-    for (field, choices, default) in [
-        ("profile", VISIBILITIES, "public"),
-        ("immersionActivity", VISIBILITIES, "public"),
-        ("statistics", VISIBILITIES, "public"),
-        ("commenting", COMMENT_PERMISSIONS, "everyone"),
-    ] {
-        let value = if wanted[field].is_null() { default } else { wanted[field].as_str().unwrap_or_default() };
-        if !choices.contains(&value) {
-            return Err(invalid(field));
-        }
-        next[field] = json!(value);
-    }
-    next["immersionPresence"] = match wanted.get("immersionPresence") {
-        // A client without this field keeps the saved value.
-        None => json!(owner(store)["settings"]["socialPrivacy"]["immersionPresence"] != false),
-        Some(value) if value.is_boolean() => value.clone(),
-        Some(_) => return Err(invalid("immersionPresence")),
-    };
-    set(store, "socialPrivacy", next.clone())?;
-    Ok(json!({ "message": "Social privacy updated successfully", "socialPrivacy": next }))
-}
-
 pub fn digest(store: &mut Store, body: &Value) -> Result<Value> {
     let mut next = crate::insights::digest(store);
     for field in ["weekly", "monthly"] {
@@ -494,31 +456,6 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<()> {
     store.apply(vec![user::change(store, |user| user["favorites"] = json!(favorites))])
 }
 
-/// Adds time and characters from before the app. They count only in the totals of the statistics.
-pub fn add_manual_immersion(store: &mut Store, body: &Value) -> Result<Value> {
-    let invalid = || ApiError::invalid("Invalid immersion totals");
-    let read = |field: &str| body[field].as_f64().filter(|value| *value >= 0.0).ok_or_else(invalid);
-    let chars = read("chars")?;
-    let hours = match body["mode"].as_str() {
-        Some("total") => vec![("time", read("totalHours")?)],
-        Some("split") => vec![("readingTime", read("readingHours")?), ("listeningTime", read("listeningHours")?)],
-        _ => return Err(invalid()),
-    };
-    let sum: f64 = hours.iter().map(|(_, hours)| hours).sum();
-    if chars.fract() != 0.0 || chars > MAX_MANUAL_CHARS || sum > MAX_MANUAL_HOURS || (sum == 0.0 && chars == 0.0) {
-        return Err(invalid());
-    }
-    let mut manual = json!({});
-    for field in ["time", "readingTime", "listeningTime", "chars"] {
-        manual[field] = number(owner(store)["manualImmersion"][field].as_f64().unwrap_or(0.0));
-    }
-    let mut add = |field: &str, value: f64| manual[field] = number(manual[field].as_f64().unwrap_or(0.0) + value);
-    add("chars", chars);
-    hours.into_iter().for_each(|(field, hours)| add(field, round(hours * 60.0, 1.0)));
-    store.apply(vec![user::change(store, |user| user["manualImmersion"] = manual.clone())])?;
-    Ok(manual)
-}
-
 /// Deletes the logs and everything that belongs to them, and resets the settings. The names, the
 /// favorites, the media lists, the reviews, and the customization stay.
 pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> {
@@ -531,8 +468,8 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
     let media = store.all_media().filter_map(|media| media["contentId"].as_str());
     changes.extend(media.map(|id| Change::DeleteMedia(id.into())));
     let deleted = [
-        Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Reaction, Kind::Comment, Kind::PlaySession,
-        Kind::Forecast, Kind::Notification,
+        Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::PlaySession, Kind::Forecast,
+        Kind::Notification,
     ];
     for kind in deleted {
         changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));
@@ -547,7 +484,6 @@ pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> 
         user["titles"] = json!([]);
         user["pinnedActivity"] = Value::Null;
         user["settings"] = user::default_settings();
-        user["manualImmersion"] = json!({});
     }));
     store.apply(changes)?;
     files.iter().for_each(|url| uploads::delete(folder, url));

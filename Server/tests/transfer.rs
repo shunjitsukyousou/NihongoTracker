@@ -56,8 +56,11 @@ async fn exports_logs_and_reads_them_back() {
     assert_eq!(status, 200);
     assert!(disposition.contains("nihongotracker-export-learner-"));
     let text = String::from_utf8(bytes).unwrap();
-    assert!(text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language\n"), "{text}");
-    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja"), "{text}");
+    assert!(
+        text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language,volume,mediaTitle,unknownDate,vnRoute\n"),
+        "{text}"
+    );
+    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja,,,,\n"), "{text}");
 
     let other = new_server();
     let (status, result) = import(&other, Some("other"), &text).await;
@@ -73,6 +76,26 @@ async fn exports_logs_and_reads_them_back() {
     let (_, again) = import(&other, Some("other"), &text).await;
     assert_eq!(again["message"], "0 logs imported successfully\n2 duplicate logs skipped");
     assert_eq!(get(&other, "/users/learner/logs").await.as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn an_export_keeps_fractions_and_log_details() {
+    let app = new_server();
+    add(&app, json!({ "type": "video", "time": 12.5, "mediaTitle": "My stream" })).await;
+    add(&app, json!({ "type": "video", "time": 0 })).await;
+    add(&app, json!({ "type": "audio", "time": 3, "unknownDate": true })).await;
+    let (_, bytes, _) = download(&app, "/users/export/csv", None).await;
+    let text = String::from_utf8(bytes).unwrap();
+
+    let other = new_server();
+    let (status, result) = import(&other, None, &text).await;
+    assert_eq!((status, &result["message"]), (200, &json!("3 logs imported successfully")), "{text}");
+    let logs = get(&other, "/users/learner/logs").await;
+    let logs = logs.as_array().unwrap();
+    let stream = logs.iter().find(|log| log["mediaTitle"] == "My stream").unwrap();
+    assert_eq!(stream["time"], 12.5);
+    assert!(logs.iter().any(|log| log["type"] == "video" && log["time"].as_f64() == Some(0.0)));
+    assert!(logs.iter().any(|log| log["type"] == "audio" && log["unknownDate"] == true));
 }
 
 #[tokio::test]

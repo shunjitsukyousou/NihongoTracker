@@ -10,7 +10,6 @@
     "customization": "Customization",
     "account": "Account",
     "preferences": "Preferences",
-    "privacy": "Privacy",
     "advanced": "Advanced",
     "help": "Help",
     "legal": "Help and legal documents",
@@ -143,7 +142,6 @@
     "profile": "Profile"
   },
   "links": {
-    "calculator": "Calculator",
     "android": "Android app",
     "desktop": "Desktop app",
     "features": "Features",
@@ -172,7 +170,6 @@
   "titles": {
     "notFound": "Page not found",
     "about": "About",
-    "calculator": "Calculator",
     "createLog": "Create Log",
     "sessionTimer": "Session timer",
     "android": "Android app",
@@ -183,7 +180,6 @@
     "home": "Home",
     "list": "List",
     "lists": "Lists",
-    "matchMedia": "Match Media",
     "mediaDetails": "{{type}} Details",
     "notifications": "Notifications",
     "recommendations": "Recommendations",

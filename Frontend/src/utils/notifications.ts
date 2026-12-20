@@ -3,7 +3,6 @@ import {
   Bell,
   Flag,
   Flame,
-  Heart,
   MessageCircle,
   Megaphone,
   Target,
@@ -16,13 +15,7 @@ import { INotificationListItem, NotificationType } from '../types';
 type NotificationKind = NotificationType;
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
-  review_like: Heart,
-  review_comment: MessageCircle,
-  comment_reply: MessageCircle,
-  comment_like: Heart,
   mention: MessageCircle,
-  activity_reaction: Heart,
-  activity_comment: MessageCircle,
   vn_ending_approved: Flag,
   vn_ending_rejected: Flag,
   achievement_unlocked: Trophy,
@@ -36,13 +29,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
 
 /** Soft accent for the standalone icon tile (shown when there is no avatar). */
 const ACCENTS: Partial<Record<NotificationKind, string>> = {
-  review_like: 'text-error bg-error/10',
-  comment_like: 'text-error bg-error/10',
-  review_comment: 'text-info bg-info/10',
-  comment_reply: 'text-info bg-info/10',
   mention: 'text-info bg-info/10',
-  activity_reaction: 'text-error bg-error/10',
-  activity_comment: 'text-info bg-info/10',
   achievement_unlocked: 'text-warning bg-warning/10',
   level_up: 'text-warning bg-warning/10',
   goal_completed: 'text-success bg-success/10',
@@ -58,13 +45,7 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
  * a translucent background lets the avatar show through and the icon vanishes.
  */
 const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
-  review_like: 'bg-error text-error-content',
-  comment_like: 'bg-error text-error-content',
-  review_comment: 'bg-info text-info-content',
-  comment_reply: 'bg-info text-info-content',
   mention: 'bg-info text-info-content',
-  activity_reaction: 'bg-error text-error-content',
-  activity_comment: 'bg-info text-info-content',
   achievement_unlocked: 'bg-warning text-warning-content',
   level_up: 'bg-warning text-warning-content',
   goal_completed: 'bg-success text-success-content',

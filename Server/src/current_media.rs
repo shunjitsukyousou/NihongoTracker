@@ -1,5 +1,5 @@
 //! The current media widget of the profile: up to three unfinished titles that the owner logged in
-//! the last 30 days. Private logs do not count, because the profile shows the widget.
+//! the last 30 days.
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
@@ -57,7 +57,7 @@ pub fn candidates(store: &Store, now: DateTime<Utc>) -> Vec<Candidate> {
     let since = now - Duration::days(RECENT_DAYS);
     let mut last: HashMap<(String, String), DateTime<Utc>> = HashMap::new();
     let mut totals: HashMap<(String, String), Totals> = HashMap::new();
-    for log in store.logs().filter(|log| !log.private && TYPES.contains(&log.kind.as_str())) {
+    for log in store.logs().filter(|log| TYPES.contains(&log.kind.as_str())) {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
         let key = (log.kind.clone(), id.to_string());
         if log.date >= since && log.date <= now {

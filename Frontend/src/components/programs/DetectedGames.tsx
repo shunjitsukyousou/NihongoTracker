@@ -8,7 +8,6 @@ import TitleSearch from './TitleSearch';
 import type { SearchResultType } from '../../types';
 import {
   getDetectedGamesFn,
-  ignoreProgramFn,
   saveCustomProgramFn,
   saveProgramFn,
   type IDetectedGame,
@@ -16,7 +15,6 @@ import {
 } from '../../api/programsApi';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { confirmDialog } from '../../utils/confirmDialog';
 
 type Mode = 'title' | 'custom';
 
@@ -51,19 +49,6 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
-  const ignore = useMutation({
-    mutationFn: () => ignoreProgramFn(game._id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['programs'] }),
-    onError: (error) => toast.error(getApiErrorMessage(error)),
-  });
-
-  const confirmIgnore = async () => {
-    const message = t('programs.detected.ignoreConfirm', { name: game.process });
-    if (await confirmDialog(message, { confirmLabel: t('programs.detected.ignore') })) {
-      ignore.mutate();
-    }
-  };
-
   const submitCustom = (event: FormEvent) => {
     event.preventDefault();
     saveCustom.mutate();
@@ -71,19 +56,14 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
 
   return (
     <li className="surface-muted space-y-3 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-medium" title={game.title}>{game.title || game.process}</p>
-          <p className="truncate text-xs text-base-content/70" title={game.path}>
-            {game.process}
-            {game.engine ? ` · ${game.engine}` : ''}
-            {' · '}
-            {t('programs.detected.playedFor', { time: duration(game.seconds) })}
-          </p>
-        </div>
-        <Button size="sm" appearance="ghost" disabled={ignore.isPending} onClick={() => void confirmIgnore()}>
-          {t('programs.detected.ignore')}
-        </Button>
+      <div className="min-w-0">
+        <p className="truncate font-medium" title={game.title}>{game.title || game.process}</p>
+        <p className="truncate text-xs text-base-content/70" title={game.path}>
+          {game.process}
+          {game.engine ? ` · ${game.engine}` : ''}
+          {' · '}
+          {t('programs.detected.playedFor', { time: duration(game.seconds) })}
+        </p>
       </div>
       <div className="join" role="group">
         {(['title', 'custom'] as const).map((option) => (

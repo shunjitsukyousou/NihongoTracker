@@ -14,7 +14,6 @@ import {
   IComparisonStats,
   getMediaReviewsFn,
   editMediaReviewFn,
-  toggleMediaReviewLikeFn,
   deleteMediaReviewFn,
   updateMediaCompletionStatusFn,
   adminUpdateMediaFn,
@@ -370,28 +369,6 @@ function MediaDetails() {
           ? error.response?.data?.message || error.message
           : 'Failed to update review';
       toast.error(errorMessage);
-    },
-  });
-
-  const likeReviewMutation = useMutation({
-    mutationFn: (reviewId: string) => {
-      if (!mediaDocument?.contentId || !mediaDocument?.type) {
-        throw new Error('Media ID and type are required');
-      }
-      return toggleMediaReviewLikeFn(
-        mediaDocument.contentId,
-        mediaDocument.type,
-        reviewId
-      );
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [
-          'mediaReviews',
-          mediaDocument?.contentId,
-          mediaDocument?.type,
-        ],
-      });
     },
   });
 
@@ -2241,12 +2218,6 @@ function MediaDetails() {
                         currentUserId={currentUser?._id}
                         onEdit={setEditingReview}
                         onDelete={setDeletingReviewId}
-                        onLike={(reviewId) =>
-                          likeReviewMutation.mutate(reviewId)
-                        }
-                        likeDisabled={
-                          likeReviewMutation.isPending || !currentUser
-                        }
                         ratingColorClass="bg-primary"
                       />
                     ))}

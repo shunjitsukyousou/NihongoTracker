@@ -99,12 +99,6 @@ interface ICustomProgramInput extends IProgramInput {
   logType: ILog['type'];
 }
 
-interface IIgnoredProgram {
-  _id: string;
-  process: string;
-  createdAt: string;
-}
-
 type ProgramTarget = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
 
 /** With `detected`, the time of that detected game moves to a play session of the new program. */
@@ -170,17 +164,4 @@ export async function discardPlaySessionFn(id: string) {
 export async function getDetectedGamesFn() {
   const { data } = await api.get<IDetectedGame[]>('programs/detected');
   return data;
-}
-
-export async function getIgnoredProgramsFn() {
-  const { data } = await api.get<IIgnoredProgram[]>('programs/ignored');
-  return data;
-}
-
-export async function ignoreProgramFn(id: string) {
-  await api.post('programs/ignored', { id });
-}
-
-export async function restoreProgramFn(id: string) {
-  await api.delete('programs/ignored', { data: { id } });
 }

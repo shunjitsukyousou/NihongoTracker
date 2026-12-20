@@ -68,25 +68,6 @@ pub async fn remove_entry(
     Ok(Json(lists::remove_entry(&mut app.store(), &id, &kind, &media_id)?))
 }
 
-pub async fn like(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(lists::toggle_like(&mut app.store(), &id)?))
-}
-
 pub async fn copy(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Created {
     Ok((StatusCode::CREATED, Json(lists::copy(&mut app.store(), &id, &body)?)))
-}
-
-pub async fn comments(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(lists::list_comments(&app.store(), &id)?))
-}
-
-pub async fn add_comment(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Created {
-    Ok((StatusCode::CREATED, Json(lists::add_comment(&mut app.store(), &id, &body)?)))
-}
-
-pub async fn delete_comment(
-    State(app): State<App>,
-    Path((id, comment_id)): Path<(String, String)>,
-) -> Result<Json<Value>> {
-    Ok(Json(lists::delete_comment(&mut app.store(), &id, &comment_id)?))
 }

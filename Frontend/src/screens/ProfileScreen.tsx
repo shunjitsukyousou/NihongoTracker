@@ -97,9 +97,6 @@ function ProfileScreen() {
   const limit = 10;
   const { user, username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedUser } = useUserDataStore();
-  const canViewStatistics = user?.socialAccess?.statistics !== false;
-  const canViewImmersionActivity =
-    user?.socialAccess?.immersionActivity !== false;
   const { getCurrentTime, getDayBounds, formatDateOnly, formatDate } =
     useDateFormatting();
   const [showFullAbout, setShowFullAbout] = useState(false);
@@ -436,7 +433,7 @@ function ProfileScreen() {
     },
     initialPageParam: 1,
     staleTime: Infinity,
-    enabled: Boolean(username && canViewImmersionActivity),
+    enabled: Boolean(username),
   });
 
   const displayedLogs = (() => {
@@ -717,7 +714,7 @@ function ProfileScreen() {
   // owner configured in Settings → Profile (see resolveProfileLayout).
   const widgetNodes: Partial<Record<ProfileWidgetId, React.ReactNode>> = {
     profileStats:
-      username && canViewStatistics ? (
+      username ? (
         <ProfileStatsBand username={username} />
       ) : null,
     about: (
@@ -790,7 +787,7 @@ function ProfileScreen() {
         blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
       />
     ) : null,
-    progressStats: canViewStatistics ? (
+    progressStats: (
       <div className="card w-full surface">
         <div className="card-body w-full p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -855,8 +852,8 @@ function ProfileScreen() {
           </div>
         </div>
       </div>
-    ) : null,
-    immersionActivity: canViewImmersionActivity ? (
+    ),
+    immersionActivity: (
       <div className="card w-full surface overflow-visible">
         <div className="card-body w-full p-4 sm:p-6 overflow-visible">
           <h2 className="card-title mb-4">{t('activity.title')}</h2>
@@ -868,7 +865,7 @@ function ProfileScreen() {
           )}
         </div>
       </div>
-    ) : null,
+    ),
     immersionGoals: username ? <ImmersionGoals username={username} /> : null,
     achievements: username ? (
       <AchievementShowcaseWidget username={username} />

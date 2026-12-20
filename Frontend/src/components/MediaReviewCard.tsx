@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Ellipsis, Pencil, Share2, Trash } from 'lucide-react';
 import { toast } from 'react-toastify';
-import LikeButton from './LikeButton';
 import { IMediaReview } from '../types';
 import UserAvatar from './UserAvatar';
 import { displayNameOf } from '../utils/displayName';
@@ -12,8 +11,6 @@ interface MediaReviewCardProps {
   currentUserId?: string;
   onEdit: (review: IMediaReview) => void;
   onDelete: (reviewId: string) => void;
-  onLike: (reviewId: string) => void;
-  likeDisabled?: boolean;
   ratingColorClass?: string;
 }
 
@@ -22,8 +19,6 @@ function MediaReviewCard({
   currentUserId,
   onEdit,
   onDelete,
-  onLike,
-  likeDisabled = false,
   ratingColorClass = 'bg-primary',
 }: MediaReviewCardProps) {
   const { t } = useTranslation('media');
@@ -184,16 +179,6 @@ function MediaReviewCard({
         >
           {t('reviewCard.readFull')}
         </Link>
-
-        <div className="flex items-center mt-4">
-          <LikeButton
-            isLiked={review.likes.includes(currentUserId || '')}
-            likesCount={review.likes.length}
-            onToggleLike={() => onLike(review._id)}
-            disabled={likeDisabled}
-            size="xs"
-          />
-        </div>
       </div>
     </div>
   );

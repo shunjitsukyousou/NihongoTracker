@@ -61,6 +61,39 @@ CREATE TABLE IF NOT EXISTS sync_info (
 ) STRICT;
 ";
 
+/// Kinds of documents that older versions kept. `anilist` held the AniList link with its access
+/// token. The others held likes, comments, and ignored programs.
+const RETIRED_KINDS: [&str; 5] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram"];
+
+/// Removes the data of removed features, so the app and its backups do not keep it. `read_all`
+/// reads only known kinds, so without this step the rows stay in the file.
+fn remove_retired(db: &Connection) -> Result<()> {
+    for kind in RETIRED_KINDS {
+        db.execute("DELETE FROM documents WHERE kind = ?1", [kind])?;
+        db.execute("DELETE FROM sync_stamps WHERE substr(key, 1, length(?1)) = ?1", [format!("doc/{kind}/")])?;
+    }
+    db.execute(
+        "DELETE FROM sync_out WHERE json_extract(entry, '$.t') = 'doc'
+         AND json_extract(entry, '$.kind') IN ('reaction', 'comment', 'listComment', 'ignoredProgram')",
+        [],
+    )?;
+    // Past immersion totals, the social privacy settings, and the alert of the match page.
+    let fields = ["$.manualImmersion", "$.settings.socialPrivacy", "$.settings.hideUnmatchedLogsAlert"];
+    for field in fields {
+        db.execute(
+            "UPDATE documents SET body = json_remove(body, ?1) WHERE kind = 'user' AND json_type(body, ?1) IS NOT NULL",
+            [field],
+        )?;
+    }
+    // The likes of lists and reviews.
+    db.execute(
+        "UPDATE documents SET body = json_remove(body, '$.liked')
+         WHERE kind IN ('mediaList', 'review') AND json_type(body, '$.liked') IS NOT NULL",
+        [],
+    )?;
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
     User,
@@ -70,10 +103,6 @@ pub enum Kind {
     MediaStatus,
     Review,
     MediaList,
-    ListComment,
-    /// The like of a feed entry. Its ID is the one of the entry.
-    Reaction,
-    Comment,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
     /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
@@ -88,8 +117,6 @@ pub enum Kind {
     Program,
     /// The time that a program had the focus, before the user logs it or discards it.
     PlaySession,
-    /// A program that the user marked as not a game. Its ID is the lowercase path of the file.
-    IgnoredProgram,
     /// A plan to finish a title by a date.
     Forecast,
     Notification,
@@ -101,12 +128,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 23] = [
+    const ALL: [Kind; 19] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
-        Kind::ListComment, Kind::Reaction, Kind::Comment, Kind::HiddenRecommendation,
-        Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program, Kind::PlaySession,
-        Kind::IgnoredProgram, Kind::Forecast, Kind::Notification, Kind::VnRoute,
-        Kind::VnEnding, Kind::AnkiDeck,
+        Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
+        Kind::PlaySession, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
@@ -120,7 +145,6 @@ impl Kind {
                 | Kind::ApiKey
                 | Kind::Program
                 | Kind::PlaySession
-                | Kind::IgnoredProgram
                 | Kind::Notification
         )
     }
@@ -138,9 +162,6 @@ impl Kind {
             Kind::MediaStatus => "mediaStatus",
             Kind::Review => "review",
             Kind::MediaList => "mediaList",
-            Kind::ListComment => "listComment",
-            Kind::Reaction => "reaction",
-            Kind::Comment => "comment",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",
@@ -148,7 +169,6 @@ impl Kind {
             Kind::ApiKey => "apiKey",
             Kind::Program => "program",
             Kind::PlaySession => "playSession",
-            Kind::IgnoredProgram => "ignoredProgram",
             Kind::Forecast => "forecast",
             Kind::Notification => "notification",
             Kind::VnRoute => "vnRoute",
@@ -249,11 +269,19 @@ impl Store {
         let copied = self.copy_tables();
         self.db.execute("DETACH DATABASE backup", [])?;
         copied?;
+        remove_retired(&self.db)?;
         self.logs.clear();
         self.media.clear();
         self.documents.clear();
         self.lines.clear();
         self.read_all()?;
+        // A backup from before the first sync has another owner ID. The other computers ignore it.
+        if let Some(shared) = self.sync_info("owner") {
+            let local = crate::user::owner_id(self);
+            if !local.is_empty() {
+                self.rename_owner(&local, &shared)?;
+            }
+        }
         // The other computers must get the data of the backup, and lose the records that it does not have.
         if self.journal.is_some() {
             self.journal_all(true)?;
@@ -307,8 +335,7 @@ impl Store {
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
-        // Older versions kept the AniList link here, with its access token.
-        db.execute("DELETE FROM documents WHERE kind = 'anilist'", [])?;
+        remove_retired(&db)?;
         let mut store = Self {
             db,
             logs: HashMap::new(),
@@ -716,12 +743,22 @@ impl Store {
             }
         }
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
+        let fresh: Vec<(String, &Value)> = newest
+            .into_iter()
+            .filter(|(key, entry)| {
+                let stamp = entry["s"].as_str().unwrap_or_default();
+                !self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp)
+            })
+            .collect();
+        let deleted: HashSet<&str> = fresh
+            .iter()
+            .filter(|(_, entry)| entry["t"].as_str() == Some("log") && entry["b"].is_null())
+            .filter_map(|(_, entry)| entry["id"].as_str())
+            .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
-        for (key, entry) in newest {
+        let mut duplicates = Vec::new();
+        for (key, entry) in fresh {
             let stamp = entry["s"].as_str().unwrap_or_default().to_string();
-            if self.stamp_of(&key).is_some_and(|known| known >= stamp) {
-                continue;
-            }
             let id = entry["id"].as_str().unwrap_or_default();
             let body = &entry["b"];
             match entry["t"].as_str() {
@@ -733,6 +770,26 @@ impl Store {
                 }
                 Some("log") => {
                     let Ok(log) = serde_json::from_value::<Log>(body.clone()) else { continue };
+                    // Two computers can have the same log with different IDs, for example after
+                    // the same import on both. All computers keep the log with the lower ID.
+                    let twin = log.client_operation_id.as_deref().and_then(|key| {
+                        self.logs.values().find(|other| {
+                            other.id != log.id
+                                && other.client_operation_id.as_deref() == Some(key)
+                                && !deleted.contains(other.id.as_str())
+                        })
+                    });
+                    if let Some(twin) = twin {
+                        if twin.id < log.id {
+                            if let Some(journal) = self.journal.as_mut() {
+                                journal.see(&stamp);
+                            }
+                            stamps.push(Stamp { key, stamp, entry: None });
+                            continue;
+                        }
+                        titles.extend(twin.media_id.clone());
+                        duplicates.push(Change::DeleteLog(twin.id.clone()));
+                    }
                     let title = &entry["m"];
                     let content = title["contentId"].as_str();
                     if let Some(content) = content.filter(|content| !self.media.contains_key(*content)) {
@@ -772,7 +829,15 @@ impl Store {
             stamps.push(Stamp { key, stamp, entry: None });
         }
         let applied = stamps.len();
-        self.save(changes, stamps)?;
+        // The other computers must also lose the duplicates, so these deletions go to the journal.
+        stamps.extend(self.journal_entries(&duplicates));
+        // A deleted log can have the same operation ID as a new log. Delete first, because the
+        // operation ID is unique.
+        let (mut ordered, others): (Vec<Change>, Vec<Change>) =
+            changes.into_iter().partition(|change| matches!(change, Change::DeleteLog(_)));
+        ordered.extend(duplicates);
+        ordered.extend(others);
+        self.save(ordered, stamps)?;
         self.remove_unlogged(titles)?;
         Ok(applied)
     }
@@ -825,5 +890,47 @@ fn remote_key(entry: &Value) -> Option<String> {
         "media" => Some(media_key(entry["type"].as_str()?, id)),
         "doc" => Some(document_key(Kind::from_name(entry["kind"].as_str()?)?, id)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn removes_the_data_of_removed_features() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(&format!("{SCHEMA}{LINES_SCHEMA}{SYNC_SCHEMA}")).unwrap();
+        db.pragma_update(None, "user_version", SCHEMA_VERSION).unwrap();
+        let log = r#"{"_id":"a","user":"u","type":"audio","mediaId":null,"xp":5,"time":10,"private":true,
+            "matchDismissed":true,"date":"2026-01-01T00:00:00.000Z","createdAt":"2026-01-01T00:00:00.000Z",
+            "updatedAt":"2026-01-01T00:00:00.000Z"}"#;
+        db.execute("INSERT INTO logs (id, date, body) VALUES ('a', '2026-01-01', ?1)", [log]).unwrap();
+        let user = r#"{"_id":"u","manualImmersion":{"time":60},"settings":{"timezone":"Asia/Tokyo",
+            "socialPrivacy":{"immersionPresence":false},"hideUnmatchedLogsAlert":true}}"#;
+        let rows = [("user", "u", user), ("tag", "t", "{}"), ("reaction", "a", "{}"), ("comment", "c", "{}"),
+            ("listComment", "l", "{}"), ("ignoredProgram", "p", "{}"), ("review", "r", r#"{"liked":true}"#)];
+        for (kind, id, body) in rows {
+            db.execute("INSERT INTO documents (kind, id, body) VALUES (?1, ?2, ?3)", [kind, id, body]).unwrap();
+        }
+        db.execute("INSERT INTO sync_stamps (key, stamp) VALUES ('doc/reaction/a', '1-d')", []).unwrap();
+        for entry in [r#"{"t":"doc","kind":"comment","id":"c"}"#, r#"{"t":"doc","kind":"tag","id":"t"}"#] {
+            db.execute("INSERT INTO sync_out (entry) VALUES (?1)", [entry]).unwrap();
+        }
+
+        let mut store = Store::load(db, Cache::in_memory()).unwrap();
+        let log = store.log("a").unwrap();
+        assert_eq!((log.time, log.xp), (Some(10.0), 5), "an old private log loads and counts");
+        let count = |sql: &str| store.db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+        assert_eq!(count("SELECT count(*) FROM documents"), 3);
+        assert_eq!(store.document(Kind::Review, "r"), Some(&serde_json::json!({})), "a review loses its like");
+        assert_eq!(count("SELECT count(*) FROM sync_stamps"), 0);
+        assert_eq!(store.sync_pending_count(), 1);
+        let user = crate::user::owner(&store);
+        assert_eq!(user, &serde_json::json!({ "_id": "u", "settings": { "timezone": "Asia/Tokyo" } }));
+
+        let entry = serde_json::json!({ "t": "doc", "kind": "reaction", "id": "b", "s": "2-d", "b": {} });
+        assert_eq!(store.apply_remote(&[entry]).unwrap(), 0, "an older computer can still send likes");
+        assert!(store.db.query_row("SELECT 1 FROM documents WHERE kind = 'reaction'", [], |_| Ok(())).is_err());
     }
 }

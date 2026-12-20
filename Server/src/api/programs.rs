@@ -128,23 +128,6 @@ async fn detected(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().detected()))
 }
 
-async fn ignore(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
-    let id = body["id"].as_str().filter(|id| !id.trim().is_empty()).ok_or_else(|| ApiError::invalid("id is required"))?;
-    let mut store = app.store();
-    app.tracker().ignore(&mut store, id)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn ignored(State(app): State<App>) -> Json<Value> {
-    Json(json!(programs::ignored(&app.store())))
-}
-
-async fn unignore(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
-    let id = body["id"].as_str().ok_or_else(|| ApiError::invalid("id is required"))?;
-    programs::unignore(&mut app.store(), id)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
 async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     programs::discard_session(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
@@ -157,7 +140,6 @@ pub fn routes() -> Router<App> {
         .route("/programs/status", get(status))
         .route("/programs/pick", post(pick))
         .route("/programs/detected", get(detected))
-        .route("/programs/ignored", get(ignored).post(ignore).delete(unignore))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/play-sessions", get(sessions))

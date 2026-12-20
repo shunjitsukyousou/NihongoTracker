@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Heart, Layers, Lock, ListOrdered } from 'lucide-react';
+import { Layers, Lock, ListOrdered } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IMediaDocument, IMediaList, MediaListMediaType } from '../types';
 import UserAvatar from './UserAvatar';
@@ -130,12 +130,6 @@ function MediaListCard({
           </h3>
           <p className="text-sm text-base-content/70 mt-1 flex items-center gap-2">
             <span>{entryLabel}</span>
-            {list.likeCount > 0 && (
-              <span className="flex items-center gap-1">
-                <Heart className="w-3.5 h-3.5 fill-current text-error" />
-                {list.likeCount}
-              </span>
-            )}
             {!list.isPublic && <Lock className="w-3.5 h-3.5" />}
             {list.isRanked && <ListOrdered className="w-3.5 h-3.5" />}
           </p>
@@ -173,12 +167,6 @@ function MediaListCard({
           </span>
         )}
         <span className="shrink-0">{entryLabel}</span>
-        {list.likeCount > 0 && (
-          <span className="flex items-center gap-1 shrink-0">
-            <Heart className="w-3.5 h-3.5 fill-current text-error" />
-            {list.likeCount}
-          </span>
-        )}
         {!list.isPublic && <Lock className="w-3.5 h-3.5 shrink-0" />}
         {list.isRanked && <ListOrdered className="w-3.5 h-3.5 shrink-0" />}
       </div>

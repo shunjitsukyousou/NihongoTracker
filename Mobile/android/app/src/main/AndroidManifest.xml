@@ -30,8 +30,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="nihongotracker.app" />
-                <data android:pathPrefix="/reset-password/" />
-                <data android:pathPrefix="/verify-email/" />
                 <data android:pathPrefix="/user/" />
                 <data android:pathPrefix="/review/" />
                 <data android:pathPrefix="/lists/" />

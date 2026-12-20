@@ -200,25 +200,6 @@
     "subtitle": "Drag to reorder the widgets on your profile, or hide the ones you don't want to show.",
     "title": "Profile Layout"
   },
-  "logs": {
-    "goToMatch": "Go to Match Media",
-    "matchMedia": "Match Media",
-    "matchSubtitle": "Match untracked logs with media",
-    "title": "Log Management"
-  },
-  "manualImmersion": {
-    "add": "Add past totals",
-    "characters": "Past characters",
-    "error": "Could not add these totals. Check the values and try again.",
-    "listeningHours": "Listening hours",
-    "mode": "Past immersion entry mode",
-    "rankingNote": "These totals update your all-time stats only.",
-    "readingHours": "Reading hours",
-    "splitMode": "Reading and listening",
-    "title": "Add past immersion totals",
-    "totalHours": "Total hours",
-    "totalMode": "Total hours, no breakdown"
-  },
   "markdown": {
     "a11y": {
       "bold": "Insert bold text",
@@ -273,7 +254,6 @@
   "preferences": {
     "blurAdult": "Blur Adult Content",
     "hideAdultFromSearch": "Hide adult media from search results",
-    "hideUnmatched": "Hide Unmatched Logs Alert",
     "theme": "Theme",
     "profileTheme": {
       "label": "Profile theme",
@@ -305,42 +285,6 @@
     "dayStartMidnight": "Midnight (default)",
     "dayStartHourHint": "Activity before this hour counts toward the previous day for streaks and daily goals. Useful if you stay up late.",
     "title": "Preferences"
-  },
-  "privacy": {
-    "fields": {
-      "immersionActivity": {
-        "label": "Immersion activity"
-      },
-      "profile": {
-        "label": "Profile"
-      },
-      "statistics": {
-        "label": "Statistics"
-      },
-      "commenting": {
-        "help": "Existing comments remain visible.",
-        "label": "Comments on my logs"
-      },
-      "immersionPresence": {
-        "help": "Only people who can see your immersion activity see it.",
-        "label": "Show what I am immersing in right now on my profile"
-      }
-    },
-    "save": "Save privacy settings",
-    "saved": "Privacy settings updated",
-    "title": "Social privacy",
-    "visibility": {
-      "following": "People you follow",
-      "followers": "Followers",
-      "private": "Only me",
-      "public": "Everyone"
-    },
-    "commenting": {
-      "everyone": "Everyone",
-      "followers": "Followers",
-      "following": "People you follow",
-      "nobody": "No one"
-    }
   },
   "profile": {
     "about": "About Me",
@@ -405,7 +349,6 @@
     "advanced": "Data Management",
     "customization": "Customization",
     "patreon": "Patreon",
-    "privacy": "Privacy",
     "preferences": "Preferences",
     "profile": "Profile"
   },

@@ -148,7 +148,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
     return { key: segments.length > 1 ? 'titles.list' : 'titles.lists' };
   }
 
-  if (segments[0] === 'calculator') return { key: 'titles.calculator' };
   if (segments[0] === 'features') return { key: 'titles.features' };
   if (segments[0] === 'desktop') return { key: 'titles.desktop' };
   if (segments[0] === 'extension') return { key: 'titles.extensionConnect' };
@@ -177,7 +176,6 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
   if (segments[0] === 'log') return { key: 'titles.createLog' };
   if (segments[0] === 'session') return { key: 'titles.sessionTimer' };
   if (segments[0] === 'records') return { key: 'native.records' };
-  if (segments[0] === 'matchmedia') return { key: 'titles.matchMedia' };
   return { key: null };
 }
 

@@ -8,15 +8,7 @@ import Button from './ui/Button';
 import Modal from './ui/Modal';
 import { useFeatureFlags } from '../hooks/useFeatureFlags';
 
-function ProfileNavbar({
-  username,
-  canViewStatistics = true,
-  canViewImmersionActivity = true,
-}: {
-  username: string | undefined;
-  canViewStatistics?: boolean;
-  canViewImmersionActivity?: boolean;
-}) {
+function ProfileNavbar({ username }: { username: string | undefined }) {
   const { t } = useTranslation('profile');
   const { t: nt } = useTranslation('nav');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -31,8 +23,7 @@ function ProfileNavbar({
     viewedUsername === loggedUsername;
   const featureFlags = useFeatureFlags();
   // Admins see Wrapped before it is turned on, so they can check it.
-  const showWrappedTab =
-    canViewStatistics && (featureFlags.wrapped || Boolean(isAdmin));
+  const showWrappedTab = featureFlags.wrapped || Boolean(isAdmin);
 
   const isActive = (path: string) => {
     if (path === `/user/${username}/`) {
@@ -51,7 +42,7 @@ function ProfileNavbar({
   if (isMobileApp()) return <>
     <nav className="flex items-center bg-base-100 px-2" aria-label={nt('native.profile')}>
       <div className="tabs tabs-border min-w-0 flex-1 flex-nowrap">
-        {(['overview', ...(canViewStatistics ? ['stats'] : [])] as const).map((tab) => {
+        {(['overview', 'stats'] as const).map((tab) => {
           const path = `/user/${username}/${tab === 'overview' ? '' : tab}`;
           return <Link key={tab} to={path} className={isActive(path) ? 'tab tab-active flex-1 px-2' : 'tab flex-1 px-2'}>{t(`tabs.${tab}` as 'tabs.overview')}</Link>;
         })}
@@ -60,7 +51,7 @@ function ProfileNavbar({
     </nav>
     <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={nt('native.more')}>
       <nav className="flex flex-col gap-2">
-        {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).filter((tab) => (tab !== 'list' || canViewImmersionActivity) && (tab !== 'wrapped' || showWrappedTab)).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{t(tab === 'list' ? 'tabs.immersionList' : `tabs.${tab}` as 'tabs.lists')}</Link>)}
+        {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).filter((tab) => tab !== 'wrapped' || showWrappedTab).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{t(tab === 'list' ? 'tabs.immersionList' : `tabs.${tab}` as 'tabs.lists')}</Link>)}
         {isOwnProfile && <Link to="/settings" className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}><Settings className="h-5 w-5" />{nt('titles.settings')}</Link>}
       </nav>
     </Modal>
@@ -77,16 +68,14 @@ function ProfileNavbar({
               {t('tabs.overview')}
             </Link>
           </li>
-          {canViewStatistics && (
-            <li>
-              <Link
-                to={`/user/${username}/stats`}
-                className={tabClass(`/user/${username}/stats`)}
-              >
-                {t('tabs.stats')}
-              </Link>
-            </li>
-          )}
+          <li>
+            <Link
+              to={`/user/${username}/stats`}
+              className={tabClass(`/user/${username}/stats`)}
+            >
+              {t('tabs.stats')}
+            </Link>
+          </li>
           {showWrappedTab && (
             <li>
               <Link
@@ -97,16 +86,14 @@ function ProfileNavbar({
               </Link>
             </li>
           )}
-          {canViewImmersionActivity && (
-            <li>
-              <Link
-                to={`/user/${username}/list`}
-                className={tabClass(`/user/${username}/list`)}
-              >
-                {t('tabs.immersionList')}
-              </Link>
-            </li>
-          )}
+          <li>
+            <Link
+              to={`/user/${username}/list`}
+              className={tabClass(`/user/${username}/list`)}
+            >
+              {t('tabs.immersionList')}
+            </Link>
+          </li>
           <li>
             <Link
               to={`/user/${username}/lists`}

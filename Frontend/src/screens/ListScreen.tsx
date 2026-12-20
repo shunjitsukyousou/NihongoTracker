@@ -2,8 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getImmersionListFn,
-  getUntrackedLogsFn,
-  updateUserFn,
   updateMediaCompletionStatusFn,
   removeMediaFromImmersionListFn,
 } from '../api/trackerApi';
@@ -28,10 +26,8 @@ import {
   Gamepad,
   Video,
   TriangleAlert,
-  Link2,
   Clapperboard,
   MonitorPlay,
-  X,
   CircleCheck,
   Circle,
   Clock,
@@ -62,6 +58,7 @@ import {
   parseStatusFilters,
   type StatusFilter,
 } from '../utils/immersionList';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'title' | 'type' | 'recent';
@@ -139,8 +136,7 @@ function ListScreen() {
     return key ? t(key, { ns: 'common' }) : type;
   };
   const { username } = useParams<{ username: string }>();
-  const { user, setUser } = useUserDataStore();
-  const navigate = useNavigate();
+  const { user } = useUserDataStore();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -197,7 +193,6 @@ function ListScreen() {
   const [batchBusy, setBatchBusy] = useState(false);
   const [grouped, setGrouped] = useState<boolean>(initialGrouped !== 'false');
   const [isPendingGroup, startGroupTransition] = useTransition();
-  const [showHideAlertModal, setShowHideAlertModal] = useState(false);
   const [randomPickOpen, setRandomPickOpen] = useState(false);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
 
@@ -285,25 +280,6 @@ function ListScreen() {
     staleTime: 30 * 1000,
   });
 
-  const { data: untrackedLogs } = useQuery({
-    queryKey: ['untrackedLogs'],
-    queryFn: getUntrackedLogsFn,
-    enabled: !!user && username === user.username,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { mutate: updateUserSettings } = useMutation({
-    mutationFn: updateUserFn,
-    onSuccess: (data) => {
-      setUser(data);
-      queryClient.invalidateQueries({ queryKey: ['user'] });
-      setShowHideAlertModal(false);
-    },
-    onError: (error) => {
-      console.error('Failed to update settings:', error);
-    },
-  });
-
   const updateStatusMutation = useMutation({
     mutationFn: updateMediaCompletionStatusFn,
     onMutate: ({ mediaId, type }: MediaStatusPayload) => {
@@ -352,7 +328,7 @@ function ListScreen() {
           queryKey: ['recentLogs', username],
         });
       }
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
 
       toast.success(
         data.deletedLogs > 0
@@ -542,12 +518,6 @@ function ListScreen() {
     setSelectedStatuses([...STATUS_FILTERS]);
   };
 
-  const handleHideUnmatchedAlert = () => {
-    const formData = new FormData();
-    formData.append('hideUnmatchedLogsAlert', 'true');
-    updateUserSettings(formData);
-  };
-
   const handleOpenQuickLog = (media: IMediaDocument) => {
     setSelectedMediaForLog(media);
     setIsQuickLogOpen(true);
@@ -642,41 +612,6 @@ function ListScreen() {
 
   return (
     <>
-      {showHideAlertModal && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box">
-            <h3 className="font-bold text-lg">{t('list.hideAlertTitle')}</h3>
-            <div className="py-4">
-              <p className="mb-4">{t('list.hideAlertConfirmBody')}</p>
-              <p className="text-sm text-base-content/70">
-                You can still access the match media page from your{' '}
-                <span className="font-semibold">{t('list.settings')}</span>{' '}
-                under the{' '}
-                <span className="font-semibold">{t('list.logManagement')}</span>{' '}
-                section.
-              </p>
-            </div>
-            <div className="modal-action">
-              <button
-                className="btn btn-warning"
-                onClick={handleHideUnmatchedAlert}
-              >
-                {t('list.hideAlertConfirm')}
-              </button>
-              <button
-                className="btn btn-outline"
-                onClick={() => setShowHideAlertModal(false)}
-              >
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-          <div
-            className="modal-backdrop"
-            onClick={() => setShowHideAlertModal(false)}
-          ></div>
-        </dialog>
-      )}
 
       {mediaToRemove && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
@@ -792,45 +727,6 @@ function ListScreen() {
       )}
 
       <div className="min-h-screen bg-base-200">
-        {untrackedLogs &&
-          untrackedLogs.length > 0 &&
-          !user?.settings?.hideUnmatchedLogsAlert &&
-          user?.username === username && (
-            <div className="container mx-auto px-4 pt-4">
-              <div
-                role="alert"
-                className="alert alert-warning shadow-sm alert-vertical sm:alert-horizontal"
-              >
-                <TriangleAlert className="h-6 w-6 flex-shrink-0" />
-                <div>
-                  <h3 className="font-bold">{t('list.unmatchedFound')}</h3>
-                  <div className="text-sm">
-                    You have {untrackedLogs.length} log
-                    {untrackedLogs.length !== 1 ? 's' : ''} without media. Match
-                    them with the correct media.
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <button
-                    className="btn btn-outline btn-sm gap-2"
-                    onClick={() => navigate('/matchmedia')}
-                  >
-                    <Link2 className="h-4 w-4" />
-                    <span>{t('list.matchLogs')}</span>
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-sm gap-2"
-                    onClick={() => setShowHideAlertModal(true)}
-                    title={t('list.dontShowAgainTitle')}
-                  >
-                    <X className="h-4 w-4" />
-                    <span>{t('list.dontShowAgain')}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
         <div className="container mx-auto px-4 mt-4 relative z-30">
           <div className="card surface relative">
             <div className="card-body p-6">

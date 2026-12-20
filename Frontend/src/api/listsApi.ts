@@ -2,7 +2,6 @@ import api from './axiosConfig';
 
 import {
   IMediaList,
-  IMediaListComment,
   MediaListMediaType,
 } from '../types';
 
@@ -17,7 +16,7 @@ interface IMediaListsResponse {
 interface IBrowseListsParams {
   page?: number;
   limit?: number;
-  sort?: 'popular' | 'recent' | 'updated';
+  sort?: 'recent' | 'updated';
   q?: string;
   mediaType?: MediaListMediaType;
 }
@@ -117,15 +116,6 @@ export async function removeMediaListEntryFn(
   return data;
 }
 
-export async function toggleMediaListLikeFn(
-  listId: string
-): Promise<{ isLiked: boolean; likeCount: number }> {
-  const { data } = await api.post<{ isLiked: boolean; likeCount: number }>(
-    `lists/${listId}/like`
-  );
-  return data;
-}
-
 export async function cloneMediaListFn(
   listId: string,
   title?: string
@@ -133,36 +123,6 @@ export async function cloneMediaListFn(
   const { data } = await api.post<{ message: string; list: IMediaList }>(
     `lists/${listId}/clone`,
     { title }
-  );
-  return data;
-}
-
-export async function getMediaListCommentsFn(
-  listId: string
-): Promise<{ comments: IMediaListComment[] }> {
-  const { data } = await api.get<{ comments: IMediaListComment[] }>(
-    `lists/${listId}/comments`
-  );
-  return data;
-}
-
-export async function addMediaListCommentFn(
-  listId: string,
-  content: string
-): Promise<{ message: string; comment: IMediaListComment }> {
-  const { data } = await api.post<{
-    message: string;
-    comment: IMediaListComment;
-  }>(`lists/${listId}/comments`, { content });
-  return data;
-}
-
-export async function deleteMediaListCommentFn(
-  listId: string,
-  commentId: string
-): Promise<{ message: string }> {
-  const { data } = await api.delete<{ message: string }>(
-    `lists/${listId}/comments/${commentId}`
   );
   return data;
 }

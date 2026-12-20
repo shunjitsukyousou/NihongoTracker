@@ -62,6 +62,7 @@ import { numberWithCommas } from '../utils/utils';
 import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation.js';
 import {
   IMediaDocument,
+  ITextLine,
   ITextSession,
   ITextSessionHistoryEntry,
   ITextSessionIntelligence,
@@ -76,7 +77,6 @@ import SessionIntelligenceChart from '../components/texthooker/SessionIntelligen
 import NativeHookBridge, { type NativeLine } from '../components/texthooker/NativeHookBridge';
 import { nativeBridgeUrl } from '../utils/nativeHookBridge';
 import Spinner from '../components/ui/Spinner';
-import LogPrivacyToggle from '../components/LogPrivacyToggle';
 import { getApiErrorMessage } from '../utils/apiError';
 import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import { useLogLanguage } from '../hooks/useLogLanguage';
@@ -96,6 +96,44 @@ type PendingSessionLine = {
   createdAt: string;
   elapsedSeconds?: number;
 };
+
+// The API refuses bodies over 2 MB. Batches stay well under it, so a big backlog can drain.
+const SESSION_LINES_BATCH_COUNT = 200;
+const SESSION_LINES_BATCH_BYTES = 512 * 1024;
+const utf8Encoder = new TextEncoder();
+
+function toSessionLinePayload(line: PendingSessionLine): ITextLine {
+  return {
+    id: line.id,
+    text: line.text,
+    charsCount: line.japaneseCount,
+    createdAt: line.createdAt,
+    elapsedSeconds: line.elapsedSeconds,
+  };
+}
+
+function batchSessionLines(lines: PendingSessionLine[]): ITextLine[][] {
+  const batches: ITextLine[][] = [];
+  let batch: ITextLine[] = [];
+  let batchBytes = 0;
+  for (const line of lines) {
+    const payload = toSessionLinePayload(line);
+    const bytes = utf8Encoder.encode(JSON.stringify(payload)).length + 1;
+    if (
+      batch.length > 0 &&
+      (batch.length >= SESSION_LINES_BATCH_COUNT ||
+        batchBytes + bytes > SESSION_LINES_BATCH_BYTES)
+    ) {
+      batches.push(batch);
+      batch = [];
+      batchBytes = 0;
+    }
+    batch.push(payload);
+    batchBytes += bytes;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
 
 type Member = {
   id: string;
@@ -358,7 +396,6 @@ function TextHooker() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
-  const [privateLog, setPrivateLog] = useState(false);
   const [logComment, setLogComment] = useState('');
   const logCommentRef = useRef<HTMLTextAreaElement>(null);
   const [selectedIntelligenceEntry, setSelectedIntelligenceEntry] =
@@ -512,22 +549,17 @@ function TextHooker() {
 
     const flushPromise = (async () => {
       try {
-        await addLinesToSessionFn(
-          contentId,
-          queuedLines.map((line) => ({
-            id: line.id,
-            text: line.text,
-            charsCount: line.japaneseCount,
-            createdAt: line.createdAt,
-            elapsedSeconds: line.elapsedSeconds,
-          }))
-        );
+        for (const batch of batchSessionLines(queuedLines)) {
+          await addLinesToSessionFn(contentId, batch);
 
-        const sentIds = new Set(queuedLines.map((line) => line.id));
-        pendingSessionLinesRef.current = pendingSessionLinesRef.current.filter(
-          (line) => !sentIds.has(line.id)
-        );
-        persistPendingSessionLines();
+          const sentIds = new Set(batch.map((line) => line.id));
+          pendingSessionLinesRef.current =
+            pendingSessionLinesRef.current.filter(
+              (line) => !sentIds.has(line.id)
+            );
+          persistPendingSessionLines();
+          syncPendingSessionSyncState();
+        }
       } catch (error) {
         console.error('Failed to flush pending session lines:', error);
       } finally {
@@ -1857,7 +1889,6 @@ function TextHooker() {
   const { mutate: createLog, isPending: isLogging } = useMutation({
     mutationFn: createLogFn,
     onSuccess: async () => {
-      setPrivateLog(false);
       setLogComment('');
       await persistPendingHistoryEntry();
       triggerLogAnimation(clearSessionLineHistoryAfterLog);
@@ -1905,7 +1936,6 @@ function TextHooker() {
         chars: currentSessionChars > 0 ? currentSessionChars : undefined,
         hours: Math.floor(totalMinutes / 60),
         minutes: totalMinutes % 60,
-        private: privateLog,
         comment: logComment,
         language: language.chosen ?? sessionData?.language,
       });
@@ -1921,7 +1951,6 @@ function TextHooker() {
       type: media.type,
       description: logComment.trim(),
       isAdult: media.isAdult,
-      private: privateLog,
       language: language.submitted,
     });
   };
@@ -3195,10 +3224,6 @@ function TextHooker() {
                   ></textarea>
                 </Field>
                 <ImmersionLanguagePicker value={language.value} onChange={changeLanguage} />
-                <LogPrivacyToggle
-                  checked={privateLog}
-                  onChange={setPrivateLog}
-                />
                 <div className="flex justify-end">
                   <button
                     onClick={handleLogSession}

@@ -55,7 +55,6 @@ async function sendOperation(operation: OfflineOperation) {
       customization: 'users/me/customization',
       statsLayout: 'users/settings/stats-layout',
       profileLayout: 'users/settings/profile-layout',
-      socialPrivacy: 'users/settings/social-privacy',
       customThemes: 'users/me/custom-themes',
     };
     const key = payload.key as keyof typeof endpoints;
@@ -202,7 +201,6 @@ export async function saveOfflineSetting<T>(
     | 'customization'
     | 'statsLayout'
     | 'profileLayout'
-    | 'socialPrivacy'
     | 'customThemes',
   body: Record<string, unknown>,
   send: () => Promise<T>,

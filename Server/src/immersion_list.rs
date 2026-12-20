@@ -50,12 +50,12 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
 /// The titles by type. `filter` is a status, `incomplete` for titles without one, or `all`.
 pub fn list(store: &Store, filter: &str) -> Value {
     let mut logs: BTreeMap<(&str, &str), Vec<&Log>> = BTreeMap::new();
-    for log in store.logs().filter(|log| !log.private) {
+    for log in store.logs() {
         if let Some(id) = log.media_id.as_deref() {
             logs.entry((&log.kind, id)).or_default().push(log);
         }
     }
-    // A title can have a status and only private logs.
+    // A title can have a status without logs.
     for status in store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string()) {
         if let (Some(kind), Some(id)) = (status["type"].as_str(), status["mediaId"].as_str()) {
             logs.entry((kind, id)).or_default();

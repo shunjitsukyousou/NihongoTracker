@@ -6,7 +6,6 @@ import {
   Palette,
   ShieldCheck,
   Settings2,
-  Lock,
   CloudDownload,
   Monitor,
 } from "lucide-react";
@@ -16,14 +15,12 @@ const categories = [
   { id: "customization", key: "native.customization", icon: Palette },
   { id: "account", key: "native.account", icon: ShieldCheck },
   { id: "preferences", key: "native.preferences", icon: Settings2 },
-  { id: "privacy", key: "native.privacy", icon: Lock },
   { id: "advanced", key: "native.advanced", icon: CloudDownload },
 ] as const;
 const tools = [
   { path: "/browse", key: "titles.browse" },
   { path: "/recommendations", key: "titles.recommendations" },
   { path: "/lists", key: "titles.lists" },
-  { path: "/calculator", key: "titles.calculator" },
   { path: "/anki", key: "titles.anki" },
   { path: "/texthooker", key: "native.texthooker" },
 ] as const;

@@ -217,11 +217,22 @@ fn ask(app: &AppHandle, message: &str, yes: &str, no: &str) -> bool {
         .blocking_show()
 }
 
-async fn start_server(app: &AppHandle) {
+/// The page origin includes the port. The saved settings of the window, the browser extension
+/// and a phone on a USB cable need `PREFERRED_PORT`, so another port is used only on request.
+async fn start_server(app: &AppHandle, any_free_port: bool) {
+    if !any_free_port && std::net::TcpListener::bind(("127.0.0.1", PREFERRED_PORT)).is_err() {
+        let message = format!(
+            "Another program uses port {PREFERRED_PORT}.\n\nClose it and try again, or use another port for now. \
+             On another port, the theme and the texthooker settings start empty, and the browser extension \
+             and a phone on a USB cable cannot connect."
+        );
+        let again = ask(app, &message, "Try again", "Use another port");
+        return Box::pin(start_server(app, !again)).await;
+    }
     let options = Options {
         host: "127.0.0.1".into(),
         port: PREFERRED_PORT,
-        any_free_port: true,
+        any_free_port,
         frontend: frontend_folder(app),
     };
     match server::start(options).await {
@@ -237,7 +248,7 @@ async fn start_server(app: &AppHandle) {
         Err(error) => {
             let message = format!("NihongoTracker could not start.\n\n{error}");
             if ask(app, &message, "Try again", "Quit") {
-                Box::pin(start_server(app)).await;
+                Box::pin(start_server(app, any_free_port)).await;
             } else {
                 app.exit(1);
             }
@@ -328,7 +339,7 @@ fn main() {
         .setup(|app| {
             create_window(app.handle())?;
             let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move { start_server(&handle).await });
+            tauri::async_runtime::spawn(async move { start_server(&handle, false).await });
             Ok(())
         })
         .build(tauri::generate_context!())

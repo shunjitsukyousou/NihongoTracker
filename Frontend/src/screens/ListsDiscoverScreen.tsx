@@ -49,7 +49,7 @@ function ListsDiscoverScreen() {
 
   const [search, setSearch] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
-  const [sort, setSort] = useState<'popular' | 'recent' | 'updated'>('popular');
+  const [sort, setSort] = useState<'recent' | 'updated'>('recent');
   const [mediaType, setMediaType] = useState<'' | MediaListMediaType>('');
   const [page, setPage] = useState(1);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -128,7 +128,6 @@ function ListsDiscoverScreen() {
               setSort(e.target.value as typeof sort);
             }}
           >
-            <option value="popular">{t('lists.sort.popular')}</option>
             <option value="recent">{t('lists.sort.recent')}</option>
             <option value="updated">{t('lists.sort.updated')}</option>
           </DropdownSelect>

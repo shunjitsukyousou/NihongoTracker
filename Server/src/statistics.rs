@@ -1,16 +1,15 @@
-//! The statistics page of the profile. It leaves out private logs, also for the owner.
+//! The statistics page of the profile.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Timelike, Utc};
 use serde_json::{json, Value};
 
 use crate::day::DayRule;
-use crate::languages;
 use crate::log::{category, date_text, positive, Category, Log};
 use crate::media;
 use crate::stats::{minutes, number, user_stats};
 use crate::store::{Kind, Store};
-use crate::user::{day_rule, owner};
+use crate::user::day_rule;
 
 /// The charts show the types in this order.
 pub const TYPES: [&str; 12] = [
@@ -91,11 +90,11 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     }
     let first = match query.range {
         Range::Today => today,
-        Range::Week => today - Days::new(u64::from(today.weekday().num_days_from_sunday())),
+        Range::Week => crate::goals::week_start(store, today),
         Range::Month => today.with_day(1).unwrap_or(today),
         Range::Year => today.with_ordinal(1).unwrap_or(today),
         Range::Total => {
-            let first = store.logs().filter(|log| !log.private).map(|log| log.date).min();
+            let first = store.logs().map(|log| log.date).min();
             return Period { from: None, to: None, days: first.map_or(1, |date| count(rule.day_of(date), today)) };
         }
         Range::Custom => return Period { from: None, to: None, days: 1 },
@@ -168,7 +167,7 @@ fn type_report(rule: DayRule, kind: &str, logs: &[&Log]) -> Value {
     })
 }
 
-fn totals(store: &Store, query: &Query, logs: &[&Log], days: i64) -> Value {
+fn totals(logs: &[&Log], days: i64) -> Value {
     let mut sums = Sums::default();
     let (mut reading, mut listening) = (0.0, 0.0);
     for log in logs {
@@ -179,34 +178,16 @@ fn totals(store: &Store, query: &Query, logs: &[&Log], days: i64) -> Value {
             None => {}
         }
     }
-    let (mut total, mut chars) = (sums.minutes, sums.chars);
-    // Time from before the app has no date, so it is not part of the daily averages.
-    let (average_time, average_chars) = (total / 60.0 / days as f64, chars / days as f64);
-    let unfiltered = query.range == Range::Total
-        && query.types.is_empty()
-        && query.start.is_none()
-        && query.end.is_none()
-        && query.included_tags.is_empty()
-        && query.excluded_tags.is_empty()
-        // Past totals come from before the app knew languages, so they count as Japanese.
-        && store.scope().is_none_or(|language| language == languages::JAPANESE);
-    if unfiltered {
-        let manual = |field: &str| owner(store)["manualImmersion"][field].as_f64().unwrap_or(0.0);
-        reading += manual("readingTime");
-        listening += manual("listeningTime");
-        total += manual("time") + manual("readingTime") + manual("listeningTime");
-        chars += manual("chars");
-    }
     json!({
         "totalLogs": sums.logs,
         "totalXp": sums.xp,
-        "totalTimeHours": number(total / 60.0),
+        "totalTimeHours": number(sums.minutes / 60.0),
         "readingHours": number(reading / 60.0),
         "listeningHours": number(listening / 60.0),
         "untrackedCount": sums.untracked,
-        "totalChars": number(chars),
-        "dailyAverageHours": number(average_time),
-        "dailyAverageChars": number(average_chars),
+        "totalChars": number(sums.chars),
+        "dailyAverageHours": number(sums.minutes / 60.0 / days as f64),
+        "dailyAverageChars": number(sums.chars / days as f64),
         "dayCount": days,
     })
 }
@@ -292,7 +273,7 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
     let tagged = |log: &Log, tags: &[String]| log.tags.iter().any(|tag| tags.contains(tag));
     let mut logs: Vec<&Log> = store
         .logs()
-        .filter(|log| !log.private && period.has(log.date))
+        .filter(|log| period.has(log.date))
         .filter(|log| query.included_tags.is_empty() || tagged(log, &query.included_tags))
         .filter(|log| !tagged(log, &query.excluded_tags))
         .collect();
@@ -312,7 +293,7 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
     let stats = user_stats(store, day_rule(store), now);
 
     let mut report = json!({
-        "totals": totals(store, query, &logs, period.days),
+        "totals": totals(&logs, period.days),
         "statsByType": by_type,
         "readingSpeedData": speed_points(rule, &reading),
         "readingSpeedByDifficultyData": speed_by_difficulty(store, &reading),
@@ -339,8 +320,7 @@ pub fn timeline(
     let to = end.map(|day| rule.start_of(day + Days::new(1)));
     let mut titles: HashMap<(&str, &str), Vec<&Log>> = HashMap::new();
     for log in store.logs() {
-        let wanted = !log.private
-            && kind.is_none_or(|kind| kind == log.kind)
+        let wanted = kind.is_none_or(|kind| kind == log.kind)
             && from.is_none_or(|from| log.date >= from)
             && to.is_none_or(|to| log.date < to);
         if let Some(id) = log.media_id.as_deref().filter(|_| wanted) {

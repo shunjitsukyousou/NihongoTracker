@@ -112,15 +112,8 @@
       "title": "New game detected",
       "playedFor": "{{time}} played",
       "linked": "{{title}} linked. Its play time continues.",
-      "ignore": "Not a game",
-      "ignoreConfirm": "Stop detecting {{name}}? You can undo this in Settings.",
       "customName": "Custom name",
       "saveCustom": "Save with this name"
-    },
-    "ignored": {
-      "title": "Ignored programs",
-      "empty": "No ignored programs.",
-      "restore": "Detect again"
     },
     "library": {
       "title": "Programs",

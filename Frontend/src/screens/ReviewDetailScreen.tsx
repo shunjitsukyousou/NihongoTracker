@@ -18,10 +18,8 @@ import {
   deleteMediaReviewFn,
   editMediaReviewFn,
   getMediaReviewByIdFn,
-  toggleMediaReviewLikeFn,
 } from '../api/trackerApi';
 import EditReviewModal from '../components/EditReviewModal';
-import LikeButton from '../components/LikeButton';
 import { IMediaReview } from '../types';
 import { useUserDataStore } from '../store/userData';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
@@ -73,36 +71,6 @@ function ReviewDetailScreen() {
   const mediaPath = review
     ? `/${review.mediaType}/${review.mediaContentId}`
     : '/';
-
-  const { mutate: likeReviewMutation, isPending: isLikingReview } = useMutation(
-    {
-      mutationFn: () => {
-        if (!review) {
-          throw new Error('Review data is required');
-        }
-        return toggleMediaReviewLikeFn(
-          review.mediaContentId,
-          review.mediaType,
-          review._id
-        );
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['mediaReview', reviewId] });
-        if (review) {
-          queryClient.invalidateQueries({
-            queryKey: ['mediaReviews', review.mediaContentId, review.mediaType],
-          });
-        }
-      },
-      onError: (error: unknown) => {
-        const errorMessage =
-          error instanceof AxiosError
-            ? error.response?.data?.message || error.message
-            : 'Failed to update like';
-        toast.error(errorMessage);
-      },
-    }
-  );
 
   const { mutate: editReviewMutation, isPending: isEditingReview } =
     useMutation({
@@ -315,13 +283,6 @@ function ReviewDetailScreen() {
               </div>
 
               <div className="flex items-center gap-2">
-                <LikeButton
-                  isLiked={review.likes.includes(currentUser?._id || '')}
-                  likesCount={review.likes.length}
-                  onToggleLike={() => likeReviewMutation()}
-                  disabled={isLikingReview || !currentUser}
-                  size="sm"
-                />
                 <div className="dropdown dropdown-end">
                   <button
                     tabIndex={0}

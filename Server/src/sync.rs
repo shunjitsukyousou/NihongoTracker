@@ -494,6 +494,46 @@ mod tests {
         }
     }
 
+    fn imported(store: &Store, id: &str, key: &str) -> Change {
+        let Change::PutLog(mut log) = log(store, id, 10.0, None) else { unreachable!() };
+        log.client_operation_id = Some(key.into());
+        Change::PutLog(log)
+    }
+
+    #[tokio::test]
+    async fn the_same_import_on_two_computers_keeps_one_log() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        add(&one, |store| vec![imported(store, "b", "import:1")]);
+        add(&two, |store| vec![imported(store, "a", "import:1")]);
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        run(&one, &folder(), &remote).await.unwrap();
+        add(&two, |store| vec![log(store, "c", 5.0, None)]);
+        run(&two, &folder(), &remote).await.unwrap();
+        run(&one, &folder(), &remote).await.unwrap();
+        for store in [&one, &two] {
+            let store = lock(store);
+            let mut ids: Vec<&str> = store.logs().map(|log| log.id.as_str()).collect();
+            ids.sort();
+            assert_eq!(ids, ["a", "c"], "the sync goes on after the duplicate");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_import_after_a_deletion_arrives() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        add(&one, |store| vec![imported(store, "a", "import:1")]);
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        add(&one, |store| vec![Change::DeleteLog("a".into()), imported(store, "z", "import:1")]);
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        let ids: Vec<String> = lock(&two).logs().map(|log| log.id.clone()).collect();
+        assert_eq!(ids, ["z"]);
+    }
+
     #[tokio::test]
     async fn a_new_computer_takes_the_profile() {
         let remote = Memory::default();

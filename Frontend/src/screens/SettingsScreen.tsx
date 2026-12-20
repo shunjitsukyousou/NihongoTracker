@@ -14,7 +14,7 @@ import NativeSettingsIndex from '../native/NativeSettingsIndex';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   clearUserDataFn,
   importLogFileFn,
@@ -62,13 +62,10 @@ import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
-import ManualImmersionSettings from '../components/settings/ManualImmersionSettings';
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
-import IgnoredProgramsCard from '../components/programs/IgnoredProgramsCard';
 import BackupSection from '../components/settings/BackupSection';
 import SyncSection from '../components/settings/SyncSection';
-import SocialPrivacySettings from '../components/settings/SocialPrivacySettings';
 import { PercentCrop } from 'react-image-crop';
 import { canvasPreview } from '../utils/canvasPreview';
 import ImageCropDialog, {
@@ -89,13 +86,10 @@ import {
   Heading1,
   Heading2,
   Heading3,
-  Info,
   Image as ImageIcon,
   Italic,
   KeyRound,
   Link as LinkIcon,
-  Link2,
-  Lock,
   List,
   ListOrdered,
   Palette,
@@ -122,6 +116,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 const ABOUT_MAX_LENGTH = 2000;
 const DAY_START_HOURS = Array.from({ length: 13 }, (_, hour) => hour);
@@ -351,7 +346,6 @@ type SettingsTab =
   | 'customization'
   | 'account'
   | 'preferences'
-  | 'privacy'
   | 'advanced';
 
 const TAB_CONFIG = [
@@ -359,7 +353,6 @@ const TAB_CONFIG = [
   { id: 'customization', labelKey: 'tabs.customization', icon: Palette },
   { id: 'account', labelKey: 'tabs.account', icon: ShieldCheck },
   { id: 'preferences', labelKey: 'tabs.preferences', icon: Settings2 },
-  { id: 'privacy', labelKey: 'tabs.privacy', icon: Lock },
   { id: 'advanced', labelKey: 'tabs.advanced', icon: CloudDownload },
 ] as const satisfies readonly {
   id: SettingsTab;
@@ -370,7 +363,6 @@ const TAB_CONFIG = [
 function SettingsScreen() {
   const { t } = useTranslation('settings');
   const { t: tCommon } = useTranslation('common');
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
@@ -399,9 +391,6 @@ function SettingsScreen() {
   );
   const [hideAdultFromSearch, setHideAdultFromSearch] = useState(
     user?.settings?.hideAdultFromSearch ?? false,
-  );
-  const [hideUnmatchedAlert, setHideUnmatchedAlert] = useState(
-    user?.settings?.hideUnmatchedLogsAlert || false,
   );
   const [timezone, setTimezone] = useState(
     user?.settings?.timezone || detectedTimezone,
@@ -590,8 +579,6 @@ function SettingsScreen() {
         formData.append('blurAdultContent', value.toString());
       } else if (prefType === 'hideAdultFromSearch') {
         formData.append('hideAdultFromSearch', value.toString());
-      } else if (prefType === 'hideUnmatchedLogsAlert') {
-        formData.append('hideUnmatchedLogsAlert', value.toString());
       }
 
       updatePreferences(formData);
@@ -609,9 +596,6 @@ function SettingsScreen() {
   const hideAdultFromSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  const hideUnmatchedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
 
   // Initialize state from user data once
   useEffect(() => {
@@ -620,7 +604,6 @@ function SettingsScreen() {
       setDisplayName(user.displayName || '');
       setBlurAdult(user.settings?.blurAdultContent || false);
       setHideAdultFromSearch(user.settings?.hideAdultFromSearch ?? false);
-      setHideUnmatchedAlert(user.settings?.hideUnmatchedLogsAlert || false);
       setTimezone(user.settings?.timezone || detectedTimezone);
       setWeekStartsOn(user.settings?.weekStartsOn ?? 1);
       setDayStartHour(user.settings?.dayStartHour ?? 0);
@@ -751,34 +734,6 @@ function SettingsScreen() {
     isInitialized,
   ]);
 
-  useEffect(() => {
-    if (
-      isInitialized &&
-      user?.settings?.hideUnmatchedLogsAlert !== hideUnmatchedAlert
-    ) {
-      if (hideUnmatchedTimeoutRef.current) {
-        clearTimeout(hideUnmatchedTimeoutRef.current);
-      }
-      hideUnmatchedTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences(
-          'hideUnmatchedLogsAlert',
-          hideUnmatchedAlert,
-        );
-      }, 500);
-    }
-
-    return () => {
-      if (hideUnmatchedTimeoutRef.current) {
-        clearTimeout(hideUnmatchedTimeoutRef.current);
-      }
-    };
-  }, [
-    hideUnmatchedAlert,
-    user?.settings?.hideUnmatchedLogsAlert,
-    debouncedUpdatePreferences,
-    isInitialized,
-  ]);
-
   const { mutate: importFileLogs, isPending: isImportPending } = useMutation({
     mutationFn: importLogFileFn,
     onSuccess: (data) => {
@@ -799,7 +754,7 @@ function SettingsScreen() {
           ].includes(query.queryKey[0] as string);
         },
       });
-      void queryClient.invalidateQueries({ queryKey: ['dailyGoals'] });
+      invalidateProgressQueries(queryClient);
     },
     onError: (error) => {
       if (error instanceof AxiosError) {
@@ -2289,30 +2244,6 @@ function SettingsScreen() {
                           </div>
                         </label>
                       </div>
-
-                      <div>
-                        <label className="flex w-full cursor-pointer items-center justify-between gap-4">
-                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="font-medium">
-                              {t('preferences.hideUnmatched')}
-                            </span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {isPreferencesPending && (
-                              <Spinner size="sm" />
-                            )}
-                            <input
-                              type="checkbox"
-                              className="toggle toggle-accent"
-                              checked={hideUnmatchedAlert}
-                              onChange={(e) =>
-                                setHideUnmatchedAlert(e.target.checked)
-                              }
-                              disabled={isPreferencesPending}
-                            />
-                          </div>
-                        </label>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -2335,28 +2266,9 @@ function SettingsScreen() {
               </div>
             )}
 
-            {activeTab === 'privacy' && (
-              <div className="card surface">
-                <div className="card-body">
-                  <div className="mb-6 flex items-center gap-3">
-                    <div className="rounded-lg bg-primary/10 p-3">
-                      <Lock className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold">
-                        {t('privacy.title')}
-                      </h2>
-                    </div>
-                  </div>
-                  <SocialPrivacySettings />
-                </div>
-              </div>
-            )}
-
             {activeTab === 'advanced' && (
               <div className="space-y-6">
                 <PhoneAccessCard />
-                <IgnoredProgramsCard />
                 <div className="card surface">
                   <div className="card-body">
                     <div className="flex items-center gap-3 mb-6">
@@ -2371,7 +2283,6 @@ function SettingsScreen() {
                     </div>
 
                     <div className="space-y-8">
-                      <ManualImmersionSettings />
                       <div>
                         <h3 className="font-semibold mb-3 text-base-content flex items-center gap-2">
                           <CloudUpload className="h-4 w-4 text-info" />
@@ -2624,39 +2535,6 @@ function SettingsScreen() {
                         )}
                       </div>
 
-                    </div>
-                  </div>
-                </div>
-
-                <div className="card surface">
-                  <div className="card-body">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="p-3 bg-warning/10 rounded-lg">
-                        <Link2 className="h-6 w-6 text-warning" />
-                      </div>
-                      <div>
-                        <h2 className="text-xl font-bold">{t('logs.title')}</h2>
-                        <p className="text-base-content/70 text-sm">
-                          {t('logs.matchSubtitle')}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="alert alert-info">
-                        <Info className="stroke-current shrink-0 h-6 w-6" />
-                        <div>
-                          <h3 className="font-bold">{t('logs.matchMedia')}</h3>
-                        </div>
-                      </div>
-
-                      <button
-                        className="btn btn-warning w-full"
-                        onClick={() => navigate('/matchmedia')}
-                      >
-                        <Link2 className="h-5 w-5" />
-                        {t('logs.goToMatch')}
-                      </button>
                     </div>
                   </div>
                 </div>
