@@ -68,6 +68,7 @@ const COMPACT_MEDIA_LIMIT_STORAGE_KEY = 'dashboard:compactMediaLimit';
 const DASHBOARD_LAYOUT_STORAGE_KEY = 'dashboard:layout';
 const DEFAULT_RECENT_MEDIA_LIMIT = 4;
 const DEFAULT_COMPACT_MEDIA_LIMIT = 7;
+const NATIVE_ACTIVITY_PREVIEW = 5;
 const MAX_RECENT_MEDIA_LIMIT = 12;
 const DASHBOARD_CARD_EYEBROW_CLASS =
   'text-xs uppercase tracking-[0.2em] text-base-content/70';
@@ -107,6 +108,7 @@ function Dashboard() {
   const { t: nt } = useTranslation('nav');
   const { t: at } = useTranslation('android');
   const [startSessionOpen, setStartSessionOpen] = useState(false);
+  const [showAllActivity, setShowAllActivity] = useState(false);
   const sessionStarter = useStartSession();
   const { user, setUser } = useUserDataStore();
   const username = user?.username;
@@ -176,17 +178,20 @@ function Dashboard() {
   });
 
   const statsLanguage = useStatsLanguage();
+  // A linked activity can be past the first entries, so a link shows them all.
+  const activityExpanded = showAllActivity || Boolean(focusedActivityId);
   const { data: hours, isPending: hoursPending, isError: hoursError, refetch: refetchHours } = useQuery({
     queryKey: ['logsHero', username, statsLanguage],
     queryFn: () => getDashboardHoursFn(username, statsLanguage),
-    staleTime: Infinity,
+    // Logs can arrive from the other computers through the sync, so read again after a minute.
+    staleTime: 60_000,
     enabled: !!username,
   });
 
   const { data: logs } = useQuery({
     queryKey: ['recentLogs', username],
     queryFn: () => getRecentLogsFn(username).catch(() => []),
-    staleTime: Infinity,
+    staleTime: 60_000,
     enabled: !!username,
   });
 
@@ -517,8 +522,8 @@ function Dashboard() {
         <LevelRecommendations limit={6} compact />
         <section className="space-y-3">
           <h2 className="font-semibold">{nt('native.activity')}</h2>
-          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? t('dashboard.feed.loadError') : nt('native.offline')}</p><Button onClick={() => void refetchActivity()}>{nt('native.retry')}</Button></div> : socialActivities.length ? socialActivities.map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">{t('dashboard.feed.empty')}</p>}
-          <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} />
+          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? t('dashboard.feed.loadError') : nt('native.offline')}</p><Button onClick={() => void refetchActivity()}>{nt('native.retry')}</Button></div> : socialActivities.length ? (activityExpanded ? socialActivities : socialActivities.slice(0, NATIVE_ACTIVITY_PREVIEW)).map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">{t('dashboard.feed.empty')}</p>}
+          {activityExpanded ? <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} /> : !activityLoading && !activityError && (socialActivities.length > NATIVE_ACTIVITY_PREVIEW || hasNextActivityPage) && <Button block onClick={() => setShowAllActivity(true)}>{nt('native.showAll')}</Button>}
         </section>
       </div>}
 

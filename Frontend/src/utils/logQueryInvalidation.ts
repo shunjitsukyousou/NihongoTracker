@@ -22,7 +22,7 @@ function invalidateGoalQueries(queryClient: QueryClient, username?: string) {
 }
 
 /**
- * Refresh the goals and the profile stats after a log changes.
+ * Refresh the goals, the profile stats and the Home totals after a log changes.
  * The goal keys start with the username, so the key ['dailyGoals'] does not match them.
  * The Android widgets read these queries.
  */
@@ -33,6 +33,9 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
     ),
   });
   void queryClient.invalidateQueries({ queryKey: ['user'] });
+  void queryClient.invalidateQueries({ predicate: (query) =>
+    ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
+  });
 }
 
 export function invalidateMediaAssignmentQueries(queryClient: QueryClient, type: ILog['type'], username?: string) {

@@ -9,6 +9,8 @@ import { prefetchPersonalData } from "../offline/prefetch";
 import { dispatchNativeDismiss } from "../native/useNativeDismiss";
 import { installTouchHaptics } from "../native/haptics";
 import { applyAppTheme } from "../utils/appTheme";
+import { invalidateProgressQueries } from "../utils/logQueryInvalidation";
+import queryClient from "../queryClient";
 
 /**
  * Close a daisyUI dropdown that has no `useNativeDismiss`.
@@ -103,7 +105,9 @@ export default function NativeAppLifecycle() {
       if (!isActive) return;
       // The phone can be in another network now.
       forgetConnection();
+      // The computer can have new logs from its sync, so Home and the widgets read again.
       void syncOfflineQueue()
+        .then(() => invalidateProgressQueries(queryClient))
         .then(() => prefetchPersonalData())
         .catch(() => undefined);
     });
