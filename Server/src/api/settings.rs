@@ -66,10 +66,6 @@ pub async fn profile_layout(State(app): State<App>, Body(body): Body) -> Result<
     Ok(Json(settings::profile_layout(&mut app.store(), &body)?))
 }
 
-pub async fn social_privacy(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(settings::social_privacy(&mut app.store(), &body)?))
-}
-
 pub async fn hidden_media(State(app): State<App>) -> Json<Value> {
     Json(json!(settings::hidden_recent_media(&app.store())))
 }
@@ -95,10 +91,6 @@ pub async fn immersion_languages(State(app): State<App>, Body(body): Body) -> Re
     let change = user::change(&store, |user| user["settings"]["immersionLanguages"] = languages::list_value(&codes));
     store.apply(vec![change])?;
     Ok(Json(user::authenticated(&store)))
-}
-
-pub async fn manual_immersion(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(settings::add_manual_immersion(&mut app.store(), &body)?))
 }
 
 pub async fn digest(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {

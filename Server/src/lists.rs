@@ -12,7 +12,6 @@ use crate::user::owner_id;
 const MAX_TITLE: usize = 100;
 const MAX_DESCRIPTION: usize = 2000;
 const MAX_NOTE: usize = 500;
-const MAX_COMMENT: usize = 2000;
 const MAX_ENTRIES: usize = 500;
 const PREVIEWS: usize = 5;
 
@@ -37,10 +36,6 @@ fn is_entry(entry: &Value, kind: &str, media_id: &str) -> bool {
     entry["mediaType"] == kind && entry["mediaId"] == media_id
 }
 
-fn comments<'a>(store: &'a Store, id: &'a str) -> impl Iterator<Item = &'a Value> {
-    store.documents(Kind::ListComment).filter(move |comment| comment["list"] == id)
-}
-
 fn media(store: &Store, entry: &Value) -> Option<Value> {
     let media = store.known(entry["mediaId"].as_str()?, entry["mediaType"].as_str()?)?;
     Some(pick(media, &PREVIEW))
@@ -61,7 +56,6 @@ fn present(store: &Store, list: &Value) -> Value {
     view["entryTypeCounts"] = json!(types);
     view["likeCount"] = json!(i64::from(list["liked"] == true));
     view["isLiked"] = json!(list["liked"] == true);
-    view["commentCount"] = json!(comments(store, list["_id"].as_str().unwrap_or_default()).count());
     view
 }
 
@@ -251,10 +245,7 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
 
 pub fn delete(store: &mut Store, id: &str) -> Result<Value> {
     find(store, id)?;
-    let comments = comments(store, id).filter_map(|comment| comment["_id"].as_str());
-    let mut changes: Vec<Change> = comments.map(|id| Change::Delete(Kind::ListComment, id.into())).collect();
-    changes.push(Change::Delete(Kind::MediaList, id.into()));
-    store.apply(changes)?;
+    store.apply(vec![Change::Delete(Kind::MediaList, id.into())])?;
     Ok(json!({ "message": "List deleted" }))
 }
 
@@ -311,43 +302,6 @@ pub fn copy(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     entries.iter_mut().for_each(|entry| entry["addedAt"] = json!(now));
     set_entries(&mut list, entries);
     save(store, list, "List copied")
-}
-
-fn present_comment(store: &Store, comment: &Value) -> Value {
-    let mut view = comment.clone();
-    view["user"] = author(store);
-    view
-}
-
-pub fn list_comments(store: &Store, id: &str) -> Result<Value> {
-    find(store, id)?;
-    let mut found: Vec<&Value> = comments(store, id).collect();
-    found.sort_by_key(|comment| std::cmp::Reverse((comment["createdAt"].as_str(), comment["_id"].as_str())));
-    Ok(json!({ "comments": found.iter().map(|comment| present_comment(store, comment)).collect::<Vec<_>>() }))
-}
-
-pub fn add_comment(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
-    find(store, id)?;
-    let content = body["content"].as_str().map(str::trim).unwrap_or_default();
-    if content.is_empty() {
-        return fail("activity.commentRequired", "Comment content is required");
-    }
-    if length(content) > MAX_COMMENT {
-        return too_long("mediaList.commentTooLong", MAX_COMMENT);
-    }
-    let now = date_text(&Utc::now());
-    let comment = json!({ "_id": new_id(), "list": id, "content": content, "createdAt": now, "updatedAt": now });
-    let key = comment["_id"].as_str().unwrap_or_default().to_string();
-    store.apply(vec![Change::Put(Kind::ListComment, key, comment.clone())])?;
-    Ok(json!({ "message": "Comment added", "comment": present_comment(store, &comment) }))
-}
-
-pub fn delete_comment(store: &mut Store, id: &str, comment_id: &str) -> Result<Value> {
-    if !comments(store, id).any(|comment| comment["_id"] == comment_id) {
-        return Err(ApiError::new("activity.commentNotFound", 404, "Comment not found"));
-    }
-    store.apply(vec![Change::Delete(Kind::ListComment, comment_id.into())])?;
-    Ok(json!({ "message": "Comment deleted" }))
 }
 
 /// The titles that a request adds to a list.

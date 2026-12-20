@@ -35,7 +35,7 @@ cargo run --release
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log, a list, or a review.
-- `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only likes, comments, and the pin.
+- `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only the pin.
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
 - `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
 - The Android app uses a port of its own (`PHONE_PORT`). Each request there needs the token of a paired phone or an API key. `devices.rs` keeps only the hashes of both. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. The main port needs no token, also for a phone on a USB cable.
@@ -47,21 +47,20 @@ cargo run --release
 - The `file-dialog` feature shows the file dialog of Windows to select a program. The app turns it on.
 - `detection.rs` finds games without a program from the focused window: a known engine window class, an emulator, or Japanese or Chinese text in the title. Browsers, chat programs, and other common programs never count. After a minute of focus, the dashboard shows the game with a search text from the title (`search_text` removes versions, notes, and emulator names). The user picks the title once. That links the program, and its time moves to a play session (`detected` in the body of `PUT /api/programs/{type}/{id}`). Detections stay in memory for 12 hours.
 - A program that tracks its own file matches only the same path, because many engines name their file `game.exe`. A launcher or a link matches by file name.
-- A custom program has the type `custom`, a name of the user, and a log type, in place of a title of the database (`POST /api/programs`). Its play sessions become logs without a title, with the name as the description, so the match page can give them a title later. To move a program to another title or name, the client saves the new one and deletes the old one.
+- A custom program has the type `custom`, a name of the user, and a log type, in place of a title of the database (`POST /api/programs`). Its play sessions become logs without a title, with the name as the description. To move a program to another title or name, the client saves the new one and deletes the old one.
 - `GET /api/programs/windows` lists the visible windows on Windows, so the user can pick a running program to add.
-- "Not a game" stores the path as an ignored program (`/api/programs/ignored`). The Advanced settings list them and can detect them again.
 - `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the old TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
 - `digest.rs` sends the weekly and monthly Insights digests. A check runs every 15 minutes. A digest is due after 09:00 local time on the first day of the next period. `settings.insightsDigest` keeps the key of the last sent period, so a period sends once, also when the server was off at that time.
 - `vn_routes.rs` keeps the routes and endings of visual novels. The owner adds them by hand, so they have no votes, scores, or approvals. A route has a type, a spoiler level, and a finished state, and its numbers come from the VN logs that name it. A log keeps its route only while the route belongs to the VN of the log. Deleting a route removes it from its logs and endings. A new ending links to the oldest route of its character.
-- `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Private logs, video, and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
+- `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Video and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
 - `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
   - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".
   - `GET /api/anki` reads the review time after `loggedUntil` of each deck and its subdecks with one `multi` request. `cardReviews` creates a deck that does not exist, so the server asks only for names that `deckNames` gives.
   - When a deck and one of its subdecks are both attached, the reviews of the subdeck count only for the subdeck. Each review counts once, for the most specific attached deck.
   - The owner logs the time by hand: the frontend creates an `other` log with the language of the deck through `QuickLog`, then moves `loggedUntil` with `PATCH /api/anki/decks/{id}`. Nothing logs on its own.
   - Reviews in a filtered deck count for the filtered deck, not for the home deck of the card.
-- `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), and `language`. The date keeps its time.
+- `log_export.rs` writes all logs as CSV: `date`, `type`, `mediaId`, `time`, `characters`, `episodes`, `pages`, `description`, `tags` (names joined with `;`), `language`, `volume`, `mediaTitle`, `unknownDate`, and `vnRoute`. The date keeps its time. The import finds the columns by name, so it ignores the `private` column of older files.
 - `log_import.rs` reads the CSV export back (the only import format). A date without a time is noon of that day of the user, and a time without a zone is a time of the user. Each imported log keeps a hash of its row as its operation ID, so an import of the same file again skips the rows that it already added. XP uses the history before the import. The import reads missing titles from the sources, creates missing tags, and sets the title statuses.
 - `backup.rs` makes one backup file: a compact copy of the database (`VACUUM INTO`), with the uploaded images in `backup_files`. A restore checks the file, keeps the current data in `nihongotracker-before-restore.db` in the data folder, and replaces all tables in one transaction. Only this computer can download or restore a backup (`GET` and `POST /api/backup`).
 - `sync.rs` syncs the computers of the owner through a private GitHub repository (`/api/sync`, only on this computer). The settings keep the repository and a fine-grained token with read and write access to Contents.
@@ -69,7 +68,7 @@ cargo run --release
   - Each computer writes its changes as new files in `nihongotracker/devices/<device>/` and never changes a file. So two computers never write the same file, and git has no conflicts.
   - Each computer applies the files of the others with `Store::apply_remote`. For each record, the newest change wins, so the order of the files does not matter. A computer can work offline and sync later.
   - Two computers can have the same log with different IDs, for example after the same import on both. The operation ID shows this. All computers keep the log with the lower ID and delete the other.
-  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, likes, comments, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
+  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
@@ -86,7 +85,6 @@ cargo run --release
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
 - A texthooker session can keep a language for its logs.
 - A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.
-- Past totals from the settings count as Japanese, because they come from before the app knew languages.
 - Daily and long-term goals can have a `language`. Null counts all languages.
 - Pages without characters use the same characters per page in all languages.
 - A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
@@ -99,6 +97,7 @@ cargo run --release
 - The average of all time counts calendar days, so the first day always counts.
 - All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
+- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, comments on lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry, and a digest never counts achievements.
@@ -106,7 +105,7 @@ cargo run --release
 - The CSV export keeps the time of each log and its language, and the import reads both back.
 - The import reads only the CSV export of this app. The files of TheMoeWay, Manabe, VN Club Resurrection, and Kechimochi, and the log sync from the Manabe API, are gone. The settings have no Discord ID field.
 - VN routes and endings have no votes, moderation, or seed data. A route shows the characters, time, and logs of the owner, not a median of other readers.
-- The deletion of all data also removes past totals, and the owner stays an admin.
+- The owner stays an admin after the deletion of all data.
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
 - A list, a status, or a review works while its source does not answer. The title follows later.
@@ -120,14 +119,13 @@ cargo run --release
 Done:
 
 - [x] Account, profile, and feature flags
-- [x] Profile and settings changes, customization, avatar and banner uploads, past totals, and the deletion of all data
+- [x] Profile and settings changes, customization, avatar and banner uploads, and the deletion of all data
 - [x] Logs: create, edit, delete, bulk changes, filters, recent titles, and XP preview
 - [x] XP, levels, streaks, dashboard, and log form totals
 - [x] Daily, weekly, and long-term goals, tags, and title statuses from logs
 - [x] Statistics, timeline, Insights, Wrapped, and the numbers of the immersion list
 - [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
-- [x] Titles for logs without one (the match page)
-- [x] Changes of the immersion list, media lists, reviews, notes (comments on feed entries and lists), and the feed with likes and the pin
+- [x] Changes of the immersion list, media lists, reviews, and the feed with the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
 - [x] Android: pairing, access from the phone, and offline changes

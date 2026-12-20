@@ -4,11 +4,9 @@ use axum::Json;
 use serde_json::{json, Value};
 
 use super::params::Params;
-use super::{App, Body};
+use super::App;
 use crate::activity::{self, Query};
 use crate::error::Result;
-
-type CommentPath = Path<(String, String)>;
 
 pub async fn feed(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
@@ -40,48 +38,4 @@ pub async fn pin(State(app): State<App>, Path(id): Path<String>) -> Result<Json<
 pub async fn unpin(State(app): State<App>) -> Result<StatusCode> {
     activity::pin(&mut app.store(), None)?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn react(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(activity::react(&mut app.store(), &id, &body)?))
-}
-
-pub async fn unreact(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
-    activity::unreact(&mut app.store(), &id)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn comments(
-    State(app): State<App>,
-    Path(id): Path<String>,
-    RawQuery(query): RawQuery,
-) -> Result<Json<Value>> {
-    let params = Params::new(query);
-    Ok(Json(activity::list_comments(&app.store(), &id, params.count("page", 1), params.count("limit", 0))?))
-}
-
-pub async fn add_comment(
-    State(app): State<App>,
-    Path(id): Path<String>,
-    Body(body): Body,
-) -> Result<(StatusCode, Json<Value>)> {
-    let comment = activity::add_comment(&mut app.store(), &id, &body)?;
-    Ok((StatusCode::CREATED, Json(json!({ "comment": comment }))))
-}
-
-pub async fn edit_comment(State(app): State<App>, Path((id, comment)): CommentPath, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(json!({ "comment": activity::edit_comment(&mut app.store(), &id, &comment, &body)? })))
-}
-
-pub async fn delete_comment(State(app): State<App>, Path((id, comment)): CommentPath) -> Result<StatusCode> {
-    activity::delete_comment(&mut app.store(), &id, &comment)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn like_comment(State(app): State<App>, Path((id, comment)): CommentPath) -> Result<Json<Value>> {
-    Ok(Json(activity::like_comment(&mut app.store(), &id, &comment, true)?))
-}
-
-pub async fn unlike_comment(State(app): State<App>, Path((id, comment)): CommentPath) -> Result<Json<Value>> {
-    Ok(Json(activity::like_comment(&mut app.store(), &id, &comment, false)?))
 }

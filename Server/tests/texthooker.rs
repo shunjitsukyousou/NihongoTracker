@@ -349,6 +349,4 @@ async fn shows_the_session_of_another_program() {
     call(&app, "PUT", path, hidden).await;
     let shown = get(&app, "/users/learner/immersion-presence").await;
     assert_eq!((&shown["mediaTitle"], &shown["mediaId"]), (&Value::Null, &Value::Null));
-    call(&app, "PATCH", "/users/settings/social-privacy", json!({ "socialPrivacy": { "immersionPresence": false } })).await;
-    assert_eq!(get(&app, "/users/learner/immersion-presence").await, json!({ "active": false }));
 }

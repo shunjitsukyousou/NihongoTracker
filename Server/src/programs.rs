@@ -265,7 +265,7 @@ fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
         .max_by(|a, b| text(&a["launchedAt"]).cmp(&text(&b["launchedAt"])))
 }
 
-/// The ID of an ignored program or a detection: the lowercase path, or the file name without a path.
+/// The ID of a detection: the lowercase path, or the file name without a path.
 pub fn program_id(focus: &Focus) -> String {
     normal_id(if focus.path.is_empty() { &focus.process } else { &focus.path })
 }
@@ -342,7 +342,7 @@ impl Tracker {
         let mut changes = Vec::new();
         let program = focus.and_then(|focus| program_of(store, focus));
         if let (None, Some(focus)) = (program, focus) {
-            self.detect(store, focus, now, step);
+            self.detect(focus, now, step);
         }
         if let Some(program) = program {
             let program_key = text(&program["_id"]);
@@ -424,9 +424,9 @@ impl Tracker {
 }
 
 impl Tracker {
-    fn detect(&mut self, store: &Store, focus: &Focus, now: DateTime<Utc>, step: f64) {
+    fn detect(&mut self, focus: &Focus, now: DateTime<Utc>, step: f64) {
         let id = program_id(focus);
-        if store.document(Kind::IgnoredProgram, &id).is_some() || !detection::looks_like_game(focus) {
+        if !detection::looks_like_game(focus) {
             return;
         }
         let found = self.detected.entry(id).or_insert_with(|| Detection {
@@ -448,14 +448,6 @@ impl Tracker {
             self.detected.iter().filter(|(_, found)| found.seconds >= DETECT_AFTER_SECONDS).collect();
         found.sort_by_key(|(_, found)| std::cmp::Reverse(found.last_seen));
         found.into_iter().map(|(id, found)| found.json(id)).collect()
-    }
-
-    pub fn ignore(&mut self, store: &mut Store, id: &str) -> Result<()> {
-        let id = normal_id(id);
-        let found = self.detected.remove(&id);
-        let name = found.as_ref().map_or_else(|| file_name(&id).to_string(), |found| found.focus.process.clone());
-        let body = json!({ "_id": id, "process": name, "createdAt": date_text(&Utc::now()) });
-        store.apply(vec![Change::Put(Kind::IgnoredProgram, id, body)])
     }
 
     /// Moves the time of a detection to a play session of the program that the user linked to it.
@@ -486,14 +478,6 @@ impl Tracker {
         }
         Ok(())
     }
-}
-
-pub fn ignored(store: &Store) -> Vec<Value> {
-    store.documents(Kind::IgnoredProgram).cloned().collect()
-}
-
-pub fn unignore(store: &mut Store, id: &str) -> Result<()> {
-    store.apply(vec![Change::Delete(Kind::IgnoredProgram, normal_id(id))])
 }
 
 pub fn discard_session(store: &mut Store, id: &str) -> Result<()> {
@@ -614,21 +598,6 @@ mod tests {
         assert!(tracker.detected().is_empty());
     }
 
-    #[test]
-    fn ignores_programs() {
-        let mut store = Store::in_memory().unwrap();
-        let mut tracker = Tracker::default();
-        let game = Focus { process: "Reader.exe".into(), path: "C:\\Apps\\Reader.exe".into(), title: "本".into(), ..Focus::default() };
-        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
-        assert_eq!(tracker.detected().len(), 1);
-        tracker.ignore(&mut store, "C:\\Apps\\Reader.exe").unwrap();
-        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
-        assert!(tracker.detected().is_empty());
-        assert_eq!(ignored(&store)[0]["process"], "Reader.exe");
-        unignore(&mut store, "c:\\apps\\reader.exe").unwrap();
-        tracker.step(&mut store, Some(&game), Utc::now(), 90.0).unwrap();
-        assert_eq!(tracker.detected().len(), 1);
-    }
     #[test]
     fn tracks_custom_programs() {
         let mut store = Store::in_memory().unwrap();

@@ -10,7 +10,7 @@ use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::log::{is_id, new_id, parse_date, positive, Log, LOG_TYPES};
+use crate::log::{is_id, new_id, parse_date, Log, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
@@ -131,7 +131,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         .flatten()
         .map(|log| {
             let mut body = present(store, log, Some(&LIST_MEDIA))?;
-            body["social"] = activity::summary(store, log);
+            body["social"] = activity::summary(log);
             Ok(body)
         })
         .collect()
@@ -330,7 +330,6 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         media_id: text(&body, "mediaId"),
         media_title: text(&body, "mediaTitle"),
         client_operation_id: key,
-        private: body["private"].as_bool().unwrap_or(false),
         description: text(&body, "description").unwrap_or_default(),
         playlist_batch_id: text(&body, "playlistBatchId"),
         playlist_batch_title: text(&body, "playlistBatchTitle"),
@@ -441,9 +440,6 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     if let Some(kind) = text(&body, "type") {
         log.kind = kind;
     }
-    if let Some(private) = body["private"].as_bool() {
-        log.private = private;
-    }
     if let Some(date) = read_date(&body)? {
         log.date = date;
         log.unknown_date = false;
@@ -541,7 +537,7 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
     Ok(Json(json!({ "updatedCount": saved.len() })))
 }
 
-/// Deletes logs with their likes, comments, and pin.
+/// Deletes logs with their pin.
 pub(crate) fn remove_changes(store: &Store, logs: &[Log]) -> Vec<Change> {
     let mut changes: Vec<Change> = logs.iter().map(|log| Change::DeleteLog(log.id.clone())).collect();
     changes.extend(activity::forget(store, &logs.iter().map(|log| log.id.as_str()).collect::<Vec<_>>()));
@@ -575,65 +571,6 @@ pub async fn delete_many(State(app): State<App>, Body(body): Body) -> Result<Jso
     let count = logs.len();
     remove(&mut store, logs, Vec::new())?;
     Ok(Json(json!({ "deletedCount": count })))
-}
-
-/// Logs that could have a title but have none.
-pub async fn without_title(State(app): State<App>) -> Result<Json<Value>> {
-    const TYPES: [&str; 7] = ["anime", "manga", "light-novel", "vn", "video", "movie", "game"];
-    let store = app.store();
-    let has_title = |log: &Log| log.media_id.as_deref().is_some_and(|id| !id.is_empty());
-    let mut logs: Vec<&Log> = store.logs().collect();
-    logs.retain(|log| TYPES.contains(&log.kind.as_str()) && !has_title(log) && !log.match_dismissed);
-    logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
-    Ok(Json(serde_json::to_value(logs)?))
-}
-
-pub async fn dismiss(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let ids = read_ids(&json!({ "ids": body["logsId"] }))?;
-    let dismissed = body["dismissed"] != false;
-    let mut store = app.store();
-    let mut logs: Vec<Log> = ids.iter().filter_map(|id| store.log(id).cloned()).collect();
-    logs.iter_mut().for_each(|log| log.match_dismissed = dismissed);
-    let count = logs.len();
-    store.apply(logs.into_iter().map(|log| Change::PutLog(Box::new(log))).collect())?;
-    Ok(Json(json!({ "modifiedCount": count })))
-}
-
-/// Gives titles to logs. Each item has the IDs of the logs and the title from the search.
-pub async fn assign(State(app): State<App>, Json(items): Json<Value>) -> Result<Json<Value>> {
-    let items = items.as_array().ok_or_else(|| ApiError::invalid("The request body must be an array"))?;
-    let mut results = Vec::new();
-    for item in items {
-        let ids = read_ids(&json!({ "ids": item["logsId"] }))?;
-        let (kind, id) = status::read_title(&item["contentMedia"]["type"], &item["contentMedia"]["contentId"])?;
-        let found = app.title_for_log(&kind, &id).await;
-        let mut store = app.store();
-        let before: Vec<Log> = ids.iter().filter_map(|id| store.log(id).cloned()).collect();
-        if before.len() != ids.len() {
-            return Err(ApiError::new("log.noneFoundOrForbidden", 404, "Some logs were not found"));
-        }
-        if store.title(&id, &kind).is_none() {
-            let mut title = found.unwrap_or_else(|| item["contentMedia"].clone());
-            if media::name(Some(&title)).is_none() {
-                return Err(ApiError::new("media.notFound", 404, "Media not found"));
-            }
-            (title["_id"], title["contentId"], title["type"]) = (json!(new_id()), json!(id), json!(kind));
-            store.apply(vec![Change::PutMedia(title)])?;
-        }
-        let mut after = before.clone();
-        for log in &mut after {
-            log.media_id = Some(id.clone());
-            // Imported logs call movies and TV shows anime. A movie counts time, not episodes.
-            if matches!(kind.as_str(), "movie" | "tv show") && log.kind != kind {
-                let runtime = store.title(&id, &kind).and_then(|title| title["runtime"].as_f64());
-                log.time = positive(log.time).or(runtime).or(Some(stats::minutes(log)));
-                log.kind = kind.clone();
-            }
-        }
-        let saved = save_edits(&mut store, before, after)?;
-        results.push(json!({ "modifiedCount": saved.len() }));
-    }
-    Ok(Json(json!({ "results": results })))
 }
 
 fn read_title(params: &Params) -> Result<(&str, &str)> {

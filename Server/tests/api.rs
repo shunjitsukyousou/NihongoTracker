@@ -228,14 +228,11 @@ async fn reports_statistics() {
     let week_ago = date_text(&(Utc::now() - Duration::days(7)));
     add(&app, json!({ "type": "vn", "time": 60, "chars": 9000, "mediaId": "v1", "mediaData": media, "tags": [tag["_id"]] })).await;
     add(&app, json!({ "type": "anime", "episodes": 5, "date": week_ago })).await;
-    add(&app, json!({ "type": "audio", "time": 600, "private": true })).await;
-    let totals = json!({ "mode": "split", "readingHours": 2, "listeningHours": 1, "chars": 1000 });
-    assert_eq!(call(&app, "POST", "/users/me/immersion-totals", totals).await.0, 200);
 
     let all = get(&app, "/users/learner/stats?topMedia=3").await;
     let expected = json!({
-        "totalLogs": 2, "totalXp": all["totals"]["totalXp"], "totalTimeHours": 6, "readingHours": 3, "listeningHours": 3,
-        "untrackedCount": 0, "totalChars": 10000, "dailyAverageHours": 0.375, "dailyAverageChars": 1125, "dayCount": 8,
+        "totalLogs": 2, "totalXp": all["totals"]["totalXp"], "totalTimeHours": 3, "readingHours": 1, "listeningHours": 2,
+        "untrackedCount": 0, "totalChars": 9000, "dailyAverageHours": 0.375, "dailyAverageChars": 1125, "dayCount": 8,
     });
     assert_eq!(all["totals"], expected);
     assert_eq!(all["readingSpeedData"][0]["charsPerHour"], 9000);
@@ -373,8 +370,6 @@ async fn saves_layouts_themes_and_customization() {
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
     let twice = json!({ "layout": [widgets[0], widgets[0]] });
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
-    let privacy = json!({ "socialPrivacy": { "statistics": "private", "immersionPresence": false } });
-    assert_eq!(call(&app, "PATCH", "/users/settings/social-privacy", privacy).await.0, 200);
     let mut theme = json!({ "id": "a", "name": "Mine" });
     for color in ["background", "foreground", "primary", "secondary", "accent"] {
         theme[color] = json!("#ABCDEF");
@@ -400,7 +395,6 @@ async fn saves_layouts_themes_and_customization() {
     let profile = get(&app, "/users/learner").await;
     assert_eq!((&profile["statsLayout"], &profile["profileLayout"]), (&layout, &widgets));
     assert_eq!((&profile["profileTheme"]["accent"], &profile["signature"]), (&json!("#abcdef"), &json!({ "stat": "logs", "value": 0 })));
-    assert_eq!(profile["settings"]["socialPrivacy"]["immersionPresence"], false);
 }
 
 #[tokio::test]

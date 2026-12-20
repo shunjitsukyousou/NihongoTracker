@@ -151,10 +151,10 @@ impl Filters<'_> {
     }
 }
 
-/// 1 when the user has a public log of a title in the last days. The page shows this as the
+/// 1 when the user has a log of a title in the last days. The page shows this as the
 /// number of readers.
 fn readers(store: &Store, media_id: &str, since: DateTime<Utc>) -> i64 {
-    let is_reader = store.logs().any(|log| !log.private && log.date >= since && log.media_id.as_deref() == Some(media_id));
+    let is_reader = store.logs().any(|log| log.date >= since && log.media_id.as_deref() == Some(media_id));
     i64::from(is_reader)
 }
 

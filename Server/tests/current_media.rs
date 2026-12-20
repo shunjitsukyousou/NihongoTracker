@@ -33,13 +33,10 @@ async fn shows_unfinished_titles_of_the_last_month() {
     add(&app, log("movie", "2", json!({ "time": 30 }), named(json!({ "runtime": 120 })), 2)).await;
     add(&app, log("book", "3", json!({ "pages": 50 }), named(json!({ "pageCount": 300 })), 3)).await;
     add(&app, log("game", "4", json!({ "time": 60 }), named(json!({})), 4)).await;
-    // Finished, paused, private, and old titles do not show.
+    // Finished, paused, and old titles do not show.
     add(&app, log("vn", "v9", json!({ "chars": 5000 }), named(json!({ "characters": 5000 })), 0)).await;
     add(&app, log("manga", "5", json!({ "pages": 10 }), named(json!({})), 0)).await;
     call(&app, "POST", "/users/media/status", json!({ "type": "manga", "mediaId": "5", "status": "paused" })).await;
-    let mut hidden = log("anime", "6", json!({ "episodes": 1 }), named(json!({})), 0);
-    hidden["private"] = json!(true);
-    add(&app, hidden).await;
     add(&app, log("anime", "7", json!({ "episodes": 1 }), named(json!({})), 40)).await;
 
     let items = get(&app, "/users/learner/current-media").await;

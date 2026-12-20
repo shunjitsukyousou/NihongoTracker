@@ -139,7 +139,7 @@ pub fn toggle_like(store: &mut Store, kind: &str, media_id: &str, id: &str) -> R
 
 pub fn delete(store: &mut Store, kind: &str, media_id: &str, id: &str) -> Result<Value> {
     find(store, kind, media_id, id)?;
-    let mut changes = activity::forget(store, &[id]);
+    let mut changes: Vec<Change> = activity::forget(store, &[id]).into_iter().collect();
     changes.push(Change::Delete(Kind::Review, id.into()));
     store.apply(changes)?;
     Ok(json!({ "message": "Review deleted successfully" }))

@@ -37,7 +37,6 @@ pub struct Row {
     pub language: Option<String>,
     pub tags: Vec<String>,
     pub media_title: Option<String>,
-    pub private: bool,
     pub unknown_date: bool,
     pub vn_route: Option<String>,
 }
@@ -136,7 +135,6 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
             language: languages::parse(cell(row, "language")),
             tags,
             media_title: Some(cell(row, "mediaTitle").trim().to_string()).filter(|title| !title.is_empty()),
-            private: yes(cell(row, "private")),
             unknown_date: yes(cell(row, "unknownDate")),
             vn_route: Some(cell(row, "vnRoute").trim().to_string()).filter(|id| is_id(id)),
             kind,
@@ -231,7 +229,6 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             media_title: row.media_title,
             client_operation_id: Some(key),
             description: row.description,
-            private: row.private,
             unknown_date: row.unknown_date,
             date,
             time: row.time,

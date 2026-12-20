@@ -6,10 +6,10 @@ use crate::languages;
 use crate::log::{date_text, Log};
 use crate::store::{Kind, Store};
 
-/// New columns go at the end, so files of older versions stay valid.
-const HEADERS: [&str; 15] = [
+/// The import finds columns by name, so the order is free. Put new columns at the end.
+const HEADERS: [&str; 14] = [
     "date", "type", "mediaId", "time", "characters", "episodes", "pages", "description", "tags", "language", "volume",
-    "mediaTitle", "private", "unknownDate", "vnRoute",
+    "mediaTitle", "unknownDate", "vnRoute",
 ];
 
 fn flag(value: bool) -> String {
@@ -45,7 +45,6 @@ pub fn csv(store: &Store) -> Result<String> {
                 languages::of_log(log).to_string(),
                 amount(log.volume),
                 log.media_title.clone().unwrap_or_default(),
-                flag(log.private),
                 flag(log.unknown_date),
                 log.vn_route.clone().unwrap_or_default(),
             ])

@@ -176,26 +176,6 @@ async fn changes_the_immersion_list() {
 }
 
 #[tokio::test]
-async fn gives_titles_to_logs() {
-    let (_sources, app) = online().await;
-    let log = add(&app, json!({ "type": "anime", "episodes": 2, "description": "neko" })).await;
-    let movie = add(&app, json!({ "type": "anime", "episodes": 1 })).await;
-    let other = add(&app, json!({ "type": "anime", "episodes": 1 })).await;
-    let count = |list: Value| list.as_array().unwrap().len();
-    assert_eq!(count(get(&app, "/logs/untrackedlogs").await), 3);
-    call(&app, "PUT", "/logs/dismiss-match", json!({ "logsId": [other["_id"]] })).await;
-    let items = json!([
-        { "logsId": [log["_id"]], "contentMedia": { "type": "anime", "contentId": "1" } },
-        { "logsId": [movie["_id"]], "contentMedia": { "type": "movie", "contentId": "30" } },
-    ]);
-    assert_eq!(call(&app, "PUT", "/logs/assign-media", items).await.0, 200);
-    assert_eq!(get(&app, "/logs/untrackedlogs").await, json!([]));
-    let logs = get(&app, "/users/learner/logs?type=movie").await;
-    assert_eq!((&logs[0]["media"]["contentId"], &logs[0]["time"]), (&json!("30"), &json!(24)));
-    assert_eq!(get(&app, "/users/learner/logs?mediaId=1").await[0]["media"]["title"]["contentTitleNative"], "猫物語");
-}
-
-#[tokio::test]
 async fn manages_media_lists() {
     let (_sources, app) = online().await;
     assert_eq!(error(&app, "POST", "/lists", json!({ "title": " " })).await.1, "mediaList.titleRequired");
@@ -226,12 +206,6 @@ async fn manages_media_lists() {
     let copied = get(&app, &format!("/lists/{}", copy["list"]["_id"].as_str().unwrap())).await["list"].clone();
     assert_eq!((&copied["title"], &copied["clonedFrom"]["title"]), (&json!("Cats (copy)"), &json!("Cats")));
     assert_eq!(call(&app, "POST", &format!("{path}/like"), json!({})).await.1, json!({ "isLiked": true, "likeCount": 1 }));
-
-    let (_, comment) = call(&app, "POST", &format!("{path}/comments"), json!({ "content": " Read v1 next " })).await;
-    assert_eq!(get(&app, &format!("{path}/comments")).await["comments"][0]["content"], "Read v1 next");
-    assert_eq!(get(&app, &path).await["list"]["commentCount"], 1);
-    let comment = format!("{path}/comments/{}", comment["comment"]["_id"].as_str().unwrap());
-    assert_eq!(call(&app, "DELETE", &comment, json!({})).await.0, 200);
 
     assert_eq!(call(&app, "DELETE", &format!("{path}/entries/vn/v1"), json!({})).await.1["list"]["entryCount"], 1);
     assert_eq!(error(&app, "DELETE", &format!("{path}/entries/vn/v1"), json!({})).await.1, "mediaList.entryNotFound");
@@ -298,7 +272,6 @@ async fn writes_one_review_for_a_title() {
     assert_eq!(get(&app, "/users/learner/reviews").await["total"], 1);
     assert_eq!(get(&app, "/media/vn/v1/community").await["activities"][0]["type"], "media_review");
 
-    call(&app, "POST", &format!("/activities/{id}/comments"), json!({ "content": "Note" })).await;
     assert_eq!(call(&app, "DELETE", &format!("{path}/{id}"), json!({})).await.0, 200);
     assert_eq!(get(&app, "/activities").await["activities"], json!([]));
     assert_eq!(error(&app, "GET", &format!("/media/reviews/{id}"), json!({})).await.1, "review.notFound");
@@ -308,9 +281,9 @@ async fn writes_one_review_for_a_title() {
 async fn shows_logs_and_reviews_in_the_feed() {
     let (_sources, app) = online().await;
     let mut logs = Vec::new();
-    for (days, private) in [(3, false), (2, true), (1, false)] {
+    for days in [3, 2, 1] {
         let date = date_text(&(Utc::now() - Duration::days(days)));
-        let body = json!({ "type": "vn", "chars": 100, "mediaId": "v1", "date": date, "private": private });
+        let body = json!({ "type": "vn", "chars": 100, "mediaId": "v1", "date": date });
         logs.push(add(&app, body).await["_id"].as_str().unwrap().to_string());
     }
     let hidden = add(&app, json!({ "type": "audio", "time": 5, "unknownDate": true })).await;
@@ -322,7 +295,7 @@ async fn shows_logs_and_reviews_in_the_feed() {
     let entry = &feed["activities"][1];
     assert_eq!((&entry["metadata"]["mediaTitle"], &entry["log"]["media"]["contentId"]), (&json!("Monogatari"), &json!("v1")));
     assert_eq!((&entry["actor"]["username"], &entry["type"]), (&json!("learner"), &json!("immersion_log")));
-    assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 3, "without the private log");
+    assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 4);
     assert_eq!(ids(&get(&app, "/activities?types=media_review").await["activities"], "_id"), [review.as_str()]);
     assert_eq!(get(&app, "/activities?excludeTypes=media_review,post").await["activities"].as_array().unwrap().len(), 3);
 
@@ -346,37 +319,18 @@ async fn shows_logs_and_reviews_in_the_feed() {
 }
 
 #[tokio::test]
-async fn keeps_notes_and_likes_on_feed_entries() {
+async fn gives_log_cards_their_feed_entry() {
     let app = new_server();
-    let log = add(&app, json!({ "type": "audio", "time": 5 })).await["_id"].as_str().unwrap().to_string();
-    let path = format!("/activities/{log}");
-    assert_eq!(call(&app, "PUT", &format!("{path}/reaction"), json!({ "type": "like" })).await.0, 200);
-    assert_eq!(error(&app, "PUT", &format!("{path}/reaction"), json!({ "type": "hate" })).await.1, "activity.invalidReaction");
-    let (status, first) = call(&app, "POST", &format!("{path}/comments"), json!({ "content": " New words: 猫 " })).await;
-    assert_eq!((status, &first["comment"]["content"]), (201, &json!("New words: 猫")));
-    let first = first["comment"]["_id"].as_str().unwrap().to_string();
-    let answer = json!({ "content": "And 犬", "parentCommentId": first });
-    assert_eq!(call(&app, "POST", &format!("{path}/comments"), answer).await.0, 201);
-    assert_eq!(error(&app, "POST", &format!("{path}/comments"), json!({ "content": " " })).await.1, "activity.commentRequired");
-
-    let social = get(&app, "/users/learner/logs").await[0]["social"].clone();
-    assert_eq!((&social["likes"], &social["commentCount"], &social["currentReaction"]), (&json!(1), &json!(2), &json!("like")));
-    let comments = get(&app, &format!("{path}/comments")).await;
-    let reply = comments["comments"].as_array().unwrap().iter().find(|comment| comment["content"] == "And 犬").unwrap().clone();
-    assert_eq!((&comments["total"], &reply["parentCommentPreview"]["content"]), (&json!(2), &json!("New words: 猫")));
-
-    let comment = format!("{path}/comments/{first}");
-    assert_eq!(call(&app, "PATCH", &comment, json!({ "content": "猫 = cat" })).await.1["comment"]["content"], "猫 = cat");
-    assert_eq!(call(&app, "PUT", &format!("{comment}/like"), json!({})).await.1, json!({ "liked": true, "likeCount": 1 }));
-    assert_eq!(call(&app, "DELETE", &format!("{comment}/like"), json!({})).await.1["likeCount"], 0);
-    assert_eq!(call(&app, "DELETE", &comment, json!({})).await.0, 204);
-    let comments = get(&app, &format!("{path}/comments")).await;
-    assert_eq!((&comments["total"], &comments["comments"][0]["parentComment"]), (&json!(1), &Value::Null), "an answer stays");
-    assert_eq!(call(&app, "DELETE", &format!("{path}/reaction"), json!({})).await.0, 204);
-    assert_eq!(get(&app, "/activities").await["activities"][0]["reactionCounts"]["like"], 0);
-
-    call(&app, "DELETE", &format!("/logs/{log}"), json!({})).await;
-    assert_eq!(error(&app, "GET", &format!("{path}/comments"), json!({})).await, (404, "activity.notFound".into()));
+    let log = add(&app, json!({ "type": "audio", "time": 5 })).await["_id"].clone();
+    add(&app, json!({ "type": "audio", "time": 3, "unknownDate": true })).await;
+    let logs = get(&app, "/users/learner/logs?sortBy=time").await;
+    assert_eq!((&logs[0]["social"], &logs[1]["social"]), (&json!({ "activityId": log }), &Value::Null));
+    let entry = &get(&app, "/activities").await["activities"][0];
+    assert!(entry.get("reactionCounts").is_none() && entry.get("commentCount").is_none(), "{entry}");
+    let id = log.as_str().unwrap();
+    for (method, path) in [("PUT", format!("/activities/{id}/reaction")), ("GET", format!("/activities/{id}/comments"))] {
+        assert_eq!(call(&app, method, &path, json!({ "type": "like" })).await.0, 404, "{path}");
+    }
 }
 
 #[tokio::test]

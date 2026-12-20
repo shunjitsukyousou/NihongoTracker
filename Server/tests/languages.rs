@@ -102,8 +102,6 @@ async fn reports_each_language_alone_and_together() {
     add_on(&app, json!({ "type": "audio", "time": 60 }), 2).await;
     add_on(&app, json!({ "type": "audio", "time": 120, "language": "zh" }), 1).await;
     add_on(&app, json!({ "type": "reading", "time": 60, "chars": 6000, "language": "zh" }), 0).await;
-    let totals = json!({ "mode": "split", "readingHours": 1, "listeningHours": 0, "chars": 0 });
-    call(&app, "POST", "/users/me/immersion-totals", totals).await;
 
     let stats = |query: &'static str| {
         let app = app.clone();
@@ -118,9 +116,9 @@ async fn reports_each_language_alone_and_together() {
         let app = app.clone();
         async move { get(&app, &format!("/users/learner/stats{query}")).await["totals"]["totalTimeHours"].clone() }
     };
-    assert_eq!(hours("").await, 5, "4 hours of logs and 1 hour of past totals");
-    assert_eq!(hours("?language=all").await, 5);
-    assert_eq!(hours("?language=ja").await, 2, "past totals count as Japanese");
+    assert_eq!(hours("").await, 4);
+    assert_eq!(hours("?language=all").await, 4);
+    assert_eq!(hours("?language=ja").await, 1);
     assert_eq!(hours("?language=zh").await, 3);
     let dashboard = get(&app, "/users/learner/dashboard?language=zh").await;
     // The Chinese logs are from today and yesterday, so they share the month after its first day.

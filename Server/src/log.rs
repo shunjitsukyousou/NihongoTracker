@@ -99,6 +99,8 @@ pub struct XpBreakdown {
     pub version: i64,
 }
 
+/// Serde skips fields that this struct does not have, such as `private` and `matchDismissed` of
+/// older versions.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Log {
@@ -110,16 +112,12 @@ pub struct Log {
     pub media_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media_title: Option<String>,
-    #[serde(default)]
-    pub match_dismissed: bool,
     /// The key of one save. A repeated request with the same key gives the same log.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_operation_id: Option<String>,
     pub xp: i64,
     #[serde(default)]
     pub xp_breakdown: Option<XpBreakdown>,
-    #[serde(default)]
-    pub private: bool,
     #[serde(default)]
     pub is_adult: bool,
     #[serde(default)]

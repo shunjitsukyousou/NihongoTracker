@@ -1,4 +1,4 @@
-//! The summary of one year. Only the owner sees it, so it also counts private logs.
+//! The summary of one year.
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
