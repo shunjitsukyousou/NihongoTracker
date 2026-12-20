@@ -13,10 +13,11 @@ use crate::error::{ApiError, Result};
 use crate::uploads;
 
 /// The server reads only from these addresses, so a page cannot use it to reach other ones.
-const HOSTS: [&str; 13] = [
+const HOSTS: [&str; 14] = [
     "s4.anilist.co", "t.vndb.org", "static.tvmaze.com", "cdn.jiten.moe", "images.igdb.com", "books.google.com",
     "books.googleusercontent.com", "m.media-amazon.com", "images-na.ssl-images-amazon.com",
     "images-fe.ssl-images-amazon.com", "image.tmdb.org", "i.ytimg.com", "yt3.ggpht.com",
+    "yt3.googleusercontent.com",
 ];
 const MAX_BYTES: usize = 5 * 1024 * 1024;
 const MAX_SIDE: u32 = 5000;

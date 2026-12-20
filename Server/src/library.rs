@@ -244,7 +244,7 @@ impl Library {
             "game" => sources.igdb_game(id).await,
             "tv show" => sources.tvmaze_show(id).await,
             "book" => sources.google_book(id).await,
-            "video" if sources.config.youtube_key.is_some() => sources.youtube_channel(id).await,
+            "video" => sources.youtube_channel(id).await,
             _ => Ok(None),
         }
     }

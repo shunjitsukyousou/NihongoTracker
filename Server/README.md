@@ -18,7 +18,7 @@ cargo run --release
 | `LOCAL_USERNAME` | Name of the account on the first start | `learner` |
 | `JITEN_API_URL` | Jiten API for difficulty, lengths, books, TV shows, games, and movies | `https://api.jiten.moe/api` |
 | `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
-| `YOUTUBE_API_KEY` | Needed for YouTube links | None |
+| `YOUTUBE_API_KEY` | Optional. The last way to read YouTube links, after InnerTube and oEmbed | None |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
 | `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
 | `GITHUB_API_URL` | Address of the GitHub API for the sync | `https://api.github.com` |
@@ -32,6 +32,12 @@ cargo run --release
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
 - The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and reviews in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
 - `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
+- `sources/youtube.rs` reads YouTube videos, playlists, and channels without a key. Each lookup tries these ways in this order, and a way runs only when the ways before it fail or find nothing:
+  1. InnerTube, the API of the YouTube web page (`POST /youtubei/v1/player` and `/youtubei/v1/browse`). It gives the length, the playlists, and the channels. The server reads the client version from the YouTube page at most once a day and keeps it in memory. When the page does not give it, the server uses a known version.
+  2. oEmbed. It gives the title, the image, and the channel of a video, but no length and no playlists. A video from oEmbed has no `episodeDuration`. Its channel can have a handle such as `@name` as its ID, and InnerTube and the Data API read such a channel too.
+  3. The YouTube Data API, only when `YOUTUBE_API_KEY` is set.
+  - An error comes only when no way answers. When a way answers that the item does not exist, the result is "not found".
+  - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log, a list, or a review.

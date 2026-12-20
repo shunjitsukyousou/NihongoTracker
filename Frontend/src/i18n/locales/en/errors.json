@@ -149,7 +149,7 @@
     "playlistNotFound": "Playlist not found, or it is empty",
     "sourceUnavailable": "A media source did not answer. Try again later.",
     "videoNotFound": "Video not found",
-    "youtubeKeyMissing": "YouTube links need an API key. Set YOUTUBE_API_KEY."
+    "youtubeUnavailable": "YouTube did not answer. Try again later, or set YOUTUBE_API_KEY."
   },
   "mediaList": {
     "alreadyInList": "This title is already in the list",

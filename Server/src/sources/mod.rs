@@ -34,6 +34,8 @@ pub struct Config {
     pub twitch: String,
     pub google_books: String,
     pub youtube: String,
+    /// The YouTube web site, for InnerTube, oEmbed, and the client version.
+    pub youtube_web: String,
     pub google_books_key: Option<String>,
     pub youtube_key: Option<String>,
     /// The client ID and the secret.
@@ -59,6 +61,7 @@ impl Config {
             twitch: "https://id.twitch.tv/oauth2/token".into(),
             google_books: "https://www.googleapis.com/books/v1/volumes".into(),
             youtube: "https://www.googleapis.com/youtube/v3".into(),
+            youtube_web: "https://www.youtube.com".into(),
             google_books_key: setting("GOOGLE_BOOKS_API_KEY"),
             youtube_key: setting("YOUTUBE_API_KEY"),
             igdb_keys: setting("IGDB_CLIENT_ID").zip(setting("IGDB_CLIENT_SECRET")),
@@ -73,12 +76,18 @@ pub struct Sources {
     pub config: Config,
     http: Client,
     igdb_token: igdb::Token,
+    youtube_client: youtube::ClientVersion,
 }
 
 impl Sources {
     pub fn new(config: Config) -> Self {
         let http = Client::builder().timeout(TIMEOUT).user_agent("NihongoTracker").build();
-        Self { config, http: http.expect("the settings of the client are valid"), igdb_token: igdb::Token::default() }
+        Self {
+            config,
+            http: http.expect("the settings of the client are valid"),
+            igdb_token: igdb::Token::default(),
+            youtube_client: youtube::ClientVersion::default(),
+        }
     }
 
     async fn get(&self, url: &str, query: &[(&str, &str)]) -> Result<Option<Value>> {
