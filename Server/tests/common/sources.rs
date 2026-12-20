@@ -29,6 +29,29 @@ fn vn(id: &str) -> Value {
     json!({ "id": id, "olang": "ja", "titles": [{ "lang": "ja", "title": format!("物語{id}"), "latin": "Monogatari" }] })
 }
 
+/// A video of an InnerTube playlist page.
+fn playlist_video(id: &str, name: &str, length: Value) -> Value {
+    json!({ "playlistVideoRenderer": {
+        "videoId": id, "title": { "runs": [{ "text": name }] }, "lengthSeconds": length,
+        "shortBylineText": { "runs": [{ "text": "猫", "navigationEndpoint": { "browseEndpoint": { "browseId": "UC1" } } }] },
+    } })
+}
+
+/// The first page of an InnerTube playlist, nested as on YouTube.
+fn playlist_page(name: &str, mut videos: Vec<Value>, next: Option<&str>) -> Value {
+    if let Some(token) = next {
+        let command = json!({ "continuationCommand": { "token": token } });
+        videos.push(json!({ "continuationItemRenderer": { "continuationEndpoint": command } }));
+    }
+    let list = json!({ "itemSectionRenderer": { "contents": [{ "playlistVideoListRenderer": { "contents": videos } }] } });
+    json!({
+        "contents": { "twoColumnBrowseResultsRenderer": { "tabs": [{ "tabRenderer": { "content": {
+            "sectionListRenderer": { "contents": [list] },
+        } } }] } },
+        "metadata": { "playlistMetadataRenderer": { "title": name } },
+    })
+}
+
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
         // Chinese titles: one donghua and one manhua.
@@ -131,6 +154,38 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         "/youtube/channels" => json!({ "items": [{ "id": "UC1", "snippet": { "title": "猫チャンネル" } }] }),
         "/youtube/playlistItems" => json!({ "items": [{ "snippet": { "resourceId": { "videoId": "dQw4w9WgXcQ" } } }] }),
         "/youtube/playlists" => json!({ "items": [{ "id": "PL123", "snippet": { "title": "猫集" } }] }),
+        "/yt/youtubei/v1/player" if body["videoId"] == "dQw4w9WgXcQ" => json!({
+            "playabilityStatus": { "status": "OK" },
+            "videoDetails": {
+                "videoId": "dQw4w9WgXcQ", "title": "動画", "lengthSeconds": "3760", "channelId": "UC1", "author": "猫",
+                "shortDescription": "猫の動画",
+                "thumbnail": { "thumbnails": [
+                    { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg", "width": 120 },
+                    { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", "width": 480 },
+                    { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", "width": 1920 },
+                ] },
+            },
+        }),
+        "/yt/youtubei/v1/player" => json!({ "playabilityStatus": { "status": "ERROR", "reason": "This video is unavailable" } }),
+        "/yt/youtubei/v1/browse" if body["browseId"] == "UC1" => json!({ "metadata": { "channelMetadataRenderer": {
+            "title": "猫チャンネル", "description": "猫", "externalId": "UC1",
+            "avatar": { "thumbnails": [{ "url": "https://yt3.ggpht.com/cat=s900", "width": 900 }] },
+        } } }),
+        "/yt/youtubei/v1/browse" if body["browseId"] == "VLPL123" => {
+            playlist_page("猫集", vec![playlist_video("dQw4w9WgXcQ", "動画", json!("3760"))], None)
+        }
+        "/yt/youtubei/v1/browse" if body["browseId"] == "VLPL2" => {
+            playlist_page("続き", vec![playlist_video("dQw4w9WgXcQ", "動画", json!("3760"))], Some("page2"))
+        }
+        "/yt/youtubei/v1/browse" if body["continuation"] == "page2" => {
+            let mut video = playlist_video("abcdefghijk", "二本目", Value::Null);
+            video["playlistVideoRenderer"]["lengthText"] = json!({ "simpleText": "10:00" });
+            json!({ "onResponseReceivedActions": [{ "appendContinuationItemsAction": { "continuationItems": [video] } }] })
+        }
+        "/yt/oembed" if query.contains("dQw4w9WgXcQ") => json!({
+            "title": "動画", "author_name": "猫", "author_url": "https://www.youtube.com/@neko",
+            "thumbnail_url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        }),
         _ => Value::Null,
     }
 }
@@ -150,6 +205,9 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             let code = refused.remove(place).1;
             return StatusCode::from_u16(code).unwrap().into_response();
         }
+    }
+    if path == "/yt/" {
+        return r#"<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261201.01.00"});</script>"#.into_response();
     }
     match answer(&path, &query, &body) {
         Value::Null => StatusCode::NOT_FOUND.into_response(),
@@ -171,6 +229,7 @@ impl Sources {
             tvmaze: format!("{base}/tvmaze"),
             google_books: format!("{base}/books"),
             youtube: format!("{base}/youtube"),
+            youtube_web: format!("{base}/yt"),
             youtube_key: Some("secret".into()),
             ..Config::default()
         };

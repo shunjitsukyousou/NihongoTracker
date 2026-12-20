@@ -147,7 +147,77 @@ async fn reads_youtube_videos() {
     assert_eq!(get(&app, "/users/learner/logs").await[0]["media"]["title"]["contentTitleNative"], "猫チャンネル");
     let offline = new_server();
     let path = "/media/youtube/video?url=youtu.be%2FdQw4w9WgXcQ";
-    assert_eq!(error(&offline, "GET", path, json!({})).await.1, "media.youtubeKeyMissing");
+    assert_eq!(error(&offline, "GET", path, json!({})).await, (502, "media.youtubeUnavailable".into()));
+}
+
+const VIDEO: &str = "/media/youtube/video?url=youtu.be%2FdQw4w9WgXcQ";
+
+#[tokio::test]
+async fn reads_youtube_videos_from_innertube() {
+    let (sources, app) = online().await;
+    let found = get(&app, VIDEO).await;
+    let video = &found["video"];
+    assert_eq!((&video["title"]["contentTitleNative"], &video["episodeDuration"]), (&json!("動画"), &json!(63)));
+    assert_eq!(video["contentImage"], "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    assert_eq!(video["description"], json!([{ "description": "猫の動画", "language": "eng" }]));
+    assert_eq!(found["channel"]["contentImage"], "https://yt3.ggpht.com/cat=s900");
+    assert_eq!(sources.take("\"clientVersion\":\"2.20261201.01.00\""), 2, "the version comes from the page");
+    get(&app, VIDEO).await;
+    let requests = (sources.take("/yt/?hl=en"), sources.take("/youtube/"));
+    assert_eq!(requests, (0, 0), "the server keeps the version, and the Data API is not asked");
+}
+
+#[tokio::test]
+async fn reads_youtube_videos_from_oembed() {
+    let (sources, app) = online().await;
+    sources.refuse("/youtubei/v1/player", 500);
+    let found = get(&app, VIDEO).await;
+    let video = &found["video"];
+    assert_eq!((&video["title"]["contentTitleNative"], &video["episodeDuration"]), (&json!("動画"), &Value::Null));
+    let channel = &found["channel"];
+    assert_eq!((&channel["contentId"], &channel["title"]["contentTitleNative"]), (&json!("@neko"), &json!("猫")));
+    assert_eq!(sources.take("/youtube/"), 0);
+}
+
+#[tokio::test]
+async fn reads_youtube_videos_from_the_data_api() {
+    let (sources, app) = online().await;
+    sources.refuse("/youtubei/v1/player", 500);
+    sources.refuse("/oembed", 500);
+    let found = get(&app, VIDEO).await;
+    assert_eq!((&found["video"]["episodeDuration"], &found["channel"]["contentId"]), (&json!(63), &json!("UC1")));
+    assert_eq!(sources.take("/youtube/videos"), 1);
+}
+
+#[tokio::test]
+async fn reads_youtube_playlists_from_innertube() {
+    let (sources, app) = online().await;
+    let list = get(&app, "/media/youtube/playlist?url=youtube.com%2Fplaylist%3Flist%3DPL2").await;
+    assert_eq!((&list["playlistTitle"], &list["truncated"]), (&json!("続き"), &json!(false)));
+    let videos = list["videos"].as_array().unwrap();
+    let found: Vec<_> = videos.iter().map(|item| item["video"]["contentId"].clone()).collect();
+    assert_eq!(found, ["dQw4w9WgXcQ", "abcdefghijk"]);
+    let (second, channel) = (&videos[1]["video"], &videos[1]["channel"]);
+    assert_eq!((&second["episodeDuration"], &channel["title"]["contentTitleNative"]), (&json!(10), &json!("猫チャンネル")));
+    assert_eq!(sources.take("\"browseId\":\"UC1\""), 1, "the playlist reads each channel once");
+}
+
+#[tokio::test]
+async fn fails_clearly_when_youtube_does_not_answer() {
+    let (sources, mut config) = Sources::start().await;
+    config.youtube_key = None;
+    let app = server_with(Store::in_memory().unwrap(), config);
+    sources.set_down(true);
+    assert_eq!(error(&app, "GET", VIDEO, json!({})).await, (502, "media.youtubeUnavailable".into()));
+    let playlist = "/media/youtube/playlist?url=youtube.com%2Fplaylist%3Flist%3DPL123";
+    assert_eq!(error(&app, "GET", playlist, json!({})).await, (502, "media.youtubeUnavailable".into()));
+    assert_eq!(sources.take("/youtube/"), 0, "the Data API needs a key");
+
+    sources.set_down(false);
+    let unknown = "/media/youtube/video?url=youtu.be%2Fzzzzzzzzzzz";
+    assert_eq!(error(&app, "GET", unknown, json!({})).await, (404, "media.videoNotFound".into()));
+    add(&app, json!({ "type": "video", "time": 10, "mediaId": "UC1" })).await;
+    assert_eq!(get(&app, "/users/learner/logs").await[0]["media"]["title"]["contentTitleNative"], "猫チャンネル");
 }
 
 #[tokio::test]

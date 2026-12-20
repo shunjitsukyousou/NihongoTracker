@@ -32,7 +32,8 @@ const SETTINGS_TEMPLATE: &str = "# NihongoTracker settings. Remove the # at the 
 # IGDB_CLIENT_ID=
 # IGDB_CLIENT_SECRET=
 
-# YouTube video details: https://console.cloud.google.com/apis/library/youtube.googleapis.com
+# Optional. YouTube links work without a key. The key is a last fallback when YouTube does not answer.
+# https://console.cloud.google.com/apis/library/youtube.googleapis.com
 # YOUTUBE_API_KEY=
 
 # A higher limit for book search
