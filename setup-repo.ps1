@@ -54,10 +54,17 @@ function Update-PathFromSystem {
 
 function Install-Tool([string]$Command, [string]$WingetId, [string]$Name) {
     if (Get-Command $Command -ErrorAction SilentlyContinue) { return }
+    # A tool installed after this window opened is on the saved PATH only.
+    Update-PathFromSystem
+    if (Get-Command $Command -ErrorAction SilentlyContinue) { return }
     if (-not (Test-Yes "$Name is not installed. Install it now with winget?")) {
         throw "Install $Name and run this script again."
     }
-    Invoke-Native 'winget' @('install', '--exact', '--id', $WingetId, '--accept-source-agreements', '--accept-package-agreements')
+    & winget install --exact --id $WingetId --accept-source-agreements --accept-package-agreements
+    # winget returns 0x8A15002B when the package is installed and has no upgrade.
+    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {
+        throw "This command failed: winget install --exact --id $WingetId"
+    }
     Update-PathFromSystem
     if (-not (Get-Command $Command -ErrorAction SilentlyContinue)) {
         throw "$Name is installed, but this window cannot find it yet. Close the window and run the script again."
