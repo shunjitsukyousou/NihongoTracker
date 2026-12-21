@@ -277,11 +277,6 @@ html, body {
   border: 1px solid var(--color-base-300);
 }
 
-/* daisyUI dims footer titles to 60%, which is below the AA ratio on base-300. */
-.site-footer .footer-title {
-  opacity: 0.8;
-}
-
 /* The web header hides while the page scrolls down. Sticky bars use this offset
    to stay below it. The value is 0 when no web header is mounted, as in the native app. */
 :root {
@@ -391,17 +386,6 @@ html {
 
   .navbar .menu-horizontal > li > a {
     min-height: 2.75rem;
-  }
-
-  /* Footer links are one line of text. Give each a full touch target. */
-  .site-footer nav > a {
-    display: flex;
-    align-items: center;
-    min-height: 2.75rem;
-  }
-
-  .site-footer nav {
-    gap: 0;
   }
 }
 
