@@ -8,8 +8,6 @@ import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getUserLogsFn,
-  compareUserStatsFn,
-  IComparisonStats,
   updateMediaCompletionStatusFn,
   adminUpdateMediaFn,
 } from '../api/trackerApi';
@@ -189,40 +187,6 @@ function MediaDetails() {
     gcTime: 15 * 60 * 1000,
   });
 
-  const isViewingOtherUser = currentUser?.username !== username;
-
-  const { data: myLogs, isLoading: myLogsLoading } = useQuery({
-    queryKey: [
-      currentUser?.username,
-      'logs',
-      'media',
-      mediaDocument?.contentId,
-      mediaDocument?.type,
-    ],
-    queryFn: () => {
-      if (
-        !currentUser?.username ||
-        !mediaDocument?.contentId ||
-        !mediaDocument?.type
-      ) {
-        throw new Error('Username, media ID and type are required');
-      }
-      return getUserLogsFn(currentUser.username, {
-        mediaId: mediaDocument.contentId,
-        type: mediaDocument.type,
-        limit: 0,
-        page: 1,
-      });
-    },
-    enabled:
-      isViewingOtherUser &&
-      !!currentUser?.username &&
-      !!mediaDocument?.contentId &&
-      !!mediaDocument?.type,
-    staleTime: 10 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-  });
-
   const dateRange = (() => {
     switch (dateFilter) {
       case 'today': {
@@ -274,40 +238,6 @@ function MediaDetails() {
     }
   })();
 
-  const { data: comparisonData, isLoading: comparisonLoading } = useQuery({
-    queryKey: [
-      'comparison',
-      currentUser?.username,
-      username,
-      mediaDocument?.contentId,
-      mediaDocument?.type,
-    ],
-    queryFn: () => {
-      if (
-        !currentUser?.username ||
-        !username ||
-        !mediaDocument?.contentId ||
-        !mediaDocument?.type
-      ) {
-        throw new Error('Required data for comparison is missing');
-      }
-      return compareUserStatsFn(
-        currentUser.username,
-        username,
-        mediaDocument.contentId,
-        mediaDocument.type
-      );
-    },
-    enabled:
-      isViewingOtherUser &&
-      !!currentUser?.username &&
-      !!username &&
-      !!mediaDocument?.contentId &&
-      !!mediaDocument?.type,
-    staleTime: 10 * 60 * 1000, // 10 minutes cache
-    gcTime: 15 * 60 * 1000, // 15 minutes garbage collection
-  });
-
   const { mutate: autoCompleteMedia } = useMutation({
     mutationFn: (payload: {
       mediaId: string;
@@ -337,9 +267,7 @@ function MediaDetails() {
 
   // Memoize arrays to prevent recalculation
   const logsArray = Array.isArray(logs) ? (logs as ILog[]) : [];
-  const myLogsArray = Array.isArray(myLogs) ? (myLogs as ILog[]) : [];
-  const isLoading =
-    logsLoading || (isViewingOtherUser && (myLogsLoading || comparisonLoading));
+  const isLoading = logsLoading;
 
   const startTimestamp = dateRange?.startDate
     ? dateRange.startDate.getTime()
@@ -515,25 +443,6 @@ function MediaDetails() {
         ? currentVolumeRemainingChars / recentReadingSpeed
         : 0;
 
-    // Calculate my stats for comparison
-    const myTotalXp = myLogsArray.reduce((acc, log) => acc + log.xp, 0);
-    const myTotalTime = myLogsArray.reduce(
-      (acc, log) => acc + (log.time ?? 0),
-      0
-    );
-    const myTotalCharsRead = myLogsArray.reduce(
-      (acc, log) => acc + (log.chars ?? 0),
-      0
-    );
-    const myReadingPercentage =
-      totalCharCount > 0
-        ? Math.min((myTotalCharsRead / totalCharCount) * 100, 100)
-        : 0;
-    const myReadingSpeed =
-      myTotalTime && myTotalTime > 0
-        ? (myTotalCharsRead / myTotalTime) * 60
-        : 0;
-
     return {
       sortedLogs,
       totalXp,
@@ -552,11 +461,6 @@ function MediaDetails() {
       recentReadingSpeed,
       recentEstimatedTimeToFinish,
       recentEstimatedTimeToFinishCurrentVolume,
-      myTotalXp,
-      myTotalTime,
-      myTotalCharsRead,
-      myReadingPercentage,
-      myReadingSpeed,
       remainingChars,
     };
   })();
@@ -579,11 +483,6 @@ function MediaDetails() {
     recentReadingSpeed,
     recentEstimatedTimeToFinish,
     recentEstimatedTimeToFinishCurrentVolume,
-    myTotalXp,
-    myTotalTime,
-    myTotalCharsRead,
-    myReadingPercentage,
-    myReadingSpeed,
     remainingChars,
   } = calculations;
 
@@ -926,244 +825,6 @@ function MediaDetails() {
       </div>
     );
   }
-
-  // Comparison Card Component
-  const ComparisonCard = () => {
-    if (!isViewingOtherUser) return null;
-
-    // Use efficient comparison data if available, otherwise use calculated data
-    const useEfficient =
-      comparisonData && comparisonData.user1 && comparisonData.user2;
-
-    // If we do not have comparison data and do not have my logs, do not show
-    if (!useEfficient && myLogsArray.length === 0) return null;
-
-    // Get stats from either efficient endpoint or calculated
-    const myStats: IComparisonStats = useEfficient
-      ? comparisonData.user1.stats
-      : {
-          totalXp: myTotalXp,
-          totalTime: myTotalTime,
-          totalChars: myTotalCharsRead,
-          readingSpeed: myReadingSpeed,
-          totalPages: myLogsArray.reduce(
-            (acc, log) => acc + (log.pages ?? 0),
-            0
-          ),
-          totalEpisodes: myLogsArray.reduce(
-            (acc, log) => acc + (log.episodes ?? 0),
-            0
-          ),
-          totalVolumes: myLogsArray.reduce(
-            (max, log) => Math.max(max, log.volume ?? 0),
-            0
-          ),
-          logCount: myLogsArray.length,
-          readingPercentage: myReadingPercentage,
-        };
-
-    const theirStats: IComparisonStats = useEfficient
-      ? comparisonData.user2.stats
-      : {
-          totalXp,
-          totalTime,
-          totalChars: totalCharsRead,
-          readingSpeed,
-          totalPages: logsArray.reduce((acc, log) => acc + (log.pages ?? 0), 0),
-          totalEpisodes: logsArray.reduce(
-            (acc, log) => acc + (log.episodes ?? 0),
-            0
-          ),
-          totalVolumes: logsArray.reduce(
-            (max, log) => Math.max(max, log.volume ?? 0),
-            0
-          ),
-          logCount: logsArray.length,
-          readingPercentage,
-        };
-
-    const ComparisonStat = ({
-      label,
-      myValue,
-      theirValue,
-      unit = '',
-      formatter = (val: number) => numberWithCommas(val),
-    }: {
-      label: string;
-      myValue: number;
-      theirValue: number;
-      unit?: string;
-      formatter?: (val: number) => string;
-    }) => {
-      const difference = myValue - theirValue;
-      const isHigher = difference > 0;
-      const isEqual = difference === 0;
-
-      return (
-        <div className="stat surface-muted h-full rounded-box border border-base-300/70 p-4">
-          <div className="stat-title text-xs font-medium">{label}</div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-            <div className="stat-value text-base sm:text-lg text-primary truncate">
-              {formatter(myValue)}
-              {unit}
-            </div>
-            <div className="text-xs font-medium text-base-content/70 hidden sm:block">
-              {t('comparison.vs')}
-            </div>
-            <div className="stat-value text-base sm:text-lg text-base-content/70 truncate">
-              {formatter(theirValue)}
-              {unit}
-            </div>
-          </div>
-          <div
-            className={`stat-desc flex items-center gap-1 text-xs ${
-              isEqual
-                ? 'text-base-content/70'
-                : isHigher
-                  ? 'text-success'
-                  : 'text-error'
-            }`}
-          >
-            {!isEqual && (
-              <svg
-                className="w-3 h-3 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d={isHigher ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7'}
-                />
-              </svg>
-            )}
-            <span className="truncate">
-              {isEqual
-                ? t('comparison.same')
-                : t(isHigher ? 'comparison.ahead' : 'comparison.behind', {
-                    value: `${formatter(Math.abs(difference))}${unit}`,
-                  })}
-            </span>
-          </div>
-        </div>
-      );
-    };
-
-    return (
-      <div className="card card-border surface">
-        <div className="card-body gap-5">
-          <h2 className="card-title text-lg flex items-center gap-2">
-            <svg
-              className="w-5 h-5 text-primary"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-              />
-            </svg>
-            {t('comparison.title', { username })}
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <ComparisonStat
-              label={t('stats.totalXp')}
-              myValue={myStats.totalXp}
-              theirValue={theirStats.totalXp}
-            />
-
-            <ComparisonStat
-              label={t('stats.totalTime')}
-              myValue={myStats.totalTime}
-              theirValue={theirStats.totalTime}
-              unit="m"
-              formatter={(val) =>
-                val >= 60
-                  ? `${Math.floor(val / 60)}h ${val % 60}`
-                  : val.toString()
-              }
-            />
-
-            {(mediaDocument?.type === 'vn' ||
-              mediaDocument?.type === 'game' ||
-              mediaDocument?.type === 'manga' ||
-              mediaDocument?.type === 'light-novel' ||
-              mediaDocument?.type === 'book') &&
-              totalCharCount > 0 &&
-              myStats.readingPercentage !== null &&
-              theirStats.readingPercentage !== null && (
-                <>
-                  <ComparisonStat
-                    label={t('stats.charsRead')}
-                    myValue={myStats.totalChars}
-                    theirValue={theirStats.totalChars}
-                  />
-
-                  <ComparisonStat
-                    label={t('stats.completion')}
-                    myValue={myStats.readingPercentage}
-                    theirValue={theirStats.readingPercentage}
-                    unit="%"
-                    formatter={(val) => val.toFixed(1)}
-                  />
-
-                  {myStats.readingSpeed > 0 && theirStats.readingSpeed > 0 && (
-                    <ComparisonStat
-                      label={t('stats.readingSpeed')}
-                      myValue={myStats.readingSpeed}
-                      theirValue={theirStats.readingSpeed}
-                      unit={` ${t('stats.charsPerHour')}`}
-                      formatter={(val) => Math.round(val).toString()}
-                    />
-                  )}
-                </>
-              )}
-
-            {(mediaDocument?.type === 'anime' ||
-              mediaDocument?.type === 'tv show') && (
-              <ComparisonStat
-                label={t('stats.episodesWatched')}
-                myValue={myStats.totalEpisodes}
-                theirValue={theirStats.totalEpisodes}
-              />
-            )}
-
-            {mediaDocument?.type === 'manga' && (
-              <ComparisonStat
-                label={t('stats.pagesRead')}
-                myValue={myStats.totalPages}
-                theirValue={theirStats.totalPages}
-              />
-            )}
-          </div>
-
-          <div className="border-t border-base-300 pt-4 text-center">
-            <p className="text-sm text-base-content/70">
-              {t('comparison.summary', {
-                myCount: myStats.logCount,
-                myLabel: t(
-                  myStats.logCount === 1 ? 'comparison.log' : 'comparison.logs'
-                ),
-                theirCount: theirStats.logCount,
-                theirLabel: t(
-                  theirStats.logCount === 1
-                    ? 'comparison.log'
-                    : 'comparison.logs'
-                ),
-                username,
-              })}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div className="min-h-screen">
@@ -2066,8 +1727,6 @@ function MediaDetails() {
                 />
               </div>
             </div>
-
-            <ComparisonCard />
 
             <div className="card surface">
               <div className="card-body">

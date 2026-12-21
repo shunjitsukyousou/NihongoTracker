@@ -14,13 +14,6 @@ const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
   book: ['bookLogs'],
 };
 
-function invalidateGoalQueries(queryClient: QueryClient, username?: string) {
-  void queryClient.invalidateQueries({ predicate: (query) =>
-    ['dailyGoals', 'longTermGoals'].includes(String(query.queryKey[1])) &&
-    (!username || query.queryKey[0] === username),
-  });
-}
-
 /**
  * Refresh the goals, the profile stats and the Home totals after a log changes.
  * The goal keys start with the username, so the key ['dailyGoals'] does not match them.
@@ -36,15 +29,6 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
   });
-}
-
-export function invalidateMediaAssignmentQueries(queryClient: QueryClient, type: ILog['type'], username?: string) {
-  invalidateLogScreenQueries(queryClient, type, username);
-  invalidateGoalQueries(queryClient, username);
-  for (const key of ['logsAssign', 'logs', 'userStats']) {
-    void queryClient.invalidateQueries({ queryKey: username && key !== 'logsAssign' ? [key, username] : [key] });
-  }
-  void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]) === 'user' });
 }
 
 export const invalidateLogScreenQueries = (
