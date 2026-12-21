@@ -2,7 +2,6 @@ import Header from './components/Header';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import Footer from './components/Footer';
 import NativeShell from './native/NativeShell';
 import { isMobileApp } from './utils/nativeRuntime';
 import MobileBottomNav from './components/MobileBottomNav';
@@ -148,15 +147,8 @@ function getTitleDescriptor(pathname: string): TitleDescriptor {
     return { key: segments.length > 1 ? 'titles.list' : 'titles.lists' };
   }
 
-  if (segments[0] === 'features') return { key: 'titles.features' };
-  if (segments[0] === 'desktop') return { key: 'titles.desktop' };
   if (segments[0] === 'extension') return { key: 'titles.extensionConnect' };
-  if (segments[0] === 'android') return { key: 'titles.android' };
   if (segments[0] === 'about') return { key: 'titles.about' };
-  if (segments[0] === 'privacy') return { key: 'titles.privacy' };
-  if (segments[0] === 'terms') return { key: 'titles.terms' };
-
-
   if (segments[0] === 'shared-log') return { key: 'titles.sharedLog' };
 
   const typeKey = MEDIA_TYPE_TITLE_KEYS[segments[0]];
@@ -317,7 +309,6 @@ function App() {
       <main className="min-w-0 flex-1 bg-base-200">
         <Outlet />
       </main>
-      <Footer />
       <MobileBottomNav />
     </div>
   );

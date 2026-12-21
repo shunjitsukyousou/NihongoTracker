@@ -93,9 +93,6 @@ export function nativeRoute(
     lists: "titles.lists",
     anki: "titles.anki",
     achievements: "native.achievements",
-    privacy: "titles.privacy",
-    terms: "titles.terms",
-    features: "native.help",
     texthooker: "native.texthooker",
     "shared-log": "native.sharedLog",
   };

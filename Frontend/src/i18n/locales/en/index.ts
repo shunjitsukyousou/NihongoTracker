@@ -6,7 +6,6 @@ import desktop from "./desktop.json";
 import errors from "./errors.json";
 import goals from "./goals.json";
 import home from "./home.json";
-import legal from "./legal.json";
 import logs from "./logs.json";
 import media from "./media.json";
 import nav from "./nav.json";
@@ -27,7 +26,6 @@ const en = {
   errors,
   goals,
   home,
-  legal,
   logs,
   media,
   nav,

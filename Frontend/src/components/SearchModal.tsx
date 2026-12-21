@@ -13,7 +13,6 @@ import type { ParseKeys } from 'i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  User,
   Play,
   Book,
   Gamepad,
@@ -24,24 +23,14 @@ import {
   ChevronDown,
   X,
 } from 'lucide-react';
-import { searchUsersFn, multiSearchMediaFn } from '../api/trackerApi';
+import { multiSearchMediaFn } from '../api/trackerApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
 import { isMobileApp } from '../utils/nativeRuntime';
 import DropdownSelect from './ui/DropdownSelect';
-import { displayNameOf } from '../utils/displayName';
 
-type SearchTab = 'all' | 'users' | 'media';
 type MediaTypeFilter = 'all' | string;
-
-interface UserResult {
-  _id: string;
-  username: string;
-  avatar?: string;
-  banner?: string;
-  stats?: { xp: number };
-}
 
 const MEDIA_TYPE_CONFIG: Record<
   string,
@@ -108,11 +97,6 @@ const MEDIA_TYPE_FILTERS: {
   { value: 'book', labelKey: 'mediaTypes.book' },
 ];
 
-type SearchResultEntry = {
-  type: 'user' | 'media';
-  data: UserResult | SearchResultType;
-};
-
 const SCORE_BOOST_CAP = 100;
 
 function normalizeSearchValue(value: string): string {
@@ -145,10 +129,6 @@ function scoreSearchCandidates(
     (best, candidate) => Math.max(best, scoreSearchMatch(query, candidate)),
     0
   );
-}
-
-function getUserMatchScore(query: string, user: UserResult): number {
-  return scoreSearchCandidates(query, [user.username]);
 }
 
 // Round-robin results by media type so every type gets representation in the
@@ -299,78 +279,6 @@ function MediaResultRow({
   );
 }
 
-function UserResultRow({
-  user,
-  isSelected,
-  isHovered,
-  onSelect,
-  onMouseEnter,
-  onMouseLeave,
-}: {
-  user: UserResult;
-  isSelected: boolean;
-  isHovered: boolean;
-  onSelect: () => void;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
-}) {
-  const isActive = isHovered || isSelected;
-
-  return (
-    <button
-      data-selected={isActive}
-      className={`group/row relative w-full flex items-center gap-3 px-4 py-3 overflow-hidden cursor-pointer transition-all duration-200 ${
-        isActive
-          ? 'bg-primary/15 border-l-3 border-primary pl-3.5'
-          : 'hover:bg-base-content/5'
-      }`}
-      onClick={onSelect}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {/* Background from banner (preferred) or avatar */}
-      {(user.banner || user.avatar) && (
-        <div className="absolute inset-0 pointer-events-none">
-          <img
-            src={user.banner || user.avatar}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div
-            className={`absolute inset-0 bg-gradient-to-r ${
-              isActive
-                ? 'from-primary/30 via-base-100/70 to-base-100/50'
-                : 'from-base-100/95 via-base-100/80 to-base-100/60'
-            }`}
-          />
-        </div>
-      )}
-
-      <div className="relative z-10 flex items-center gap-3 w-full">
-        <div className="avatar">
-          <div className="w-9 h-9 rounded-full ring-1 ring-base-content/10">
-            {user.avatar ? (
-              <img src={user.avatar} alt={user.username} loading="lazy" />
-            ) : (
-              <div className="flex items-center justify-center w-full h-full bg-base-300">
-                <User className="w-4 h-4 text-base-content/70" />
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="flex-1 text-left min-w-0">
-          <p className="font-semibold text-sm truncate">{displayNameOf(user)}</p>
-          {user.stats?.xp != null && (
-            <p className="text-xs text-base-content/70">
-              {user.stats.xp.toLocaleString()} XP
-            </p>
-          )}
-        </div>
-      </div>
-    </button>
-  );
-}
-
 function SearchModal({
   isOpen,
   onClose,
@@ -381,10 +289,8 @@ function SearchModal({
   const { t } = useTranslation('media');
   const { t: tCommon } = useTranslation('common');
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<SearchTab>('all');
   const [mediaTypeFilter, setMediaTypeFilter] =
     useState<MediaTypeFilter>('all');
-  const [userResults, setUserResults] = useState<UserResult[]>([]);
   const [mediaResults, setMediaResults] = useState<SearchResultType[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -404,12 +310,10 @@ function SearchModal({
   useEffect(() => {
     if (isOpen) {
       setQuery('');
-      setUserResults([]);
       setMediaResults([]);
       setSelectedIndex(0);
       setHoveredIndex(null);
       setKeyboardSelectionVisible(false);
-      setActiveTab('all');
       setMediaTypeFilter('all');
       setTimeout(() => inputRef.current?.focus(), 50);
     }
@@ -418,7 +322,6 @@ function SearchModal({
   // Search logic
   useEffect(() => {
     if (!debouncedQuery || debouncedQuery.trim().length < 2) {
-      setUserResults([]);
       setMediaResults([]);
       return;
     }
@@ -428,34 +331,18 @@ function SearchModal({
     async function performSearch() {
       setIsSearching(true);
       try {
-        const promises: Promise<void>[] = [];
-
-        if (activeTab === 'all' || activeTab === 'users') {
-          promises.push(
-            searchUsersFn(debouncedQuery).then((users) => {
-              if (!controller.signal.aborted) setUserResults(users);
-            })
-          );
+        const allMedia = await multiSearchMediaFn({
+          search: debouncedQuery,
+          perPage: 3,
+        });
+        if (!controller.signal.aborted) {
+          const visibleMedia = hideAdultFromSearch
+            ? allMedia.filter((item) => !item.isAdult)
+            : allMedia;
+          // Round-robin by type so light novels / VNs / etc. are not
+          // crowded out of the top slice by anime & manga.
+          setMediaResults(interleaveByType(visibleMedia).slice(0, 15));
         }
-
-        if (activeTab === 'all' || activeTab === 'media') {
-          promises.push(
-            multiSearchMediaFn({ search: debouncedQuery, perPage: 3 }).then(
-              (allMedia) => {
-                if (!controller.signal.aborted) {
-                  const visibleMedia = hideAdultFromSearch
-                    ? allMedia.filter((item) => !item.isAdult)
-                    : allMedia;
-                  // Round-robin by type so light novels / VNs / etc. are not
-                  // crowded out of the top slice by anime & manga.
-                  setMediaResults(interleaveByType(visibleMedia).slice(0, 15));
-                }
-              }
-            )
-          );
-        }
-
-        await Promise.all(promises);
       } catch {
         // Silently ignore search errors
       } finally {
@@ -465,50 +352,25 @@ function SearchModal({
 
     performSearch();
     return () => controller.abort();
-  }, [debouncedQuery, activeTab, hideAdultFromSearch]);
+  }, [debouncedQuery, hideAdultFromSearch]);
 
   // Build combined results list for keyboard navigation
   const normalizedQuery = normalizeSearchValue(debouncedQuery);
-  const allResults = useMemo<SearchResultEntry[]>(() => {
+  const allResults = useMemo<SearchResultType[]>(() => {
     const filteredMedia =
       mediaTypeFilter === 'all'
         ? mediaResults
         : mediaResults.filter((media) => media.type === mediaTypeFilter);
 
-    if (activeTab === 'users') {
-      return userResults.map((user) => ({ type: 'user', data: user }));
-    }
-
-    if (activeTab === 'media') {
-      return filteredMedia.map((media) => ({ type: 'media', data: media }));
-    }
-
-    const scoredResults: Array<
-      SearchResultEntry & { score: number; order: number }
-    > = [];
-
-    userResults.forEach((user, index) => {
-      scoredResults.push({
-        type: 'user',
-        data: user,
-        score: getUserMatchScore(normalizedQuery, user),
-        order: index,
-      });
-    });
-
-    filteredMedia.forEach((media, index) => {
-      scoredResults.push({
-        type: 'media',
-        data: media,
+    return filteredMedia
+      .map((media, order) => ({
+        media,
+        order,
         score: getMediaMatchScore(normalizedQuery, media),
-        order: index,
-      });
-    });
-
-    return scoredResults
+      }))
       .sort((a, b) => b.score - a.score || a.order - b.order)
-      .map(({ type, data }) => ({ type, data }));
-  }, [activeTab, userResults, mediaResults, mediaTypeFilter, normalizedQuery]);
+      .map(({ media }) => media);
+  }, [mediaResults, mediaTypeFilter, normalizedQuery]);
 
   const allResultsRef = useRef(allResults);
   allResultsRef.current = allResults;
@@ -521,14 +383,8 @@ function SearchModal({
   selectedIndexRef.current = selectedIndex;
 
   const handleSelect = useCallback(
-    (result: (typeof allResults)[number]) => {
-      if (result.type === 'user') {
-        const user = result.data as UserResult;
-        navigate(`/user/${user.username}`);
-      } else {
-        const media = result.data as SearchResultType;
-        navigate(`/${media.type}/${media.contentId}`);
-      }
+    (media: SearchResultType) => {
+      navigate(`/${media.type}/${media.contentId}`);
       onClose();
     },
     [navigate, onClose]
@@ -725,10 +581,6 @@ function SearchModal({
                       className={mediaTypeFilter === opt.value ? 'active' : ''}
                       onClick={() => {
                         setMediaTypeFilter(opt.value);
-                        // A type filter only makes sense against media results
-                        if (opt.value !== 'all' && activeTab === 'users') {
-                          setActiveTab('media');
-                        }
                         setTypeMenuOpen(false);
                         inputRef.current?.focus();
                       }}
@@ -756,10 +608,6 @@ function SearchModal({
               onChange={(e) => {
                 const next = e.target.value as MediaTypeFilter;
                 setMediaTypeFilter(next);
-                // A type filter only makes sense against media results
-                if (next !== 'all' && activeTab === 'users') {
-                  setActiveTab('media');
-                }
               }}
             >
               {MEDIA_TYPE_FILTERS.map((opt) => (
@@ -770,27 +618,6 @@ function SearchModal({
             </DropdownSelect>
           </div>
         )}
-
-        <div className="flex items-center gap-1 px-4 py-2 border-b border-base-content/10">
-          {(
-            [
-              { id: 'all', label: 'All' },
-              { id: 'users', label: t('search.users') },
-              { id: 'media', label: t('search.media') },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              className={`btn btn-xs ${activeTab === tab.id ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => {
-                setActiveTab(tab.id);
-                inputRef.current?.focus();
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
 
         <div
           ref={resultsRef}
@@ -816,27 +643,7 @@ function SearchModal({
 
           {hasResults && (
             <div className="divide-y divide-base-content/5">
-              {allResults.map((result, index) => {
-                if (result.type === 'user') {
-                  const user = result.data as UserResult;
-                  const isKeyboardSelected =
-                    keyboardSelectionVisible && index === selectedIndex;
-                  return (
-                    <UserResultRow
-                      key={user._id}
-                      user={user}
-                      isSelected={isKeyboardSelected}
-                      isHovered={index === hoveredIndex}
-                      onSelect={() =>
-                        handleSelect({ type: 'user', data: user })
-                      }
-                      onMouseEnter={() => setHoveredIndex(index)}
-                      onMouseLeave={() => setHoveredIndex(null)}
-                    />
-                  );
-                }
-
-                const media = result.data as SearchResultType;
+              {allResults.map((media, index) => {
                 const isKeyboardSelected =
                   keyboardSelectionVisible && index === selectedIndex;
                 return (
@@ -846,9 +653,7 @@ function SearchModal({
                     isSelected={isKeyboardSelected}
                     isHovered={index === hoveredIndex}
                     blurAdult={blurAdult}
-                    onSelect={() =>
-                      handleSelect({ type: 'media', data: media })
-                    }
+                    onSelect={() => handleSelect(media)}
                     onMouseEnter={() => setHoveredIndex(index)}
                     onMouseLeave={() => setHoveredIndex(null)}
                   />

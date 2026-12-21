@@ -12,7 +12,6 @@
     "preferences": "Preferences",
     "advanced": "Advanced",
     "help": "Help",
-    "legal": "Help and legal documents",
     "texthooker": "Texthooker",
     "sharedLog": "Shared log",
     "unsavedTitle": "Unsaved changes",
@@ -125,27 +124,12 @@
     "createLog": "Create Log",
     "createLogShort": "Log"
   },
-  "footer": {
-    "and": "and",
-    "dataProvidedBy": "Data provided by",
-    "discord": "NihongoTracker Discord",
-    "github": "NihongoTracker GitHub",
-    "legal": "Legal",
-    "explore": "Explore",
-    "community": "Community",
-    "connect": "Connect",
-    "privacy": "Privacy Policy",
-    "terms": "Terms of Service"
-  },
   "mobileNavigation": {
     "home": "Home",
     "log": "Log",
     "profile": "Profile"
   },
   "links": {
-    "android": "Android app",
-    "desktop": "Desktop app",
-    "features": "Features",
     "home": "Home",
     "immersionList": "Immersion List",
     "lists": "Lists",
@@ -173,10 +157,7 @@
     "about": "About",
     "createLog": "Create Log",
     "sessionTimer": "Session timer",
-    "android": "Android app",
-    "desktop": "Desktop app",
     "extensionConnect": "Connect extension",
-    "features": "Features",
     "goals": "Goals",
     "home": "Home",
     "list": "List",
@@ -184,7 +165,6 @@
     "mediaDetails": "{{type}} Details",
     "notifications": "Notifications",
     "recommendations": "Recommendations",
-    "privacy": "Privacy Policy",
     "sections": {
       "activity": "Activity",
       "goals": "goals",
@@ -198,7 +178,6 @@
     },
     "settings": "Settings",
     "sharedLog": "Shared Log",
-    "terms": "Terms of Service",
     "userSection": "{{username}}'s {{section}}",
     "browse": "Browse",
     "connect": "Computer connection",

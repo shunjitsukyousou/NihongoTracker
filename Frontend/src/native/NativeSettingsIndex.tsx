@@ -24,10 +24,6 @@ const tools = [
   { path: "/anki", key: "titles.anki" },
   { path: "/texthooker", key: "native.texthooker" },
 ] as const;
-const legal = [
-  { path: "/terms", key: "titles.terms" },
-  { path: "/privacy", key: "titles.privacy" },
-] as const;
 
 export default function NativeSettingsIndex() {
   const { t } = useTranslation("nav");
@@ -56,7 +52,6 @@ export default function NativeSettingsIndex() {
       </nav>
       {[
         { title: "native.tools", items: tools },
-        { title: "native.legal", items: legal },
       ].map(({ title, items }) => (
         <section key={title} className="space-y-2">
           <h2 className="text-sm font-semibold text-base-content/70">

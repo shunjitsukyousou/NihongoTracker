@@ -78,11 +78,8 @@ if (typeof window !== 'undefined') {
 }
 
 const App = lazy(() => import('./App.tsx'));
-const FeaturesScreen = lazy(() => import('./screens/FeaturesScreen.tsx'));
-const DesktopAppScreen = lazy(() => import('./screens/DesktopAppScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
-const AndroidAppScreen = lazy(() => import('./screens/AndroidAppScreen.tsx'));
 const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
@@ -105,12 +102,6 @@ const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
 const TextHooker = lazy(() => import('./screens/HookerScreen.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
-const PrivacyPolicyScreen = lazy(
-  () => import('./screens/PrivacyPolicyScreen.tsx'),
-);
-const TermsOfServiceScreen = lazy(
-  () => import('./screens/TermsOfServiceScreen.tsx'),
-);
 const TextHookerDashboard = lazy(
   () => import('./screens/TextHookerDashboard.tsx'),
 );
@@ -151,12 +142,7 @@ const router = createBrowserRouter(
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
-        <Route path="features" element={<FeaturesScreen />} />
-        <Route path="desktop" element={<DesktopAppScreen />} />
-        <Route path="android" element={<AndroidAppScreen />} />
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
-        <Route path="privacy" element={<PrivacyPolicyScreen />} />
-        <Route path="terms" element={<TermsOfServiceScreen />} />
         <Route path="texthooker" element={<TextHookerDashboard />} />
         <Route path="/shared-log/:logId" element={<SharedLogScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
