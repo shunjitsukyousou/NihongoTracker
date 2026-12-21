@@ -536,31 +536,33 @@ function Dashboard() {
             {displayNameOf(user)}
           </h1>
           <p className="text-base-content/70 mt-1">{t(greetingKey)}</p>
-          <div
-            className="join mt-3"
-            role="group"
-            aria-label={t('dashboard.layout.label')}
-          >
-            <button
-              type="button"
-              className={`join-item btn btn-sm ${dashboardLayout === 'classic' ? 'btn-primary' : 'btn-outline'}`}
-              aria-pressed={dashboardLayout === 'classic'}
-              onClick={() => handleDashboardLayoutChange('classic')}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div
+              className="join"
+              role="group"
+              aria-label={t('dashboard.layout.label')}
             >
-              <LayoutGrid className="h-4 w-4" />
-              {t('dashboard.layout.classic')}
-            </button>
-            <button
-              type="button"
-              className={`join-item btn btn-sm ${dashboardLayout === 'compact' ? 'btn-primary' : 'btn-outline'}`}
-              aria-pressed={dashboardLayout === 'compact'}
-              onClick={() => handleDashboardLayoutChange('compact')}
-            >
-              <List className="h-4 w-4" />
-              {t('dashboard.layout.compact')}
-            </button>
+              <button
+                type="button"
+                className={`join-item btn btn-sm ${dashboardLayout === 'classic' ? 'btn-primary' : 'btn-outline'}`}
+                aria-pressed={dashboardLayout === 'classic'}
+                onClick={() => handleDashboardLayoutChange('classic')}
+              >
+                <LayoutGrid className="h-4 w-4" />
+                {t('dashboard.layout.classic')}
+              </button>
+              <button
+                type="button"
+                className={`join-item btn btn-sm ${dashboardLayout === 'compact' ? 'btn-primary' : 'btn-outline'}`}
+                aria-pressed={dashboardLayout === 'compact'}
+                onClick={() => handleDashboardLayoutChange('compact')}
+              >
+                <List className="h-4 w-4" />
+                {t('dashboard.layout.compact')}
+              </button>
+            </div>
+            <StatsLanguageSwitcher />
           </div>
-          <StatsLanguageSwitcher className="mt-3 sm:ml-2" />
         </div>
         <div
           className={"hidden md:grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto"}
