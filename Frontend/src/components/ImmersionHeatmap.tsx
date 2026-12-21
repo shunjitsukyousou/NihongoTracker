@@ -1,17 +1,29 @@
 import Spinner from './ui/Spinner';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { getUserLogsFn } from '../api/trackerApi';
 import { useTimezone } from '../hooks/useTimezone';
 import { getLocale, shiftByDayStart } from '../utils/timezone';
 import { useTranslation } from 'react-i18next';
 import { getHeatmapCellColor } from '../utils/customization';
 import type { IUserCustomization } from '../types';
+import { effectiveLogMinutes } from '../utils/immersionTime';
+import { useDateFormatting } from '../hooks/useDateFormatting';
+import { isMobileApp } from '../utils/nativeRuntime';
 
 interface HeatmapCell {
   date: string; // YYYY-MM-DD in user timezone
   value: number;
+  minutes: number;
+  chars: number;
   level: number;
+}
+
+interface DayTotals {
+  xp: number;
+  minutes: number;
+  chars: number;
 }
 
 interface ImmersionHeatmapProps {
@@ -24,6 +36,10 @@ interface LogData {
   _id: string;
   date: string | Date;
   xp?: number;
+  type?: string;
+  time?: number | null;
+  episodes?: number | null;
+  chars?: number | null;
   unknownDate?: boolean;
 }
 
@@ -68,6 +84,13 @@ function dayOfWeek(dateKey: string): number {
   return new Date(`${dateKey}T12:00:00Z`).getUTCDay();
 }
 
+function formatDayTime(totalMinutes: number): string {
+  const minutes = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+}
+
 const WEEKS = 24;
 const DAYS = WEEKS * 7; // 168
 
@@ -77,6 +100,7 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
 }) => {
   const { t } = useTranslation('stats');
   const { timezone, dayStartHour } = useTimezone();
+  const { formatNumber } = useDateFormatting();
 
   const { data: logs, isLoading } = useQuery({
     queryKey: ['heatmap-logs', username],
@@ -95,8 +119,8 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
       return { weeks: [], todayKey };
     }
 
-    // ── Aggregate XP by date ──────────────────────────────────────────────
-    const dailyXp = new Map<string, number>();
+    // ── Aggregate XP, time, and characters by date ───────────────────────
+    const daily = new Map<string, DayTotals>();
 
     // The earliest date we care about (168 days back, inclusive)
     const firstKey = addDays(todayKey, -(DAYS - 1));
@@ -108,13 +132,16 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
         timezone
       );
       if (key < firstKey || key > todayKey) continue;
-      dailyXp.set(
-        key,
-        (dailyXp.get(key) ?? 0) + Math.max(0, Number(log.xp) || 0)
-      );
+      const day = daily.get(key) ?? { xp: 0, minutes: 0, chars: 0 };
+      day.xp += Math.max(0, Number(log.xp) || 0);
+      day.minutes += effectiveLogMinutes(log);
+      day.chars += Math.max(0, Number(log.chars) || 0);
+      daily.set(key, day);
     }
 
-    const maxXp = dailyXp.size ? Math.max(...dailyXp.values()) : 0;
+    const maxXp = daily.size
+      ? Math.max(...Array.from(daily.values(), (day) => day.xp))
+      : 0;
 
     const levelFor = (xp: number): number => {
       if (xp <= 0 || maxXp <= 0) return 0;
@@ -148,8 +175,15 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
           continue;
         }
         const key = addDays(todayKey, daysOffset);
-        const xp = dailyXp.get(key) ?? 0;
-        column.push({ date: key, value: xp, level: levelFor(xp) });
+        const day = daily.get(key);
+        const xp = day?.xp ?? 0;
+        column.push({
+          date: key,
+          value: xp,
+          minutes: day?.minutes ?? 0,
+          chars: day?.chars ?? 0,
+          level: levelFor(xp),
+        });
       }
       columns.push(column);
     }
@@ -173,9 +207,18 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
       year: 'numeric',
       timeZone: 'UTC',
     });
-    return cell.date === todayKey
-      ? `${label}: ${cell.value} XP (today)`
-      : `${label}: ${cell.value} XP`;
+    return t('heatmap.cellTooltip', {
+      date: cell.date === todayKey ? t('heatmap.today', { date: label }) : label,
+      xp: formatNumber(cell.value),
+      time: formatDayTime(cell.minutes),
+      chars: formatNumber(cell.chars),
+    });
+  };
+
+  // Native CSS hides tooltips, so a tap on a day shows its totals in a toast.
+  const showCellHint = (hint: string) => {
+    if (!isMobileApp()) return;
+    toast.info(hint, { toastId: `hint:${hint}`, autoClose: 3000 });
   };
 
   if (isLoading) {
@@ -196,12 +239,14 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
                 return <div key={ri} className="w-3 h-3" />;
               }
               const isToday = cell.date === todayKey;
+              const hint = tooltip(cell);
               return (
                 <div
                   key={ri}
                   className={`w-3 h-3 rounded-sm tooltip tooltip-left md:tooltip-top ${isToday ? 'ring-1 ring-primary ring-offset-1 ring-offset-base-100' : ''}`}
                   style={cellStyle(cell.level)}
-                  data-tip={tooltip(cell)}
+                  data-tip={hint}
+                  onClick={() => showCellHint(hint)}
                 />
               );
             })}
