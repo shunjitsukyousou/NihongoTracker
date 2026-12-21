@@ -9,6 +9,7 @@ use tokio::task::JoinHandle;
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
 use crate::sources::Config;
+use crate::stem::Stem;
 use crate::store::Store;
 use crate::{paths, user};
 
@@ -69,6 +70,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let database = folder.join("nihongotracker.db");
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
+    let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
 
     let host = options.host.as_str();
     let listener = match tokio::net::TcpListener::bind((host, options.port)).await {
@@ -82,7 +84,9 @@ pub async fn start(options: Options) -> Result<Running, String> {
 
     let catalogue = Catalogue::open(&folder.join("cache").join("catalogue.db"));
     let phone_port = setting("PHONE_PORT").and_then(|port| port.parse().ok()).unwrap_or(DEFAULT_PHONE_PORT);
-    let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue).with_phone_port(phone_port);
+    let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue)
+        .with_stem(stem)
+        .with_phone_port(phone_port);
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
 

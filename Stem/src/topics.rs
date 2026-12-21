@@ -15,6 +15,23 @@ type Topics = BTreeMap<String, Topic>;
 const MAX_LEVEL: usize = 3;
 const MAX_NAME: usize = 120;
 
+/// Whether a topic is deleted. Two computers can merge two topics into each other at the same time.
+/// Then the one with the lowest ID stays.
+fn is_gone(all: &Topics, topic: &Topic) -> bool {
+    let mut path = vec![topic];
+    while let Some(last) = path.last().filter(|last| last.deleted) {
+        let Some(next) = last.merged_into.as_ref().and_then(|id| all.get(id)) else { return true };
+        if next.id == topic.id {
+            return path.iter().any(|other| other.id < topic.id);
+        }
+        if path.iter().any(|other| other.id == next.id) {
+            return true;
+        }
+        path.push(next);
+    }
+    topic.deleted
+}
+
 /// The visible topics with their real parents. Two computers can change the tree at the same time,
 /// so the records can name deleted parents or make a loop. The tree reads such records in the same
 /// way on all computers, and it changes no record.
@@ -28,7 +45,7 @@ pub struct Tree<'a> {
 impl<'a> Tree<'a> {
     pub fn new(all: &'a Topics) -> Self {
         let mut tree = Self { all, parents: BTreeMap::new(), loops: 0 };
-        for topic in all.values().filter(|topic| !topic.deleted) {
+        for topic in all.values().filter(|topic| !is_gone(all, topic)) {
             let mut parents = tree.resolve(&topic.parents);
             parents.retain(|parent| *parent != topic.id);
             tree.parents.insert(&topic.id, parents);
@@ -81,7 +98,7 @@ impl<'a> Tree<'a> {
                 return;
             }
             let Some(topic) = all.get(id) else { return };
-            if !topic.deleted {
+            if !is_gone(all, topic) {
                 found.push(&topic.id);
             } else if let Some(target) = &topic.merged_into {
                 visit(all, target, seen, found);
@@ -163,7 +180,7 @@ fn not_found() -> Error {
 }
 
 fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Topic> {
-    store.topics().get(id).filter(|topic| !topic.deleted).ok_or_else(not_found)
+    store.topics().get(id).filter(|topic| !is_gone(store.topics(), topic)).ok_or_else(not_found)
 }
 
 /// Reads the topics of a request. A deleted topic becomes the topics that stand for it, because a
@@ -304,6 +321,7 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
         return Err(Error::new("stem.subjectHasFields", 409, message));
     }
     topic.deleted = true;
+    topic.merged_into = None;
     save(store, topic)
 }
 

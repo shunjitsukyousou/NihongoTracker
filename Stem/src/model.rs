@@ -45,12 +45,12 @@ mod date {
 }
 
 /// Writes whole numbers without a decimal point, as JavaScript does.
-fn number<S: Serializer>(value: &Option<f64>, out: S) -> Result<S::Ok, S::Error> {
-    match value {
-        Some(value) if value.fract() == 0.0 && value.abs() < 9e15 => out.serialize_i64(*value as i64),
-        Some(value) => out.serialize_f64(*value),
-        None => out.serialize_none(),
-    }
+pub fn number(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 9e15 { Value::from(value as i64) } else { Value::from(value) }
+}
+
+fn optional_number<S: Serializer>(value: &Option<f64>, out: S) -> Result<S::Ok, S::Error> {
+    value.map(number).serialize(out)
 }
 
 fn is_false(value: &bool) -> bool {
@@ -162,7 +162,7 @@ pub struct Log {
     pub sections: Vec<String>,
     #[serde(default)]
     pub topics: Vec<String>,
-    #[serde(default, serialize_with = "number")]
+    #[serde(default, serialize_with = "optional_number")]
     pub minutes: Option<f64>,
     #[serde(default)]
     pub pages: Option<Pages>,

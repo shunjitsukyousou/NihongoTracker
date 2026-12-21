@@ -91,7 +91,7 @@ pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Jso
 }
 
 async fn backup_file(State(app): State<App>) -> Result<Response> {
-    let bytes = backup::create(&app.store(), &app.uploads)?;
+    let bytes = backup::create(&app.store(), &app.stem, &app.uploads)?;
     Ok(download(bytes, "application/octet-stream", format!("nihongotracker-backup-{}.ntbackup", today())))
 }
 
@@ -99,7 +99,7 @@ async fn restore(State(app): State<App>, parts: Multipart) -> Result<Json<Value>
     let (file, _) = read_form(parts, "backup").await?;
     let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
     let data_folder = app.uploads.parent().map(|folder| folder.to_path_buf()).unwrap_or_default();
-    backup::restore(&mut app.store(), &file, &data_folder, &app.uploads)?;
+    backup::restore(&mut app.store(), &app.stem, &file, &data_folder, &app.uploads)?;
     Ok(Json(json!({ "message": "Backup restored" })))
 }
 

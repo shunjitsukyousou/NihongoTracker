@@ -27,6 +27,11 @@ impl Stem {
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+
+    /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
+    pub fn shared(&self) -> &Mutex<Store> {
+        &self.0
+    }
 }
 
 /// A JSON object, with errors in the format of the other errors.

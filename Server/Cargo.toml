@@ -24,6 +24,7 @@ futures-util = { version = "0.3", default-features = false, features = ["alloc",
 gif = "0.13"
 if-addrs = "0.16"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+nihongotracker-stem = { path = "../Stem", optional = true }
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json", "gzip", "charset", "http2"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -49,6 +50,9 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [features]
+default = ["stem"]
+# STEM study tracking (../Stem), with a database of its own.
+stem = ["dep:nihongotracker-stem"]
 # The desktop app shows the file dialog of the system to select a program.
 file-dialog = ["dep:rfd"]
 

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::exercises::{self, Tried};
 use crate::input;
-use crate::model::{new_id, Length, Log, Resource, Section};
+use crate::model::{new_id, number, Length, Log, Resource, Section};
 use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
 
@@ -86,8 +86,8 @@ pub fn section_topics<'a>(store: &'a Store, id: &str) -> Vec<&'a String> {
     section.topics.iter().chain(chapter.into_iter().flat_map(|chapter| &chapter.topics)).collect()
 }
 
-fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> f64 {
-    logs.filter_map(|log| log.minutes).sum()
+fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> Value {
+    number(logs.filter_map(|log| log.minutes).sum())
 }
 
 fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> Value {
@@ -120,7 +120,7 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
     let highest = whole.filter_map(|tried| tried.exercise.place.number).max();
     let mut view = json!(resource);
     view["topics"] = json!(tree.of_record(&resource.topics));
-    view["minutes"] = json!(minutes(logs.iter().copied()));
+    view["minutes"] = minutes(logs.iter().copied());
     view["logs"] = json!(logs.len());
     view["exercises"] = exercises::counts(own, None, highest);
     view["lastLogAt"] = newest.map_or(Value::Null, |log| json!(log)["date"].take());

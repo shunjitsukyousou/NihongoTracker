@@ -43,6 +43,7 @@ pub mod sources;
 pub mod statistics;
 pub mod stats;
 pub mod status;
+pub mod stem;
 pub mod store;
 pub mod sync;
 pub mod taste;
