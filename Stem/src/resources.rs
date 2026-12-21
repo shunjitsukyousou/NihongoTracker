@@ -1,0 +1,385 @@
+//! Books, courses, and other resources, with their sections in two levels.
+use std::collections::BTreeSet;
+
+use chrono::Utc;
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+use crate::exercises::{self, Tried};
+use crate::input;
+use crate::model::{new_id, Length, Log, Resource, Section};
+use crate::store::{Change, Store};
+use crate::topics::{self, Tree};
+
+const KINDS: [&str; 8] =
+    ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
+const UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
+const STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
+const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
+const MAX_TITLE: usize = 300;
+const MAX_LINK: usize = 2000;
+const MAX_AUTHORS: usize = 50;
+/// Stops a mistake, such as a whole book in the table of contents.
+const MAX_SECTIONS: usize = 1000;
+const MAX_COUNT: i64 = 1_000_000;
+
+fn not_found() -> Error {
+    Error::new("stem.resourceNotFound", 404, "Resource not found")
+}
+
+fn section_not_found() -> Error {
+    Error::new("stem.sectionNotFound", 404, "Section not found")
+}
+
+fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Resource> {
+    store.resources().get(id).filter(|resource| !resource.deleted).ok_or_else(not_found)
+}
+
+fn find_section<'a>(store: &'a Store, id: &str) -> Result<&'a Section> {
+    store.sections().get(id).filter(|section| !section.deleted).ok_or_else(section_not_found)
+}
+
+/// Reads the resource of a log. A deleted resource is allowed, because a phone can send a log that
+/// it saved before the deletion, and an old log keeps its resource.
+pub fn read_for_log(store: &Store, value: &Value) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let id = value.as_str().filter(|id| store.resources().contains_key(*id));
+    id.map(|id| Some(id.into())).ok_or_else(not_found)
+}
+
+/// Checks that a section belongs to a resource.
+pub fn check_section(store: &Store, id: &str, resource: Option<&str>) -> Result<()> {
+    let section = store.sections().get(id).ok_or_else(section_not_found)?;
+    if Some(section.resource_id.as_str()) != resource {
+        return Err(Error::new("stem.sectionOfOtherResource", 400, "This section belongs to another resource"));
+    }
+    Ok(())
+}
+
+/// The visible sections of a resource in book order: each chapter, then its sections.
+fn ordered<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
+    let sections = store.sections().values().filter(|section| section.resource_id == resource && !section.deleted);
+    let mut sections: Vec<&Section> = sections.collect();
+    sections.sort_by_key(|section| (section.order, &section.id));
+    let of = |parent: Option<&str>| {
+        let found = sections.iter().copied().filter(move |section| parent_of(store, section) == parent);
+        found.collect::<Vec<_>>()
+    };
+    of(None).into_iter().flat_map(|chapter| std::iter::once(chapter).chain(of(Some(&chapter.id)))).collect()
+}
+
+/// The visible chapter of a section. A section of a deleted chapter has the first level. Two
+/// computers can move sections at the same time, so a chapter that is itself in a chapter is none.
+fn parent_of<'a>(store: &Store, section: &'a Section) -> Option<&'a str> {
+    let id = section.parent.as_deref()?;
+    let chapter = store.sections().get(id).filter(|chapter| !chapter.deleted && chapter.resource_id == section.resource_id)?;
+    let has_parent = chapter.parent.as_ref().and_then(|id| store.sections().get(id)).is_some_and(|parent| !parent.deleted);
+    (!has_parent).then_some(id)
+}
+
+/// The topics that a log gets from its sections. A section also has the topics of its chapter.
+pub fn section_topics<'a>(store: &'a Store, id: &str) -> Vec<&'a String> {
+    let Some(section) = store.sections().get(id) else { return Vec::new() };
+    let chapter = section.parent.as_ref().and_then(|id| store.sections().get(id));
+    section.topics.iter().chain(chapter.into_iter().flat_map(|chapter| &chapter.topics)).collect()
+}
+
+fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> f64 {
+    logs.filter_map(|log| log.minutes).sum()
+}
+
+fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> Value {
+    let logs = store.logs().values().filter(|log| log.sections.contains(&section.id));
+    let own: Vec<&Tried> =
+        tried.iter().filter(|tried| tried.exercise.place.section_id.as_deref() == Some(&section.id)).collect();
+    let highest = own.iter().filter_map(|tried| tried.exercise.place.number).max();
+    json!({
+        "_id": section.id,
+        "resourceId": section.resource_id,
+        "parent": parent_of(store, section),
+        "name": section.name,
+        "order": section.order,
+        "topics": tree.of_record(&section.topics),
+        "pages": section.pages,
+        "exerciseCount": section.exercise_count,
+        "status": section.status,
+        "minutes": minutes(logs),
+        "exercises": exercises::counts(own, section.exercise_count.or(highest), highest),
+    })
+}
+
+fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resource) -> Value {
+    let logs: Vec<&Log> = store.logs().values().filter(|log| log.resource_id.as_deref() == Some(&resource.id)).collect();
+    let newest = logs.iter().max_by_key(|log| (log.date, log.created_at));
+    let own: Vec<&Tried> =
+        tried.iter().filter(|tried| tried.exercise.place.resource_id.as_deref() == Some(&resource.id)).collect();
+    // The numbers of a resource without sections. A section has numbers of its own.
+    let whole = own.iter().filter(|tried| tried.exercise.place.section_id.is_none());
+    let highest = whole.filter_map(|tried| tried.exercise.place.number).max();
+    let mut view = json!(resource);
+    view["topics"] = json!(tree.of_record(&resource.topics));
+    view["minutes"] = json!(minutes(logs.iter().copied()));
+    view["logs"] = json!(logs.len());
+    view["exercises"] = exercises::counts(own, None, highest);
+    view["lastLogAt"] = newest.map_or(Value::Null, |log| json!(log)["date"].take());
+    // The log form selects these sections first.
+    view["lastSections"] = json!(newest.map(|log| &log.sections));
+    view
+}
+
+/// The resources, the one with the newest log or change first.
+pub fn list(store: &Store) -> Value {
+    let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
+    let visible = store.resources().values().filter(|resource| !resource.deleted);
+    let mut views: Vec<Value> = visible.map(|resource| resource_view(store, &tree, &tried, resource)).collect();
+    let newest = |view: &Value| {
+        let dates = [&view["lastLogAt"], &view["createdAt"]].map(|date| date.as_str().unwrap_or_default().to_string());
+        dates.into_iter().max()
+    };
+    views.sort_by_cached_key(|view| std::cmp::Reverse(newest(view)));
+    json!(views)
+}
+
+pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+    let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
+    let mut view = resource_view(store, &tree, &tried, find(store, id)?);
+    let sections = ordered(store, id).into_iter().map(|section| section_view(store, &tree, &tried, section));
+    view["sections"] = json!(sections.collect::<Vec<_>>());
+    Ok(view)
+}
+
+fn read_link(value: &Value, field: &str) -> Result<Option<String>> {
+    let link = input::text(value, field, MAX_LINK)?;
+    if link.as_ref().is_some_and(|link| !link.starts_with("https://") && !link.starts_with("http://")) {
+        return Err(Error::new("stem.invalidLink", 400, "A link must start with https:// or http://"));
+    }
+    Ok(link)
+}
+
+fn read_length(value: &Value) -> Result<Option<Length>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let unit = input::choice(&value["unit"], "length", &UNITS)?;
+    let total = input::whole(&value["total"], "length", 1, MAX_COUNT)?.ok_or_else(|| Error::invalid("length"))?;
+    Ok(Some(Length { unit, total }))
+}
+
+fn read_title(value: &Value) -> Result<String> {
+    let title = input::text(value, "title", MAX_TITLE)?;
+    title.ok_or_else(|| Error::new("stem.titleRequired", 400, "Enter a title for the resource"))
+}
+
+fn read_level(value: &Value) -> Result<i64> {
+    input::rating(value, "stem.levelRequired", "Select the level of the resource, from 1 to 5")
+}
+
+fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
+    if let Some(value) = body.get("kind") {
+        resource.kind = input::choice(value, "kind", &KINDS)?;
+    }
+    if let Some(value) = body.get("title") {
+        resource.title = read_title(value)?;
+    }
+    if let Some(value) = body.get("authors") {
+        let authors = input::texts(value, "authors")?;
+        if authors.len() > MAX_AUTHORS || authors.iter().any(|author| author.chars().count() > MAX_TITLE) {
+            return Err(Error::invalid("authors"));
+        }
+        resource.authors = authors;
+    }
+    if let Some(value) = body.get("link") {
+        resource.link = read_link(value, "link")?;
+    }
+    if let Some(value) = body.get("image") {
+        resource.image = read_link(value, "image")?;
+    }
+    if let Some(value) = body.get("length") {
+        resource.length = read_length(value)?;
+    }
+    if let Some(value) = body.get("topics") {
+        resource.topics = topics::read(store, value)?;
+    }
+    if let Some(value) = body.get("level") {
+        resource.level = read_level(value)?;
+    }
+    if let Some(value) = body.get("status") {
+        resource.status = input::choice(value, "status", &STATUSES)?;
+    }
+    resource.updated_at = Utc::now();
+    Ok(())
+}
+
+pub fn create(store: &mut Store, body: &Value) -> Result<String> {
+    let now = Utc::now();
+    let mut resource = Resource {
+        id: new_id(),
+        kind: input::choice(&body["kind"], "kind", &KINDS)?,
+        title: read_title(&body["title"])?,
+        authors: Vec::new(),
+        link: None,
+        image: None,
+        length: None,
+        topics: Vec::new(),
+        level: read_level(&body["level"])?,
+        status: "active".into(),
+        deleted: false,
+        created_at: now,
+        updated_at: now,
+        other: Default::default(),
+    };
+    change(store, &mut resource, body)?;
+    let id = resource.id.clone();
+    store.apply(vec![Change::put(resource)])?;
+    Ok(id)
+}
+
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<()> {
+    let mut resource = find(store, id)?.clone();
+    change(store, &mut resource, body)?;
+    store.apply(vec![Change::put(resource)])
+}
+
+pub fn delete(store: &mut Store, id: &str) -> Result<()> {
+    let resource = Resource { deleted: true, updated_at: Utc::now(), ..find(store, id)?.clone() };
+    store.apply(vec![Change::put(resource)])
+}
+
+fn read_section_name(value: &Value) -> Result<String> {
+    let name = input::text(value, "name", MAX_TITLE)?;
+    name.ok_or_else(|| Error::new("stem.sectionNameRequired", 400, "Enter a name for the section"))
+}
+
+fn new_section(resource: &str, name: String, parent: Option<String>, order: i64) -> Section {
+    Section {
+        id: new_id(),
+        resource_id: resource.into(),
+        parent,
+        name,
+        order,
+        topics: Vec::new(),
+        pages: None,
+        exercise_count: None,
+        status: SECTION_STATUSES[0].into(),
+        deleted: false,
+        other: Default::default(),
+    }
+}
+
+/// Reads the chapter of a section. Only two levels exist.
+fn read_parent(store: &Store, section: &Section, value: &Value) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let parent = find_section(store, value.as_str().unwrap_or_default())?;
+    check_section(store, &parent.id, Some(&section.resource_id))?;
+    let mut visible = store.sections().values().filter(|other| !other.deleted);
+    let has_children = visible.any(|other| parent_of(store, other) == Some(&section.id));
+    if parent.id == section.id || parent_of(store, parent).is_some() || has_children {
+        return Err(Error::new("stem.sectionTooDeep", 400, "Sections have two levels: chapter and section"));
+    }
+    Ok(Some(parent.id.clone()))
+}
+
+fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<()> {
+    if let Some(value) = body.get("name") {
+        section.name = read_section_name(value)?;
+    }
+    if let Some(value) = body.get("parent") {
+        section.parent = read_parent(store, section, value)?;
+    }
+    if let Some(value) = body.get("topics") {
+        section.topics = topics::read(store, value)?;
+    }
+    if let Some(value) = body.get("pages") {
+        section.pages = input::pages(value)?;
+    }
+    if let Some(value) = body.get("exerciseCount") {
+        section.exercise_count = input::whole(value, "exerciseCount", 0, exercises::MAX_NUMBER)?;
+    }
+    if let Some(value) = body.get("status") {
+        section.status = input::choice(value, "status", &SECTION_STATUSES)?;
+    }
+    Ok(())
+}
+
+/// The order of a new section at the end, when `count` more sections fit.
+fn next_order(store: &Store, resource: &str, count: usize) -> Result<i64> {
+    let sections = ordered(store, resource);
+    if sections.len() + count > MAX_SECTIONS {
+        let message = "This resource has too many sections";
+        return Err(Error::new("stem.tooManySections", 400, message).params(json!({ "max": MAX_SECTIONS })));
+    }
+    Ok(sections.iter().map(|section| section.order).max().map_or(1, |last| last.saturating_add(1)))
+}
+
+pub fn add_section(store: &mut Store, resource: &str, body: &Value) -> Result<String> {
+    find(store, resource)?;
+    let order = next_order(store, resource, 1)?;
+    let mut section = new_section(resource, read_section_name(&body["name"])?, None, order);
+    change_section(store, &mut section, body)?;
+    let id = section.id.clone();
+    store.apply(vec![Change::put(section)])?;
+    Ok(id)
+}
+
+/// Adds the lines of a table of contents. An indented line is a section of the chapter above it.
+pub fn add_sections(store: &mut Store, resource: &str, body: &Value) -> Result<usize> {
+    find(store, resource)?;
+    let text = body["text"].as_str().unwrap_or_default();
+    let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    if lines.is_empty() {
+        return Err(Error::new("stem.sectionNameRequired", 400, "Enter a name for the section"));
+    }
+    let indent = |line: &str| line.chars().take_while(|char| char.is_whitespace()).count();
+    let first_level = lines.iter().map(|line| indent(line)).min().unwrap_or(0);
+    let first_order = next_order(store, resource, lines.len())?;
+    let mut chapter: Option<String> = None;
+    let mut changes = Vec::new();
+    for (order, line) in (first_order..).zip(lines) {
+        let name = read_section_name(&json!(line))?;
+        let parent = chapter.clone().filter(|_| indent(line) > first_level);
+        let section = new_section(resource, name, parent.clone(), order);
+        if parent.is_none() {
+            chapter = Some(section.id.clone());
+        }
+        changes.push(Change::put(section));
+    }
+    let count = changes.len();
+    store.apply(changes)?;
+    Ok(count)
+}
+
+/// Changes a section and returns its resource.
+pub fn update_section(store: &mut Store, id: &str, body: &Value) -> Result<String> {
+    let mut section = find_section(store, id)?.clone();
+    change_section(store, &mut section, body)?;
+    let resource = section.resource_id.clone();
+    store.apply(vec![Change::put(section)])?;
+    Ok(resource)
+}
+
+pub fn delete_section(store: &mut Store, id: &str) -> Result<String> {
+    let section = Section { deleted: true, ..find_section(store, id)?.clone() };
+    let resource = section.resource_id.clone();
+    store.apply(vec![Change::put(section)])?;
+    Ok(resource)
+}
+
+/// Puts the sections of a resource in the order of the list. The list must name all of them.
+pub fn order_sections(store: &mut Store, resource: &str, body: &Value) -> Result<()> {
+    find(store, resource)?;
+    let ids = input::texts(&body["sections"], "sections")?;
+    let known: BTreeSet<&str> = ordered(store, resource).into_iter().map(|section| section.id.as_str()).collect();
+    if ids.iter().map(String::as_str).collect::<BTreeSet<_>>() != known {
+        let message = "The sections changed in the meantime. Load the resource again.";
+        return Err(Error::new("stem.sectionsChanged", 409, message));
+    }
+    let moved = (1..).zip(&ids).filter(|(order, id)| store.sections()[*id].order != *order);
+    let changes: Vec<Change> = moved
+        .map(|(order, id)| Change::put(Section { order, ..store.sections()[id].clone() }))
+        .collect();
+    store.apply(changes)
+}

@@ -1,0 +1,121 @@
+//! Resources and sections through their routes.
+mod common;
+
+use common::{computer, id, names};
+use serde_json::json;
+
+#[tokio::test]
+async fn keeps_a_resource() {
+    let app = computer();
+    let combinatorics = app.topic("Math/Combinatorics").await;
+    let book = json!({
+        "kind": "textbook", "title": " Concrete Mathematics ", "authors": ["Graham", "Knuth"], "level": 4,
+        "link": "https://example.com/book", "length": { "unit": "pages", "total": 640 }, "topics": [combinatorics],
+    });
+    let book = app.call("POST", "/resources", book).await;
+    assert_eq!((&book["title"], &book["status"], &book["level"]), (&json!("Concrete Mathematics"), &json!("active"), &json!(4)));
+    let path = format!("/resources/{}", id(&book));
+    let changed = app.call("PATCH", &path, json!({ "level": 5, "link": null })).await;
+    assert_eq!((&changed["level"], &changed["link"], &changed["length"]["total"]), (&json!(5), &json!(null), &json!(640)));
+
+    let no_level = json!({ "kind": "textbook", "title": "A" });
+    assert_eq!(app.fails("POST", "/resources", no_level).await, (400, "stem.levelRequired".into()));
+    let no_title = json!({ "kind": "textbook", "level": 1 });
+    assert_eq!(app.fails("POST", "/resources", no_title).await, (400, "stem.titleRequired".into()));
+    assert_eq!(app.fails("PATCH", &path, json!({ "link": "javascript:alert(1)" })).await.1, "stem.invalidLink");
+    assert_eq!(app.fails("PATCH", &path, json!({ "level": 6 })).await.1, "stem.levelRequired");
+    assert_eq!(app.fails("PATCH", &path, json!({ "kind": "scroll" })).await.0, 400);
+}
+
+#[tokio::test]
+async fn a_deleted_resource_stays_in_its_logs() {
+    let app = computer();
+    let book = app.add_book(&[&app.topic("Math/Algebra").await]).await;
+    let section = app.add_section(&book, "1 Recurrent problems").await;
+    let row = json!({ "where": { "sectionId": section, "number": 1 }, "topics": [app.topic("Math").await], "difficulty": 1, "result": "right" });
+    let log = app.call("POST", "/logs", json!({ "resourceId": book, "sections": [section], "minutes": 20, "exercises": [row] })).await;
+    app.call("DELETE", &format!("/resources/{book}"), json!({})).await;
+    assert_eq!(app.get("/resources").await, json!([]));
+    assert_eq!(app.fails("GET", &format!("/resources/{book}"), json!({})).await, (404, "stem.resourceNotFound".into()));
+    let path = format!("/logs/{}", id(&log));
+    let log = app.get(&path).await;
+    assert_eq!(log["resource"]["title"], "Concrete Mathematics");
+    assert_eq!(log["sectionNames"], json!(["1 Recurrent problems"]));
+    assert_eq!(app.call("PATCH", &path, json!({ "minutes": 25 })).await["minutes"], 25, "the log can still change");
+}
+
+#[tokio::test]
+async fn reads_a_table_of_contents() {
+    let app = computer();
+    let book = app.add_book(&[]).await;
+    let text = "  1 Sums\n    1.1 Notation\n\t  1.2 Sums and recurrences\n\n  2 Binomial coefficients\n    2.1 Basic identities\n";
+    let answer = app.call("POST", &format!("/resources/{book}/sections/bulk"), json!({ "text": text })).await;
+    let sections = &answer["sections"];
+    assert_eq!(
+        names(sections, "name"),
+        ["1 Sums", "1.1 Notation", "1.2 Sums and recurrences", "2 Binomial coefficients", "2.1 Basic identities"]
+    );
+    assert_eq!(sections[0]["parent"], json!(null));
+    assert_eq!((&sections[1]["parent"], &sections[2]["parent"]), (&sections[0]["_id"], &sections[0]["_id"]));
+    assert_eq!(sections[4]["parent"], sections[3]["_id"]);
+
+    let ids = names(sections, "_id");
+    let order = json!({ "sections": [ids[3], ids[4], ids[0], ids[2], ids[1]] });
+    let answer = app.call("PUT", &format!("/resources/{book}/sections/order"), order).await;
+    assert_eq!(names(&answer["sections"], "_id"), [&*ids[3], &*ids[4], &*ids[0], &*ids[2], &*ids[1]]);
+    let missing = json!({ "sections": [ids[0]] });
+    assert_eq!(app.fails("PUT", &format!("/resources/{book}/sections/order"), missing).await, (409, "stem.sectionsChanged".into()));
+
+    // The sections of a deleted chapter move to the first level.
+    let answer = app.call("DELETE", &format!("/sections/{}", ids[0]), json!({})).await;
+    assert_eq!(answer["sections"].as_array().unwrap().len(), 4);
+    assert!(answer["sections"].as_array().unwrap().iter().filter(|section| section["parent"].is_null()).count() == 3);
+}
+
+#[tokio::test]
+async fn sections_have_two_levels_and_one_resource() {
+    let app = computer();
+    let (book, other) = (app.add_book(&[]).await, app.add_book(&[]).await);
+    let (chapter, section, single) =
+        (app.add_section(&book, "5").await, app.add_section(&book, "5.1").await, app.add_section(&book, "6").await);
+    let path = format!("/sections/{section}");
+    let body = json!({ "parent": chapter, "pages": { "from": 153, "to": 174 }, "exerciseCount": 46, "status": "in-progress" });
+    let answer = app.call("PATCH", &path, body).await;
+    assert_eq!(answer["sections"][1]["exercises"], json!({ "tried": 0, "right": 0, "count": 46, "lastNumber": null }));
+    let too_deep = |parent: &str| json!({ "parent": parent });
+    assert_eq!(app.fails("PATCH", &format!("/sections/{single}"), too_deep(&section)).await.1, "stem.sectionTooDeep");
+    assert_eq!(app.fails("PATCH", &format!("/sections/{chapter}"), too_deep(&single)).await.1, "stem.sectionTooDeep");
+    assert_eq!(app.fails("PATCH", &path, too_deep(&section)).await.1, "stem.sectionTooDeep");
+    let foreign = app.add_section(&other, "1").await;
+    assert_eq!(app.fails("PATCH", &path, too_deep(&foreign)).await.1, "stem.sectionOfOtherResource");
+    assert_eq!(app.fails("PATCH", &path, json!({ "pages": { "from": 5, "to": 4 } })).await.1, "stem.invalidPages");
+    let log = json!({ "resourceId": book, "sections": [foreign], "minutes": 5 });
+    assert_eq!(app.fails("POST", "/logs", log).await.1, "stem.sectionOfOtherResource");
+}
+
+#[tokio::test]
+async fn shows_the_numbers_of_sections_and_resources() {
+    let app = computer();
+    let binomials = app.topic("Math/Combinatorics").await;
+    let book = app.add_book(&[&binomials]).await;
+    let (one, two) = (app.add_section(&book, "5.1").await, app.add_section(&book, "5.2").await);
+    let row = |number: i64, result: &str| json!({ "where": { "sectionId": one, "number": number }, "topics": [binomials], "difficulty": 3, "result": result });
+    app.call("POST", "/logs", json!({
+        "resourceId": book, "sections": [one, two], "minutes": 60, "date": "2026-12-01T10:00:00Z",
+        "exercises": [row(1, "right"), row(2, "wrong"), row(5, "right")],
+    })).await;
+    app.call("POST", "/logs", json!({
+        "resourceId": book, "sections": [one], "minutes": 30, "date": "2026-12-02T10:00:00Z", "exercises": [row(2, "right")],
+    })).await;
+    let view = app.get(&format!("/resources/{book}")).await;
+    assert_eq!((&view["minutes"], &view["logs"]), (&json!(90), &json!(2)));
+    assert_eq!(view["lastSections"], json!([one]), "the form selects the sections of the newest log");
+    let first = &view["sections"][0];
+    assert_eq!(first["minutes"], 90, "a log on two sections shows its full time on each one");
+    assert_eq!(
+        first["exercises"],
+        json!({ "tried": 3, "right": 2, "count": 5, "lastNumber": 5 }),
+        "a redo does not raise the accuracy, and the highest number is the count"
+    );
+    assert_eq!((&view["sections"][1]["minutes"], &view["sections"][1]["exercises"]["tried"]), (&json!(60), &json!(0)));
+}

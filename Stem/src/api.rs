@@ -1,0 +1,256 @@
+//! The routes under `/api/stem`. `Server/` checks who can use them before a request arrives here.
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use axum::extract::{FromRequest, Path, RawQuery, Request, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{delete, get, patch, post, put};
+use axum::{Json, Router};
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+use crate::store::Store;
+use crate::{exercises, input, logs, resources, topics};
+
+const PAGE: usize = 50;
+const MAX_PAGE: usize = 500;
+
+/// The store of the server. All copies share the same data.
+#[derive(Clone)]
+pub struct Stem(Arc<Mutex<Store>>);
+
+impl Stem {
+    pub fn new(store: Store) -> Self {
+        Self(Arc::new(Mutex::new(store)))
+    }
+
+    /// A panic in another request does not break the store, because SQLite saves before memory.
+    pub fn store(&self) -> MutexGuard<'_, Store> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// A JSON object, with errors in the format of the other errors.
+struct Body(Value);
+
+impl<S: Send + Sync> FromRequest<S> for Body {
+    type Rejection = Error;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self> {
+        let Json(value) = Json::<Value>::from_request(request, state).await.map_err(|_| Error::invalid("body"))?;
+        if value.is_object() { Ok(Self(value)) } else { Err(Error::invalid("body")) }
+    }
+}
+
+struct Params(Vec<(String, String)>);
+
+impl Params {
+    fn new(query: Option<String>) -> Self {
+        let query = query.unwrap_or_default();
+        Self(form_urlencoded::parse(query.as_bytes()).into_owned().filter(|(_, value)| !value.is_empty()).collect())
+    }
+
+    fn one(&self, name: &str) -> Option<&str> {
+        self.0.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
+    }
+
+    fn date(&self, name: &str) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
+        self.one(name).map(|text| input::date(&json!(text))).transpose()
+    }
+
+    fn count(&self, name: &str, default: usize) -> usize {
+        self.one(name).and_then(|value| value.parse().ok()).filter(|count| *count > 0).unwrap_or(default)
+    }
+}
+
+/// The key of one save, which a phone sends again when it got no answer.
+fn operation(headers: &HeaderMap) -> Result<Option<&str>> {
+    let Some(key) = headers.get("idempotency-key") else { return Ok(None) };
+    let valid = |key: &&str| {
+        !key.is_empty() && key.len() <= 128 && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
+    };
+    key.to_str().ok().filter(valid).map(Some).ok_or_else(|| Error::invalid("idempotency key"))
+}
+
+type Answer = Result<Json<Value>>;
+type Created = Result<(StatusCode, Json<Value>)>;
+
+async fn topic_list(State(stem): State<Stem>) -> Json<Value> {
+    Json(topics::list(&stem.store()))
+}
+
+async fn add_topic(State(stem): State<Stem>, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    let id = topics::create(&mut store, &body)?;
+    Ok((StatusCode::CREATED, Json(topics::read_one(&store, &id)?)))
+}
+
+async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    topics::update(&mut store, &id, &body)?;
+    Ok(Json(topics::read_one(&store, &id)?))
+}
+
+async fn delete_topic(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    topics::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    let target = topics::merge(&mut store, &id, &body)?;
+    Ok(Json(topics::read_one(&store, &target)?))
+}
+
+async fn resource_list(State(stem): State<Stem>) -> Json<Value> {
+    Json(resources::list(&stem.store()))
+}
+
+async fn add_resource(State(stem): State<Stem>, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    let id = resources::create(&mut store, &body)?;
+    Ok((StatusCode::CREATED, Json(resources::read_one(&store, &id)?)))
+}
+
+async fn resource(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+    Ok(Json(resources::read_one(&stem.store(), &id)?))
+}
+
+async fn change_resource(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    resources::update(&mut store, &id, &body)?;
+    Ok(Json(resources::read_one(&store, &id)?))
+}
+
+async fn delete_resource(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    resources::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    let section = resources::add_section(&mut store, &id, &body)?;
+    let mut view = resources::read_one(&store, &id)?;
+    view["sectionId"] = json!(section);
+    Ok((StatusCode::CREATED, Json(view)))
+}
+
+async fn add_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    resources::add_sections(&mut store, &id, &body)?;
+    Ok((StatusCode::CREATED, Json(resources::read_one(&store, &id)?)))
+}
+
+async fn order_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    resources::order_sections(&mut store, &id, &body)?;
+    Ok(Json(resources::read_one(&store, &id)?))
+}
+
+async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    let resource = resources::update_section(&mut store, &id, &body)?;
+    Ok(Json(resources::read_one(&store, &resource)?))
+}
+
+async fn delete_section(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+    let mut store = stem.store();
+    let resource = resources::delete_section(&mut store, &id)?;
+    Ok(Json(resources::read_one(&store, &resource)?))
+}
+
+async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer {
+    let params = Params::new(query);
+    let filter = logs::Filter {
+        resource: params.one("resource"),
+        section: params.one("section"),
+        topic: params.one("topic"),
+        from: params.date("from")?,
+        to: params.date("to")?,
+        page: params.count("page", 1),
+        limit: params.count("limit", PAGE).min(MAX_PAGE),
+    };
+    Ok(Json(logs::list(&stem.store(), &filter)))
+}
+
+async fn add_log(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    let id = logs::create(&mut store, &body, operation(&headers)?)?;
+    Ok((StatusCode::CREATED, Json(logs::read_one(&store, &id)?)))
+}
+
+async fn log(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+    Ok(Json(logs::read_one(&stem.store(), &id)?))
+}
+
+async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    logs::update(&mut store, &id, &body)?;
+    Ok(Json(logs::read_one(&store, &id)?))
+}
+
+async fn delete_log(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    logs::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Value> {
+    let params = Params::new(query);
+    let filter = exercises::Filter {
+        resource: params.one("resource"),
+        section: params.one("section"),
+        topic: params.one("topic"),
+    };
+    Json(exercises::list(&stem.store(), &filter))
+}
+
+async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+    Ok(Json(exercises::read_one(&stem.store(), &id)?))
+}
+
+async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    let id = exercises::update(&mut store, &id, &body)?;
+    Ok(Json(exercises::read_one(&store, &id)?))
+}
+
+async fn delete_exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    exercises::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created {
+    let mut store = stem.store();
+    exercises::add_attempt(&mut store, &id, &body, operation(&headers)?)?;
+    Ok((StatusCode::CREATED, Json(exercises::read_one(&store, &id)?)))
+}
+
+async fn change_attempt(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+    let mut store = stem.store();
+    let exercise = exercises::update_attempt(&mut store, &id, &body)?;
+    Ok(Json(exercises::read_one(&store, &exercise)?))
+}
+
+async fn delete_attempt(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    exercises::delete_attempt(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub fn router<S>(stem: Stem) -> Router<S> {
+    Router::new()
+        .route("/topics", get(topic_list).post(add_topic))
+        .route("/topics/{id}", patch(change_topic).delete(delete_topic))
+        .route("/topics/{id}/merge", post(merge_topic))
+        .route("/resources", get(resource_list).post(add_resource))
+        .route("/resources/{id}", get(resource).patch(change_resource).delete(delete_resource))
+        .route("/resources/{id}/sections", post(add_section))
+        .route("/resources/{id}/sections/bulk", post(add_sections))
+        .route("/resources/{id}/sections/order", put(order_sections))
+        .route("/sections/{id}", patch(change_section).delete(delete_section))
+        .route("/logs", get(log_list).post(add_log))
+        .route("/logs/{id}", get(log).patch(change_log).delete(delete_log))
+        .route("/exercises", get(exercise_list))
+        .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))
+        .route("/exercises/{id}/attempts", post(add_attempt))
+        .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
+        .with_state(stem)
+}
