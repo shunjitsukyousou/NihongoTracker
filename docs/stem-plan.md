@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, second version. No feature code exists yet. The open questions at the end must be settled before phase 1 starts.
+Status: draft, third version. No feature code exists yet. The open questions at the end must be settled before phase 1 starts.
 
 ## Goal
 
@@ -10,23 +10,64 @@ Track study of Math, Physics, Chemistry, and Biology (and later programming) in 
 - A resource is divided into sections (chapters, topics, lectures), like the routes of a visual novel.
 - Topics form a tree: Subject → Field → Topic, for example Math → Combinatorics → Newton's binomial. A resource, a section, a log, or an exercise can have more than one value at each level, and a topic can sit under more than one parent.
 - Each exercise is recorded one by one as right or wrong, with where it is (not its content). Exercises that were wrong come back in spaced repetition reviews.
-- STEM gives XP. It is a category beside reading and listening, and the app shows XP and levels for the total, for languages (all and each), and for STEM (all and each subject).
+- STEM gives XP. It is a category beside reading and listening. Every node of the tree has XP and a level, and each level is the sum of the levels below it: topics add up to fields, fields to subjects, subjects to STEM, and STEM and languages to the total.
+- Streaks are separate for each language and each STEM subject.
 - The STEM data and code stay separate from the language data and code. The frontend shows both, alone or combined.
 - The texthooker does not apply to STEM. Logs are manual.
 
 ## Decisions so far
 
-From your answers to the first version (2026-12-21):
+### First round (2026-12-21)
 
 | # | Question | Decision |
 | --- | --- | --- |
 | 1 | One program or two | One program. STEM is a separate crate with its own database inside the same server process |
 | 2 | Must a log name a resource | No. A resource is optional |
 | 3 | Topics under two fields | Yes. A topic can have more than one parent |
-| 4 | Which problems | Each exercise is marked right or wrong, under a topic, with where it is. Wrong exercises get spaced repetition reviews. FSRS is the scheduler unless a Rust RWKV is available |
-| 5 | XP and levels | STEM is an XP category beside reading and listening. Levels for total, languages, each language, STEM, and each subject |
+| 4 | Which problems | Each exercise is marked right or wrong, under a topic, with where it is. Wrong exercises get spaced repetition reviews |
+| 5 | XP and levels | STEM is an XP category beside reading and listening |
 | 6 | Android navigation | A switch, not a fourth tab |
 | 7 | More than one computer | Yes, so STEM syncs from the first phase |
+
+### Second round (2026-12-21)
+
+The numbers are the ones of the second list of questions.
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| 1 | Starting topics | The four subjects and a list of common fields. You add the specific topics |
+| 2 | Stopping at a field | A log or exercise can use a subject or field without a specific topic |
+| 3 | Programming | Later |
+| 5 | Exercises without a resource | A short text says where they are |
+| 6 | Resource kinds | Add "past exam" |
+| 7 | Section levels | Two (chapter and section) |
+| 8 | Book search | "New resource" searches books to fill the title, authors, and cover |
+| 9 | CSCA app | Stays apart for now |
+| 10 | Time | Optional when the log has exercises |
+| 11 | Pages | A range or a count |
+| 13 | Results | Right or wrong. "Used the solution" counts as wrong |
+| 15 | Editing later | You can change a result after saving |
+| 16 | Session timer | Later |
+| 17 | Scheduler | FSRS-6 now. RWKV later, when it can run (part 3) |
+| 18 | Swappable scheduler | The review state comes from the attempts, so a new scheduler changes past intervals |
+| 19 | Unsure | An "unsure" toggle puts a right exercise in reviews |
+| 20 | Grades | Right and Wrong only |
+| 21 | Retirement | No automatic retirement. A Retire button removes an exercise by hand |
+| 22 | Daily limit | None. The screen shows the count before you start |
+| 23 | Review time | Counts in the heatmap and the streak |
+| 24 | Review timer | A timer per exercise. You can change its time before you submit. Undo is available after you submit |
+| 26 | Exercise XP | Depends on difficulty (details in the open questions) |
+| 27 | Main level | The total of languages and STEM |
+| 28 | Several subjects | XP splits evenly by default, and you can change the ratio |
+| 29 | Difficulty bonus on time | Later |
+| 30 | Levels | Every node has a level. A subject is the sum of its fields, and a field is the sum of its topics |
+| 31 | First goals | Minutes and exercises |
+| 32 | Streaks | One streak for each language and each STEM subject. A combined day needs both sides |
+| 33 | Default scope | Both |
+| 34 | Heatmap | One color, with the split in the tooltip |
+| 35 | Wrapped and Insights | Later |
+| 36 | Sync | Same GitHub repository, separate files |
+| 37 | Old records | None to import |
 
 ## What exists today
 
@@ -35,11 +76,11 @@ These parts of the current code shape the plan:
 - `Server/` is one Rust program (axum and SQLite). `server::start` opens `nihongotracker.db`, builds `App`, and serves the API under `/api` and the built frontend.
 - `api::services` builds the API router once and uses it twice: on the main port (desktop browser and Tauri window) and on the phone port (Android app, with `devices::only_paired`). Any router mounted inside `services` is available to the phone with the same pairing and token.
 - `store.rs` keeps logs in the `logs` table and all other records as JSON in the `documents` table, with a copy in memory. Statistics come from the logs on each request.
-- `vn_routes.rs` is the closest model for sections. A route is a `VnRoute` document with a `mediaId`. A VN log names one route in `vnRoute`. The numbers of a route come from the logs that name it. Deleting a route removes it from its logs.
-- Tags (`api/tags.rs`) are flat: a name and a color. They do not form a tree.
-- `xp.rs` gives 135 XP per credited hour and stores the XP on each log when it is created. `level.rs` turns XP into a level. `stats::user_stats` gives the user level and the reading and listening levels.
-- `day.rs` gives `DayRule` (time zone and `dayStartHour`) and `streaks`. Every period, streak, and heatmap uses it.
-- The frontend reaches the API through `api/axiosConfig.ts`. `apiBaseUrl()` is `/api/` in a browser and `http://<computer>:3001/api/` in the Android app. The Android app caches GET responses, queues changes offline (`offline/offlineQueue.ts`), and sends `Idempotency-Key` on logs.
+- `vn_routes.rs` is the closest model for sections. A route is a `VnRoute` document with a `mediaId`. A VN log names one route in `vnRoute`. The numbers of a route come from the logs that name it.
+- Tags (`api/tags.rs`) are flat: a name and a color.
+- `xp.rs` gives 135 XP per credited hour and stores the XP on each log when it is created. `level.rs` turns XP into a level.
+- `day.rs` gives `DayRule` (time zone and `dayStartHour`) and `streaks`.
+- The frontend reaches the API through `api/axiosConfig.ts`. `apiBaseUrl()` is `/api/` in a browser and `http://<computer>:3001/api/` in the Android app. The Android app caches GET responses, queues changes offline, and sends `Idempotency-Key` on logs.
 - `store/statsLanguage.ts` is a persisted switch that statistics screens read and put in their query keys.
 - `sync.rs` syncs records through a private GitHub repository, with "newest change wins" for each record. `backup.rs` copies `nihongotracker.db`.
 
@@ -50,41 +91,39 @@ STEM is a new Rust crate, `Stem/` (library name `nihongotracker_stem`), next to 
 - It has its own SQLite file, `stem.db`, in the same data folder. It never opens `nihongotracker.db`, and `Server/` never reads `stem.db`.
 - It has its own store, its own error codes (prefix `stem.`), its own tests, and its own `Router`.
 - `Server/` depends on it as a path dependency behind a default Cargo feature `stem`. `api::services` nests its router at `/api/stem`, so the main port and the phone port both have it.
-- The crate gets two things from the host:
-  1. the day rule (time zone, `dayStartHour`, `weekStartsOn`), so days and weeks match in combined views;
-  2. the level curve of `level.rs`, so a STEM level and a language level mean the same thing. (The curve moves to a tiny shared crate, or the host passes it in.)
-- The host has one endpoint that reads both sides: `GET /api/levels` (part 5). Nothing else crosses the line.
+- The crate gets two things from the host: the day rule (time zone, `dayStartHour`, `weekStartsOn`), and the level curve of `level.rs`, so a STEM level and a language level mean the same thing.
+- The host has one endpoint that reads both sides: `GET /api/levels` (part 5).
 - A panic ends only the task of its connection, and the STEM store has its own lock, so a stuck STEM request blocks only STEM routes.
 
-### How the frontend reaches it
-
-- STEM calls use the same axios instance with paths under `stem/`, so `apiBaseUrl()`, the phone token, the offline cache, and the connection check work without change.
-- New file `Frontend/src/api/stemApi.ts` holds all STEM calls.
-- Desktop (Tauri) and Android need no native change.
+The frontend calls STEM through the same axios instance with paths under `stem/`, so the phone token, the offline cache, and the connection check work without change. Desktop and Android need no native change.
 
 ## 2. Data model
 
-All records are JSON documents in `stem.db`, in the same style as the `documents` table of `Server/`. Logs and exercise attempts get their own tables, because statistics and the scheduler scan them.
+All records are JSON documents in `stem.db`. Logs and attempts get their own tables, because statistics and the scheduler scan them.
 
 ### Topic (the tag tree)
 
 ```json
 {
   "_id": "…",
-  "name": "Newton's binomial",
-  "parents": ["<id of Combinatorics>"],
+  "name": "Le Chatelier's principle",
+  "parents": ["<id of Chemical equilibrium>"],
   "color": "#…",
   "order": 3,
   "archived": false
 }
 ```
 
-- A node with no parents is a subject (Math, Physics, Chemistry, Biology, later Programming).
-- The level of a node is its depth: subject 1, field 2, topic 3. Depth is limited to 3.
-- A node can have more than one parent. For example, "Fourier series" can sit under both Math → Analysis and Physics → Waves. A node can never be its own ancestor, and the server refuses such a move.
-- Names are unique among siblings only, so "Kinematics" can exist in Physics and in Biology without a clash.
-- Deleting a node removes it from every resource, section, log, and exercise. Its children move to its parents. Archiving hides it from pickers but keeps its history.
-- What the first start creates is open question 1.
+- A node with no parents is a subject. Its depth gives its level: subject 1, field 2, topic 3. Depth is limited to 3.
+- A node can have more than one parent, when it is the same idea in two places. Example: "Logarithms" under Math → Algebra and under Chemistry → Acids and bases (pH is a logarithm).
+- Two ideas with the same name are two nodes. Example: "Equilibrium" in Chemistry (reactions that run both ways) and "Equilibrium" in Physics (forces that cancel). They share a name, not a meaning.
+- A node can never be its own ancestor. Names are unique among siblings only.
+- Deleting a node removes it from every record. Its children move to its parents. Archiving hides it from pickers but keeps its history.
+- The first start creates the four subjects and common fields, for example:
+  - Math: Algebra, Functions, Geometry, Trigonometry, Combinatorics, Probability and statistics, Sequences, Calculus, Number theory
+  - Physics: Kinematics, Dynamics, Energy and momentum, Gravitation, Fluids, Thermodynamics, Waves and sound, Optics, Electricity, Magnetism, Modern physics
+  - Chemistry: Atomic structure, Periodic table, Bonding, Stoichiometry, Gases, Solutions, Thermochemistry, Kinetics, Chemical equilibrium, Acids and bases, Electrochemistry, Organic chemistry
+  - Biology: Cell biology, Biochemistry, Genetics, Evolution, Ecology, Human physiology, Plant biology, Microbiology
 
 ### Resource
 
@@ -98,15 +137,16 @@ All records are JSON documents in `stem.db`, in the same style as the `documents
   "image": "…",
   "length": { "unit": "pages", "total": 640 },
   "topics": ["<ids>"],
-  "status": "active",
-  "createdAt": "…",
-  "updatedAt": "…"
+  "subjectShares": null,
+  "difficulty": null,
+  "status": "active"
 }
 ```
 
-- `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `video`, `paper`, `other` (open question 6).
-- `length.unit` is `pages`, `lectures`, `videos`, `problems`, or none. It gives progress on the resource page.
-- `status` is `planned`, `active`, `paused`, `finished`, or `dropped`, like the immersion list.
+- `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `past-exam`, `video`, `paper`, `other`.
+- `length.unit` is `pages`, `lectures`, `videos`, `problems`, or none.
+- `status` is `planned`, `active`, `paused`, `finished`, or `dropped`.
+- `subjectShares` and `difficulty` are defaults for its logs and exercises (part 5, and open questions 5 to 8).
 
 ### Section
 
@@ -120,14 +160,12 @@ All records are JSON documents in `stem.db`, in the same style as the `documents
   "topics": ["<id of Newton's binomial>"],
   "pages": { "from": 153, "to": 174 },
   "exerciseCount": 46,
+  "difficulty": null,
   "status": "in-progress"
 }
 ```
 
-- Sections are ordered. A section can have one parent section, so a chapter can hold its subsections. Two levels.
-- `exerciseCount` is the number of exercises in the section, when you know it. It gives "31 of 46 done".
-- `status` is `not-started`, `in-progress`, or `done`. You set it by hand, like the finished state of a VN route.
-- Like VN routes, a section's numbers come from the logs and exercises that name it.
+- Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". You set `status` by hand.
 - Bulk add: paste a table of contents, one line per section, with indentation for subsections.
 
 ### Log
@@ -141,20 +179,19 @@ All records are JSON documents in `stem.db`, in the same style as the `documents
   "topics": ["<ids>"],
   "minutes": 90,
   "pages": { "from": 153, "to": 161 },
+  "pageCount": null,
   "units": 0,
-  "note": "Stuck on 5.14",
+  "shares": null,
+  "note": "",
   "xp": 245,
-  "xpBreakdown": { "time": 202, "exercises": 43, "version": 1 },
-  "operationId": "…",
-  "createdAt": "…"
+  "operationId": "…"
 }
 ```
 
-- `resourceId` and `sections` are optional. A log with only topics is valid.
-- `units` counts lectures or videos for kinds that are not paged.
-- The exercises of a log are separate records (below). The log does not keep counts, so a later change to an exercise changes the totals at once.
-- `xp` is stored when the log is saved, as for language logs, with a formula version.
-- `operationId` comes from the `Idempotency-Key` header, so the Android outbox does not make duplicates.
+- `resourceId` and `sections` are optional. `minutes` is optional when the log has exercises.
+- `pages` is a range, or `pageCount` is a count.
+- `shares` is null for an even split, or a ratio per subject (part 5).
+- The exercises of a log are separate records.
 
 ### Exercise
 
@@ -165,23 +202,22 @@ An exercise is one problem that you tried. The app knows where it is, not what i
   "_id": "…",
   "logId": "…",
   "topics": ["<id of Newton's binomial>"],
-  "where": {
-    "resourceId": "…",
-    "sectionId": "…",
-    "page": 160,
-    "label": "5.14",
-    "text": null
-  },
-  "createdAt": "…"
+  "where": { "resourceId": "…", "sectionId": "…", "page": 160, "label": "5.14", "text": null },
+  "difficulty": null,
+  "unsure": false,
+  "retired": false,
+  "note": ""
 }
 ```
 
-- `where` is filled from the log (resource and section) and you add the page and the label ("5.14", "Problem 3b"). Without a resource, `text` holds a free description ("OBM 2019, question 4").
-- An exercise starts with the topic you entered it under, and you can add more.
+- **The label** is the number or name of the exercise as the source prints it: "5.14", "Exercise 3b", "Question 7". It lets a review point to one exercise. A page alone is often not enough, because one page can hold ten exercises.
+- Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4".
+- **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
+- `unsure` puts a right exercise in the reviews. `retired` takes an exercise out of them.
 
 ### Attempt
 
-Each time you mark an exercise, the app adds an attempt. Attempts are never changed, only added or deleted.
+Each time you mark an exercise, the app adds an attempt.
 
 ```json
 {
@@ -190,215 +226,207 @@ Each time you mark an exercise, the app adds an attempt. Attempts are never chan
   "date": "…",
   "result": "wrong",
   "source": "log",
-  "seconds": null,
+  "seconds": 240,
   "xp": 0
 }
 ```
 
 - `source` is `log` for the first try and `review` for a review.
-- The review state of an exercise (FSRS memory state and due date) is not stored. The server computes it from the attempts in date order. This has two benefits:
-  - The sync is simple and safe: attempts from two computers merge as a set, and the state is the same on both.
-  - A change of scheduler (FSRS parameters, or RWKV later) applies to all past history.
+- Undo deletes the attempt. Changing a first result later replaces the first attempt.
+- The review state of an exercise (FSRS memory state and due date) is not stored. The server computes it from the attempts in date order. So the sync merges attempts as a set, and a new scheduler applies to all past history.
 
 ### Effective topics
 
-A log counts for its own topics, the topics of its sections, the topics of its resource, and the topics of its exercises, plus all ancestors of each. An exercise counts for its own topics and their ancestors. Each set has no duplicates. So a log tagged "Newton's binomial" counts once for Newton's binomial, once for Combinatorics, and once for Math, even if you also tagged Math by hand. When a topic has two parents, a log counts for both branches, but only once for a shared ancestor.
-
-The server computes these sets on each request. Nothing stores them, so moving a topic to another field changes all past statistics at once.
+A log counts for its own topics, the topics of its sections, of its resource, and of its exercises, plus all their ancestors, with no duplicates. An exercise counts for its own topics and their ancestors. Time and exercise statistics use these sets, so a log on two topics shows its full time on each topic. XP is different (part 5), because XP must add up.
 
 ## 3. Exercise reviews
 
 ### Which exercises come back
 
-An exercise enters the review queue when its first attempt is wrong. An exercise that was right the first time has no reviews (open question 19).
+An exercise enters the review queue when its first attempt is wrong, or when you mark it unsure. It stays until you retire it.
 
 ### Scheduler
 
-- **FSRS-6**, through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). It computes the next memory state and the interval, and it can fit parameters to your own history later.
-- Right maps to the FSRS grade Good, and wrong maps to Again (open question 20).
-- Desired retention is a setting, default 0.9.
-- Until there are enough reviews to fit parameters, the default FSRS-6 parameters apply.
-- **RWKV:** I did not find a model named RWKV-Instant. The spaced repetition benchmark has RWKV and RWKV-P, which beat FSRS in its tests. They are networks trained once on thousands of users, so they need no training per user, but I found no released Rust version, and the benchmark author has said they are too heavy to run for many cards on a phone. Because the state comes from the attempts, the scheduler can change later without losing anything (open questions 17 and 18).
+- **FSRS-6**, through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). Right maps to Good, and wrong maps to Again. Desired retention is a setting, default 0.9. Default parameters apply until there are enough reviews to fit your own.
+- The scheduler is behind one Rust trait: it gets the attempts of an exercise and gives the probability of recall now and the next due date. A second scheduler only needs a new implementation of this trait.
+
+### RWKV (anki-rwkv)
+
+I read [JSchoreels/anki-rwkv](https://github.com/JSchoreels/anki-rwkv). Its "Instant" model is one of two heads of the same RWKV-7 network: it predicts the next Anki grade, and the recall probability is 1 minus the chance of Again.
+
+Why it cannot be the scheduler yet:
+
+1. **No weights.** The repository trains models but publishes none. Training needs the 10,000-user Anki dataset and a CUDA graphics card, and this computer has none.
+2. **No license.** The repository states no license, so its code cannot be copied into this app.
+3. **Python and CUDA.** It runs in PyTorch. A related repository ([Expertium/rwkv-anki-autoresearch](https://github.com/Expertium/rwkv-anki-autoresearch)) has an experimental Rust inference folder, but no weights and no license either.
+4. **Different data.** It learns from Anki flashcards with four grades and deck, note, and preset structure. Exercises here have two results and no such structure, so its accuracy on exercises is unknown.
+5. **No intervals.** It gives a recall probability, not a due date. The app would need to search for the delay where the probability falls to the desired retention.
+
+When a trained model with a license and a Rust or ONNX runtime exists, it can be a second implementation of the scheduler trait. FSRS stays as the fallback.
 
 ### Review flow
 
-1. A "Reviews" card on the STEM home and on Home (with Both or STEM on) shows the number due today.
-2. The review screen shows one exercise at a time: where it is (resource, section, page, label, or the text), its topics, how many times you tried it, and the result of the last try. It never shows the problem, because the app does not have it.
-3. You go to the book or the page, solve it, and press Right or Wrong. The app adds an attempt and shows the next one.
-4. A timer runs per exercise, so the review time can count as study time and XP (open questions 23 and 24).
+1. A "Reviews" card on Home (scope STEM or Both) and on the STEM home shows how many are due today.
+2. The review screen shows one exercise: where it is (resource, section, page, label, or the text), its topics, its note, how many times you tried it, and the last result. The problem itself is not in the app.
+3. A timer runs while the exercise is on screen. You can pause it, and you can tap the time to change it before you answer, for example after you left the computer.
+4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step.
+5. An Undo button takes back the last answer, and pressing it again takes back the one before, until you leave the screen.
 
 ## 4. Logging flow and UI
 
 ### Log form (`StemLogForm`)
 
-Reachable from the STEM home, a resource page (resource preselected), a section row (section preselected), and the Android create button when the switch is on STEM.
-
-1. **Resource:** optional. A dropdown of active resources, newest log first, with "None" and "New resource".
-2. **Sections:** optional, only with a resource. A multi-select in book order. The form preselects the section of your last log of the resource, as `VnRoutePicker` does with `myLastRouteId`. "Add section" creates one inline.
-3. **Topics:** inherited topics show as chips, plus a tree picker to add more. The picker searches by name and shows the path ("Math › Combinatorics › Newton's binomial").
-4. **Time, date, pages or units:** the same inputs as the language form (`DatePickerInput`, time field).
-5. **Exercises:** for each topic of the log, a number field ("Exercises: 8"). The number makes that many rows. Each row has a label field and a Right/Wrong toggle that starts at Right, so you change only the wrong ones. The label auto-numbers from the first one (5.10, 5.11, …) when the first label ends in a number. A wrong row shows the page and label fields more prominently, because the review needs to find the exercise.
-6. **Note.**
+1. **Resource:** optional, newest first, with "None" and "New resource" (with book search).
+2. **Sections:** optional, only with a resource, in book order. The form preselects the section of your last log of the resource.
+3. **Topics:** inherited topics show as chips, plus a tree picker with search that shows the path ("Math › Combinatorics › Newton's binomial").
+4. **Time, date, pages or units.**
+5. **Exercises** (open question 2 picks the layout).
+6. **Subject ratio:** shows only when the log has two or more subjects (part 5).
+7. **Note.**
 
 ### Screens
 
 | Route | Screen | Content |
 | --- | --- | --- |
-| `/stem` | STEM home | Today and this week, streak, reviews due, active resources with progress, recent logs, a log button |
+| `/stem` | STEM home | Today and this week, streaks, reviews due, active resources with progress, recent logs |
 | `/stem/reviews` | Reviews | The review flow of part 3 |
-| `/stem/resources` | Resource list | Filters by kind, status, and topic. Cards with progress and accuracy |
-| `/stem/resources/:id` | Resource page | Header, sections as an ordered list with time, exercises, accuracy, and status per row, the logs, edit and delete |
-| `/stem/topics` | Topic tree | Expand and collapse, add, rename, move, add a second parent, archive, merge. Each row shows time, exercises, accuracy, and level |
+| `/stem/resources` | Resource list | Filters by kind, status, and topic |
+| `/stem/resources/:id` | Resource page | Sections with time, exercises, accuracy, and status per row, the logs |
+| `/stem/topics` | Topic tree | Add, rename, move, add a second parent, archive, merge. Each row shows time, exercises, accuracy, XP, and level |
 | `/stem/topics/:id` | Topic page | Statistics of the topic and its children, resources and sections that carry it, its exercises in review |
 | `/stem/logs` | Log list | Same layout and selection as the language log list |
 | `/stem/stats` | STEM statistics | Part 6 |
 
-The frontend code lives in `Frontend/src/stem/` (screens, components, hooks) and `api/stemApi.ts`. UI text goes in a new `stem` namespace of the i18next catalog. Error texts for `stem.*` codes go in `errors.json`, and the server test that checks codes also reads the codes of the new crate.
+The frontend code lives in `Frontend/src/stem/` and `api/stemApi.ts`, with a new `stem` namespace of the i18next catalog.
 
 ### The switch
 
-A persisted switch, `store/studyScope.ts`, holds `languages`, `stem`, or `both`. It works like `statsLanguage`, and screens put it in their query keys.
-
-- **Web:** a segmented control at the top of Home, the log list, and statistics.
-- **Android:** the same control in the native header of Home and Records (no fourth tab). The create button opens the form of the active side, and with Both it asks which one.
-- The language switcher (`StatsLanguageSwitcher`) stays, and it shows only when the scope has languages.
+`store/studyScope.ts` holds `languages`, `stem`, or `both` (default `both`). Web: a segmented control at the top of Home, the log list, and statistics. Android: the same control in the native header of Home and Records. The create button opens the form of the active side, and with Both it asks which one.
 
 ## 5. XP and levels
 
-### Categories
+### The tree
 
-Today the language side has two categories, reading and listening. STEM becomes a third category beside them. Each subject of STEM is a subcategory.
-
-`GET /api/levels` (host endpoint) returns one tree:
+`GET /api/levels` returns one tree. Each node has XP, level, and XP to the next level, with the curve of `level.rs`.
 
 ```text
 Total
 ├── Languages
-│   ├── Japanese
-│   ├── Chinese
-│   ├── Reading
-│   └── Listening
+│   ├── Japanese, Chinese, …
+│   └── Reading, Listening
 └── STEM
     ├── Math
-    ├── Physics
-    ├── Chemistry
-    └── Biology
+    │   ├── Combinatorics
+    │   │   └── Newton's binomial
+    │   └── (Math, no field)
+    ├── Physics …
 ```
 
-Each node has XP, level, and XP to the next level, with the same curve as today. The profile shows Total as the main level (open question 27).
+The profile shows Total as the main level, with the breakdown under it.
 
-### STEM XP formula (proposal)
+### Where XP goes
 
-- **Time:** 135 XP per hour, the same rate as language time, so one hour of study is worth the same on both sides.
-- **Exercises:** a fixed amount per exercise: more for right on the first try, less for a right review, none for a wrong one (amounts in open question 26).
-- **Reviews:** with the review timer, review time also gives time XP.
-- **Subjects:** the XP of a log goes to the subjects of its effective topics, split evenly. The XP of an exercise goes to the subjects of its own topics. So the subject levels add up to the STEM level (open question 28).
-- The XP is stored on each log and attempt with a formula version, as for language logs.
+Every STEM node adds up exactly: a field is the sum of its topics, a subject the sum of its fields, and STEM the sum of its subjects. To keep this true:
 
-## 6. Statistics and combined views
+1. The XP of a log or attempt goes to its most specific tags. A tag that is an ancestor of another tag of the same log does not take a part.
+2. **Between subjects**, the split follows the subject ratio: even by default, or the ratio you set on the log (or on its resource).
+3. **Inside a subject**, the part splits evenly among its tags.
+4. **A topic with two parents** sends half of its XP to each parent (open question 9).
+5. **A log tagged only with a field or a subject** keeps its XP at that level. The tree shows it as a "(no field)" or "(no topic)" row, so the sum still holds.
+
+Time and exercise statistics do not split. A log on two topics shows its full time on each topic.
+
+### Formula (proposal)
+
+- **Time:** 135 XP per hour, the same rate as language time. No difficulty bonus on time yet.
+- **Exercises:** XP for a right answer depends on difficulty. Wrong gives none. Where difficulty comes from, and the amounts, are open questions 5 to 7.
+- **Reviews:** review time gives time XP. A right review gives exercise XP too (open question 7).
+- The XP is stored on each log and attempt with a formula version.
+
+## 6. Statistics, streaks, and combined views
 
 ### STEM statistics (`GET /api/stem/stats`)
 
-Parameters: period (`week`, `month`, `year`, `all`, or `from`/`to`), and optional `topic`, `resource`, or `kind`.
+Parameters: period and optional `topic`, `resource`, or `kind`.
 
-- **Time:** total, per day, per subject, field, and topic.
-- **Exercises:** tried, right on the first try, accuracy, exercises per hour, per topic and per resource.
-- **Reviews:** due, done, retention (right reviews out of all reviews), and the exercises that failed most often.
-- **Topic breakdown:** the tree with time, exercises, and accuracy at each node, as a sunburst or a nested bar list.
+- **Time:** total, per day, and per node of the tree.
+- **Exercises:** tried, right on the first try, accuracy, exercises per hour, per node and per resource.
+- **Reviews:** due, done, retention, and the exercises that failed most often.
+- **Topic breakdown:** the tree with time, exercises, accuracy, and XP at each node.
 - **Resources:** time, pages per hour, progress, and the sections with the most time or the lowest accuracy.
-- **Heatmap and streak:** one entry per day, with the same `DayRule` as the language side.
-- **Neglected topics:** topics that had time before but none in the last N days.
+- **Neglected topics:** topics with time before but none in the last N days.
+
+### Streaks
+
+- One streak for each language and one for each STEM subject. A subject streak counts a day with time or exercises in that subject, reviews included.
+- The combined streak (scope Both) counts a day only when both sides have study that day (open question 10).
 
 ### Combined views
 
-- Each side gives a daily summary: `GET /api/users/{name}/days` (new, languages) and `GET /api/stem/days`, each `[{ "day": "2026-12-21", "minutes": 75 }]` for a range, with the same day rule. The frontend merges them.
-- **Heatmap:** with Both, a cell is the sum of minutes, and the tooltip splits them.
-- **Streak:** with Both, a day counts when either side has time.
+- Each side gives a daily summary: `GET /api/users/{name}/days` (languages) and `GET /api/stem/days`, each `[{ "day": "2026-12-21", "minutes": 75 }]`, with the same day rule. The frontend merges them.
+- **Heatmap:** with Both, a cell is the sum of minutes in one color, and the tooltip splits them.
 - **Home:** with Both, the today and this month cards show the sum and the split.
-- **Profile:** the total level first, then the languages band as today, then a STEM band (hours, exercises, top subjects, subject levels).
-- **Goals:** STEM goals (minutes, exercises, or reviews, by topic) and a combined study time goal. Which ones come first is open question 31.
+- **Profile:** the total level first, then the languages band, then a STEM band with subject levels.
+- **Goals:** STEM goals for minutes and exercises, optionally for a topic, first. Combined goals later.
 
 ## 7. Sync, backups, and build impact
 
-- **Existing data:** no change. `nihongotracker.db` keeps its schema. `stem.db` starts empty with its own schema version.
-- **Sync (phase 1):** the STEM store records its changes the same way as `Server/` (`sync_out`, `sync_stamps`) and writes them under `stem/devices/<device>/` in the same GitHub repository. `sync.rs` runs both stores in one pass. Logs, topics, resources, sections, exercises, and attempts sync. Settings that belong to one computer stay local.
-- **Backups:** `backup.rs` adds a compact copy of `stem.db` to the backup file. A restore replaces both databases, or only `nihongotracker.db` for an older backup without a STEM part.
-- **Close order:** `App::close` (in `api/devices.rs`) ends with `store().checkpoint()`. It must also checkpoint the STEM store. Keep the order: stop the server, then checkpoint the stores.
-- **Cargo:** `Server/Cargo.toml` adds `nihongotracker-stem = { path = "../Stem", optional = true }` and a default feature `stem`. The `fsrs` crate adds build time to the server, but not to the Android app, which has no Rust code.
-- **CSV export:** `stem-logs.csv` and `stem-exercises.csv`, with topics written as paths.
-- **CI and releases:** the desktop and Android workflows build `Server/`, so they also build the crate. Add `cargo test` and `cargo clippy --all-targets` for `Stem/`.
-- **Android offline:** new outbox types `stemLog` and `stemAttempt`, with idempotency keys. Reviews work offline from the cached due list, and the server computes the new state after the phone reconnects.
-- **Documentation:** `Stem/README.md` for the design and the settings, a short section in `Server/README.md` about the mount and `/api/levels`, and the agent guide (`CLAUDE.md`) for the new folders and rules.
+- **Existing data:** no change. `stem.db` starts empty with its own schema version.
+- **Sync (phase 1):** the STEM store records its changes the same way as `Server/` and writes them as separate files in the same GitHub repository, under `stem/devices/<device>/`. `sync.rs` runs both stores in one pass. Topics, resources, sections, logs, exercises, and attempts sync.
+- **Backups:** the backup file holds a compact copy of `stem.db` too.
+- **Close order:** `App::close` must also checkpoint the STEM store, after the server stops.
+- **Cargo:** `Server/Cargo.toml` adds the crate as an optional path dependency behind a default feature `stem`. The `fsrs` crate adds build time to the server, not to the Android app.
+- **CI:** add `cargo test` and `cargo clippy --all-targets` for `Stem/`.
+- **Android offline:** new outbox types `stemLog` and `stemAttempt`. Reviews work offline from the cached due list, and the server computes the new state after the phone reconnects.
+- **Documentation:** `Stem/README.md`, a short section in `Server/README.md`, and the agent guide (`CLAUDE.md`).
 
 ## 8. Build order
 
 Each phase is one pull request that works on its own.
 
-1. **Crate, store, and sync.** `Stem/` with `stem.db`, topics (tree, several parents, cycle check, delete and merge), resources, sections, logs, exercises, attempts, the effective topic rule, the GitHub sync, backups, and tests. Mounted at `/api/stem`.
-2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor with bulk paste, log form with exercises, log list. Works on desktop and Android.
-3. **Reviews.** FSRS through the `fsrs` crate, the due list, the review screen with its timer, the Android outbox types.
-4. **XP and levels.** STEM XP, `GET /api/levels`, the total level on the profile and Home, subject levels.
-5. **Statistics and combined views.** STEM statistics, `days` endpoints, merged heatmap, streak, Home cards, and the profile band.
-6. **Later.** STEM goals, CSV export and import, programming as a subject, the session timer for STEM, FSRS parameter fitting, and RWKV if a usable version exists.
+1. **Crate, store, and sync.** `Stem/` with `stem.db`, the topic tree with seeds, resources, sections, logs, exercises, attempts, the GitHub sync, backups, and tests.
+2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor, log form with exercises, log list.
+3. **Reviews.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with timer and undo, the Android outbox types.
+4. **XP and levels.** STEM XP, `GET /api/levels`, the total level, the full tree of levels.
+5. **Statistics, streaks, and combined views.**
+6. **Later.** Goals, CSV export, programming, the session timer, difficulty bonus on time, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
 
-## Open questions
+## Open questions (third round)
 
 Each question has my suggestion in brackets. An answer of "ok" takes the suggestion.
 
 ### Topics
 
-1. **Starting topics.** Should the first start create only the four subjects, or also a list of common fields per subject (for example Math: Algebra, Analysis, Combinatorics, Geometry, Number theory, Probability)? [Subjects and common fields. You add the specific topics.]
-2. **Stopping at a field.** Can a log or exercise use a field (for example "Combinatorics") without a specific topic? [Yes, any level.]
-3. **Programming.** Add it as a fifth subject now, or later? [Later, when you want it.]
-4. **Same name, two places.** When "Kinematics" exists under Physics and Biology, are they two separate topics, or one topic with two parents? [Two separate topics, unless you add the second parent yourself.]
+1. **Same name, two meanings.** Is the rule clear: one node with two parents when it is the same idea ("Logarithms" in Math and Chemistry), and two nodes when only the name is the same ("Equilibrium" in Chemistry and Physics)? [Yes.]
 
-### Resources and sections
+### Logging exercises
 
-5. **Resource needed for exercises.** Exercises without a resource need a text for where they are. Is that fine? [Yes.]
-6. **Kinds.** Is the list textbook, course, lecture series, problem set, video, paper, other complete? Add "past exam" or "olympiad"? [Add "past exam".]
-7. **Section levels.** Are two levels (chapter and section) enough? [Yes.]
-8. **Book search.** Should "New resource" search books (the existing Google Books search) to fill the title, authors, and cover? [Yes.]
-9. **CSCA app.** Should study in your CSCA app count here (for example a daily import of its time and answers), or do the two stay apart? [Apart for now.]
+2. **Layout.** Which layout of the exercise part of the log form do you want?
+   - **A, count per topic:** each topic of the log has a field "Exercises: 5". It makes 5 rows under that topic, all Right, and you tap the wrong ones.
+   - **B, one list:** one field "Exercises: 8" makes 8 rows. Each row has its own topic picker, which starts with the first topic of the log.
+   [A, because most sessions cover one or two topics.]
+3. **Label for wrong ones.** Must a wrong or unsure exercise have a label (or the text, without a resource), so the review can point to it? Right ones can skip it. [Yes.]
+4. **Notes.** Where can you write the note of an exercise? [In the row of the log form, behind a small note button, and on the review screen before you answer. Both are optional and add no step.]
 
-### Logging
+### Difficulty and XP
 
-10. **Time.** Must every log have a time, or can a log have only exercises? [Time is optional when the log has exercises.]
-11. **Pages.** A range (from page to page), a count, or either? [Either.]
-12. **Exercise topics.** In the form, exercises are counted per topic of the log. Is that the flow you meant? [Yes.]
-13. **Results.** Only right and wrong, or also "partly right" and "used the solution"? [Right and wrong only. "Used the solution" counts as wrong.]
-14. **Labels.** Is a label required for a wrong exercise, so the review can find it? [Required when there is no page. Optional for right ones.]
-15. **Editing later.** Can you change an exercise from right to wrong after saving (for example when you check the answers the next day)? [Yes. It changes the first attempt, and the review state follows.]
-16. **Session timer.** Should the Android session timer work for STEM? [Later phase.]
+5. **Where difficulty comes from.** You said exercise XP should depend on difficulty. Which source?
+   - **A:** you set a difficulty from 1 to 5 on the resource or section, and you can change it for one exercise.
+   - **B:** FSRS's own difficulty of the exercise, which rises when you get it wrong again. It exists only for exercises in reviews.
+   - **C:** both: A for the first try, B for reviews.
+   [C.]
+6. **Scale.** What does each difficulty mean? [1: basic school exercise. 2: standard high school. 3: entrance exam (Fuvest level). 4: hard entrance exam or easy olympiad. 5: olympiad or university.]
+7. **Amounts.** How much XP for a right answer? [First try: 5 XP × difficulty (5 to 25). Right review: half of that. Without a difficulty: difficulty 2.]
+8. **Ratio.** Where do you set the subject ratio? [On the log, with the resource's ratio as its default when the resource has one.]
+9. **Two parents.** A topic with two parents sends half its XP to each. Is that fine, or should the two parents share the ratio of the log? [Half to each.]
+
+### Streaks
+
+10. **Combined streak.** A combined day needs study on both sides. With two languages, does one language log count as the language side? [Yes: any language and any subject.]
+11. **More streaks.** Besides each language and each subject, should there also be a streak for all languages and one for all of STEM? [Yes, they show in the scope Languages and STEM.]
+12. **Fields and topics.** Streaks for fields and topics too? [No.]
 
 ### Reviews
 
-17. **RWKV-Instant.** Do you have a link to it? [FSRS-6 now. I look at RWKV again if there is a Rust or ONNX version.]
-18. **Swappable scheduler.** Is it fine that the review state is always computed from the attempts, so a change of scheduler changes past intervals? [Yes.]
-19. **Right first time.** Should an exercise that was right on the first try ever come back, for example when you mark it "unsure"? [Add an "unsure" toggle that puts it in reviews.]
-20. **Grades.** Only Right and Wrong, or also Hard and Easy? [Right and Wrong.]
-21. **Retirement.** Should an exercise leave the queue after some rights in a row, or stay until the interval is very long? [It stays. FSRS spaces it out. A "Retire" button removes it by hand.]
-22. **Daily limit.** Should there be a maximum of reviews per day? [No limit, but the screen shows the count before you start.]
-23. **Review time.** Should review time count as study time in the heatmap and streak? [Yes.]
-24. **Review timer.** Time each exercise with a timer on the review screen, or type the total at the end? [Timer, which you can pause.]
-25. **Notes on failure.** Should a wrong review let you write a short note on what went wrong, shown next time? [Yes.]
-
-### XP and levels
-
-26. **Exercise XP.** How much XP for a right first try and for a right review? [10 XP for a right first try (about 4.5 minutes of study) and 5 XP for a right review. Wrong gives none.]
-27. **Main level.** Should the profile's main level become the total of languages and STEM? [Yes, with the breakdown under it.]
-28. **Several subjects.** When a log has topics in two subjects, split its XP evenly, or give the full XP to each subject? [Split evenly, so the subjects add up to STEM.]
-29. **Difficulty.** Language XP has a difficulty bonus. Should STEM resources or exercises have a difficulty (for example 1 to 5) that adds XP? [Not in the first version.]
-30. **Field levels.** Levels for fields and topics too, or only for subjects? [Subjects only. Fields and topics show XP without a level.]
-
-### Combined views and goals
-
-31. **Goals.** Which STEM goals do you want first: minutes, exercises, or reviews per day or week, each optionally for a topic? [Minutes and exercises.]
-32. **Streak.** With Both, does a day count when either side has time? Should the app also show separate streaks? [Either side counts. Separate streaks show in each scope.]
-33. **Default scope.** Which scope should the app open with? [Both.]
-34. **Heatmap colors.** One color for the sum, or two colors for the two sides? [One color, split in the tooltip.]
-35. **Wrapped and Insights.** Add STEM to Wrapped and Insights? [Later.]
-
-### Sync and data
-
-36. **Sync repository.** Same GitHub repository as today, in a `stem/` folder? [Yes.]
-37. **Old records.** Do you have STEM study records (a spreadsheet, another app) to import? [If yes, tell me the format and I add an import in phase 1.]
+13. **Undo.** Is undo of the answers of the current review session enough, or should older reviews be editable too? [Current session. Older ones through the exercise page.]
+14. **RWKV.** Is it fine to build on FSRS now and add RWKV later as a second scheduler, when it has weights, a license, and a Rust or ONNX runtime? [Yes.]
