@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, fourth version. No feature code exists yet. The open questions at the end must be settled before phase 1 starts.
+Status: draft, fifth version. No feature code exists yet. The open questions at the end must be settled before phase 1 starts.
 
 ## Goal
 
@@ -10,7 +10,7 @@ Track study of Math, Physics, Chemistry, and Biology (and later programming) in 
 - A resource is divided into sections (chapters, topics, lectures), like the routes of a visual novel.
 - Topics form a tree: Subject → Field → Topic, for example Math → Combinatorics → Newton's binomial. A resource, a section, a log, or an exercise can have more than one value at each level, and a topic can sit under more than one parent.
 - Each exercise is recorded one by one as right or wrong, with where it is (not its content). Exercises that were wrong come back in spaced repetition reviews.
-- STEM gives XP. It is a category beside reading and listening. Every node of the tree has XP and a level, and each level is the sum of the levels below it: topics add up to fields, fields to subjects, subjects to STEM, and STEM and languages to the total.
+- STEM gives XP for exercises, not for time. It is a category beside reading and listening. Every node of the tree has XP and a level, and each level is the sum of the levels below it: topics add up to fields, fields to subjects, subjects to STEM, and STEM and languages to the total.
 - Streaks are separate for each language and each STEM subject.
 - The STEM data and code stay separate from the language data and code. The frontend shows both, alone or combined.
 - The texthooker does not apply to STEM. Logs are manual.
@@ -59,7 +59,7 @@ The numbers are the ones of the second list of questions.
 | 26 | Exercise XP | Depends on difficulty (third round) |
 | 27 | Main level | The total of languages and STEM |
 | 28 | Several subjects | XP splits evenly by default, and you can change the ratio |
-| 29 | Difficulty bonus on time | Later |
+| 29 | Difficulty bonus on time | Later (fourth round: time gives no XP) |
 | 30 | Levels | Every node has a level. A subject is the sum of its fields, and a field is the sum of its topics |
 | 31 | First goals | Minutes and exercises |
 | 32 | Streaks | One streak for each language and each STEM subject. A combined day needs both sides |
@@ -87,6 +87,16 @@ The numbers are the ones of the second list of questions.
 | 12 | Field and topic streaks | None |
 | 13 | Undo | The answers of the current review session. Older reviews change on the exercise page |
 | 14 | RWKV | FSRS now. RWKV later as a second scheduler |
+
+### Fourth round (2026-12-21)
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| 1 | Difficulty rating | Required on every exercise. The form can set one rating for a range of exercises at once |
+| 2 | Review XP | 1 XP × FSRS difficulty, rounded (1 to 10). Default, not discussed |
+| 3 | Time XP | None. In STEM, time gives statistics, streaks, and the heatmap, but no XP |
+| 4 | Ratio prefill | A two-subject exercise starts at an even split. Default, not discussed |
+| 5 | Book level | Yes, a level per resource. When it comes is open question 1 |
 
 ## What exists today
 
@@ -156,6 +166,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
   "image": "…",
   "length": { "unit": "pages", "total": 640 },
   "topics": ["<ids>"],
+  "level": 3,
   "status": "active"
 }
 ```
@@ -163,7 +174,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 - `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `past-exam`, `video`, `paper`, `other`.
 - `length.unit` is `pages`, `lectures`, `videos`, `problems`, or none.
 - `status` is `planned`, `active`, `paused`, `finished`, or `dropped`.
-- A resource has no difficulty of its own. Difficulty is relative to the problems inside it (part 5).
+- `level` is the level of the resource as a whole, from 1 (basic school) to 5 (olympiad or university). It multiplies the XP of its exercises (part 5, open questions 1 and 2). The difficulty of an exercise stays relative to the other problems of the same resource.
 
 ### Section
 
@@ -197,16 +208,14 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
   "pages": { "from": 153, "to": 161 },
   "pageCount": null,
   "units": 0,
-  "shares": null,
   "note": "",
-  "xp": 245,
   "operationId": "…"
 }
 ```
 
 - `resourceId` and `sections` are optional. `minutes` is optional when the log has exercises.
 - `pages` is a range, or `pageCount` is a count.
-- `shares` is null for an even split of the time XP, or a ratio per subject (part 5 and open question 3).
+- A log has no XP of its own. Its exercises have XP.
 - The exercises of a log are separate records.
 
 ### Exercise
@@ -220,7 +229,7 @@ An exercise is one problem that you tried. The app knows where it is, not what i
   "topics": ["<id of Newton's binomial>"],
   "where": { "resourceId": "…", "sectionId": "…", "page": 160, "label": "5.14", "text": null },
   "difficulty": 4,
-  "shares": null,
+  "shares": { "<id of Physics>": 70, "<id of Math>": 30 },
   "unsure": false,
   "retired": false,
   "note": ""
@@ -230,8 +239,8 @@ An exercise is one problem that you tried. The app knows where it is, not what i
 - **The label** is the number or name of the exercise as the source prints it: "5.14", "Exercise 3b", "Question 7". It lets a review point to one exercise. A page alone is often not enough, because one page can hold ten exercises.
 - Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4".
 - **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
-- **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. A hard exercise of an easy book and a hard exercise of an olympiad book both get 5.
-- **The shares** are the subject ratio of an exercise with topics in more than one subject, for example Physics 70 and Math 30. You set it by hand on that exercise.
+- **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is required on every exercise. The level of the resource tells an easy book from an olympiad book.
+- **The shares** are the subject ratio of an exercise with topics in more than one subject, for example Physics 70 and Math 30. It starts at an even split, and you change it by hand on that exercise. An exercise with one subject has none.
 - `unsure` puts a right exercise in the reviews. `retired` takes an exercise out of them.
 
 ### Attempt
@@ -300,7 +309,8 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 3. **Topics:** inherited topics show as chips, plus a tree picker with search that shows the path ("Math › Combinatorics › Newton's binomial").
 4. **Time, date, pages or units.**
 5. **Exercises:** each topic of the log has a field "Exercises: 5". It makes 5 rows under that topic, all Right. You tap the wrong ones, and each row has a label, a difficulty, and a small note button.
-6. **Subject ratio:** an exercise row with topics in two or more subjects shows a ratio control. The log has one too for its time XP (open question 3).
+   - **Difficulty for a range:** select rows (tap the first, then hold Shift or long-press the last) and pick one difficulty for all of them, for example "5.1 to 5.8: 2". Then change single rows. The form refuses to save while a row has no difficulty, and it shows which rows.
+6. **Subject ratio:** an exercise row with topics in two or more subjects shows a ratio control, at an even split until you change it.
 7. **Note.**
 
 ### Screens
@@ -347,21 +357,27 @@ The profile shows Total as the main level, with the breakdown under it.
 
 Every STEM node adds up exactly: a field is the sum of its topics, a subject the sum of its fields, and STEM the sum of its subjects. To keep this true:
 
-1. The XP of a log or attempt goes to its most specific tags. A tag that is an ancestor of another tag of the same log does not take a part.
-2. **Between subjects**, an exercise follows the ratio you set on it. The time XP of a log follows the log's ratio (open question 3).
+1. The XP of an attempt goes to the most specific tags of its exercise. A tag that is an ancestor of another tag of the same exercise does not take a part.
+2. **Between subjects**, an exercise follows the ratio you set on it.
 3. **Inside a subject**, the part splits evenly among its tags.
 4. **A topic with two parents** sends half of its XP to each parent.
-5. **A log tagged only with a field or a subject** keeps its XP at that level. The tree shows it as a "(no field)" or "(no topic)" row, so the sum still holds.
+5. **An exercise tagged only with a field or a subject** keeps its XP at that level. The tree shows it as a "(no field)" or "(no topic)" row, so the sum still holds.
 
 Time and exercise statistics do not split. A log on two topics shows its full time on each topic.
 
 ### Formula (proposal)
 
-- **Time:** 135 XP per hour, the same rate as language time. No difficulty bonus on time yet.
-- **Exercises:** a right first try gives 2 XP × your difficulty rating (2 to 10 XP). Wrong gives none. An exercise without a rating counts as 3 (open question 1).
-- **Reviews:** review time gives time XP. A right review gives exercise XP from FSRS's difficulty of the exercise (open question 2).
-- For scale: 10 XP is about 4.5 minutes of study time, so most XP still comes from time.
-- The XP is stored on each log and attempt with a formula version.
+- **Time:** no XP. Time gives statistics, streaks, and the heatmap only.
+- **First try:** right gives 2 XP × your difficulty rating (2 to 10 XP). Wrong gives none.
+- **Review:** right gives 1 XP × FSRS's difficulty of the exercise, rounded (1 to 10 XP). Wrong gives none.
+- **Resource level:** both are multiplied by the level of the resource (open questions 1 and 2).
+- The XP is stored on each attempt with a formula version.
+
+What this means:
+
+- Study without exercises (lectures, videos, reading a chapter) gives no XP. It still counts in time statistics, streaks, and the heatmap.
+- Review time gives no XP. Only a right review does.
+- For scale, a language hour gives 135 XP. A STEM session with 20 right exercises at difficulty 3 gives 120 XP at level ×1 (open question 3).
 
 ## 6. Statistics, streaks, and combined views
 
@@ -409,14 +425,12 @@ Each phase is one pull request that works on its own.
 3. **Reviews.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with timer and undo, the Android outbox types.
 4. **XP and levels.** STEM XP, `GET /api/levels`, the total level, the full tree of levels.
 5. **Statistics, streaks, and combined views.**
-6. **Later.** Goals, CSV export, programming, the session timer, difficulty bonus on time, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
+6. **Later.** Goals, CSV export, programming, the session timer, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
 
-## Open questions (fourth round)
+## Open questions (fifth round)
 
 Each question has my suggestion in brackets. An answer of "ok" takes the suggestion.
 
-1. **No rating.** What difficulty does an exercise get when you leave it empty? [3, the middle of the scale. Or the form could require a rating on every exercise.]
-2. **Review XP.** FSRS rates difficulty from 1 to 10, and it rises each time you fail. How much XP for a right review? [1 XP × FSRS difficulty, rounded (1 to 10 XP). A review you failed often then gives more than a first try at the same rating.]
-3. **Time XP with two subjects.** A log's time has no single exercise. When a log's topics are in two subjects, how does its time XP split? [It follows its exercises: each subject gets the share of the log's exercise XP that it got. A log without exercises splits evenly, and you can change it.]
-4. **Prefill.** When you tag an exercise with two subjects, should the ratio start at an even split, so you only change it when it matters? [Yes.]
-5. **Book level later.** The relative scale makes a hard exercise of an easy book worth as much as a hard exercise of an olympiad book. Do you want a level per resource later (for example a multiplier) to tell them apart? [Later, with the difficulty bonus on time.]
+1. **When the resource level comes.** In the first version of STEM XP, or later? [First version. It is one field on the resource and one multiplication, and adding it later would change all past XP.]
+2. **Level scale.** Which multiplier for each level? Without a resource, an exercise uses level 3. [Level 1 basic school ×0.5, 2 standard high school ×0.75, 3 entrance exam ×1, 4 hard entrance exam or easy olympiad ×1.5, 5 olympiad or university ×2. The level is required when you create a resource.]
+3. **Weight in the total level.** Without time XP, STEM grows only from exercises. The example above (120 XP) is less than one language hour (135 XP), so STEM will be a small part of the total level if you study both about the same time. Is that fine, or should the total weight STEM up? [Fine as it is. The STEM and subject levels show your progress on their own.]
