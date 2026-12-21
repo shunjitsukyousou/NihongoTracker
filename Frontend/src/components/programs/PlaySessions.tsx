@@ -17,7 +17,11 @@ import { confirmDialog } from '../../utils/confirmDialog';
 /** Logs at least one minute, like the session timer. */
 function logValues(session: IPlaySession): QuickLogInitialValues {
   const total = Math.max(1, Math.round(session.seconds / 60));
-  const time = { hours: Math.floor(total / 60), minutes: total % 60 };
+  const time = {
+    hours: Math.floor(total / 60),
+    minutes: total % 60,
+    ...(session.characters ? { chars: session.characters } : {}),
+  };
   // A custom program has no title, so its log uses the name as the description.
   return session.type === CUSTOM_PROGRAM
     ? { ...time, type: session.logType ?? 'other', description: session.media.title.contentTitleNative }
@@ -88,6 +92,15 @@ export default function PlaySessions() {
                 </Link>
                 <p className="text-xs text-base-content/70">
                   {duration(session.seconds)} ·{' '}
+                  {session.characters ? (
+                    <>
+                      {t('programs.sessions.characters', {
+                        count: session.characters,
+                        formatted: session.characters.toLocaleString(),
+                      })}{' '}
+                      ·{' '}
+                    </>
+                  ) : null}
                   {t('programs.sessions.startedAt', { date: formatDateTime(session.startedAt) })}
                 </p>
               </div>

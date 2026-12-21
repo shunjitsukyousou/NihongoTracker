@@ -42,6 +42,8 @@ export interface IPlaySession {
   startedAt: string;
   lastSeenAt: string;
   seconds: number;
+  /** The characters that a texthooker counted. Old sessions do not have them. */
+  characters?: number;
   open: boolean;
 }
 

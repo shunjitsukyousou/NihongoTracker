@@ -124,6 +124,13 @@ async fn sessions(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().sessions(&store)))
 }
 
+/// Adds the characters that a texthooker on this computer read. The user still logs the session.
+async fn add_characters(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let store = app.store();
+    let added = app.tracker().add_characters(&store, &body)?;
+    Ok(Json(json!({ "added": added })))
+}
+
 async fn detected(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().detected()))
 }
@@ -143,6 +150,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/play-sessions", get(sessions))
+        .route("/play-sessions/characters", post(add_characters))
         .route("/play-sessions/{id}", delete(discard))
         .layer(from_fn(only_this_computer))
 }

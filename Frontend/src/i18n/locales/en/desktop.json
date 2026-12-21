@@ -68,7 +68,9 @@
       "log": "Log",
       "discard": "Discard",
       "discardConfirm": "Discard {{time}} of tracked time? It is not logged.",
-      "startedAt": "Started {{date}}"
+      "startedAt": "Started {{date}}",
+      "characters_one": "{{formatted}} character read",
+      "characters_other": "{{formatted}} characters read"
     },
     "detected": {
       "title": "New game detected",

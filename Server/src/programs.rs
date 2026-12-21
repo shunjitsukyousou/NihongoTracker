@@ -26,6 +26,8 @@ const DETECT_AFTER_SECONDS: f64 = 60.0;
 /// A detection that nobody confirms goes away after this time without focus.
 const DETECTION_HOURS: i64 = 12;
 const MAX_TEXT: usize = 2048;
+/// The most characters that one request can add. A reader needs hours for them.
+const MAX_CHARACTERS: u64 = 100_000;
 
 /// The type of a program without a title of the database. The user gives its name and log type.
 pub const CUSTOM: &str = "custom";
@@ -280,6 +282,7 @@ struct Detection {
     focus: Focus,
     engine: Option<&'static str>,
     seconds: f64,
+    characters: u64,
     first_seen: DateTime<Utc>,
     last_seen: DateTime<Utc>,
 }
@@ -433,6 +436,7 @@ impl Tracker {
             focus: focus.clone(),
             engine: detection::engine(focus),
             seconds: 0.0,
+            characters: 0,
             first_seen: now,
             last_seen: now,
         });
@@ -440,6 +444,29 @@ impl Tracker {
         found.focus.title.clone_from(&focus.title);
         found.seconds += step.max(0.0);
         found.last_seen = now;
+    }
+
+    /// Adds the characters that a texthooker read in the program at `path`. They go to the open
+    /// session or detection of the program. Returns false when there is none. This makes no log.
+    pub fn add_characters(&mut self, store: &Store, body: &Value) -> Result<bool> {
+        let path = text(&body["path"]);
+        let characters = body["characters"].as_u64().unwrap_or(0);
+        if path.is_empty() || !(1..=MAX_CHARACTERS).contains(&characters) {
+            return Err(ApiError::invalid("Invalid path or character count"));
+        }
+        let focus = Focus { process: file_name(&path).into(), path, ..Focus::default() };
+        if let Some(program) = program_of(store, &focus) {
+            let Some(session) = self.open.get_mut(&text(&program["_id"])) else { return Ok(false) };
+            // A logged or discarded session is gone from the store.
+            if store.document(Kind::PlaySession, &text(&session["_id"])).is_none() {
+                return Ok(false);
+            }
+            session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
+            return Ok(true);
+        }
+        let Some(found) = self.detected.get_mut(&program_id(&focus)) else { return Ok(false) };
+        found.characters += characters;
+        Ok(true)
     }
 
     /// The games without a program that had the focus long enough, newest first.
@@ -470,6 +497,7 @@ impl Tracker {
             "startedAt": date_text(&found.first_seen),
             "lastSeenAt": date_text(&found.last_seen),
             "seconds": found.seconds,
+            "characters": found.characters,
             "open": open,
         });
         store.apply(vec![Change::Put(Kind::PlaySession, text(&session["_id"]), shown(&session))])?;
@@ -537,6 +565,41 @@ mod tests {
         // The next focus starts a new session.
         tracker.step(&mut store, Some(&window("game.exe")), later, 1.0).unwrap();
         assert_eq!(tracker.sessions(&store).len(), 2);
+    }
+
+    #[test]
+    fn adds_characters_to_the_session_of_the_program() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        let body = json!({ "path": "/games/game.exe", "characters": 120 });
+        assert!(!tracker.add_characters(&store, &body).unwrap(), "no session is open");
+        let start = Utc::now();
+        tracker.step(&mut store, Some(&window("game.exe")), start, 90.0).unwrap();
+        assert!(tracker.add_characters(&store, &body).unwrap());
+        assert!(tracker.add_characters(&store, &body).unwrap());
+        let other = json!({ "path": "/other/game.exe", "characters": 5 });
+        assert!(!tracker.add_characters(&store, &other).unwrap(), "another game has the same file name");
+        assert!(tracker.add_characters(&store, &json!({ "path": "/games/game.exe", "characters": -1 })).is_err());
+
+        tracker.step(&mut store, None, start + Duration::minutes(SESSION_GAP_MINUTES + 1), 1.0).unwrap();
+        let sessions = tracker.sessions(&store);
+        assert_eq!((&sessions[0]["characters"], &sessions[0]["open"]), (&json!(240), &json!(false)));
+        assert!(!tracker.add_characters(&store, &body).unwrap(), "the session ended");
+        assert_eq!(store.logs().count(), 0);
+    }
+
+    #[test]
+    fn keeps_the_characters_of_a_detected_game() {
+        let mut store = Store::in_memory().unwrap();
+        let mut tracker = Tracker::default();
+        let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
+        let now = Utc::now();
+        tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
+        let body = json!({ "path": "/games/sakura.exe", "characters": 50 });
+        assert!(tracker.add_characters(&store, &body).unwrap());
+        let program = link(&mut store, "vn", "v1", &json!({ "path": "/games/sakura.exe" })).unwrap();
+        tracker.adopt(&mut store, "/games/sakura.exe", &program, now).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["characters"], 50);
     }
 
     #[test]

@@ -44,6 +44,17 @@ async fn other_sites_cannot_start_programs() {
 }
 
 #[tokio::test]
+async fn characters_need_a_session_and_make_no_log() {
+    let page = new_server();
+    let body = json!({ "path": "/games/game.exe", "characters": 10 });
+    let (status, answer) = call(&page, "POST", "/play-sessions/characters", body).await;
+    assert_eq!((status, answer), (200, json!({ "added": false })));
+    let (status, _) = call(&page, "POST", "/play-sessions/characters", json!({ "path": "" })).await;
+    assert_eq!(status, 400);
+    assert_eq!(get(&page, "/play-sessions").await, json!([]));
+}
+
+#[tokio::test]
 async fn starts_without_detected_games() {
     let page = new_server();
     assert_eq!(get(&page, "/programs/detected").await, json!([]));
