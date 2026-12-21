@@ -498,18 +498,6 @@ export async function getUserStatsFn(
   return data;
 }
 
-export const compareUserStatsFn = async (
-  user1: string,
-  user2: string,
-  mediaId: string,
-  type: string
-): Promise<IComparisonResult> => {
-  const { data } = await api.get<IComparisonResult>('/users/compare', {
-    params: { user1, user2, mediaId, type },
-  });
-  return data;
-};
-
 export async function searchYouTubeVideoFn(url: string) {
   const { data } = await api.get<{
     video: IMediaDocument;
@@ -668,34 +656,6 @@ export async function updateImmersionForecastFn(
 export async function deleteImmersionForecastFn(forecastId: string) {
   const { data } = await api.delete(`goals/forecasts/${forecastId}`);
   return data;
-}
-
-export interface IComparisonStats {
-  totalXp: number;
-  totalTime: number;
-  totalChars: number;
-  totalPages: number;
-  totalEpisodes: number;
-  totalVolumes: number;
-  logCount: number;
-  readingSpeed: number;
-  readingPercentage: number | null; // null when no character count data available
-}
-
-interface IComparisonResult {
-  user1: {
-    username: string;
-    stats: IComparisonStats;
-  };
-  user2: {
-    username: string;
-    stats: IComparisonStats;
-  };
-  mediaInfo: {
-    contentId: string;
-    type: string;
-    totalCharCount?: number;
-  };
 }
 
 // Media-specific statistics interface
@@ -1024,11 +984,6 @@ export async function getGanttDataFn(
 
 // ─── Achievement API ──────────────────────────────────────────────────────────
 
-export async function getAchievementsFn(): Promise<IAchievement[]> {
-  const { data } = await api.get<IAchievement[]>('achievements');
-  return data;
-}
-
 export async function getMyAchievementsFn(): Promise<IAchievement[]> {
   const { data } = await api.get<IAchievement[]>('achievements/me');
   return data;
@@ -1049,18 +1004,6 @@ export async function getPendingAchievementsFn(): Promise<
   const { data } = await api.get<IPendingAchievement[]>(
     'achievements/me/pending'
   );
-  return data;
-}
-
-export async function getShowcaseFn(): Promise<IPendingAchievement[]> {
-  const { data } = await api.get<IPendingAchievement[]>(
-    'achievements/me/showcase'
-  );
-  return data;
-}
-
-export async function updateShowcaseFn(showcaseIds: string[]) {
-  const { data } = await api.put('achievements/me/showcase', { showcaseIds });
   return data;
 }
 
