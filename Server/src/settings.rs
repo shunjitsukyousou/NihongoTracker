@@ -457,7 +457,7 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<()> {
 }
 
 /// Deletes the logs and everything that belongs to them, and resets the settings. The names, the
-/// favorites, the media lists, the reviews, and the customization stay.
+/// favorites, the media lists, and the customization stay.
 pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> {
     if body["username"] != owner(store)["username"] {
         let message = "Username does not match. Please type your username to confirm.";

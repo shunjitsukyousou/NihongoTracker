@@ -50,7 +50,6 @@ export interface IBrowseItem {
   readers: number;
   trendingReaders: number;
   rating: number | null;
-  reviewCount: number;
 }
 
 interface IBrowseResponse {

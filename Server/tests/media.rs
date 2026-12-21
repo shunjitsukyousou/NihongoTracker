@@ -1,4 +1,4 @@
-//! Search, title pages, lists, reviews, and the feed.
+//! Search, title pages, lists, and the feed.
 mod common;
 
 use std::fs;
@@ -25,7 +25,6 @@ async fn error(app: &Router, method: &str, path: &str, body: Value) -> (u16, Str
     (status, body["code"].as_str().unwrap_or_default().to_string())
 }
 
-const SUMMARY: &str = "A calm story about a cat";
 
 #[tokio::test]
 async fn searches_own_titles_and_live_sources() {
@@ -48,8 +47,6 @@ async fn searches_own_titles_and_live_sources() {
     let mut types = ids(&all, "type");
     types.sort();
     assert_eq!(types, ["anime", "book", "light-novel", "manga", "movie", "tv show", "vn"]);
-    assert_eq!(ids(&get(&app, "/users/search?q=lear").await, "username"), ["learner"]);
-    assert_eq!(get(&app, "/users/search?q=neko").await, json!([]));
     assert_eq!(error(&app, "GET", "/media/search?type=audio&search=a", json!({})).await.0, 400);
     assert_eq!(error(&app, "GET", "/media/multi-search?search=a", json!({})).await.0, 400);
 }
@@ -267,15 +264,11 @@ async fn manages_media_lists() {
     assert_eq!(call(&app, "PUT", &path, order).await.0, 200);
     let list = get(&app, &path).await["list"].clone();
     assert_eq!((ids(&list["entries"], "mediaId"), &list["title"]), (vec!["2".into(), "v1".into()], &json!("Cats")));
-    assert_eq!(get(&app, "/lists").await["total"], 0, "a private list is not in the public ones");
+    assert_eq!(get(&app, "/lists").await["total"], 1, "the lists page shows the private lists of the owner");
     let mine = get(&app, "/lists/mine?mediaId=v1&mediaType=vn").await;
     assert_eq!(mine["lists"][0]["containsMedia"], true);
-    assert_eq!(get(&app, "/users/learner/lists").await["lists"][0]["preview"][0]["contentId"], "2");
-
-    let (_, copy) = call(&app, "POST", &format!("{path}/clone"), json!({})).await;
-    let copied = get(&app, &format!("/lists/{}", copy["list"]["_id"].as_str().unwrap())).await["list"].clone();
-    assert_eq!((&copied["title"], &copied["clonedFrom"]["title"]), (&json!("Cats (copy)"), &json!("Cats")));
-    assert!(copied.get("likeCount").is_none(), "{copied}");
+    assert_eq!(get(&app, "/lists/user/learner").await["lists"][0]["preview"][0]["contentId"], "2");
+    assert_eq!(call(&app, "POST", &format!("{path}/clone"), json!({})).await.0, 404, "a list has no copy");
     assert_eq!(call(&app, "POST", &format!("{path}/like"), json!({})).await.0, 404);
 
     assert_eq!(call(&app, "DELETE", &format!("{path}/entries/vn/v1"), json!({})).await.1["list"]["entryCount"], 1);
@@ -323,34 +316,7 @@ async fn keeps_the_titles_of_a_list_outside_the_database() {
 }
 
 #[tokio::test]
-async fn writes_one_review_for_a_title() {
-    let (_sources, app) = online().await;
-    let path = "/media/vn/v1/reviews";
-    let review = |summary: &str, rating: Value| json!({ "summary": summary, "content": " Good ", "rating": rating });
-    assert_eq!(error(&app, "POST", path, review("Short", json!(4))).await.1, "review.summaryLength");
-    assert_eq!(error(&app, "POST", path, review(SUMMARY, json!(4.2))).await.1, "review.invalidRating");
-    let (status, created) = call(&app, "POST", path, review(SUMMARY, json!(4.5))).await;
-    assert_eq!((status, &created["review"]["content"]), (201, &json!("Good")));
-    assert_eq!(error(&app, "POST", path, review(SUMMARY, json!(4))).await.1, "review.exists");
-    let id = created["review"]["_id"].as_str().unwrap();
-
-    let (_, edited) = call(&app, "PUT", &format!("{path}/{id}"), review(SUMMARY, Value::Null)).await;
-    assert!(edited["review"]["rating"].is_null() && edited["review"]["editedAt"].is_string());
-    assert_eq!(call(&app, "POST", &format!("{path}/{id}/like"), json!({})).await.0, 404);
-    let read = get(&app, &format!("/media/reviews/{id}")).await;
-    assert_eq!(&read["media"]["contentId"], &json!("v1"));
-    assert!(read["review"].get("likes").is_none() && read["review"].get("liked").is_none(), "{read}");
-    assert_eq!(get(&app, path).await["reviews"][0]["user"]["username"], "learner");
-    assert_eq!(get(&app, "/users/learner/reviews").await["total"], 1);
-    assert_eq!(get(&app, "/media/vn/v1/community").await["activities"][0]["type"], "media_review");
-
-    assert_eq!(call(&app, "DELETE", &format!("{path}/{id}"), json!({})).await.0, 200);
-    assert_eq!(get(&app, "/activities").await["activities"], json!([]));
-    assert_eq!(error(&app, "GET", &format!("/media/reviews/{id}"), json!({})).await.1, "review.notFound");
-}
-
-#[tokio::test]
-async fn shows_logs_and_reviews_in_the_feed() {
+async fn shows_logs_in_the_feed() {
     let (_sources, app) = online().await;
     let mut logs = Vec::new();
     for days in [3, 2, 1] {
@@ -359,35 +325,34 @@ async fn shows_logs_and_reviews_in_the_feed() {
         logs.push(add(&app, body).await["_id"].as_str().unwrap().to_string());
     }
     let hidden = add(&app, json!({ "type": "audio", "time": 5, "unknownDate": true })).await;
-    let (_, review) = call(&app, "POST", "/media/vn/v1/reviews", json!({ "summary": SUMMARY, "content": "Good" })).await;
-    let review = review["review"]["_id"].as_str().unwrap().to_string();
 
     let feed = get(&app, "/activities").await;
-    assert_eq!(ids(&feed["activities"], "_id"), [review.as_str(), &logs[2], &logs[1], &logs[0]], "the newest entry is first");
-    let entry = &feed["activities"][1];
+    assert_eq!(ids(&feed["activities"], "_id"), [logs[2].as_str(), logs[1].as_str(), logs[0].as_str()], "the newest entry is first");
+    assert_eq!(call(&app, "POST", "/media/vn/v1/reviews", json!({})).await.0, 404, "titles have no reviews");
+    let entry = &feed["activities"][0];
     assert_eq!((&entry["metadata"]["mediaTitle"], &entry["log"]["media"]["contentId"]), (&json!("Monogatari"), &json!("v1")));
     assert_eq!((&entry["actor"]["username"], &entry["type"]), (&json!("learner"), &json!("immersion_log")));
-    assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 4);
-    assert_eq!(ids(&get(&app, "/activities?types=media_review").await["activities"], "_id"), [review.as_str()]);
+    assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 3);
+    assert_eq!(get(&app, "/activities?types=media_review").await["activities"], json!([]));
     assert_eq!(get(&app, "/activities?excludeTypes=media_review,post").await["activities"].as_array().unwrap().len(), 3);
 
-    let first = get(&app, "/activities?limit=3").await;
+    let first = get(&app, "/activities?limit=2").await;
     let cursor = first["nextCursor"].as_str().unwrap().replace('|', "%7C");
-    let second = get(&app, &format!("/activities?limit=3&before={cursor}")).await;
+    let second = get(&app, &format!("/activities?limit=2&before={cursor}")).await;
     assert_eq!((ids(&second["activities"], "_id"), &second["nextCursor"]), (vec![logs[0].clone()], &Value::Null));
     assert_eq!(error(&app, "GET", "/activities?before=x", json!({})).await.1, "activity.invalidCursor");
     assert_eq!(error(&app, "GET", "/activities?types=x", json!({})).await.1, "activity.invalidType");
 
     assert_eq!(call(&app, "PUT", &format!("/activities/{}/pin", logs[0]), json!({})).await.0, 200);
     let profile = get(&app, "/activities?scope=user&username=learner").await;
-    assert_eq!((&profile["pinned"]["_id"], profile["activities"].as_array().unwrap().len()), (&json!(logs[0]), 3));
+    assert_eq!((&profile["pinned"]["_id"], profile["activities"].as_array().unwrap().len()), (&json!(logs[0]), 2));
     let path = format!("/activities/logs/{}", hidden["_id"].as_str().unwrap());
     assert_eq!(error(&app, "POST", &path, json!({})).await.1, "activity.unavailable");
     assert_eq!(call(&app, "POST", &format!("/activities/logs/{}", logs[0]), json!({})).await.1["activityId"], json!(logs[0]));
 
     call(&app, "DELETE", &format!("/logs/{}", logs[0]), json!({})).await;
     let profile = get(&app, "/activities?scope=user&username=learner").await;
-    assert_eq!((&profile["pinned"], profile["activities"].as_array().unwrap().len()), (&Value::Null, 3));
+    assert_eq!((&profile["pinned"], profile["activities"].as_array().unwrap().len()), (&Value::Null, 2));
 }
 
 #[tokio::test]

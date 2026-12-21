@@ -3,7 +3,6 @@ import {
   Bell,
   Flag,
   Flame,
-  MessageCircle,
   Megaphone,
   Target,
   TrendingUp,
@@ -15,7 +14,6 @@ import { INotificationListItem, NotificationType } from '../types';
 type NotificationKind = NotificationType;
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
-  mention: MessageCircle,
   vn_ending_approved: Flag,
   vn_ending_rejected: Flag,
   achievement_unlocked: Trophy,
@@ -29,7 +27,6 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
 
 /** Soft accent for the standalone icon tile (shown when there is no avatar). */
 const ACCENTS: Partial<Record<NotificationKind, string>> = {
-  mention: 'text-info bg-info/10',
   achievement_unlocked: 'text-warning bg-warning/10',
   level_up: 'text-warning bg-warning/10',
   goal_completed: 'text-success bg-success/10',
@@ -45,7 +42,6 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
  * a translucent background lets the avatar show through and the icon vanishes.
  */
 const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
-  mention: 'bg-info text-info-content',
   achievement_unlocked: 'bg-warning text-warning-content',
   level_up: 'bg-warning text-warning-content',
   goal_completed: 'bg-success text-success-content',

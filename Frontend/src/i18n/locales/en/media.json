@@ -228,7 +228,6 @@
     "detail": {
       "browse": "Browse lists",
       "cancel": "Cancel",
-      "copy": "Copy list",
       "delete": "Delete",
       "deleteConfirm": "Delete the list \"{{name}}\"? This cannot be undone.",
       "editDetails": "Edit details",
@@ -241,8 +240,6 @@
       "reorderEntry": "Reorder entry",
       "save": "Save changes",
       "toast": {
-        "copied": "Copied to your lists",
-        "copyFailed": "Could not copy the list",
         "deleteFailed": "Could not delete the list",
         "deleted": "List deleted",
         "saveFailed": "Could not save the list",
@@ -253,7 +250,6 @@
       "unavailableTitle": "List unavailable"
     },
     "discover": {
-      "subtitle": "Curated media collections from the community.",
       "title": "Lists"
     },
     "emptyDiscover": "No lists found.",
@@ -608,8 +604,6 @@
     "resultsFor": "Results for \"{{query}}\"",
     "readers_one": "{{count}} user logged this in the last year",
     "readers_other": "{{count}} users logged this in the last year",
-    "reviews_one": "{{count}} review",
-    "reviews_other": "{{count}} reviews",
     "sections": {
       "trending": "Trending now",
       "popular": "Popular this year",

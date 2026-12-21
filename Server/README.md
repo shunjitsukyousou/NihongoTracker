@@ -30,7 +30,7 @@ cargo run --release
 - One person uses the app, so every request acts as the owner.
 - `store.rs` keeps the data in SQLite and a copy in memory. `Store::apply` saves all changes of a request or none.
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
-- The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and reviews in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
+- The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, and favorites in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.
 - `sources/` has one module for each web service. `library.rs` joins them and keeps answers in memory for a short time. `api/titles.rs` joins them with the store, and it never holds the store while a source answers.
 - `sources/youtube.rs` reads YouTube videos, playlists, and channels without a key. Each lookup tries these ways in this order, and a way runs only when the ways before it fail or find nothing:
   1. InnerTube, the API of the YouTube web page (`POST /youtubei/v1/player` and `/youtubei/v1/browse`). It gives the length, the playlists, and the channels. The server reads the client version from the YouTube page at most once a day and keeps it in memory. When the page does not give it, the server uses a known version.
@@ -40,8 +40,8 @@ cargo run --release
   - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
-- A source that fails must not stop a log, a list, or a review.
-- `activity.rs` makes the feed from logs and reviews on each request. A feed entry has the ID of its log or review. The database stores only the pin.
+- A source that fails must not stop a log or a list.
+- `activity.rs` makes the feed from logs on each request. A feed entry has the ID of its log. The database stores only the pin.
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
 - `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
 - The Android app uses a port of its own (`PHONE_PORT`). Each request there needs the token of a paired phone or an API key. `devices.rs` keeps only the hashes of both. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. The main port needs no token, also for a phone on a USB cable.
@@ -74,7 +74,7 @@ cargo run --release
   - Each computer writes its changes as new files in `nihongotracker/devices/<device>/` and never changes a file. So two computers never write the same file, and git has no conflicts.
   - Each computer applies the files of the others with `Store::apply_remote`. For each record, the newest change wins, so the order of the files does not matter. A computer can work offline and sync later.
   - Two computers can have the same log with different IDs, for example after the same import on both. The operation ID shows this. All computers keep the log with the lower ID and delete the other.
-  - Logs, titles, the owner, tags, goals, statuses, lists, reviews, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
+  - Logs, titles, the owner, tags, goals, statuses, lists, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, API keys, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar and the banner of the owner sync in `nihongotracker/uploads/`.
@@ -103,7 +103,7 @@ cargo run --release
 - The average of all time counts calendar days, so the first day always counts.
 - All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
-- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, likes on reviews, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
+- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry, and a digest never counts achievements.
@@ -114,9 +114,8 @@ cargo run --release
 - The owner stays an admin after the deletion of all data.
 - All logs with a known date are in the feed, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
-- A list, a status, or a review works while its source does not answer. The title follows later.
+- A list or a status works while its source does not answer. The title follows later.
 - There is no AniList account link or sync, and no VNDB list import. AniList and VNDB are only sources of titles. A database of an older version loses its AniList link when it opens.
-- An edit of a review without a rating removes the rating.
 - A phone connects once with a code and stays connected until the user removes it. Its token has no end, so nothing refreshes it. There are no push messages.
 - The texthooker does not create a nameless session again after its deletion.
 
@@ -131,7 +130,7 @@ Done:
 - [x] Daily, weekly, and long-term goals, tags, and title statuses from logs
 - [x] Statistics, timeline, Insights, Wrapped, and the numbers of the immersion list
 - [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
-- [x] Changes of the immersion list, media lists, reviews, and the feed with the pin
+- [x] Changes of the immersion list, media lists, and the feed with the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
 - [x] Android: pairing, access from the phone, and offline changes

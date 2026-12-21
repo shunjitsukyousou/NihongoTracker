@@ -14,22 +14,19 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { multiSearchMediaFn, searchUsersFn } from '../../api/trackerApi';
+import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
 import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
   buildMediaMention,
-  buildUserMention,
   isMentionableMediaType,
   MENTION_MEDIA_TYPE_LABEL_KEYS,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Spinner from '../ui/Spinner';
-import UserAvatar from '../UserAvatar';
-import MentionPickerModal, { type MentionTab } from './MentionPickerModal';
+import MentionPickerModal from './MentionPickerModal';
 import { useNativeDismiss } from '../../native/useNativeDismiss';
-import { displayNameOf, hasDisplayName } from '../../utils/displayName';
 
 /**
  * Match an @ trigger that ends at the caret.
@@ -50,7 +47,7 @@ interface Trigger {
 
 interface Option {
   id: string;
-  kind: 'user' | 'media' | 'browse';
+  kind: 'media' | 'browse';
   token?: string;
   content: ReactNode;
 }
@@ -74,7 +71,7 @@ function detectTrigger(textarea: HTMLTextAreaElement): Trigger | null {
 }
 
 /**
- * Show user and work suggestions while the author types `@name` in a textarea.
+ * Show work suggestions while the author types `@name` in a textarea.
  * Keyboard: arrows move, Enter or Tab inserts, Escape closes until the next @.
  */
 export default function MentionAutocomplete({
@@ -89,7 +86,6 @@ export default function MentionAutocomplete({
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [modalQuery, setModalQuery] = useState<string | null>(null);
-  const [modalTab, setModalTab] = useState<MentionTab>('users');
   const dismissedStartRef = useRef<number | null>(null);
   const modalRangeRef = useRef<{ start: number; end: number } | null>(null);
   const blurAdult = useUserDataStore(
@@ -101,13 +97,6 @@ export default function MentionAutocomplete({
   const canSearch =
     trigger !== null && debouncedQuery.length >= MIN_SEARCH_LENGTH;
 
-  const usersQuery = useQuery({
-    queryKey: ['mentionSearch', 'users', debouncedQuery],
-    queryFn: () => searchUsersFn(debouncedQuery),
-    enabled: canSearch,
-    staleTime: 60 * 1000,
-    meta: { silentError: true },
-  });
   const mediaQuery = useQuery({
     queryKey: ['mentionSearch', 'media', debouncedQuery, RESULTS_PER_KIND],
     queryFn: () =>
@@ -117,9 +106,6 @@ export default function MentionAutocomplete({
     meta: { silentError: true },
   });
 
-  const users = canSearch
-    ? (usersQuery.data ?? []).slice(0, RESULTS_PER_KIND)
-    : [];
   const works = canSearch
     ? (mediaQuery.data ?? [])
         .filter((media) => isMentionableMediaType(media.type))
@@ -127,32 +113,9 @@ export default function MentionAutocomplete({
     : [];
   const isSearching =
     query.length >= MIN_SEARCH_LENGTH &&
-    (query !== debouncedQuery || usersQuery.isFetching || mediaQuery.isFetching);
+    (query !== debouncedQuery || mediaQuery.isFetching);
 
   const options = useMemo<Option[]>(() => {
-    const userOptions: Option[] = users.map((user) => ({
-      id: `user-${user._id}`,
-      kind: 'user',
-      token: buildUserMention(user.username),
-      content: (
-        <>
-          <UserAvatar
-            username={user.username}
-            avatar={user.avatar}
-            containerClassName="h-7 w-7 shrink-0 rounded-full"
-            textClassName="text-xs font-semibold"
-          />
-          <span className="min-w-0 flex-1 truncate font-medium">
-            @{user.username}
-            {hasDisplayName(user) && (
-              <span className="ml-2 text-xs font-normal text-base-content/70">
-                {displayNameOf(user)}
-              </span>
-            )}
-          </span>
-        </>
-      ),
-    }));
     const mediaOptions: Option[] = works.flatMap((media) => {
       if (!isMentionableMediaType(media.type)) return [];
       const title = getMediaDisplayTitle(media);
@@ -202,10 +165,10 @@ export default function MentionAutocomplete({
         </>
       ),
     };
-    return [...userOptions, ...mediaOptions, browse];
-    // `users` and `works` are new arrays each render. Their source data drives the memo.
+    return [...mediaOptions, browse];
+    // `works` is a new array each render. Its source data drives the memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usersQuery.data, mediaQuery.data, canSearch, query, blurAdult, t]);
+  }, [mediaQuery.data, canSearch, query, blurAdult, t]);
 
   const close = useCallback(() => setTrigger(null), []);
   useNativeDismiss(trigger !== null, close);
@@ -253,14 +216,13 @@ export default function MentionAutocomplete({
       const end = textarea.selectionStart;
       if (option.kind === 'browse') {
         modalRangeRef.current = { start: trigger.start, end };
-        setModalTab(users.length === 0 && works.length > 0 ? 'media' : 'users');
         setModalQuery(trigger.query);
         setTrigger(null);
         return;
       }
       if (option.token) replaceRange(trigger.start, end, option.token);
     },
-    [replaceRange, textareaRef, trigger, users.length, works.length]
+    [replaceRange, textareaRef, trigger]
   );
 
   useEffect(() => {
@@ -376,10 +338,8 @@ export default function MentionAutocomplete({
       ?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, listboxId]);
 
-  const userCount = users.length;
   const mediaCount = works.length;
-  const showNoResults =
-    canSearch && !isSearching && userCount === 0 && mediaCount === 0;
+  const showNoResults = canSearch && !isSearching && mediaCount === 0;
 
   const renderOption = (option: Option, index: number) => (
     <li
@@ -426,17 +386,6 @@ export default function MentionAutocomplete({
               aria-label={t('mentions.title')}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
             >
-              {userCount > 0 && (
-                <li
-                  role="presentation"
-                  className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-base-content/70"
-                >
-                  {t('mentions.users')}
-                </li>
-              )}
-              {options
-                .slice(0, userCount)
-                .map((option, index) => renderOption(option, index))}
               {mediaCount > 0 && (
                 <li
                   role="presentation"
@@ -446,10 +395,8 @@ export default function MentionAutocomplete({
                 </li>
               )}
               {options
-                .slice(userCount, userCount + mediaCount)
-                .map((option, index) =>
-                  renderOption(option, userCount + index)
-                )}
+                .slice(0, mediaCount)
+                .map((option, index) => renderOption(option, index))}
               {showNoResults && (
                 <li
                   role="presentation"
@@ -458,7 +405,7 @@ export default function MentionAutocomplete({
                   {t('mentions.noResults', { query: debouncedQuery })}
                 </li>
               )}
-              {(userCount > 0 || mediaCount > 0) && (
+              {mediaCount > 0 && (
                 <li role="presentation" className="my-1 border-t border-base-300" />
               )}
               {renderOption(options[options.length - 1], options.length - 1)}
@@ -478,7 +425,6 @@ export default function MentionAutocomplete({
         <MentionPickerModal
           open={modalQuery !== null}
           initialQuery={modalQuery ?? ''}
-          initialTab={modalTab}
           onClose={() => setModalQuery(null)}
           onSelect={(token) => {
             const range = modalRangeRef.current;

@@ -131,7 +131,6 @@ export type ActivityType =
   | 'notable_immersion_session'
   | 'media_started'
   | 'media_completed'
-  | 'media_review'
   | 'journal_entry'
   | 'level_milestone'
   | 'streak_milestone'
@@ -631,7 +630,6 @@ export interface IWrappedStats {
   genres: { genre: string; time: number }[];
   completed: { total: number; byType: Record<string, number> };
   achievementsUnlocked: number;
-  reviewsWritten: number;
   /** Share of active users with less XP this year, from 0 to 100. */
   percentile: number | null;
 }
@@ -1130,7 +1128,6 @@ export interface IJitenResponse {
  * adding a new notification kind.
  */
 export type NotificationType =
-  | 'mention'
   | 'vn_ending_approved'
   | 'vn_ending_rejected'
   | 'achievement_unlocked'

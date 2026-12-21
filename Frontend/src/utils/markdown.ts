@@ -35,20 +35,9 @@ export const MENTION_MEDIA_TYPE_LABEL_KEYS = {
   book: 'mediaTypes.book',
 } as const satisfies Record<MentionableMediaType, string>;
 
-/** Usernames follow the registration charset in `utils/validation.ts`. */
-const USER_MENTION_REGEX = /^@([A-Za-z0-9_-]{1,20})(?![A-Za-z0-9_-])/;
-/** Skip an @ that follows an email local part so that GFM can autolink the email. */
-const USER_MENTION_START = /(^|[^A-Za-z0-9_.+-])@[A-Za-z0-9_-]/;
 const MEDIA_MENTION_REGEX = new RegExp(
   `^\\[\\[(${MENTIONABLE_MEDIA_TYPES.join('|')}):([^\\]|\\s]+)(?:\\|([^\\]\\n]{0,200}))?\\]\\]`
 );
-const WORD_CHARACTER_AT_END = /[A-Za-z0-9_@.]$/;
-
-interface UserMentionToken extends Tokens.Generic {
-  type: 'userMention';
-  raw: string;
-  username: string;
-}
 
 interface MediaMentionToken extends Tokens.Generic {
   type: 'mediaMention';
@@ -69,32 +58,6 @@ function escapeHtml(value: string): string {
 
 marked.use({
   extensions: [
-    {
-      name: 'userMention',
-      level: 'inline',
-      start(src) {
-        const match = USER_MENTION_START.exec(src);
-        return match ? match.index + match[1].length : undefined;
-      },
-      tokenizer(src, tokens): UserMentionToken | undefined {
-        const match = USER_MENTION_REGEX.exec(src);
-        if (!match) return undefined;
-        // Reject "name@host" so that email-like text stays plain text.
-        const previous = tokens[tokens.length - 1];
-        if (
-          previous?.type === 'text' &&
-          WORD_CHARACTER_AT_END.test(previous.raw)
-        ) {
-          return undefined;
-        }
-        return { type: 'userMention', raw: match[0], username: match[1] };
-      },
-      renderer(token) {
-        const username = escapeHtml((token as UserMentionToken).username);
-        const href = `/user/${encodeURIComponent((token as UserMentionToken).username)}`;
-        return `<span data-mention="user" data-username="${username}"><a href="${href}">@${username}</a></span>`;
-      },
-    },
     {
       name: 'mediaMention',
       level: 'inline',
@@ -122,11 +85,6 @@ marked.use({
     },
   ],
 });
-
-/** Markdown token that cites a user. */
-export function buildUserMention(username: string): string {
-  return `@${username}`;
-}
 
 /** Markdown token that cites a work. The label keeps the raw text readable. */
 export function buildMediaMention(
@@ -175,7 +133,6 @@ export function renderMarkdownWithSpoilers(
       'target',
       'rel',
       'data-mention',
-      'data-username',
       'data-media-type',
       'data-media-id',
       'data-label',

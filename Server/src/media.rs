@@ -62,7 +62,7 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
     known.ok_or_else(|| ApiError::new("immersionList.invalidMediaType", 400, "Invalid media type"))
 }
 
-/// The titles of the list statuses, media lists, favorites, reviews, texthooker sessions, and forecasts.
+/// The titles of the list statuses, media lists, favorites, texthooker sessions, and forecasts.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
@@ -70,10 +70,9 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let lists = store.documents(Kind::MediaList).filter_map(|list| list["entries"].as_array()).flatten();
     let favorites = store.documents(Kind::User).filter_map(|user| user["favorites"].as_array()).flatten();
     let entries = lists.chain(favorites).filter_map(|entry| reference(entry, "mediaType", "mediaId"));
-    let reviews = store.documents(Kind::Review).filter_map(|review| reference(review, "mediaType", "mediaContentId"));
     let sessions = store.documents(Kind::TextSession).filter_map(|session| reference(session, "mediaType", "mediaId"));
     let forecasts = store.documents(Kind::Forecast).filter_map(|plan| reference(plan, "mediaType", "mediaId"));
-    statuses.chain(entries).chain(reviews).chain(sessions).chain(forecasts).collect()
+    statuses.chain(entries).chain(sessions).chain(forecasts).collect()
 }
 
 /// The person who wrote a review or a comment.

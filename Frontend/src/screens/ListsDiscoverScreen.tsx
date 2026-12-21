@@ -83,12 +83,7 @@ function ListsDiscoverScreen() {
     <div className="min-h-screen bg-base-200 pt-28 pb-16 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold">{t('lists.discover.title')}</h1>
-            <p className="text-base-content/70">
-              {t('lists.discover.subtitle')}
-            </p>
-          </div>
+          <h1 className="text-3xl font-bold">{t('lists.discover.title')}</h1>
           {currentUser && (
             <button
               type="button"

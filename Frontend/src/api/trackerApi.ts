@@ -68,15 +68,6 @@ export async function getUserFn(username: string, language?: string): Promise<IU
   return overlayUser(data);
 }
 
-export async function searchUsersFn(
-  query: string
-): Promise<
-  { _id: string; username: string; avatar?: string; stats?: { xp: number } }[]
-> {
-  const { data } = await api.get('users/search', { params: { q: query } });
-  return data;
-}
-
 export async function updateUserFn(updateValues: FormData): Promise<ILoginResponse> {
   const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'blurAdultContent', 'hideAdultFromSearch']);
   const safeFields: Record<string, string> = {};

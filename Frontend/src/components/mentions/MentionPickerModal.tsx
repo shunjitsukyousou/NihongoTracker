@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { multiSearchMediaFn, searchUsersFn } from '../../api/trackerApi';
+import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
 import {
   buildMediaMention,
-  buildUserMention,
   isMentionableMediaType,
   MENTION_MEDIA_TYPE_LABEL_KEYS,
 } from '../../utils/markdown';
@@ -15,10 +14,6 @@ import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Modal from '../ui/Modal';
 import RowButton from '../ui/RowButton';
 import Spinner from '../ui/Spinner';
-import UserAvatar from '../UserAvatar';
-import { displayNameOf, hasDisplayName } from '../../utils/displayName';
-
-export type MentionTab = 'users' | 'media';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -27,16 +22,13 @@ export default function MentionPickerModal({
   onClose,
   onSelect,
   initialQuery = '',
-  initialTab = 'users',
 }: {
   open: boolean;
   onClose: () => void;
   onSelect: (token: string) => void;
   initialQuery?: string;
-  initialTab?: MentionTab;
 }) {
   const { t } = useTranslation('common');
-  const [tab, setTab] = useState<MentionTab>('users');
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const debouncedQuery = useDebounce(query.trim(), 300);
@@ -48,38 +40,22 @@ export default function MentionPickerModal({
   useEffect(() => {
     if (!open) return;
     setQuery(initialQuery);
-    setTab(initialTab);
     const timer = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timer);
-  }, [open, initialQuery, initialTab]);
-
-  const usersQuery = useQuery({
-    queryKey: ['mentionSearch', 'users', debouncedQuery],
-    queryFn: () => searchUsersFn(debouncedQuery),
-    enabled: open && tab === 'users' && hasQuery,
-    staleTime: 60 * 1000,
-    meta: { silentError: true },
-  });
+  }, [open, initialQuery]);
 
   const mediaQuery = useQuery({
     queryKey: ['mentionSearch', 'media', debouncedQuery],
     queryFn: () => multiSearchMediaFn({ search: debouncedQuery, perPage: 10 }),
-    enabled: open && tab === 'media' && hasQuery,
+    enabled: open && hasQuery,
     staleTime: 60 * 1000,
     meta: { silentError: true },
   });
 
-  const activeQuery = tab === 'users' ? usersQuery : mediaQuery;
   const mediaResults = (mediaQuery.data ?? []).filter((media) =>
     isMentionableMediaType(media.type)
   );
-  const resultCount =
-    tab === 'users' ? (usersQuery.data?.length ?? 0) : mediaResults.length;
-
-  const selectTab = (next: MentionTab) => {
-    setTab(next);
-    inputRef.current?.focus();
-  };
+  const resultCount = mediaResults.length;
 
   const select = (token: string) => {
     onSelect(token);
@@ -94,27 +70,6 @@ export default function MentionPickerModal({
       size="lg"
     >
       <div className="space-y-3">
-        <div role="tablist" className="tabs tabs-box tabs-sm">
-          <button
-            type="button"
-            role="tab"
-            className={`tab ${tab === 'users' ? 'tab-active' : ''}`}
-            aria-selected={tab === 'users'}
-            onClick={() => selectTab('users')}
-          >
-            {t('mentions.users')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={`tab ${tab === 'media' ? 'tab-active' : ''}`}
-            aria-selected={tab === 'media'}
-            onClick={() => selectTab('media')}
-          >
-            {t('mentions.media')}
-          </button>
-        </div>
-
         <label className="input w-full focus-within:input-primary">
           <Search className="h-4 w-4 opacity-50" />
           <input
@@ -123,13 +78,9 @@ export default function MentionPickerModal({
             className="grow"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={
-              tab === 'users'
-                ? t('mentions.searchUsers')
-                : t('mentions.searchMedia')
-            }
+            placeholder={t('mentions.searchMedia')}
           />
-          {activeQuery.isFetching && <Spinner size="sm" />}
+          {mediaQuery.isFetching && <Spinner size="sm" />}
         </label>
 
         <div className="max-h-[24rem] overflow-y-auto overscroll-contain">
@@ -139,37 +90,13 @@ export default function MentionPickerModal({
             </p>
           )}
 
-          {hasQuery && !activeQuery.isFetching && resultCount === 0 && (
+          {hasQuery && !mediaQuery.isFetching && resultCount === 0 && (
             <p className="px-4 py-10 text-center text-sm text-base-content/70">
               {t('mentions.noResults', { query: debouncedQuery })}
             </p>
           )}
 
           {hasQuery &&
-            tab === 'users' &&
-            usersQuery.data?.map((user) => (
-              <RowButton
-                key={user._id}
-                onClick={() => select(buildUserMention(user.username))}
-              >
-                <UserAvatar
-                  username={user.username}
-                  avatar={user.avatar}
-                  containerClassName="h-9 w-9 shrink-0 rounded-full"
-                />
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  @{user.username}
-                  {hasDisplayName(user) && (
-                    <span className="ml-2 text-xs font-normal text-base-content/70">
-                      {displayNameOf(user)}
-                    </span>
-                  )}
-                </span>
-              </RowButton>
-            ))}
-
-          {hasQuery &&
-            tab === 'media' &&
             mediaResults.map((media) => {
               const title = getMediaDisplayTitle(media);
               const isAdultImage =

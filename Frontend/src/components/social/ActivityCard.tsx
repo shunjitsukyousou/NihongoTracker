@@ -171,7 +171,6 @@ export default function ActivityCard({
     [],
   );
   const mediaTitle = metadataString(activity, "mediaTitle");
-  const summary = metadataString(activity, "summary");
   const description = metadataString(activity, "description");
   const achievementName = metadataString(activity, "name");
   const mediaImage = metadataString(activity, "mediaImage");
@@ -234,8 +233,6 @@ export default function ActivityCard({
           action: t("activity.achievement"),
           subject: achievementName,
         };
-      case "media_review":
-        return { Icon: Star, action: t("activity.review"), subject: summary };
       default:
         return { Icon: BookOpen, action: t("activity.generic"), subject: "" };
     }

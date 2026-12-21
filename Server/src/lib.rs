@@ -36,7 +36,6 @@ pub mod notifications;
 pub mod paths;
 pub mod programs;
 pub mod presence;
-pub mod reviews;
 pub mod server;
 pub mod rooms;
 pub mod settings;
