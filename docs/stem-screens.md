@@ -1,10 +1,10 @@
 # Plan: STEM screens
 
-Status: a plan for review. No screen here is built, and the build waits for the owner's go-ahead. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. No screen here is built, and the build waits for the owner's go-ahead. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
-**Contents:** [Short version](#short-version) · [Questions for you](#questions-for-you) · [For the person or agent who builds this](#for-the-person-or-agent-who-builds-this) · [1. Getting around](#1-getting-around) · [2. Phase 2 screens](#2-phase-2-screens) · [3. Phase 3 screens](#3-phase-3-screens) · [4. Phase 4 screens](#4-phase-4-screens) · [5. Phase 5 screens](#5-phase-5-screens) · [6. Missing on the server](#6-missing-on-the-server) · [7. Phone without the computer](#7-phone-without-the-computer) · [8. Build order](#8-build-order) · [9. Smaller choices](#9-smaller-choices) · [Appendix: data shapes](#appendix-data-shapes)
+**Contents:** [Short version](#short-version) · [Decisions](#decisions) · [For the person or agent who builds this](#for-the-person-or-agent-who-builds-this) · [1. Getting around](#1-getting-around) · [2. Phase 2 screens](#2-phase-2-screens) · [3. Phase 3 screens](#3-phase-3-screens) · [4. Phase 4 screens](#4-phase-4-screens) · [5. Phase 5 screens](#5-phase-5-screens) · [6. Missing on the server](#6-missing-on-the-server) · [7. Phone without the computer](#7-phone-without-the-computer) · [8. Build order](#8-build-order) · [9. Smaller choices](#9-smaller-choices) · [Appendix: data shapes](#appendix-data-shapes)
 
 ## Short version
 
@@ -29,17 +29,21 @@ STEM gets its own screens inside the same app. A switch (Languages, STEM, Both) 
 
 **Build order:** phase 2 (basics), 3 (reviews and timer), 4 (XP and levels), 5 (statistics and combined views). Each phase is one pull request that works on its own. You can log real study after phase 2.
 
-## Questions for you
+## Decisions
 
-These choices change what you see or how you work. The plan does not settle them. Reply "ok" to take every suggestion, or answer by number.
+The owner's answers to the questions of the first version (2026-12-21). "Default" means that the owner did not comment on the suggestion.
 
-1. **Phone logs away from the computer, already in phase 2?** The plan adds them in phase 3. Until then, the phone cannot save a STEM log when your computer is off or out of reach. **Suggestion:** yes, move this part to phase 2.
-2. **Reviews one book at a time?** The review screen can sort by due date, which mixes your books, or finish one book before the next, in exercise order. **Suggestion:** one book at a time, the book with the most overdue exercise first. You can also review only one book.
-3. **Home with Both: where does STEM go?** **Suggestion:** a compact STEM block at the top (reviews due, time, your current resources), then the language Home as it is today.
-4. **Should search find STEM too?** Ctrl+K and the search icon on the phone find only media today. **Suggestion:** yes, in phase 2, with a STEM group for resources and topics while the switch is on STEM or Both.
-5. **What can you do with several selected STEM logs?** Language logs have a bulk edit. **Suggestion:** change the date, add a topic, and delete.
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Phone logs away from the computer | In phase 2, not in phase 3. Default |
+| 2 | Review order | One resource at a time, the one with the most overdue exercise first. You can also review only one resource. Default |
+| 3 | Home with Both | A compact STEM block at the top, then the language Home as it is. Default |
+| 4 | STEM in the app search | No special work. The search (Ctrl+K, and the search icon on the phone) stays as it is |
+| 5 | Several selected STEM logs | Change the date, add a topic, and delete. Default |
 
-[Smaller choices](#9-smaller-choices) lists the defaults that need no answer unless you dislike one.
+About decision 4: the search asks only `GET /api/media/multi-search`, which reads media of the language side. So it does not find STEM resources, topics, or logs. You find them with the filters of the [resource list](#22-resource-list), the [topic tree](#26-topic-tree), and the [log list](#29-log-list). Do not add STEM to the app search unless the owner asks for it.
+
+[Smaller choices](#9-smaller-choices) lists more defaults. The owner can change each of them.
 
 ## For the person or agent who builds this
 
@@ -48,7 +52,7 @@ Read these first, in this order:
 1. `CLAUDE.md`: the rules of the repository, for code, UI, commits, and pull requests.
 2. [stem-plan.md](stem-plan.md): the decisions of the owner. Do not reopen them. When a table of decisions and older text differ, the newest round wins, and "Changes during phase 1" wins over the text.
 3. `Stem/README.md`: the routes and rules that exist now. The code in `Stem/src/` wins over all documents.
-4. This document, with the answers to the questions above.
+4. This document. [Decisions](#decisions) has the answers of the owner.
 
 Rules for the work:
 
@@ -174,7 +178,7 @@ Desktop                                                  Phone
 
 **First use:** no logs and no resources. Show two buttons, "Add a resource" and "Log without a resource".
 
-**With Both** (question 3): the STEM block is Today, This week, Reviews due, and at most three active resources in one card. The language Home follows without changes.
+**With Both** (decision 3): the STEM block is Today, This week, Reviews due, and at most three active resources in one card. The language Home follows without changes.
 
 ### 2.2 Resource list
 
@@ -356,7 +360,7 @@ A `StemLogCard` shows the resource with its section names (or the topics when th
 - **Phone, Logs tab (`/records`):** with STEM, the same list in this tab. The type filter becomes a subject filter. With Both, only text and dates filter, because the sides have different types.
 - **Desktop, language logs:** the desktop has no language log page. These logs are in the activity list of the profile. So the switch goes above that list, and STEM and Both work there too.
 - **Both, mixed by date:** two lists load separately. Show an entry only when it is not older than the last loaded entry of each side that has more pages. Otherwise, older entries of one side would show too early and move later.
-- **Selection:** `SelectableLogRow` as it is. `BulkLogToolbar` opens the language edit, so STEM gets its own toolbar (question 5). With Both, a selection holds logs of one side only.
+- **Selection:** `SelectableLogRow` as it is. `BulkLogToolbar` opens the language edit, so STEM gets its own toolbar (decision 5). With Both, a selection holds logs of one side only.
 - **Delete** asks first, and names the tries that go with it: "This also deletes 18 tries of exercises."
 - **Uses:** `GET /logs` with `resource`, `section`, `topic`, `from`, `to`, `page`, `limit`. The answer has `total`. `DELETE /logs/{id}`. **Needs** A2, A6, and A7.
 - A log of a deleted resource keeps the title, but without a link. **Needs** A3.
@@ -402,7 +406,7 @@ Note: "forgot to square the denominator"              [Edit note]
 ```
 
 - **Shows:** one exercise at a time, as decided in part 3 of the plan. The problem is not in the app, so the place is the largest text.
-- **Order** (question 2): one resource at a time, inside it by section and number.
+- **Order** (decision 2): one resource at a time, the one with the most overdue exercise first, and inside it by section and number.
 - **You can:** answer Right or Wrong in one press, pause, change the time before you answer, edit the note, skip to the end of the queue, retire, or undo. Undo takes back one answer after another until you leave the screen.
 - **The time** starts when the exercise shows. The client never sends more than 24 hours, because the server refuses it. After 30 minutes without a press, ask "Still working on it?" and offer to cut the time.
 - **End:** how many right and wrong, total time, and when the next reviews are due.
@@ -498,7 +502,7 @@ The screens need these additions. Each belongs to the pull request of its phase.
 | A4 | 2 | `GET /topics/{id}`: the topic with the resources and sections that have it | Topic page |
 | A5 | 2 | `PUT /topics/order` with `topics`, like the order of sections. `order` exists, but only one topic changes in a request | Move up and down |
 | A6 | 2 | `search` in `GET /logs`: note, resource title, section names, and topic names | Log list |
-| A7 | 2 | `PATCH /logs/bulk` with `ids` and `updates` (`date`, `addTopics`), and `DELETE /logs/bulk` with `ids`, like the language routes | Selection (question 5) |
+| A7 | 2 | `PATCH /logs/bulk` with `ids` and `updates` (`date`, `addTopics`), and `DELETE /logs/bulk` with `ids`, like the language routes | Selection (decision 5) |
 | B1 | 3 | `GET /reviews`: due exercises with their due date, the count for each resource, and the next date. A `days` parameter gives the coming days too, for the phone | Reviews |
 | B2 | 3 | Settings of STEM in `stem.db`, with the desired retention. They sync, so they are a new kind of record: raise `SCHEMA_VERSION` as `Stem/README.md` says | Reviews |
 | B3 | 3 | `attemptId` in the answer of `POST /exercises/{id}/attempts`. Now the answer has all attempts, and the client must guess which one is new | Undo |
@@ -519,7 +523,7 @@ Two limits stay as they are: a cover is a web address, not a file from the compu
 The phone reads and writes through the computer. Away from it:
 
 - **Reading works** for screens that you opened before. The app already saves `GET` answers for 30 days (the newest 400), and STEM routes are included. Add `stem/topics`, `stem/resources`, and the pages of the active resources to `offline/prefetch.ts`, so the log form works also when you did not open them.
-- **A new log** waits in the outbox as the type `stemLog` (question 1). Two details matter:
+- **A new log** waits in the outbox as the type `stemLog` (phase 2, decision 1). Two details matter:
   - `sendOperation` in `offlineQueue.ts` drops types that it does not know and reports success. Add the type there, or logs disappear without an error.
   - The key of the outbox entry is the `Idempotency-Key`, so a log that arrives twice is saved once.
 - **Waiting logs** show in the list with the mark of offline language logs, and `OfflineSyncStatus` lists them. The numbers of waiting exercises count for the next suggested number.
@@ -540,7 +544,7 @@ Each phase is one pull request. A merge into `main` also builds desktop and Andr
 5. Log form, first without exercises, then with rows, then edit.
 6. Log card, log list, exercise page, and topic page.
 7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity.
-8. Phone: offline logs (question 1), prefetch, Back, and titles. Then search (question 4).
+8. Phone: offline logs (decision 1), prefetch, Back, and titles.
 
 **Phase 3:** B1 to B4 with FSRS, reviews, then the shared timer component, the desktop timer, the Android plugin and notification, and last `stemAttempt`.
 
