@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: phase 1 (the server part) is built. The other phases wait for your go-ahead. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan.
+Status: phase 1 (the server part) is built. The other phases wait for your go-ahead. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
 
 ## Goal
 
