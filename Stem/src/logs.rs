@@ -1,5 +1,5 @@
 //! Study logs. A log needs time or exercises. Its exercises are records of their own.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -22,24 +22,30 @@ fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Log> {
 
 /// All topics that a log counts for: its own topics, the ones of its sections, its resource, and
 /// its exercises, and all topics above them.
-fn all_topics<'a>(store: &Store, tree: &Tree<'a>, log: &Log, exercises: &[String]) -> BTreeSet<&'a str> {
+fn all_topics<'a>(store: &Store, tree: &Tree<'a>, log: &Log, exercises: &[&String]) -> BTreeSet<&'a str> {
     let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let sections = log.sections.iter().flat_map(|id| resources::section_topics(store, id));
     let inherited = resource.into_iter().flat_map(|resource| &resource.topics).chain(sections);
-    tree.with_above(log.topics.iter().chain(inherited).chain(exercises))
+    tree.with_above(log.topics.iter().chain(inherited).chain(exercises.iter().copied()))
 }
 
-fn topics_of_rows(tried: &[Tried], log: &str) -> Vec<String> {
-    let own = tried.iter().filter(|tried| tried.attempts.iter().any(|attempt| attempt.log_id.as_deref() == Some(log)));
-    own.flat_map(|tried| tried.exercise.topics.iter().cloned()).collect()
+/// The topics of the exercises of each log.
+fn exercise_topics<'a>(tried: &[Tried<'a>]) -> HashMap<&'a str, Vec<&'a String>> {
+    let mut found: HashMap<&str, Vec<&String>> = HashMap::new();
+    for tried in tried {
+        for log in tried.attempts.iter().filter_map(|attempt| attempt.log_id.as_deref()) {
+            found.entry(log).or_default().extend(&tried.exercise.topics);
+        }
+    }
+    found
 }
 
-fn view(store: &Store, tree: &Tree, tried: &[Tried], log: &Log) -> Value {
+fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<&String>>, log: &Log) -> Value {
     let mut view = json!(log);
     let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let sections = log.sections.iter().filter_map(|id| store.sections().get(id));
     view["topics"] = json!(tree.of_record(&log.topics));
-    view["allTopics"] = json!(all_topics(store, tree, log, &topics_of_rows(tried, &log.id)));
+    view["allTopics"] = json!(all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice)));
     view["resource"] = resource.map_or(Value::Null, |resource| {
         json!({ "_id": resource.id, "title": resource.title, "kind": resource.kind, "image": resource.image })
     });
@@ -49,7 +55,8 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], log: &Log) -> Value {
 }
 
 pub fn read_one(store: &Store, id: &str) -> Result<Value> {
-    Ok(view(store, &Tree::new(store.topics()), &exercises::tried(store), find(store, id)?))
+    let tried = exercises::tried(store);
+    Ok(view(store, &Tree::new(store.topics()), &tried, &exercise_topics(&tried), find(store, id)?))
 }
 
 /// The filters of the log list. Pages start at 1.
@@ -67,6 +74,7 @@ pub struct Filter<'a> {
 /// The logs, newest first, with the number of all logs that match.
 pub fn list(store: &Store, filter: &Filter) -> Value {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
+    let topics = exercise_topics(&tried);
     let mut logs: Vec<&Log> = store
         .logs()
         .values()
@@ -74,13 +82,14 @@ pub fn list(store: &Store, filter: &Filter) -> Value {
         .filter(|log| filter.section.is_none_or(|id| log.sections.iter().any(|section| section == id)))
         .filter(|log| filter.from.is_none_or(|from| log.date >= from) && filter.to.is_none_or(|to| log.date < to))
         .filter(|log| {
-            filter.topic.is_none_or(|id| all_topics(store, &tree, log, &topics_of_rows(&tried, &log.id)).contains(id))
+            let own = topics.get(log.id.as_str()).map_or(&[][..], Vec::as_slice);
+            filter.topic.is_none_or(|id| all_topics(store, &tree, log, own).contains(id))
         })
         .collect();
     logs.sort_by(|a, b| (b.date, b.created_at, &b.id).cmp(&(a.date, a.created_at, &a.id)));
     let total = logs.len();
     let skip = filter.page.saturating_sub(1).saturating_mul(filter.limit);
-    let page = logs.into_iter().skip(skip).take(filter.limit).map(|log| view(store, &tree, &tried, log));
+    let page = logs.into_iter().skip(skip).take(filter.limit).map(|log| view(store, &tree, &tried, &topics, log));
     json!({ "logs": page.collect::<Vec<_>>(), "total": total })
 }
 
@@ -147,7 +156,7 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) 
     if log.minutes.is_none() && rows.count == 0 {
         return Err(Error::new("stem.logEmpty", 400, "Enter the time or at least one exercise"));
     }
-    if all_topics(store, &Tree::new(store.topics()), &log, &rows.topics).is_empty() {
+    if all_topics(store, &Tree::new(store.topics()), &log, &rows.topics.iter().collect::<Vec<_>>()).is_empty() {
         return Err(Error::new("stem.logTopicRequired", 400, "Select at least one topic"));
     }
     let mut changes = vec![Change::put(log)];

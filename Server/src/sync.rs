@@ -499,6 +499,46 @@ mod tests {
         assert_eq!(lock(&two).document(Kind::Tag, "t").unwrap()["user"], json!(owner_id(&lock(&one))));
     }
 
+    /// One sync carries both databases, each in files of its own.
+    #[cfg(feature = "stem")]
+    #[tokio::test]
+    async fn syncs_stem_beside_the_languages() {
+        async fn call(stem: &Stem, method: &str, path: &str, body: Value) -> Value {
+            use tower::ServiceExt;
+            let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
+            let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
+            let response = stem.routes::<()>().oneshot(request).await.unwrap();
+            serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
+        }
+        let remote = Memory::default();
+        let sides = [(computer(), Stem::in_memory()), (computer(), Stem::in_memory())];
+        let topic = call(&sides[0].1, "GET", "/stem/topics", json!({})).await[0]["_id"].clone();
+        for (index, (store, stem)) in sides.iter().enumerate() {
+            add(store, |store| vec![log(store, &format!("log{index}"), 10.0, None)]);
+            call(stem, "POST", "/stem/logs", json!({ "topics": [topic], "minutes": 10 + index })).await;
+        }
+        for index in [0, 1, 0] {
+            let (store, stem) = &sides[index];
+            super::run(store, stem, &folder(), &remote).await.unwrap();
+            assert_eq!(stem.pending_count(), 0);
+        }
+        for (store, stem) in &sides {
+            assert_eq!(lock(store).logs().count(), 2);
+            assert_eq!(call(stem, "GET", "/stem/logs", json!({})).await["total"], 2);
+            assert!(lock(store).sync_info("lastSyncAt").is_some());
+        }
+        let paths: Vec<String> = remote.files.lock().unwrap().keys().cloned().collect();
+        assert_eq!(paths.iter().filter(|path| path.starts_with("stem/devices/")).count(), 2);
+        assert_eq!(paths.iter().filter(|path| path.starts_with("nihongotracker/devices/")).count(), 2);
+        let (store, stem) = &sides[0];
+        assert_eq!(super::run(store, stem, &folder(), &remote).await.unwrap(), Report::default(), "nothing is new");
+
+        // A version without STEM reads only the language files.
+        let old = computer();
+        run(&old, &folder(), &remote).await.unwrap();
+        assert_eq!(lock(&old).logs().count(), 2);
+    }
+
     #[tokio::test]
     async fn the_newest_change_wins_and_deletions_stay() {
         let remote = Memory::default();

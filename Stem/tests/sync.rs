@@ -305,10 +305,8 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
         json!({ "kind": "topic" }),
         json!(7),
     ];
-    let mut store = app.stem.store();
-    assert_eq!(store.apply_file("x/1", &entries).unwrap(), 1);
-    assert!(store.applied().unwrap().contains("x/1"));
-    drop(store);
+    assert_eq!(app.stem.store().apply_file("x/1", &entries).unwrap(), 1);
+    assert!(app.stem.store().applied().unwrap().contains("x/1"));
     app.call("PATCH", &format!("/topics/{algebra}"), json!({ "order": 9 })).await;
     let mut store = app.stem.store();
     store.start_sending().unwrap();

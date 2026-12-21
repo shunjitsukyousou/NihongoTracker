@@ -464,6 +464,11 @@ impl Store {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
+    fn stamp(&self, key: &str) -> Option<String> {
+        let mut row = self.db.prepare_cached("SELECT stamp FROM sync_stamps WHERE key = ?1").ok()?;
+        row.query_row([key], |row| row.get(0)).ok()
+    }
+
     /// Prepares all records for a repository that has none of them. Each record keeps the stamp of
     /// its last change, so a computer that connects later does not replace newer changes. Does
     /// nothing after the first time.
@@ -532,13 +537,12 @@ impl Store {
     /// Returns the number of applied entries.
     pub fn apply_file(&mut self, file: &str, entries: &[Value]) -> Result<usize> {
         let mut newest: BTreeMap<String, (Change, String)> = BTreeMap::new();
-        let known = self.stamps()?;
         for entry in entries {
             let Some((kind, id, stamp)) = entry_name(entry) else { continue };
             self.last_stamp = self.last_stamp.max(stamp_time(stamp));
             let key = kind.key(id);
             let older = |other: Option<&String>| other.is_some_and(|other| other.as_str() >= stamp);
-            if older(known.get(&key)) || older(newest.get(&key).map(|(_, stamp)| stamp)) {
+            if older(self.stamp(&key).as_ref()) || older(newest.get(&key).map(|(_, stamp)| stamp)) {
                 continue;
             }
             let change = if entry["b"].is_null() {

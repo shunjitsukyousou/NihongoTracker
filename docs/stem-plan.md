@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, ninth version. No feature code exists yet. All questions are settled. Building waits for your go-ahead.
+Status: phase 1 (the server part) is built. The other phases wait for your go-ahead. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan.
 
 ## Goal
 
@@ -123,6 +123,25 @@ Defaults that I chose for the exercise number, not discussed:
 - A resource without sections counts its exercises from 1 to x over the whole resource.
 - The same number again is the same exercise (part 2).
 
+### Changes during phase 1
+
+The real code made these changes necessary or safer. None of them changes a decision of the tables above.
+
+| Topic | Before | Now | Reason |
+| --- | --- | --- | --- |
+| Link between an attempt and a log | The exercise had `logId` | The attempt has `logId` and `order` (its row) | An exercise that you redo belongs to more than one log |
+| First try, redo, review | Stored on the attempt | The server finds the first try from the dates. The attempt stores only whether it came from a log or a review | You can add an older log later, and two computers can both record a first try |
+| XP of an attempt | Stored from the start | Not stored yet. Phase 4 adds it | The records already have all values of the formula |
+| ID of an exercise | Two records, which the server joins after a sync | The ID comes from the resource, section, and number, so both computers make the same record | No join can fail or lose an attempt |
+| Deleted topic | Removed from every record | Its records and children read as its parents. A record of a deleted field still counts for the subject | A rewrite of all records could undo a change of the other computer |
+| Deleted subject | Its fields move to its parents, but it has none | The app refuses while the subject has fields of its own | The fields would become subjects |
+| Deleted resource or section | Not described | Hidden. Its logs and exercises keep it | History stays complete |
+| Exercise without attempts | Not described | Hidden. Its number starts again when you log it | A review from another computer still finds it |
+| Topic of a log | Optional | At least one, from the log, its section, its resource, or an exercise | Time without a subject would be missing from every subject total |
+| Older backup without STEM data | Not described | A restore keeps the current STEM data | The backup says nothing about it |
+| Day rule and level curve | The crate gets them from the start | They come with the first phase that uses them | Phase 1 has no days or levels |
+| A panic in STEM code | Ends only its connection | Closes the desktop app, because the release build uses `panic = "abort"` | This is how the app is built today. STEM code returns errors instead |
+
 ## What exists today
 
 These parts of the current code shape the plan:
@@ -145,9 +164,9 @@ STEM is a new Rust crate, `Stem/` (library name `nihongotracker_stem`), next to 
 - It has its own SQLite file, `stem.db`, in the same data folder. It never opens `nihongotracker.db`, and `Server/` never reads `stem.db`.
 - It has its own store, its own error codes (prefix `stem.`), its own tests, and its own `Router`.
 - `Server/` depends on it as a path dependency behind a default Cargo feature `stem`. `api::services` nests its router at `/api/stem`, so the main port and the phone port both have it.
-- The crate gets two things from the host: the day rule (time zone, `dayStartHour`, `weekStartsOn`), and the level curve of `level.rs`, so a STEM level and a language level mean the same thing.
+- The crate will get two things from the host (from the phase that first uses them): the day rule (time zone, `dayStartHour`, `weekStartsOn`), and the level curve of `level.rs`, so a STEM level and a language level mean the same thing.
 - The host has one endpoint that reads both sides: `GET /api/levels` (part 5).
-- A panic ends only the task of its connection, and the STEM store has its own lock, so a stuck STEM request blocks only STEM routes.
+- The STEM store has its own lock, so a stuck STEM request blocks only STEM routes. A panic closes the desktop app, because its release build uses `panic = "abort"`, so STEM code returns errors instead.
 
 The frontend calls STEM through the same axios instance with paths under `stem/`, so the phone token, the offline cache, and the connection check work without change. Desktop and Android need no native change.
 
@@ -172,7 +191,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 - A node can have more than one parent, when it is the same idea in two places. Example: "Logarithms" under Math → Algebra and under Chemistry → Acids and bases (pH is a logarithm).
 - Two ideas with the same name are two nodes. Example: "Equilibrium" in Chemistry (reactions that run both ways) and "Equilibrium" in Physics (forces that cancel). They share a name, not a meaning.
 - A node can never be its own ancestor. Names are unique among siblings only.
-- Deleting a node removes it from every record. Its children move to its parents. Archiving hides it from pickers but keeps its history.
+- Deleting a node gives its records and its children to its parents. A subject with fields of its own cannot be deleted. Merging gives the records and children to another topic. Archiving hides it from pickers but keeps its history.
 - The first start creates the four subjects and common fields, for example:
   - Math: Algebra, Functions, Geometry, Trigonometry, Combinatorics, Probability and statistics, Sequences, Calculus, Number theory
   - Physics: Kinematics, Dynamics, Energy and momentum, Gravitation, Fluids, Thermodynamics, Waves and sound, Optics, Electricity, Magnetism, Modern physics
@@ -219,6 +238,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 }
 ```
 
+- `status` is `not-started`, `in-progress`, or `done`.
 - Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". Without a count that you set, it is the highest exercise number logged in the section. You set `status` by hand.
 - Bulk add: paste a table of contents, one line per section, with indentation for subsections.
 
@@ -252,7 +272,6 @@ An exercise is one problem that you tried. The app knows where it is, not what i
 ```json
 {
   "_id": "…",
-  "logId": "…",
   "topics": ["<id of Newton's binomial>"],
   "where": { "resourceId": "…", "sectionId": "…", "number": 14, "text": null },
   "difficulty": 4,
@@ -264,7 +283,7 @@ An exercise is one problem that you tried. The app knows where it is, not what i
 ```
 
 - **The number** is the position of the exercise in its section: the first exercise of the section is 1, the next is 2, and so on to the end of the section, in the order they appear. It ignores the numbering of the book, so a section that has "Exercises 1 to 10" and later "Problems 1 to 6" has the numbers 1 to 16. A resource without sections counts over the whole resource.
-- (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise. It counts as a review (part 3). Two computers that log the same new exercise before a sync make two records, and the server joins them with all their attempts.
+- (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise. It counts as a review (part 3). Two computers that log the same new exercise before a sync make the same record, because its ID comes from the resource, section, and number. All attempts stay.
 - Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4". It is required for a wrong or unsure exercise, so the review can point to it.
 - **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
 - **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is required on every exercise. The level of the resource tells an easy book from an olympiad book.
@@ -279,21 +298,23 @@ Each time you mark an exercise, the app adds an attempt.
 {
   "_id": "…",
   "exerciseId": "…",
+  "logId": "…",
+  "order": 0,
   "date": "…",
   "result": "wrong",
-  "source": "first",
-  "seconds": 240,
-  "xp": 0
+  "origin": "log",
+  "seconds": 240
 }
 ```
 
-- `source` is `first` for the first try, `review` for a try on the review screen, and `redo` for a later try in a log or the timer. The scheduler, review XP, and retention treat `review` and `redo` the same. Statistics can still show where a try came from.
-- Undo deletes the attempt. Changing a first result later replaces the first attempt.
+- `logId` is the log of the attempt, and `order` is its row. An answer on the review screen has no log. `origin` is `log` or `review`.
+- The API adds `source` from the order of the attempts: `first` for the first try, `review` for a try on the review screen, and `redo` for a later try in a log or the timer. The scheduler, review XP, and retention treat `review` and `redo` the same. Statistics can still show where a try came from.
+- Undo deletes the attempt. Changing a result later changes its attempt.
 - The review state of an exercise (FSRS memory state and due date) is not stored. The server computes it from the attempts in date order. So the sync merges attempts as a set, and a new scheduler applies to all past history.
 
 ### Effective topics
 
-A log counts for its own topics, the topics of its sections, of its resource, and of its exercises, plus all their ancestors, with no duplicates. An exercise counts for its own topics and their ancestors. Time and exercise statistics use these sets, so a log on two topics shows its full time on each topic. XP is different (part 5), because XP must add up.
+A log counts for its own topics, the topics of its sections and their chapters, of its resource, and of its exercises, plus all their ancestors, with no duplicates. An exercise counts for its own topics and their ancestors. Time and exercise statistics use these sets, so a log on two topics shows its full time on each topic. XP is different (part 5), because XP must add up.
 
 ## 3. Exercise reviews
 
@@ -474,9 +495,9 @@ Parameters: period and optional `topic`, `resource`, or `kind`.
 
 ## 7. Sync, backups, and build impact
 
-- **Existing data:** no change. `stem.db` starts empty with its own schema version.
-- **Sync (phase 1):** the STEM store records its changes the same way as `Server/` and writes them as separate files in the same GitHub repository, under `stem/devices/<device>/`. `sync.rs` runs both stores in one pass. Topics, resources, sections, logs, exercises, and attempts sync.
-- **Backups:** the backup file holds a compact copy of `stem.db` too.
+- **Existing data:** no change. `stem.db` starts with only the first topics, and has its own schema version.
+- **Sync (phase 1):** the STEM store records its changes the same way as `Server/` and writes them as separate files in the same GitHub repository, under `stem/devices/<device>/`. `stem.db` has its own device ID. `sync.rs` runs both stores in one pass. Topics, resources, sections, logs, exercises, and attempts sync.
+- **Backups:** the backup file holds a compact copy of `stem.db` too. An older backup without it does not change the STEM data.
 - **Close order:** `App::close` must also checkpoint the STEM store, after the server stops.
 - **Cargo:** `Server/Cargo.toml` adds the crate as an optional path dependency behind a default feature `stem`. The `fsrs` crate adds build time to the server, not to the Android app.
 - **CI:** add `cargo test` and `cargo clippy --all-targets` for `Stem/`.
@@ -487,7 +508,7 @@ Parameters: period and optional `topic`, `resource`, or `kind`.
 
 Each phase is one pull request that works on its own.
 
-1. **Crate, store, and sync.** `Stem/` with `stem.db`, the topic tree with seeds, resources, sections, logs, exercises, attempts, the GitHub sync, backups, and tests.
+1. **Crate, store, and sync (done).** `Stem/` with `stem.db`, the topic tree with seeds, resources, sections, logs, exercises, attempts, the GitHub sync, backups, and tests.
 2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor, log form with exercises, log list.
 3. **Reviews and timers.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with its timer and undo, the problem timer on web and Android (segments in the session timer plugin, notification buttons), and the Android outbox types. Both timers share one timer component.
 4. **XP and levels.** STEM XP, `GET /api/levels`, the total level, the full tree of levels.

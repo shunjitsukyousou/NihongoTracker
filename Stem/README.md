@@ -1,0 +1,108 @@
+# STEM crate
+
+STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
+
+This crate has phase 1 of the plan: topics, resources, sections, logs, exercises, attempts, and what the sync and the backups need. It has no screens, reviews, XP, or statistics yet.
+
+```bash
+cargo test
+cargo clippy --all-targets
+```
+
+## Separation
+
+- The data is in `stem.db`, in the data folder beside `nihongotracker.db`. This crate never opens `nihongotracker.db`, and `Server/` opens no table of `stem.db`.
+- `Server/src/stem.rs` is the only place that connects both. The feature `stem` of `Server/` turns it on, and it is on by default.
+- `Server/` checks who can send a request. The main port and the phone port both have the routes under `/api/stem`.
+- "Clear All Data" in the settings does not delete STEM data.
+- The desktop app is built with `panic = "abort"`, so a panic in this crate closes the whole app. Return an `Error` instead of a panic.
+
+## Modules
+
+| Module | Content |
+| --- | --- |
+| `store.rs` | The database, its copy in memory, the stamps of the sync, and copies for backups |
+| `model.rs` | The records and their IDs |
+| `seeds.rs` | The four subjects and 40 fields of a new database |
+| `topics.rs` | The topic tree |
+| `resources.rs` | Resources and their sections |
+| `logs.rs` | Study logs |
+| `exercises.rs` | Exercises and attempts |
+| `api.rs` | The routes |
+| `input.rs`, `error.rs` | Reading of request fields, and errors |
+
+## Rules
+
+### Topics
+
+- A topic with no parents is a subject. The level is 1 for a subject, 2 for a field, and 3 for a topic. When the parents have different levels, the longest path gives the level.
+- `topics::Tree` reads the tree. Always use it, and never read `parents` of a record directly.
+- A deleted topic stays as a record. The tree reads it as its parents, or as the topic that it was merged into. So its children and its records move up, and no other record changes. A record with only a deleted field still counts for the subject.
+- A subject that has fields of its own cannot be deleted. Its fields would become subjects.
+- Two computers can change the tree at the same time and make a loop, a fourth level, or two siblings with one name. The tree shows all topics in the same way on all computers, and the user can repair it. Only a new problem stops a change.
+
+### Resources and sections
+
+- A deleted resource or section is hidden. Its logs and exercises keep it.
+- A log gets the topics of its resource, of its sections, and of the chapters of its sections.
+- The exercise count of a section is the highest number in it, unless the user sets a count.
+
+### Logs, exercises, and attempts
+
+- A log needs time or an exercise, and at least one topic. The topic can come from the resource, a section, or an exercise.
+- `Place::exercise_id` makes the ID of an exercise from its resource, section, and number. So the same number is the same exercise on all computers. Never change this function.
+- An exercise without a number has a text. A later try of it names `exerciseId`.
+- An attempt names its log in `logId`. An attempt from the review screen has none.
+- An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
+- The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
+- An attempt has no XP yet. The records have all values that the XP formula needs.
+
+### Sync
+
+- Each record has a stamp (time and device ID) of its newest change, also before the first sync and after a deletion. The newest stamp wins.
+- Attempts are separate records, so the attempts of two computers join. A deleted attempt has a newer stamp than the attempt, so an undo stays.
+- The first topics have fixed IDs and the oldest stamp. So they do not double, and a new computer does not undo a change of them.
+- `stem.db` has a device ID of its own. A new `stem.db` must not write to the files of the one before it.
+- Each entry is `{ "kind", "id", "s", "b" }`: the kind, the ID, the stamp, and the record, or null for a deletion.
+- A record keeps the fields that this version does not know.
+- For a new kind of record, raise `SCHEMA_VERSION` and remove the `applied:` values of `sync_info` in that migration. Then the app reads the files of the other computers again and finds the records that the old version skipped.
+
+## Routes
+
+All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, and null removes the value.
+
+| Route | Methods |
+| --- | --- |
+| `/topics` | `GET`, `POST` |
+| `/topics/{id}` | `PATCH`, `DELETE` |
+| `/topics/{id}/merge` | `POST` with `into` |
+| `/resources` | `GET`, `POST` |
+| `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
+| `/resources/{id}/sections` | `POST` |
+| `/resources/{id}/sections/bulk` | `POST` with `text`, one section on each line. An indented line is a section of the chapter above it |
+| `/resources/{id}/sections/order` | `PUT` with `sections`, all IDs in the new order |
+| `/sections/{id}` | `PATCH`, `DELETE` |
+| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
+| `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
+| `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |
+| `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key` |
+| `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
+
+`exercises` in a log holds the rows of the form:
+
+```json
+{
+  "where": { "sectionId": "…", "number": 14 },
+  "topics": ["…"],
+  "difficulty": 4,
+  "result": "wrong",
+  "seconds": 240,
+  "unsure": false,
+  "note": "forgot to square the denominator"
+}
+```
+
+- `topics`, `difficulty`, and `result` are required for a new exercise. An exercise that was tried before needs only `result`, and the fields that the row leaves out stay.
+- In a `PATCH` of a log, `exercises` is the whole list. A row with `attemptId` changes that attempt, a row without it is a new one, and an attempt that no row names goes. Without `exercises`, the rows stay.
+- A `PATCH` of an exercise with another `where` moves its attempts. When the new number is taken, the request fails with `stem.exerciseExists`, unless it has `"join": true`.

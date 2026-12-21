@@ -385,13 +385,13 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
     let mut changes: Vec<Change> = exercises
         .into_values()
         .filter(|exercise| store.exercises().get(&exercise.id) != Some(exercise))
-        .map(|exercise| Change::put(exercise))
+        .map(Change::put)
         .collect();
     let gone = before.iter().filter(|old| !attempts.iter().any(|attempt| attempt.id == old.id));
     changes.extend(gone.map(|old| Change::Delete(Kind::Attempt, old.id.clone())));
     let count = attempts.len();
     let changed = attempts.into_iter().filter(|attempt| store.attempts().get(&attempt.id) != Some(attempt));
-    changes.extend(changed.map(|attempt| Change::put(attempt)));
+    changes.extend(changed.map(Change::put));
     Ok(Rows { changes, topics, count })
 }
 

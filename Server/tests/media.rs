@@ -407,7 +407,8 @@ fn has_a_text_for_each_error_code() {
     let texts: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let codes = code.split('"').filter_map(|word| word.split_once('.')).filter(|(group, name)| {
         let is_name = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_alphabetic());
-        is_name(group) && is_name(name) && texts[*group].is_object()
+        // `stem.db` is a file.
+        is_name(group) && is_name(name) && *name != "db" && texts[*group].is_object()
     });
     let missing: Vec<_> = codes.filter(|(group, name)| !texts[*group][*name].is_string()).collect();
     assert!(missing.is_empty(), "{missing:?}");
