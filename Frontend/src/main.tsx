@@ -99,12 +99,8 @@ const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
 const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
-const TextHooker = lazy(() => import('./screens/HookerScreen.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
-const TextHookerDashboard = lazy(
-  () => import('./screens/TextHookerDashboard.tsx'),
-);
 const AchievementsScreen = lazy(
   () => import('./screens/AchievementsScreen.tsx'),
 );
@@ -130,11 +126,6 @@ const router = createBrowserRouter(
       element={<RootLayout />}
       errorElement={<RouteErrorBoundary />}
     >
-      <Route element={<ProtectedRoutes />}>
-        <Route path=":mediaType/:mediaId/texthooker" element={<TextHooker />} />
-        <Route path="texthooker/:contentId" element={<TextHooker />} />
-        <Route path="texthooker/session" element={<TextHooker />} />
-      </Route>
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<HomeScreen />} />
         <Route path="login" element={<Navigate to="/" replace />} />
@@ -143,7 +134,6 @@ const router = createBrowserRouter(
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
-        <Route path="texthooker" element={<TextHookerDashboard />} />
         <Route path="/shared-log/:logId" element={<SharedLogScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
@@ -167,11 +157,6 @@ const router = createBrowserRouter(
           <Route path="anki" element={<AnkiScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
-          <Route
-            path=":mediaType/:mediaId/texthooker"
-            element={<TextHooker />}
-          />
-          <Route path="texthooker/session" element={<TextHooker />} />
         </Route>
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />

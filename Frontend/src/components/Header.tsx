@@ -9,7 +9,6 @@ import {
   House,
   Menu,
   X,
-  FileText,
   Search,
   Sun,
   Moon,
@@ -281,16 +280,6 @@ function Header() {
                   </Link>
                 </li>
                 <li>
-                  <Link
-                    to="/texthooker"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <FileText className="w-4 h-4" />
-                    {t('links.texthooker')}
-                  </Link>
-                </li>
-
-                <li>
                   <div className="divider my-1"></div>
                 </li>
                 <li className="menu-title px-2">
@@ -408,14 +397,6 @@ function Header() {
                   to={`/user/${user.username}/list`}
                 >
                   {t('links.immersionList')}
-                </Link>
-              </li>
-              <li className="hidden min-[1450px]:block">
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/texthooker"
-                >
-                  {t('links.texthooker')}
                 </Link>
               </li>
             </ul>

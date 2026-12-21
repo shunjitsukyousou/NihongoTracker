@@ -93,7 +93,6 @@ export function nativeRoute(
     lists: "titles.lists",
     anki: "titles.anki",
     achievements: "native.achievements",
-    texthooker: "native.texthooker",
     "shared-log": "native.sharedLog",
   };
   if (parts[0] === "log")

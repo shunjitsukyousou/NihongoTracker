@@ -22,7 +22,6 @@ const tools = [
   { path: "/recommendations", key: "titles.recommendations" },
   { path: "/lists", key: "titles.lists" },
   { path: "/anki", key: "titles.anki" },
-  { path: "/texthooker", key: "native.texthooker" },
 ] as const;
 
 export default function NativeSettingsIndex() {

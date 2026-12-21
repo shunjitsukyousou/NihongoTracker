@@ -224,7 +224,7 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
     if !any_free_port && std::net::TcpListener::bind(("127.0.0.1", PREFERRED_PORT)).is_err() {
         let message = format!(
             "Another program uses port {PREFERRED_PORT}.\n\nClose it and try again, or use another port for now. \
-             On another port, the theme and the texthooker settings start empty, and the browser extension \
+             On another port, the theme starts empty, and the texthooker, the browser extension, \
              and a phone on a USB cable cannot connect."
         );
         let again = ask(app, &message, "Try again", "Use another port");

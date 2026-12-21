@@ -13,51 +13,6 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Noto Serif JP Local";
-  src:
-    url("/fonts/NotoSerifJP.woff2") format("woff2"),
-    local("Noto Serif JP"),
-    local("Noto Serif CJK JP");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Ackaisyo";
-  src: url("/fonts/ackaisyo.woff") format("woff");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Hyoukinna Pop";
-  src: url("/fonts/JocularPOP.woff") format("woff");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Humour Original";
-  src:
-    url("/fonts/Humour-Original.woff2") format("woff2"),
-    url("/fonts/Humour-Original.woff") format("woff");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Sawarabi Gothic";
-  src: url("/fonts/SawarabiGothic-Regular.woff") format("woff");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 @plugin "daisyui" {
   themes: dark --default, light, cupcake, bumblebee, emerald, corporate, synthwave, retro, valentine, halloween, garden, forest, dracula, cmyk, night, winter, dim, sunset, abyss;
   exclude: properties;
@@ -123,8 +78,7 @@
    Radius is product geometry, not theme character, so pin it once for every
    theme. Unlayered on purpose: daisyUI emits its theme variables into
    @layer base, so an unlayered rule wins without a specificity hack, and
-   [data-theme] also covers the nested texthooker theme scope
-   (HookerScreen.tsx). --depth / --noise / --border stay per theme; they are
+   [data-theme] also covers a nested theme scope. --depth / --noise / --border stay per theme; they are
    colour/texture character and cause no cross-theme layout drift. */
 :root,
 [data-theme] {

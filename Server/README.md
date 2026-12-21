@@ -43,6 +43,7 @@ cargo run --release
 - A source that fails must not stop a log or a list.
 - `activity.rs` makes the feed from logs on each request. A feed entry has the ID of its log. The database stores only the pin.
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
+- The page of the texthooker is in the repository `nihongo-texthooker`. It forwards its requests to this server, so `/api/texthooker` and the events of `rooms.rs` are a contract with it.
 - `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
 - The Android app uses a port of its own (`PHONE_PORT`). Each request there needs the token of a paired phone or an API key. `devices.rs` keeps only the hashes of both. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. The main port needs no token, also for a phone on a USB cable.
 - An API key also lets a program with another origin, such as the browser extension, use the main port.

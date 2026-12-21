@@ -14,7 +14,6 @@ import profile from "./profile.json";
 import settings from "./settings.json";
 import social from "./social.json";
 import stats from "./stats.json";
-import texthooker from "./texthooker.json";
 import validation from "./validation.json";
 
 const en = {
@@ -34,7 +33,6 @@ const en = {
   settings,
   social,
   stats,
-  texthooker,
   validation,
 };
 

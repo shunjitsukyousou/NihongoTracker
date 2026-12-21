@@ -12,7 +12,6 @@
     "preferences": "Preferences",
     "advanced": "Advanced",
     "help": "Help",
-    "texthooker": "Texthooker",
     "sharedLog": "Shared log",
     "unsavedTitle": "Unsaved changes",
     "unsavedMessage": "Leaving now will discard the changes in this form.",
@@ -137,7 +136,6 @@
     "recommendations": "Recommendations",
     "settings": "Settings",
     "stats": "Stats",
-    "texthooker": "Texthooker",
     "browse": "Browse",
     "programs": "Programs",
     "anki": "Anki"

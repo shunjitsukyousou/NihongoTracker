@@ -61,7 +61,7 @@ export interface QuickLogInitialValues {
   pages?: number;
   hours?: number;
   minutes?: number;
-  /** Preselects the language, such as the one of a texthooker session. */
+  /** Preselects the language, such as the one of a program. */
   language?: string;
 }
 

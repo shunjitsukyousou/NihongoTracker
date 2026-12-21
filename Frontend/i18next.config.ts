@@ -52,10 +52,6 @@ export default defineConfig({
       // ProfileScreen resolves achievement categories through labelKey.
       // ImmersionGoals resolves goal types through labelKey.
       'goals:types.*',
-      // The media search placeholder picks a vn/game context at runtime.
-      'texthooker:mediaSession.searchPlaceholder*',
-      // The hooker theme picker resolves one entry through labelKey.
-      'texthooker:hooker.settings.useAppTheme',
       'profile:categories.*',
       'profile:favoritesWidget.types.*',
       // Media-type catalogues resolved through labelKey in search/picker modals.

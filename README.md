@@ -193,11 +193,6 @@ All screenshots below are in the dark theme.
 
 *Media-specific breakdowns and progress analytics*
 
-### TextHooker
-
-![TextHooker](./screenshots/texthooker-v3.png)
-
-*Texthooker to easily log your visual novel immersion with one click*
 
 ## Technology Stack
 
@@ -210,7 +205,6 @@ All screenshots below are in the dark theme.
 ## Acknowledgements
 
 - [Jiten](https://github.com/Sirush/Jiten) - Difficulty, character count, and data of books, TV shows, games, and movies.
-- [Texthooker-ui](https://github.com/Renji-XD/texthooker-ui) - Texthooker inspiration.
 - [VNDB](https://vndb.org/) - Visual Novel data.
 - [Anilist](https://anilist.co/) - Anime, manga and light novels data.
 - [TVmaze](https://www.tvmaze.com/) - TV show data.

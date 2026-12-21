@@ -24,8 +24,8 @@
         "description": "Recognizes mpv, MPC-HC, VLC, PotPlayer, and more. It logs each episode when you reach the viewing threshold, and paused videos do not count."
       },
       "novels": {
-        "title": "Visual novels and texthooker",
-        "description": "Link a game executable to a title. The texthooker opens with it, and time counts only while the window is focused."
+        "title": "Visual novels",
+        "description": "Link a game executable to a title. Time counts only while the window is focused."
       },
       "games": {
         "title": "Games",

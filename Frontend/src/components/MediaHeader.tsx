@@ -669,17 +669,6 @@ export default function MediaHeader() {
                       {t('header.addToList')}
                     </button>
                   )}
-                  {isOwnProfile &&
-                    (media?.type === 'light-novel' || media?.type === 'vn') && (
-                      <button
-                        className="btn btn-secondary w-full"
-                        onClick={() =>
-                          navigate(`/texthooker/${media.contentId}`)
-                        }
-                      >
-                        TextHooker
-                      </button>
-                    )}
                   {/* YouTube channels have no status */}
                   {isOwnProfile && media?.type === 'video' && (
                     <button

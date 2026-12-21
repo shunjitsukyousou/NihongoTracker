@@ -31,10 +31,6 @@ import {
   IJitenResponse,
   ITag,
   SearchResultType,
-  ITextSession,
-  ITextLine,
-  ITextSessionHistoryEntry,
-  ITextSessionIntelligenceSettings,
   StatsGroupLayout,
   ProfileWidgetLayout,
   ICustomizationOptionsResponse,
@@ -218,7 +214,7 @@ export async function createLogFn(logValues: ICreateLog) {
     );
   }
   // Celebrate/reveal here rather than per-caller so every log entry point
-  // (log screen, quick log, texthooker, shared log, playlist batches) gets
+  // (log screen, quick log, shared log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   revealAchievements(data?.newAchievements);
@@ -739,117 +735,8 @@ export async function deleteTagFn(id: string): Promise<{ message: string }> {
   return data;
 }
 
-export async function getRecentTextSessionsFn(): Promise<{
-  sessions: ITextSession[];
-  stats: {
-    totalSessions: number;
-    totalLines: number;
-    totalChars: number;
-    totalTimerSeconds: number;
-  };
-}> {
-  const { data } = await api.get('texthooker/recent');
-  return data;
-}
-
-export async function getTextSessionFn(
-  contentId: string
-): Promise<ITextSession> {
-  const { data } = await api.get<ITextSession>(`texthooker/${contentId}`);
-  return data;
-}
-
-/** Sets the language that the logs of a session get. */
-export async function setTextSessionLanguageFn(
-  contentId: string,
-  language: string
-): Promise<ITextSession> {
-  const { data } = await api.patch<ITextSession>(`texthooker/${contentId}`, { language });
-  return data;
-}
-
 export async function setImmersionLanguagesFn(languages: string[]): Promise<ILoginResponse> {
   const { data } = await api.put<ILoginResponse>('users/me/immersion-languages', { languages });
-  return data;
-}
-
-export async function createBlankTextSessionFn(
-  name: string
-): Promise<ITextSession> {
-  const { data } = await api.post<ITextSession>('texthooker/blank', {
-    name,
-  });
-  return data;
-}
-
-export async function updateSessionTimerFn(
-  contentId: string,
-  timerSeconds: number
-): Promise<{ timerSeconds: number }> {
-  const { data } = await api.patch<{ timerSeconds: number }>(
-    `texthooker/${contentId}/timer`,
-    { timerSeconds }
-  );
-  return data;
-}
-
-export async function addLinesToSessionFn(
-  contentId: string,
-  lines: Partial<ITextLine>[]
-): Promise<ITextSession> {
-  const { data } = await api.post<ITextSession>(
-    `texthooker/${contentId}/lines`,
-    { lines }
-  );
-  return data;
-}
-
-export async function checkRoomExistsFn(
-  roomId: string
-): Promise<{ exists: boolean }> {
-  const { data } = await api.get<{ exists: boolean }>(
-    `texthooker/room/${roomId}/exists`
-  );
-  return data;
-}
-
-export async function removeLinesFromSessionFn(
-  contentId: string,
-  lineIds: string[]
-): Promise<ITextSession> {
-  const { data } = await api.delete<ITextSession>(
-    `texthooker/${contentId}/lines`,
-    { data: { lineIds } }
-  );
-  return data;
-}
-
-export async function clearSessionLinesFn(
-  contentId: string
-): Promise<ITextSession> {
-  const { data } = await api.delete<ITextSession>(
-    `texthooker/${contentId}/lines/all`
-  );
-  return data;
-}
-
-export async function addSessionHistoryEntryFn(
-  contentId: string,
-  entry: Omit<ITextSessionHistoryEntry, 'loggedAt' | 'intelligence'> & {
-    loggedAt?: string;
-    lineIds?: string[];
-    intelligenceSettings?: ITextSessionIntelligenceSettings;
-  }
-): Promise<ITextSession> {
-  const { data } = await api.post<ITextSession>(
-    `texthooker/${contentId}/history`,
-    entry
-  );
-  return data;
-}
-
-export async function deleteTextSessionFn(contentId: string) {
-  const { data } = await api.delete(`texthooker/${contentId}`);
   return data;
 }
 

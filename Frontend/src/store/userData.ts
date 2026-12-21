@@ -13,7 +13,6 @@ import {
 } from '../utils/appTheme';
 
 const FREE_THEMES = new Set(['light', 'dark', 'system']);
-const FREE_TEXTHOOKER_THEMES = new Set(['', 'light', 'dark', 'system']);
 
 function clearAccountState() {
   queryClient.clear();
@@ -54,14 +53,6 @@ const resetThemesForLoggedOutUser = () => {
   );
   applyAppTheme(nextTheme);
   window.dispatchEvent(new CustomEvent('themeChange', { detail: nextTheme }));
-
-  const currentTextHookerTheme = localStorage.getItem('texthooker_theme');
-  const nextTextHookerTheme =
-    currentTextHookerTheme && FREE_TEXTHOOKER_THEMES.has(currentTextHookerTheme)
-      ? currentTextHookerTheme
-      : 'system';
-
-  localStorage.setItem('texthooker_theme', nextTextHookerTheme);
 };
 
 type userDataState = {

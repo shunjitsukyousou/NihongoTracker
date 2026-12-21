@@ -37,7 +37,7 @@ After changing the web frontend, run `npm run android:local` again. `npm run syn
 
 ## Offline behavior
 
-Connect the phone once. The app then keeps page data and the changes that you make away from the computer. It sends them when the computer answers again: at once when you open the app, and every 30 seconds while it is open. Cached media remain available for logging. Uploads and the texthooker need the computer.
+Connect the phone once. The app then keeps page data and the changes that you make away from the computer. It sends them when the computer answers again: at once when you open the app, and every 30 seconds while it is open. Cached media remain available for logging. Uploads need the computer.
 
 The pending changes button opens a daisyUI dialog with server errors, retries, and discard controls. Unsent or rejected logs can be edited there. Requests with an unknown server result must be retried before editing or discarding them. Pending logs do not grant provisional XP.
 
@@ -49,8 +49,7 @@ This build reads the sibling `../Frontend` package. After a fresh clone, install
 
 1. Connect with a wrong code, and then with the right one.
 2. Turn off the Wi-Fi, create a log, and close the app. Turn on the Wi-Fi and open the app. The log appears once.
-3. Host a texthooker room on the computer. Join it on the phone with the room ID, in the settings of the texthooker.
-4. Remove the phone in the settings of the computer. The app asks for a new code.
+3. Remove the phone in the settings of the computer. The app asks for a new code.
 
 ## GitHub releases
 

@@ -128,10 +128,6 @@
           "importExport": {
             "title": "Import/Export Logs",
             "description": "Import from other trackers and export your data"
-          },
-          "texthooker": {
-            "title": "TextHooker Integration",
-            "description": "Track VN reading sessions in real time with character and line analytics synced to your logs"
           }
         }
       },

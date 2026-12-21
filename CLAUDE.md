@@ -4,7 +4,7 @@ This file gives Codex and other coding agents repository-specific guidance. It a
 
 ## Project overview
 
-NihongoTracker is a gamified immersion tracker for one person, with XP, levels, streaks, goals, media tracking, and a texthooker. It tracks Japanese and other languages.
+NihongoTracker is a gamified immersion tracker for one person, with XP, levels, streaks, goals, and media tracking. It tracks Japanese and other languages.
 
 The repository is a monorepo with no root `package.json`:
 
@@ -64,7 +64,7 @@ npm run preview
 
 Run from `Server/`: `cargo test`, `cargo clippy --all-targets`, and `cargo run --release`.
 
-The owner is the only user. The rewrite keeps the texthooker, the Android app, the feed, and notes on media. It drops duels, posts, follows, Patreon, moderation, the public site, the AniList account link and sync, the VNDB list import, private logs, privacy settings, past immersion totals, the match page, likes, comments, reviews, user mentions, copies of lists, and ignored programs. AniList and VNDB stay as sources for search, titles, and Browse. It starts with no old data. The frontend has no screens for the dropped features. Its tier checks (`hasEnthusiastAccess`, `canManageCustomThemes`, `canCustomizeStatsCard`) pass for any signed-in owner, so do not add tier locks or upgrade links. The profile keeps the Share stats button (`ShareStatsModal`).
+The owner is the only user. The rewrite keeps the Android app, the feed, and notes on media. It drops duels, posts, follows, Patreon, moderation, the public site, the AniList account link and sync, the VNDB list import, private logs, privacy settings, past immersion totals, the match page, likes, comments, reviews, user mentions, copies of lists, and ignored programs. AniList and VNDB stay as sources for search, titles, and Browse. It starts with no old data. The frontend has no screens for the dropped features. Its tier checks (`hasEnthusiastAccess`, `canManageCustomThemes`, `canCustomizeStatsCard`) pass for any signed-in owner, so do not add tier locks or upgrade links. The profile keeps the Share stats button (`ShareStatsModal`).
 
 VN routes and endings in the rewrite have no votes, moderation, or seed data: the owner adds, edits, and deletes them, and a route shows the numbers of its own logs. The frontend has no vote or approval controls. Read `vn_routes.rs` in `Server/README.md`.
 
@@ -124,17 +124,13 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 
 ## Texthooker and integrations
 
-- The live rooms of the texthooker use Socket.IO. `Server/src/rooms.rs` handles them, and the client is `Frontend/src/screens/HookerScreen.tsx`. Treat event names and payloads as a shared wire contract. Check room membership and the host token for each change. Rooms stay in memory for 24 hours.
+- The texthooker page is in its own repository, `nihongo-texthooker`. It opens in a browser and forwards its requests to this server. This server keeps its sessions (`texthooker.rs`), analysis (`attention.rs`), and live rooms (`rooms.rs`, Socket.IO). Treat the `/api/texthooker` routes and the event names as a contract with that repository.
 - The NTExtended browser extension (separate repository) connects through `/extension/connect` (`screens/ExtensionConnectScreen.tsx`). The screen creates an API key with `POST /api/api-keys` and posts it to the extension bridge with `window.postMessage`. Keep the `ntextended:*` message types aligned with the extension `connect.ts`. The extension calls the API with `x-api-key` and sends `Idempotency-Key: ntx:<draftId>` on log creation.
-- Desktop LunaHook input reaches the browser through `NativeHookBridge` and a loopback WebSocket URL in the `ntdc` fragment. Validate it with `nativeBridgeUrl`, match every line to the reader's content ID, and preserve line IDs for server deduplication. This mode disables the external hooker WebSocket. Hook selection is saved by the desktop bridge. Keep the bridge token out of API requests and persisted settings.
-- The browser bridge accepts `set-source` with `lunahook` or `websocket` and an optional `requestId`. The `source-changed` reply returns the request ID and confirmed hook status. Native status includes `websocket_selected` and can complete a pending source change. A compact daisyUI join selects one input for the session. Hook options appear only for LunaHook. WebSocket mode keeps the saved native hook and suppresses native lines until LunaHook is selected again. Failed or timed out requests release the controls.
-- The live rooms connect through `utils/realtime.ts`: the same origin on the web, and the address and token of the phone in the Android app.
-- External hooker WebSockets use `hooks/useTexthookerSocket.ts`. An optional secondary URL (`texthooker_secondaryWebsocketUrl`) feeds the same line handler as the primary URL. LunaHook input disables both. Pause on disconnect applies only when no configured socket is connected.
 
 ## Frontend architecture
 
 - `Frontend/src/main.tsx` defines a `createBrowserRouter` tree with route-level lazy imports.
-- Protected routes use `contexts/protectedRoute.tsx`. Texthooker and normal app pages occupy separate protected route blocks.
+- Protected routes use `contexts/protectedRoute.tsx`.
 - Nested layouts render children through `<Outlet>`.
 - The app is in English only. UI text stays in the i18next catalog `src/i18n/locales/en`, and `i18n/i18next.d.ts` checks its keys.
 - TanStack Query owns server state; API calls belong in `src/api/*.ts`.
@@ -149,7 +145,7 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - Capacitor uses `native/NativeShell.tsx` instead of the web navbar. Keep native presentation behind `isMobileApp()` and native plugins behind `isNativeApp()`.
 - Native navigation metadata lives in `native/navigation.ts`. The three main tabs are home, records, and the owner's profile.
 - Native back actions consume history entries. When no prior app entry exists, replace the current route with its parent. Do not push a parent from a back action.
-- The native header shows search and notifications on every primary tab, plus settings on the profile tab. Secondary screens show search too, except forms (auth, log, settings, session). Screens with a name call `useNativeTitle` from `native/nativeTitle.ts` (media). Foreign profiles show the username. Without history, Back from a foreign profile goes to Home. The Settings index groups Browse, Recommendations, Lists, Anki, and Texthooker under Tools. `NativeFab` shows the create-log button only on Records, which has no create button at the top. Home shows its own. Native CSS hides daisyUI tooltips, because touch screens have no hover. `NativeTooltipPress` shows the `data-tip`, `.tooltip-content`, or `title` hint in a toast when the user holds the element, except inside `.native-selectable-log`.
+- The native header shows search and notifications on every primary tab, plus settings on the profile tab. Secondary screens show search too, except forms (auth, log, settings, session). Screens with a name call `useNativeTitle` from `native/nativeTitle.ts` (media). Foreign profiles show the username. Without history, Back from a foreign profile goes to Home. The Settings index groups Browse, Recommendations, Lists, and Anki under Tools. `NativeFab` shows the create-log button only on Records, which has no create button at the top. Home shows its own. Native CSS hides daisyUI tooltips, because touch screens have no hover. `NativeTooltipPress` shows the `data-tip`, `.tooltip-content`, or `title` hint in a toast when the user holds the element, except inside `.native-selectable-log`.
 - `PullToRefresh` in `NativeShell` refetches the active queries when the user pulls a page down from its top. It skips forms, open dialogs, and horizontal scrollers. Lists load more pages with `InfiniteScrollSentinel`, not a button.
 - `native/haptics.ts` vibrates through `@capacitor/haptics`. `installTouchHaptics` gives every button a light tap, and an element can opt out with `data-no-haptic`. Keep the `@capacitor/haptics` version equal in `Frontend/` and `Mobile/`.
 - The native app persists successful queries per account in IndexedDB (`offline/queryPersistence.ts`) for 24 hours, so screens appear at once and refresh in the background. Searches are excluded, and a query can opt out with `meta: { persist: false }`. Logout and account changes clear it.

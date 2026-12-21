@@ -1,6 +1,6 @@
 //! The live rooms of the texthooker. The host sends its lines, and the other devices show them.
 //! Rooms stay in memory, because the session of the host keeps the lines. The event names and
-//! their data are the contract with `Frontend/src/screens/HookerScreen.tsx`.
+//! their data are the contract with the page in the repository `nihongo-texthooker`.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};

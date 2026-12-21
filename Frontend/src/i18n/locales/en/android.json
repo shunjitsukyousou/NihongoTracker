@@ -8,10 +8,6 @@
       "offline": {
         "title": "Log without internet",
         "description": "Log even when you are away from your computer. Your logs wait on the phone and go to the computer when both are on the same network."
-      },
-      "texthooker": {
-        "title": "Read along",
-        "description": "Open a texthooker room of your computer and see its lines on your phone."
       }
     }
   },

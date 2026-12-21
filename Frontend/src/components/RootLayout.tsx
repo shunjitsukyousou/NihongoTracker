@@ -9,9 +9,8 @@ import NativeSessionTimerSync from '../native/NativeSessionTimerSync';
 import { isMobileApp, isNativeApp } from '../utils/nativeRuntime';
 
 /**
- * Outermost layout: sits above both the texthooker routes and the main
- * <App> shell so the log celebration and achievement reveal can fire from
- * anywhere in the app.
+ * Outermost layout: sits above the main <App> shell, so the log celebration and
+ * achievement reveal can fire from anywhere in the app.
  */
 export default function RootLayout() {
   return (
