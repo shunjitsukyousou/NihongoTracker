@@ -1,0 +1,17 @@
+//! STEM study tracking: topics, resources, logs, and exercises. It has a database of its own
+//! (`stem.db`) and never reads the database of the language tracker. `Server/` mounts `router` at
+//! `/api/stem`, and it runs the sync and the backups of both databases.
+mod api;
+mod error;
+mod exercises;
+mod input;
+mod logs;
+mod model;
+mod resources;
+mod seeds;
+mod store;
+mod topics;
+
+pub use api::{router, Stem};
+pub use error::{Error, Result};
+pub use store::{Store, SCHEMA_VERSION};

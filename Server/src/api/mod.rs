@@ -45,6 +45,7 @@ use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::sources::Config;
+use crate::stem::Stem;
 use crate::store::Store;
 use crate::{goals, languages, long_term_goals, stats, uploads, user};
 
@@ -82,6 +83,7 @@ pub struct App {
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
+    stem: Stem,
 }
 
 impl App {
@@ -108,9 +110,16 @@ impl App {
             tracker: Arc::default(),
             sync_lock: Arc::default(),
             anki: Arc::new(anki),
+            stem: Stem::in_memory(),
         };
         app.serve_rooms();
         app
+    }
+
+    /// Sets the STEM data. Without this, it stays only in memory.
+    pub fn with_stem(mut self, stem: Stem) -> Self {
+        self.stem = stem;
+        self
     }
 
     /// Sets the port that phones connect to. With 0, the system selects one.
@@ -475,7 +484,7 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     } else {
         api()
     };
-    Router::new().merge(images(&app.uploads)).nest("/api", api)
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes()))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

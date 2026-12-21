@@ -1,0 +1,492 @@
+//! Exercises and their attempts. An exercise is where a problem is, not what it says.
+//!
+//! An exercise without attempts does not exist for the user, but its record stays. So an attempt
+//! that arrives from another computer after a deletion still finds its exercise.
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use chrono::{DateTime, Utc};
+use serde_json::{json, Map, Value};
+
+use crate::error::{Error, Result};
+use crate::input;
+use crate::model::{id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
+use crate::resources;
+use crate::store::{Change, Kind, Store};
+use crate::topics::{self, Tree};
+
+pub const MAX_NUMBER: i64 = 10_000;
+const MAX_PLACE: usize = 300;
+/// One day. A longer time is a timer that the user forgot.
+const MAX_SECONDS: i64 = 24 * 60 * 60;
+
+pub fn not_found() -> Error {
+    Error::new("stem.exerciseNotFound", 404, "Exercise not found")
+}
+
+fn attempt_not_found() -> Error {
+    Error::new("stem.attemptNotFound", 404, "Attempt not found")
+}
+
+/// An exercise with its attempts, oldest first.
+pub struct Tried<'a> {
+    pub exercise: &'a Exercise,
+    pub attempts: Vec<&'a Attempt>,
+}
+
+impl Tried<'_> {
+    /// What an attempt is: the first try, a try on the review screen, or a later try in a log. The
+    /// place in the list decides the first try, because a log can get an earlier date later, and
+    /// two computers can both record a first try.
+    pub fn source(&self, attempt: &Attempt) -> &'static str {
+        if self.attempts.first().is_some_and(|first| first.id == attempt.id) {
+            "first"
+        } else if attempt.origin == Origin::Review {
+            "review"
+        } else {
+            "redo"
+        }
+    }
+}
+
+/// All exercises that have an attempt.
+pub fn tried(store: &Store) -> Vec<Tried<'_>> {
+    let mut attempts: HashMap<&str, Vec<&Attempt>> = HashMap::new();
+    for attempt in store.attempts().values() {
+        attempts.entry(&attempt.exercise_id).or_default().push(attempt);
+    }
+    let found = store.exercises().values().filter_map(|exercise| {
+        let mut attempts = attempts.remove(exercise.id.as_str())?;
+        attempts.sort_by_key(|attempt| (attempt.date, attempt.order, &attempt.id));
+        Some(Tried { exercise, attempts })
+    });
+    found.collect()
+}
+
+fn find<'a>(store: &'a Store, id: &str) -> Result<Tried<'a>> {
+    tried(store).into_iter().find(|tried| tried.exercise.id == id).ok_or_else(not_found)
+}
+
+/// The numbers of a group of exercises. `right` counts the exercises that were right on the first
+/// try, so a redo does not raise the accuracy.
+pub fn counts<'a>(group: Vec<&Tried<'a>>, count: Option<i64>, last_number: Option<i64>) -> Value {
+    let right = group.iter().filter(|tried| tried.attempts[0].result == Outcome::Right).count();
+    json!({ "tried": group.len(), "right": right, "count": count, "lastNumber": last_number })
+}
+
+fn fields(tree: &Tree, exercise: &Exercise) -> Map<String, Value> {
+    let view = json!({
+        "where": exercise.place,
+        "topics": tree.of_record(&exercise.topics),
+        "difficulty": exercise.difficulty,
+        "shares": exercise.shares,
+        "unsure": exercise.unsure,
+        "retired": exercise.retired,
+        "note": exercise.note,
+    });
+    if let Value::Object(fields) = view { fields } else { Map::new() }
+}
+
+fn view(tree: &Tree, tried: &Tried) -> Value {
+    let mut view = json!({ "_id": tried.exercise.id });
+    if let (Some(view), Some(last)) = (view.as_object_mut(), tried.attempts.last()) {
+        view.extend(fields(tree, tried.exercise));
+        view.insert("tries".into(), json!(tried.attempts.len()));
+        view.insert("firstResult".into(), json!(tried.attempts[0].result));
+        view.insert("lastResult".into(), json!(last.result));
+        view.insert("lastDate".into(), json!(last)["date"].take());
+    }
+    view
+}
+
+/// The row of an attempt in a log.
+fn row(tree: &Tree, tried: &Tried, attempt: &Attempt) -> Value {
+    let mut view = json!({
+        "attemptId": attempt.id,
+        "exerciseId": tried.exercise.id,
+        "result": attempt.result,
+        "source": tried.source(attempt),
+        "seconds": attempt.seconds,
+    });
+    if let Some(view) = view.as_object_mut() {
+        view.extend(fields(tree, tried.exercise));
+    }
+    view
+}
+
+/// The rows of a log in the order of the form.
+pub fn rows(tree: &Tree, tried: &[Tried], log: &str) -> Vec<Value> {
+    let mut rows: Vec<(&Tried, &Attempt)> = tried
+        .iter()
+        .flat_map(|tried| tried.attempts.iter().map(move |attempt| (tried, *attempt)))
+        .filter(|(_, attempt)| attempt.log_id.as_deref() == Some(log))
+        .collect();
+    rows.sort_by_key(|(_, attempt)| (attempt.order, &attempt.id));
+    rows.into_iter().map(|(tried, attempt)| row(tree, tried, attempt)).collect()
+}
+
+/// The filters of the exercise list.
+#[derive(Default)]
+pub struct Filter<'a> {
+    pub resource: Option<&'a str>,
+    /// A section, or `none` for the exercises of a resource that are in no section.
+    pub section: Option<&'a str>,
+    pub topic: Option<&'a str>,
+}
+
+/// The exercises in the order of their places. The log form reads the last result of a number here.
+pub fn list(store: &Store, filter: &Filter) -> Value {
+    let tree = Tree::new(store.topics());
+    let mut found = tried(store);
+    found.retain(|tried| {
+        let place = &tried.exercise.place;
+        let section = match filter.section {
+            None => true,
+            Some("none") => place.section_id.is_none(),
+            section => place.section_id.as_deref() == section,
+        };
+        section
+            && filter.resource.is_none_or(|id| place.resource_id.as_deref() == Some(id))
+            && filter.topic.is_none_or(|id| tree.with_above(&tried.exercise.topics).contains(id))
+    });
+    found.sort_by_key(|tried| {
+        let place = &tried.exercise.place;
+        (&place.resource_id, &place.section_id, place.number, &place.text, &tried.exercise.id)
+    });
+    json!(found.iter().map(|tried| view(&tree, tried)).collect::<Vec<_>>())
+}
+
+pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+    let tried = find(store, id)?;
+    let mut view = view(&Tree::new(store.topics()), &tried);
+    let attempts = tried.attempts.iter().map(|attempt| {
+        let mut body = json!(attempt);
+        body["source"] = json!(tried.source(attempt));
+        body
+    });
+    view["attempts"] = json!(attempts.collect::<Vec<_>>());
+    Ok(view)
+}
+
+/// Reads where an exercise is. `resource` is the resource of the log.
+fn read_place(store: &Store, value: &Value, resource: Option<&str>) -> Result<Place> {
+    let number = input::whole(&value["number"], "number", 1, MAX_NUMBER)?;
+    let text = input::text(&value["text"], "text", MAX_PLACE)?;
+    if number.is_none() {
+        if text.is_none() && resource.is_some() {
+            let message = "Enter the number of each exercise of the resource";
+            return Err(Error::new("stem.exerciseNumberRequired", 400, message));
+        }
+        return Ok(Place { text, ..Place::default() });
+    }
+    let own = resources::read_for_log(store, &value["resourceId"])?;
+    let resource = own.or_else(|| resource.map(String::from)).ok_or_else(|| {
+        let message = "Without a resource, write where the exercise is instead of a number";
+        Error::new("stem.numberNeedsResource", 400, message)
+    })?;
+    let section = match &value["sectionId"] {
+        Value::Null => None,
+        section => {
+            let id = section.as_str().unwrap_or_default();
+            resources::check_section(store, id, Some(&resource))?;
+            Some(id.to_string())
+        }
+    };
+    Ok(Place { resource_id: Some(resource), section_id: section, number, text: None })
+}
+
+/// Reads the ratio between the subjects of an exercise.
+fn read_shares(tree: &Tree, value: &Value, topics: &[String]) -> Result<Option<BTreeMap<String, f64>>> {
+    let invalid = || Error::new("stem.invalidShares", 400, "The ratio needs a part for each subject of the exercise");
+    if value.is_null() {
+        return Ok(None);
+    }
+    let shares: BTreeMap<String, f64> = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
+    let subjects = tree.subjects(topics);
+    let valid = shares.keys().map(String::as_str).eq(subjects.iter().copied())
+        && shares.values().all(|part| part.is_finite() && *part >= 0.0)
+        && shares.values().sum::<f64>() > 0.0;
+    if !valid {
+        return Err(invalid());
+    }
+    Ok((subjects.len() > 1).then_some(shares))
+}
+
+/// Sets the fields of a request in an exercise.
+fn change(store: &Store, exercise: &mut Exercise, body: &Value) -> Result<()> {
+    let tree = Tree::new(store.topics());
+    if let Some(value) = body.get("topics") {
+        let topics = topics::read(store, value)?;
+        if topics.is_empty() {
+            return Err(Error::new("stem.exerciseTopicRequired", 400, "Select a topic for each exercise"));
+        }
+        // A ratio between other subjects says nothing about the new ones.
+        if tree.subjects(&topics) != tree.subjects(&exercise.topics) {
+            exercise.shares = None;
+        }
+        exercise.topics = topics;
+    }
+    if let Some(value) = body.get("difficulty") {
+        exercise.difficulty = input::rating(
+            value,
+            "stem.difficultyRequired",
+            "Rate the difficulty of each exercise, from 1 to 5",
+        )?;
+    }
+    if let Some(value) = body.get("shares") {
+        exercise.shares = read_shares(&tree, value, &exercise.topics)?;
+    }
+    if let Some(value) = body.get("unsure") {
+        exercise.unsure = input::flag(value, "unsure")?;
+    }
+    if let Some(value) = body.get("retired") {
+        exercise.retired = input::flag(value, "retired")?;
+    }
+    if let Some(value) = body.get("note") {
+        exercise.note = input::note(value)?;
+    }
+    Ok(())
+}
+
+/// A review must be able to point to a wrong or unsure exercise.
+fn check_text(exercise: &Exercise, has_wrong: bool) -> Result<()> {
+    let place = &exercise.place;
+    if place.number.is_none() && place.text.is_none() && (has_wrong || exercise.unsure) {
+        let message = "Write where each wrong or unsure exercise is, so you can find it for a review";
+        return Err(Error::new("stem.exerciseTextRequired", 400, message));
+    }
+    Ok(())
+}
+
+fn read_result(value: &Value) -> Result<Outcome> {
+    let result = serde_json::from_value(value.clone());
+    result.map_err(|_| Error::new("stem.resultRequired", 400, "Mark each exercise as right or wrong"))
+}
+
+fn read_seconds(value: &Value) -> Result<Option<i64>> {
+    input::whole(value, "seconds", 0, MAX_SECONDS)
+}
+
+/// The rows of a log request, as changes of exercises and attempts.
+pub struct Rows {
+    pub changes: Vec<Change>,
+    /// The topics of the exercises.
+    pub topics: Vec<String>,
+    pub count: usize,
+}
+
+/// The log that the rows belong to.
+pub struct RowsOf<'a> {
+    pub log: &'a str,
+    pub date: DateTime<Utc>,
+    pub resource: Option<&'a str>,
+    /// Gives the attempts of a repeated save the same IDs.
+    pub operation: Option<&'a str>,
+}
+
+/// The exercise of a row. A row names it by its place, by its ID, or by the attempt that it had.
+/// The place is `None` when the exercise keeps its own.
+fn locate(store: &Store, of: &RowsOf, row: &Value, attempt: &str, old: Option<&Exercise>) -> Result<(String, Option<Place>)> {
+    let place = &row["where"];
+    if place.is_null() {
+        if let Some(id) = row["exerciseId"].as_str() {
+            return if store.exercises().contains_key(id) { Ok((id.into(), None)) } else { Err(not_found()) };
+        }
+        if let Some(old) = old {
+            return Ok((old.id.clone(), None));
+        }
+    }
+    let place = read_place(store, place, of.resource)?;
+    let id = match (&place.resource_id, place.number, old) {
+        (Some(resource), Some(number), _) => Place::exercise_id(resource, place.section_id.as_deref(), number),
+        (_, _, Some(old)) if old.place.number.is_none() => old.id.clone(),
+        _ => id_of(&format!("exercise/{attempt}")),
+    };
+    Ok((id, Some(place)))
+}
+
+/// Reads all rows of a log. A row with `attemptId` changes that attempt. A row without it is a new
+/// attempt. An attempt of the log that no row names goes.
+pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
+    let rows = value.as_array().ok_or_else(|| Error::invalid("exercises"))?;
+    let tried: HashSet<&str> = store.attempts().values().map(|attempt| attempt.exercise_id.as_str()).collect();
+    let before: Vec<&Attempt> =
+        store.attempts().values().filter(|attempt| attempt.log_id.as_deref() == Some(of.log)).collect();
+    let mut exercises: BTreeMap<String, Exercise> = BTreeMap::new();
+    let mut attempts: Vec<Attempt> = Vec::new();
+    for (order, row) in (0..).zip(rows) {
+        let old = match row["attemptId"].as_str() {
+            Some(id) => Some(*before.iter().find(|attempt| attempt.id == id).ok_or_else(attempt_not_found)?),
+            None => None,
+        };
+        let id = match (old, of.operation) {
+            (Some(attempt), _) => attempt.id.clone(),
+            (None, Some(operation)) => id_of(&format!("attempt/{operation}/{order}")),
+            (None, None) => new_id(),
+        };
+        if attempts.iter().any(|attempt| attempt.id == id) {
+            return Err(Error::invalid("exercises"));
+        }
+        let old_exercise = old.and_then(|attempt| store.exercises().get(&attempt.exercise_id));
+        let (exercise_id, place) = locate(store, of, row, &id, old_exercise)?;
+        let saved = store.exercises().get(&exercise_id);
+        let known = exercises.remove(&exercise_id).or_else(|| saved.filter(|saved| tried.contains(saved.id.as_str())).cloned());
+        let mut fields = row.clone();
+        let mut exercise = match (known, old_exercise) {
+            (Some(exercise), _) => exercise,
+            // The row got another number, so the new exercise starts with the fields of the old one.
+            (None, Some(old)) => Exercise { id: exercise_id.clone(), ..old.clone() },
+            (None, None) => {
+                // A new exercise must have these fields, so a missing one is an error.
+                for field in ["topics", "difficulty"] {
+                    if row.get(field).is_none() {
+                        fields[field] = Value::Null;
+                    }
+                }
+                Exercise {
+                    id: exercise_id.clone(),
+                    place: saved.map(|saved| saved.place.clone()).unwrap_or_default(),
+                    topics: Vec::new(),
+                    difficulty: 0,
+                    shares: None,
+                    unsure: false,
+                    retired: false,
+                    note: String::new(),
+                    other: Default::default(),
+                }
+            }
+        };
+        if let Some(place) = place {
+            exercise.place = place;
+        }
+        change(store, &mut exercise, &fields)?;
+        let result = match (row.get("result"), old) {
+            (None, Some(old)) => old.result,
+            _ => read_result(&row["result"])?,
+        };
+        let seconds = match (row.get("seconds"), old) {
+            (None, Some(old)) => old.seconds,
+            _ => read_seconds(&row["seconds"])?,
+        };
+        check_text(&exercise, result == Outcome::Wrong)?;
+        attempts.push(Attempt {
+            id,
+            exercise_id: exercise_id.clone(),
+            log_id: Some(of.log.into()),
+            date: of.date,
+            order,
+            result,
+            origin: Origin::Log,
+            seconds,
+            other: old.map(|old| old.other.clone()).unwrap_or_default(),
+        });
+        exercises.insert(exercise_id, exercise);
+    }
+    let topics = exercises.values().flat_map(|exercise| exercise.topics.iter().cloned()).collect();
+    let mut changes: Vec<Change> = exercises
+        .into_values()
+        .filter(|exercise| store.exercises().get(&exercise.id) != Some(exercise))
+        .map(Change::put)
+        .collect();
+    let gone = before.iter().filter(|old| !attempts.iter().any(|attempt| attempt.id == old.id));
+    changes.extend(gone.map(|old| Change::Delete(Kind::Attempt, old.id.clone())));
+    let count = attempts.len();
+    let changed = attempts.into_iter().filter(|attempt| store.attempts().get(&attempt.id) != Some(attempt));
+    changes.extend(changed.map(Change::put));
+    Ok(Rows { changes, topics, count })
+}
+
+/// Changes an exercise and returns its ID. Another place gives another ID, and the attempts move
+/// with it. With `join`, the exercise at the new place gets the attempts.
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
+    let (exercise, attempts): (Exercise, Vec<Attempt>) = {
+        let tried = find(store, id)?;
+        (tried.exercise.clone(), tried.attempts.into_iter().cloned().collect())
+    };
+    let mut changed = exercise.clone();
+    change(store, &mut changed, body)?;
+    let place = match body.get("where").filter(|place| !place.is_null()) {
+        Some(value) => read_place(store, value, exercise.place.resource_id.as_deref())?,
+        None => exercise.place.clone(),
+    };
+    let has_wrong = attempts.iter().any(|attempt| attempt.result == Outcome::Wrong);
+    let target = match (&place.resource_id, place.number) {
+        (Some(resource), Some(number)) => Place::exercise_id(resource, place.section_id.as_deref(), number),
+        _ if exercise.place.number.is_none() => exercise.id.clone(),
+        _ => new_id(),
+    };
+    changed.place = place;
+    check_text(&changed, has_wrong)?;
+    if target == exercise.id {
+        store.apply(vec![Change::put(changed)])?;
+        return Ok(target);
+    }
+    let mut changes: Vec<Change> = Vec::new();
+    if find(store, &target).is_ok() {
+        if body["join"] != true {
+            let message = "Another exercise already has this number";
+            return Err(Error::new("stem.exerciseExists", 409, message));
+        }
+    } else {
+        changed.id = target.clone();
+        changes.push(Change::put(changed));
+    }
+    changes.extend(attempts.into_iter().map(|attempt| {
+        Change::put(Attempt { exercise_id: target.clone(), ..attempt })
+    }));
+    store.apply(changes)?;
+    Ok(target)
+}
+
+/// Deletes all attempts of an exercise.
+pub fn delete(store: &mut Store, id: &str) -> Result<()> {
+    let attempts = find(store, id)?.attempts;
+    let changes = attempts.iter().map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
+    store.apply(changes)
+}
+
+/// Adds an attempt that belongs to no log, such as an answer on the review screen.
+pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<&str>) -> Result<()> {
+    let exercise = find(store, id)?.exercise;
+    let attempt_id = operation.map_or_else(new_id, |key| id_of(&format!("attempt/{key}")));
+    if store.attempts().contains_key(&attempt_id) {
+        return Ok(());
+    }
+    let result = read_result(&body["result"])?;
+    check_text(exercise, result == Outcome::Wrong)?;
+    let attempt = Attempt {
+        id: attempt_id,
+        exercise_id: id.into(),
+        log_id: None,
+        date: if body["date"].is_null() { Utc::now() } else { input::date(&body["date"])? },
+        order: 0,
+        result,
+        origin: Origin::Review,
+        seconds: read_seconds(&body["seconds"])?,
+        other: Default::default(),
+    };
+    store.apply(vec![Change::put(attempt)])
+}
+
+/// Changes the result or the time of an attempt. Returns its exercise.
+pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<String> {
+    let mut attempt = store.attempts().get(id).cloned().ok_or_else(attempt_not_found)?;
+    if let Some(value) = body.get("result") {
+        attempt.result = read_result(value)?;
+    }
+    if let Some(value) = body.get("seconds") {
+        attempt.seconds = read_seconds(value)?;
+    }
+    let exercise = store.exercises().get(&attempt.exercise_id).ok_or_else(not_found)?;
+    check_text(exercise, attempt.result == Outcome::Wrong)?;
+    let exercise = exercise.id.clone();
+    store.apply(vec![Change::put(attempt)])?;
+    Ok(exercise)
+}
+
+/// Takes an attempt back.
+pub fn delete_attempt(store: &mut Store, id: &str) -> Result<()> {
+    if !store.attempts().contains_key(id) {
+        return Err(attempt_not_found());
+    }
+    store.apply(vec![Change::Delete(Kind::Attempt, id.into())])
+}

@@ -33,7 +33,7 @@ impl App {
             "repository": store.sync_info("repository"),
             "lastSyncAt": store.sync_info("lastSyncAt"),
             "lastError": store.sync_info("lastError"),
-            "pending": store.sync_pending_count(),
+            "pending": store.sync_pending_count() + self.stem.pending_count(),
             "syncing": self.sync_lock.try_lock().is_err(),
         })
     }
@@ -43,7 +43,7 @@ impl App {
         let _one = self.sync_lock.lock().await;
         let Some((repository, token, branch)) = settings(&self.store()) else { return Ok(None) };
         let remote = GitHub::new(&repository, &token, &branch);
-        let result = sync::run(&self.store, &self.uploads, &remote).await;
+        let result = sync::run(&self.store, &self.stem, &self.uploads, &remote).await;
         if let Err(error) = &result {
             let _ = self.store().set_sync_info(&[("lastError", Some(&error.message))]);
         }
@@ -64,7 +64,8 @@ impl App {
 
     /// Sends the last changes before the app closes.
     pub(crate) async fn sync_before_close(&self) {
-        if settings(&self.store()).is_none() || self.store().sync_pending_count() == 0 {
+        let pending = self.store().sync_pending_count() + self.stem.pending_count();
+        if settings(&self.store()).is_none() || pending == 0 {
             return;
         }
         if let Ok(Err(error)) = tokio::time::timeout(LAST_SYNC, self.sync_now()).await {
@@ -98,6 +99,7 @@ async fn connect(State(app): State<App>, Body(body): Body) -> Result<Json<Value>
         // Another repository gets all data again, and this computer reads all its files again.
         if saved.as_deref() != Some(repository.as_str()) {
             store.clear_sync_info("applied:")?;
+            app.stem.forget_repository()?;
             store.set_sync_info(&[("owner", None), ("joined", None), ("seeded", None), ("lastSyncAt", None)])?;
         }
         store.set_sync_info(&[

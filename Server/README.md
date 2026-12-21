@@ -11,7 +11,7 @@ cargo run --release
 
 | Variable | Use | Default |
 | --- | --- | --- |
-| `DATA_PATH` | Folder of `nihongotracker.db`, `uploads/`, and `cache/` | The app data folder of the operating system |
+| `DATA_PATH` | Folder of `nihongotracker.db`, `stem.db`, `uploads/`, and `cache/` | The app data folder of the operating system |
 | `FRONTEND_PATH` | Folder of the built frontend | None, so only the API runs |
 | `HOST`, `PORT` | Address of the server | `127.0.0.1`, `3000` |
 | `PHONE_PORT` | Port for the Android app. The server opens it only while the user lets phones connect | `3001` |
@@ -85,6 +85,13 @@ cargo run --release
 - `tests/rules.rs` compares XP, levels, and days with results of the old TypeScript server, saved in `tests/fixtures`.
 - `tests/sources.rs` does the same for title scores and the titles of the sources. `tests/discovery.rs` does it for Browse and the recommendations, and `tests/texthooker.rs` for the session analysis. `tests/common/sources.rs` is a small copy of the sources for the other tests. Scripts that read the old server made the saved results, and the repository no longer has them. Keep the saved results as they are, and change a result by hand only when a rule of this server changes on purpose.
 
+### STEM
+
+- The crate in `Stem/` tracks the study of STEM subjects. It has its own database (`stem.db`), rules, errors, and tests. Read `Stem/README.md`.
+- `stem.rs` is the only module that connects it: the routes at `/api/stem`, the sync, the backups, and the checkpoint when the server stops. The Cargo feature `stem` turns it on. It is on by default, and without it `stem.db` stays as it is.
+- One sync carries both databases. STEM has files of its own in `stem/devices/<device>/`. A version without STEM does not read them.
+- A backup has the copy of `stem.db` in the table `backup_databases`. A version without STEM ignores this table. A backup from before STEM does not change the STEM data. A restore keeps the STEM data of before in `stem-before-restore.db`.
+
 ### Languages
 
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.
@@ -154,5 +161,6 @@ To do:
 - [x] CSV export, log file import, and backups
 - [x] Delete `Backend/` and `Desktop/`
 - [x] Sync between computers through a private GitHub repository
+- [ ] STEM study tracking (`Stem/`): the server part is done. `docs/stem-plan.md` has the next phases
 
 Decide later: achievements, because this repository has no achievement data.

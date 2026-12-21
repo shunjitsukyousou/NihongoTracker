@@ -1,0 +1,394 @@
+//! The sync between computers, without `Server/`: a list of files in place of the repository.
+mod common;
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use common::{computer, id, names, with, Computer};
+use nihongotracker_stem::Store;
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
+use serde_json::{json, Value};
+
+/// The files of all computers by their path.
+#[derive(Default)]
+struct Repository(BTreeMap<String, Vec<Value>>);
+
+impl Repository {
+    /// One sync of a computer, as `Server/` does it.
+    fn sync(&mut self, computer: &Computer) {
+        let mut store = computer.stem.store();
+        store.start_sending().unwrap();
+        let own = store.device().to_string();
+        let applied = store.applied().unwrap();
+        for (path, entries) in &self.0 {
+            if !path.starts_with(&own) && !applied.contains(path) {
+                store.apply_file(path, entries).unwrap();
+            }
+        }
+        while let Some((first, last, entries)) = pending(&store) {
+            let known = self.0.insert(format!("{own}/{first:012}-{last:012}"), entries);
+            assert!(known.is_none(), "a file never changes");
+            store.sent(last).unwrap();
+        }
+    }
+}
+
+/// Small files, so the tests also cover changes of one request in two files.
+fn pending(store: &Store) -> Option<(i64, i64, Vec<Value>)> {
+    let entries = store.pending(7).unwrap();
+    let (first, last) = (entries.first()?.0, entries.last()?.0);
+    Some((first, last, entries.iter().map(|(_, entry)| serde_json::from_str(entry).unwrap()).collect()))
+}
+
+/// Waits, so the next change is newer for all computers.
+async fn later() {
+    tokio::time::sleep(Duration::from_millis(3)).await;
+}
+
+/// All data that a computer shows.
+async fn shown(computer: &Computer) -> Value {
+    let mut books = Vec::new();
+    for book in names(&computer.get("/resources").await, "_id") {
+        books.push(computer.get(&format!("/resources/{book}")).await);
+    }
+    let mut exercises = Vec::new();
+    for exercise in names(&computer.get("/exercises").await, "_id") {
+        exercises.push(computer.get(&format!("/exercises/{exercise}")).await);
+    }
+    json!([computer.get("/topics").await, books, computer.get("/logs?limit=500").await, exercises])
+}
+
+async fn row(app: &Computer, section: &str, number: i64, result: &str) -> Value {
+    let topic = app.topic("Math/Combinatorics").await;
+    json!({ "where": { "sectionId": section, "number": number }, "topics": [topic], "difficulty": 3, "result": result })
+}
+
+/// Two computers that both have one book with one section.
+async fn with_book(repository: &mut Repository) -> (Computer, Computer, String, String) {
+    let (one, two) = (computer(), computer());
+    let book = one.add_book(&[]).await;
+    let section = one.add_section(&book, "5.1").await;
+    repository.sync(&one);
+    repository.sync(&two);
+    (one, two, book, section)
+}
+
+#[tokio::test]
+async fn the_first_topics_do_not_double_and_do_not_undo_a_change() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let algebra = one.topic("Math/Algebra").await;
+    one.call("PATCH", &format!("/topics/{algebra}"), json!({ "name": "Algebra 1" })).await;
+    one.call("DELETE", &format!("/topics/{}", one.topic("Math/Trigonometry").await), json!({})).await;
+    repository.sync(&one);
+    later().await;
+    // The second computer is newer, but its first topics are not a change of the user.
+    let late = computer();
+    for computer in [&two, &late, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&two, &late] {
+        assert_eq!(shown(computer).await, shown(&one).await);
+        let topics = names(&computer.get("/topics").await, "name");
+        assert_eq!(topics.len(), 43);
+        assert!(topics.contains(&"Algebra 1".into()));
+    }
+}
+
+#[tokio::test]
+async fn data_from_before_the_first_sync_joins_by_its_real_age() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let algebra = one.topic("Math/Algebra").await;
+    let path = format!("/topics/{algebra}");
+    one.call("PATCH", &path, json!({ "name": "Old name" })).await;
+    later().await;
+    two.call("PATCH", &path, json!({ "name": "New name" })).await;
+    // The computer with the older change connects last.
+    for computer in [&two, &one, &two] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        assert_eq!(computer.topic("Math/New name").await, algebra);
+    }
+}
+
+#[tokio::test]
+async fn two_computers_that_log_the_same_new_exercise_get_one() {
+    let mut repository = Repository::default();
+    let (one, two, book, section) = with_book(&mut repository).await;
+    for (computer, day, result) in [(&one, 2, "right"), (&two, 1, "wrong")] {
+        let rows = [row(computer, &section, 14, result).await, row(computer, &section, 14 + day, "right").await];
+        let log = json!({ "resourceId": book, "date": format!("2026-12-0{day}T10:00:00Z"), "exercises": rows });
+        computer.call("POST", "/logs", log).await;
+    }
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        let list = computer.get(&format!("/exercises?section={section}")).await;
+        assert_eq!(list.as_array().unwrap().len(), 3);
+        let fourteen = computer.get(&format!("/exercises/{}", id(&list[0]))).await;
+        assert_eq!(names(&fourteen["attempts"], "result"), ["wrong", "right"], "all attempts, in the order of their dates");
+        assert_eq!(names(&fourteen["attempts"], "source"), ["first", "redo"], "only one is the first try");
+        assert_eq!(computer.get("/logs").await["total"], 2);
+    }
+    assert_eq!(shown(&one).await, shown(&two).await);
+}
+
+#[tokio::test]
+async fn attempts_join_and_an_undo_stays() {
+    let mut repository = Repository::default();
+    let (one, two, book, section) = with_book(&mut repository).await;
+    let log = json!({ "resourceId": book, "date": "2026-12-01T10:00:00Z", "exercises": [row(&one, &section, 1, "wrong").await] });
+    let log = one.call("POST", "/logs", log).await;
+    let path = format!("/exercises/{}", log["exercises"][0]["exerciseId"].as_str().unwrap());
+    repository.sync(&one);
+    repository.sync(&two);
+
+    let review = |day: i64| json!({ "result": "right", "date": format!("2026-12-0{day}T10:00:00Z") });
+    let undone = one.call("POST", &format!("{path}/attempts"), review(2)).await;
+    repository.sync(&one);
+    two.call("POST", &format!("{path}/attempts"), review(3)).await;
+    // The first computer takes its answer back while the second one still has it.
+    one.call("DELETE", &format!("/attempts/{}", id(&undone["attempts"][1])), json!({})).await;
+    for _ in 0..2 {
+        for computer in [&two, &one] {
+            repository.sync(computer);
+        }
+    }
+    for computer in [&one, &two] {
+        let dates = names(&computer.get(&path).await["attempts"], "date");
+        assert_eq!(dates, ["2026-12-01T10:00:00.000Z", "2026-12-03T10:00:00.000Z"], "the undo stays, the other review stays");
+    }
+}
+
+#[tokio::test]
+async fn a_review_survives_the_deletion_of_the_log_on_another_computer() {
+    let mut repository = Repository::default();
+    let (one, two, book, section) = with_book(&mut repository).await;
+    let log = json!({ "resourceId": book, "exercises": [row(&one, &section, 1, "wrong").await] });
+    let log = one.call("POST", "/logs", log).await;
+    let path = format!("/exercises/{}", log["exercises"][0]["exerciseId"].as_str().unwrap());
+    repository.sync(&one);
+    repository.sync(&two);
+    one.call("DELETE", &format!("/logs/{}", id(&log)), json!({})).await;
+    two.call("POST", &format!("{path}/attempts"), json!({ "result": "right" })).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        assert_eq!(computer.get(&path).await["tries"], 1);
+        assert_eq!(computer.get("/logs").await["total"], 0);
+    }
+}
+
+#[tokio::test]
+async fn a_deleted_topic_does_not_undo_changes_of_its_records() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let (math, algebra) = (one.topic("Math").await, one.topic("Math/Algebra").await);
+    let log = one.call("POST", "/logs", json!({ "topics": [algebra], "minutes": 10 })).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    let path = format!("/logs/{}", id(&log));
+    two.call("PATCH", &path, json!({ "note": "written offline" })).await;
+    let offline = two.call("POST", "/logs", json!({ "topics": [algebra], "minutes": 20 })).await;
+    later().await;
+    one.call("DELETE", &format!("/topics/{algebra}"), json!({})).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        let log = computer.get(&path).await;
+        assert_eq!((&log["note"], &log["topics"]), (&json!("written offline"), &json!([math])));
+        assert_eq!(computer.get(&format!("/logs/{}", id(&offline))).await["topics"], json!([math]));
+    }
+}
+
+#[tokio::test]
+async fn opposite_moves_give_the_same_tree_on_both_computers() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let (gases, solutions) = (one.topic("Chemistry/Gases").await, one.topic("Chemistry/Solutions").await);
+    let book = one.add_book(&[]).await;
+    let (first, second) = (one.add_section(&book, "1").await, one.add_section(&book, "2").await);
+    repository.sync(&one);
+    repository.sync(&two);
+    one.call("PATCH", &format!("/topics/{gases}"), json!({ "parents": [solutions] })).await;
+    two.call("PATCH", &format!("/topics/{solutions}"), json!({ "parents": [gases] })).await;
+    one.call("PATCH", &format!("/sections/{first}"), json!({ "parent": second })).await;
+    two.call("PATCH", &format!("/sections/{second}"), json!({ "parent": first })).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    assert_eq!(shown(&one).await, shown(&two).await);
+    let topics = names(&one.get("/topics").await, "name");
+    assert!(topics.contains(&"Gases".into()) && topics.contains(&"Solutions".into()), "no topic is lost");
+    assert_eq!(one.get(&format!("/resources/{book}")).await["sections"].as_array().unwrap().len(), 2);
+    // The user can repair the tree.
+    let chemistry = one.topic("Chemistry").await;
+    for topic in [&gases, &solutions] {
+        one.call("PATCH", &format!("/topics/{topic}"), json!({ "parents": [chemistry] })).await;
+    }
+}
+
+#[tokio::test]
+async fn opposite_merges_keep_one_topic() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let (gases, solutions) = (one.topic("Chemistry/Gases").await, one.topic("Chemistry/Solutions").await);
+    let log = one.call("POST", "/logs", json!({ "topics": [solutions], "minutes": 10 })).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    one.call("POST", &format!("/topics/{gases}/merge"), json!({ "into": solutions })).await;
+    two.call("POST", &format!("/topics/{solutions}/merge"), json!({ "into": gases })).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        assert_eq!(computer.get(&format!("/logs/{}", id(&log))).await["topics"], json!([gases]));
+        assert_eq!(computer.topic("Chemistry/Gases").await, gases);
+    }
+    one.call("DELETE", &format!("/topics/{gases}"), json!({})).await;
+    let chemistry = one.topic("Chemistry").await;
+    assert_eq!(one.get(&format!("/logs/{}", id(&log))).await["topics"], json!([chemistry]));
+}
+
+#[tokio::test]
+async fn a_restored_copy_goes_to_the_other_computers() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let algebra = one.topic("Math/Algebra").await;
+    one.call("POST", "/logs", json!({ "topics": [algebra], "minutes": 10 })).await;
+    let file = std::env::temp_dir().join(format!("stem-copy-{}.db", one.stem.store().device()));
+    one.stem.store().copy_to(&file).unwrap();
+    one.call("POST", "/logs", json!({ "topics": [algebra], "minutes": 20 })).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    let copy = Store::open(&file).unwrap();
+    assert_ne!(copy.device(), one.stem.store().device(), "a copy has no values of the sync");
+    one.stem.store().replace_with(&copy).unwrap();
+    drop(copy);
+    std::fs::remove_file(&file).unwrap();
+    repository.sync(&one);
+    repository.sync(&two);
+    for computer in [&one, &two] {
+        let logs = computer.get("/logs").await;
+        assert_eq!((&logs["total"], &logs["logs"][0]["minutes"]), (&json!(1), &json!(10)));
+    }
+}
+
+#[tokio::test]
+async fn another_repository_gets_everything_again() {
+    let (mut old, mut new) = (Repository::default(), Repository::default());
+    let (one, two) = (computer(), computer());
+    one.add_book(&[]).await;
+    old.sync(&one);
+    one.stem.store().forget_repository().unwrap();
+    new.sync(&one);
+    new.sync(&two);
+    assert_eq!(shown(&one).await, shown(&two).await);
+}
+
+#[tokio::test]
+async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let entry = |kind: &str, id: &str, body: Value| json!({ "kind": kind, "id": id, "s": "8999999999999999-x", "b": body });
+    let body = json!({ "_id": algebra, "name": "Algebra", "parents": [app.topic("Math").await], "icon": "sigma" });
+    let entries = [
+        entry("topic", &algebra, body),
+        entry("goal", "g", json!({ "_id": "g" })),
+        entry("log", "a", json!({ "_id": "b" })),
+        json!({ "kind": "topic" }),
+        json!(7),
+    ];
+    assert_eq!(app.stem.store().apply_file("x/1", &entries).unwrap(), 1);
+    assert!(app.stem.store().applied().unwrap().contains("x/1"));
+    app.call("PATCH", &format!("/topics/{algebra}"), json!({ "order": 9 })).await;
+    let mut store = app.stem.store();
+    store.start_sending().unwrap();
+    let sent = store.pending(100).unwrap().into_iter().map(|(_, text)| serde_json::from_str::<Value>(&text).unwrap());
+    let sent = sent.into_iter().find(|entry| entry["id"] == algebra.as_str()).unwrap();
+    assert_eq!((&sent["b"]["icon"], &sent["b"]["order"]), (&json!("sigma"), &json!(9)));
+    assert!(sent["s"].as_str().unwrap() > "8999999999999999-x", "a change is newer than all known changes");
+}
+
+#[test]
+fn opens_a_file_again() {
+    let folder = std::env::temp_dir().join(format!("stem-open-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("stem.db");
+    let device = Store::open(&file).unwrap().device().to_string();
+    let store = Store::open(&file).unwrap();
+    assert_eq!(store.device(), device);
+    assert_eq!(store.pending_count(), 0);
+    drop(store);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Random changes and syncs on three computers. In the end, all of them must show the same data.
+#[tokio::test]
+async fn random_changes_give_the_same_data_everywhere() {
+    for seed in 0..6 {
+        let mut random = StdRng::seed_from_u64(seed);
+        let mut repository = Repository::default();
+        let computers = [computer(), with(Store::in_memory().unwrap()), computer()];
+        let book = computers[0].add_book(&[]).await;
+        for name in ["1", "2", "3"] {
+            computers[0].add_section(&book, name).await;
+        }
+        for computer in &computers {
+            repository.sync(computer);
+        }
+        for step in 0..150 {
+            let computer = &computers[random.random_range(0..3)];
+            change(computer, &book, &mut random, step).await;
+            if random.random_range(0..6) == 0 {
+                repository.sync(&computers[random.random_range(0..3)]);
+            }
+        }
+        for _ in 0..2 {
+            for computer in &computers {
+                repository.sync(computer);
+            }
+        }
+        let first = shown(&computers[0]).await;
+        assert!(first[2]["total"].as_i64().unwrap() > 5, "the changes made logs");
+        for computer in &computers[1..] {
+            assert_eq!(shown(computer).await, first, "seed {seed}");
+        }
+    }
+}
+
+/// One random request. The server can refuse it, for example a loop in the tree.
+async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
+    let mut pick = |list: Vec<String>| (!list.is_empty()).then(|| list[random.random_range(0..list.len())].clone());
+    let topics = names(&app.get("/topics").await, "_id");
+    let (topic, other) = (pick(topics.clone()).unwrap(), pick(topics).unwrap());
+    let sections = names(&app.get(&format!("/resources/{book}")).await["sections"], "_id");
+    let (section, chapter) = (pick(sections.clone()), pick(sections));
+    let log = pick(names(&app.get("/logs?limit=500").await["logs"], "_id"));
+    let exercise = pick(names(&app.get("/exercises").await, "_id"));
+    let result = if random.random_range(0..2) == 0 { "right" } else { "wrong" };
+    let number = random.random_range(1..12);
+    let place = json!({ "sectionId": section, "number": number });
+    let row = json!({ "where": place, "topics": [topic], "difficulty": 1 + number % 5, "result": result });
+    let request = match (random.random_range(0..14), log, exercise) {
+        (0, ..) => ("POST", "/topics".to_string(), json!({ "name": format!("T{step}"), "parents": [topic] })),
+        (1, ..) => ("PATCH", format!("/topics/{topic}"), json!({ "parents": [other] })),
+        (2, ..) => ("DELETE", format!("/topics/{topic}"), json!({})),
+        (3, ..) => ("POST", format!("/topics/{topic}/merge"), json!({ "into": other })),
+        (4, ..) => ("PATCH", format!("/sections/{}", section.unwrap_or_default()), json!({ "parent": chapter })),
+        (5, Some(log), _) => ("DELETE", format!("/logs/{log}"), json!({})),
+        (6, Some(log), _) => ("PATCH", format!("/logs/{log}"), json!({ "exercises": [row], "minutes": number })),
+        (7 | 8, _, Some(exercise)) => ("POST", format!("/exercises/{exercise}/attempts"), json!({ "result": result })),
+        (9, _, Some(exercise)) => ("PATCH", format!("/exercises/{exercise}"), json!({ "where": place, "join": true })),
+        (10, _, Some(exercise)) => ("DELETE", format!("/exercises/{exercise}"), json!({})),
+        _ => ("POST", "/logs".to_string(), json!({ "resourceId": book, "exercises": [row.clone(), row] })),
+    };
+    let (status, answer) = app.send(request.0, &request.1, None, request.2).await;
+    assert!(status < 500, "{} {}: {answer}", request.0, request.1);
+}

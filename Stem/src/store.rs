@@ -1,0 +1,568 @@
+//! The STEM database. SQLite keeps the data, and memory holds a copy. Each change goes to SQLite
+//! first, so a failed write leaves the copy as it was.
+//!
+//! The store also keeps what the sync needs. Each record has a stamp of its newest change, also a
+//! deleted record. The newest stamp wins, so all computers get the same data in any order.
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
+
+use rusqlite::{params, Connection, Transaction};
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+use crate::model::{new_id, Attempt, Exercise, Log, Resource, Section, Topic};
+use crate::seeds;
+
+/// Raise this for each new kind of record, and remove the `applied:` values of `sync_info` in that
+/// migration. An older version skips records that it does not know, so it must read the files of
+/// the other computers again after an update. The stamps make a second read safe.
+pub const SCHEMA_VERSION: i64 = 1;
+const SCHEMA: &str = "
+CREATE TABLE documents (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  PRIMARY KEY (kind, id)
+) STRICT;
+CREATE TABLE logs (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  body TEXT NOT NULL
+) STRICT;
+CREATE TABLE attempts (
+  id TEXT PRIMARY KEY,
+  exercise_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  body TEXT NOT NULL
+) STRICT;
+CREATE TABLE sync_stamps (
+  key TEXT PRIMARY KEY,
+  stamp TEXT NOT NULL
+) STRICT;
+CREATE TABLE sync_out (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL
+) STRICT;
+CREATE TABLE sync_info (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) STRICT;
+";
+/// The stamp of a topic that the user never changed. Any change of any computer is newer.
+const SEED_STAMP: &str = "0000000000000000-seed";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Topic,
+    Resource,
+    Section,
+    Exercise,
+    Log,
+    Attempt,
+}
+
+impl Kind {
+    const ALL: [Kind; 6] = [Kind::Topic, Kind::Resource, Kind::Section, Kind::Exercise, Kind::Log, Kind::Attempt];
+
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Topic => "topic",
+            Kind::Resource => "resource",
+            Kind::Section => "section",
+            Kind::Exercise => "exercise",
+            Kind::Log => "log",
+            Kind::Attempt => "attempt",
+        }
+    }
+
+    fn from_name(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    fn key(self, id: &str) -> String {
+        format!("{}/{id}", self.name())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Record {
+    Topic(Topic),
+    Resource(Resource),
+    Section(Section),
+    Exercise(Exercise),
+    Log(Log),
+    Attempt(Attempt),
+}
+
+impl Record {
+    fn read(kind: Kind, body: Value) -> serde_json::Result<Self> {
+        Ok(match kind {
+            Kind::Topic => Self::Topic(serde_json::from_value(body)?),
+            Kind::Resource => Self::Resource(serde_json::from_value(body)?),
+            Kind::Section => Self::Section(serde_json::from_value(body)?),
+            Kind::Exercise => Self::Exercise(serde_json::from_value(body)?),
+            Kind::Log => Self::Log(serde_json::from_value(body)?),
+            Kind::Attempt => Self::Attempt(serde_json::from_value(body)?),
+        })
+    }
+
+    fn body(&self) -> serde_json::Result<Value> {
+        match self {
+            Self::Topic(record) => serde_json::to_value(record),
+            Self::Resource(record) => serde_json::to_value(record),
+            Self::Section(record) => serde_json::to_value(record),
+            Self::Exercise(record) => serde_json::to_value(record),
+            Self::Log(record) => serde_json::to_value(record),
+            Self::Attempt(record) => serde_json::to_value(record),
+        }
+    }
+
+    fn name(&self) -> (Kind, &str) {
+        match self {
+            Self::Topic(record) => (Kind::Topic, &record.id),
+            Self::Resource(record) => (Kind::Resource, &record.id),
+            Self::Section(record) => (Kind::Section, &record.id),
+            Self::Exercise(record) => (Kind::Exercise, &record.id),
+            Self::Log(record) => (Kind::Log, &record.id),
+            Self::Attempt(record) => (Kind::Attempt, &record.id),
+        }
+    }
+}
+
+macro_rules! records {
+    ($($kind:ident),*) => {
+        $(impl From<$kind> for Record {
+            fn from(record: $kind) -> Self {
+                Self::$kind(record)
+            }
+        })*
+    };
+}
+records!(Topic, Resource, Section, Exercise, Log, Attempt);
+
+#[derive(Clone, Debug)]
+pub enum Change {
+    Put(Box<Record>),
+    Delete(Kind, String),
+}
+
+impl Change {
+    pub fn put(record: impl Into<Record>) -> Self {
+        Self::Put(Box::new(record.into()))
+    }
+
+    fn key(&self) -> String {
+        match self {
+            Change::Put(record) => {
+                let (kind, id) = record.name();
+                kind.key(id)
+            }
+            Change::Delete(kind, id) => kind.key(id),
+        }
+    }
+}
+
+/// Writes one change into the tables of its kind.
+fn write(tx: &Transaction, change: &Change) -> Result<()> {
+    match change {
+        Change::Put(record) => {
+            let body = record.body()?;
+            let text = body.to_string();
+            match record.as_ref() {
+                Record::Log(log) => tx
+                    .prepare_cached("INSERT OR REPLACE INTO logs (id, date, body) VALUES (?1, ?2, ?3)")?
+                    .execute(params![log.id, body["date"].as_str(), text])?,
+                Record::Attempt(attempt) => tx
+                    .prepare_cached("INSERT OR REPLACE INTO attempts (id, exercise_id, date, body) VALUES (?1, ?2, ?3, ?4)")?
+                    .execute(params![attempt.id, attempt.exercise_id, body["date"].as_str(), text])?,
+                _ => {
+                    let (kind, id) = record.name();
+                    tx.prepare_cached("INSERT OR REPLACE INTO documents (kind, id, body) VALUES (?1, ?2, ?3)")?
+                        .execute(params![kind.name(), id, text])?
+                }
+            };
+        }
+        Change::Delete(Kind::Log, id) => {
+            tx.execute("DELETE FROM logs WHERE id = ?1", [id])?;
+        }
+        Change::Delete(Kind::Attempt, id) => {
+            tx.execute("DELETE FROM attempts WHERE id = ?1", [id])?;
+        }
+        Change::Delete(kind, id) => {
+            tx.execute("DELETE FROM documents WHERE kind = ?1 AND id = ?2", [kind.name(), id])?;
+        }
+    }
+    Ok(())
+}
+
+fn write_stamp(tx: &Transaction, key: &str, stamp: &str) -> Result<()> {
+    tx.prepare_cached("INSERT OR REPLACE INTO sync_stamps (key, stamp) VALUES (?1, ?2)")?.execute([key, stamp])?;
+    Ok(())
+}
+
+fn write_info(tx: &Connection, key: &str, value: &str) -> Result<()> {
+    tx.execute("INSERT OR REPLACE INTO sync_info (key, value) VALUES (?1, ?2)", [key, value])?;
+    Ok(())
+}
+
+fn stamp_time(stamp: &str) -> u64 {
+    stamp.split('-').next().and_then(|time| time.parse().ok()).unwrap_or_default()
+}
+
+pub struct Store {
+    db: Connection,
+    topics: BTreeMap<String, Topic>,
+    resources: BTreeMap<String, Resource>,
+    sections: BTreeMap<String, Section>,
+    exercises: BTreeMap<String, Exercise>,
+    logs: BTreeMap<String, Log>,
+    attempts: BTreeMap<String, Attempt>,
+    /// Names this database in the sync. It is not the device ID of the language database, because a
+    /// new `stem.db` must not write to the files of the one before it.
+    device: String,
+    /// The time of the newest known stamp. A new stamp is always larger, also when the clock of
+    /// another computer is ahead.
+    last_stamp: u64,
+    /// Tells that the sync sent all records once, so new changes must wait in `sync_out`.
+    sending: bool,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        Self::load(Connection::open(path)?)
+    }
+
+    pub fn in_memory() -> Result<Self> {
+        Self::load(Connection::open_in_memory()?)
+    }
+
+    fn load(mut db: Connection) -> Result<Self> {
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        db.pragma_update(None, "synchronous", "FULL")?;
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version > SCHEMA_VERSION {
+            let message = "A newer version of NihongoTracker made this STEM database. Install the newer version.";
+            return Err(Error::internal(message));
+        }
+        if version < 1 {
+            let tx = db.transaction()?;
+            tx.execute_batch(SCHEMA)?;
+            for topic in seeds::topics() {
+                let change = Change::put(topic);
+                write(&tx, &change)?;
+                write_stamp(&tx, &change.key(), SEED_STAMP)?;
+            }
+            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            tx.commit()?;
+        }
+        let mut store = Self {
+            db,
+            topics: BTreeMap::new(),
+            resources: BTreeMap::new(),
+            sections: BTreeMap::new(),
+            exercises: BTreeMap::new(),
+            logs: BTreeMap::new(),
+            attempts: BTreeMap::new(),
+            device: String::new(),
+            last_stamp: 0,
+            sending: false,
+        };
+        store.read_all()?;
+        store.read_sync_state()?;
+        Ok(store)
+    }
+
+    fn read_all(&mut self) -> Result<()> {
+        let mut records = Vec::new();
+        {
+            let sql = "SELECT kind, body FROM documents UNION ALL SELECT 'log', body FROM logs
+                       UNION ALL SELECT 'attempt', body FROM attempts";
+            let mut rows = self.db.prepare(sql)?;
+            for row in rows.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))? {
+                let (kind, body) = row?;
+                let kind = Kind::from_name(&kind).ok_or_else(|| Error::internal("Unknown kind of STEM record"))?;
+                records.push(Record::read(kind, serde_json::from_str(&body)?)?);
+            }
+        }
+        records.into_iter().for_each(|record| self.remember(Change::put(record)));
+        Ok(())
+    }
+
+    /// Reads the device ID and the newest stamp. A copy from a backup has no values of the sync, so
+    /// it gets a new device ID, and its records get stamps.
+    fn read_sync_state(&mut self) -> Result<()> {
+        let newest: Option<String> = self.db.query_row("SELECT max(stamp) FROM sync_stamps", [], |row| row.get(0))?;
+        self.last_stamp = newest.as_deref().map_or(0, stamp_time);
+        self.sending = self.info("sending").is_some();
+        if let Some(device) = self.info("device") {
+            self.device = device;
+            return Ok(());
+        }
+        self.device = new_id();
+        let known = self.stamps()?;
+        let keys: Vec<String> = self.records().map(|record| Change::put(record).key()).collect();
+        let fresh: Vec<(String, String)> =
+            keys.into_iter().filter(|key| !known.contains_key(key)).map(|key| (key, self.next_stamp())).collect();
+        let tx = self.db.transaction()?;
+        for (key, stamp) in &fresh {
+            write_stamp(&tx, key, stamp)?;
+        }
+        write_info(&tx, "device", &self.device)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn info(&self, key: &str) -> Option<String> {
+        self.db.query_row("SELECT value FROM sync_info WHERE key = ?1", [key], |row| row.get(0)).ok()
+    }
+
+    fn next_stamp(&mut self) -> String {
+        let now = u64::try_from(chrono::Utc::now().timestamp_millis()).unwrap_or_default();
+        self.last_stamp = now.max(self.last_stamp + 1);
+        format!("{:016}-{}", self.last_stamp, self.device)
+    }
+
+    /// Saves all changes or none of them.
+    pub fn apply(&mut self, changes: Vec<Change>) -> Result<()> {
+        let stamped: Vec<(Change, String)> =
+            changes.into_iter().map(|change| (change, self.next_stamp())).collect();
+        self.save(stamped, self.sending, None)
+    }
+
+    /// Saves changes with their stamps. `send` adds them to the changes for the other computers.
+    /// `file` is the file of another computer that has these changes.
+    fn save(&mut self, changes: Vec<(Change, String)>, send: bool, file: Option<&str>) -> Result<()> {
+        let tx = self.db.transaction()?;
+        for (change, stamp) in &changes {
+            let key = change.key();
+            write(&tx, change)?;
+            write_stamp(&tx, &key, stamp)?;
+            if send {
+                tx.prepare_cached("INSERT INTO sync_out (key) VALUES (?1)")?.execute([key])?;
+            }
+        }
+        if let Some(file) = file {
+            write_info(&tx, &format!("applied:{file}"), "yes")?;
+        }
+        tx.commit()?;
+        changes.into_iter().for_each(|(change, _)| self.remember(change));
+        Ok(())
+    }
+
+    fn remember(&mut self, change: Change) {
+        match change {
+            Change::Put(record) => match *record {
+                Record::Topic(record) => drop(self.topics.insert(record.id.clone(), record)),
+                Record::Resource(record) => drop(self.resources.insert(record.id.clone(), record)),
+                Record::Section(record) => drop(self.sections.insert(record.id.clone(), record)),
+                Record::Exercise(record) => drop(self.exercises.insert(record.id.clone(), record)),
+                Record::Log(record) => drop(self.logs.insert(record.id.clone(), record)),
+                Record::Attempt(record) => drop(self.attempts.insert(record.id.clone(), record)),
+            },
+            Change::Delete(kind, id) => match kind {
+                Kind::Topic => drop(self.topics.remove(&id)),
+                Kind::Resource => drop(self.resources.remove(&id)),
+                Kind::Section => drop(self.sections.remove(&id)),
+                Kind::Exercise => drop(self.exercises.remove(&id)),
+                Kind::Log => drop(self.logs.remove(&id)),
+                Kind::Attempt => drop(self.attempts.remove(&id)),
+            },
+        }
+    }
+
+    pub fn topics(&self) -> &BTreeMap<String, Topic> {
+        &self.topics
+    }
+
+    pub fn resources(&self) -> &BTreeMap<String, Resource> {
+        &self.resources
+    }
+
+    pub fn sections(&self) -> &BTreeMap<String, Section> {
+        &self.sections
+    }
+
+    pub fn exercises(&self) -> &BTreeMap<String, Exercise> {
+        &self.exercises
+    }
+
+    pub fn logs(&self) -> &BTreeMap<String, Log> {
+        &self.logs
+    }
+
+    pub fn attempts(&self) -> &BTreeMap<String, Attempt> {
+        &self.attempts
+    }
+
+    fn record(&self, kind: Kind, id: &str) -> Option<Record> {
+        match kind {
+            Kind::Topic => self.topics.get(id).cloned().map(Record::Topic),
+            Kind::Resource => self.resources.get(id).cloned().map(Record::Resource),
+            Kind::Section => self.sections.get(id).cloned().map(Record::Section),
+            Kind::Exercise => self.exercises.get(id).cloned().map(Record::Exercise),
+            Kind::Log => self.logs.get(id).cloned().map(Record::Log),
+            Kind::Attempt => self.attempts.get(id).cloned().map(Record::Attempt),
+        }
+    }
+
+    fn records(&self) -> impl Iterator<Item = Record> + '_ {
+        let documents = self.topics.values().cloned().map(Record::Topic);
+        documents
+            .chain(self.resources.values().cloned().map(Record::Resource))
+            .chain(self.sections.values().cloned().map(Record::Section))
+            .chain(self.exercises.values().cloned().map(Record::Exercise))
+            .chain(self.logs.values().cloned().map(Record::Log))
+            .chain(self.attempts.values().cloned().map(Record::Attempt))
+    }
+}
+
+/// The database file: closing it, and backups.
+impl Store {
+    /// Moves the write-ahead log into the database file, so a copy of the file alone is complete.
+    pub fn checkpoint(&self) {
+        let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    }
+
+    /// Writes a compact copy of the data to a new file. The copy has no values of the sync, because
+    /// they belong to this computer.
+    pub fn copy_to(&self, path: &Path) -> Result<()> {
+        self.db.execute("VACUUM INTO ?1", [path.to_string_lossy()])?;
+        let copy = Connection::open(path)?;
+        copy.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps;")?;
+        Ok(())
+    }
+
+    /// Replaces all data with the data of a copy. A failure keeps the data as it was. The other
+    /// computers get the changed records, and lose the records that the copy does not have.
+    pub fn replace_with(&mut self, copy: &Store) -> Result<()> {
+        let mut changes: Vec<Change> = Vec::new();
+        for record in copy.records() {
+            let (kind, id) = record.name();
+            if self.record(kind, id).as_ref() != Some(&record) {
+                changes.push(Change::put(record));
+            }
+        }
+        for record in self.records() {
+            let (kind, id) = record.name();
+            if copy.record(kind, id).is_none() {
+                changes.push(Change::Delete(kind, id.into()));
+            }
+        }
+        self.apply(changes)
+    }
+}
+
+/// The sync. `Server/` sends and reads the files.
+impl Store {
+    pub fn device(&self) -> &str {
+        &self.device
+    }
+
+    fn stamps(&self) -> Result<HashMap<String, String>> {
+        let mut rows = self.db.prepare("SELECT key, stamp FROM sync_stamps")?;
+        let found = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn stamp(&self, key: &str) -> Option<String> {
+        let mut row = self.db.prepare_cached("SELECT stamp FROM sync_stamps WHERE key = ?1").ok()?;
+        row.query_row([key], |row| row.get(0)).ok()
+    }
+
+    /// Prepares all records for a repository that has none of them. Each record keeps the stamp of
+    /// its last change, so a computer that connects later does not replace newer changes. Does
+    /// nothing after the first time.
+    pub fn start_sending(&mut self) -> Result<()> {
+        if self.sending {
+            return Ok(());
+        }
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM sync_out", [])?;
+        // The order of `Kind::ALL` puts a topic before the records that name it.
+        for kind in Kind::ALL {
+            let sql = "INSERT INTO sync_out (key) SELECT key FROM sync_stamps WHERE substr(key, 1, length(?1)) = ?1 ORDER BY key";
+            tx.execute(sql, [kind.key("")])?;
+        }
+        write_info(&tx, "sending", "yes")?;
+        tx.commit()?;
+        self.sending = true;
+        Ok(())
+    }
+
+    /// Forgets the repository. The next one gets all records, and this computer reads all its files.
+    pub fn forget_repository(&mut self) -> Result<()> {
+        self.db.execute("DELETE FROM sync_info WHERE key = 'sending' OR substr(key, 1, 8) = 'applied:'", [])?;
+        self.sending = false;
+        Ok(())
+    }
+
+    /// The changes that the repository does not have yet, oldest first.
+    pub fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {
+        let mut rows = self.db.prepare(
+            "SELECT seq, sync_out.key, stamp FROM sync_out JOIN sync_stamps ON sync_stamps.key = sync_out.key
+             ORDER BY seq LIMIT ?1",
+        )?;
+        let found = rows.query_map([limit as i64], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        })?;
+        let mut entries = Vec::new();
+        for row in found {
+            let (seq, key, stamp) = row?;
+            let Some((name, id)) = key.split_once('/') else { continue };
+            let Some(kind) = Kind::from_name(name) else { continue };
+            let body = self.record(kind, id).map(|record| record.body()).transpose()?;
+            entries.push((seq, json!({ "kind": name, "id": id, "s": stamp, "b": body }).to_string()));
+        }
+        Ok(entries)
+    }
+
+    pub fn pending_count(&self) -> i64 {
+        self.db.query_row("SELECT count(*) FROM sync_out", [], |row| row.get(0)).unwrap_or_default()
+    }
+
+    /// Forgets the changes up to `seq`, because the repository has them.
+    pub fn sent(&mut self, seq: i64) -> Result<()> {
+        self.db.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+        Ok(())
+    }
+
+    /// The files of the other computers that this computer read before.
+    pub fn applied(&self) -> Result<HashSet<String>> {
+        let mut rows = self.db.prepare("SELECT substr(key, 9) FROM sync_info WHERE substr(key, 1, 8) = 'applied:'")?;
+        let found = rows.query_map([], |row| row.get(0))?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Applies the entries of a file of another computer. For each record, the newest stamp wins.
+    /// Returns the number of applied entries.
+    pub fn apply_file(&mut self, file: &str, entries: &[Value]) -> Result<usize> {
+        let mut newest: BTreeMap<String, (Change, String)> = BTreeMap::new();
+        for entry in entries {
+            let Some((kind, id, stamp)) = entry_name(entry) else { continue };
+            self.last_stamp = self.last_stamp.max(stamp_time(stamp));
+            let key = kind.key(id);
+            let older = |other: Option<&String>| other.is_some_and(|other| other.as_str() >= stamp);
+            if older(self.stamp(&key).as_ref()) || older(newest.get(&key).map(|(_, stamp)| stamp)) {
+                continue;
+            }
+            let change = if entry["b"].is_null() {
+                Change::Delete(kind, id.into())
+            } else {
+                // The ID of the entry and the ID of the record must be the same.
+                match Record::read(kind, entry["b"].clone()) {
+                    Ok(record) if record.name() == (kind, id) => Change::put(record),
+                    _ => continue,
+                }
+            };
+            newest.insert(key, (change, stamp.into()));
+        }
+        let applied = newest.len();
+        self.save(newest.into_values().collect(), false, Some(file))?;
+        Ok(applied)
+    }
+}
+
+fn entry_name(entry: &Value) -> Option<(Kind, &str, &str)> {
+    let kind = Kind::from_name(entry["kind"].as_str()?)?;
+    Some((kind, entry["id"].as_str()?, entry["s"].as_str()?))
+}

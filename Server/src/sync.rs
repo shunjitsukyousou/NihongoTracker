@@ -4,7 +4,10 @@
 //! and never changes a file after it writes it. So two computers never change the same file, and
 //! git has no conflicts. Each computer reads the new files of the other computers and applies them
 //! with `Store::apply_remote`, where the newest change of each record wins.
-use std::collections::HashMap;
+//!
+//! The STEM data has a store and files of its own (`stem/devices/<device>/`). One sync sends and
+//! reads both, and versions without STEM do not read the STEM files.
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -17,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id};
+use crate::stem::Stem;
 use crate::store::Store;
 use crate::uploads;
 
@@ -25,10 +29,6 @@ const ROOT: &str = "nihongotracker";
 const OWNER_FILE: &str = "nihongotracker/owner.json";
 /// The most entries in one file.
 const CHUNK: usize = 2000;
-
-fn devices_folder() -> String {
-    format!("{ROOT}/devices/")
-}
 
 fn uploads_folder() -> String {
     format!("{ROOT}/uploads/")
@@ -187,12 +187,68 @@ pub struct Report {
     pub sent: usize,
 }
 
-fn lock(store: &Mutex<Store>) -> MutexGuard<'_, Store> {
+fn lock<S>(store: &Mutex<S>) -> MutexGuard<'_, S> {
     store.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Sends the changes of this computer and applies the changes of the others.
-pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, uploads: &Path, remote: &R) -> Result<Report> {
+/// A store that the sync can read and change. Each store has a folder of its own in the remote.
+pub(crate) trait Records: Send {
+    /// The folder with one folder for each device.
+    const FOLDER: &'static str;
+    /// The paths of the files that this computer applied before.
+    fn applied(&self) -> Result<HashSet<String>>;
+    /// Applies the entries of a file of another computer, and remembers the file.
+    fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize>;
+    fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>>;
+    /// Forgets the entries up to `seq`, because the remote has them.
+    fn sent(&mut self, seq: i64) -> Result<()>;
+}
+
+impl Records for Store {
+    const FOLDER: &'static str = "nihongotracker/devices/";
+
+    fn applied(&self) -> Result<HashSet<String>> {
+        let keys = self.sync_info_keys("applied:")?;
+        Ok(keys.iter().filter_map(|key| key.strip_prefix("applied:")).map(String::from).collect())
+    }
+
+    fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize> {
+        let applied = self.apply_remote(entries)?;
+        self.set_sync_info(&[(&format!("applied:{path}"), Some("yes"))])?;
+        Ok(applied)
+    }
+
+    fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {
+        self.sync_pending(limit)
+    }
+
+    fn sent(&mut self, seq: i64) -> Result<()> {
+        self.sync_sent(seq)
+    }
+}
+
+/// Sends the changes of this computer and applies the changes of the others, for languages and STEM.
+pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Path, remote: &R) -> Result<Report> {
+    let files = list(remote).await?;
+    let languages = run_languages(store, uploads, remote, &files).await?;
+    let stem = stem.sync(remote, &files).await?;
+    lock(store).set_sync_info(&[("lastSyncAt", Some(&date_text(&Utc::now()))), ("lastError", None)])?;
+    Ok(Report { received: languages.received + stem.received, sent: languages.sent + stem.sent })
+}
+
+async fn list<R: Remote>(remote: &R) -> Result<HashMap<String, String>> {
+    match remote.head().await? {
+        Some(head) => remote.files(&head).await,
+        None => Ok(HashMap::new()),
+    }
+}
+
+async fn run_languages<R: Remote>(
+    store: &Arc<Mutex<Store>>,
+    uploads: &Path,
+    remote: &R,
+    files: &HashMap<String, String>,
+) -> Result<Report> {
     let device = {
         let mut store = lock(store);
         match store.sync_info("device") {
@@ -204,12 +260,7 @@ pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, uploads: &Path, remote: &
             }
         }
     };
-    let head = remote.head().await?;
-    let files = match &head {
-        Some(head) => remote.files(head).await?,
-        None => HashMap::new(),
-    };
-    join_owner(store, remote, &files).await?;
+    join_owner(store, remote, files).await?;
     {
         let mut store = lock(store);
         if store.sync_info("seeded").is_none() {
@@ -223,10 +274,9 @@ pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, uploads: &Path, remote: &
             store.set_sync_info(&[("seeded", Some("yes"))])?;
         }
     }
-    let received = receive(store, remote, &files, &device).await?;
-    sync_images(store, uploads, remote, &files).await?;
+    let received = receive(store, remote, files, &device).await?;
+    sync_images(store, uploads, remote, files).await?;
     let sent = send(store, remote, &device).await?;
-    lock(store).set_sync_info(&[("lastSyncAt", Some(&date_text(&Utc::now()))), ("lastError", None)])?;
     Ok(Report { received, sent })
 }
 
@@ -256,18 +306,18 @@ async fn join_owner<R: Remote>(store: &Arc<Mutex<Store>>, remote: &R, files: &Ha
 }
 
 /// Applies the files of the other computers that this computer did not apply yet.
-async fn receive<R: Remote>(
-    store: &Arc<Mutex<Store>>,
+pub(crate) async fn receive<S: Records, R: Remote>(
+    store: &Mutex<S>,
     remote: &R,
     files: &HashMap<String, String>,
     device: &str,
 ) -> Result<usize> {
-    let applied = lock(store).sync_info_keys("applied:")?;
-    let own = format!("{}{device}/", devices_folder());
+    let applied = lock(store).applied()?;
+    let own = format!("{}{device}/", S::FOLDER);
     let mut paths: Vec<&String> = files
         .keys()
-        .filter(|path| path.starts_with(&devices_folder()) && path.ends_with(".jsonl") && !path.starts_with(&own))
-        .filter(|path| !applied.contains(&format!("applied:{path}")))
+        .filter(|path| path.starts_with(S::FOLDER) && path.ends_with(".jsonl") && !path.starts_with(&own))
+        .filter(|path| !applied.contains(*path))
         .collect();
     paths.sort();
     let mut received = 0;
@@ -277,24 +327,22 @@ async fn receive<R: Remote>(
             .lines()
             .filter_map(|line| serde_json::from_str(line).ok())
             .collect();
-        let mut store = lock(store);
-        received += store.apply_remote(&entries)?;
-        store.set_sync_info(&[(&format!("applied:{path}"), Some("yes"))])?;
+        received += lock(store).apply_file(path, &entries)?;
     }
     Ok(received)
 }
 
 /// Sends the entries that wait, in files of at most `CHUNK` entries.
-async fn send<R: Remote>(store: &Arc<Mutex<Store>>, remote: &R, device: &str) -> Result<usize> {
+pub(crate) async fn send<S: Records, R: Remote>(store: &Mutex<S>, remote: &R, device: &str) -> Result<usize> {
     let mut sent = 0;
     loop {
-        let entries = lock(store).sync_pending(CHUNK)?;
+        let entries = lock(store).pending(CHUNK)?;
         let (Some((first, _)), Some((last, _))) = (entries.first(), entries.last()) else { break };
         let (first, last) = (*first, *last);
-        let path = format!("{}{device}/{first:012}-{last:012}.jsonl", devices_folder());
+        let path = format!("{}{device}/{first:012}-{last:012}.jsonl", S::FOLDER);
         let text: Vec<&str> = entries.iter().map(|(_, entry)| entry.as_str()).collect();
         remote.write(&path, (text.join("\n") + "\n").into_bytes()).await?;
-        lock(store).sync_sent(last)?;
+        lock(store).sent(last)?;
         sent += entries.len();
     }
     Ok(sent)
@@ -384,6 +432,11 @@ mod tests {
         }
     }
 
+    async fn run(store: &Arc<Mutex<Store>>, uploads: &Path, remote: &Memory) -> Result<Report> {
+        let files = list(remote).await?;
+        run_languages(store, uploads, remote, &files).await
+    }
+
     fn computer() -> Arc<Mutex<Store>> {
         let mut store = Store::in_memory().unwrap();
         ensure_owner(&mut store, None).unwrap();
@@ -444,6 +497,46 @@ mod tests {
         }
         assert_eq!(owner_id(&lock(&one)), owner_id(&lock(&two)));
         assert_eq!(lock(&two).document(Kind::Tag, "t").unwrap()["user"], json!(owner_id(&lock(&one))));
+    }
+
+    /// One sync carries both databases, each in files of its own.
+    #[cfg(feature = "stem")]
+    #[tokio::test]
+    async fn syncs_stem_beside_the_languages() {
+        async fn call(stem: &Stem, method: &str, path: &str, body: Value) -> Value {
+            use tower::ServiceExt;
+            let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
+            let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
+            let response = stem.routes::<()>().oneshot(request).await.unwrap();
+            serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
+        }
+        let remote = Memory::default();
+        let sides = [(computer(), Stem::in_memory()), (computer(), Stem::in_memory())];
+        let topic = call(&sides[0].1, "GET", "/stem/topics", json!({})).await[0]["_id"].clone();
+        for (index, (store, stem)) in sides.iter().enumerate() {
+            add(store, |store| vec![log(store, &format!("log{index}"), 10.0, None)]);
+            call(stem, "POST", "/stem/logs", json!({ "topics": [topic], "minutes": 10 + index })).await;
+        }
+        for index in [0, 1, 0] {
+            let (store, stem) = &sides[index];
+            super::run(store, stem, &folder(), &remote).await.unwrap();
+            assert_eq!(stem.pending_count(), 0);
+        }
+        for (store, stem) in &sides {
+            assert_eq!(lock(store).logs().count(), 2);
+            assert_eq!(call(stem, "GET", "/stem/logs", json!({})).await["total"], 2);
+            assert!(lock(store).sync_info("lastSyncAt").is_some());
+        }
+        let paths: Vec<String> = remote.files.lock().unwrap().keys().cloned().collect();
+        assert_eq!(paths.iter().filter(|path| path.starts_with("stem/devices/")).count(), 2);
+        assert_eq!(paths.iter().filter(|path| path.starts_with("nihongotracker/devices/")).count(), 2);
+        let (store, stem) = &sides[0];
+        assert_eq!(super::run(store, stem, &folder(), &remote).await.unwrap(), Report::default(), "nothing is new");
+
+        // A version without STEM reads only the language files.
+        let old = computer();
+        run(&old, &folder(), &remote).await.unwrap();
+        assert_eq!(lock(&old).logs().count(), 2);
     }
 
     #[tokio::test]

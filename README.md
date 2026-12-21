@@ -58,7 +58,7 @@ The database, uploaded images, the title cache, and `settings.txt` are in one fo
 | macOS   | `~/Library/Application Support/NihongoTracker`   |
 | Linux   | `$XDG_DATA_HOME/nihongotracker`, else `~/.local/share/nihongotracker` |
 
-The setting `DATA_PATH` moves it, for example to a synced drive. The folder holds `nihongotracker.db` (all data), `uploads/` (avatars and banners), and `cache/` (titles from the sources, which the app downloads again when it is lost).
+The setting `DATA_PATH` moves it, for example to a synced drive. The folder holds `nihongotracker.db` (all language data), `stem.db` (all STEM data), `uploads/` (avatars and banners), and `cache/` (titles from the sources, which the app downloads again when it is lost).
 
 ### Backups
 
@@ -90,7 +90,7 @@ cp .env.local.example .env.local   # tells the dev server where the API is
 npm run dev            # the app on http://localhost:5173
 ```
 
-Run `cargo test` and `cargo clippy --all-targets` in `Server/`, and `npm run lint` and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
+Run `cargo test` and `cargo clippy --all-targets` in `Server/` and `Stem/`, and `npm run lint` and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
 
 ## Set Up From a Copy of the Files
 

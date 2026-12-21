@@ -1,0 +1,184 @@
+//! STEM inside the server: its routes on both ports, backups, and the separation from the language
+//! data. `Stem/` tests the STEM rules themselves.
+#![cfg(feature = "stem")]
+mod common;
+
+use std::path::PathBuf;
+
+use axum::body::Body;
+use axum::http::Request;
+use axum::Router;
+use common::{add, app_with, call, get, send};
+use nihongotracker::api::{phone_router, router, App};
+use nihongotracker::backup;
+use nihongotracker::catalogue::Catalogue;
+use nihongotracker::log::new_id;
+use nihongotracker::server::{start, Options};
+use nihongotracker::sources::Config;
+use nihongotracker::stem::Stem;
+use nihongotracker::store::Store;
+use nihongotracker::user::ensure_owner;
+use rusqlite::Connection;
+use serde_json::{json, Value};
+
+fn new_app() -> App {
+    app_with(Store::in_memory().unwrap(), Config::default(), Catalogue::in_memory())
+}
+
+fn folder() -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-stem-test-{}", new_id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+async fn algebra(app: &Router) -> String {
+    let topics = get(app, "/stem/topics").await;
+    let algebra = topics.as_array().unwrap().iter().find(|topic| topic["name"] == "Algebra").unwrap();
+    algebra["_id"].as_str().unwrap().into()
+}
+
+async fn add_study(app: &Router, minutes: i64) -> Value {
+    let (status, log) = call(app, "POST", "/stem/logs", json!({ "topics": [algebra(app).await], "minutes": minutes })).await;
+    assert_eq!(status, 201, "{log}");
+    log
+}
+
+#[tokio::test]
+async fn the_computer_and_a_paired_phone_have_the_routes() {
+    let app = new_app();
+    let (computer, phone) = (router(app.clone(), None), phone_router(app));
+    add_study(&computer, 30).await;
+    assert_eq!(call(&phone, "GET", "/stem/logs", json!({})).await.0, 401, "a phone needs its token");
+
+    let code = call(&computer, "POST", "/phone/code", json!({})).await.1["code"].clone();
+    let paired = call(&phone, "POST", "/auth/mobile/session", json!({ "code": code, "name": "Pixel" })).await.1;
+    let bearer = format!("Bearer {}", paired["session"]["accessToken"].as_str().unwrap());
+    let body = json!({ "topics": [algebra(&computer).await], "minutes": 5 }).to_string();
+    let with_token = |method: &str, body: String| {
+        let request = Request::builder().method(method).uri("/api/stem/logs").header("authorization", &bearer);
+        request.header("content-type", "application/json").header("idempotency-key", "phone-1").body(Body::from(body)).unwrap()
+    };
+    for _ in 0..2 {
+        assert_eq!(send(&phone, with_token("POST", body.clone())).await.0, 201);
+    }
+    assert_eq!(send(&phone, with_token("GET", String::new())).await.1["total"], 2, "the phone and the computer share the data");
+
+    let request = Request::get("/api/stem/logs").header("origin", "https://example.com").body(Body::empty()).unwrap();
+    assert_eq!(send(&computer, request).await.0, 403, "other sites cannot read it");
+    assert_eq!(call(&computer, "GET", "/stem/nothing", json!({})).await.1["code"], "common.routeNotFound");
+}
+
+#[tokio::test]
+async fn languages_and_stem_do_not_mix() {
+    let app = router(new_app(), None);
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    let before = [get(&app, "/users/me").await, get(&app, "/users/learner/logs").await];
+    let study = add_study(&app, 45).await;
+    assert_eq!([get(&app, "/users/me").await, get(&app, "/users/learner/logs").await], before);
+    assert_eq!(get(&app, "/stem/logs").await["logs"], json!([study]));
+}
+
+#[tokio::test]
+async fn a_backup_holds_both_databases() {
+    let folder = folder();
+    let uploads = folder.join("uploads");
+    let (mut store, stem) = (Store::in_memory().unwrap(), Stem::in_memory());
+    ensure_owner(&mut store, None).unwrap();
+    let app = router(App::new(store, uploads.clone(), Config::default(), Catalogue::in_memory()).with_stem(stem.clone()), None);
+    let old = add_study(&app, 10).await;
+    let saved = backup::create(&Store::in_memory().unwrap(), &stem, &uploads).unwrap();
+    let newer = add_study(&app, 20).await;
+
+    let mut store = Store::in_memory().unwrap();
+    backup::restore(&mut store, &stem, &saved, &folder, &uploads).unwrap();
+    assert_eq!(get(&app, "/stem/logs").await["logs"], json!([old]));
+    let before = Connection::open(folder.join(backup::STEM_BEFORE_RESTORE)).unwrap();
+    let kept: i64 = before.query_row("SELECT count(*) FROM logs WHERE id = ?1", [newer["_id"].as_str()], |row| row.get(0)).unwrap();
+    assert_eq!(kept, 1, "the data of before stays in a copy");
+}
+
+/// Makes a backup, and changes its file before the restore.
+async fn restore_changed(sql: &str) -> (Router, Result<(), &'static str>) {
+    let folder = folder();
+    let stem = Stem::in_memory();
+    let app = router(new_app().with_stem(stem.clone()), None);
+    let mut store = Store::in_memory().unwrap();
+    let file = folder.join("backup.db");
+    std::fs::write(&file, backup::create(&store, &stem, &folder).unwrap()).unwrap();
+    Connection::open(&file).unwrap().execute_batch(sql).unwrap();
+    add_study(&app, 25).await;
+    let bytes = std::fs::read(&file).unwrap();
+    let result = backup::restore(&mut store, &stem, &bytes, &folder, &folder.join("uploads"));
+    (app, result.map_err(|error| error.code))
+}
+
+#[tokio::test]
+async fn a_backup_from_before_stem_keeps_the_stem_data() {
+    let (app, result) = restore_changed("DROP TABLE backup_databases").await;
+    assert_eq!(result, Ok(()));
+    assert_eq!(get(&app, "/stem/logs").await["total"], 1);
+}
+
+#[tokio::test]
+async fn a_bad_stem_copy_changes_nothing() {
+    let (app, result) = restore_changed("UPDATE backup_databases SET bytes = x'00'").await;
+    assert_eq!(result, Err("backup.invalidFile"));
+    assert_eq!(get(&app, "/stem/logs").await["total"], 1);
+}
+
+/// All rows of a database, as text.
+fn dump(path: &PathBuf) -> Vec<String> {
+    let db = Connection::open(path).unwrap();
+    let mut rows = vec![format!("{}", db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0)).unwrap())];
+    let mut tables = db.prepare("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").unwrap();
+    let tables: Vec<(String, String)> =
+        tables.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(|row| row.unwrap()).collect();
+    for (name, sql) in tables {
+        rows.push(sql);
+        let mut query = db.prepare(&format!("SELECT * FROM {name} ORDER BY 1, 2")).unwrap();
+        let columns = query.column_count();
+        let found = query.query_map([], |row| {
+            let values = (0..columns).map(|index| row.get_ref(index).map(|value| format!("{value:?}")));
+            Ok(format!("{name}: {:?}", values.collect::<rusqlite::Result<Vec<_>>>()?))
+        });
+        rows.extend(found.unwrap().map(|row| row.unwrap()));
+    }
+    rows
+}
+
+/// The only test here that reads `DATA_PATH`, because the environment belongs to the whole program.
+#[tokio::test]
+async fn an_install_without_stem_starts_and_its_language_data_stays() {
+    let folder = folder();
+    std::env::set_var("DATA_PATH", &folder);
+    std::env::set_var("MEDIA_CACHE_ENABLED", "false");
+    let options = || Options { host: "127.0.0.1".into(), port: 0, any_free_port: true, frontend: None };
+    // The language data of a computer that never had STEM.
+    let database = folder.join("nihongotracker.db");
+    let mut store = Store::open(&database).unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let app = common::server(store);
+    add(&app, json!({ "type": "audio", "time": 30, "language": "zh" })).await;
+    drop(app);
+    let before = dump(&database);
+    assert!(!folder.join("stem.db").exists());
+
+    let running = start(options()).await.unwrap();
+    let address = format!("{}/api/stem", running.url());
+    let client = reqwest::Client::new();
+    let topics: Value = client.get(format!("{address}/topics")).send().await.unwrap().json().await.unwrap();
+    assert_eq!(topics.as_array().unwrap().len(), 44);
+    let log = json!({ "topics": [topics[0]["_id"]], "minutes": 15 });
+    assert_eq!(client.post(format!("{address}/logs")).json(&log).send().await.unwrap().status().as_u16(), 201);
+    drop(client);
+    running.stop().await;
+    assert_eq!(dump(&database), before, "STEM changes nothing in the language database");
+    let copy = folder.join("copy.db");
+    std::fs::copy(folder.join("stem.db"), &copy).unwrap();
+    assert!(dump(&copy).iter().any(|row| row.starts_with("logs:")), "after a stop, the file alone is complete");
+
+    let running = start(options()).await.unwrap();
+    let logs: Value = reqwest::get(format!("{}/api/stem/logs", running.url())).await.unwrap().json().await.unwrap();
+    assert_eq!(logs["total"], 1);
+    running.stop().await;
+}

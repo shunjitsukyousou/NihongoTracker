@@ -134,6 +134,7 @@ impl App {
         self.save_play_sessions();
         self.sync_before_close().await;
         self.store().checkpoint();
+        self.stem.checkpoint();
     }
 
     fn phone_access(&self) -> Value {

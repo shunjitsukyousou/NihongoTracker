@@ -1,13 +1,15 @@
 //! A backup is one SQLite file: a compact copy of the database, with the uploaded images in the
-//! table `backup_files` and the format in `backup_info`. A restore replaces all data with it.
+//! table `backup_files` and the format in `backup_info`. The table `backup_databases` holds a copy of
+//! `stem.db`. Versions without STEM ignore this table. A restore replaces all data with the backup.
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
-use rusqlite::{params, Connection, OpenFlags};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id};
+use crate::stem::Stem;
 use crate::store::{Store, SCHEMA_VERSION};
 use crate::uploads;
 
@@ -17,20 +19,28 @@ const FORMAT: i64 = 1;
 pub const MAX_BYTES: usize = 1024 * 1024 * 1024;
 /// The copy of the data before the last restore, in the data folder.
 pub const BEFORE_RESTORE: &str = "nihongotracker-before-restore.db";
+/// The same copy of the STEM data.
+pub const STEM_BEFORE_RESTORE: &str = "stem-before-restore.db";
+const STEM_KEY: &str = "stem.db";
 
-fn invalid() -> ApiError {
+pub(crate) fn invalid() -> ApiError {
     ApiError::new("backup.invalidFile", 400, "This file is not a NihongoTracker backup")
 }
 
-fn internal(error: impl std::fmt::Display) -> ApiError {
+pub(crate) fn too_new() -> ApiError {
+    let message = "A newer version of NihongoTracker made this backup. Install the newer version.";
+    ApiError::new("backup.tooNew", 400, message)
+}
+
+pub(crate) fn internal(error: impl std::fmt::Display) -> ApiError {
     ApiError::new("common.internal", 500, format!("Backup failed: {error}"))
 }
 
 /// A file in the temporary folder that is deleted when it goes out of scope.
-struct TempFile(PathBuf);
+pub(crate) struct TempFile(pub PathBuf);
 
 impl TempFile {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self(std::env::temp_dir().join(format!("nihongotracker-{}.db", new_id())))
     }
 }
@@ -60,8 +70,8 @@ fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
     found
 }
 
-/// Makes a backup of the store and the upload folder and returns its bytes.
-pub fn create(store: &Store, uploads: &Path) -> Result<Vec<u8>> {
+/// Makes a backup of both databases and the upload folder and returns its bytes.
+pub fn create(store: &Store, stem: &Stem, uploads: &Path) -> Result<Vec<u8>> {
     let file = TempFile::new();
     store.copy_to(&file.0)?;
     let db = Connection::open(&file.0)?;
@@ -69,12 +79,16 @@ pub fn create(store: &Store, uploads: &Path) -> Result<Vec<u8>> {
     db.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps;")?;
     db.execute_batch(
         "CREATE TABLE backup_info (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-         CREATE TABLE backup_files (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;",
+         CREATE TABLE backup_files (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;
+         CREATE TABLE backup_databases (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;",
     )?;
     db.execute("INSERT INTO backup_info VALUES ('format', ?1), ('createdAt', ?2)", params![FORMAT.to_string(), date_text(&Utc::now())])?;
     for (key, path) in upload_files(uploads) {
         let bytes = fs::read(&path).map_err(internal)?;
         db.execute("INSERT INTO backup_files VALUES (?1, ?2)", params![key, bytes])?;
+    }
+    if let Some(bytes) = stem.backup()? {
+        db.execute("INSERT INTO backup_databases VALUES (?1, ?2)", params![STEM_KEY, bytes])?;
     }
     drop(db);
     fs::read(&file.0).map_err(internal)
@@ -97,8 +111,7 @@ fn check(path: &Path) -> Result<()> {
         return Err(invalid());
     }
     if version > SCHEMA_VERSION {
-        let message = "A newer version of NihongoTracker made this backup. Install the newer version.";
-        return Err(ApiError::new("backup.tooNew", 400, message));
+        return Err(too_new());
     }
     Ok(())
 }
@@ -124,14 +137,30 @@ fn restore_files(path: &Path, uploads: &Path) -> Result<usize> {
     Ok(written)
 }
 
-/// Replaces all data with a backup. The data of before stays in `BEFORE_RESTORE` in `data_folder`.
-pub fn restore(store: &mut Store, bytes: &[u8], data_folder: &Path, uploads: &Path) -> Result<()> {
+/// The copy of `stem.db` in a backup. A backup from before STEM has none.
+fn stem_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let sql = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'backup_databases'";
+    if db.query_row(sql, [], |row| row.get::<_, i64>(0))? == 0 {
+        return Ok(None);
+    }
+    let sql = "SELECT bytes FROM backup_databases WHERE key = ?1";
+    Ok(db.query_row(sql, [STEM_KEY], |row| row.get(0)).optional()?)
+}
+
+/// Replaces all data with a backup. The data of before stays in `BEFORE_RESTORE` and
+/// `STEM_BEFORE_RESTORE` in `data_folder`. A backup without STEM data does not change the STEM data.
+pub fn restore(store: &mut Store, stem: &Stem, bytes: &[u8], data_folder: &Path, uploads: &Path) -> Result<()> {
     let file = TempFile::new();
     fs::write(&file.0, bytes).map_err(internal)?;
     check(&file.0)?;
+    let stem_copy = stem_bytes(&file.0)?.map(|bytes| stem.read_backup(&bytes)).transpose()?;
     let before = data_folder.join(BEFORE_RESTORE);
     let _ = fs::remove_file(&before);
     store.copy_to(&before)?;
+    if let Some(copy) = stem_copy {
+        stem.restore(copy, &data_folder.join(STEM_BEFORE_RESTORE))?;
+    }
     store.replace_with(&file.0)?;
     restore_files(&file.0, uploads)?;
     Ok(())
@@ -155,11 +184,11 @@ mod tests {
         fs::write(from.join("uploads/avatars/a.png"), b"image").unwrap();
         let mut store = Store::in_memory().unwrap();
         store.apply(vec![Change::Put(Kind::Tag, "t1".into(), json!({ "_id": "t1", "name": "fun" }))]).unwrap();
-        let backup = create(&store, &from.join("uploads")).unwrap();
+        let backup = create(&store, &Stem::in_memory(), &from.join("uploads")).unwrap();
 
         let mut other = Store::in_memory().unwrap();
         other.apply(vec![Change::Put(Kind::Tag, "t2".into(), json!({ "_id": "t2", "name": "old" }))]).unwrap();
-        restore(&mut other, &backup, &to, &to.join("uploads")).unwrap();
+        restore(&mut other, &Stem::in_memory(), &backup, &to, &to.join("uploads")).unwrap();
         assert!(other.document(Kind::Tag, "t1").is_some());
         assert!(other.document(Kind::Tag, "t2").is_none(), "a restore replaces the data");
         assert_eq!(fs::read(to.join("uploads/avatars/a.png")).unwrap(), b"image");
@@ -174,13 +203,13 @@ mod tests {
         let to = folder();
         let mut store = Store::in_memory().unwrap();
         crate::user::ensure_owner(&mut store, None).unwrap();
-        let backup = create(&store, &to.join("uploads")).unwrap();
+        let backup = create(&store, &Stem::in_memory(), &to.join("uploads")).unwrap();
 
         let mut synced = Store::in_memory().unwrap();
         crate::user::ensure_owner(&mut synced, None).unwrap();
         let shared = crate::user::owner_id(&synced);
         synced.set_sync_info(&[("owner", Some(&shared))]).unwrap();
-        restore(&mut synced, &backup, &to, &to.join("uploads")).unwrap();
+        restore(&mut synced, &Stem::in_memory(), &backup, &to, &to.join("uploads")).unwrap();
         assert_eq!(crate::user::owner_id(&synced), shared);
         assert_eq!(synced.documents(Kind::User).count(), 1);
     }
@@ -189,10 +218,10 @@ mod tests {
     fn refuses_other_files() {
         let to = folder();
         let mut store = Store::in_memory().unwrap();
-        assert_eq!(restore(&mut store, b"not a database", &to, &to).unwrap_err().code, "backup.invalidFile");
+        assert_eq!(restore(&mut store, &Stem::in_memory(), b"not a database", &to, &to).unwrap_err().code, "backup.invalidFile");
         let plain = TempFile::new();
         Connection::open(&plain.0).unwrap().execute_batch("CREATE TABLE logs (id TEXT)").unwrap();
         let bytes = fs::read(&plain.0).unwrap();
-        assert_eq!(restore(&mut store, &bytes, &to, &to).unwrap_err().code, "backup.invalidFile");
+        assert_eq!(restore(&mut store, &Stem::in_memory(), &bytes, &to, &to).unwrap_err().code, "backup.invalidFile");
     }
 }

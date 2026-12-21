@@ -9,6 +9,7 @@ NihongoTracker is a gamified immersion tracker for one person, with XP, levels, 
 The repository is a monorepo with no root `package.json`:
 
 - `Server/`: the Rust server (axum and SQLite). It keeps all data and serves the API and the built frontend. Read `Server/README.md` for the design, the settings, and the differences from the old TypeScript server.
+- `Stem/`: a Rust library for STEM study tracking with a database of its own (`stem.db`). The server runs it at `/api/stem`. Read `Stem/README.md` before changing it, and `docs/stem-plan.md` for the plan.
 - `Frontend/`: React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind CSS v4, and daisyUI v5. Production output is `Frontend/dist`.
 - `App/`: the Tauri desktop app. The Rust server runs inside it and serves the frontend build. Read `App/README.md` for builds and releases.
 - `Mobile/`: the Capacitor Android container. It packages the `Frontend/` build and holds the native `android/` project.
@@ -29,10 +30,10 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
   - Do not set the git author or committer to Claude.
 - Preserve unrelated user changes. The worktree may already be dirty.
 - Do not use em dashes in UI copy, documentation, comments, or user-facing responses. Use commas, periods, colons, or parentheses instead.
-- Prefer focused verification: run `cargo test` and `cargo clippy --all-targets` in `Server/` for server changes, and lint and build the frontend area changed.
+- Prefer focused verification: run `cargo test` and `cargo clippy --all-targets` in `Server/` for server changes and in `Stem/` for STEM changes, and lint and build the frontend area changed.
 - There is no configured frontend test runner. Verify UI behavior manually when appropriate.
 - When adding a setting of the server, add it to the settings table of `Server/README.md`.
-- Each server error code needs a text in `Frontend/src/i18n/locales/en/errors.json`. A test of the server checks this.
+- Each server error code needs a text in `Frontend/src/i18n/locales/en/errors.json`. A test of the server checks this, and a test of `Stem/` checks the `stem.` codes.
 
 ## Code comment style
 
@@ -69,6 +70,10 @@ The owner is the only user. The rewrite keeps the Android app, the feed, and not
 VN routes and endings in the rewrite have no votes, moderation, or seed data: the owner adds, edits, and deletes them, and a route shows the numbers of its own logs. The frontend has no vote or approval controls. Read `vn_routes.rs` in `Server/README.md`.
 
 The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`. Statistics screens read the switcher with `useStatsLanguage` from `store/statsLanguage.ts` (undefined means all languages). Put that value in the query key and send it as the `language` parameter.
+
+### STEM
+
+STEM code and language code stay apart. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
 
 ### Tauri app
 

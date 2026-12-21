@@ -60,6 +60,7 @@ Desktop/release/
 
 # Rust server: build files
 Server/target/
+Stem/target/
 
 # Signing keys and keystores must never be committed.
 *.key

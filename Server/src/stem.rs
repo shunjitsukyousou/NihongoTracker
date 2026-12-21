@@ -1,0 +1,177 @@
+//! The STEM part of the server. The crate in `Stem/` has all STEM code and a database of its own,
+//! `stem.db`. This module is the only place that connects both: the routes, the sync, and the
+//! backups. Without the feature `stem`, it does nothing, and `stem.db` stays as it is.
+#[cfg(not(feature = "stem"))]
+pub use off::Stem;
+#[cfg(feature = "stem")]
+pub use on::Stem;
+
+#[cfg(feature = "stem")]
+mod on {
+    use std::collections::{HashMap, HashSet};
+    use std::fs;
+    use std::path::Path;
+
+    use axum::Router;
+    use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
+    use serde_json::Value;
+
+    use crate::backup::{internal, invalid, too_new, TempFile};
+    use crate::error::{ApiError, Result};
+    use crate::sync::{receive, send, Records, Remote, Report};
+
+    impl From<nihongotracker_stem::Error> for ApiError {
+        fn from(error: nihongotracker_stem::Error) -> Self {
+            Self { status: error.status, code: error.code, message: error.message, params: error.params }
+        }
+    }
+
+    impl Records for Store {
+        const FOLDER: &'static str = "stem/devices/";
+
+        fn applied(&self) -> Result<HashSet<String>> {
+            Ok(Store::applied(self)?)
+        }
+
+        fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize> {
+            Ok(Store::apply_file(self, path, entries)?)
+        }
+
+        fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {
+            Ok(Store::pending(self, limit)?)
+        }
+
+        fn sent(&mut self, seq: i64) -> Result<()> {
+            Ok(Store::sent(self, seq)?)
+        }
+    }
+
+    #[derive(Clone)]
+    pub struct Stem(nihongotracker_stem::Stem);
+
+    impl Stem {
+        pub fn open(folder: &Path) -> Result<Self> {
+            Ok(Self(nihongotracker_stem::Stem::new(Store::open(&folder.join("stem.db"))?)))
+        }
+
+        pub fn in_memory() -> Self {
+            Self(nihongotracker_stem::Stem::new(Store::in_memory().expect("SQLite works in memory")))
+        }
+
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
+            Router::new().nest("/stem", router(self.0.clone()))
+        }
+
+        pub fn checkpoint(&self) {
+            self.0.store().checkpoint();
+        }
+
+        pub fn pending_count(&self) -> i64 {
+            self.0.store().pending_count()
+        }
+
+        pub fn forget_repository(&self) -> Result<()> {
+            Ok(self.0.store().forget_repository()?)
+        }
+
+        pub(crate) async fn sync<R: Remote>(&self, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
+            let device = {
+                let mut store = self.0.store();
+                store.start_sending()?;
+                store.device().to_string()
+            };
+            let received = receive(self.0.shared(), remote, files, &device).await?;
+            let sent = send(self.0.shared(), remote, &device).await?;
+            Ok(Report { received, sent })
+        }
+
+        /// A copy of the STEM database for a backup.
+        pub fn backup(&self) -> Result<Option<Vec<u8>>> {
+            let file = TempFile::new();
+            self.0.store().copy_to(&file.0)?;
+            fs::read(&file.0).map(Some).map_err(internal)
+        }
+
+        /// Reads the copy of a backup without changing the data.
+        pub(crate) fn read_backup(&self, bytes: &[u8]) -> Result<Copy> {
+            let file = TempFile::new();
+            fs::write(&file.0, bytes).map_err(internal)?;
+            let version = rusqlite::Connection::open(&file.0)
+                .and_then(|db| db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0)))
+                .map_err(|_| invalid())?;
+            match version {
+                1..=SCHEMA_VERSION => Ok(Copy { store: Store::open(&file.0).map_err(|_| invalid())?, _file: file }),
+                version if version > SCHEMA_VERSION => Err(too_new()),
+                _ => Err(invalid()),
+            }
+        }
+
+        /// Replaces the data with the copy of a backup. The data of before goes to the file `before`.
+        pub(crate) fn restore(&self, copy: Copy, before: &Path) -> Result<()> {
+            let _ = fs::remove_file(before);
+            let mut store = self.0.store();
+            store.copy_to(before)?;
+            Ok(store.replace_with(&copy.store)?)
+        }
+    }
+
+    /// The open copy of a backup. The database must close before its file goes.
+    pub(crate) struct Copy {
+        store: Store,
+        _file: TempFile,
+    }
+}
+
+#[cfg(not(feature = "stem"))]
+mod off {
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    use axum::Router;
+
+    use crate::error::Result;
+    use crate::sync::{Remote, Report};
+
+    #[derive(Clone)]
+    pub struct Stem;
+
+    impl Stem {
+        pub fn open(_folder: &Path) -> Result<Self> {
+            Ok(Self)
+        }
+
+        pub fn in_memory() -> Self {
+            Self
+        }
+
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
+            Router::new()
+        }
+
+        pub fn checkpoint(&self) {}
+
+        pub fn pending_count(&self) -> i64 {
+            0
+        }
+
+        pub fn forget_repository(&self) -> Result<()> {
+            Ok(())
+        }
+
+        pub(crate) async fn sync<R: Remote>(&self, _remote: &R, _files: &HashMap<String, String>) -> Result<Report> {
+            Ok(Report::default())
+        }
+
+        pub fn backup(&self) -> Result<Option<Vec<u8>>> {
+            Ok(None)
+        }
+
+        pub(crate) fn read_backup(&self, _bytes: &[u8]) -> Result<()> {
+            Ok(())
+        }
+
+        pub(crate) fn restore(&self, _copy: (), _before: &Path) -> Result<()> {
+            Ok(())
+        }
+    }
+}
