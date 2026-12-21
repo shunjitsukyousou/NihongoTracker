@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, eighth version. No feature code exists yet. One small question is open. Building waits for your go-ahead.
+Status: draft, ninth version. No feature code exists yet. All questions are settled. Building waits for your go-ahead.
 
 ## Goal
 
@@ -113,6 +113,7 @@ The numbers are the ones of the second list of questions.
 | Problem timer | A timer for the study session. Stopping it opens the log form with the rows and times filled in. Details in part 4 |
 | Checking answers | You check each answer right after the problem, so the timer has Right and Wrong in place of Next problem. One press saves the time and the result and starts the next problem |
 | Exercise reference | No page and no printed label. An exercise is a number from 1 to x in the order it appears in its section, also where the book starts its own numbering again |
+| Second try in a log | Logging an exercise that you did before counts as a review: for the review schedule and for review XP |
 
 Defaults that I chose for the exercise number, not discussed:
 
@@ -263,7 +264,7 @@ An exercise is one problem that you tried. The app knows where it is, not what i
 ```
 
 - **The number** is the position of the exercise in its section: the first exercise of the section is 1, the next is 2, and so on to the end of the section, in the order they appear. It ignores the numbering of the book, so a section that has "Exercises 1 to 10" and later "Problems 1 to 6" has the numbers 1 to 16. A resource without sections counts over the whole resource.
-- (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise (open question 1). Two computers that log the same new exercise before a sync make two records, and the server joins them with all their attempts.
+- (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise. It counts as a review (part 3). Two computers that log the same new exercise before a sync make two records, and the server joins them with all their attempts.
 - Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4". It is required for a wrong or unsure exercise, so the review can point to it.
 - **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
 - **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is required on every exercise. The level of the resource tells an easy book from an olympiad book.
@@ -280,13 +281,13 @@ Each time you mark an exercise, the app adds an attempt.
   "exerciseId": "…",
   "date": "…",
   "result": "wrong",
-  "source": "log",
+  "source": "first",
   "seconds": 240,
   "xp": 0
 }
 ```
 
-- `source` is `log` for the first try and `review` for a review.
+- `source` is `first` for the first try, `review` for a try on the review screen, and `redo` for a later try in a log or the timer. The scheduler, review XP, and retention treat `review` and `redo` the same. Statistics can still show where a try came from.
 - Undo deletes the attempt. Changing a first result later replaces the first attempt.
 - The review state of an exercise (FSRS memory state and due date) is not stored. The server computes it from the attempts in date order. So the sync merges attempts as a set, and a new scheduler applies to all past history.
 
@@ -298,7 +299,9 @@ A log counts for its own topics, the topics of its sections, of its resource, an
 
 ### Which exercises come back
 
-An exercise enters the review queue when its first attempt is wrong, or when you mark it unsure. It stays until you retire it.
+An exercise enters the review queue when its first attempt is wrong, or when you mark it unsure. A right first try followed by a wrong redo also puts it in the queue. It stays until you retire it.
+
+A redo in a log counts as a review. So a due exercise that you solve again during normal study is reviewed, and the review screen does not ask for it again until its next due date.
 
 ### Scheduler
 
@@ -433,7 +436,7 @@ Time and exercise statistics do not split. A log on two topics shows its full ti
 
 - **Time:** no XP. Time gives statistics, streaks, and the heatmap only.
 - **First try:** right gives 2 XP × your difficulty rating (2 to 10 XP). Wrong gives none.
-- **Review:** right gives 1 XP × FSRS's difficulty of the exercise, rounded (1 to 10 XP). Wrong gives none.
+- **Review or redo:** right gives 1 XP × FSRS's difficulty of the exercise, rounded (1 to 10 XP). Wrong gives none. A first try gives first-try XP only once per exercise.
 - **Resource level:** both are multiplied by the multiplier of the resource level: level 1 ×0.5, 2 ×0.75, 3 ×1, 4 ×1.5, 5 ×2. An exercise without a resource uses ×1.
 - Each attempt stores its base XP (before the multiplier) with a formula version. The server applies the multiplier of the current resource level on each request, so a change of level changes past XP at once, and the sync never has to rewrite attempts.
 
@@ -450,8 +453,8 @@ What this means:
 Parameters: period and optional `topic`, `resource`, or `kind`.
 
 - **Time:** total, per day, and per node of the tree.
-- **Exercises:** tried, right on the first try, accuracy, exercises per hour, per node and per resource.
-- **Reviews:** due, done, retention, and the exercises that failed most often.
+- **Exercises:** new exercises tried, right on the first try, first-try accuracy, exercises per hour, per node and per resource. Accuracy uses first tries only, so redos do not raise it.
+- **Reviews:** due, done (reviews and redos), retention, and the exercises that failed most often.
 - **Topic breakdown:** the tree with time, exercises, accuracy, and XP at each node.
 - **Resources:** time, pages per hour, progress, and the sections with the most time or the lowest accuracy.
 - **Neglected topics:** topics with time before but none in the last N days.
@@ -493,6 +496,6 @@ Each phase is one pull request that works on its own.
 
 ## Open questions
 
-1. **A second try in a log.** When you log an exercise that you already did (outside reviews), should it count as a review for FSRS and give review XP? [Yes. It is the same as a review that you did from the book.]
+None.
 
 New questions can come up during the build. Each phase lists them in its pull request.
