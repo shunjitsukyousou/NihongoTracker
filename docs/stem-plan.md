@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, fifth version. No feature code exists yet. The open questions at the end must be settled before phase 1 starts.
+Status: draft, sixth version. No feature code exists yet. All questions are settled. Building waits for your go-ahead.
 
 ## Goal
 
@@ -96,7 +96,15 @@ The numbers are the ones of the second list of questions.
 | 2 | Review XP | 1 XP × FSRS difficulty, rounded (1 to 10). Default, not discussed |
 | 3 | Time XP | None. In STEM, time gives statistics, streaks, and the heatmap, but no XP |
 | 4 | Ratio prefill | A two-subject exercise starts at an even split. Default, not discussed |
-| 5 | Book level | Yes, a level per resource. When it comes is open question 1 |
+| 5 | Book level | Yes, a level per resource |
+
+### Fifth round (2026-12-21)
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| 1 | When the resource level comes | In the first version of STEM XP. Default, not discussed |
+| 2 | Level scale | Five levels with the multipliers ×0.5, ×0.75, ×1, ×1.5, ×2, without fixed labels. You pick the level when you first add a resource |
+| 3 | Weight in the total level | STEM stays a small part of the total level. Default, not discussed |
 
 ## What exists today
 
@@ -174,7 +182,9 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 - `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `past-exam`, `video`, `paper`, `other`.
 - `length.unit` is `pages`, `lectures`, `videos`, `problems`, or none.
 - `status` is `planned`, `active`, `paused`, `finished`, or `dropped`.
-- `level` is the level of the resource as a whole, from 1 (basic school) to 5 (olympiad or university). It multiplies the XP of its exercises (part 5, open questions 1 and 2). The difficulty of an exercise stays relative to the other problems of the same resource.
+- `level` is the level of the resource as a whole, from 1 to 5. It has no fixed meaning: you decide it when you add the resource, by comparing it with your other resources. It multiplies the XP of its exercises (part 5). The difficulty of an exercise stays relative to the other problems of the same resource.
+- The level is required in "New resource". The form shows the five levels with their multipliers and, beside each one, your resources at that level, so you can compare.
+- You can change the level later. The XP of all exercises of the resource follows, also past ones. The edit dialog shows how much XP changes before you save.
 
 ### Section
 
@@ -370,14 +380,14 @@ Time and exercise statistics do not split. A log on two topics shows its full ti
 - **Time:** no XP. Time gives statistics, streaks, and the heatmap only.
 - **First try:** right gives 2 XP × your difficulty rating (2 to 10 XP). Wrong gives none.
 - **Review:** right gives 1 XP × FSRS's difficulty of the exercise, rounded (1 to 10 XP). Wrong gives none.
-- **Resource level:** both are multiplied by the level of the resource (open questions 1 and 2).
-- The XP is stored on each attempt with a formula version.
+- **Resource level:** both are multiplied by the multiplier of the resource level: level 1 ×0.5, 2 ×0.75, 3 ×1, 4 ×1.5, 5 ×2. An exercise without a resource uses ×1.
+- Each attempt stores its base XP (before the multiplier) with a formula version. The server applies the multiplier of the current resource level on each request, so a change of level changes past XP at once, and the sync never has to rewrite attempts.
 
 What this means:
 
 - Study without exercises (lectures, videos, reading a chapter) gives no XP. It still counts in time statistics, streaks, and the heatmap.
 - Review time gives no XP. Only a right review does.
-- For scale, a language hour gives 135 XP. A STEM session with 20 right exercises at difficulty 3 gives 120 XP at level ×1 (open question 3).
+- For scale, a language hour gives 135 XP. A STEM session with 20 right exercises at difficulty 3 gives 120 XP at ×1, so STEM is a small part of the total level. The STEM and subject levels show STEM progress on their own.
 
 ## 6. Statistics, streaks, and combined views
 
@@ -427,10 +437,6 @@ Each phase is one pull request that works on its own.
 5. **Statistics, streaks, and combined views.**
 6. **Later.** Goals, CSV export, programming, the session timer, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
 
-## Open questions (fifth round)
+## Open questions
 
-Each question has my suggestion in brackets. An answer of "ok" takes the suggestion.
-
-1. **When the resource level comes.** In the first version of STEM XP, or later? [First version. It is one field on the resource and one multiplication, and adding it later would change all past XP.]
-2. **Level scale.** Which multiplier for each level? Without a resource, an exercise uses level 3. [Level 1 basic school ×0.5, 2 standard high school ×0.75, 3 entrance exam ×1, 4 hard entrance exam or easy olympiad ×1.5, 5 olympiad or university ×2. The level is required when you create a resource.]
-3. **Weight in the total level.** Without time XP, STEM grows only from exercises. The example above (120 XP) is less than one language hour (135 XP), so STEM will be a small part of the total level if you study both about the same time. Is that fine, or should the total weight STEM up? [Fine as it is. The STEM and subject levels show your progress on their own.]
+None. New questions can come up during the build. Each phase lists them in its pull request.
