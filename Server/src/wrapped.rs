@@ -234,7 +234,6 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         "genres": genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
         "achievementsUnlocked": 0,
-        "reviewsWritten": 0,
         // There are no other users to compare with.
         "percentile": null,
     }))

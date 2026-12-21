@@ -21,7 +21,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  Copy,
   GripVertical,
   Lock,
   Pencil,
@@ -30,7 +29,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  cloneMediaListFn,
   deleteMediaListFn,
   getMediaListFn,
   updateMediaListFn,
@@ -250,15 +248,6 @@ function MediaListDetailScreen() {
     onError: () => toast.error(t('lists.detail.toast.deleteFailed')),
   });
 
-  const cloneList = useMutation({
-    mutationFn: () => cloneMediaListFn(listId as string),
-    onSuccess: (result) => {
-      toast.success(t('lists.detail.toast.copied'));
-      navigate(`/lists/${result.list._id}`);
-    },
-    onError: () => toast.error(t('lists.detail.toast.copyFailed')),
-  });
-
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -341,17 +330,6 @@ function MediaListDetailScreen() {
           )}
 
           <div className="flex flex-wrap items-center gap-2 mt-5">
-            {currentUser && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                disabled={cloneList.isPending}
-                onClick={() => cloneList.mutate()}
-              >
-                <Copy className="w-4 h-4" /> {t('lists.detail.copy')}
-              </button>
-            )}
-
             {isOwner && !isEditing && (
               <>
                 <button

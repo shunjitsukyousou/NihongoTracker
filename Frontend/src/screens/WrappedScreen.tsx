@@ -566,10 +566,6 @@ function WrappedCard({
             label={t('wrapped.achievements')}
             value={number(stats.achievementsUnlocked)}
           />
-          <StatPill
-            label={t('wrapped.reviews')}
-            value={number(stats.reviewsWritten)}
-          />
         </div>
 
         <div className="grid gap-4 @3xl:col-span-8 @3xl:grid-cols-2 @5xl:col-span-9 @5xl:grid-cols-3">

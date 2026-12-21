@@ -87,8 +87,7 @@ pub fn browse(store: &Store, query: &Query) -> Value {
     let kind = query.media_type.filter(|kind| TYPES.contains(kind));
     let mut lists = sorted(store, if query.sort == Some("updated") { "updatedAt" } else { "createdAt" });
     lists.retain(|list| {
-        list["isPublic"] != false
-            && list["title"].as_str().unwrap_or_default().to_lowercase().contains(&search)
+        list["title"].as_str().unwrap_or_default().to_lowercase().contains(&search)
             && kind.is_none_or(|kind| entries(list).iter().any(|entry| entry["mediaType"] == kind))
     });
     let shown = lists.iter().skip((page - 1).saturating_mul(limit)).take(limit);
@@ -270,24 +269,6 @@ pub fn remove_entry(store: &mut Store, id: &str, kind: &str, media_id: &str) -> 
     }
     set_entries(&mut list, left);
     save(store, list, "Removed from list")
-}
-
-/// Copies a list to a new private list.
-pub fn copy(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
-    let source = find(store, id)?;
-    let name = body["title"].as_str().map(str::trim).filter(|title| !title.is_empty()).map(String::from);
-    let name = name.unwrap_or_else(|| format!("{} (copy)", source["title"].as_str().unwrap_or_default()));
-    let now = date_text(&Utc::now());
-    let mut list = new_list(store);
-    list["title"] = json!(name.chars().take(MAX_TITLE).collect::<String>());
-    list["description"] = source["description"].clone();
-    list["isRanked"] = source["isRanked"].clone();
-    list["isPublic"] = json!(false);
-    list["clonedFrom"] = json!(id);
-    let mut entries = entries(&source).to_vec();
-    entries.iter_mut().for_each(|entry| entry["addedAt"] = json!(now));
-    set_entries(&mut list, entries);
-    save(store, list, "List copied")
 }
 
 /// The titles that a request adds to a list.

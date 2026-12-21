@@ -46,8 +46,7 @@ use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::store::Store;
-use crate::{goals, languages, long_term_goals, stats, title_match, uploads, user};
-use params::Params;
+use crate::{goals, languages, long_term_goals, stats, uploads, user};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -268,17 +267,6 @@ async fn profile(State(app): State<App>, Path(name): Path<String>, RawQuery(quer
     Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?)))
 }
 
-/// The search field and the mentions also look for users. This app has only the owner.
-async fn search_users(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
-    let params = Params::new(query);
-    let text = params.one("q").map(str::trim).filter(|text| text.chars().count() >= 2).unwrap_or_default();
-    let store = app.store();
-    let owner = user::owner(&store);
-    let names = ["username", "displayName"].into_iter().filter_map(|field| owner[field].as_str());
-    let found = title_match::score(text, names) > 0.0;
-    Json(json!(found.then(|| crate::media::author(&store)).into_iter().collect::<Vec<_>>()))
-}
-
 async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &params::Params::new(query))?;
     Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
@@ -358,10 +346,8 @@ fn api() -> Router<App> {
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/cleardata", post(settings::clear_data))
-        .route("/users/search", get(search_users))
         .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/me/immersion-presence", put(devices::share_presence))
-        .route("/users/friends/immersion-presence", get(|| async { Json(json!([])) }))
         .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))
         .route("/users/{name}/dashboard", get(dashboard))
@@ -373,8 +359,6 @@ fn api() -> Router<App> {
         .route("/users/{name}/immersionlist", get(statistics::immersion_list))
         .route("/users/{name}/current-media", get(statistics::current_media))
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
-        .route("/users/{name}/reviews", get(media::user_reviews))
-        .route("/users/{name}/lists", get(lists::of_user))
         .route("/users/media/status", post(media::set_status))
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/insights", get(statistics::insights))
@@ -420,11 +404,7 @@ fn api() -> Router<App> {
         .route("/media/youtube/playlist", get(media::youtube_playlist))
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
-        .route("/media/reviews/{id}", get(media::review))
         .route("/media/{type}/{id}", get(media::read))
-        .route("/media/{type}/{id}/community", get(media::community))
-        .route("/media/{type}/{id}/reviews", get(media::reviews).post(media::add_review))
-        .route("/media/{type}/{id}/reviews/{review}", put(media::edit_review).delete(media::delete_review))
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
@@ -441,7 +421,6 @@ fn api() -> Router<App> {
         .route("/lists/{id}", get(lists::read).put(lists::update).delete(lists::delete))
         .route("/lists/{id}/entries", post(lists::add_entry))
         .route("/lists/{id}/entries/{type}/{media}", delete(lists::remove_entry))
-        .route("/lists/{id}/clone", post(lists::copy))
         .route("/texthooker/recent", get(texthooker::recent))
         .route("/texthooker/blank", post(texthooker::create))
         .route("/texthooker/room/{id}/exists", get(texthooker::room_exists))

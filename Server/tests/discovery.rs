@@ -150,9 +150,5 @@ async fn searches_the_catalogue_without_a_connection() {
     assert_eq!(log["mediaId"], "v12");
     let item = get(&app, "/media/browse?q=Monogatari%2012&types=vn").await["items"][0].clone();
     assert_eq!((&item["readers"], &item["trendingReaders"]), (&json!(1), &json!(1)));
-    let review = json!({ "summary": "A calm story about a cat", "content": "A calm story about a cat and its home.", "rating": 4.5 });
-    let (status, body) = call(&app, "POST", "/media/vn/v12/reviews", review).await;
-    assert_eq!(status, 201, "{body}");
-    let item = get(&app, "/media/browse?q=Monogatari%2012&types=vn").await["items"][0].clone();
-    assert_eq!((&item["rating"], &item["reviewCount"]), (&json!(4.5), &json!(1)));
+    assert!(item.get("reviewCount").is_none(), "{item}");
 }

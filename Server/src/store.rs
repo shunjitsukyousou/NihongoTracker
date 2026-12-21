@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS sync_info (
 ";
 
 /// Kinds of documents that older versions kept. `anilist` held the AniList link with its access
-/// token. The others held likes, comments, and ignored programs.
-const RETIRED_KINDS: [&str; 5] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram"];
+/// token. The others held likes, comments, ignored programs, and reviews.
+const RETIRED_KINDS: [&str; 6] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram", "review"];
 
 /// Removes the data of removed features, so the app and its backups do not keep it. `read_all`
 /// reads only known kinds, so without this step the rows stay in the file.
@@ -74,7 +74,7 @@ fn remove_retired(db: &Connection) -> Result<()> {
     }
     db.execute(
         "DELETE FROM sync_out WHERE json_extract(entry, '$.t') = 'doc'
-         AND json_extract(entry, '$.kind') IN ('reaction', 'comment', 'listComment', 'ignoredProgram')",
+         AND json_extract(entry, '$.kind') IN ('reaction', 'comment', 'listComment', 'ignoredProgram', 'review')",
         [],
     )?;
     // Past immersion totals, the social privacy settings, and the alert of the match page.
@@ -85,10 +85,10 @@ fn remove_retired(db: &Connection) -> Result<()> {
             [field],
         )?;
     }
-    // The likes of lists and reviews.
+    // The likes of lists.
     db.execute(
         "UPDATE documents SET body = json_remove(body, '$.liked')
-         WHERE kind IN ('mediaList', 'review') AND json_type(body, '$.liked') IS NOT NULL",
+         WHERE kind = 'mediaList' AND json_type(body, '$.liked') IS NOT NULL",
         [],
     )?;
     Ok(())
@@ -101,7 +101,6 @@ pub enum Kind {
     DailyGoal,
     LongTermGoal,
     MediaStatus,
-    Review,
     MediaList,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
@@ -128,8 +127,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 19] = [
-        Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::Review, Kind::MediaList,
+    const ALL: [Kind; 18] = [
+        Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
     ];
@@ -160,7 +159,6 @@ impl Kind {
             Kind::DailyGoal => "dailyGoal",
             Kind::LongTermGoal => "longTermGoal",
             Kind::MediaStatus => "mediaStatus",
-            Kind::Review => "review",
             Kind::MediaList => "mediaList",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::TextSession => "textSession",
@@ -922,8 +920,8 @@ mod tests {
         let log = store.log("a").unwrap();
         assert_eq!((log.time, log.xp), (Some(10.0), 5), "an old private log loads and counts");
         let count = |sql: &str| store.db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
-        assert_eq!(count("SELECT count(*) FROM documents"), 3);
-        assert_eq!(store.document(Kind::Review, "r"), Some(&serde_json::json!({})), "a review loses its like");
+        assert_eq!(count("SELECT count(*) FROM documents"), 2);
+        assert_eq!(count("SELECT count(*) FROM documents WHERE kind = 'review'"), 0, "reviews are gone");
         assert_eq!(count("SELECT count(*) FROM sync_stamps"), 0);
         assert_eq!(store.sync_pending_count(), 1);
         let user = crate::user::owner(&store);

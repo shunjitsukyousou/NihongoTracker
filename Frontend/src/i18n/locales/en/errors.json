@@ -162,13 +162,6 @@
     "titleTooLong": "The list title must be {{max}} characters or less",
     "tooManyEntries": "A list can have at most {{max}} titles"
   },
-  "review": {
-    "contentLength": "Write a review of up to {{max}} characters",
-    "exists": "You have already reviewed this title",
-    "invalidRating": "Choose a rating from 0.5 to 5",
-    "notFound": "Review not found",
-    "summaryLength": "The summary must have {{min}} to {{max}} characters"
-  },
   "search": {
     "failed": "Search operation failed"
   },

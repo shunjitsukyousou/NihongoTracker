@@ -67,7 +67,3 @@ pub async fn remove_entry(
 ) -> Result<Json<Value>> {
     Ok(Json(lists::remove_entry(&mut app.store(), &id, &kind, &media_id)?))
 }
-
-pub async fn copy(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Created {
-    Ok((StatusCode::CREATED, Json(lists::copy(&mut app.store(), &id, &body)?)))
-}

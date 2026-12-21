@@ -115,14 +115,3 @@ export async function removeMediaListEntryFn(
   );
   return data;
 }
-
-export async function cloneMediaListFn(
-  listId: string,
-  title?: string
-): Promise<{ message: string; list: IMediaList }> {
-  const { data } = await api.post<{ message: string; list: IMediaList }>(
-    `lists/${listId}/clone`,
-    { title }
-  );
-  return data;
-}

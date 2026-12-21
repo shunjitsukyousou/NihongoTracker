@@ -8,7 +8,6 @@ use crate::catalogue::Snapshot;
 use crate::languages;
 use crate::library::Twins;
 use crate::media::card;
-use crate::reviews;
 use crate::sources::year;
 use crate::store::{media_type, Store};
 use crate::user::hides_adult;
@@ -180,17 +179,14 @@ pub fn browse(
     let skip = (filters.page - 1) * filters.limit;
     let item = |title: &Candidate| {
         let mut item = card(title.media);
-        let own: Vec<f64> =
-            reviews::of_title(store, media_type(title.media), title.id()).filter_map(|review| review["rating"].as_f64()).collect();
-        // The rating of the user comes first. The rating of the source uses the same five stars.
-        let rating = own.first().copied().or_else(|| title.rating.map(|rating| rating / 20.0));
+        // The rating of the source uses five stars.
+        let rating = title.rating.map(|rating| rating / 20.0);
         item["jitenDifficulty"] = json!(title.difficulty());
         item["genres"] = genres(title.media).take(SHOWN_GENRES).collect();
         item["year"] = json!(release_year(title.media));
         item["readers"] = json!(readers(store, title.id(), now - Duration::days(POPULAR_DAYS)));
         item["trendingReaders"] = json!(readers(store, title.id(), now - Duration::days(TRENDING_DAYS)));
         item["rating"] = json!(rating.map(|rating| round(rating, 10.0)));
-        item["reviewCount"] = json!(own.len());
         item
     };
     json!({

@@ -126,14 +126,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/70">
         <span>{meta}</span>
         {item.rating !== null && (
-          <span
-            className="inline-flex items-center gap-0.5"
-            title={
-              item.reviewCount > 0
-                ? t('browse.reviews', { count: item.reviewCount })
-                : undefined
-            }
-          >
+          <span className="inline-flex items-center gap-0.5">
             <Star className="h-3 w-3 fill-warning text-warning" />
             {item.rating.toFixed(1)}
           </span>

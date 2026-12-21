@@ -10,7 +10,6 @@ import {
 import { createPortal } from 'react-dom';
 import {
   MediaMention,
-  UserMention,
   type MentionVariant,
 } from '../mentions/MentionChips';
 import { isMentionableMediaType } from '../../utils/markdown';
@@ -96,13 +95,10 @@ export default function MarkdownContent({
       .forEach((element, index) => {
         const variant: MentionVariant =
           !inlineOnly && isStandalone(element) ? 'card' : 'inline';
-        const { mention, username, mediaType, mediaId, label } =
-          element.dataset;
+        const { mention, mediaType, mediaId, label } = element.dataset;
 
         let chip = null;
-        if (mention === 'user' && username) {
-          chip = <UserMention username={username} variant={variant} />;
-        } else if (
+        if (
           mention === 'media' &&
           mediaId &&
           isMentionableMediaType(mediaType)

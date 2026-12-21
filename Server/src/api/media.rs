@@ -1,5 +1,5 @@
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{header, StatusCode};
+use axum::http::header;
 use axum::response::IntoResponse;
 use axum::Json;
 use futures_util::future::join_all;
@@ -14,7 +14,7 @@ use crate::log::Log;
 use crate::media::{parse_type, pick};
 use crate::sources::{jiten, youtube};
 use crate::store::{media_type, Change, Kind};
-use crate::{activity, reviews, status, user};
+use crate::{status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 18] = [
@@ -197,33 +197,6 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     Ok(Json(json!({ "message": "Media updated", "media": media })))
 }
 
-/// The numbers of the Community tab. This app has one user, so it has no other people.
-pub async fn community(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
-    let kind = parse_type(&kind)?;
-    app.restore().await;
-    let store = app.store();
-    let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}"));
-    let status = status.filter(|status| status["hiddenFromList"] != true);
-    let completed = status.is_some_and(|status| status["completed"] == true);
-    let ratings: Vec<&Value> = reviews::of_title(&store, kind, &id).map(|review| &review["rating"]).collect();
-    Ok(Json(json!({
-        "stats": {
-            "trackingUsers": i64::from(status.is_some()),
-            "completedUsers": i64::from(completed),
-            "inProgressUsers": i64::from(status.is_some_and(|status| status["status"] == "in_progress")),
-            "completionRate": status.map(|_| if completed { 100 } else { 0 }),
-            "completionDaysAverage": null,
-            "completionDaysMedian": null,
-            "completionTimeSampleSize": i64::from(completed),
-            "reviewCount": ratings.len(),
-            "averageRating": ratings.iter().find(|rating| rating.is_number()),
-        },
-        "friends": { "consuming": [], "completed": [] },
-        "people": [],
-        "activities": activity::of_title(&store, kind, &id, 10)?,
-    })))
-}
-
 /// The characters of a visual novel. Routes and endings are not part of this server yet.
 fn address(query: Option<String>, name: &str) -> Result<String> {
     let params = Params::new(query);
@@ -309,47 +282,4 @@ pub async fn lengths(app: &App) -> Value {
         }
     }
     lengths
-}
-
-pub async fn reviews(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
-    Ok(Json(reviews::list_of_title(&app.store(), parse_type(&kind)?, &id)))
-}
-
-pub async fn user_reviews(
-    State(app): State<App>,
-    Path(name): Path<String>,
-    RawQuery(query): RawQuery,
-) -> Result<Json<Value>> {
-    let params = Params::new(query);
-    Ok(Json(reviews::list(&*app.owner(&name)?, params.count("page", 1), params.count("limit", 20))))
-}
-
-pub async fn review(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    app.restore().await;
-    Ok(Json(reviews::read(&app.store(), &id)?))
-}
-
-pub async fn add_review(
-    State(app): State<App>,
-    Path((kind, id)): Path<(String, String)>,
-    Body(body): Body,
-) -> Result<(StatusCode, Json<Value>)> {
-    let kind = parse_type(&kind)?;
-    let created = reviews::create(&mut app.store(), kind, &id, &body)?;
-    app.keep(vec![(kind.into(), id)]).await;
-    Ok((StatusCode::CREATED, Json(created)))
-}
-
-type ReviewPath = Path<(String, String, String)>;
-
-pub async fn edit_review(
-    State(app): State<App>,
-    Path((kind, media_id, id)): ReviewPath,
-    Body(body): Body,
-) -> Result<Json<Value>> {
-    Ok(Json(reviews::update(&mut app.store(), parse_type(&kind)?, &media_id, &id, &body)?))
-}
-
-pub async fn delete_review(State(app): State<App>, Path((kind, media_id, id)): ReviewPath) -> Result<Json<Value>> {
-    Ok(Json(reviews::delete(&mut app.store(), parse_type(&kind)?, &media_id, &id)?))
 }
