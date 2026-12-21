@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, seventh version. No feature code exists yet. One question about the problem timer is open. Building waits for your go-ahead.
+Status: draft, eighth version. No feature code exists yet. One small question is open. Building waits for your go-ahead.
 
 ## Goal
 
@@ -75,7 +75,7 @@ The numbers are the ones of the second list of questions.
 | --- | --- | --- |
 | 1 | Same name, two meanings | Two parents for the same idea, two nodes for the same name |
 | 2 | Exercise layout | A count per topic, all rows Right, you tap the wrong ones |
-| 3 | Labels | Required for a wrong or unsure exercise (or the text without a resource) |
+| 3 | Labels | Required for a wrong or unsure exercise (or the text without a resource). Replaced in the sixth round by the exercise number |
 | 4 | Notes | On the row of the log form and on the review screen, both optional |
 | 5 | Difficulty source | Your rating for the first try, FSRS difficulty for reviews |
 | 6 | Difficulty scale | Relative to the problems of the same resource: 1 is among its easiest, 5 among its hardest |
@@ -110,7 +110,17 @@ The numbers are the ones of the second list of questions.
 
 | Topic | Decision |
 | --- | --- |
-| Problem timer | A timer for the study session: one button saves the current time as one problem and starts the next. Stopping it opens the log form with the rows and times filled in. Details in part 4 |
+| Problem timer | A timer for the study session. Stopping it opens the log form with the rows and times filled in. Details in part 4 |
+| Checking answers | You check each answer right after the problem, so the timer has Right and Wrong in place of Next problem. One press saves the time and the result and starts the next problem |
+| Exercise reference | No page and no printed label. An exercise is a number from 1 to x in the order it appears in its section, also where the book starts its own numbering again |
+
+Defaults that I chose for the exercise number, not discussed:
+
+- The form and the timer continue from the last number logged in that section. The number stays editable, so you can skip problems.
+- The highest number of a section is its exercise count, unless you set the count by hand.
+- A range ("1 to 8") makes rows 1 to 8 at once.
+- A resource without sections counts its exercises from 1 to x over the whole resource.
+- The same number again is the same exercise (part 2).
 
 ## What exists today
 
@@ -208,7 +218,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 }
 ```
 
-- Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". You set `status` by hand.
+- Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". Without a count that you set, it is the highest exercise number logged in the section. You set `status` by hand.
 - Bulk add: paste a table of contents, one line per section, with indentation for subsections.
 
 ### Log
@@ -243,7 +253,7 @@ An exercise is one problem that you tried. The app knows where it is, not what i
   "_id": "…",
   "logId": "…",
   "topics": ["<id of Newton's binomial>"],
-  "where": { "resourceId": "…", "sectionId": "…", "page": 160, "label": "5.14", "text": null },
+  "where": { "resourceId": "…", "sectionId": "…", "number": 14, "text": null },
   "difficulty": 4,
   "shares": { "<id of Physics>": 70, "<id of Math>": 30 },
   "unsure": false,
@@ -252,8 +262,9 @@ An exercise is one problem that you tried. The app knows where it is, not what i
 }
 ```
 
-- **The label** is the number or name of the exercise as the source prints it: "5.14", "Exercise 3b", "Question 7". It lets a review point to one exercise. A page alone is often not enough, because one page can hold ten exercises.
-- Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4".
+- **The number** is the position of the exercise in its section: the first exercise of the section is 1, the next is 2, and so on to the end of the section, in the order they appear. It ignores the numbering of the book, so a section that has "Exercises 1 to 10" and later "Problems 1 to 6" has the numbers 1 to 16. A resource without sections counts over the whole resource.
+- (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise (open question 1). Two computers that log the same new exercise before a sync make two records, and the server joins them with all their attempts.
+- Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4". It is required for a wrong or unsure exercise, so the review can point to it.
 - **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
 - **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is required on every exercise. The level of the resource tells an easy book from an olympiad book.
 - **The shares** are the subject ratio of an exercise with topics in more than one subject, for example Physics 70 and Math 30. It starts at an even split, and you change it by hand on that exercise. An exercise with one subject has none.
@@ -311,7 +322,7 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 ### Review flow
 
 1. A "Reviews" card on Home (scope STEM or Both) and on the STEM home shows how many are due today.
-2. The review screen shows one exercise: where it is (resource, section, page, label, or the text), its topics, its note, how many times you tried it, and the last result. The problem itself is not in the app.
+2. The review screen shows one exercise: where it is (resource, section, and number, for example "Concrete Mathematics, 5.1 Binomial coefficients, exercise 14", or the text), its topics, its note, how many times you tried it, and the last result. The problem itself is not in the app.
 3. A timer runs while the exercise is on screen. You can pause it, and you can tap the time to change it before you answer, for example after you left the computer.
 4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step.
 5. An Undo button takes back the last answer, and pressing it again takes back the one before, until you leave the screen.
@@ -324,8 +335,9 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 2. **Sections:** optional, only with a resource, in book order. The form preselects the section of your last log of the resource.
 3. **Topics:** inherited topics show as chips, plus a tree picker with search that shows the path ("Math › Combinatorics › Newton's binomial").
 4. **Time, date, pages or units.**
-5. **Exercises:** each topic of the log has a field "Exercises: 5". It makes 5 rows under that topic, all Right. You tap the wrong ones, and each row has a label, a difficulty, and a small note button.
-   - **Difficulty for a range:** select rows (tap the first, then hold Shift or long-press the last) and pick one difficulty for all of them, for example "5.1 to 5.8: 2". Then change single rows. The form refuses to save while a row has no difficulty, and it shows which rows.
+5. **Exercises:** each topic of the log has a field "Exercises: 5". It makes 5 rows under that topic, all Right. You tap the wrong ones, and each row has a number, a difficulty, and a small note button.
+   - **Numbers:** they continue from the last number logged in the section, in the order of the rows. You can also type a range ("1 to 8"). Each number stays editable, for skipped problems.
+   - **Difficulty for a range:** select rows (tap the first, then hold Shift or long-press the last) and pick one difficulty for all of them, for example "1 to 8: 2". Then change single rows. The form refuses to save while a row has no difficulty, and it shows which rows.
 6. **Subject ratio:** an exercise row with topics in two or more subjects shows a ratio control, at an even split until you change it.
 7. **Note.**
 
@@ -353,27 +365,29 @@ You log after the study session. The problem timer records the time of each prob
 | Control | What it does |
 | --- | --- |
 | Start | Starts the session. Optional: pick the resource, section, and topic first, so the form starts with them |
-| Next problem | Ends the current problem, keeps its time, and starts the next problem |
-| Reading | Ends the current problem and starts time that belongs to no problem (reading theory, watching a lecture). Next problem starts a problem again |
+| Right, Wrong | Ends the current problem with that result and its time, and starts the next problem. Time spent checking the answer is part of the problem, unless you edit it |
+| Reading | Ends the current problem without a result and starts time that belongs to no problem (reading theory, watching a lecture). During reading, Right and Wrong are replaced by Start problem |
+| Skip | Moves the number forward without saving a problem, for a problem that you leave out |
 | Pause and Resume | Stops the clock. Paused time counts nowhere |
-| Undo | Takes back the last Next problem or Reading. The time since then joins the segment before it, as if you had not pressed |
+| Undo | Takes back the last Right, Wrong, Skip, or Reading. The time since then joins the segment before it, as if you had not pressed |
 | Stop | Ends the session and opens the log form |
 
-The screen shows the current segment ("Problem 4, 06:12"), the session total, and the list of segments so far.
+The screen shows the current problem with its number ("Exercise 7, 06:12"), the session total, and the list so far with each result. Tap the number to change it.
 
 **What the log form gets**
 
 - The date and the session total (problem time plus reading time, without pauses) as the log time.
 - One exercise row per problem segment, with its time in `seconds` of the first attempt. The rows go under the topic that you picked at the start, or under the first topic of the log. Each row can move to another topic of the log.
-- You fill in the label, the difficulty (a range at once is fine), and the result, as in the normal form (whether the result can come earlier is the open question).
+- Each row already has its number and result. You fill in the difficulty (a range at once is fine), the unsure toggle, and notes.
+- A problem that was running when you pressed Stop gets a row without a result, which you set in the form.
 - Every time is editable before you save: a row's time, and the log time. When you change a row, the log time follows, unless you changed the log time by hand.
 - Reading segments add only to the log time. They make no rows.
 
 **Where the state lives**
 
 - The timer stores only timestamps (the start of each segment and each pause), never a running counter. The time comes from the wall clock, so closing the app, a reload, or the system stopping the app loses nothing.
-- **Android:** the same design as the existing immersion session timer (`Mobile/android/.../timer/`, plugin `NihongoSessionTimer`): the state is in SharedPreferences, the ongoing notification uses the system chronometer, and no foreground service runs. The notification has the buttons Next problem and Pause/Resume, so you can press them from the lock screen without opening the app. The plugin gets a list of segments in addition to its current fields. Stop opens `/stem/session?log=1`, like Log does for the immersion timer.
-- **Desktop and web:** the state is in localStorage, and a small bar on every page shows the running session with Next problem and Pause.
+- **Android:** the same design as the existing immersion session timer (`Mobile/android/.../timer/`, plugin `NihongoSessionTimer`): the state is in SharedPreferences, the ongoing notification uses the system chronometer, and no foreground service runs. The notification has the buttons Right, Wrong, and Pause/Resume (Android shows at most three), so you can press them from the lock screen without opening the app. Skip, Reading, and Undo are in the app. The plugin gets a list of segments in addition to its current fields. Stop opens `/stem/session?log=1`, like Log does for the immersion timer.
+- **Desktop and web:** the state is in localStorage, and a small bar on every page shows the running session with Right, Wrong, and Pause.
 - The timer belongs to one device and does not sync. Its log syncs once you save it.
 - A session that runs for more than 6 hours without a press asks, when you come back, whether you forgot it, and lets you cut the end.
 - Only one session runs at a time, a STEM one or an immersion one, because both use the same notification.
@@ -479,6 +493,6 @@ Each phase is one pull request that works on its own.
 
 ## Open questions
 
-1. **When you check answers.** Do you check each answer right after the problem, or all at the end? If after each problem, the timer can have Right and Wrong buttons in place of Next problem, so the result is already filled in. (Waiting for your answer in the chat.)
+1. **A second try in a log.** When you log an exercise that you already did (outside reviews), should it count as a review for FSRS and give review XP? [Yes. It is the same as a review that you did from the book.]
 
 New questions can come up during the build. Each phase lists them in its pull request.
