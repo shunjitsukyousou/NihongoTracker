@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: draft, sixth version. No feature code exists yet. All questions are settled. Building waits for your go-ahead.
+Status: draft, seventh version. No feature code exists yet. One question about the problem timer is open. Building waits for your go-ahead.
 
 ## Goal
 
@@ -47,7 +47,7 @@ The numbers are the ones of the second list of questions.
 | 11 | Pages | A range or a count |
 | 13 | Results | Right or wrong. "Used the solution" counts as wrong |
 | 15 | Editing later | You can change a result after saving |
-| 16 | Session timer | Later |
+| 16 | Session timer | Later (replaced in the sixth round by the problem timer, part 4) |
 | 17 | Scheduler | FSRS-6 now. RWKV later, when it can run (part 3) |
 | 18 | Swappable scheduler | The review state comes from the attempts, so a new scheduler changes past intervals |
 | 19 | Unsure | An "unsure" toggle puts a right exercise in reviews |
@@ -105,6 +105,12 @@ The numbers are the ones of the second list of questions.
 | 1 | When the resource level comes | In the first version of STEM XP. Default, not discussed |
 | 2 | Level scale | Five levels with the multipliers ×0.5, ×0.75, ×1, ×1.5, ×2, without fixed labels. You pick the level when you first add a resource |
 | 3 | Weight in the total level | STEM stays a small part of the total level. Default, not discussed |
+
+### Sixth round (2026-12-21)
+
+| Topic | Decision |
+| --- | --- |
+| Problem timer | A timer for the study session: one button saves the current time as one problem and starts the next. Stopping it opens the log form with the rows and times filled in. Details in part 4 |
 
 ## What exists today
 
@@ -338,6 +344,40 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 
 The frontend code lives in `Frontend/src/stem/` and `api/stemApi.ts`, with a new `stem` namespace of the i18next catalog.
 
+### Problem timer
+
+You log after the study session. The problem timer records the time of each problem while you study, so the log form starts with one row per problem and its time.
+
+**Controls**
+
+| Control | What it does |
+| --- | --- |
+| Start | Starts the session. Optional: pick the resource, section, and topic first, so the form starts with them |
+| Next problem | Ends the current problem, keeps its time, and starts the next problem |
+| Reading | Ends the current problem and starts time that belongs to no problem (reading theory, watching a lecture). Next problem starts a problem again |
+| Pause and Resume | Stops the clock. Paused time counts nowhere |
+| Undo | Takes back the last Next problem or Reading. The time since then joins the segment before it, as if you had not pressed |
+| Stop | Ends the session and opens the log form |
+
+The screen shows the current segment ("Problem 4, 06:12"), the session total, and the list of segments so far.
+
+**What the log form gets**
+
+- The date and the session total (problem time plus reading time, without pauses) as the log time.
+- One exercise row per problem segment, with its time in `seconds` of the first attempt. The rows go under the topic that you picked at the start, or under the first topic of the log. Each row can move to another topic of the log.
+- You fill in the label, the difficulty (a range at once is fine), and the result, as in the normal form (whether the result can come earlier is the open question).
+- Every time is editable before you save: a row's time, and the log time. When you change a row, the log time follows, unless you changed the log time by hand.
+- Reading segments add only to the log time. They make no rows.
+
+**Where the state lives**
+
+- The timer stores only timestamps (the start of each segment and each pause), never a running counter. The time comes from the wall clock, so closing the app, a reload, or the system stopping the app loses nothing.
+- **Android:** the same design as the existing immersion session timer (`Mobile/android/.../timer/`, plugin `NihongoSessionTimer`): the state is in SharedPreferences, the ongoing notification uses the system chronometer, and no foreground service runs. The notification has the buttons Next problem and Pause/Resume, so you can press them from the lock screen without opening the app. The plugin gets a list of segments in addition to its current fields. Stop opens `/stem/session?log=1`, like Log does for the immersion timer.
+- **Desktop and web:** the state is in localStorage, and a small bar on every page shows the running session with Next problem and Pause.
+- The timer belongs to one device and does not sync. Its log syncs once you save it.
+- A session that runs for more than 6 hours without a press asks, when you come back, whether you forgot it, and lets you cut the end.
+- Only one session runs at a time, a STEM one or an immersion one, because both use the same notification.
+
 ### The switch
 
 `store/studyScope.ts` holds `languages`, `stem`, or `both` (default `both`). Web: a segmented control at the top of Home, the log list, and statistics. Android: the same control in the native header of Home and Records. The create button opens the form of the active side, and with Both it asks which one.
@@ -432,11 +472,13 @@ Each phase is one pull request that works on its own.
 
 1. **Crate, store, and sync.** `Stem/` with `stem.db`, the topic tree with seeds, resources, sections, logs, exercises, attempts, the GitHub sync, backups, and tests.
 2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor, log form with exercises, log list.
-3. **Reviews.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with timer and undo, the Android outbox types.
+3. **Reviews and timers.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with its timer and undo, the problem timer on web and Android (segments in the session timer plugin, notification buttons), and the Android outbox types. Both timers share one timer component.
 4. **XP and levels.** STEM XP, `GET /api/levels`, the total level, the full tree of levels.
 5. **Statistics, streaks, and combined views.**
-6. **Later.** Goals, CSV export, programming, the session timer, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
+6. **Later.** Goals, CSV export, programming, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
 
 ## Open questions
 
-None. New questions can come up during the build. Each phase lists them in its pull request.
+1. **When you check answers.** Do you check each answer right after the problem, or all at the end? If after each problem, the timer can have Right and Wrong buttons in place of Next problem, so the result is already filled in. (Waiting for your answer in the chat.)
+
+New questions can come up during the build. Each phase lists them in its pull request.
