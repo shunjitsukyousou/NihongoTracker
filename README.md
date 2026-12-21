@@ -159,7 +159,7 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`.
+The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`. A merged pull request into `main` also starts both workflows, with the next patch version after the newest tag of each.
 
 ---
 

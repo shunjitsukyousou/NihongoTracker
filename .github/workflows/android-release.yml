@@ -1,11 +1,15 @@
 name: Android release
 
-# Push a tag such as android-v1.2.0, or run this workflow manually with a version.
+# Push a tag such as android-v1.2.0, run this workflow manually with a version, or merge a pull request into main.
 # Without the signing secrets, the run gives a test APK as an artifact and makes no release.
 on:
   push:
     tags:
       - 'android-v*'
+  # A merged pull request into main also makes a release.
+  pull_request:
+    types: [closed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
@@ -22,6 +26,8 @@ concurrency:
 
 jobs:
   build:
+    # A closed pull request that was not merged makes no release.
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -29,8 +35,17 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # A merged pull request gets the next patch version after the newest android-v tag.
+            # Stop when the tags cannot be read, so a run never restarts the versions at 0.0.1.
+            TAGS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --jq '.[].ref')" || exit 1
+            LATEST="$(printf '%s\n' "$TAGS" \
+              | sed -nE 's#^refs/tags/android-v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sort -V | tail -n 1)"
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST:-0.0.0}"
+            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             VERSION="${GITHUB_REF_NAME#android-v}"
           else
             VERSION="${INPUT_VERSION#v}"
@@ -43,8 +58,12 @@ jobs:
           echo "tag=android-v$VERSION" >> "$GITHUB_OUTPUT"
           # run_number increases on each run, so Android accepts every release as an update.
           echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          # A pull_request run has the merge ref in GITHUB_SHA, not the commit on main.
+          echo "commit=${{ github.event.pull_request.merge_commit_sha || github.sha }}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.version.outputs.commit }}
 
       - uses: actions/setup-node@v4
         with:
@@ -169,12 +188,13 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
+          COMMIT: ${{ steps.version.outputs.commit }}
         run: |
           APK="NihongoTracker-$VERSION.apk"
           cp Mobile/android/app/build/outputs/apk/release/app-release.apk "$APK"
           sha256sum "$APK" > "$APK.sha256"
           gh release create "$TAG" "$APK" "$APK.sha256" \
-            --target "$GITHUB_SHA" \
+            --target "$COMMIT" \
             --title "NihongoTracker Android $VERSION" \
-            --notes "Android build $VERSION (version code $VERSION_CODE) from commit $GITHUB_SHA." \
+            --notes "Android build $VERSION (version code $VERSION_CODE) from commit $COMMIT." \
             --generate-notes
