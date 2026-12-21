@@ -29,7 +29,6 @@ import {
   ILongTermGoal,
   ILongTermGoalsResponse,
   IJitenResponse,
-  IMediaReview,
   ITag,
   SearchResultType,
   ITextSession,
@@ -170,72 +169,6 @@ export async function getMediaFn(
     {
       params: username ? { username } : undefined,
     }
-  );
-  return data;
-}
-
-export async function getMediaReviewsFn(
-  mediaId: string,
-  mediaType: string
-): Promise<{ reviews: IMediaReview[] }> {
-  const { data } = await api.get<{ reviews: IMediaReview[] }>(
-    `media/${mediaType}/${mediaId}/reviews`
-  );
-  return data;
-}
-
-export async function getMediaReviewByIdFn(
-  reviewId: string
-): Promise<{ review: IMediaReview; media: IMediaDocument | null }> {
-  const { data } = await api.get<{
-    review: IMediaReview;
-    media: IMediaDocument | null;
-  }>(`media/reviews/${reviewId}`);
-  return data;
-}
-
-export async function addMediaReviewFn(
-  mediaId: string,
-  mediaType: string,
-  reviewData: {
-    content: string;
-    summary: string;
-    rating?: number;
-    hasSpoilers?: boolean;
-  }
-): Promise<{ message: string; review: IMediaReview }> {
-  const { data } = await api.post<{ message: string; review: IMediaReview }>(
-    `media/${mediaType}/${mediaId}/reviews`,
-    reviewData
-  );
-  return data;
-}
-
-export async function editMediaReviewFn(
-  mediaId: string,
-  mediaType: string,
-  reviewId: string,
-  reviewData: {
-    content: string;
-    summary: string;
-    rating?: number;
-    hasSpoilers?: boolean;
-  }
-): Promise<{ message: string; review: IMediaReview }> {
-  const { data } = await api.put<{ message: string; review: IMediaReview }>(
-    `media/${mediaType}/${mediaId}/reviews/${reviewId}`,
-    reviewData
-  );
-  return data;
-}
-
-export async function deleteMediaReviewFn(
-  mediaId: string,
-  mediaType: string,
-  reviewId: string
-): Promise<{ message: string }> {
-  const { data } = await api.delete<{ message: string }>(
-    `media/${mediaType}/${mediaId}/reviews/${reviewId}`
   );
   return data;
 }

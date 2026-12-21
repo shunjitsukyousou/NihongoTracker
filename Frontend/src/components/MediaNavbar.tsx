@@ -12,13 +12,16 @@ function MediaNavbar({
   username: string | undefined;
 }) {
   const { t } = useTranslation('media');
-  const buildPath = (section?: 'reviews' | 'social' | 'characters') => {
+  const buildPath = (section?: 'characters') => {
     return username
       ? `/${mediaType}/${mediaId}/${username}${section ? `/${section}` : ''}`
       : `/${mediaType}/${mediaId}${section ? `/${section}` : ''}`;
   };
 
   const activeTabClass = 'active bg-primary text-primary-content';
+
+  // Only visual novels have a second tab.
+  if (mediaType !== 'vn') return null;
 
   return (
     <div className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100">
@@ -35,30 +38,12 @@ function MediaNavbar({
           </li>
           <li>
             <NavLink
-              to={buildPath('reviews')}
+              to={buildPath('characters')}
               className={({ isActive }) => (isActive ? activeTabClass : '')}
             >
-              {t('navbar.reviews')}
+              {t('navbar.characters')}
             </NavLink>
           </li>
-          <li>
-            <NavLink
-              to={buildPath('social')}
-              className={({ isActive }) => (isActive ? activeTabClass : '')}
-            >
-              {t('navbar.social')}
-            </NavLink>
-          </li>
-          {mediaType === 'vn' && (
-            <li>
-              <NavLink
-                to={buildPath('characters')}
-                className={({ isActive }) => (isActive ? activeTabClass : '')}
-              >
-                {t('navbar.characters')}
-              </NavLink>
-            </li>
-          )}
         </ul>
       </div>
     </div>

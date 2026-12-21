@@ -31,7 +31,6 @@
                 <data android:scheme="https" />
                 <data android:host="nihongotracker.app" />
                 <data android:pathPrefix="/user/" />
-                <data android:pathPrefix="/review/" />
                 <data android:pathPrefix="/lists/" />
                 <data android:pathPrefix="/shared-log/" />
             </intent-filter>

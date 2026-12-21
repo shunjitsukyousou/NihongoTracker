@@ -103,13 +103,7 @@ const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
 const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
 const TextHooker = lazy(() => import('./screens/HookerScreen.tsx'));
-const MediaSocial = lazy(() => import('./screens/MediaSocial.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
-const MediaReviews = lazy(() => import('./screens/MediaReviews.tsx'));
-const MediaWriteReview = lazy(() => import('./screens/MediaWriteReview.tsx'));
-const ReviewDetailScreen = lazy(
-  () => import('./screens/ReviewDetailScreen.tsx'),
-);
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
 const PrivacyPolicyScreen = lazy(
   () => import('./screens/PrivacyPolicyScreen.tsx'),
@@ -176,7 +170,6 @@ const router = createBrowserRouter(
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
         </Route>
-        <Route path="review/:reviewId" element={<ReviewDetailScreen />} />
         <Route element={<ProtectedRoutes />}>
           {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
           {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
@@ -196,9 +189,6 @@ const router = createBrowserRouter(
         </Route>
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
-          <Route path="reviews" element={<MediaReviews />} />
-          <Route path="reviews/write" element={<MediaWriteReview />} />
-          <Route path="social" element={<MediaSocial />} />
           <Route path="characters" element={<MediaCharacters />} />
         </Route>
         <Route path="404" element={<NotFound />} />

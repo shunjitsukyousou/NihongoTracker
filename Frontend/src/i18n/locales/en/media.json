@@ -52,16 +52,8 @@
     "clear": "Clear"
   },
   "detail": {
-    "a11y": {
-      "options": "Review options"
-    },
-    "backHome": "Back to home",
-    "backToMedia": "Back to media",
     "delete": "Delete",
-    "edit": "Edit",
-    "notFound": "Review not found or unavailable.",
-    "share": "Share",
-    "spoilers": "Spoilers"
+    "edit": "Edit"
   },
   "details": {
     "chapters": "Chapters:",
@@ -348,47 +340,6 @@
     "thisWeek": "This week",
     "title": "Your Progress"
   },
-  "reviewCard": {
-    "linkCopied": "Review link copied to clipboard!",
-    "options": "Review options",
-    "shareText": "Check out this review!",
-    "shareTitle": "NihongoTracker Review",
-    "share": "Share",
-    "edit": "Edit",
-    "delete": "Delete",
-    "readFull": "Read full review"
-  },
-  "reviews": {
-    "a11y": {
-      "maxScore": "Maximum score",
-      "minScore": "Minimum score"
-    },
-    "all": "All",
-    "alreadyPosted": "You already posted a review for this title.",
-    "deleteConfirm": "Are you sure you want to delete your review? This cannot be undone.",
-    "deleteTitle": "Delete Review",
-    "emptyBody": "Be the first to share your thoughts about this media.",
-    "emptyTitle": "No Reviews Yet",
-    "filtersTitle": "Ratings & Filters",
-    "maxPlaceholder": "Max",
-    "minPlaceholder": "Min",
-    "noMatchesBody": "Try clearing one or more filters to see reviews again.",
-    "noMatchesTitle": "No Reviews Match These Filters",
-    "noRatingData": "No rating data yet.",
-    "rated": "Rated",
-    "resetFilters": "Reset filters",
-    "scoreRange": "Score Range",
-    "scoreRangeDisabled": "Score range is disabled while viewing unrated reviews.",
-    "scoreRangeInvalid": "Minimum score must be lower than or equal to maximum score.",
-    "sort": "Sort",
-    "title": "Reviews",
-    "unrated": "Unrated",
-    "visibility": "Visibility",
-    "write": "Write a review",
-    "communityRating": "Community Rating",
-    "ratingCount_one": "{{count}} rating",
-    "ratingCount_other": "{{count}} ratings"
-  },
   "search": {
     "filterByType": "Filter by media type",
     "hints": {
@@ -406,36 +357,19 @@
   },
   "social": {
     "allTime": "All-time",
-    "averageRating": "Average rating",
-    "averageCompletion": "Average completion",
     "avatarAlt": "avatar",
-    "communityActivity": "Community activity",
-    "communityStats": "Community stats",
-    "completedUsers": "Completed",
-    "completionRate": "Completion rate",
-    "days": "days",
-    "inProgressUsers": "In progress",
-    "loadFailed": "Could not load the media community.",
     "mediaWideStats": "Media-wide stats",
-    "medianCompletion": "Median completion",
     "minutes": "{{count}} min",
-    "noRecentActivity": "No recent public activity yet for this media.",
     "noProgressRecorded": "No progress recorded",
     "noStats": "No stats available for this media yet.",
-    "notAvailable": "N/A",
     "recentActivity": "Recent activity (everyone)",
-    "reviewCount_one": "{{count}} review",
-    "reviewCount_other": "{{count}} reviews",
     "retry": "Retry",
-    "subtitle": "See community stats for this title and share your page.",
     "volumeProgress": "Volume {{volume}}",
     "charactersProgress": "{{count}} characters",
     "episodesProgress": "{{count}} episodes",
     "pagesProgress": "{{count}} pages",
     "timeProgress": "{{count}} minutes",
-    "title": "Social activity for {{title}}",
     "totalLogs": "Total Logs",
-    "trackingUsers": "Tracking",
     "usernamePlaceholder": "Enter a username",
     "searchingUsers": "Searching users...",
     "noUsersFound": "No users found.",
@@ -533,38 +467,8 @@
     "title": "Comparison: You vs {{username}}",
     "vs": "vs"
   },
-  "toast": {
-    "reviewAdded": "Review added successfully",
-    "reviewContentRequired": "Review content is required.",
-    "reviewDeleted": "Review deleted successfully",
-    "reviewLinkCopied": "Review link copied to clipboard!",
-    "reviewUpdated": "Review updated successfully"
-  },
-  "write": {
-    "alreadyPostedBody": "You can edit your existing review from the reviews list.",
-    "alreadyPostedTitle": "You already posted a review",
-    "backToReviews": "Back to reviews",
-    "bodyPlaceholder": "Share your thoughts about this media...",
-    "listItem": "List item",
-    "login": "Login",
-    "loginRequired": "You need to be logged in to write a review.",
-    "preview": "Preview",
-    "previewHint": "Your live preview appears here as you write.",
-    "quoteText": "Quote text",
-    "rating": "Rating (optional)",
-    "ratingOptional": "Rating (Optional)",
-    "review": "Review",
-    "summary": "Summary",
-    "summaryPlaceholder": "One-sentence summary of your review",
-    "title": "Edit Review",
-    "update": "Update Review",
-    "updating": "Updating...",
-    "previewEmpty": "Your live preview appears here as you edit."
-  },
   "navbar": {
     "overview": "Overview",
-    "reviews": "Reviews",
-    "social": "Social",
     "characters": "Characters"
   },
   "screenshots": {
