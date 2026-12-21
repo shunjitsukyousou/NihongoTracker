@@ -1,6 +1,5 @@
 import api from './axiosConfig';
 import {
-  IMediaCommunityResponse,
   IMediaDocument,
   ILevelRecommendationsResponse,
   ITasteRecommendationsResponse,
@@ -8,16 +7,6 @@ import {
   TasteRecommendationType,
   LevelRecommendationCategory,
 } from '../types';
-
-export async function getMediaCommunityFn(
-  mediaType: string,
-  mediaId: string,
-): Promise<IMediaCommunityResponse> {
-  const { data } = await api.get<IMediaCommunityResponse>(
-    `/media/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}/community`,
-  );
-  return data;
-}
 
 export interface LevelRecommendationFilters {
   types: IMediaDocument['type'][];

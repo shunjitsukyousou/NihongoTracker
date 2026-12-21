@@ -192,13 +192,9 @@ export default function MediaHeader() {
       media.title.contentTitleRomaji ||
       media.title.contentTitleNative;
 
-    const section = pathname.endsWith('/reviews')
-      ? 'Reviews'
-      : pathname.endsWith('/social')
-        ? 'Social'
-        : pathname.endsWith('/characters')
-          ? 'Characters'
-          : 'Overview';
+    const section = pathname.endsWith('/characters')
+      ? 'Characters'
+      : 'Overview';
 
     document.title = `${mediaTitle} • ${section} • NihongoTracker`;
   }, [

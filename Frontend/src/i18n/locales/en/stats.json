@@ -93,8 +93,10 @@
     "chartReading": "Reading"
   },
   "heatmap": {
+    "cellTooltip": "{{date}}: {{xp}} XP, {{time}}, {{chars}} characters",
     "less": "Less",
-    "more": "More"
+    "more": "More",
+    "today": "{{date}} (today)"
   },
   "hints": {
     "chars": "Characters in {{types}} logs",

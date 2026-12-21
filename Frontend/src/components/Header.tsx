@@ -512,62 +512,31 @@ function Header() {
                   {t('actions.createLogShort')}
                 </span>
               </Link>
-              <div className="dropdown dropdown-bottom dropdown-end">
-                <div
-                  tabIndex={0}
-                  role="button"
-                  aria-label={t('a11y.userMenu', { username: user.username })}
-                  // Not btn-circle: that pins the button to the same 40px as the
-                  // avatar, so a frame would spill outside it. p-1 leaves room.
-                  className="btn btn-ghost avatar m-1 h-auto min-h-0 w-auto rounded-full p-1"
-                >
-                  {/* Shared UserAvatar structure: no empty wrapper when there is
-                      no frame, so the image is round on its own. */}
-                  <UserAvatar
-                    username={user.username}
-                    avatar={user.avatar}
-                    frame={equippedFrame}
-                    customization={user?.customization}
-                    containerClassName="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
-                  />
-                </div>
-                <ul
-                  tabIndex={0}
-                  className="dropdown-content z-[50] menu p-2 surface-raised text-base-content w-52"
-                  // The menu stays open while it has focus. Release focus after a selection.
-                  onClick={() =>
-                    (document.activeElement as HTMLElement | null)?.blur()
-                  }
-                >
-                  <li>
-                    <Link
-                      to={`/user/${user.username}`}
-                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                    >
-                      <User className="w-4 h-4" />
-                      {t('links.profile')}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/recommendations"
-                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                    >
-                      <Send className="w-4 h-4" />
-                      {t('links.recommendations')}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to={`/settings`}
-                      className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                    >
-                      <Settings className="w-4 h-4" />
-                      {t('links.settings')}
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+              <Link
+                to="/settings"
+                className="btn btn-ghost btn-sm sm:btn-md btn-circle hidden min-[1450px]:inline-flex"
+                aria-label={t('links.settings')}
+                title={t('links.settings')}
+              >
+                <Settings className="w-4 h-4" />
+              </Link>
+              <Link
+                to={`/user/${user.username}`}
+                aria-label={t('a11y.profile', { username: user.username })}
+                // Not btn-circle: that pins the button to the same 40px as the
+                // avatar, so a frame would spill outside it. p-1 leaves room.
+                className="btn btn-ghost avatar m-1 h-auto min-h-0 w-auto rounded-full p-1"
+              >
+                {/* Shared UserAvatar structure: no empty wrapper when there is
+                    no frame, so the image is round on its own. */}
+                <UserAvatar
+                  username={user.username}
+                  avatar={user.avatar}
+                  frame={equippedFrame}
+                  customization={user?.customization}
+                  containerClassName="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
+                />
+              </Link>
             </>
           ) : (
             <>

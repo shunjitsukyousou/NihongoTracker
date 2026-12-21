@@ -1,10 +1,8 @@
-import Spinner from '../components/ui/Spinner';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import {
   OutletMediaContextType,
   ILog,
   IMediaDocument,
-  IMediaReview,
 } from '../types';
 import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,9 +10,6 @@ import {
   getUserLogsFn,
   compareUserStatsFn,
   IComparisonStats,
-  getMediaReviewsFn,
-  editMediaReviewFn,
-  deleteMediaReviewFn,
   updateMediaCompletionStatusFn,
   adminUpdateMediaFn,
 } from '../api/trackerApi';
@@ -26,7 +21,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
 import { toast } from 'react-toastify';
-import { AxiosError } from 'axios';
 import {
   Search,
   Funnel,
@@ -39,17 +33,12 @@ import {
   Zap,
   LineChart,
   BarChart3,
-  MessageSquareText,
-  Pencil,
   Link2,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import EditReviewModal from '../components/EditReviewModal';
 import Modal from '../components/ui/Modal';
 import Field from '../components/ui/Field';
 import Button from '../components/ui/Button';
-import MediaReviewCard from '../components/MediaReviewCard';
-import ReviewRatingSummary from '../components/ReviewRatingSummary';
 import { useTranslation } from 'react-i18next';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { isMobileApp } from '../utils/nativeRuntime';
@@ -127,8 +116,6 @@ function MediaDetails() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [chartMetric, setChartMetric] = useState<'xp' | 'hours'>('xp');
   const [chartView, setChartView] = useState<'line' | 'bar'>('line');
-  const [editingReview, setEditingReview] = useState<IMediaReview | null>(null);
-  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
   const autoCompletionTriggerRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
@@ -319,87 +306,6 @@ function MediaDetails() {
       !!mediaDocument?.type,
     staleTime: 10 * 60 * 1000, // 10 minutes cache
     gcTime: 15 * 60 * 1000, // 15 minutes garbage collection
-  });
-
-  const { data: mediaReviewsData, isLoading: reviewsLoading } = useQuery({
-    queryKey: ['mediaReviews', mediaDocument?.contentId, mediaDocument?.type],
-    queryFn: () => {
-      if (!mediaDocument?.contentId || !mediaDocument?.type) {
-        throw new Error('Media ID and type are required');
-      }
-      return getMediaReviewsFn(mediaDocument.contentId, mediaDocument.type);
-    },
-    enabled: !!mediaDocument?.contentId && !!mediaDocument?.type,
-  });
-
-  const editReviewMutation = useMutation({
-    mutationFn: (data: {
-      reviewId: string;
-      reviewData: {
-        summary: string;
-        content: string;
-        rating?: number;
-        hasSpoilers: boolean;
-      };
-    }) => {
-      if (!mediaDocument?.contentId || !mediaDocument?.type) {
-        throw new Error('Media ID and type are required');
-      }
-      return editMediaReviewFn(
-        mediaDocument.contentId,
-        mediaDocument.type,
-        data.reviewId,
-        data.reviewData
-      );
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [
-          'mediaReviews',
-          mediaDocument?.contentId,
-          mediaDocument?.type,
-        ],
-      });
-      setEditingReview(null);
-      toast.success(t('toast.reviewUpdated'));
-    },
-    onError: (error: unknown) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data?.message || error.message
-          : 'Failed to update review';
-      toast.error(errorMessage);
-    },
-  });
-
-  const deleteReviewMutation = useMutation({
-    mutationFn: (reviewId: string) => {
-      if (!mediaDocument?.contentId || !mediaDocument?.type) {
-        throw new Error('Media ID and type are required');
-      }
-      return deleteMediaReviewFn(
-        mediaDocument.contentId,
-        mediaDocument.type,
-        reviewId
-      );
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [
-          'mediaReviews',
-          mediaDocument?.contentId,
-          mediaDocument?.type,
-        ],
-      });
-      toast.success(t('toast.reviewDeleted'));
-    },
-    onError: (error: unknown) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data?.message || error.message
-          : 'Failed to delete review';
-      toast.error(errorMessage);
-    },
   });
 
   const { mutate: autoCompleteMedia } = useMutation({
@@ -814,18 +720,6 @@ function MediaDetails() {
         mediaDocument.type
       )
   );
-  const mediaReviews = mediaReviewsData?.reviews || [];
-  const userReview = mediaReviews.find(
-    (review) => review.user._id === currentUser?._id
-  );
-
-  const displayedReviews = mediaReviews;
-  const mediaBasePath =
-    mediaDocument?.type && mediaDocument?.contentId
-      ? username
-        ? `/${mediaDocument.type}/${mediaDocument.contentId}/${username}`
-        : `/${mediaDocument.type}/${mediaDocument.contentId}`
-      : '';
   const igdbGameUrl = (() => {
     if (!mediaDocument || mediaDocument.type !== 'game') {
       return null;
@@ -886,10 +780,6 @@ function MediaDetails() {
     totalEpisodeCount > 0
       ? Math.min((totalEpisodesWatched / totalEpisodeCount) * 100, 100)
       : 0;
-  const writeReviewPath = mediaBasePath
-    ? `${mediaBasePath}/reviews/write`
-    : '#';
-  const reviewsTabPath = mediaBasePath ? `${mediaBasePath}/reviews` : '#';
 
   const handleShowMore = () => {
     setVisibleLogsCount((prev) => Math.min(prev + 10, filteredLogs.length));
@@ -1622,11 +1512,6 @@ function MediaDetails() {
               </div>
             </div>
 
-            <ReviewRatingSummary
-              reviews={displayedReviews}
-              reviewsTabPath={reviewsTabPath}
-            />
-
             {mediaDocument?.type === 'vn' && (
               <VnScreenshotGallery
                 screenshots={mediaDocument.screenshots ?? []}
@@ -2182,58 +2067,6 @@ function MediaDetails() {
               </div>
             </div>
 
-            <div className="card surface">
-              <div className="card-body">
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <h2 className="card-title text-xl flex items-center gap-2">
-                    <MessageSquareText className="w-5 h-5" />
-                    {t('reviews.title')}
-                  </h2>
-                  {currentUser && !userReview && mediaBasePath && (
-                    <Link
-                      to={writeReviewPath}
-                      className="btn btn-outline btn-sm gap-2"
-                    >
-                      <Pencil className="w-4 h-4" />
-                      {t('reviews.write')}
-                    </Link>
-                  )}
-                </div>
-                {currentUser && userReview && (
-                  <p className="text-sm text-base-content/70 mb-4">
-                    {t('reviews.alreadyPosted')}
-                  </p>
-                )}
-
-                {reviewsLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Spinner size="lg" />
-                  </div>
-                ) : mediaReviews.length > 0 ? (
-                  <div className="space-y-4">
-                    {displayedReviews.map((review) => (
-                      <MediaReviewCard
-                        key={review._id}
-                        review={review}
-                        currentUserId={currentUser?._id}
-                        onEdit={setEditingReview}
-                        onDelete={setDeletingReviewId}
-                        ratingColorClass="bg-primary"
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-base-content/70">
-                    <MessageSquareText className="mx-auto text-4xl mb-3 opacity-50" />
-                    <h3 className="text-lg font-semibold mb-1">
-                      {t('reviews.emptyTitle')}
-                    </h3>
-                    <p>{t('reviews.emptyBody')}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
             <ComparisonCard />
 
             <div className="card surface">
@@ -2639,58 +2472,6 @@ function MediaDetails() {
           </div>
         </div>
       </div>
-
-      {editingReview && (
-        <EditReviewModal
-          isOpen={!!editingReview}
-          onClose={() => setEditingReview(null)}
-          review={editingReview}
-          onSubmit={(reviewData) =>
-            editReviewMutation.mutate({
-              reviewId: editingReview._id,
-              reviewData,
-            })
-          }
-          isLoading={editReviewMutation.isPending}
-        />
-      )}
-
-      {deletingReviewId && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box max-w-sm">
-            <h3 className="font-bold text-lg">{t('reviews.deleteTitle')}</h3>
-            <p className="py-4 text-base-content/70">
-              {t('reviews.deleteConfirm')}
-            </p>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setDeletingReviewId(null)}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                className="btn btn-error"
-                disabled={deleteReviewMutation.isPending}
-                onClick={() => {
-                  deleteReviewMutation.mutate(deletingReviewId);
-                  setDeletingReviewId(null);
-                }}
-              >
-                {deleteReviewMutation.isPending ? (
-                  <Spinner size="xs" />
-                ) : (
-                  'Delete'
-                )}
-              </button>
-            </div>
-          </div>
-          <div
-            className="modal-backdrop"
-            onClick={() => setDeletingReviewId(null)}
-          />
-        </dialog>
-      )}
 
       <Modal
         open={jitenLinkModalOpen}

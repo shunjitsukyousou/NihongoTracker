@@ -160,21 +160,6 @@ export interface ISocialActivity {
   occurredAt: string;
 }
 
-export interface IMediaCommunityResponse {
-  stats: {
-    trackingUsers: number;
-    completedUsers: number;
-    inProgressUsers: number;
-    completionRate: number | null;
-    completionDaysAverage: number | null;
-    completionDaysMedian: number | null;
-    completionTimeSampleSize: number;
-    reviewCount: number;
-    averageRating: number | null;
-  };
-  activities: ISocialActivity[];
-}
-
 /** Mirrors Backend/src/types.ts: keep both lists in sync. */
 export type NameEffect = 'none' | 'gradient' | 'glow' | 'shimmer' | 'aura';
 export type AvatarFrame =
@@ -1138,29 +1123,6 @@ export interface IJitenResponse {
   parentDeck: IJitenDeck | null;
   mainDeck: IJitenDeck;
   subDecks: IJitenDeck[];
-}
-
-export interface IMediaReview {
-  _id: string;
-  user: IUser;
-  mediaContentId: string;
-  mediaType:
-    | 'anime'
-    | 'manga'
-    | 'light-novel'
-    | 'vn'
-    | 'game'
-    | 'video'
-    | 'movie'
-    | 'tv show'
-    | 'book';
-  summary: string;
-  content: string;
-  rating?: number;
-  hasSpoilers: boolean;
-  editedAt?: Date;
-  createdAt?: Date;
-  updatedAt?: Date;
 }
 
 /**

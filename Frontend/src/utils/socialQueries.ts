@@ -3,7 +3,6 @@ import type { QueryClient } from '@tanstack/react-query';
 /** Query keys that hold feed entries, pins, or posts. */
 const SOCIAL_QUERY_KEYS = [
   'socialActivities',
-  'mediaCommunity',
   'profileActivities',
   'profilePosts',
   'logs',
