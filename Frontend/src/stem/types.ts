@@ -114,6 +114,8 @@ export type StemResource = {
   exercises: ExerciseCounts;
   /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
   xpAtLevels: Array<number>;
+  /** Each try gives its XP times this, from the level. */
+  xpMultiplier: number;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -156,6 +158,8 @@ export type StemResourceDetail = {
   exercises: ExerciseCounts;
   /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
   xpAtLevels: Array<number>;
+  /** Each try gives its XP times this, from the level. */
+  xpMultiplier: number;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -184,6 +188,8 @@ export type AddedSection = {
   exercises: ExerciseCounts;
   /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
   xpAtLevels: Array<number>;
+  /** Each try gives its XP times this, from the level. */
+  xpMultiplier: number;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -242,6 +248,8 @@ export type StemExercise = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
+  /** The XP of a right try now. */
+  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -278,6 +286,8 @@ export type StemExerciseDetail = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
+  /** The XP of a right try now. */
+  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -301,6 +311,8 @@ export type AddedAttempt = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
+  /** The XP of a right try now. */
+  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;

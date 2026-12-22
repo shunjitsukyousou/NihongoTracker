@@ -15,8 +15,12 @@ const FIRST_TRY: i64 = 2;
 
 fn multiplier(store: &Store, exercise: &Exercise) -> f64 {
     let resource = exercise.place.resource_id.as_ref().and_then(|id| store.resources().get(id));
-    let index = resource.and_then(|resource| usize::try_from(resource.level - 1).ok());
-    index.and_then(|index| MULTIPLIERS.get(index)).copied().unwrap_or(1.0)
+    resource.map_or(1.0, |resource| of_level(resource.level))
+}
+
+/// The multiplier of a level.
+pub fn of_level(level: i64) -> f64 {
+    usize::try_from(level - 1).ok().and_then(|index| MULTIPLIERS.get(index)).copied().unwrap_or(1.0)
 }
 
 /// The XP of each try. The first try gives the rating of the user twice. A later one gives the
@@ -31,6 +35,13 @@ pub fn of_tries(store: &Store, scheduler: &Fsrs, exercise: &Exercise, attempts: 
     }
     let multiplier = multiplier(store, exercise);
     attempts.iter().zip(base).map(|(attempt, base)| if is_right(attempt) { base as f64 * multiplier } else { 0.0 }).collect()
+}
+
+/// The XP of a right try after the tries that an exercise has, so the phone can show it at once.
+pub fn of_next_try(store: &Store, scheduler: &Fsrs, tried: &Tried) -> f64 {
+    let tries = tried.attempts.iter().map(|attempt| Try { day: attempt.date.date_naive(), is_right: attempt.result == Outcome::Right });
+    let difficulty = scheduler.difficulties(&tries.collect::<Vec<_>>()).last().map_or(0.0, |value| value.round());
+    difficulty * multiplier(store, tried.exercise)
 }
 
 /// The XP of some exercises of one resource at each level that the resource can have.

@@ -121,7 +121,7 @@ fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) 
         topics: tree.ids_of_record(&section.topics),
         pages: section.pages,
         exercise_count: section.exercise_count,
-        status: section.status.clone(),
+        status: status_of(store, section).into(),
         minutes: minutes(logs),
         exercises: exercises::counts(own, section.exercise_count.or(highest), highest),
     }
@@ -139,6 +139,7 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
     let topics = resource.topics.iter().chain(sections.iter().flat_map(|section| &section.topics));
     ResourceView {
         xp_at_levels: xp::at_levels(store, &own),
+        xp_multiplier: xp::of_level(resource.level),
         all_topics: tree.with_above(topics).into_iter().map(String::from).collect(),
         id: resource.id.clone(),
         kind: resource.kind.clone(),
@@ -301,6 +302,17 @@ fn chapter_status<'a>(current: &'a str, sections: &[&Section]) -> &'a str {
     }
 }
 
+/// The status that a section shows. The change of a section also saves its chapter, but two computers
+/// can change different sections before a sync. So a chapter follows its sections again when one of
+/// them changed after the last own change of the chapter. The answer comes only from the records, so
+/// all computers show the same.
+fn status_of<'a>(store: &Store, section: &'a Section) -> &'a str {
+    let sections = store.sections().values().filter(|other| !other.deleted && parent_of(store, other) == Some(&section.id));
+    let sections: Vec<&Section> = sections.collect();
+    let is_newer = sections.iter().any(|other| other.status_at > section.status_at);
+    if is_newer { chapter_status(&section.status, &sections) } else { &section.status }
+}
+
 /// How a chapter follows the sections in it. The last one is the strongest.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Follow {
@@ -348,10 +360,12 @@ fn save_sections(store: &Store, changed: Vec<Section>, logs: &[&Log], back: &BTr
         let current = match follow {
             Follow::Back if logs.iter().any(|log| log.sections.contains(&id)) => IN_PROGRESS,
             Follow::Back => NOT_STARTED,
-            _ => &chapter.status,
+            _ if changed.contains_key(&id) => &chapter.status,
+            _ => status_of(store, chapter),
         };
         let status = chapter_status(current, &sections);
         if status != chapter.status && (follow != Follow::Finish || status == DONE) {
+            // Its time stays, because only a change by the user or by its own log keeps it from its sections.
             let chapter = Section { status: status.into(), ..chapter.clone() };
             changed.insert(id, chapter);
         }
@@ -364,8 +378,12 @@ fn save_section(store: &Store, section: Section) -> Vec<Change> {
     save_sections(store, vec![section], &store.logs().values().collect::<Vec<_>>(), &BTreeSet::new())
 }
 
-fn with_status(section: &Section, status: &str) -> Option<Section> {
-    (status != section.status).then(|| Section { status: status.into(), ..section.clone() })
+fn set_status(section: &Section, status: &str) -> Section {
+    Section { status: status.into(), status_at: Some(Utc::now()), ..section.clone() }
+}
+
+fn with_status(store: &Store, section: &Section, status: &str) -> Option<Section> {
+    (status != status_of(store, section)).then(|| set_status(section, status))
 }
 
 /// The sections that go back, because logs leave them. `gone` has these logs with the sections that
@@ -379,9 +397,10 @@ fn leave(store: &Store, gone: &[(&Log, &String)], logs: &[&Log]) -> Vec<Section>
         let finished = gone.iter().filter(|(log, of)| *of == id && log.done_sections.contains(id)).map(|(log, _)| time(log)).max();
         let is_finished_later =
             || logs.iter().any(|log| log.done_sections.contains(id) && finished.is_some_and(|finished| time(log) > finished));
-        let goes_back = if section.status == DONE { finished.is_some() && !is_finished_later() } else { !has_log };
-        let status = if !goes_back { &section.status } else if has_log { IN_PROGRESS } else { NOT_STARTED };
-        with_status(section, status)
+        let current = status_of(store, section);
+        let goes_back = if current == DONE { finished.is_some() && !is_finished_later() } else { !has_log };
+        let status = if !goes_back { current } else if has_log { IN_PROGRESS } else { NOT_STARTED };
+        with_status(store, section, status)
     });
     changed.collect()
 }
@@ -398,16 +417,17 @@ pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>) -> Vec<Ch
     for id in &log.sections {
         let was_finished = before.is_some_and(|before| before.done_sections.contains(id));
         let Ok(section) = find_section(store, id) else { continue };
+        let current = status_of(store, section);
         let status = match done {
             Some(done) if done.contains(id) => DONE,
             Some(_) => IN_PROGRESS,
-            None if section.status == NOT_STARTED && !had(id) => IN_PROGRESS,
-            None => &section.status,
+            None if current == NOT_STARTED && !had(id) => IN_PROGRESS,
+            None => current,
         };
-        if status == DONE && (was_finished || section.status != DONE) {
+        if status == DONE && (was_finished || current != DONE) {
             finished.push(id.clone());
         }
-        changed.extend(with_status(section, status));
+        changed.extend(with_status(store, section, status));
     }
     log.done_sections = finished;
 
@@ -446,6 +466,7 @@ fn new_section(resource: &str, name: String, parent: Option<String>, order: i64)
         pages: None,
         exercise_count: None,
         status: NOT_STARTED.into(),
+        status_at: None,
         deleted: false,
         other: Default::default(),
     }
@@ -483,7 +504,11 @@ fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<
         section.exercise_count = input::whole(value, "exerciseCount", 0, exercises::MAX_NUMBER)?;
     }
     if let Some(value) = body.get("status") {
-        section.status = input::choice(value, "status", &SECTION_STATUSES)?;
+        let status = input::choice(value, "status", &SECTION_STATUSES)?;
+        // The form of a section sends its status also without a change.
+        if status != status_of(store, section) {
+            *section = set_status(section, &status);
+        }
     }
     Ok(())
 }
@@ -502,6 +527,7 @@ pub fn add_section(store: &mut Store, resource: &str, body: &Value) -> Result<St
     find(store, resource)?;
     let order = next_order(store, resource, 1)?;
     let mut section = new_section(resource, read_section_name(&body["name"])?, None, order);
+    section.status_at = Some(Utc::now());
     change_section(store, &mut section, body)?;
     let id = section.id.clone();
     store.apply(save_section(store, section))?;

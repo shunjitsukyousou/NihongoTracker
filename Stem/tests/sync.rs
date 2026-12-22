@@ -60,6 +60,10 @@ async fn shown(computer: &Computer) -> Value {
     json!([computer.get("/topics").await, books, computer.get("/logs?limit=500").await, exercises])
 }
 
+async fn statuses(app: &Computer, book: &str) -> String {
+    names(&app.get(&format!("/resources/{book}")).await["sections"], "status").join(" ")
+}
+
 async fn row(app: &Computer, section: &str, number: i64, result: &str) -> Value {
     let topic = app.topic("Math/Combinatorics").await;
     json!({ "where": { "sectionId": section, "number": number }, "topics": [topic], "difficulty": 3, "result": result })
@@ -136,6 +140,35 @@ async fn two_computers_that_log_the_same_new_exercise_get_one() {
         assert_eq!(computer.get("/logs").await["total"], 2);
     }
     assert_eq!(shown(&one).await, shown(&two).await);
+}
+
+#[tokio::test]
+async fn a_chapter_follows_the_sections_of_two_computers() {
+    let mut repository = Repository::default();
+    let (one, two) = (computer(), computer());
+    let book = one.add_book(&[]).await;
+    let text = json!({ "text": "1\n  1.1\n  1.2" });
+    let sections = one.call("POST", &format!("/resources/{book}/sections/bulk"), text).await["sections"].clone();
+    let ids = names(&sections, "_id");
+    repository.sync(&one);
+    repository.sync(&two);
+    one.call("PATCH", &format!("/sections/{}", ids[1]), json!({ "status": "done" })).await;
+    later().await;
+    two.call("PATCH", &format!("/sections/{}", ids[2]), json!({ "status": "done" })).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    assert_eq!((statuses(&one, &book).await, statuses(&two, &book).await), ("done done done".into(), "done done done".into()));
+
+    // The user can still set the chapter, and the form of a section that changes no status keeps it.
+    later().await;
+    one.call("PATCH", &format!("/sections/{}", ids[0]), json!({ "status": "in-progress" })).await;
+    later().await;
+    one.call("PATCH", &format!("/sections/{}", ids[1]), json!({ "name": "First", "status": "done" })).await;
+    for computer in [&one, &two] {
+        repository.sync(computer);
+        assert_eq!(statuses(computer, &book).await, "in-progress done done");
+    }
 }
 
 #[tokio::test]
@@ -377,7 +410,7 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
     let number = random.random_range(1..12);
     let place = json!({ "sectionId": section, "number": number });
     let row = json!({ "where": place, "topics": [topic], "difficulty": 1 + number % 5, "result": result });
-    let request = match (random.random_range(0..14), log, exercise) {
+    let request = match (random.random_range(0..16), log, exercise) {
         (0, ..) => ("POST", "/topics".to_string(), json!({ "name": format!("T{step}"), "parents": [topic] })),
         (1, ..) => ("PATCH", format!("/topics/{topic}"), json!({ "parents": [other] })),
         (2, ..) => ("DELETE", format!("/topics/{topic}"), json!({})),
@@ -388,6 +421,10 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
         (7 | 8, _, Some(exercise)) => ("POST", format!("/exercises/{exercise}/attempts"), json!({ "result": result })),
         (9, _, Some(exercise)) => ("PATCH", format!("/exercises/{exercise}"), json!({ "where": place, "join": true })),
         (10, _, Some(exercise)) => ("DELETE", format!("/exercises/{exercise}"), json!({})),
+        (11 | 12, ..) => {
+            let status = ["not-started", "in-progress", "done"][random.random_range(0..3)];
+            ("PATCH", format!("/sections/{}", section.unwrap_or_default()), json!({ "status": status }))
+        }
         _ => ("POST", "/logs".to_string(), json!({ "resourceId": book, "exercises": [row.clone(), row] })),
     };
     let (status, answer) = app.send(request.0, &request.1, None, request.2).await;

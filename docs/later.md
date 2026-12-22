@@ -30,7 +30,6 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] **XP of a waiting log:** the lists on the phone show it only when the computer has the log, because the computer computes it. The animation comes then.
 - [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, change the ones that wait, and note or retire an exercise.
 - [ ] **Numbers of a waiting log:** the time, the exercises, and the last section of a resource count it only when the computer has it. The statuses of its sections show at once.
-- [ ] **Statuses with two computers:** when both finish different sections of a chapter before a sync, the chapter follows only with the next change of one of its sections.
 
 ## Not planned
 

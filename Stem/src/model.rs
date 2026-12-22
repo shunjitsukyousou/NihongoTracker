@@ -148,6 +148,9 @@ pub struct Section {
     #[serde(default)]
     pub exercise_count: Option<i64>,
     pub status: String,
+    /// The moment of the last own change of `status`. A chapter that only follows its sections keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_at: Option<DateTime<Utc>>,
     /// Hides the section. Its logs and exercises keep it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deleted: bool,

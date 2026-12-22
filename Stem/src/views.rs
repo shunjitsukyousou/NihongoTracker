@@ -129,6 +129,8 @@ pub struct ResourceView {
     /// The XP of its exercises at each level from 1 to 5, for a preview of another level.
     #[cfg_attr(test, ts(type = "Array<number>"))]
     pub xp_at_levels: [f64; 5],
+    /// Each try gives its XP times this, from the level.
+    pub xp_multiplier: f64,
     pub last_log_at: Option<String>,
     /// The sections of the newest log. A deleted section can still be here.
     pub last_sections: Option<Vec<String>>,
@@ -220,6 +222,8 @@ pub struct ExerciseView {
     pub last_date: String,
     /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
     pub due_on: Option<String>,
+    /// The XP of a right try now.
+    pub next_xp: f64,
 }
 
 /// An exercise with its attempts, oldest first.
