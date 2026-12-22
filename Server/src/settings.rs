@@ -12,7 +12,7 @@ use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, Log};
 use crate::media::{pick, PREVIEW, TYPES};
-use crate::store::{Change, Kind, Store};
+use crate::store::Store;
 use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
 
@@ -454,38 +454,4 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<()> {
         favorites.push(favorite);
     }
     store.apply(vec![user::change(store, |user| user["favorites"] = json!(favorites))])
-}
-
-/// Deletes the logs and everything that belongs to them, and resets the settings. The names, the
-/// favorites, the media lists, and the customization stay.
-pub fn clear_data(store: &mut Store, folder: &Path, body: &Value) -> Result<()> {
-    if body["username"] != owner(store)["username"] {
-        let message = "Username does not match. Please type your username to confirm.";
-        return fail("user.usernameConfirmMismatch", message);
-    }
-    let files = Slot::ALL.map(|slot| owner(store)[slot.name()].as_str().unwrap_or_default().to_string());
-    let mut changes: Vec<Change> = store.logs().map(|log| Change::DeleteLog(log.id.clone())).collect();
-    let media = store.all_media().filter_map(|media| media["contentId"].as_str());
-    changes.extend(media.map(|id| Change::DeleteMedia(id.into())));
-    let deleted = [
-        Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::PlaySession, Kind::Forecast,
-        Kind::Notification,
-    ];
-    for kind in deleted {
-        changes.extend(store.document_ids(kind).map(|id| Change::Delete(kind, id.into())));
-    }
-    for id in store.document_ids(Kind::TextSession) {
-        changes.extend([Change::Delete(Kind::TextSession, id.into()), Change::DeleteLines(id.into())]);
-    }
-    changes.push(user::change(store, |user| {
-        for field in ["avatar", "banner", "about", "discordId"] {
-            user[field] = json!("");
-        }
-        user["titles"] = json!([]);
-        user["pinnedActivity"] = Value::Null;
-        user["settings"] = user::default_settings();
-    }));
-    store.apply(changes)?;
-    files.iter().for_each(|url| uploads::delete(folder, url));
-    Ok(())
 }

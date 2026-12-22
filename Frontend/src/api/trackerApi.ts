@@ -101,11 +101,6 @@ export async function updateUserFn(updateValues: FormData): Promise<ILoginRespon
   }
 }
 
-export async function clearUserDataFn(username: string) {
-  const { data } = await api.post(`users/cleardata`, { username });
-  return data;
-}
-
 export async function getLogFn(id: string): Promise<ILog> {
   const { data } = await api.get<ILog>(`logs/${id}`);
   return data;

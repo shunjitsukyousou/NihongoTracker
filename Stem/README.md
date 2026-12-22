@@ -14,7 +14,6 @@ cargo clippy --all-targets
 - The data is in `stem.db`, in the data folder beside `nihongotracker.db`. This crate never opens `nihongotracker.db`, and `Server/` opens no table of `stem.db`.
 - `Server/src/stem.rs` is the only place that connects both. The feature `stem` of `Server/` turns it on, and it is on by default.
 - `Server/` checks who can send a request. The main port and the phone port both have the routes under `/api/stem`.
-- "Clear All Data" in the settings does not delete STEM data.
 - The desktop app is built with `panic = "abort"`, so a panic in this crate closes the whole app. Return an `Error` instead of a panic.
 
 ## Modules

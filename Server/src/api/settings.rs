@@ -52,12 +52,6 @@ pub async fn update_profile(State(app): State<App>, parts: Multipart) -> Result<
     Ok(Json(user::authenticated(&store, app.stem_xp())))
 }
 
-pub async fn clear_data(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let mut store = app.store();
-    settings::clear_data(&mut store, &app.uploads, &body)?;
-    Ok(Json(json!({ "message": "User data cleared", "user": user::authenticated(&store, app.stem_xp()) })))
-}
-
 pub async fn stats_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     Ok(Json(settings::stats_layout(&mut app.store(), &body)?))
 }

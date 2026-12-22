@@ -95,8 +95,6 @@ async fn keeps_the_title_of_a_session_without_a_log() {
     let session = get(&app, "/texthooker/v3144").await;
     assert_eq!((&session["mediaId"]["title"], line_ids(&session)), (&title, vec!["b", "a"]), "the order stays after a restart");
     assert_eq!(get(&app, "/texthooker/recent").await["sessions"][0]["mediaId"]["title"], title);
-    call(&app, "POST", "/users/cleardata", json!({ "username": "learner" })).await;
-    assert_eq!(get(&app, "/texthooker/recent").await["sessions"], json!([]));
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
