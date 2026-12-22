@@ -3,7 +3,7 @@ import Spinner from './ui/Spinner';
 import React from 'react';
 import { toast } from 'react-toastify';
 import type { StudyDay } from '../api/studyApi';
-import { useStudy } from '../hooks/useStudy';
+import { useLanguageStudy } from '../hooks/useStudy';
 import { minutesText } from '../stem/labels';
 import { addDays } from '../stem/studyDays';
 import { useStudyScope, type StudyScope } from '../store/studyScope';
@@ -40,7 +40,7 @@ const DAYS = WEEKS * 7; // 168
 export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
   const { formatNumber } = useDateFormatting();
   const scope = useStudyScope();
-  const { data, isLoading, isError, error, isFetching, refetch } = useStudy();
+  const { data, isLoading, isError, error, isFetching, refetch, chosenName } = useLanguageStudy();
   const todayKey = data?.today ?? '';
 
   const weeks = React.useMemo(() => {
@@ -112,9 +112,9 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
     const stem = minutesText(day.stem?.minutes ?? 0);
     const chars = `${formatNumber(day.languages?.chars ?? 0)} characters`;
     const text = {
-      languages: `${formatNumber(day.languages?.xp ?? 0)} XP, ${languages}, ${chars}`,
+      languages: `${chosenName ? `${chosenName}, ` : ''}${formatNumber(day.languages?.xp ?? 0)} XP, ${languages}, ${chars}`,
       stem,
-      both: `${minutesText(minutesOf(day))}: languages ${languages}, STEM ${stem}, ${chars}`,
+      both: `${minutesText(minutesOf(day))}: ${chosenName ?? 'languages'} ${languages}, STEM ${stem}, ${chars}`,
     }[scope];
     return `${day.day === todayKey ? `${label} (today)` : label}: ${text}`;
   };

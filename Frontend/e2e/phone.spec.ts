@@ -113,6 +113,8 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await page.getByRole('button', { name: /pending/i }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
   await expect.poll(async () => (await serverLogs()).length).toBe(2);
+  // The logs of a phone that was away give one animation when they arrive.
+  await expect(page.getByText(/^\+\d+ XP$/)).toBeVisible();
   const minutes = (await serverLogs()).map((log: { minutes: number | null }) => log.minutes).sort();
   expect(minutes).toEqual([120, null]);
   const { sections } = await (await request.get(`/api/stem/resources/${book._id}`)).json();
@@ -144,6 +146,7 @@ test('keeps review answers on the phone until the computer answers', async ({ pa
   await expect(page.getByText('2 of 2')).toBeVisible();
   await page.getByRole('button', { name: 'Right' }).click();
   await expect(page.getByRole('heading', { name: 'Reviews done' })).toBeVisible();
+  await expect(page.getByText('XP of 1 answer pending')).toBeVisible();
   await page.goto('/stem/reviews');
   await expect(page.getByText('No reviews due today')).toBeVisible();
   expect(await due()).toBe(2);
@@ -206,4 +209,20 @@ test('times problems on the phone without the computer', async ({ page, request,
   const logs = async () => (await (await request.get('/api/stem/logs')).json()).logs;
   await expect.poll(async () => (await logs()).length).toBe(1);
   expect((await logs())[0].minutes).toBe(4);
+});
+
+test('goes back from an exercise to its resource without history', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const book = await (
+    await request.post('/api/stem/resources', { data: { title: 'Calculus', kind: 'textbook', level: 3, topics: [topics[0]._id] } })
+  ).json();
+  const exercises = [{ where: { number: 1 }, topics: [topics[0]._id], difficulty: 3, result: 'right' }];
+  await request.post('/api/stem/logs', { data: { resourceId: book._id, exercises } });
+  const [exercise] = await (await request.get('/api/stem/exercises')).json();
+
+  await asPhone(page, request, baseURL!);
+  await page.goto(`/stem/exercises/${exercise._id}`);
+  await expect(page.getByText('Calculus').first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('nihongo:native-back', { cancelable: true })));
+  await expect(page).toHaveURL(new RegExp(`/stem/resources/${book._id}\\?tab=exercises$`));
 });

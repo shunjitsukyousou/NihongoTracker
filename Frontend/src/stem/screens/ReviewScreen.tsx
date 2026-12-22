@@ -9,18 +9,24 @@ import { plural } from '../../utils/plural';
 import NextReviews from '../components/NextReviews';
 import ReviewRun from '../components/ReviewRun';
 import ReviewSettingsModal from '../components/ReviewSettingsModal';
-import type { ReviewGroup } from '../reviewSession';
-import type { StemExercise } from '../types';
+import { restoredRun, startRun, type ReviewGroup, type ReviewRunState } from '../reviewSession';
+import { readReviewRun } from '../savedReviewRun';
 import { useDueReviews } from '../useDueReviews';
 
 /** The reviews that are due, and the screen of one review after another. */
 export default function ReviewScreen() {
   const [params, setParams] = useSearchParams();
   const { query, today, groups, count } = useDueReviews();
-  const [chosen, setChosen] = useState<StemExercise[] | null>(null);
+  const [run, setRun] = useState<ReviewRunState | null>(null);
+  // The session from before a reload. It starts again when the reviews are here.
+  const [saved, setSaved] = useState(() => readReviewRun(today));
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  if (chosen) return <ReviewRun exercises={chosen} onEnd={() => setChosen(null)} />;
+  if (query.data && saved) {
+    setSaved(null);
+    setRun(restoredRun(saved, groups.flatMap((group) => group.exercises), Date.now()));
+  }
+  if (run) return <ReviewRun start={run} day={today} onEnd={() => setRun(null)} />;
   if (!query.data)
     return query.isError ? (
       <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
@@ -31,7 +37,7 @@ export default function ReviewScreen() {
   // A resource page opens only its own reviews.
   const only = params.get('resource');
   const shown = only ? groups.filter((group) => group.resourceId === only) : groups;
-  const start = (parts: ReviewGroup[]) => setChosen(parts.flatMap((group) => group.exercises));
+  const start = (parts: ReviewGroup[]) => setRun(startRun(parts.flatMap((group) => group.exercises), Date.now()));
   const total = shown.reduce((sum, group) => sum + group.exercises.length, 0);
   return (
     <div className="space-y-4">

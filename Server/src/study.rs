@@ -6,16 +6,36 @@ use serde_json::{json, Map, Value};
 
 use crate::day::{streaks, DayRule};
 use crate::languages;
+use crate::log::Log;
 use crate::stats::{minutes, number};
 use crate::stem::Study;
 use crate::store::Store;
 
-/// The language logs of one day.
+/// The numbers of some language logs, such as the ones of one day.
 #[derive(Default)]
-struct Day {
+struct Sum {
     minutes: f64,
     chars: f64,
     xp: i64,
+}
+
+impl Sum {
+    fn add(&mut self, log: &Log) {
+        self.minutes += minutes(log);
+        self.chars += log.chars.unwrap_or(0.0);
+        self.xp += log.xp;
+    }
+
+    fn view(&self) -> Value {
+        json!({ "minutes": rounded(self.minutes), "chars": number(self.chars), "xp": self.xp })
+    }
+}
+
+/// The language logs of one day.
+#[derive(Default)]
+struct Day<'a> {
+    all: Sum,
+    by_language: BTreeMap<&'a str, Sum>,
 }
 
 fn rounded(minutes: f64) -> Value {
@@ -28,14 +48,23 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
     let today = rule.day_of(now);
     let mut days: BTreeMap<NaiveDate, Day> = BTreeMap::new();
     let mut by_language: BTreeMap<&str, BTreeSet<NaiveDate>> = BTreeMap::new();
-    for log in store.logs().filter(|log| !log.unknown_date) {
+    let mut totals: BTreeMap<&str, Sum> = BTreeMap::new();
+    for log in store.logs() {
+        let language = languages::of_log(log);
+        totals.entry(language).or_default().add(log);
+        if log.unknown_date {
+            continue;
+        }
         let date = rule.day_of(log.date);
         let day = days.entry(date).or_default();
-        day.minutes += minutes(log);
-        day.chars += log.chars.unwrap_or(0.0);
-        day.xp += log.xp;
-        by_language.entry(languages::of_log(log)).or_default().insert(date);
+        day.all.add(log);
+        day.by_language.entry(language).or_default().add(log);
+        by_language.entry(language).or_default().insert(date);
     }
+    let with_stem: BTreeMap<&str, BTreeSet<NaiveDate>> = by_language
+        .iter()
+        .map(|(language, days)| (*language, days.iter().filter(|day| stem.contains_key(day)).copied().collect()))
+        .collect();
     let mut by_subject: BTreeMap<&str, BTreeSet<NaiveDate>> = BTreeMap::new();
     for (date, day) in stem {
         for subject in &day.subjects {
@@ -54,7 +83,8 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
     let list = all.iter().map(|date| {
         let mut entry = json!({ "day": date.to_string() });
         if let Some(day) = days.get(date) {
-            entry["languages"] = json!({ "minutes": rounded(day.minutes), "chars": number(day.chars), "xp": day.xp });
+            entry["languages"] = day.all.view();
+            entry["byLanguage"] = day.by_language.iter().map(|(id, sum)| (id.to_string(), sum.view())).collect();
         }
         if let Some(day) = stem.get(date) {
             entry["stem"] = json!({
@@ -73,6 +103,7 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
                 "minutes": rounded(store.logs().map(minutes).sum()),
                 "xp": store.logs().map(|log| log.xp).sum::<i64>(),
             },
+            "byLanguage": totals.iter().map(|(id, sum)| (id.to_string(), sum.view())).collect::<Map<_, _>>(),
             "stem": { "minutes": rounded(stem.values().map(|day| day.minutes).sum()), "xp": stem_xp },
         },
         "streaks": {
@@ -81,6 +112,7 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
             "stem": streak(stem.keys().copied().collect()),
             "bySubject": each(by_subject),
             "both": streak(days.keys().filter(|day| stem.contains_key(day)).copied().collect()),
+            "bothByLanguage": each(with_stem),
         },
     })
 }

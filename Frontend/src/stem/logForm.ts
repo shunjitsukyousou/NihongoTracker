@@ -39,7 +39,13 @@ export interface FormRow {
   timeSeconds: string;
   /** The row in the saved log. */
   saved?: StemLogRow;
+  /** The number that the timer measured. The same exercise can come more than once in a session. */
+  timed?: string;
 }
+
+/** The fields that belong to the exercise, and not to one try of it. */
+type ExerciseFields = Pick<FormRow, 'difficulty' | 'topics' | 'shares' | 'unsure' | 'note'>;
+const EXERCISE_FIELDS = ['difficulty', 'topics', 'shares', 'unsure', 'note'] as const;
 
 /** The exercises of one topic in one section. */
 export interface FormGroup {
@@ -264,10 +270,54 @@ export function followTime(before: LogForm, after: LogForm): LogForm {
   // A waiting log of an older version has no such field.
   if (typeof after.extraSeconds !== 'number') return after;
   if (before.hours !== after.hours || before.minutes !== after.minutes) return { ...after, extraSeconds: null };
-  const sum = (form: LogForm) => form.rows.reduce((total, row) => total + (readSeconds(row) ?? 0), 0);
-  if (sum(before) === sum(after)) return after;
-  const minutes = Math.max(1, Math.round((after.extraSeconds + sum(after)) / 60));
-  return { ...after, hours: minutes >= 60 ? String(Math.floor(minutes / 60)) : '', minutes: String(minutes % 60) };
+  return rowSeconds(before) === rowSeconds(after) ? after : withTimedMinutes(after);
+}
+
+/**
+ * Adds the presses of another window or of the notification to an open form of the timer. `before`
+ * and `after` are the forms that the timer gives without and with them. What the user changed stays.
+ */
+export function mergeTimed(form: LogForm, before: LogForm, after: LogForm): LogForm {
+  const byKey = (rows: FormRow[]) => new Map(rows.map((row) => [row.key, row]));
+  const [old, next] = [byKey(before.rows), byKey(after.rows)];
+  // Another resource has other sections and numbers.
+  const isMoved = form.resourceId !== after.resourceId;
+  const kept = form.rows
+    .filter((row) => !old.has(row.key) || next.has(row.key))
+    .map((row) => {
+      const [from, to] = [old.get(row.key), next.get(row.key)];
+      if (!from || !to) return row;
+      const fields = (isMoved ? TIMED_FIELDS : [...TIMED_FIELDS, ...PLACE_FIELDS]).filter((field) => from[field] !== to[field]);
+      return { ...row, ...Object.fromEntries(fields.map((field) => [field, to[field]])) };
+    });
+  const added = after.rows
+    .filter((row) => !old.has(row.key))
+    .map((row) => (isMoved ? { ...row, number: null, timed: undefined } : row));
+  const rows = [...kept, ...added];
+  const known = new Set(form.groups.map((group) => group.id));
+  const groups = [
+    ...form.groups,
+    ...after.groups.filter((group) => !known.has(group.id)).map((group) => (isMoved ? { ...group, sectionId: null } : group)),
+  ];
+  const sections = isMoved ? [] : after.sections.filter((id) => !before.sections.includes(id) && !form.sections.includes(id));
+  return withTimedMinutes({
+    ...form,
+    sections: [...form.sections, ...sections],
+    extraSeconds: typeof form.extraSeconds === 'number' ? form.extraSeconds + after.extraSeconds! - before.extraSeconds! : null,
+    groups: groups.filter((group) => rows.some((row) => row.group === group.id)),
+    rows,
+  });
+}
+
+const TIMED_FIELDS = ['result', 'timeMinutes', 'timeSeconds'] as const;
+const PLACE_FIELDS = ['group', 'offset', 'number', 'text', 'timed'] as const;
+
+const rowSeconds = (form: LogForm) => form.rows.reduce((total, row) => total + (readSeconds(row) ?? 0), 0);
+
+function withTimedMinutes(form: LogForm): LogForm {
+  if (typeof form.extraSeconds !== 'number') return form;
+  const minutes = Math.max(1, Math.round((form.extraSeconds + rowSeconds(form)) / 60));
+  return { ...form, hours: minutes >= 60 ? String(Math.floor(minutes / 60)) : '', minutes: String(minutes % 60) };
 }
 
 /** Gives a topic to the groups without one, such as the problems of a timer that had no topic. */
@@ -277,8 +327,29 @@ export function adoptTopic(form: LogForm, resource: StemResourceDetail | null): 
   return { ...form, groups: form.groups.map((group) => (group.topic ? group : { ...group, topic })) };
 }
 
+/** Tells that the number comes from the timer or from the saved log, so it is no typing mistake. */
+const hasSureNumber = ({ number, timed, saved }: FormRow) =>
+  number !== null && (number === timed || (Boolean(saved) && Number(number) === saved!.where.number));
+
+/** Tells that two rows are tries of one exercise. Without a sure number, it is a mistake instead. */
+const isSameExercise = (one: FormRow, other: FormRow) =>
+  one.group === other.group && Number(one.number) === Number(other.number) && hasSureNumber(one) && hasSureNumber(other);
+
+/** Changes a row. A field of the exercise also changes in its other tries of this form. */
 export function changeRow(form: LogForm, key: string, change: Partial<FormRow>): LogForm {
-  return { ...form, rows: form.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) };
+  const row = form.rows.find((other) => other.key === key);
+  if (!row) return form;
+  const changed = { ...row, ...change };
+  const shared: Partial<ExerciseFields> = Object.fromEntries(
+    EXERCISE_FIELDS.filter((field) => field in change).map((field) => [field, change[field]]),
+  );
+  return {
+    ...form,
+    rows: form.rows.map((other) => {
+      if (other.key === key) return changed;
+      return isSameExercise(changed, other) ? { ...other, ...shared } : other;
+    }),
+  };
 }
 
 /** Changes the section or the first number of a group. All its rows get new numbers. */
@@ -326,7 +397,9 @@ export interface RowView {
   /** Null when the row has no valid number, or when it has a text. */
   number: number | null;
   /** The saved values of the exercise. Null for a new one. */
-  exercise: Pick<StemLogRow, 'topics' | 'difficulty' | 'shares' | 'unsure' | 'note'> | null;
+  exercise: (Pick<StemLogRow, 'topics' | 'shares' | 'unsure' | 'note'> & { difficulty: Rating | null }) | null;
+  /** An earlier row has the first try of this exercise, and gives this one its values. */
+  isRepeat: boolean;
   /** The last try of the exercise, when the row has a new try of it. */
   before: StemExercise | null;
   /** The exercise has a try outside this row, so a change of its fields changes that one too. */
@@ -392,8 +465,9 @@ export function readRows(form: LogForm, { exercises, tree, log }: FormData): Row
         (saved!.where.text ?? '') === row.text.trim();
       const known =
         number && !samePlace ? (tried.get(placeKey(group.sectionId, number)) ?? null) : null;
+      const first = views.find((view) => !view.isRepeat && isSameExercise(view.row, row));
       // A saved row with a new number starts with the values that it had. The server does the same.
-      const exercise = known ?? saved ?? null;
+      const exercise = (samePlace ? saved : (first ?? known ?? saved)) ?? null;
       const topics =
         row.topics ??
         (exercise?.topics.length ? exercise.topics : group.topic ? [group.topic] : []);
@@ -409,7 +483,8 @@ export function readRows(form: LogForm, { exercises, tree, log }: FormData): Row
             : row.text.trim()) || String(views.length + 1),
         number,
         exercise,
-        before: known,
+        isRepeat: Boolean(first),
+        before: first ? null : known,
         hasOtherTries: Boolean(known) || (samePlace && saved!.source !== 'first'),
         samePlace,
         difficulty: row.difficulty ?? exercise?.difficulty ?? null,
@@ -511,30 +586,31 @@ export function checkForm(form: LogForm, views: RowView[], data: FormData): Form
   )
     errors.topics = 'Select at least one topic.';
 
-  const places = new Map<string, number>();
-  for (const { number, group } of views) {
+  const places = new Map<string, FormRow[]>();
+  for (const { number, group, row } of views) {
     if (!number) continue;
     const key = placeKey(group.sectionId, number);
-    places.set(key, (places.get(key) ?? 0) + 1);
+    places.set(key, [...(places.get(key) ?? []), row]);
   }
+  const isTwice = (rows: FormRow[]) => rows.some((row) => !isSameExercise(row, rows[0])) && rows.length > 1;
   for (const view of views) {
     const { row, number, group } = view;
     let error: string | undefined;
     if (!row.result) error = 'Mark it as right or wrong.';
     else if (form.resourceId && !number && !view.samePlace)
       error = `Enter a number from 1 to ${MAX_NUMBER}.`;
-    else if (number && places.get(placeKey(group.sectionId, number))! > 1)
+    else if (number && isTwice(places.get(placeKey(group.sectionId, number))!))
       error = 'This number is twice in the log.';
     else if (!form.resourceId && !row.text.trim() && (row.result === 'wrong' || view.unsure))
       error = 'Write where this exercise is, so you can find it for a review.';
     else if (!view.topics.length) error = 'Select a topic for this exercise.';
-    else if (!view.difficulty) error = 'Rate the difficulty.';
+    else if (!view.difficulty && !view.isRepeat) error = 'Rate the difficulty.';
     else if (view.shares && !Object.values(view.shares).some((part) => part > 0))
       error = 'One subject needs a part above 0.';
     else if (readSeconds(row) === undefined) error = 'Enter a time of at most one day.';
     if (error) errors.rows[row.key] = error;
   }
-  const unrated = views.filter((view) => !view.difficulty).map((view) => view.label);
+  const unrated = views.filter((view) => !view.difficulty && !view.isRepeat).map((view) => view.label);
   if (unrated.length > 1)
     errors.exercises = `${unrated.length} exercises need a difficulty: ${unrated.join(', ')}.`;
   return errors;

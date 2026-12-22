@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { answered, reviewGroups, skipped, startSession, undone, type Answer } from './reviewSession';
+import { answered, restoredRun, reviewGroups, sessionXp, skipped, startSession, undone, type Answer } from './reviewSession';
 import { pauseWatch, resumeWatch, setWatch, startWatch, watchMs } from './stopwatch';
 import type { StemExercise } from './types';
 
 const exercise = (id: string, dueOn: string | null, resourceId: string | null = 'a') =>
   ({ _id: id, dueOn, where: { resourceId }, resourceTitle: resourceId && `Book ${resourceId}` }) as StemExercise;
-const answer = (of: StemExercise): Answer => ({ exercise: of, result: 'right', seconds: 5, attemptId: 'x', date: '' });
+const answer = (of: StemExercise): Answer => ({ exercise: of, result: 'right', seconds: 5, attemptId: 'x', xp: 4, date: '' });
 const ids = (list: { _id: string }[]) => list.map(({ _id }) => _id).join('');
 
 it('groups the due exercises by resource', () => {
@@ -27,6 +27,21 @@ it('answers, skips, and takes answers back in reverse', () => {
   session = undone(undone(session));
   expect([ids(session.queue), session.answers.length]).toEqual(['231', 0]);
   expect(skipped(startSession([])).queue).toEqual([]);
+});
+
+it('continues a saved session with the exercises that are still due', () => {
+  const [one, two, three] = ['1', '2', '3'].map((id) => exercise(id, '2026-12-22'));
+  const watch = startWatch(1000);
+  const run = { session: answered(startSession([one, two, three]), answer(one)), watch };
+  expect(restoredRun(run, [three, two], 9000)).toEqual(run);
+  const other = restoredRun(run, [three], 9000)!;
+  expect([ids(other.session.queue), other.session.answers.length, other.watch.since]).toEqual(['3', 1, 9000]);
+  expect(restoredRun(run, [], 9000)).toBeNull();
+});
+
+it('adds the XP, and counts the right answers that wait for it', () => {
+  const one = answer(exercise('1', null));
+  expect(sessionXp([one, { ...one, xp: null }, { ...one, result: 'wrong', xp: null }])).toEqual({ xp: 4, waiting: 1 });
 });
 
 describe('a stopwatch', () => {

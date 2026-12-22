@@ -7,7 +7,7 @@ import ActionMenu from '../../components/ui/ActionMenu';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { useNativeTitle } from '../../native/nativeTitle';
+import { useNativeParent, useNativeTitle } from '../../native/nativeTitle';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { zonedDayTimeToUtc } from '../../utils/timezone';
@@ -53,6 +53,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   // A deleted resource has no page.
   const resource = resources.find((other) => other._id === where.resourceId);
   const back = resource ? `/stem/resources/${resource._id}?tab=exercises` : '/stem/logs';
+  useNativeParent(back);
   const leave = () => navigate(back, { replace: true });
   const remove = useStemChange(() => deleteStemExerciseFn(exercise._id), { onSuccess: leave });
   const removeTry = useStemChange((attempt: StemAttempt) => deleteStemAttemptFn(attempt._id), {

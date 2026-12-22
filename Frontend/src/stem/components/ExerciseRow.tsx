@@ -44,6 +44,7 @@ export default function ExerciseRow({
   const hints = [
     before &&
       `${before.lastResult === 'right' ? 'Right' : 'Wrong'} on ${formatDateOnly(before.lastDate)}. Counts as a review.`,
+    view.isRepeat && !samePlace && 'Another try of the same exercise. Counts as a review.',
     samePlace && row.saved?.source !== 'first' && 'Counts as a review.',
     changesOld && 'This also changes its earlier tries.',
   ].filter(Boolean);

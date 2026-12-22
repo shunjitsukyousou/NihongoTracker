@@ -55,6 +55,11 @@ test('reviews exercises, takes answers back, and shows the end', async ({ page, 
 
   await page.keyboard.press('r');
   await expect(title).toHaveText('Exercise 2');
+
+  // A reload keeps the answers, the order, and the undo.
+  await page.reload();
+  await expect(title).toHaveText('Exercise 2');
+  await expect(page.getByText('2 of 4')).toBeVisible();
   await page.keyboard.press('s');
   await expect(title).toHaveText('Exercise 3');
   await review.getByRole('button', { name: 'Edit note' }).click();
@@ -69,6 +74,7 @@ test('reviews exercises, takes answers back, and shows the end', async ({ page, 
 
   await expect(page.getByRole('heading', { name: 'Reviews done' })).toBeVisible();
   await expect(page.getByText('2 right, 1 wrong')).toBeVisible();
+  await expect(page.getByText(/^\+\d+(\.\d+)? XP$/)).toBeVisible();
   await expect(page.getByText('Next: 1 tomorrow')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('No reviews due today')).toBeVisible();

@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest';
+import type { Study } from '../api/studyApi';
+import { studyOfLanguage } from './studyLanguage';
+
+const sum = (minutes: number) => ({ minutes, chars: 0, xp: minutes });
+const stem = { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0 };
+const streak = (current: number) => ({ current, longest: current });
+const study: Study = {
+  today: '2026-12-22',
+  days: [
+    { day: '2026-12-20', languages: sum(10), byLanguage: { ja: sum(10) } },
+    { day: '2026-12-21', languages: sum(20), byLanguage: { ja: sum(20) }, stem },
+    { day: '2026-12-22', languages: sum(50), byLanguage: { ja: sum(20), zh: sum(30) }, stem },
+  ],
+  totals: { languages: sum(80), byLanguage: { ja: sum(50), zh: sum(30) }, stem: { minutes: 90, xp: 5 } },
+  streaks: {
+    languages: streak(3), byLanguage: { ja: streak(3), zh: streak(1) }, stem: streak(2), bySubject: {},
+    both: streak(2), bothByLanguage: { ja: streak(2), zh: streak(1) },
+  },
+};
+
+it('keeps one language and all of STEM', () => {
+  const { days, totals, streaks } = studyOfLanguage(study, 'zh');
+  expect(days.map(({ day, languages }) => [day, languages?.minutes])).toEqual([['2026-12-21', undefined], ['2026-12-22', 30]]);
+  expect([totals.languages.minutes, totals.stem.minutes]).toEqual([30, 90]);
+  expect([streaks.languages, streaks.both, streaks.stem]).toEqual([streak(1), streak(1), streak(2)]);
+});
+
+it('gives zeros for a language without logs, and all languages without a choice', () => {
+  const korean = studyOfLanguage(study, 'ko');
+  expect([korean.totals.languages.minutes, korean.streaks.both.longest, korean.days.length]).toEqual([0, 0, 2]);
+  expect(studyOfLanguage(study, undefined)).toBe(study);
+});

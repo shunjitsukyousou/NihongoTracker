@@ -1,10 +1,20 @@
 import { create } from 'zustand';
-import { ILogCelebration } from '../types';
+import type { ILogCelebration, INamedLevelUp } from '../types';
 
 interface LogCelebrationState {
   pending: ILogCelebration | null;
   celebrate: (payload?: ILogCelebration) => void;
   close: () => void;
+}
+
+/** Two logs that arrive together can both tell the same level, so each name comes once. */
+export function joinLevelUps(first: INamedLevelUp[] = [], second: INamedLevelUp[] = []): INamedLevelUp[] {
+  const joined = new Map(first.map((up) => [up.name, up]));
+  for (const up of second) {
+    const known = joined.get(up.name);
+    joined.set(up.name, known ? { ...up, from: Math.min(known.from, up.from) } : up);
+  }
+  return [...joined.values()];
 }
 
 export const useLogCelebrationStore = create<LogCelebrationState>((set) => ({
@@ -19,7 +29,7 @@ export const useLogCelebrationStore = create<LogCelebrationState>((set) => ({
       // level-up bounds so it still animates from→to across the whole batch.
       const merged: ILogCelebration = {
         ...payload,
-        levelUps: [...(state.pending.levelUps ?? []), ...(payload.levelUps ?? [])],
+        levelUps: joinLevelUps(state.pending.levelUps, payload.levelUps),
         xpGained: state.pending.xpGained + payload.xpGained,
         levelUp:
           state.pending.levelUp || payload.levelUp

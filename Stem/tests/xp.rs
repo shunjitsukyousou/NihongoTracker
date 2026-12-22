@@ -81,3 +81,20 @@ async fn each_topic_is_the_sum_of_its_parts() {
     near(xp.topics[&algebra].own, 22.0);
     near(xp.topics[&math].total, 44.0);
 }
+
+#[tokio::test]
+async fn one_log_can_have_two_tries_of_an_exercise() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let book = app.add_book(&[&algebra]).await;
+    // The timer measured exercise 1 twice. Only the first row names its topics and its difficulty.
+    let rows = json!([
+        { "where": { "number": 1 }, "topics": [algebra], "difficulty": 4, "result": "wrong" },
+        { "where": { "number": 1 }, "result": "right" },
+    ]);
+    let log = app.call("POST", "/logs", json!({ "resourceId": book, "exercises": rows })).await;
+    let of = |index: usize| (log["exercises"][index]["result"].clone(), log["exercises"][index]["source"].clone());
+    assert_eq!((of(0), of(1)), ((json!("wrong"), json!("first")), (json!("right"), json!("redo"))));
+    assert!(log["xp"].as_f64().unwrap() > 0.0);
+    assert_eq!(app.get(&format!("/exercises?resource={book}")).await[0]["tries"], 2);
+}

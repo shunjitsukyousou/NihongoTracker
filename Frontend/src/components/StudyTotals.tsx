@@ -1,5 +1,5 @@
 import { Flame } from 'lucide-react';
-import { useStudy } from '../hooks/useStudy';
+import { useLanguageStudy } from '../hooks/useStudy';
 import { minutesText } from '../stem/labels';
 import { periodRange, sideMinutes } from '../utils/period';
 import { plural } from '../utils/plural';
@@ -7,7 +7,7 @@ import QueryError from './ui/QueryError';
 
 /** The time of today and of this month on both sides, and the streak of the days with both. */
 export default function StudyTotals() {
-  const { data, isError, error, isFetching, refetch } = useStudy();
+  const { data, isError, error, isFetching, refetch, chosenName } = useLanguageStudy();
   if (!data && isError) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   if (!data) return <div className="skeleton h-28 rounded-box" />;
   const { today, days, streaks } = data;
@@ -23,7 +23,7 @@ export default function StudyTotals() {
           <h2 className="text-sm text-base-content/70">{title}</h2>
           <p className="text-xl font-bold tabular-nums sm:text-2xl">{minutesText(sum.both)}</p>
           <p className="mt-1 text-sm text-base-content/80 tabular-nums">
-            Languages {minutesText(sum.languages)}
+            {chosenName ?? 'Languages'} {minutesText(sum.languages)}
             <br />
             STEM {minutesText(sum.stem)}
           </p>

@@ -119,12 +119,7 @@ export default function ExerciseEditor({
               // A new exercise needs a rating. Keep the saved ratings, unless only old ones are selected.
               const fresh = chosen.filter((view) => !view.exercise);
               const keys = (fresh.length ? fresh : chosen).map((view) => view.row.key);
-              onChange((current) => ({
-                ...current,
-                rows: current.rows.map((row) =>
-                  keys.includes(row.key) ? { ...row, difficulty } : row,
-                ),
-              }));
+              onChange((current) => keys.reduce((form, key) => changeRow(form, key, { difficulty }), current));
               setSelected([]);
             }}
           />
