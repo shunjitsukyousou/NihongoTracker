@@ -1,4 +1,4 @@
-import { Pause, Play, NotebookPen } from 'lucide-react';
+import { NotebookPen, Pause, Play } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import useSessionElapsed, { formatSessionTime } from '../hooks/useSessionElapsed';
@@ -7,14 +7,21 @@ import {
   resumeSessionTimer,
   useSessionTimerStore,
 } from '../store/sessionTimer';
+import StemSessionBar from '../stem/components/StemSessionBar';
+import { isProblemTimer, type ImmersionSession } from './sessionTimer';
 import { haptic } from './haptics';
 
 /** Compact controls for the active session on every screen except the timer screen. */
 export default function NativeSessionBar() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const state = useSessionTimerStore((store) => store.state);
+  if (isProblemTimer(state)) return <StemSessionBar className="native-session-bar" />;
+  return state && pathname !== '/session' ? <ImmersionBar state={state} /> : null;
+}
+
+function ImmersionBar({ state }: { state: ImmersionSession }) {
+  const { pathname, search } = useLocation();
   const elapsed = useSessionElapsed(state);
-  if (!state || pathname === '/session') return null;
 
   const running = Boolean(state.runningSince);
   const from = { nativeFrom: `${pathname}${search}` };

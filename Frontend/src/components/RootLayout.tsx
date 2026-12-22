@@ -5,8 +5,8 @@ import OfflineSyncStatus from './OfflineSyncStatus';
 import { ConfirmDialogHost } from './ui/ConfirmDialog';
 import NativeAppLifecycle from './NativeAppLifecycle';
 import NativeWidgetSync from '../native/NativeWidgetSync';
-import NativeSessionTimerSync from '../native/NativeSessionTimerSync';
-import { isMobileApp, isNativeApp } from '../utils/nativeRuntime';
+import SessionTimerSync from './SessionTimerSync';
+import { isNativeApp } from '../utils/nativeRuntime';
 
 /**
  * Outermost layout: sits above the main <App> shell, so the log celebration and
@@ -20,7 +20,7 @@ export default function RootLayout() {
       <OfflineSyncStatus />
       <NativeAppLifecycle />
       {isNativeApp() && <NativeWidgetSync />}
-      {isMobileApp() && <NativeSessionTimerSync />}
+      <SessionTimerSync />
       <Outlet />
       {/* The Back button of the phone closes the last open dialog of the page, so the question is last. */}
       <ConfirmDialogHost />

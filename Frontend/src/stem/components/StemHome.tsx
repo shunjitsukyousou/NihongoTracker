@@ -12,6 +12,7 @@ import { stemKeys } from '../queryKeys';
 import { activeResources } from '../resourceProgress';
 import ActiveResources from './ActiveResources';
 import NewResourceButton from './NewResourceButton';
+import StartTimerButton from './StartTimerButton';
 import StemLogCard from './StemLogCard';
 import StudyNumbers from './StudyNumbers';
 
@@ -98,7 +99,12 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
     );
   return (
     <div className="space-y-6">
-      {onHome && <StemLinks />}
+      {onHome && (
+        <div className="space-y-2">
+          <StartTimerButton className={isMobileApp() ? 'btn btn-outline w-full' : 'btn'} />
+          <StemLinks />
+        </div>
+      )}
       {isNew ? (
         <div className="surface">
           <FirstUse />
@@ -143,9 +149,12 @@ export function StemBlock() {
     <section className="surface space-y-4 p-4 sm:p-5" aria-label="STEM">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">STEM</h2>
-        <Link to="/stem" className={BTN.action} aria-label="Open STEM">
-          Open
-        </Link>
+        <div className="flex gap-2">
+          <StartTimerButton className={BTN.action} />
+          <Link to="/stem" className={BTN.action} aria-label="Open STEM">
+            Open
+          </Link>
+        </div>
       </div>
       <StemLinks />
       {error ??

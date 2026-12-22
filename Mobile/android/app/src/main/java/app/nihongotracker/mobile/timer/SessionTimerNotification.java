@@ -18,7 +18,7 @@ import app.nihongotracker.mobile.MainActivity;
 import app.nihongotracker.mobile.R;
 
 /**
- * The ongoing notification of the session timer.
+ * The ongoing notification of the immersion session or of the STEM problem timer.
  * The system draws the live chronometer, so no service has to run.
  */
 final class SessionTimerNotification {
@@ -33,7 +33,7 @@ final class SessionTimerNotification {
 
     private static final int REQUEST_OPEN = 4101;
     private static final int REQUEST_LOG = 4102;
-    private static final int REQUEST_TOGGLE = 4103;
+    private static final int REQUEST_PRESS = 4103;
 
     private SessionTimerNotification() {}
 
@@ -49,41 +49,52 @@ final class SessionTimerNotification {
 
     static void show(Context context, SessionTimerState state) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(context);
-        ensureChannel(context, state);
+        ensureChannel(context);
         if (!manager.areNotificationsEnabled()) return;
 
         long now = System.currentTimeMillis();
-        long elapsed = state.elapsedMs(now);
-        boolean running = state.running();
+        long shown = state.shownMs(now);
+        boolean running = state.running(now);
+        ProblemTimer problem = state.isProblemTimer() ? state.problemTimer(now) : null;
+        String route = problem == null ? "/session" : "/stem/session";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_timer)
                 .setColor(ContextCompat.getColor(context, R.color.widget_accent))
-                .setContentTitle(state.title())
+                .setContentTitle(problem == null ? state.title() : state.problemName(problem))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setContentIntent(open(context, "/session", REQUEST_OPEN));
+                .setContentIntent(open(context, route, REQUEST_OPEN));
 
         if (running) {
+            String text = problem != null && !state.title().isEmpty() ? state.title() : "Session in progress";
             builder.setUsesChronometer(true)
                     .setShowWhen(true)
-                    .setWhen(now - elapsed)
-                    .setContentText(state.label("running", "Session in progress"))
-                    .addAction(0, state.label("pause", "Pause"),
-                            toggle(context, SessionTimerReceiver.ACTION_PAUSE));
+                    .setWhen(now - shown)
+                    .setContentText(text);
         } else {
-            String paused = state.label("paused", "Paused: {time}").replace("{time}", format(elapsed));
             builder.setUsesChronometer(false)
                     .setShowWhen(false)
-                    .setContentText(paused)
-                    .addAction(0, state.label("resume", "Resume"),
-                            toggle(context, SessionTimerReceiver.ACTION_RESUME));
+                    .setContentText("Paused: " + format(shown));
         }
-        builder.addAction(0, state.label("log", "Log"), open(context, "/session?log=1", REQUEST_LOG));
+
+        // Android shows at most three buttons.
+        if (running && problem != null) {
+            if (problem.reading) {
+                builder.addAction(0, "Start problem", press(context, "problem"));
+            } else {
+                builder.addAction(0, "Wrong", press(context, "wrong"));
+                builder.addAction(0, "Right", press(context, "right"));
+            }
+        }
+        builder.addAction(0, running ? "Pause" : "Resume", press(context, running ? "pause" : "resume"));
+        if (problem == null || !running) {
+            builder.addAction(0, problem == null ? "Log" : "Stop", open(context, route + "?log=1", REQUEST_LOG));
+        }
 
         try {
             manager.notify(NOTIFICATION_ID, builder.build());
@@ -96,21 +107,22 @@ final class SessionTimerNotification {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID);
     }
 
-    private static void ensureChannel(Context context, SessionTimerState state) {
+    private static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         NotificationChannel channel = new NotificationChannel(CHANNEL,
-                state.label("channel", "Immersion timer"), NotificationManager.IMPORTANCE_LOW);
+                "Timers", NotificationManager.IMPORTANCE_LOW);
         channel.setShowBadge(false);
         channel.setSound(null, null);
         channel.enableVibration(false);
         manager.createNotificationChannel(channel);
     }
 
-    private static PendingIntent toggle(Context context, String action) {
-        Intent intent = new Intent(context, SessionTimerReceiver.class).setAction(action);
-        return PendingIntent.getBroadcast(context, REQUEST_TOGGLE, intent,
+    private static PendingIntent press(Context context, String type) {
+        Intent intent = new Intent(context, SessionTimerReceiver.class)
+                .setAction(SessionTimerReceiver.ACTION_PREFIX + type);
+        return PendingIntent.getBroadcast(context, REQUEST_PRESS, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

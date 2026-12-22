@@ -82,14 +82,18 @@ export default function ExerciseRow({
         )}
         <button
           type="button"
-          aria-label={`Result of exercise ${label}: ${right ? 'right' : 'wrong'}`}
+          aria-label={`Result of exercise ${label}: ${row.result ?? 'not set'}`}
           className={
-            right ? 'btn btn-sm btn-success btn-soft w-24' : 'btn btn-sm btn-error btn-soft w-24'
+            !row.result
+              ? 'btn btn-sm btn-outline w-24'
+              : right
+                ? 'btn btn-sm btn-success btn-soft w-24'
+                : 'btn btn-sm btn-error btn-soft w-24'
           }
           onClick={() => change({ result: right ? 'wrong' : 'right' })}
         >
-          {right ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-          {right ? 'Right' : 'Wrong'}
+          {row.result && (right ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />)}
+          {!row.result ? 'Result?' : right ? 'Right' : 'Wrong'}
         </button>
         <DifficultyButtons
           label={`Difficulty of exercise ${label}`}

@@ -16,6 +16,7 @@ import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import ResourceFormModal from '../components/ResourceFormModal';
 import SectionList from '../components/SectionList';
+import StartTimerButton from '../components/StartTimerButton';
 import StemLogList from '../components/StemLogList';
 import TopicChips from '../components/TopicChips';
 import {
@@ -152,6 +153,7 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
                 <Pencil className="h-4 w-4" />
                 Log
               </Link>
+              <StartTimerButton className={BTN.action} start={{ resourceId: resource._id }} />
               {due > 0 && (
                 <Link to={`/stem/reviews?resource=${resource._id}`} className={BTN.action}>
                   Review {due}

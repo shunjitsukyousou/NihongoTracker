@@ -57,7 +57,7 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
     exercises: views.map((row, index) => ({
       attemptId: `${PREFIX}${id}-${index}`,
       exerciseId: `${PREFIX}${id}-${index}`,
-      result: row.row.result,
+      result: row.row.result ?? 'wrong',
       source: row.before ? 'redo' : 'first',
       seconds: log.exercises?.[index]?.seconds ?? null,
       where: {

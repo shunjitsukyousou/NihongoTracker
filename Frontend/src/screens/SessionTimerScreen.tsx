@@ -12,9 +12,10 @@ import {
   pauseSessionTimer,
   resumeSessionTimer,
   stopSessionTimer,
+  useImmersionSession,
   useSessionTimerStore,
 } from '../store/sessionTimer';
-import { sessionElapsedMs } from '../native/sessionTimer';
+import { isProblemTimer, sessionElapsedMs } from '../native/sessionTimer';
 import { sessionMediaDocument } from '../native/useStartSession';
 import { haptic } from '../native/haptics';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
@@ -33,7 +34,7 @@ function sessionLogValues(elapsedMs: number): QuickLogInitialValues {
 export default function SessionTimerScreen() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const state = useSessionTimerStore((store) => store.state);
+  const state = useImmersionSession();
   const ready = useSessionTimerStore((store) => store.ready);
   const elapsed = useSessionElapsed(state);
   const [logValues, setLogValues] = useState<QuickLogInitialValues | null>(null);
@@ -50,7 +51,7 @@ export default function SessionTimerScreen() {
 
   const openLog = async () => {
     const paused = state?.runningSince ? await pauseSessionTimer() : state;
-    if (paused) setLogValues(sessionLogValues(sessionElapsedMs(paused)));
+    if (paused && !isProblemTimer(paused)) setLogValues(sessionLogValues(sessionElapsedMs(paused)));
   };
 
   // The Log action of the notification opens this screen with ?log=1.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { answerReviewFn, undoReviewFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
@@ -16,6 +16,7 @@ import {
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
 import type { AttemptResult, StemExercise } from '../types';
 import { useDueReviews } from '../useDueReviews';
+import { useKeys } from '../useKeys';
 import NextReviews from './NextReviews';
 import TopicChips from './TopicChips';
 import WatchTime from './WatchTime';
@@ -73,7 +74,13 @@ export default function ReviewRun({ exercises, onEnd }: { exercises: StemExercis
     skip: () => session.queue.length > 1 && !isBusy && next(skipped),
     undo: () => session.answers.length && !isBusy && undo.mutate(session.answers[session.answers.length - 1]),
   };
-  useReviewKeys(press);
+  useKeys({
+    r: () => press.answer('right'),
+    w: () => press.answer('wrong'),
+    ' ': press.pause,
+    s: press.skip,
+    z: press.undo,
+  });
 
   if (!exercise) return <ReviewEnd answers={session.answers} isBusy={isBusy} onUndo={press.undo} onEnd={onEnd} />;
 
@@ -171,34 +178,6 @@ export default function ReviewRun({ exercises, onEnd }: { exercises: StemExercis
       )}
     </div>
   );
-}
-
-/** The keys of the desktop. A key in a field or in a dialog belongs to it. */
-function useReviewKeys(press: { answer: (result: AttemptResult) => void; pause: () => void; skip: () => void; undo: () => void }) {
-  const latest = useRef(press);
-  useEffect(() => {
-    latest.current = press;
-  });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (target.closest('input, textarea, select, [role="menu"]') || document.querySelector('dialog[open]')) return;
-      const action = {
-        r: () => latest.current.answer('right'),
-        w: () => latest.current.answer('wrong'),
-        ' ': () => latest.current.pause(),
-        s: () => latest.current.skip(),
-        z: () => latest.current.undo(),
-      }[event.key.toLowerCase()];
-      if (!action) return;
-      // Space also presses the button that has the focus.
-      event.preventDefault();
-      action();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 }
 
 function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBusy: boolean; onUndo: () => void; onEnd: () => void }) {

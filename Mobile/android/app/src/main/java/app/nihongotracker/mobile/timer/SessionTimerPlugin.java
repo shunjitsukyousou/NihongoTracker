@@ -16,10 +16,9 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONException;
-import org.json.JSONObject;
 
 /**
- * Control the immersion session timer from the web app.
+ * Control the session timer from the web app.
  * Keep the method names aligned with Frontend/src/native/sessionTimer.ts.
  */
 @CapacitorPlugin(
@@ -61,24 +60,38 @@ public class SessionTimerPlugin extends Plugin {
 
     @PluginMethod
     public void pause(PluginCall call) {
-        SessionTimerState state = SessionTimerState.load(getContext());
-        if (state != null) {
-            state.pause(System.currentTimeMillis());
-            state.save(getContext());
-            SessionTimerNotification.show(getContext(), state);
-        }
-        call.resolve(stateResult(state));
+        press(call, "pause");
     }
 
     @PluginMethod
     public void resume(PluginCall call) {
-        SessionTimerState state = SessionTimerState.load(getContext());
-        if (state != null) {
-            state.resume(System.currentTimeMillis());
-            state.save(getContext());
-            SessionTimerNotification.show(getContext(), state);
-        }
+        press(call, "resume");
+    }
+
+    private void press(PluginCall call, String type) {
+        SessionTimerState state = SessionTimerState.press(getContext(), type, System.currentTimeMillis());
+        SessionTimerNotification.sync(getContext());
         call.resolve(stateResult(state));
+    }
+
+    /** Save a change of the problem timer. It fails when the notification changed the state first. */
+    @PluginMethod
+    public void replace(PluginCall call) {
+        String before = call.getString("before");
+        String data = call.getString("data");
+        if (before == null || data == null) {
+            call.reject("Missing data");
+            return;
+        }
+        try {
+            boolean replaced = SessionTimerState.replace(getContext(), before, data);
+            SessionTimerNotification.sync(getContext());
+            JSObject result = stateResult();
+            result.put("replaced", replaced);
+            call.resolve(result);
+        } catch (JSONException error) {
+            call.reject("Invalid data", error);
+        }
     }
 
     @PluginMethod
@@ -93,21 +106,11 @@ public class SessionTimerPlugin extends Plugin {
         call.resolve(stateResult());
     }
 
-    /** Show the notification again, for example after a reboot or a language change. */
+    /** Show the notification again, for example after a reboot. */
     @PluginMethod
     public void refresh(PluginCall call) {
-        SessionTimerState state = SessionTimerState.load(getContext());
-        String labels = call.getString("labels");
-        if (state != null && labels != null) {
-            try {
-                state.setLabels(new JSONObject(labels));
-                state.save(getContext());
-            } catch (JSONException ignored) {
-                // Keep the stored labels.
-            }
-        }
         SessionTimerNotification.sync(getContext());
-        call.resolve(stateResult(state));
+        call.resolve(stateResult());
     }
 
     @Override

@@ -1,0 +1,274 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, Check, Pause, Pencil, Play, RotateCcw, SkipForward, Square, Timer, X } from 'lucide-react';
+import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
+import DropdownSelect from '../../components/ui/DropdownSelect';
+import { PageLoader } from '../../components/ui/Spinner';
+import useNow from '../../hooks/useNow';
+import { formatSessionTime } from '../../hooks/useSessionElapsed';
+import { changeStemTimer, useProblemTimer, useSessionTimerStore } from '../../store/sessionTimer';
+import { isMobileApp } from '../../utils/nativeRuntime';
+import StartTimerButton from '../components/StartTimerButton';
+import { MAX_NUMBER, whole } from '../logForm';
+import {
+  canUndo, cutAtLastPress, isForgotten, nextNumber, problemName, readTimer, setNumber, setSection, undoPress,
+  type ProblemTimer,
+} from '../problemTimer';
+import { useStemResource } from '../queries';
+import { pressTimer } from '../timerActions';
+import { useKeys } from '../useKeys';
+import LogFormScreen from './LogFormScreen';
+
+const timeText = (ms: number) => formatSessionTime(Math.floor(ms / 1000));
+const clockText = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** The problem timer. With `log=1`, it shows the log form of the timer. */
+export default function TimerScreen() {
+  const [params] = useSearchParams();
+  const timer = useProblemTimer();
+  const ready = useSessionTimerStore((store) => store.ready);
+  const isPaused = Boolean(timer && readTimer(timer, timer.startedAt).isPaused);
+  const wantsLog = params.get('log') === '1' && timer !== null;
+
+  // The form reads a timer that stands still.
+  useEffect(() => {
+    if (wantsLog && !isPaused) void pressTimer('pause');
+  }, [wantsLog, isPaused]);
+
+  if (!ready || (wantsLog && !isPaused)) return <PageLoader />;
+  if (wantsLog) return <LogFormScreen timer={timer} />;
+  return (
+    <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
+      <div className={isMobileApp() ? 'container mx-auto px-4' : 'container mx-auto max-w-2xl px-4 py-8'}>
+        {timer ? (
+          <Run timer={timer} />
+        ) : (
+          <div className="surface flex flex-col items-center gap-4 px-4 py-12 text-center">
+            <Timer className="h-10 w-10 text-base-content/70" aria-hidden="true" />
+            <h1 className="text-lg font-semibold">No active timer</h1>
+            <StartTimerButton className={BTN.primary} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Run({ timer }: { timer: ProblemTimer }) {
+  const navigate = useNavigate();
+  const now = useNow(true, timer);
+  const view = readTimer(timer, now);
+  const { isReading, isPaused, problems } = view;
+  const { data: resource = null } = useStemResource(timer.resourceId ?? '', Boolean(timer.resourceId));
+  const sections = resource?.sections ?? [];
+  const name = problemName(timer, view.number);
+
+  const undo = () => void changeStemTimer(undoPress);
+  const pause = () => void pressTimer(isPaused ? 'resume' : 'pause');
+  const read = () => void pressTimer(isReading ? 'problem' : 'reading');
+  const stop = () => void pressTimer('pause').then(() => navigate('/stem/session?log=1'));
+  useKeys({
+    r: () => void pressTimer('right'),
+    w: () => void pressTimer('wrong'),
+    ' ': pause,
+    s: () => void pressTimer('skip'),
+    d: read,
+    z: undo,
+  });
+
+  const answers = isReading ? (
+    <Button variant="primary" size="lg" block onClick={read}>
+      Start problem
+    </Button>
+  ) : (
+    <div className="grid grid-cols-2 gap-3">
+      <Button variant="error" size="lg" onClick={() => void pressTimer('wrong')}>
+        <X className="h-5 w-5" aria-hidden="true" />
+        Wrong
+      </Button>
+      <Button variant="success" size="lg" onClick={() => void pressTimer('right')}>
+        <Check className="h-5 w-5" aria-hidden="true" />
+        Right
+      </Button>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      {!isMobileApp() && <h1 className="text-3xl font-bold">Problem timer</h1>}
+      {isForgotten(view, now) && (
+        <div role="alert" className="surface space-y-3 border-warning p-4">
+          <p>The last press was at {clockText(view.lastPressAt)}. Did you forget the timer?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void changeStemTimer(cutAtLastPress).then(() => navigate('/stem/session?log=1'))}
+            >
+              End it at {clockText(view.lastPressAt)}
+            </Button>
+            {/* The same number again is a press, so the question goes away. */}
+            <Button size="sm" onClick={() => void changeStemTimer((current) => setNumber(current, view.number, Date.now()))}>
+              Keep the time
+            </Button>
+          </div>
+        </div>
+      )}
+      <section className="surface space-y-5 p-4 sm:p-6" aria-label="Current problem">
+        {timer.title && (
+          <div className="space-y-2">
+            <p className="text-lg break-words">{timer.title}</p>
+            {sections.length > 0 ? (
+              <DropdownSelect
+                aria-label="Section"
+                className="w-full"
+                value={view.sectionId ?? ''}
+                onChange={(event) => {
+                  const section = sections.find((other) => other._id === event.target.value);
+                  const sectionId = section?._id ?? null;
+                  void changeStemTimer((current) =>
+                    setSection(
+                      current,
+                      { sectionId, sectionName: section?.name ?? null, number: nextNumber(resource, sectionId, current) },
+                      Date.now(),
+                    ),
+                  );
+                }}
+              >
+                <option value="">No section</option>
+                {sections.map((section) => (
+                  <option key={section._id} value={section._id}>
+                    {section.name}
+                  </option>
+                ))}
+              </DropdownSelect>
+            ) : (
+              view.sectionName && <p className="break-words text-base-content/80">{view.sectionName}</p>
+            )}
+          </div>
+        )}
+        <div className="flex flex-col items-center gap-2 text-center">
+          {isReading ? (
+            <h2 className="text-2xl font-semibold">Reading</h2>
+          ) : (
+            <ProblemNumber key={view.number} name={name} number={view.number} canChange={timer.resourceId !== null} />
+          )}
+          <p className="font-mono text-6xl font-bold tabular-nums">{timeText(view.shownMs)}</p>
+          <p className="text-sm text-base-content/70 tabular-nums">
+            Session {timeText(view.totalMs)}
+            {view.readingMs > 0 && ` · Reading ${timeText(view.readingMs)}`}
+          </p>
+          {isPaused && <span className="badge badge-warning">Paused</span>}
+        </div>
+        {!isMobileApp() && answers}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Button size="sm" disabled={isReading} onClick={read}>
+            <BookOpen className="h-4 w-4" />
+            Reading
+          </Button>
+          <Button size="sm" disabled={isReading} onClick={() => void pressTimer('skip')}>
+            <SkipForward className="h-4 w-4" />
+            Skip
+          </Button>
+          <Button size="sm" onClick={pause}>
+            {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            {isPaused ? 'Resume' : 'Pause'}
+          </Button>
+          <Button size="sm" disabled={!canUndo(timer)} onClick={undo}>
+            <RotateCcw className="h-4 w-4" />
+            Undo
+          </Button>
+        </div>
+        <Button variant="primary" appearance="outline" block onClick={stop}>
+          <Square className="h-4 w-4" />
+          Stop and log
+        </Button>
+      </section>
+      {problems.length > 0 && (
+        <section className="surface p-4" aria-labelledby="timer-problems">
+          <h2 id="timer-problems" className="mb-2 font-semibold">
+            {problems.filter((problem) => problem.result === 'right').length} of {problems.length} right
+          </h2>
+          <ol className="divide-y divide-base-300/60" reversed>
+            {problems
+              .map((problem, index) => (
+                <li key={index} className="flex items-center gap-3 py-2">
+                  {problem.result === 'right' ? (
+                    <Check className="h-4 w-4 shrink-0 text-success" aria-label="Right" />
+                  ) : (
+                    <X className="h-4 w-4 shrink-0 text-error" aria-label="Wrong" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
+                    {problemName(timer, problem.number)}
+                    {problem.sectionId !== view.sectionId && problem.sectionName && (
+                      <span className="text-sm text-base-content/70"> · {problem.sectionName}</span>
+                    )}
+                  </span>
+                  <span className="font-mono text-sm tabular-nums">{timeText(problem.ms)}</span>
+                </li>
+              ))
+              .reverse()}
+          </ol>
+        </section>
+      )}
+      {isMobileApp() ? (
+        <div className="native-log-submit">
+          <div className="px-4 py-3">{answers}</div>
+        </div>
+      ) : (
+        <p className="text-center text-xs text-base-content/70">
+          Keys: R right, W wrong, D reading, Space pause, S skip, Z undo
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The number of the problem. A press opens a field to change it. */
+function ProblemNumber({ name, number, canChange }: { name: string; number: number; canChange: boolean }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(false);
+  if (!canChange) return <h2 className="text-2xl font-semibold">{name}</h2>;
+  if (draft === null)
+    return (
+      <h2 className="text-2xl font-semibold">
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-field px-3 py-1 hover:bg-base-200"
+          aria-label={`${name}. Change the number`}
+          onClick={() => setDraft(String(number))}
+        >
+          {name}
+          <Pencil className="h-4 w-4 text-base-content/70" aria-hidden="true" />
+        </button>
+      </h2>
+    );
+  return (
+    <form
+      className="flex flex-wrap items-center justify-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = whole(draft, MAX_NUMBER);
+        setWrong(!next);
+        if (!next) return;
+        if (next !== number) void changeStemTimer((timer) => setNumber(timer, next, Date.now()));
+        setDraft(null);
+      }}
+    >
+      <input
+        inputMode="numeric"
+        aria-label="Exercise number"
+        autoFocus
+        className="input w-24 text-center focus:input-primary"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <Button type="submit">Set</Button>
+      {wrong && (
+        <p role="alert" className="w-full text-sm text-error">
+          Enter a number from 1 to {MAX_NUMBER}.
+        </p>
+      )}
+    </form>
+  );
+}

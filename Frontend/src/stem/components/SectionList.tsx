@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpDown, ListPlus, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowUpDown, ListPlus, NotebookPen, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import { addStemSectionsFn, deleteStemSectionFn, updateStemSectionFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
@@ -11,6 +11,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { accuracyText, minutesText, SECTION_STATUS_LABELS } from '../labels';
 import { useStemChange } from '../queries';
 import type { TopicTree } from '../topicTree';
+import { useStartTimer } from '../useStartTimer';
 import { SECTION_STATUSES, type SectionStatus, type StemResourceDetail, type StemSection } from '../types';
 import OutlineField from './OutlineField';
 import SectionModal from './SectionModal';
@@ -38,6 +39,7 @@ export default function SectionList({
   );
   const remove = useStemChange(deleteStemSectionFn);
   const { sections } = resource;
+  const timer = useStartTimer();
 
   const askDelete = async (section: StemSection) => {
     const lower = sections.some((other) => other.parent === section._id);
@@ -84,6 +86,8 @@ export default function SectionList({
               tree={tree}
               onStatus={(status) => setStatus.mutate({ id: section._id, status })}
               onLog={() => navigate(`/stem/log?resource=${resource._id}&section=${section._id}`)}
+              timerLabel={timer.label}
+              onTimer={() => timer.open({ resourceId: resource._id, sectionId: section._id })}
               onEdit={() => setDialog({ kind: 'section', section })}
               onAddBelow={section.parent ? undefined : () => setDialog({ kind: 'section', chapter: section._id })}
               onDelete={() => void askDelete(section)}
@@ -106,6 +110,7 @@ export default function SectionList({
         </div>
       )}
 
+      {timer.dialog}
       {dialog?.kind === 'section' && (
         <SectionModal
           resource={resource}
@@ -126,6 +131,8 @@ function SectionRow({
   tree,
   onStatus,
   onLog,
+  timerLabel,
+  onTimer,
   onEdit,
   onAddBelow,
   onDelete,
@@ -134,6 +141,8 @@ function SectionRow({
   tree: TopicTree;
   onStatus: (status: SectionStatus) => void;
   onLog: () => void;
+  timerLabel: string;
+  onTimer: () => void;
   onEdit: () => void;
   onAddBelow?: () => void;
   onDelete: () => void;
@@ -171,6 +180,7 @@ function SectionRow({
           title={section.name}
           actions={[
             { label: 'Log', icon: NotebookPen, onSelect: onLog },
+            { label: timerLabel, icon: Timer, onSelect: onTimer },
             { label: 'Edit', icon: Pencil, onSelect: onEdit },
             ...(onAddBelow ? [{ label: 'Add section below', icon: Plus, onSelect: onAddBelow }] : []),
             { label: 'Delete', icon: Trash2, destructive: true, onSelect: onDelete },

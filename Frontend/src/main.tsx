@@ -122,6 +122,7 @@ const ReviewScreen = lazy(() => import('./stem/screens/ReviewScreen.tsx'));
 const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
 const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
 const LogFormScreen = lazy(() => import('./stem/screens/LogFormScreen.tsx'));
+const TimerScreen = lazy(() => import('./stem/screens/TimerScreen.tsx'));
 const LogListScreen = lazy(() => import('./stem/screens/LogListScreen.tsx'));
 const ExerciseScreen = lazy(() => import('./stem/screens/ExerciseScreen.tsx'));
 const TopicScreen = lazy(() => import('./stem/screens/TopicScreen.tsx'));
@@ -176,6 +177,7 @@ const router = createBrowserRouter(
         </Route>
         <Route path="stem/log" element={<LogFormScreen />} />
         <Route path="stem/logs/:id" element={<LogFormScreen />} />
+        <Route path="stem/session" element={<TimerScreen />} />
         {/* Without this route, an unknown STEM path opens an empty media page. */}
         <Route path="stem/*" element={<NotFound />} />
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>

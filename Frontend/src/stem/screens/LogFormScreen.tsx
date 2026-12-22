@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import DatePickerInput from '../../components/ui/DatePickerInput';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useTimezone } from '../../hooks/useTimezone';
+import { stopSessionTimer } from '../../store/sessionTimer';
+import { confirmDialog } from '../../utils/confirmDialog';
 import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
@@ -21,12 +24,14 @@ import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
 import ExerciseEditor from '../components/ExerciseEditor';
 import ResourceFormModal from '../components/ResourceFormModal';
 import SectionSelectModal from '../components/SectionSelectModal';
+import StartTimerButton from '../components/StartTimerButton';
 import TopicChips from '../components/TopicChips';
 import TopicPicker from '../components/TopicPicker';
 import {
   checkForm,
   deletedSections,
   emptyForm,
+  followTime,
   formOfLog,
   hasErrors,
   inheritedTopics,
@@ -39,6 +44,7 @@ import {
   type FormErrors,
   type LogForm,
 } from '../logForm';
+import { formOfTimer, type ProblemTimer } from '../problemTimer';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
@@ -53,8 +59,9 @@ import {
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
 
-/** A new STEM log, or a saved one. `resource`, `section`, and `topic` in the address start a new one. */
-export default function LogFormScreen() {
+/** A new STEM log, or a saved one. `resource`, `section`, and `topic` in the address start a new one.
+ * A paused problem timer fills a new one, and it stays until the log is saved. */
+export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer | null }) {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { timezone } = useTimezone();
@@ -76,7 +83,8 @@ export default function LogFormScreen() {
     staleTime: 0,
     enabled: isNativeApp(),
   });
-  const failed = [resources, topics, log].find((query) => query.isError && !query.data);
+  const timed = useStemResource(timer?.resourceId ?? '', Boolean(timer?.resourceId));
+  const failed = [resources, topics, log, timed].find((query) => query.isError && !query.data);
 
   let content;
   if (failed)
@@ -87,12 +95,13 @@ export default function LogFormScreen() {
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || !topics.data || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
+  else if (!resources.data || !topics.data || (timer?.resourceId && !timed.data) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
     content = <PageLoader />;
   else {
     let start: LogForm;
     const saved = waiting.data?.find((other) => other.id === waitingId) ?? null;
-    if (saved) start = withNewKeys(saved.form);
+    if (timer) start = formOfTimer(timer, emptyForm(getDayKeyInTimezone(new Date(), timezone)), timed.data ?? null);
+    else if (saved) start = withNewKeys(saved.form);
     else if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
     else {
       const resource = resources.data.find((other) => other._id === params.get('resource')) ?? null;
@@ -103,7 +112,7 @@ export default function LogFormScreen() {
       if (topic && topics.tree.get(topic)) start.topics = [topic];
     }
     content = (
-      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} />
+      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} isTimed={timer !== null} />
     );
   }
   return (
@@ -123,11 +132,14 @@ function LogFormFields({
   start: firstStart,
   log: savedLog,
   waiting: savedWaiting,
+  isTimed,
 }: {
   start: LogForm;
   log: StemLog | null;
   /** A log that waits on the phone. A save replaces it. */
   waiting: (WaitingLog & { id: string }) | null;
+  /** The form of the problem timer. A save ends the timer. */
+  isTimed: boolean;
 }) {
   const navigate = useNavigate();
   const { timezone } = useTimezone();
@@ -170,7 +182,7 @@ function LogFormFields({
   const views = readRows(form, data);
 
   const change = (update: (current: LogForm) => LogForm) => {
-    setForm(update);
+    setForm((current) => followTime(current, update(current)));
     setErrors(NO_ERRORS);
   };
   const set = (fields: Partial<LogForm>) => change((current) => ({ ...current, ...fields }));
@@ -203,7 +215,10 @@ function LogFormFields({
         if (isWaitingId(saved._id))
           toast.success('Saved on this phone. It goes to your computer when the phone reaches it.');
         else toast.success(log ? 'Log saved' : 'STEM log added');
-        if (window.history.state?.idx > 0) navigate(-1);
+        if (isTimed) {
+          navigate('/stem/logs', { replace: true });
+          void stopSessionTimer();
+        } else if (window.history.state?.idx > 0) navigate(-1);
         else navigate('/stem/logs', { replace: true });
       },
     },
@@ -219,6 +234,17 @@ function LogFormFields({
       ?.querySelector<HTMLElement>('input:not([type="checkbox"]), textarea, button')
       ?.focus({ preventScroll: true });
   }, [errors]);
+
+  const discard = async () => {
+    const isSure = await confirmDialog('The timer ends, and its problems are not logged.', {
+      title: 'Discard this session?', destructive: true, confirmLabel: 'Discard',
+    });
+    if (!isSure) return;
+    savedRef.current = true;
+    clearNativeDirty();
+    navigate('/stem', { replace: true });
+    void stopSessionTimer();
+  };
 
   const submit = () => {
     if (!isReady || save.isPending) return;
@@ -270,9 +296,25 @@ function LogFormFields({
             Back
           </button>
         )}
-        <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>
-          {log || waiting ? 'Edit STEM log' : 'New STEM log'}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>
+            {log || waiting ? 'Edit STEM log' : 'New STEM log'}
+          </h1>
+          {isTimed ? (
+            <Button appearance="ghost" variant="error" size="sm" onClick={() => void discard()}>
+              <Trash2 className="h-4 w-4" />
+              Discard session
+            </Button>
+          ) : (
+            !log &&
+            !waiting && (
+              <StartTimerButton
+                className={BTN.action}
+                start={{ resourceId, sectionId: form.sections[0], topicId: form.topics[0] }}
+              />
+            )
+          )}
+        </div>
 
         <div className="surface p-4 sm:p-6">
           <Field label="Resource">

@@ -28,7 +28,8 @@ export interface FormRow {
   /** A number that belongs to the row. Null follows the first number of the group. */
   number: string | null;
   text: string;
-  result: AttemptResult;
+  /** Null for a problem that the timer measured without a result. */
+  result: AttemptResult | null;
   difficulty: Rating | null;
   topics: string[] | null;
   shares: Record<string, number> | null;
@@ -65,6 +66,11 @@ export interface LogForm {
   /** YYYY-MM-DD */
   date: string;
   note: string;
+  /**
+   * The time of the timer that belongs to no exercise. While it is here, the time of the log follows
+   * the times of the rows. Null after a change of the time of the log, and without the timer.
+   */
+  extraSeconds: number | null;
   groups: FormGroup[];
   rows: FormRow[];
 }
@@ -97,6 +103,7 @@ export function emptyForm(date: string): LogForm {
     units: '',
     date,
     note: '',
+    extraSeconds: null,
     groups: [],
     rows: [],
   };
@@ -146,6 +153,7 @@ export function formOfLog(log: StemLog, date: string): LogForm {
     units: text(log.units),
     date,
     note: log.note,
+    extraSeconds: null,
     groups,
     rows,
   };
@@ -249,6 +257,17 @@ export function withSections(
     groups,
     rows: form.rows.map((row) => (moved.has(row.group) ? { ...row, number: null } : row)),
   };
+}
+
+/** After a change of the form, sets the time of the log to the times of the timer and its rows. */
+export function followTime(before: LogForm, after: LogForm): LogForm {
+  // A waiting log of an older version has no such field.
+  if (typeof after.extraSeconds !== 'number') return after;
+  if (before.hours !== after.hours || before.minutes !== after.minutes) return { ...after, extraSeconds: null };
+  const sum = (form: LogForm) => form.rows.reduce((total, row) => total + (readSeconds(row) ?? 0), 0);
+  if (sum(before) === sum(after)) return after;
+  const minutes = Math.max(1, Math.round((after.extraSeconds + sum(after)) / 60));
+  return { ...after, hours: minutes >= 60 ? String(Math.floor(minutes / 60)) : '', minutes: String(minutes % 60) };
 }
 
 export function changeRow(form: LogForm, key: string, change: Partial<FormRow>): LogForm {
@@ -494,7 +513,8 @@ export function checkForm(form: LogForm, views: RowView[], data: FormData): Form
   for (const view of views) {
     const { row, number, group } = view;
     let error: string | undefined;
-    if (form.resourceId && !number && !view.samePlace)
+    if (!row.result) error = 'Mark it as right or wrong.';
+    else if (form.resourceId && !number && !view.samePlace)
       error = `Enter a number from 1 to ${MAX_NUMBER}.`;
     else if (number && places.get(placeKey(group.sectionId, number))! > 1)
       error = 'This number is twice in the log.';
@@ -559,7 +579,8 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
                 ? { sectionId: view.group.sectionId, number: view.number }
                 : { text: row.text.trim() || null },
             }),
-        result: row.result,
+        // `checkForm` stops a row without a result.
+        result: row.result!,
         ...(isNew || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
         ...(isNew || row.difficulty ? { difficulty: view.difficulty! } : {}),
         ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),

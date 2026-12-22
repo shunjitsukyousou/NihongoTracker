@@ -119,6 +119,16 @@ export function nativeRoute(
         tab: "records",
         screen: "stemForm",
       };
+    if (parts[1] === "session" && !parts[2] && search.includes("log=1"))
+      return { ...base, title: "New STEM log", parent: "/stem/session", tab: "home", screen: "stemForm" };
+    if (parts[1] === "session" && !parts[2])
+      return {
+        ...base,
+        title: "Problem timer",
+        parent: "/",
+        tab: "home",
+        screen: "stemSession",
+      };
     if (parts[1] === "exercises" && parts[2])
       return {
         ...base,

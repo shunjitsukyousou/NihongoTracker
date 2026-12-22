@@ -3,7 +3,7 @@ import { expect, test } from './test';
 
 /**
  * Runs the page as the Android app, connected to the server. SecureStorage is in localStorage, and
- * the other plugins of Android answer nothing.
+ * the session timer keeps its state there too, and the other plugins of Android answer nothing.
  */
 async function asPhone(page: Page, request: APIRequestContext, baseURL: string) {
   const { user, session } = await (await request.post('/api/auth/mobile/session', { data: { name: 'Test' } })).json();
@@ -14,7 +14,14 @@ async function asPhone(page: Page, request: APIRequestContext, baseURL: string) 
         find: (is: (header: { name: string }) => boolean) =>
           is({ name: 'SecureStorage' }) ? { methods: secure } : { methods: { find: () => ({ rtype: 'promise' }) } },
       };
-      const nativePromise = async (plugin: string, method: string, options: { prefixedKey: string; data: string }) => {
+      const nativePromise = async (plugin: string, method: string, options: { prefixedKey: string; data: string; before: string }) => {
+        if (plugin === 'NihongoSessionTimer') {
+          const state = localStorage.getItem('timer');
+          if (method === 'replace' && options.before !== state) return { state, replaced: false };
+          if (method === 'start' || method === 'replace') localStorage.setItem('timer', options.data);
+          if (method === 'stop') localStorage.removeItem('timer');
+          return { state: localStorage.getItem('timer'), replaced: true, notifications: 'granted' };
+        }
         if (plugin !== 'SecureStorage') return {};
         if (method === 'internalSetItem') localStorage.setItem('secure', options.data);
         return { data: localStorage.getItem('secure'), success: true };
@@ -139,4 +146,56 @@ test('keeps review answers on the phone until the computer answers', async ({ pa
   await expect.poll(due).toBe(0);
   const list = await (await request.get('/api/stem/exercises')).json();
   expect(list.map((exercise: { tries: number }) => exercise.tries)).toEqual([2, 2]);
+});
+
+test('times problems on the phone without the computer', async ({ page, request, baseURL }) => {
+  test.slow();
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = topics.find((other: { name: string }) => other.name === 'Algebra')._id;
+  const data = { title: 'Calculus', kind: 'textbook', level: 3, topics: [topic] };
+  const book = await (await request.post('/api/stem/resources', { data })).json();
+  await page.clock.install();
+  await asPhone(page, request, baseURL!);
+  const loaded = page.waitForResponse((answer) => answer.url().includes(`stem/exercises?resource=${book._id}`));
+  await page.goto('/notifications');
+  await loaded;
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  await page.goto(`/stem/resources/${book._id}`);
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  const title = page.getByRole('region', { name: 'Current problem' }).getByRole('heading');
+  await expect(title).toHaveText('Exercise 1');
+  await page.clock.fastForward(120_000);
+  await page.getByRole('button', { name: 'Right' }).click();
+  await expect(title).toHaveText('Exercise 2');
+
+  // A press on the notification changes the state of the phone before the app reads it.
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => {
+    const timer = JSON.parse(localStorage.getItem('timer')!);
+    timer.events.push({ type: 'wrong', at: Date.now() });
+    localStorage.setItem('timer', JSON.stringify(timer));
+  });
+  await page.clock.fastForward(60_000);
+  await page.getByRole('button', { name: 'Right' }).click();
+  await expect(title).toHaveText('Exercise 4');
+
+  await page.goto('/stem');
+  await page.getByRole('region', { name: 'Problem timer' }).getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('region', { name: 'Problem timer' }).getByRole('link', { name: 'Stop' }).click();
+  await expect(page.getByRole('textbox', { name: 'Minutes', exact: true })).toHaveValue('4');
+  for (const number of [1, 2, 3])
+    await page.getByRole('group', { name: `Difficulty of exercise ${number}` }).getByRole('button', { name: 'Difficulty 2' }).click();
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page.getByText('Saved on this phone.')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('timer'))).toBeNull();
+
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  const logs = async () => (await (await request.get('/api/stem/logs')).json()).logs;
+  await expect.poll(async () => (await logs()).length).toBe(1);
+  expect((await logs())[0].minutes).toBe(4);
 });

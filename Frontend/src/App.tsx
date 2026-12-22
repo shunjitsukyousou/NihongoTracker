@@ -5,6 +5,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import NativeShell from './native/NativeShell';
 import { isMobileApp } from './utils/nativeRuntime';
 import MobileBottomNav from './components/MobileBottomNav';
+import StemSessionBar from './stem/components/StemSessionBar';
 import { useUserDataStore } from './store/userData';
 import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -109,6 +110,7 @@ const STEM_TITLES: Record<string, string> = {
   logs: 'STEM logs',
   exercises: 'STEM exercise',
   reviews: 'STEM reviews',
+  session: 'Problem timer',
   resources: 'STEM resources',
   topics: 'STEM topics',
 };
@@ -271,6 +273,7 @@ function App() {
       <main className="min-w-0 flex-1 bg-base-200">
         {user ? <Outlet /> : <LocalOwnerGate />}
       </main>
+      {user && <StemSessionBar className="sticky bottom-20 z-30 mx-auto my-2 w-[calc(100%-2rem)] max-w-xl md:bottom-4" />}
       <MobileBottomNav />
     </div>
   );

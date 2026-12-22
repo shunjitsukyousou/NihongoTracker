@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. Phase 2 is built: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The phone also works without the computer (step 8). The reviews of phase 3 are built too (B1 to B4, [part 3.1](#31-reviews)), and the problem timer is next. [later.md](later.md) lists all open work. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 is built: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The phone also works without the computer (step 8). The reviews of phase 3 are built too (B1 to B4, [part 3.1](#31-reviews)), and also the problem timer on the desktop and the phone ([part 3.2](#32-problem-timer)). Phase 4 is next. [later.md](later.md) lists all open work. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -432,7 +432,7 @@ Concrete Mathematics · 5.1 Basic identities ▾
 
 - **Start:** a dialog with resource, section, and topic, all optional, and the first number. It opens from Home, a resource or section, and the log form.
 - **Change section:** a control on the screen, because a session can cross into the next section. The number then continues from the last one of that section.
-- **Reading:** Right and Wrong change to one button, Start problem.
+- **Reading:** Right and Wrong change to one button, Start problem. The problem that was open keeps its number and its time, and continues after the reading.
 - **Stop:** pauses and opens the log form with all rows and times. The session ends only after you save or discard, so Back from the form returns to it.
 - **More than 6 hours without a press:** when you return, ask whether you forgot it, and offer the last press as the end.
 - **Desktop:** `StemSessionBar` shows on every page with number, time, Right, Wrong, and Pause. Same keys as reviews, plus D for Reading, and only on the timer screen, so typing elsewhere never marks a problem.
@@ -440,13 +440,11 @@ Concrete Mathematics · 5.1 Basic identities ▾
 - A second press on Right or Wrong within one second does nothing.
 - Only one session runs at a time. Starting the other kind asks first, with the dialog that `useStartSession` has now.
 
-**What the code has now, and what changes**
+**In the code**
 
-- The session timer is for the phone only. `/session` and `NativeSessionTimerSync` are not part of the desktop app, so the desktop needs the sync component and the bar in `RootLayout` or `App`.
-- `parseState` in `native/sessionTimer.ts` and `SessionTimerState.load` in Java both reject a state without `media`. A STEM session has none. Add `kind: "stem"`, treat a state without `kind` as an immersion session, and check `media` only for that kind.
-- Save a STEM session as a list of events with a time (`right`, `wrong`, `reading`, `problem`, `skip`, `pause`, `resume`, `number`, `section`), and compute all times from it. Then Undo removes the last right, wrong, reading, or skip, and the time joins the part before it, as the plan asks. Later pauses stay. TypeScript and Java must read the list in the same way.
-- Two desktop windows share localStorage. Listen for the `storage` event, or one window overwrites the other.
-- `SessionTimerReceiver` gets the new actions, and `SessionTimerNotification` gets the new buttons and labels.
+- `stem/problemTimer.ts` keeps the presses as a list of events with a time and computes all times from it. `ProblemTimer.java` reads the same list for the notification, and `problemTimer.cases.txt` tests both.
+- The device has one saved session. `kind: "stem"` marks the problem timer, and a session without a kind is an immersion session.
+- The desktop keeps it in localStorage, and `SessionTimerSync` listens to changes of other windows.
 
 **Uses:** no route of its own. The log form saves everything.
 
@@ -546,7 +544,7 @@ Each phase is one pull request. A merge into `main` makes no release. You start 
 7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity (done). In a mixed list, you select only language logs. A filter by type of media, or another order than newest first, leaves the STEM logs out.
 8. Phone: offline logs (decision 1), prefetch, Back, and titles (done). The outbox also keeps the form, so you can change a waiting log. An exercise of a waiting log has no page yet.
 
-**Phase 3:** B1 to B4 with FSRS and reviews, also `stemAttempt` (done). Then the shared timer component, the desktop timer, the Android plugin and notification, and the row without a result in the log form.
+**Phase 3:** B1 to B4 with FSRS and reviews, also `stemAttempt` (done). Then the desktop timer, the Android plugin and notification, and the row without a result in the log form (done).
 
 **Phase 4:** C1 to C3, topic tree and home, profile, then the animation and the level preview.
 

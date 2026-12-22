@@ -1,0 +1,125 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { changeRow, checkForm, emptyForm, followTime, readRows } from './logForm';
+import {
+  canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, undoPress,
+  type ProblemTimer, type TimerEvent, type TimerPress,
+} from './problemTimer';
+import { buildTopicTree } from './topicTree';
+import type { StemResourceDetail, StemTopic } from './types';
+
+const START = 1_000_000;
+const at = (seconds: number) => START + seconds * 1000;
+const timer = (events: TimerEvent[] = [], more: Partial<ProblemTimer> = {}): ProblemTimer => ({
+  kind: 'stem', userId: 'u', title: 'Book', resourceId: 'book', sectionId: 's1', sectionName: 'One', topicId: null,
+  number: 5, startedAt: START, events, ...more,
+});
+const presses = (text: string) =>
+  text.split(' ').filter(Boolean).reduce((state, item) => {
+    const [second, type] = item.split(':');
+    return press(state, type as TimerPress, at(Number(second)));
+  }, timer());
+const types = ({ events }: ProblemTimer) => events.map((event) => event.type).join(' ');
+
+function eventOf(text: string): TimerEvent {
+  const [second, type, number] = text.split(':');
+  const event = { type, at: at(Number(second)) };
+  if (type === 'section') return { ...event, number: Number(number), sectionId: 's2', sectionName: 'Two' } as TimerEvent;
+  return (number ? { ...event, number: Number(number) } : event) as TimerEvent;
+}
+
+const cases = readFileSync(new URL('./problemTimer.cases.txt', import.meta.url), 'utf8').split(/\r?\n/)
+  .filter((line) => line.trim() && !line.startsWith('#'));
+
+it.each(cases)('reads %s', (line) => {
+  const [events, now, ...expected] = line.split('|').map((part) => part.trim());
+  const view = readTimer(timer(events.split(' ').filter(Boolean).map(eventOf)), at(Number(now)));
+  const problems = view.problems.map(({ number, result, ms }) => `${number} ${result} ${ms / 1000}`).join(', ');
+  expect([
+    String(view.number), view.isReading ? 'reading' : 'problem', view.isPaused ? 'yes' : 'no',
+    String(view.shownMs / 1000), String(view.totalMs / 1000), problems,
+  ]).toEqual(expected);
+  expect(view.totalMs).toBe(view.problems.reduce((sum, { ms }) => sum + ms, 0) + view.problemMs + view.readingMs + view.skippedMs);
+});
+
+describe('a press', () => {
+  it('changes nothing when it does not fit', () => {
+    expect(types(presses('5:problem 6:resume 10:reading 12:right 13:skip 14:reading 20:problem'))).toBe('reading problem');
+    expect(types(presses('5:pause 6:pause 7:resume 8:resume'))).toBe('pause resume');
+  });
+
+  it('ignores a second result within one second', () => {
+    expect(types(presses('10:right 10.5:right 10.9:wrong 11.5:wrong'))).toBe('right wrong');
+  });
+});
+
+describe('undo', () => {
+  it('gives the time back to the problem before', () => {
+    const back = undoPress(presses('60:right 80:pause 100:resume'));
+    expect(types(back)).toBe('pause resume');
+    expect(readTimer(back, at(110))).toMatchObject({ number: 5, problemMs: 90_000, problems: [] });
+  });
+
+  it('goes back one press after another', () => {
+    let state = presses('10:right 20:reading 30:problem 40:skip');
+    const seen = [];
+    while (canUndo(state)) {
+      state = undoPress(state);
+      seen.push(types(state));
+    }
+    expect(seen).toEqual(['right reading problem', 'right reading', 'right', '']);
+    expect(undoPress(state)).toBe(state);
+  });
+
+  it('drops a number that belongs to the problem that goes', () => {
+    const state = setNumber(presses('10:right'), 20, at(12));
+    expect(readTimer(undoPress(state), at(12)).number).toBe(5);
+  });
+});
+
+it('asks about a timer without a press for six hours, and cuts it', () => {
+  const state = presses('600:right');
+  const later = at(600 + 6 * 3600 + 1);
+  expect(isForgotten(readTimer(state, later), later)).toBe(true);
+  const cut = readTimer(cutAtLastPress(state), later);
+  expect(cut).toMatchObject({ isPaused: true, totalMs: 600_000 });
+  expect(isForgotten(cut, later)).toBe(false);
+});
+
+const tree = buildTopicTree([{ _id: 'math', name: 'Math', parents: [], order: 1 } as unknown as StemTopic]);
+const resource = {
+  _id: 'book', topics: ['math'], lastSections: [], exercises: { lastNumber: null },
+  sections: [
+    { _id: 's1', parent: null, topics: [], name: 'One', status: 'in-progress', exercises: { lastNumber: 4 } },
+    { _id: 's2', parent: null, topics: [], name: 'Two', status: 'not-started', exercises: { lastNumber: null } },
+  ],
+} as unknown as StemResourceDetail;
+
+it('continues after the last number of a section', () => {
+  const state = setSection(presses('10:right 20:right'), { sectionId: 's2', sectionName: 'Two', number: 1 }, at(21));
+  expect([nextNumber(resource, 's1'), nextNumber(resource, 's1', state), nextNumber(resource, 's2', state)]).toEqual([5, 7, 1]);
+});
+
+describe('the log form', () => {
+  const state = setSection(presses('90:right 150:wrong 200:reading 500:problem'), { sectionId: 's2', sectionName: 'Two', number: 1 }, at(500));
+  const form = formOfTimer(press(state, 'pause', at(630)), emptyForm('2026-12-22'), resource);
+  const data = { resource, exercises: [], tree, log: null };
+
+  it('gets one row for each problem, also for the one that ran at the end', () => {
+    expect(form).toMatchObject({ hours: '', minutes: '11', sections: ['s2', 's1'], extraSeconds: 300 });
+    const views = readRows(form, data);
+    expect(views.map(({ number, group, row, topics }) => [number, group.sectionId, row.result, row.timeMinutes, row.timeSeconds, topics]))
+      .toEqual([[5, 's1', 'right', '1', '30', ['math']], [6, 's1', 'wrong', '1', '0', ['math']], [1, 's2', null, '3', '0', ['math']]]);
+    expect(Object.values(checkForm(form, views, data).rows)).toContain('Mark it as right or wrong.');
+    // A problem of some seconds is only the start after the last answer.
+    expect(formOfTimer(presses('90:right 95:pause'), emptyForm('2026-12-22'), resource).rows).toHaveLength(1);
+  });
+
+  it('follows a change of a row until the user sets the time', () => {
+    const longer = followTime(form, changeRow(form, form.rows[0].key, { timeMinutes: '61' }));
+    expect([longer.hours, longer.minutes]).toEqual(['1', '11']);
+    const own = followTime(longer, { ...longer, minutes: '30' });
+    expect(own.extraSeconds).toBeNull();
+    expect(followTime(own, changeRow(own, own.rows[0].key, { timeMinutes: '1' })).minutes).toBe('30');
+  });
+});
