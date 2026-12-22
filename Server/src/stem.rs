@@ -80,6 +80,7 @@ mod on {
 
     impl Stem {
         pub fn open(folder: &Path) -> Result<Self> {
+            nihongotracker_stem::report_errors_to(|message| crate::problems::report(message));
             Ok(Self(nihongotracker_stem::Stem::new(Store::open(&folder.join("stem.db"))?)))
         }
 

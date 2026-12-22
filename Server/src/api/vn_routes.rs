@@ -17,7 +17,7 @@ async fn characters(app: &App, id: &str) -> Vec<Value> {
     match app.library.characters(id).await {
         Ok(characters) => characters.to_vec(),
         Err(error) => {
-            eprintln!("Could not read VN characters: {error}");
+            crate::problems::report(format!("Could not read VN characters: {error}"));
             Vec::new()
         }
     }

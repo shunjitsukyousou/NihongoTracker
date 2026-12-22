@@ -32,7 +32,7 @@ impl App {
     pub(super) fn save_play_sessions(&self) {
         let mut store = self.store();
         if let Err(error) = self.tracker().save(&mut store) {
-            eprintln!("The play sessions were not saved: {error}");
+            crate::problems::report(format!("The play sessions were not saved: {error}"));
         }
     }
 
@@ -57,7 +57,7 @@ impl App {
                 let mut store = app.store();
                 let mut tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 if let Err(error) = tracker.step(&mut store, focus.as_ref(), Utc::now(), step) {
-                    eprintln!("The focus tracker failed: {error}");
+                    crate::problems::report(format!("The focus tracker failed: {error}"));
                 }
             }
         });

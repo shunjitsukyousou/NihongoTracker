@@ -178,7 +178,7 @@ impl Catalogue {
             let _ = fs::create_dir_all(folder);
         }
         let opened = read(path).or_else(|error| {
-            eprintln!("The catalogue is damaged, so it starts empty: {error}");
+            crate::problems::report(format!("The catalogue is damaged, so it starts empty: {error}"));
             for end in ["", "-wal", "-shm"] {
                 let mut file = path.as_os_str().to_owned();
                 file.push(end);
@@ -209,7 +209,7 @@ impl Catalogue {
             tx.commit()
         });
         if let Err(error) = result {
-            eprintln!("Could not write the catalogue: {error}");
+            crate::problems::report(format!("Could not write the catalogue: {error}"));
         }
     }
 
@@ -284,9 +284,9 @@ impl Catalogue {
             };
             match result {
                 // An empty answer is more probably an error than the end of all popular titles.
-                Ok(()) if added.is_empty() => eprintln!("The catalogue got no titles from {}", source.name()),
+                Ok(()) if added.is_empty() => crate::problems::report(format!("The catalogue got no titles from {}", source.name())),
                 Ok(()) => self.finish(source, &added),
-                Err(error) => eprintln!("The catalogue could not read {}: {error}", source.name()),
+                Err(error) => crate::problems::report(format!("The catalogue could not read {}: {error}", source.name())),
             }
         }
     }

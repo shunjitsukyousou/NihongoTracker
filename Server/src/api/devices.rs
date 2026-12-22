@@ -74,7 +74,7 @@ impl App {
         let is_allowed = self.store().documents(Kind::PhoneAccess).next().is_some();
         if is_allowed {
             if let Err(error) = self.open_phone_port().await {
-                eprintln!("Phones cannot connect: {error}");
+                crate::problems::report(format!("Phones cannot connect: {error}"));
             }
         }
     }
@@ -104,7 +104,7 @@ impl App {
                 let _ = stopped.await;
             };
             if let Err(error) = server.with_graceful_shutdown(wait).await {
-                eprintln!("The phone port failed: {error}");
+                crate::problems::report(format!("The phone port failed: {error}"));
             }
         });
         Ok(())

@@ -15,6 +15,7 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 ## How it works
 
 - The server uses port 3000, so the address stays the same between starts. The saved settings of the window, the browser extension and a phone on a USB cable need it. When another program uses the port, the app asks: try again, or use a free port for this run.
+- `errors.log` in the data folder (**File > Data folder**) has the problems of the server and each crash. After a crash, the next start shows a message.
 - **File > Settings file** opens `settings.txt` in the data folder. The app reads it at start. Values in the environment win.
 - Links to other sites open in the browser.
 - When the window closes, the app stops the server and closes the database before the program ends.

@@ -34,6 +34,7 @@ pub mod long_term_goals;
 pub mod media;
 pub mod notifications;
 pub mod paths;
+pub mod problems;
 pub mod programs;
 pub mod presence;
 pub mod server;

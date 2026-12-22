@@ -233,7 +233,7 @@ impl Library {
         let (found, keep) = match self.ask(kind, query, wanted, source).await {
             Ok(found) => (Found { media: Arc::new(found), failed: false }, KEEP),
             Err(error) => {
-                eprintln!("The {kind} search failed: {error}");
+                crate::problems::report(format!("The {kind} search failed: {error}"));
                 (Found { failed: true, ..Found::default() }, RETRY)
             }
         };
@@ -369,7 +369,7 @@ impl Library {
                 };
                 let keep = if answer.is_ok() { KEEP } else { RETRY };
                 let titles = answer.unwrap_or_else(|error| {
-                    eprintln!("Could not read saved titles: {error}");
+                    crate::problems::report(format!("Could not read saved titles: {error}"));
                     Vec::new()
                 });
                 for id in ids.iter().filter(|id| !titles.iter().any(|media| media["contentId"] == **id)) {
@@ -385,7 +385,7 @@ impl Library {
                 match answer {
                     Ok(media) => found.extend(media),
                     Err(error) => {
-                        eprintln!("Could not read a saved title: {error}");
+                        crate::problems::report(format!("Could not read a saved title: {error}"));
                         self.missing.set(key(kind, id), (), RETRY);
                     }
                 }
@@ -404,7 +404,7 @@ impl Library {
             Ok(Some(detail)) => (Some(Arc::new(detail)), KEEP_DETAILS),
             Ok(None) => (None, KEEP),
             Err(error) => {
-                eprintln!("Jiten failed: {error}");
+                crate::problems::report(format!("Jiten failed: {error}"));
                 (None, RETRY)
             }
         };
@@ -440,7 +440,7 @@ impl Library {
             let answer: HashMap<String, Features> = match answer {
                 Ok(answer) => answer.into_iter().collect(),
                 Err(error) => {
-                    eprintln!("Could not read the features of logged titles: {error}");
+                    crate::problems::report(format!("Could not read the features of logged titles: {error}"));
                     HashMap::new()
                 }
             };
