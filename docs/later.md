@@ -34,6 +34,8 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] **XP of a waiting log:** the phone shows it, with the animation, only for a log that the computer has. A waiting log shows no XP, and no animation comes later.
 - [ ] **An open review session:** a reload ends it. The answers stay, and the rest is still due.
 - [ ] **The timer in two windows:** when one window shows the log form, a press in the other window does not reach the form.
+- [ ] **The same exercise twice in one timed session:** the log form accepts a number only once, so delete one row or change its number before you save.
+- [ ] **Clear All Data:** it deletes the language data only. STEM data stays.
 - [ ] **Mixed log lists:** with Both, you select only language logs. STEM logs need the switch on STEM.
 - [ ] **STEM logs on the profile:** the list has no filters of its own. A button opens the STEM log list, which has them.
 - [ ] **Back from an exercise on the phone:** without history, it opens the log list and not the resource.

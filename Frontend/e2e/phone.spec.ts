@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, test } from './test';
+import { choose, expect, test } from './test';
 
 /**
  * Runs the page as the Android app, connected to the server. SecureStorage is in localStorage, and
@@ -91,6 +91,14 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await page.getByRole('group', { name: 'Difficulty of exercise 3' }).getByRole('button', { name: 'Difficulty 4' }).click();
   await page.getByRole('button', { name: 'Save log' }).click();
   await expect(page.getByText('Saved on this phone.')).toBeVisible();
+
+  // The timer continues after the waiting exercises too.
+  await page.goto(`/stem/resources/${book._id}`);
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await choose(page, 'Section', 'Limits');
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'First exercise' })).toHaveValue('4');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/stem');
 
   // The first log can still change.
   await page.getByRole('button', { name: /pending/i }).click();

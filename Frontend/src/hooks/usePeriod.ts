@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { dayOf } from '../stem/studyDays';
 import { useUserDataStore } from '../store/userData';
-import { periodRange, type DayRange, type PeriodName } from '../utils/period';
+import { completeRange, periodRange, type DayRange, type PeriodName } from '../utils/period';
 import { useTimezone } from './useTimezone';
 
 const NAMES: PeriodName[] = ['today', 'week', 'month', 'year', 'total', 'custom'];
@@ -13,7 +13,7 @@ export function usePeriod() {
   const weekStartsOn = useUserDataStore((state) => state.user?.settings?.weekStartsOn ?? 1);
   const today = dayOf(new Date(), { timezone, dayStartHour, weekStartsOn });
   const period = NAMES.find((name) => name === params.get('period')) ?? 'month';
-  const custom = { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined };
+  const typed = { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined };
   const setPeriod = (name: PeriodName, range: DayRange = {}) =>
     setParams(
       (current) => {
@@ -25,5 +25,6 @@ export function usePeriod() {
       },
       { replace: true },
     );
-  return { today, period, range: period === 'custom' ? custom : periodRange(period, today, weekStartsOn), setPeriod };
+  const range = period === 'custom' ? completeRange(typed) : periodRange(period, today, weekStartsOn);
+  return { today, period, range, typed, setPeriod };
 }

@@ -270,6 +270,13 @@ export function followTime(before: LogForm, after: LogForm): LogForm {
   return { ...after, hours: minutes >= 60 ? String(Math.floor(minutes / 60)) : '', minutes: String(minutes % 60) };
 }
 
+/** Gives a topic to the groups without one, such as the problems of a timer that had no topic. */
+export function adoptTopic(form: LogForm, resource: StemResourceDetail | null): LogForm {
+  if (!form.groups.some((group) => !group.topic)) return form;
+  const topic = form.topics[0] ?? inheritedTopics(form, resource)[0] ?? '';
+  return { ...form, groups: form.groups.map((group) => (group.topic ? group : { ...group, topic })) };
+}
+
 export function changeRow(form: LogForm, key: string, change: Partial<FormRow>): LogForm {
   return { ...form, rows: form.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) };
 }

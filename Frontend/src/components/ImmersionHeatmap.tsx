@@ -1,3 +1,4 @@
+import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import React from 'react';
 import { toast } from 'react-toastify';
@@ -39,7 +40,7 @@ const DAYS = WEEKS * 7; // 168
 export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
   const { formatNumber } = useDateFormatting();
   const scope = useStudyScope();
-  const { data, isLoading } = useStudy();
+  const { data, isLoading, isError, error, isFetching, refetch } = useStudy();
   const todayKey = data?.today ?? '';
 
   const weeks = React.useMemo(() => {
@@ -124,6 +125,7 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
     toast.info(hint, { toastId: `hint:${hint}`, autoClose: 3000 });
   };
 
+  if (!data && isError) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   if (isLoading) {
     return (
       <div className="w-full flex justify-center items-center h-20">

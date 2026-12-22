@@ -163,7 +163,8 @@ function begin(data: SessionTimerState) {
 export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer) {
   return callNative(
     async () => {
-      for (;;) {
+      // Each new try means that a press on the notification came between.
+      for (let tries = 0; tries < 10; tries++) {
         const current = await NihongoSessionTimer.getState();
         const timer = parseState(current.state);
         if (!isProblemTimer(timer)) return current;
@@ -172,6 +173,7 @@ export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer
         const answer = await NihongoSessionTimer.replace({ before: current.state!, data: JSON.stringify(next) });
         if (answer.replaced) return answer;
       }
+      return NihongoSessionTimer.getState();
     },
     () => {
       const timer = readLocal();

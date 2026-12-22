@@ -10,6 +10,12 @@ export interface DayRange {
   to?: string;
 }
 
+/** A range without the days that the user did not finish to type. */
+export const completeRange = ({ from, to }: DayRange): DayRange => ({
+  from: parseDateValue(from) && from,
+  to: parseDateValue(to) && to,
+});
+
 /** The days of a period that ends today. */
 export function periodRange(name: Exclude<PeriodName, 'custom'>, today: string, weekStartsOn: number): DayRange {
   switch (name) {

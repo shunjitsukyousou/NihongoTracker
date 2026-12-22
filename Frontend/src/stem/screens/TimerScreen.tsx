@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Pause, Pencil, Play, RotateCcw, SkipForward, Square, Timer, X } from 'lucide-react';
+import { BookOpen, Check, Pause, Pencil, Play, RotateCcw, SkipForward, Square, Timer, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import { PageLoader } from '../../components/ui/Spinner';
 import useNow from '../../hooks/useNow';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
-import { changeStemTimer, useProblemTimer, useSessionTimerStore } from '../../store/sessionTimer';
+import { changeStemTimer, stopSessionTimer, useProblemTimer, useSessionTimerStore } from '../../store/sessionTimer';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import StartTimerButton from '../components/StartTimerButton';
 import { MAX_NUMBER, whole } from '../logForm';
@@ -16,8 +16,9 @@ import {
   type ProblemTimer,
 } from '../problemTimer';
 import { useStemResource } from '../queries';
-import { pressTimer } from '../timerActions';
+import { confirmDiscard, pressTimer } from '../timerActions';
 import { useKeys } from '../useKeys';
+import { useWaitingLogs } from '../useWaitingLogs';
 import LogFormScreen from './LogFormScreen';
 
 const timeText = (ms: number) => formatSessionTime(Math.floor(ms / 1000));
@@ -61,12 +62,16 @@ function Run({ timer }: { timer: ProblemTimer }) {
   const view = readTimer(timer, now);
   const { isReading, isPaused, problems } = view;
   const { data: resource = null } = useStemResource(timer.resourceId ?? '', Boolean(timer.resourceId));
+  const waiting = useWaitingLogs();
   const sections = resource?.sections ?? [];
   const name = problemName(timer, view.number);
 
   const undo = () => void changeStemTimer(undoPress);
   const pause = () => void pressTimer(isPaused ? 'resume' : 'pause');
   const read = () => void pressTimer(isReading ? 'problem' : 'reading');
+  const discard = async () => {
+    if (await confirmDiscard()) void stopSessionTimer();
+  };
   const stop = () => void pressTimer('pause').then(() => navigate('/stem/session?log=1'));
   useKeys({
     r: () => void pressTimer('right'),
@@ -129,7 +134,7 @@ function Run({ timer }: { timer: ProblemTimer }) {
                   void changeStemTimer((current) =>
                     setSection(
                       current,
-                      { sectionId, sectionName: section?.name ?? null, number: nextNumber(resource, sectionId, current) },
+                      { sectionId, sectionName: section?.name ?? null, number: nextNumber(resource, sectionId, waiting, current) },
                       Date.now(),
                     ),
                   );
@@ -183,6 +188,12 @@ function Run({ timer }: { timer: ProblemTimer }) {
           <Square className="h-4 w-4" />
           Stop and log
         </Button>
+        <div className="text-center">
+          <Button variant="error" appearance="ghost" size="sm" onClick={() => void discard()}>
+            <Trash2 className="h-4 w-4" />
+            Discard session
+          </Button>
+        </div>
       </section>
       {problems.length > 0 && (
         <section className="surface p-4" aria-labelledby="timer-problems">

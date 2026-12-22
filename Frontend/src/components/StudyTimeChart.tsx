@@ -10,7 +10,7 @@ import QueryError from './ui/QueryError';
 /** The time of languages and STEM together. */
 export default function StudyTimeChart() {
   const { data, isError, error, isFetching, refetch } = useStudy();
-  const { today, period, range, setPeriod } = usePeriod();
+  const { today, period, range, typed, setPeriod } = usePeriod();
   const { primary, secondary } = useThemeColors(1);
   const days = (data?.days ?? []).filter(({ day }) => isInRange(day, range));
   const sum = sideMinutes(days, {});
@@ -24,7 +24,7 @@ export default function StudyTimeChart() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker period={period} range={range} onChange={setPeriod} />
+          <PeriodPicker period={period} range={typed} onChange={setPeriod} />
         </div>
       </div>
       {!data ? (

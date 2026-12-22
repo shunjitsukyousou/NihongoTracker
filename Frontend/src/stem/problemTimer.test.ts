@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { changeRow, checkForm, emptyForm, followTime, readRows } from './logForm';
+import { adoptTopic, changeRow, checkForm, emptyForm, followTime, readRows } from './logForm';
 import {
   canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, undoPress,
   type ProblemTimer, type TimerEvent, type TimerPress,
@@ -97,7 +97,10 @@ const resource = {
 
 it('continues after the last number of a section', () => {
   const state = setSection(presses('10:right 20:right'), { sectionId: 's2', sectionName: 'Two', number: 1 }, at(21));
-  expect([nextNumber(resource, 's1'), nextNumber(resource, 's1', state), nextNumber(resource, 's2', state)]).toEqual([5, 7, 1]);
+  expect([nextNumber(resource, 's1'), nextNumber(resource, 's1', [], state), nextNumber(resource, 's2', [], state)]).toEqual([5, 7, 1]);
+  const place = (resourceId: string, number: number) => ({ where: { resourceId, sectionId: 's2', number, text: null } });
+  const waiting = [{ view: { exercises: [place('book', 3), place('other', 9)] } }] as unknown as Parameters<typeof nextNumber>[2];
+  expect(nextNumber(resource, 's2', waiting)).toBe(4);
 });
 
 describe('the log form', () => {
@@ -113,6 +116,24 @@ describe('the log form', () => {
     expect(Object.values(checkForm(form, views, data).rows)).toContain('Mark it as right or wrong.');
     // A problem of some seconds is only the start after the last answer.
     expect(formOfTimer(presses('90:right 95:pause'), emptyForm('2026-12-22'), resource).rows).toHaveLength(1);
+  });
+
+  it('gives the topic of the form to the problems of a timer without one', () => {
+    const plain = formOfTimer(
+      { ...presses('90:right 95:pause'), resourceId: null, sectionId: null }, emptyForm('2026-12-22'), null,
+    );
+    const topicsOf = (topics: string[]) => {
+      const own = adoptTopic({ ...plain, topics }, null);
+      return readRows(own, { ...data, resource: null }).map((view) => view.topics);
+    };
+    expect([topicsOf([]), topicsOf(['math'])]).toEqual([[[]], [['math']]]);
+  });
+
+  it('writes the places as texts after the resource was deleted', () => {
+    const gone = formOfTimer(press(state, 'pause', at(630)), emptyForm('2026-12-22'), null);
+    expect(gone).toMatchObject({ resourceId: null, sections: [], minutes: '11' });
+    expect(gone.rows.map((row) => row.text)).toEqual(['Book, One, exercise 5', 'Book, One, exercise 6', 'Book, Two, exercise 1']);
+    expect(gone.groups).toHaveLength(1);
   });
 
   it('follows a change of a row until the user sets the time', () => {

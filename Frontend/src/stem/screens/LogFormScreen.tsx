@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getLevelsFn, type Levels } from '../../api/levelsApi';
@@ -15,7 +16,6 @@ import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useTimezone } from '../../hooks/useTimezone';
 import { stopSessionTimer } from '../../store/sessionTimer';
-import { confirmDialog } from '../../utils/confirmDialog';
 import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
@@ -28,7 +28,10 @@ import SectionSelectModal from '../components/SectionSelectModal';
 import StartTimerButton from '../components/StartTimerButton';
 import TopicChips from '../components/TopicChips';
 import TopicPicker from '../components/TopicPicker';
+import { confirmDiscard } from '../timerActions';
+import { useWaitingLogs } from '../useWaitingLogs';
 import {
+  adoptTopic,
   checkForm,
   deletedSections,
   emptyForm,
@@ -86,7 +89,9 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
     enabled: isNativeApp(),
   });
   const timed = useStemResource(timer?.resourceId ?? '', Boolean(timer?.resourceId));
-  const failed = [resources, topics, log, timed].find((query) => query.isError && !query.data);
+  // The user deleted the resource while the timer ran. Its problems can still be logged.
+  const isGone = isAxiosError(timed.error) && timed.error.response?.status === 404;
+  const failed = [resources, topics, log, ...(isGone ? [] : [timed])].find((query) => query.isError && !query.data);
 
   let content;
   if (failed)
@@ -97,12 +102,12 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || !topics.data || (timer?.resourceId && !timed.data) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
+  else if (!resources.data || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
     content = <PageLoader />;
   else {
     let start: LogForm;
     const saved = waiting.data?.find((other) => other.id === waitingId) ?? null;
-    if (timer) start = formOfTimer(timer, emptyForm(getDayKeyInTimezone(new Date(), timezone)), timed.data ?? null);
+    if (timer) start = formOfTimer(timer, emptyForm(getDayKeyInTimezone(new Date(), timezone)), isGone ? null : (timed.data ?? null));
     else if (saved) start = withNewKeys(saved.form);
     else if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
     else {
@@ -148,33 +153,30 @@ function LogFormFields({
   // A later answer of the server must not change the form.
   const [start] = useState(firstStart);
   const [log] = useState(savedLog);
-  const [form, setForm] = useState(start);
+  const [ownForm, setForm] = useState(start);
   const [errors, setErrors] = useState(NO_ERRORS);
   const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
   const [waiting] = useState(savedWaiting);
   const [operationId] = useState(() => waiting?.id ?? newOperationId());
   const formRef = useRef<HTMLFormElement>(null);
   const savedRef = useRef(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(start);
+  const dirty = JSON.stringify(ownForm) !== JSON.stringify(start);
   const clearNativeDirty = useNativeUnsavedChanges(dirty);
 
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
-  const { resourceId } = form;
+  const { resourceId } = ownForm;
   const resourceQuery = useStemResource(resourceId ?? '', Boolean(resourceId));
   const exerciseQuery = useQuery({
     queryKey: stemKeys.exercises({ resource: resourceId ?? '' }),
     queryFn: () => getStemExercisesFn({ resource: resourceId! }),
     enabled: Boolean(resourceId),
   });
-  const { data: waitingLogs = [] } = useQuery({
-    queryKey: stemKeys.waiting,
-    queryFn: getWaitingLogs,
-    enabled: isNativeApp(),
-  });
+  const waitingLogs = useWaitingLogs();
   // The page of a deleted resource is gone, but its logs stay.
   const isDeleted = Boolean(log?.resource?.deleted) && resourceId === log?.resourceId;
   const resource = (resourceId && resourceQuery.data) || null;
+  const form = adoptTopic(ownForm, resource);
   const isReady = !resourceId || isDeleted || Boolean(resource && exerciseQuery.data);
   const loadError = !isReady && (resourceQuery.error ?? exerciseQuery.error);
   const data = { resource, exercises: withWaitingExercises(
@@ -244,10 +246,7 @@ function LogFormFields({
   }, [errors]);
 
   const discard = async () => {
-    const isSure = await confirmDialog('The timer ends, and its problems are not logged.', {
-      title: 'Discard this session?', destructive: true, confirmLabel: 'Discard',
-    });
-    if (!isSure) return;
+    if (!(await confirmDiscard())) return;
     savedRef.current = true;
     clearNativeDirty();
     navigate('/stem', { replace: true });

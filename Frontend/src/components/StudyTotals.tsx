@@ -3,10 +3,12 @@ import { useStudy } from '../hooks/useStudy';
 import { minutesText } from '../stem/labels';
 import { periodRange, sideMinutes } from '../utils/period';
 import { plural } from '../utils/plural';
+import QueryError from './ui/QueryError';
 
 /** The time of today and of this month on both sides, and the streak of the days with both. */
 export default function StudyTotals() {
-  const { data } = useStudy();
+  const { data, isError, error, isFetching, refetch } = useStudy();
+  if (!data && isError) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   if (!data) return <div className="skeleton h-28 rounded-box" />;
   const { today, days, streaks } = data;
   const parts = [

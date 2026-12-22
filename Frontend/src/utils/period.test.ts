@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { chartBuckets, periodRange, sideMinutes } from './period';
+import { completeRange, chartBuckets, periodRange, sideMinutes } from './period';
 
 it('gives the days of a period', () => {
   // Tuesday, December 22, 2026.
@@ -25,4 +25,9 @@ it('adds the minutes of both sides', () => {
   ];
   expect(sideMinutes(days, { from: '2026-12-21' })).toEqual({ languages: 20, stem: 45, both: 65 });
   expect(sideMinutes(days, {}).both).toBe(75);
+});
+
+it('leaves out a day that is not complete', () => {
+  expect(completeRange({ from: '2026-1', to: '2026-12-22' })).toEqual({ from: undefined, to: '2026-12-22' });
+  expect(completeRange({ from: '2026-02-30' })).toEqual({ from: undefined, to: undefined });
 });

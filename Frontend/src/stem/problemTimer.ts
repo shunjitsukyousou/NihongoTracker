@@ -1,4 +1,5 @@
 import type { LogForm } from './logForm';
+import type { WaitingLog } from './waitingLogs';
 import type { AttemptResult, StemResourceDetail } from './types';
 
 /**
@@ -195,16 +196,26 @@ export function cutAtLastPress(timer: ProblemTimer): ProblemTimer {
   return { ...timer, events: [...timer.events, { type: 'pause', at: lastPressAt }] };
 }
 
-/** The number after the last one of a section, also of the problems of this session. */
-export function nextNumber(resource: StemResourceDetail | null, sectionId: string | null, timer?: ProblemTimer): number {
+/** The number after the last one of a section, also of the logs that wait on the phone and of this session. */
+export function nextNumber(
+  resource: StemResourceDetail | null,
+  sectionId: string | null,
+  waiting: Pick<WaitingLog, 'view'>[] = [],
+  timer?: ProblemTimer,
+): number {
   const section = resource?.sections.find((other) => other._id === sectionId);
   const own = timer ? readTimer(timer, timer.startedAt).problems.filter((problem) => problem.sectionId === sectionId) : [];
-  return Math.max((section ?? resource)?.exercises.lastNumber ?? 0, ...own.map((problem) => problem.number)) + 1;
+  const places = waiting.flatMap(({ view }) => view.exercises.map((row) => row.where));
+  const saved = places.filter((place) => resource && place.resourceId === resource._id && place.sectionId === sectionId);
+  return Math.max((section ?? resource)?.exercises.lastNumber ?? 0, ...saved.map((place) => place.number ?? 0), ...own.map((problem) => problem.number)) + 1;
 }
 
 const secondsOf = (ms: number) => Math.round(ms / 1000);
 
-/** Fills the log form from a paused timer: one row for each problem, and the time of the session. */
+/**
+ * Fills the log form from a paused timer: one row for each problem, and the time of the session.
+ * Without its resource, which the user deleted, a text says where each problem is.
+ */
 export function formOfTimer(timer: ProblemTimer, blank: LogForm, resource: StemResourceDetail | null): LogForm {
   const view = readTimer(timer, timer.startedAt);
   const problems: (Omit<TimedProblem, 'result'> & { result: AttemptResult | null })[] = [...view.problems];
@@ -213,22 +224,25 @@ export function formOfTimer(timer: ProblemTimer, blank: LogForm, resource: StemR
       number: view.number, sectionId: view.sectionId, sectionName: view.sectionName, result: null, ms: view.problemMs,
     });
 
+  const isGone = Boolean(timer.resourceId) && !resource;
+  const hasNumbers = Boolean(resource);
   const topicOf = (id: string | null) => {
     const section = resource?.sections.find((other) => other._id === id);
     const chapter = resource?.sections.find((other) => other._id === section?.parent);
     return timer.topicId ?? section?.topics[0] ?? chapter?.topics[0] ?? resource?.topics[0] ?? '';
   };
-  const groups = [...new Set(problems.map((problem) => problem.sectionId))].map((sectionId) => ({
+  const sectionOf = (problem: { sectionId: string | null }) => (isGone ? null : problem.sectionId);
+  const groups = [...new Set(problems.map(sectionOf))].map((sectionId) => ({
     id: `${topicOf(sectionId)}/${sectionId ?? ''}`, topic: topicOf(sectionId), sectionId, from: '',
   }));
   const rows = problems.map((problem, index) => {
     const seconds = secondsOf(problem.ms);
     return {
       key: `timer-${index}`,
-      group: groups.find((group) => group.sectionId === problem.sectionId)!.id,
+      group: groups.find((group) => group.sectionId === sectionOf(problem))!.id,
       offset: index,
-      number: timer.resourceId ? String(problem.number) : null,
-      text: '', result: problem.result, difficulty: null, topics: null, shares: null, unsure: null, note: null,
+      number: hasNumbers ? String(problem.number) : null,
+      text: isGone ? [timer.title, problem.sectionName, `exercise ${problem.number}`].filter(Boolean).join(', ') : '', result: problem.result, difficulty: null, topics: null, shares: null, unsure: null, note: null,
       timeMinutes: String(Math.floor(seconds / 60)),
       timeSeconds: String(seconds % 60),
     };
@@ -238,8 +252,8 @@ export function formOfTimer(timer: ProblemTimer, blank: LogForm, resource: StemR
   const minutes = Math.max(1, Math.round(view.totalMs / 60_000));
   return {
     ...blank,
-    resourceId: timer.resourceId,
-    sections: [...new Set(sections.filter((id): id is string => id !== null))],
+    resourceId: isGone ? null : timer.resourceId,
+    sections: isGone ? [] : [...new Set(sections.filter((id): id is string => id !== null))],
     topics: timer.topicId ? [timer.topicId] : [],
     hours: minutes >= 60 ? String(Math.floor(minutes / 60)) : '',
     minutes: String(minutes % 60),

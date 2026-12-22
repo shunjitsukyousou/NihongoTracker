@@ -11,6 +11,7 @@ import { useUserDataStore } from '../../store/userData';
 import { MAX_NUMBER, whole } from '../logForm';
 import { nextNumber } from '../problemTimer';
 import { useStemResource, useStemResources, useStemTopics } from '../queries';
+import { useWaitingLogs } from '../useWaitingLogs';
 import TopicChips from './TopicChips';
 import TopicSelectModal from './TopicSelectModal';
 
@@ -31,11 +32,12 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
   const [number, setNumber] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [starting, setStarting] = useState(false);
+  const waiting = useWaitingLogs();
   const [topicOpen, setTopicOpen] = useState(false);
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
   const { data: detail = null } = useStemResource(resourceId ?? '', Boolean(resourceId));
-  const shownNumber = number ?? (resourceId && !detail ? '' : String(nextNumber(detail, sectionId)));
+  const shownNumber = number ?? (resourceId && !detail ? '' : String(nextNumber(detail, sectionId, waiting)));
 
   const begin = async () => {
     const first = resourceId ? whole(shownNumber, MAX_NUMBER) : 1;
@@ -45,19 +47,24 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
     }
     if (!userId || starting) return;
     setStarting(true);
-    const allowed = await ensureSessionNotifications();
-    await startStemTimer({
-      userId,
-      title: resources.find((other) => other._id === resourceId)?.title ?? '',
-      resourceId,
-      sectionId,
-      sectionName: detail?.sections.find((section) => section._id === sectionId)?.name ?? null,
-      topicId,
-      number: first,
-    });
-    if (!allowed) toast.info('Notifications are off, so the timer shows only in the app.');
-    onClose();
-    navigate('/stem/session');
+    try {
+      const allowed = await ensureSessionNotifications();
+      await startStemTimer({
+        userId,
+        title: resources.find((other) => other._id === resourceId)?.title ?? '',
+        resourceId,
+        sectionId,
+        sectionName: detail?.sections.find((section) => section._id === sectionId)?.name ?? null,
+        topicId,
+        number: first,
+      });
+      if (!allowed) toast.info('Notifications are off, so the timer shows only in the app.');
+      onClose();
+      navigate('/stem/session');
+    } catch {
+      toast.error('The timer did not start. Try again.');
+      setStarting(false);
+    }
   };
 
   return (

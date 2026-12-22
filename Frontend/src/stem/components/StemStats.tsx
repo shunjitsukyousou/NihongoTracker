@@ -34,7 +34,7 @@ const partText = (part: number, all: number) => accuracyText({ tried: all, right
 
 /** The STEM statistics of a period, with filters in the address. */
 export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean }) {
-  const { today, period, range, setPeriod } = usePeriod();
+  const { today, period, range, typed, setPeriod } = usePeriod();
   const { params, set } = useAddressFilters();
   const { data: resources = [] } = useStemResources();
   const { tree } = useStemTopics();
@@ -53,7 +53,7 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
   return (
     <div className="space-y-6">
       <div className={isMobileApp() ? 'grid gap-2' : 'flex flex-wrap items-center gap-2'}>
-        {hasPeriod && <PeriodPicker period={period} range={range} onChange={setPeriod} />}
+        {hasPeriod && <PeriodPicker period={period} range={typed} onChange={setPeriod} />}
         <DropdownSelect
           aria-label="Resource"
           className={width}

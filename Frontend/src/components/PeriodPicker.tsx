@@ -13,7 +13,7 @@ const LABELS: Record<PeriodName, string> = {
 
 interface PeriodPickerProps {
   period: PeriodName;
-  /** The days of a custom period. */
+  /** The days of a custom period, also while the user types them. */
   range: DayRange;
   onChange: (period: PeriodName, range?: DayRange) => void;
 }
