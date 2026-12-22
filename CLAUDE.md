@@ -32,6 +32,8 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
 - Preserve unrelated user changes. The worktree may already be dirty.
 - Do not use em dashes in UI copy, documentation, comments, or user-facing responses. Use commas, periods, colons, or parentheses instead.
 - Prefer focused verification: run `cargo test` and `cargo clippy --all-targets` in `Server/` for server changes and in `Stem/` for STEM changes, and run `npm test`, `npm run lint`, and `npm run build` in `Frontend/` for frontend changes. `.github/workflows/tests.yml` runs the server and frontend checks, and `stem-tests.yml` runs the STEM checks.
+- The tests of `Server/` are one program, because each test program links the whole server again. Add a `mod` line to `Server/tests/main.rs` for a new test file. Only `stem.rs` is a program of its own, because it changes the environment.
+- Keep the release profiles of `App/` and `Server/` fast to build. Full LTO is only in `desktop-release.yml`.
 - Frontend tests run with Vitest (`npm test` in `Frontend/`). They cover functions, in `*.test.ts` files beside the code.
 - Browser tests run with Playwright (`npm run test:browser` in `Frontend/`, after `npx playwright install chromium` once). They are in `Frontend/e2e/`. Each test starts the real server with an empty database and without the internet, and fails when the page throws. Run them after a change of a main flow, and add a flow when a new screen has one. Verify UI behavior manually when appropriate.
 - When adding a setting of the server, add it to the settings table of `Server/README.md`.

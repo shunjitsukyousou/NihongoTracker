@@ -1,12 +1,11 @@
 //! Texthooker sessions and their analysis, the live rooms, and the devices outside of this computer.
-mod common;
 
 use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use common::{add, app_with, call, get, new_server, send, server};
+use crate::common::{add, app_with, call, get, new_server, send, server};
 use nihongotracker::api::{phone_router, router, App};
 use nihongotracker::attention::analyze;
 use nihongotracker::catalogue::Catalogue;

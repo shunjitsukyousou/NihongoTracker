@@ -2,6 +2,8 @@
 name = "nihongotracker-server"
 version = "0.1.0"
 edition = "2021"
+# The tests are the two programs below. A new test file needs a `mod` line in tests/main.rs.
+autotests = false
 description = "Local NihongoTracker server with a SQLite database"
 license-file = "../LICENSE"
 publish = false
@@ -12,6 +14,14 @@ name = "nihongotracker"
 [[bin]]
 name = "nihongotracker-server"
 path = "src/main.rs"
+
+[[test]]
+name = "server"
+path = "tests/main.rs"
+
+[[test]]
+name = "stem"
+path = "tests/stem.rs"
 
 [dependencies]
 axum = { version = "0.8", features = ["multipart"] }
@@ -60,7 +70,13 @@ file-dialog = ["dep:rfd"]
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 
+# Names and lines for a backtrace. A debugger needs CARGO_PROFILE_DEV_DEBUG=true to show variables.
+[profile.dev]
+debug = "line-tables-only"
+
+# A fast build after a change.
 [profile.release]
-lto = true
-codegen-units = 1
+lto = false
+codegen-units = 16
+incremental = true
 strip = true

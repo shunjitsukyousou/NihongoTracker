@@ -9,6 +9,8 @@ cargo test
 cargo run --release
 ```
 
+The tests are two programs: `tests/main.rs`, with a `mod` line for each test file, and `tests/stem.rs`. Run one file with its name, for example `cargo test --test server media::`. For variables in a debugger, set `CARGO_PROFILE_DEV_DEBUG=true`.
+
 | Variable | Use | Default |
 | --- | --- | --- |
 | `DATA_PATH` | Folder of `nihongotracker.db`, `stem.db`, `uploads/`, and `cache/` | The app data folder of the operating system |

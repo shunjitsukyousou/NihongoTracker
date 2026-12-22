@@ -1,9 +1,8 @@
 //! Programs that open titles, and the play sessions of the focus tracker.
-mod common;
 
 use axum::body::Body;
 use axum::http::Request;
-use common::{call, get, new_server, send};
+use crate::common::{call, get, new_server, send};
 use serde_json::json;
 
 #[tokio::test]

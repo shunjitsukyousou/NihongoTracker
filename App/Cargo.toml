@@ -21,8 +21,14 @@ serde_json = "1"
 tokio = { version = "1", features = ["sync"] }
 url = "2"
 
+# Names and lines for a backtrace. A debugger needs CARGO_PROFILE_DEV_DEBUG=true to show variables.
+[profile.dev]
+debug = "line-tables-only"
+
+# A fast build after a change. The release workflow makes the smaller program with full LTO.
 [profile.release]
-lto = true
-codegen-units = 1
+lto = false
+codegen-units = 16
+incremental = true
 strip = true
 panic = "abort"

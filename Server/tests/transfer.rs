@@ -1,10 +1,9 @@
 //! The CSV export, the import of log files, and backups.
-mod common;
 
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use common::{add, call, get, new_server};
+use crate::common::{add, call, get, new_server};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -19,7 +18,7 @@ async fn send_file(app: &Router, method: &str, path: &str, file: (&str, &[u8]), 
     body.extend(file.1);
     body.extend(b"\r\n--edge--\r\n");
     let request = Request::builder().method(method).uri(format!("/api{path}")).header("content-type", "multipart/form-data; boundary=edge");
-    common::send(app, request.body(Body::from(body)).unwrap()).await
+    crate::common::send(app, request.body(Body::from(body)).unwrap()).await
 }
 
 /// Imports a file. An old app also sends the format.

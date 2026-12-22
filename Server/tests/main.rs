@@ -1,0 +1,30 @@
+//! All tests of the server in one program, because the linker takes most of the time after a change.
+//! Only `stem.rs` is a program of its own, because it changes the environment.
+mod accounts;
+mod anki;
+mod api;
+mod common;
+mod current_media;
+mod discovery;
+mod forecasts;
+mod languages;
+mod media;
+mod programs;
+mod rules;
+mod sources;
+mod texthooker;
+mod transfer;
+mod uploads;
+mod vn_routes;
+
+/// Cargo ignores a test file that has no `mod` line here.
+#[test]
+fn runs_each_test_file() {
+    let main = include_str!("main.rs");
+    for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        let Some(name) = name.strip_suffix(".rs") else { continue };
+        let runs = ["main", "stem"].contains(&name) || main.lines().any(|line| line == format!("mod {name};"));
+        assert!(runs, "add `mod {name};` to tests/main.rs");
+    }
+}

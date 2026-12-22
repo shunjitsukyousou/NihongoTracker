@@ -1,7 +1,5 @@
-mod common;
-
 use chrono::{DateTime, Days, Utc};
-use common::{add, app_with, call, get};
+use crate::common::{add, app_with, call, get};
 use nihongotracker::api::router;
 use nihongotracker::catalogue::Catalogue;
 use nihongotracker::digest;

@@ -1,10 +1,9 @@
 //! Compares Browse, the recommendations, and the rules of the imports with the results of the
 //! TypeScript server.
-mod common;
 
 use axum::Router;
 use chrono::{Duration, Utc};
-use common::{app_with, call, get};
+use crate::common::{app_with, call, get};
 use nihongotracker::api::router;
 use nihongotracker::catalogue::{Catalogue, Entry};
 use nihongotracker::log::{new_id, Log};
@@ -77,7 +76,7 @@ async fn browse_is_the_same() {
     let mut form = String::new();
     form.push_str("--x\r\ncontent-disposition: form-data; name=\"hideAdultFromSearch\"\r\n\r\ntrue\r\n--x--\r\n");
     let request = axum::http::Request::put("/api/users").header("content-type", "multipart/form-data; boundary=x");
-    let (status, user) = common::send(&safe, request.body(form.into()).unwrap()).await;
+    let (status, user) = crate::common::send(&safe, request.body(form.into()).unwrap()).await;
     assert_eq!((status, &user["settings"]["hideAdultFromSearch"]), (200, &json!(true)));
     for row in rows("browse") {
         check(if row[1] == true { &safe } else { &all }, &row).await;
@@ -146,7 +145,7 @@ async fn searches_the_catalogue_without_a_connection() {
     assert!(found["items"][0]["genres"].is_array() && found["items"][0]["year"].is_i64());
     assert_eq!(get(&app, "/media/search?type=vn&search=Monogatari%2012").await[0]["contentId"], "v12");
     assert_eq!(get(&app, "/media/vn/v12").await["contentId"], "v12", "the page also works");
-    let log = common::add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v12" })).await;
+    let log = crate::common::add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v12" })).await;
     assert_eq!(log["mediaId"], "v12");
     let item = get(&app, "/media/browse?q=Monogatari%2012&types=vn").await["items"][0].clone();
     assert_eq!((&item["readers"], &item["trendingReaders"]), (&json!(1), &json!(1)));
