@@ -2,7 +2,7 @@ import { formatDateValue, parseDateValue } from '../utils/dateInput';
 import { getDayKeyInTimezone, shiftByDayStart, zonedDayTimeToUtc } from '../utils/timezone';
 import type { StemLog } from './types';
 
-interface DayRule {
+export interface DayRule {
   timezone: string;
   /** The local hour when a day starts. */
   dayStartHour: number;

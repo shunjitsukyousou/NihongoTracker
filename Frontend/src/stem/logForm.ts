@@ -1,4 +1,5 @@
 import type { TopicTree } from './topicTree';
+import { isWaitingId } from './waitingLogs';
 import type {
   AttemptResult,
   LogChange,
@@ -102,6 +103,11 @@ export function emptyForm(date: string): LogForm {
 }
 
 const text = (value: number | null | undefined) => (value ? String(value) : '');
+
+/** The form of a log that waits on the phone. The keys of its rows come from an earlier start of the app. */
+export function withNewKeys(form: LogForm): LogForm {
+  return { ...form, rows: form.rows.map((row) => ({ ...row, key: newKey() })) };
+}
 
 /** Fills the form with a saved log. */
 export function formOfLog(log: StemLog, date: string): LogForm {
@@ -511,11 +517,11 @@ export function hasErrors({ rows, ...fields }: FormErrors) {
   return Object.keys(rows).length > 0 || Object.values(fields).some(Boolean);
 }
 
-/** The request of a form without errors. `date` is the moment of the log, or nothing to keep it. */
 export function isDone(form: LogForm, section: Pick<StemSection, '_id' | 'status'>) {
   return form.done[section._id] ?? section.status === 'done';
 }
 
+/** The request of a form without errors. `date` is the moment of the log, or nothing to keep it. */
 export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?: Date): LogChange {
   const sections = [
     ...(data.resource?.sections.map((section) => section._id) ?? []),
@@ -542,7 +548,8 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
     exercises: views.map((view): LogRowInput => {
       const { row, exercise } = view;
       const seconds = readSeconds(row) ?? null;
-      const isNew = !exercise;
+      // The log with the first try of a waiting exercise can still be discarded.
+      const isNew = !exercise || isWaitingId(view.before?._id);
       return {
         ...(row.saved ? { attemptId: row.saved.attemptId } : {}),
         ...(view.samePlace

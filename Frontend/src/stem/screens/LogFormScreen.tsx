@@ -15,7 +15,7 @@ import { useTimezone } from '../../hooks/useTimezone';
 import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { parseDateValue } from '../../utils/dateInput';
-import { isMobileApp } from '../../utils/nativeRuntime';
+import { isMobileApp, isNativeApp } from '../../utils/nativeRuntime';
 import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
 import ExerciseEditor from '../components/ExerciseEditor';
 import ResourceFormModal from '../components/ResourceFormModal';
@@ -32,6 +32,7 @@ import {
   isDone,
   logOfForm,
   readRows,
+  withNewKeys,
   withResource,
   withSections,
   type FormErrors,
@@ -40,6 +41,13 @@ import {
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
+import {
+  getWaitingLogs,
+  isWaitingId,
+  waitingLog,
+  withWaitingExercises,
+  type WaitingLog,
+} from '../waitingLogs';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
@@ -59,6 +67,14 @@ export default function LogFormScreen() {
     gcTime: 0,
     staleTime: 0,
   });
+  const waitingId = id ? null : params.get('waiting');
+  const waiting = useQuery({
+    queryKey: stemKeys.waiting,
+    queryFn: getWaitingLogs,
+    gcTime: 0,
+    staleTime: 0,
+    enabled: isNativeApp(),
+  });
   const failed = [resources, topics, log].find((query) => query.isError && !query.data);
 
   let content;
@@ -70,11 +86,13 @@ export default function LogFormScreen() {
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || !topics.data || (id && !log.isFetchedAfterMount))
+  else if (!resources.data || !topics.data || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
     content = <PageLoader />;
   else {
     let start: LogForm;
-    if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
+    const saved = waiting.data?.find((other) => other.id === waitingId) ?? null;
+    if (saved) start = withNewKeys(saved.form);
+    else if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
     else {
       const resource = resources.data.find((other) => other._id === params.get('resource')) ?? null;
       const section = params.get('section');
@@ -83,7 +101,9 @@ export default function LogFormScreen() {
       if (resource && section) start.sections = [section];
       if (topic && topics.tree.get(topic)) start.topics = [topic];
     }
-    content = <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} />;
+    content = (
+      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} />
+    );
   }
   return (
     <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
@@ -109,9 +129,12 @@ function newOperationId() {
 function LogFormFields({
   start: firstStart,
   log: savedLog,
+  waiting: savedWaiting,
 }: {
   start: LogForm;
   log: StemLog | null;
+  /** A log that waits on the phone. A save replaces it. */
+  waiting: (WaitingLog & { id: string }) | null;
 }) {
   const navigate = useNavigate();
   const { timezone } = useTimezone();
@@ -121,7 +144,8 @@ function LogFormFields({
   const [form, setForm] = useState(start);
   const [errors, setErrors] = useState(NO_ERRORS);
   const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
-  const [operationId] = useState(newOperationId);
+  const [waiting] = useState(savedWaiting);
+  const [operationId] = useState(() => waiting?.id ?? newOperationId());
   const formRef = useRef<HTMLFormElement>(null);
   const savedRef = useRef(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
@@ -136,12 +160,20 @@ function LogFormFields({
     queryFn: () => getStemExercisesFn({ resource: resourceId! }),
     enabled: Boolean(resourceId),
   });
+  const { data: waitingLogs = [] } = useQuery({
+    queryKey: stemKeys.waiting,
+    queryFn: getWaitingLogs,
+    enabled: isNativeApp(),
+  });
   // The page of a deleted resource is gone, but its logs stay.
   const isDeleted = Boolean(log?.resource?.deleted) && resourceId === log?.resourceId;
   const resource = (resourceId && resourceQuery.data) || null;
   const isReady = !resourceId || isDeleted || Boolean(resource && exerciseQuery.data);
   const loadError = !isReady && (resourceQuery.error ?? exerciseQuery.error);
-  const data = { resource, exercises: (resourceId && exerciseQuery.data) || [], tree, log };
+  const data = { resource, exercises: withWaitingExercises(
+      (resourceId && exerciseQuery.data) || [],
+      waitingLogs.filter((other) => other.id !== operationId && other.view.resourceId === resourceId),
+    ), tree, log };
   const views = readRows(form, data);
 
   const change = (update: (current: LogForm) => LogForm) => {
@@ -153,19 +185,31 @@ function LogFormFields({
   const save = useStemChange(
     async () => {
       const day =
-        form.date === start.date && log
+        form.date === start.date && (log || waiting)
           ? undefined
           : pickedDayToUtc(parseDateValue(form.date)!, timezone);
       const fields = logOfForm(form, views, data, day);
-      if (log) await updateStemLogFn(log._id, fields);
-      else await addStemLogFn(fields, operationId);
+      if (log) return updateStemLogFn(log._id, fields);
+      if (waiting) {
+        // The computer keeps the first version of a log that it already has.
+        if (!(await getWaitingLogs()).some((other) => other.id === waiting.id))
+          throw new Error('Your computer already has this log. Edit it in the log list.');
+        fields.date ??= waiting.log.date;
+      }
+      return addStemLogFn(
+        fields,
+        operationId,
+        isNativeApp() ? waitingLog(operationId, fields, form, views, data) : undefined,
+      );
     },
     {
       showsError: true,
-      onSuccess: () => {
+      onSuccess: (saved) => {
         savedRef.current = true;
         clearNativeDirty();
-        toast.success(log ? 'Log saved' : 'STEM log added');
+        if (isWaitingId(saved._id))
+          toast.success('Saved on this phone. It goes to your computer when the phone reaches it.');
+        else toast.success(log ? 'Log saved' : 'STEM log added');
         if (window.history.state?.idx > 0) navigate(-1);
         else navigate('/stem/logs', { replace: true });
       },
@@ -234,7 +278,7 @@ function LogFormFields({
           </button>
         )}
         <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>
-          {log ? 'Edit STEM log' : 'New STEM log'}
+          {log || waiting ? 'Edit STEM log' : 'New STEM log'}
         </h1>
 
         <div className="surface p-4 sm:p-6">

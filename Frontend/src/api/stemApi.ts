@@ -19,6 +19,9 @@ import type {
   TopicChange,
   UpdatedLogs,
 } from '../stem/types';
+import { isOfflineMutationError, queueOfflineMutation } from '../offline/offlineQueue';
+import { withWaitingLogs, type WaitingLog } from '../stem/waitingLogs';
+import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
 
 /** The fields of a change, with the ones that a new record needs. */
@@ -151,14 +154,26 @@ export async function deleteStemSectionFn(id: string) {
 // Logs
 
 export async function getStemLogsFn(params: StemLogFilter = {}) {
-  return (await api.get<StemLogPage>('stem/logs', { params })).data;
+  try {
+    const { data } = await api.get<StemLogPage>('stem/logs', { params });
+    return isNativeApp() ? await withWaitingLogs(data, params) : data;
+  } catch (error) {
+    if (!isOfflineMutationError(error) || (params.page ?? 1) !== 1) throw error;
+    // The phone shows its waiting logs also when it has no saved copy of this list.
+    const waiting = await withWaitingLogs({ logs: [], total: 0 }, params);
+    if (!waiting.total) throw error;
+    return waiting;
+  }
 }
 
 export async function getStemLogFn(id: string) {
   return (await api.get<StemLog>(`stem/logs/${id}`)).data;
 }
 
-export async function addStemLogFn(log: LogChange, key?: string) {
+/** On the phone, `waiting` goes to the outbox first, so the log stays when the computer does not answer. */
+export async function addStemLogFn(log: LogChange, key?: string, waiting?: WaitingLog) {
+  if (isNativeApp() && key && waiting)
+    return queueOfflineMutation<StemLog>('stemLog', { ...waiting }, () => waiting.view, key);
   return (await api.post<StemLog>('stem/logs', log, saveOnce(key))).data;
 }
 

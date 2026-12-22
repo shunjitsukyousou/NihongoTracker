@@ -15,6 +15,7 @@ import {
   type StemLogFilter,
 } from '../api/stemApi';
 import { getApiErrorMessage } from '../utils/apiError';
+import { LOG_PAGE } from './filters';
 import { invalidateStem, stemKeys } from './queryKeys';
 import { buildTopicTree } from './topicTree';
 
@@ -35,8 +36,6 @@ export function useStemResource(id: string, enabled = true) {
     enabled,
   });
 }
-
-const LOG_PAGE = 20;
 
 /** The logs of a filter in pages, newest first. */
 export function useStemLogPages(filter: StemLogFilter, enabled = true) {

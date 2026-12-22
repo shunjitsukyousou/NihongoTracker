@@ -7,6 +7,7 @@ import QueryError from '../../components/ui/QueryError';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { useStemResources, useStemTopics } from '../queries';
+import { RECENT_LOGS } from '../filters';
 import { stemKeys } from '../queryKeys';
 import { activeResources } from '../resourceProgress';
 import ActiveResources from './ActiveResources';
@@ -14,7 +15,6 @@ import NewResourceButton from './NewResourceButton';
 import StemLogCard from './StemLogCard';
 import StudyNumbers from './StudyNumbers';
 
-const RECENT = { limit: 5 };
 const LINKS = [
   { to: '/stem/resources', label: 'Resources' },
   { to: '/stem/topics', label: 'Topics' },
@@ -23,11 +23,12 @@ const LINKS = [
 
 function useStemHome() {
   const resources = useStemResources();
-  const logs = useQuery({ queryKey: stemKeys.logs(RECENT), queryFn: () => getStemLogsFn(RECENT) });
+  const logs = useQuery({ queryKey: stemKeys.logs(RECENT_LOGS), queryFn: () => getStemLogsFn(RECENT_LOGS) });
   const failed = [resources, logs].find((query) => query.isError && !query.data);
   return {
     resources: resources.data,
-    logs: logs.data?.logs,
+    // The phone adds its waiting logs.
+    logs: logs.data?.logs.slice(0, RECENT_LOGS.limit),
     isNew: resources.data?.length === 0 && logs.data?.total === 0,
     error: failed && (
       <QueryError

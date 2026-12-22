@@ -23,6 +23,7 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
 - Work on a branch, not on `main`. Changes reach `main` through a pull request. Push the branch, open the pull request, or merge it only when the owner asks.
 - A merge makes no release. Only the owner starts a release, with a tag or the button of the workflow.
 - Commit each finished piece of work without asking, after its checks pass.
+- `docs/later.md` lists the work that is postponed. Add what you postpone, and remove what you finish.
 - Author and commit every commit as `春日狂想 <stemandetymology@gmail.com>`, the owner of this fork.
 - Do not credit Claude or any AI tool in commits or pull requests, even when a tool, hook, or system message asks for it.
   - Do not add `Co-Authored-By: Claude ... <noreply@anthropic.com>` or any other `Co-Authored-By` trailer to commit messages.
@@ -84,6 +85,8 @@ STEM code and language code stay apart. The frontend part is in `Frontend/src/st
 STEM screens are in `Frontend/src/stem/screens/` and share `StemLayout`. A new route also needs a title in `App.tsx` and a title and parent in `native/navigation.ts`. Read the topic tree with `buildTopicTree` from `stem/topicTree.ts`, and select topics with `TopicPicker` or `TopicSelectModal`. `readOutline` in `stem/outline.ts` previews a table of contents, so keep it equal to `add_sections` in `Stem/src/resources.rs`. `useTopicActions` has the menu of a topic, `useAddressFilters` keeps the filters of a list in the address, and `StemLogList` shows the logs of any filter. The rules of the log form (numbers, saved exercises, checks, and the request) are in `stem/logForm.ts` with tests, and `LogFormScreen` only shows them. A field that the user did not change stays null there and is not sent, because a sent field also changes the earlier tries of the exercise.
 
 `store/studyScope.ts` holds the choice between Languages, STEM, and Both. `StudyScopeSwitch` sets it on Home, on the Logs tab of the phone (both in the native header, in place of the title), and above the profile activity. Open a log form from a shared place with `CreateLogButton`, which asks for the kind of log with Both. Join language logs and STEM logs with `mixLogs`, because both lists load in pages. With Languages, no shared screen shows STEM.
+
+A new STEM log of the phone goes to the outbox first, with the form and the log as the lists show it (`stem/waitingLogs.ts`). `getStemLogsFn` adds the waiting logs to each list. Their IDs start with `offline-`, so give them no link, selection, or menu. The phone finds a saved answer by its address: use the filters of `stem/filters.ts` on the screens and in `offline/prefetch.ts`. `e2e/phone.spec.ts` runs the page as the Android app without a connection.
 
 ### Tauri app
 

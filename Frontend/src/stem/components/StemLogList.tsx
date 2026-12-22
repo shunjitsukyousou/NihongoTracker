@@ -24,6 +24,7 @@ import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
 import { useStemChange, useStemLogPages, useStemTopics } from '../queries';
 import type { LogsChange, StemLog } from '../types';
 import { deleteLogsText } from '../logText';
+import { isWaitingId } from '../waitingLogs';
 import StemLogCard from './StemLogCard';
 import TopicSelectModal from './TopicSelectModal';
 
@@ -81,14 +82,14 @@ export default function StemLogList({
       {chosen.length > 0 && (
         <SelectionBar
           logs={chosen}
-          onSelectShown={() => setSelected(new Set(logs.map((log) => log._id)))}
+          onSelectShown={() => setSelected(new Set(logs.map((log) => log._id).filter((id) => !isWaitingId(id))))}
           onClear={() => setSelected(new Set())}
         />
       )}
       <ul className="space-y-3">
         {logs.map((log) => (
           <li key={log._id}>
-            {selectable ? (
+            {selectable && !isWaitingId(log._id) ? (
               <SelectableLogRow
                 ids={[log._id]}
                 selectedIds={new Set(selected)}

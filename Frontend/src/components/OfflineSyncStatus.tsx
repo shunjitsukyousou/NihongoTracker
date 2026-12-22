@@ -21,6 +21,9 @@ import { prefetchPersonalData } from '../offline/prefetch';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import Field from './ui/Field';
+import { minutesText } from '../stem/labels';
+import type { WaitingLog } from '../stem/waitingLogs';
+import { plural } from '../utils/plural';
 import type { ICreateLog } from '../types';
 import { OFFLINE_STATUS_LABELS } from '../constants/labels';
 
@@ -28,11 +31,22 @@ const OFFLINE_TYPE_LABELS = {
   profile: 'Profile',
   settings: 'Customization and settings',
   log: 'Log',
+  stemLog: 'STEM log',
   follow: 'Follow user',
   unfollow: 'Unfollow user',
   joinClub: 'Join club',
   leaveClub: 'Leave club',
 };
+
+function stemLogText(operation: OfflineOperation) {
+  const { view } = operation.payload as unknown as WaitingLog;
+  return [
+    view.resource?.title,
+    view.sectionNames.join(', '),
+    view.minutes && minutesText(view.minutes),
+    view.exercises.length && `${view.exercises.length} ${plural(view.exercises.length, 'exercise', 'exercises')}`,
+  ].filter(Boolean).join(' · ');
+}
 
 const OFFLINE_UNIT_LABELS = {
   episodes: 'Episodes',
@@ -173,6 +187,8 @@ export default function OfflineSyncStatus() {
               <p className="text-sm break-words">
                 {operation.type === 'log'
                   ? (operation.payload.log as ICreateLog).description
+                  : operation.type === 'stemLog'
+                  ? stemLogText(operation)
                   : String(
                       operation.payload.username ??
                         operation.payload.key ??
@@ -188,6 +204,16 @@ export default function OfflineSyncStatus() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
+                {canChange(operation) && operation.type === 'stemLog' && (
+                  <Link
+                    to={`/stem/log?waiting=${operation.id}`}
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setOpen(false)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Edit log
+                  </Link>
+                )}
                 {canChange(operation) && operation.type === 'log' && (
                   <Button
                     appearance="ghost"

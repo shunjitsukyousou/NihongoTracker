@@ -2,12 +2,39 @@ import api from '../api/axiosConfig';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import type { ILog, SearchResultType } from '../types';
+import { getStemExercisesFn, getStemLogsFn, getStemResourceFn, getStemResourcesFn, getStemTopicsFn } from '../api/stemApi';
+import { LOG_PAGE, RECENT_LOGS, weekFilter } from '../stem/filters';
+import { activeResources } from '../stem/resourceProgress';
 import { rememberMedia } from './mediaCache';
 import { pruneImageCache } from './imageCache';
 import { pruneApiCache } from './offlineStore';
 import { refreshOfflineAccount } from './offlineQueue';
 
 const MAX_MEDIA_DETAILS = 10;
+
+const MAX_RESOURCES = 10;
+
+/** Loads what the STEM home and the log form need, so both open away from the computer. */
+async function prefetchStem(sameAccount: () => boolean) {
+  const settings = useUserDataStore.getState().user?.settings;
+  const week = weekFilter({
+    timezone: settings?.timezone || 'UTC',
+    dayStartHour: settings?.dayStartHour ?? 0,
+    weekStartsOn: settings?.weekStartsOn ?? 1,
+  });
+  const [resources] = await Promise.allSettled([
+    getStemResourcesFn(),
+    getStemTopicsFn(),
+    getStemLogsFn(RECENT_LOGS),
+    getStemLogsFn(week),
+    getStemLogsFn({ page: 1, limit: LOG_PAGE }),
+  ]);
+  if (resources.status !== 'fulfilled') return;
+  for (const { _id: id } of activeResources(resources.value, MAX_RESOURCES)) {
+    if (!sameAccount()) return;
+    await Promise.allSettled([getStemResourceFn(id), getStemExercisesFn({ resource: id })]);
+  }
+}
 
 let prefetching = false;
 let lastFetchedAt = 0;
@@ -51,6 +78,7 @@ export async function prefetchPersonalData() {
         if (result && sameAccount()) await rememberMedia([result.data]);
       }
     }
+    await prefetchStem(sameAccount);
     if (sameAccount()) {
       await refreshOfflineAccount();
       lastAccount = user._id;

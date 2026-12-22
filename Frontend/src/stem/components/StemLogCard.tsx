@@ -9,6 +9,8 @@ import { plural } from '../../utils/plural';
 import { exerciseName, minutesText, secondsText, SOURCE_LABELS } from '../labels';
 import { useStemChange } from '../queries';
 import { deleteLogsText, logTitle } from '../logText';
+import { OFFLINE_STATUS_LABELS } from '../../constants/labels';
+import { isWaitingId, type ListedLog } from '../waitingLogs';
 import { lowestTopics, type TopicTree } from '../topicTree';
 import type { StemLog, StemLogRow } from '../types';
 import ResultMark from './ResultMark';
@@ -20,7 +22,7 @@ function unitsText({ units, resource }: StemLog) {
     : `${units} ${plural(units, 'lecture', 'lectures')}`;
 }
 
-export default function StemLogCard({ log, tree }: { log: StemLog; tree: TopicTree }) {
+export default function StemLogCard({ log, tree }: { log: ListedLog; tree: TopicTree }) {
   const navigate = useNavigate();
   const { formatDateOnly } = useDateFormatting();
   const [open, setOpen] = useState(false);
@@ -65,14 +67,18 @@ export default function StemLogCard({ log, tree }: { log: StemLog; tree: TopicTr
         <time dateTime={log.date} className="shrink-0 pt-1 text-xs text-base-content/70">
           {formatDateOnly(log.date)}
         </time>
-        <ActionMenu
+        {log.offlineStatus ? (
+          <span className="badge badge-warning badge-sm mt-1 shrink-0">
+            {OFFLINE_STATUS_LABELS[log.offlineStatus]}
+          </span>
+        ) : <ActionMenu
           label={`Options for the log of ${title}`}
           title={title}
           actions={[
             { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/stem/logs/${log._id}`) },
             { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void askDelete() },
           ]}
-        />
+        />}
       </div>
       {resource && <TopicChips tree={tree} topics={lowestTopics(tree, log.allTopics)} />}
       {numbers.length > 0 && (
@@ -121,12 +127,16 @@ function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean })
     <li className="px-3 py-2">
       <div className="flex items-center gap-2">
         <ResultMark result={row.result} />
-        <Link
-          to={`/stem/exercises/${row.exerciseId}`}
-          className="min-w-0 text-sm font-medium break-words hover:underline"
-        >
-          {exerciseName(row.where)}
-        </Link>
+        {isWaitingId(row.exerciseId) ? (
+          <span className="min-w-0 text-sm font-medium break-words">{exerciseName(row.where)}</span>
+        ) : (
+          <Link
+            to={`/stem/exercises/${row.exerciseId}`}
+            className="min-w-0 text-sm font-medium break-words hover:underline"
+          >
+            {exerciseName(row.where)}
+          </Link>
+        )}
         {row.unsure && (
           <CircleHelp className="h-4 w-4 shrink-0 text-warning" role="img" aria-label="Unsure" />
         )}
