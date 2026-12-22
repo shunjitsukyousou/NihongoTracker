@@ -8,6 +8,7 @@ import type {
   StemLog,
   StemLogRow,
   StemResourceDetail,
+  StemSection,
 } from './types';
 
 export const MAX_NUMBER = 10_000;
@@ -50,6 +51,8 @@ export interface FormGroup {
 export interface LogForm {
   resourceId: string | null;
   sections: string[];
+  /** The "Done" boxes that the user changed. The other ones show the status of the section. */
+  done: Record<string, boolean>;
   topics: string[];
   hours: string;
   minutes: string;
@@ -82,6 +85,7 @@ export function emptyForm(date: string): LogForm {
   return {
     resourceId: null,
     sections: [],
+    done: {},
     topics: [],
     hours: '',
     minutes: '',
@@ -125,6 +129,7 @@ export function formOfLog(log: StemLog, date: string): LogForm {
   return {
     resourceId: log.resourceId,
     sections: log.sections,
+    done: {},
     topics: log.topics,
     hours: text(Math.floor(minutes / 60)),
     minutes: text(Math.round((minutes % 60) * 100) / 100),
@@ -507,16 +512,25 @@ export function hasErrors({ rows, ...fields }: FormErrors) {
 }
 
 /** The request of a form without errors. `date` is the moment of the log, or nothing to keep it. */
+export function isDone(form: LogForm, section: Pick<StemSection, '_id' | 'status'>) {
+  return form.done[section._id] ?? section.status === 'done';
+}
+
 export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?: Date): LogChange {
   const sections = [
     ...(data.resource?.sections.map((section) => section._id) ?? []),
     ...deletedSections(form, data),
   ];
+  const chosen = (data.resource?.sections ?? []).filter((section) => form.sections.includes(section._id));
   const range = form.pageKind === 'range' && (form.pageFrom.trim() || form.pageTo.trim());
   return {
     ...(date ? { date: date.toISOString() } : {}),
     resourceId: form.resourceId,
     sections: form.sections.filter((id) => sections.includes(id)),
+    // Without a change, the server starts the sections and keeps the ones that are done.
+    ...(chosen.some((section) => section._id in form.done)
+      ? { doneSections: chosen.filter((section) => isDone(form, section)).map((section) => section._id) }
+      : {}),
     topics: form.topics,
     minutes: readTime(form) || null,
     pages: range

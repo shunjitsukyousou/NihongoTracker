@@ -65,6 +65,19 @@ describe('sections and resources', () => {
   });
 });
 
+describe('sections that are done', () => {
+  const done = { ...resource, sections: resource.sections.map((section) => ({ ...section, status: section._id === 's1' ? 'done' : 'in-progress' })) } as StemResourceDetail;
+  const send = (form: LogForm) => logOfForm(form, [], { ...data, resource: done }).doneSections;
+
+  it('sends them only after a change', () => {
+    const form = { ...start(), sections: ['s1', 's2'] };
+    expect(send(form)).toBeUndefined();
+    expect(send({ ...form, done: { s2: true } })).toEqual(['s1', 's2']);
+    expect(send({ ...form, done: { s1: false } })).toEqual([]);
+    expect(send({ ...form, sections: ['s1'], done: { s2: true } })).toBeUndefined();
+  });
+});
+
 describe('an exercise that has a try', () => {
   const form = changeGroup(setCount(start(), group, 1), group, { from: '14' });
   const [view] = readRows(form, data);

@@ -29,6 +29,7 @@ import {
   formOfLog,
   hasErrors,
   inheritedTopics,
+  isDone,
   logOfForm,
   readRows,
   withResource,
@@ -40,6 +41,7 @@ import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
 
+const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
 
 /** A new STEM log, or a saved one. `resource`, `section`, and `topic` in the address start a new one. */
@@ -279,12 +281,26 @@ function LogFormFields({
           )}
           {(sections.length > 0 || lost.length > 0) && (
             <Field label="Sections">
-              <div className="flex flex-wrap items-center gap-2">
-                {[...chosenSections, ...lost].map((section) => (
-                  <span
-                    key={section._id}
-                    className="badge badge-soft h-auto max-w-full py-1 break-words whitespace-normal"
-                  >
+              <div className="flex flex-col items-start gap-2">
+                {chosenSections.map((section) => (
+                  <div key={section._id} className="flex max-w-full items-center gap-3">
+                    <span className={SECTION_BADGE}>{section.name}</span>
+                    <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        aria-label={`${section.name} is done`}
+                        className="checkbox checkbox-sm checkbox-primary"
+                        checked={isDone(form, section)}
+                        onChange={(event) =>
+                          set({ done: { ...form.done, [section._id]: event.target.checked } })
+                        }
+                      />
+                      Done
+                    </label>
+                  </div>
+                ))}
+                {lost.map((section) => (
+                  <span key={section._id} className={SECTION_BADGE}>
                     {section.name}
                   </span>
                 ))}

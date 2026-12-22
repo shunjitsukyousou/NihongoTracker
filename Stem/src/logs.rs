@@ -208,7 +208,14 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) 
     if all_topics(store, &Tree::new(store.topics()), &log, &rows.topics.iter().collect::<Vec<_>>()).is_empty() {
         return Err(Error::new("stem.logTopicRequired", 400, "Select at least one topic"));
     }
-    let mut changes = vec![Change::put(log)];
+    let done = body.get("doneSections").filter(|done| !done.is_null());
+    let done = done.map(|done| input::texts(done, "doneSections")).transpose()?;
+    if done.iter().flatten().any(|section| !log.sections.contains(section)) {
+        return Err(Error::invalid("doneSections"));
+    }
+    let before = store.logs().get(&log.id).map_or(&[][..], |log| &log.sections);
+    let mut changes = resources::study(store, before, &log.sections, done.as_deref());
+    changes.push(Change::put(log));
     changes.extend(rows.changes);
     store.apply(changes)
 }

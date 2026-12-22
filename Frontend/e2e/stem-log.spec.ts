@@ -151,3 +151,33 @@ test('asks before a started log goes away', async ({ page }) => {
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('heading', { name: 'Resources' })).toBeVisible();
 });
+
+test('starts and finishes sections from a log', async ({ page, request }) => {
+  const book = await addBook(request);
+  const log = async (name: string, done: boolean) => {
+    await page.goto(`/stem/resources/${book.id}`);
+    await page.getByRole('button', { name: `Options for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Log' }).click();
+    await page.getByRole('textbox', { name: 'Hours' }).fill('1');
+    if (done) await page.getByRole('checkbox', { name: `${name} is done` }).check();
+    await page.getByRole('button', { name: 'Save log' }).click();
+    await expect(page.getByRole('heading', { name: 'Sections' })).toBeVisible();
+  };
+  const status = (name: string) => page.getByRole('button', { name: `Status of ${name}` });
+  await request.patch(`/api/stem/sections/${book.two}`, { data: { parent: book.one } });
+
+  await log('Two', false);
+  await expect(status('Two')).toHaveText('In progress');
+  await expect(status('One')).toHaveText('In progress');
+  await log('Two', true);
+  await expect(status('Two')).toHaveText('Done');
+  await expect(status('One')).toHaveText('Done');
+
+  // A new section below a chapter that is done opens the chapter again.
+  await page.getByRole('button', { name: 'Options for One' }).click();
+  await page.getByRole('menuitem', { name: 'Add section below' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Three');
+  await page.getByRole('dialog').getByRole('button', { name: /^(Add|Save)/ }).click();
+  await expect(status('Three')).toHaveText('Not started');
+  await expect(status('One')).toHaveText('In progress');
+});

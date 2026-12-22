@@ -153,6 +153,9 @@ struct LogChange {
     #[ts(optional = nullable)]
     resource_id: Option<String>,
     sections: Option<Vec<String>>,
+    /// The sections of the log that are done. The other ones are in progress. Without this list, only a
+    /// new section of the log that is not started changes: it is in progress then.
+    done_sections: Option<Vec<String>>,
     topics: Option<Vec<String>>,
     #[ts(optional = nullable)]
     minutes: Option<f64>,
@@ -367,6 +370,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
         date: text("2026-12-01T10:00:00.000Z"),
         resource_id: Some(book.clone()),
         sections: Some(vec![section.clone()]),
+        done_sections: Some(vec![section.clone()]),
         topics: Some(vec![first.clone()]),
         minutes: Some(90.0),
         pages: Some(Pages { from: 3, to: 5 }),
@@ -376,7 +380,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
         exercises: Some(vec![row(1), row(2)]),
     };
     let answer = call(&app, "POST", "/logs", &log).await;
-    has(&answer, &log, &["pageCount", "exercises"]);
+    has(&answer, &log, &["pageCount", "exercises", "doneSections"]);
     let rows = answer["exercises"].as_array().unwrap();
     has(&rows[0], &row(1), &["attemptId", "exerciseId"]);
     let log_path = format!("/logs/{}", id(&answer));
@@ -392,7 +396,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let change = json!({ "pages": null, "pageCount": 7, "exercises": new_rows });
     let answer = call(&app, "PATCH", &log_path, &change).await;
     has(&answer, &LogChange { page_count: Some(7), ..Default::default() }, &[
-        "date", "resourceId", "sections", "topics", "minutes", "pages", "units", "note", "exercises",
+        "date", "resourceId", "sections", "doneSections", "topics", "minutes", "pages", "units", "note", "exercises",
     ]);
     assert_eq!((&answer["exercises"][0]["attemptId"], &answer["exercises"][0]["result"]), (&rows[0]["attemptId"], &json!("right")));
     assert_eq!(answer["exercises"][1]["exerciseId"], rows[1]["exerciseId"]);

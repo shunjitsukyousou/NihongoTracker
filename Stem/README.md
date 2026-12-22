@@ -47,6 +47,9 @@ cargo clippy --all-targets
 
 - A deleted resource or section is hidden. Its logs and exercises keep it.
 - A log gets the topics of its resource, of its sections, and of the chapters of its sections.
+- A log sets its new sections from `not-started` to `in-progress`. With `doneSections`, the named sections of the log are `done` and its other sections are `in-progress`. A deleted log changes no status.
+- When a section in a chapter changes its status, comes, or goes, the chapter follows. It is `done` when all its sections are done, and `in-progress` when one of them is started, or when it was done and a new section is not. Otherwise it keeps its status, so the user can also set it by hand.
+- Two computers can finish different sections of a chapter before a sync. The chapter then follows with the next change of one of its sections.
 - The exercise count of a section is the highest number in it, unless the user sets a count.
 
 ### Logs, exercises, and attempts

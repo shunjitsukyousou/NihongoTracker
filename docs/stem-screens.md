@@ -319,7 +319,7 @@ Note       [                                                    ]
 **Fields, from top to bottom**
 
 1. **Resource:** optional, newest first, with "None" and "New resource".
-2. **Sections:** optional, only with a resource, in book order. A new log starts with `lastSections` of the resource. Leave out IDs that are not in the current sections, because a deleted section can still be in the last log.
+2. **Sections:** optional, only with a resource, in book order. A new log starts with `lastSections` of the resource. Leave out IDs that are not in the current sections, because a deleted section can still be in the last log. Each section has a "Done" box, which starts with the status of the section. Without it, the section is in progress after the save.
 3. **Topics:** chips. Topics from the resource and its sections show as fixed chips, because you change them there. You add and remove your own.
 4. **Time, pages, date:** hours and minutes, a page range or a page count, and `DatePickerInput`. Units (lectures, videos) replace pages when the resource counts them.
 5. **Exercises:** see below.

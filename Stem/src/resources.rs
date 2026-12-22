@@ -1,5 +1,5 @@
 //! Books, courses, and other resources, with their sections in two levels.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -13,6 +13,10 @@ use crate::topics::{self, Tree};
 use crate::views::{
     LengthView, ResourceDetail, ResourceView, SectionName, SectionView, TopicResource, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
 };
+
+const NOT_STARTED: &str = SECTION_STATUSES[0];
+const IN_PROGRESS: &str = SECTION_STATUSES[1];
+const DONE: &str = SECTION_STATUSES[2];
 
 const MAX_TITLE: usize = 300;
 const MAX_LINK: usize = 2000;
@@ -268,6 +272,68 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     store.apply(vec![Change::put(resource)])
 }
 
+/// The status of a chapter after a change of the sections in it.
+fn chapter_status<'a>(current: &'a str, sections: &[&Section]) -> &'a str {
+    if sections.is_empty() {
+        current
+    } else if sections.iter().all(|section| section.status == DONE) {
+        DONE
+    } else if current == DONE || sections.iter().any(|section| section.status != NOT_STARTED) {
+        IN_PROGRESS
+    } else {
+        current
+    }
+}
+
+/// Saves sections together with the status of their chapters. A chapter follows its sections only
+/// when one of them changes its status, comes, or goes, so the user can also set it by hand.
+fn save_sections(store: &Store, changed: Vec<Section>) -> Vec<Change> {
+    let mut changed: BTreeMap<String, Section> = changed.into_iter().map(|section| (section.id.clone(), section)).collect();
+    let mut chapters: BTreeMap<String, bool> = BTreeMap::new();
+    for section in changed.values() {
+        let before = store.sections().get(&section.id);
+        let old = before.and_then(|before| parent_of(store, before));
+        let new = parent_of(store, section).filter(|_| !section.deleted);
+        if new != old || before.is_none_or(|before| before.status != section.status) {
+            chapters.extend(new.map(|id| (id.to_string(), true)));
+        }
+        if let Some(id) = old.filter(|_| new != old) {
+            chapters.entry(id.into()).or_insert(false);
+        }
+    }
+    for (id, has_change) in chapters {
+        let Some(chapter) = changed.get(&id).or_else(|| store.sections().get(&id)) else { continue };
+        let others = store.sections().values().filter(|section| !changed.contains_key(&section.id));
+        let sections: Vec<&Section> = others
+            .chain(changed.values())
+            .filter(|section| !section.deleted && parent_of(store, section) == Some(&id))
+            .collect();
+        let status = chapter_status(&chapter.status, &sections);
+        // A section that goes can finish its chapter, but it does not start it again.
+        if status != chapter.status && (has_change || status == DONE) {
+            let chapter = Section { status: status.into(), ..chapter.clone() };
+            changed.insert(id, chapter);
+        }
+    }
+    changed.into_values().map(Change::put).collect()
+}
+
+/// The sections that a log changes. A new section of the log starts. With `done`, the user says
+/// for each section of the log whether it is done.
+pub fn study(store: &Store, before: &[String], sections: &[String], done: Option<&[String]>) -> Vec<Change> {
+    let visible = sections.iter().filter_map(|id| find_section(store, id).ok());
+    let changed = visible.filter_map(|section| {
+        let status = match done {
+            Some(done) if done.contains(&section.id) => DONE,
+            Some(_) => IN_PROGRESS,
+            None if section.status == NOT_STARTED && !before.contains(&section.id) => IN_PROGRESS,
+            None => &section.status,
+        };
+        (status != section.status).then(|| Section { status: status.into(), ..section.clone() })
+    });
+    save_sections(store, changed.collect())
+}
+
 fn read_section_name(value: &Value) -> Result<String> {
     let name = input::text(value, "name", MAX_TITLE)?;
     name.ok_or_else(|| Error::new("stem.sectionNameRequired", 400, "Enter a name for the section"))
@@ -283,7 +349,7 @@ fn new_section(resource: &str, name: String, parent: Option<String>, order: i64)
         topics: Vec::new(),
         pages: None,
         exercise_count: None,
-        status: SECTION_STATUSES[0].into(),
+        status: NOT_STARTED.into(),
         deleted: false,
         other: Default::default(),
     }
@@ -342,7 +408,7 @@ pub fn add_section(store: &mut Store, resource: &str, body: &Value) -> Result<St
     let mut section = new_section(resource, read_section_name(&body["name"])?, None, order);
     change_section(store, &mut section, body)?;
     let id = section.id.clone();
-    store.apply(vec![Change::put(section)])?;
+    store.apply(save_sections(store, vec![section]))?;
     Ok(id)
 }
 
@@ -378,14 +444,14 @@ pub fn update_section(store: &mut Store, id: &str, body: &Value) -> Result<Strin
     let mut section = find_section(store, id)?.clone();
     change_section(store, &mut section, body)?;
     let resource = section.resource_id.clone();
-    store.apply(vec![Change::put(section)])?;
+    store.apply(save_sections(store, vec![section]))?;
     Ok(resource)
 }
 
 pub fn delete_section(store: &mut Store, id: &str) -> Result<String> {
     let section = Section { deleted: true, ..find_section(store, id)?.clone() };
     let resource = section.resource_id.clone();
-    store.apply(vec![Change::put(section)])?;
+    store.apply(save_sections(store, vec![section]))?;
     Ok(resource)
 }
 

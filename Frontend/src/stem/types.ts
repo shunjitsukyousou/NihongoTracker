@@ -433,6 +433,11 @@ export type LogChange = {
   date?: string;
   resourceId?: string | null;
   sections?: Array<string>;
+  /**
+   * The sections of the log that are done. The other ones are in progress. Without this list, only a
+   * new section of the log that is not started changes: it is in progress then.
+   */
+  doneSections?: Array<string>;
   topics?: Array<string>;
   minutes?: number | null;
   pages?: Pages | null;
