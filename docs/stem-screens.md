@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6). The STEM home and the switch are next. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The work for the phone without the computer is next (step 8). [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -109,7 +109,7 @@ What each choice shows, by phase:
 | STEM | `/stem/log` |
 | Both | A small menu with "Language log" and "STEM log" |
 
-This holds for the header button, the buttons on Home, the round button on the Logs tab, and the Log item of the bottom bar in a narrow browser. Put the rule in one hook, `useCreateLog`. The menu is a portal and uses `useNativeDismiss`, so Android Back closes it.
+This holds for the header button, the buttons on Home, the round button on the Logs tab, and the Log item of the bottom bar in a narrow browser. `CreateLogButton` has the rule. The menu is a portal and uses `useNativeDismiss`, so Android Back closes it.
 
 ### 1.3 Desktop navigation
 
@@ -133,7 +133,7 @@ A route that is missing in one of these places fails in a way that is easy to ov
 | `native/navigation.ts` | Title, parent, tab, and `screen` for each route | The phone shows "Media" as the title, and Back goes to the Logs tab |
 | `App.tsx` | Document titles | The window title is only the app name |
 | `native/NativeHeader.tsx` | `stemForm` and `stemSession` in `NO_SEARCH_SCREENS`, and the switch in place of the title | Search covers a form |
-| `native/NativeFab.tsx`, `components/MobileBottomNav.tsx` | `useCreateLog` | The button always opens the language form |
+| `native/NativeFab.tsx`, `components/MobileBottomNav.tsx` | `CreateLogButton` | The button always opens the language form |
 | `offline/offlineStore.ts` | `stem/resources` and `stem/logs` in `IMAGE_SOURCE_REQUESTS` | Covers do not show offline |
 
 Parents for Back on the phone: `/stem` goes to `/`. Resources, topics, logs, reviews, and statistics go to `/stem`. A resource or topic page goes to its list. The log form goes to `/records`. An exercise page goes to its resource, or to `/stem/logs` when it has none. The timer goes to `/`.
@@ -540,10 +540,10 @@ Each phase is one pull request. A merge into `main` makes no release. You start 
 1. Server additions A1 to A7 with tests (done).
 2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes) (done for the screens that exist).
 3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first (done).
-4. Resource list, new resource, resource page, and section editor (done). Until the STEM home exists (step 7), `/stem` opens the resource list, and Back on the phone goes from the lists to Home.
-5. Log form with exercise rows, and edit (done). Until the create button exists (step 7), a new log starts from the log list, the resource list, a resource, a section, or a topic.
-6. Log card, log list, exercise page, and topic page (done). The Exercises tab also shows the numbers without a try, up to the count of the section. Until step 7, Back on the phone goes from the log form and an exercise to the log list.
-7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity.
+4. Resource list, new resource, resource page, and section editor (done).
+5. Log form with exercise rows, and edit (done).
+6. Log card, log list, exercise page, and topic page (done). The Exercises tab also shows the numbers without a try, up to the count of the section. Back on the phone goes from an exercise without history to the log list.
+7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity (done). In a mixed list, you select only language logs. A filter by type of media, or another order than newest first, leaves the STEM logs out.
 8. Phone: offline logs (decision 1), prefetch, Back, and titles.
 
 **Phase 3:** B1 to B4 with FSRS, reviews, then the shared timer component, the desktop timer, the Android plugin and notification, and last `stemAttempt`.

@@ -10,18 +10,12 @@ import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { useTimezone } from '../../hooks/useTimezone';
 import { isMobileApp } from '../../utils/nativeRuntime';
-import { formatDateValue, parseDateValue } from '../../utils/dateInput';
-import { zonedDayTimeToUtc } from '../../utils/timezone';
+import { parseDateValue } from '../../utils/dateInput';
 import StemLogList from '../components/StemLogList';
 import TopicFilter from '../components/TopicFilter';
 import { useStemResources, useStemTopics } from '../queries';
+import { dayRange } from '../studyDays';
 import { useAddressFilters } from '../useAddressFilters';
-
-/** The day after a `YYYY-MM-DD` day, because the range of the server stops before its end. */
-function nextDay(day: string) {
-  const date = parseDateValue(day)!;
-  return formatDateValue(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
-}
 
 /** Waits for the end of the typing, so each letter does not make a request. */
 function useSettled(value: string) {
@@ -53,8 +47,7 @@ export default function LogListScreen() {
   const filter: StemLogFilter = {
     ...(resource ? { resource } : {}),
     ...(topic ? { topic } : {}),
-    ...(isDay(from) ? { from: zonedDayTimeToUtc(from, '00:00', timezone).toISOString() } : {}),
-    ...(isDay(to) ? { to: zonedDayTimeToUtc(nextDay(to), '00:00', timezone).toISOString() } : {}),
+    ...dayRange(isDay(from) ? from : '', isDay(to) ? to : '', timezone),
     ...(words ? { search: words } : {}),
   };
   const narrowed = [topic, resource, from, to].some(Boolean);

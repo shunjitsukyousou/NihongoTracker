@@ -115,7 +115,7 @@ export function nativeRoute(
       return {
         ...base,
         title: parts[2] ? "Edit STEM log" : "New STEM log",
-        parent: "/stem/logs",
+        parent: "/records",
         tab: "records",
         screen: "stemForm",
       };
@@ -127,7 +127,6 @@ export function nativeRoute(
         tab: "home",
         screen: "stem",
       };
-    // The STEM home does not exist yet, so its lists go back to Home.
     const lists: Record<string, string> = { resources: "Resources", topics: "Topics", logs: "Logs" };
     const title = lists[parts[1]];
     if (parts[1] && !title)
@@ -135,7 +134,7 @@ export function nativeRoute(
     return {
       ...base,
       title: title ?? "STEM",
-      parent: parts[2] ? `/stem/${parts[1]}` : "/",
+      parent: parts[2] ? `/stem/${parts[1]}` : parts[1] ? "/stem" : "/",
       tab: "home",
       screen: "stem",
     };

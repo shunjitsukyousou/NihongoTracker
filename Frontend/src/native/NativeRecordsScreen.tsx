@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CalendarRange, NotebookPen, Plus, Search, X } from "lucide-react";
 import { getUserLogsFn } from "../api/trackerApi";
 import { useUserDataStore } from "../store/userData";
 import type { ILog } from "../types";
+import CreateLogButton from "../components/CreateLogButton";
 import LogCard from "../components/LogCard";
 import { BulkLogToolbar, SelectableLogRow } from "../components/BulkLogEdit";
 import Button from "../components/ui/Button";
@@ -15,6 +15,13 @@ import InfiniteScrollSentinel from "../components/ui/InfiniteScrollSentinel";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import { useTimezone } from "../hooks/useTimezone";
 import { useNativePageState } from "./useNativePageState";
+import { useStudyScope } from "../store/studyScope";
+import StemLogCard from "../stem/components/StemLogCard";
+import StemLogList from "../stem/components/StemLogList";
+import { useStemLogPages, useStemTopics } from "../stem/queries";
+import { dayRange } from "../stem/studyDays";
+import { mixLogs } from "../utils/mixLogs";
+import QueryError from "../components/ui/QueryError";
 import { getLogTypeLabel } from "../utils/logTypes";
 
 const types: ILog["type"][] = [
@@ -63,6 +70,15 @@ export default function NativeRecordsScreen() {
     emptyFilters,
   );
   const { timezone } = useTimezone();
+  const scope = useStudyScope();
+  // A type of media excludes all STEM logs.
+  const withStem = scope === "both" && !filters.type;
+  const stemFilter = {
+    ...dayRange(filters.start, filters.end, timezone),
+    ...(filters.search ? { search: filters.search } : {}),
+  };
+  const stem = useStemLogPages(stemFilter, withStem);
+  const { tree } = useStemTopics(scope === "both");
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState(false);
   const [searchText, setSearchText] = useState(filters.search);
@@ -104,7 +120,7 @@ export default function NativeRecordsScreen() {
       page.filter((log) => !log.offlineStatus).length >= 20
         ? pages.length + 1
         : undefined,
-    enabled: Boolean(user),
+    enabled: Boolean(user) && scope !== "stem",
   });
   const unique = new Map(
     (query.data?.pages.flat() ?? []).map((log) => [log._id, log]),
@@ -112,6 +128,15 @@ export default function NativeRecordsScreen() {
   const logs = Array.from(unique.values()).sort(
     (a, b) => +new Date(b.date) - +new Date(a.date),
   );
+  const mixed = mixLogs(
+    { items: logs, dateOf: (log) => log.date, hasMore: Boolean(query.hasNextPage) },
+    {
+      items: withStem ? stem.logs : [],
+      dateOf: (log) => log.date,
+      hasMore: withStem && stem.query.hasNextPage,
+    },
+  );
+  const isPending = query.isPending || (withStem && stem.query.isPending);
   const resetFilters = () => {
     setSearchText("");
     setFilters(emptyFilters);
@@ -201,7 +226,7 @@ export default function NativeRecordsScreen() {
             </Button>
           )}
         </div>
-        <div
+        {scope !== "stem" && <div
           className="native-chip-row flex gap-2 overflow-x-auto pb-1"
           role="group"
           aria-label="All media"
@@ -221,14 +246,32 @@ export default function NativeRecordsScreen() {
                 : "All media"}
             </Button>
           ))}
-        </div>
+        </div>}
       </div>
-      {query.isPending && (
+      {scope === "stem" && (
+        <StemLogList
+          filter={stemFilter}
+          selectable
+          emptyText={
+            filters.search || filters.start || filters.end
+              ? "No results for these filters"
+              : "No logs yet"
+          }
+        />
+      )}
+      {scope !== "stem" && isPending && (
         <div className="space-y-3" role="status" aria-busy="true">
           {[0, 1, 2, 3].map((item) => (
             <SkeletonCard key={item} />
           ))}
         </div>
+      )}
+      {withStem && stem.query.isError && (
+        <QueryError
+          error={stem.query.error}
+          onRetry={() => void stem.query.refetch()}
+          retrying={stem.query.isFetching}
+        />
       )}
       {query.isError && (
         <div className="alert alert-error flex flex-col items-start">
@@ -240,30 +283,29 @@ export default function NativeRecordsScreen() {
           </Button>
         </div>
       )}
-      {!query.isPending && !query.isError && !logs.length && (
+      {scope !== "stem" && !isPending && !query.isError && !mixed.items.length && (
         <div className="surface p-6 text-center space-y-3">
           <NotebookPen className="mx-auto h-8 w-8 text-base-content/70" />
           <h2 className="font-semibold">
             {filtered ? "No results for these filters" : "No logs yet"}
           </h2>
-          <p className="text-sm text-base-content/70">
+          {scope === "languages" && <p className="text-sm text-base-content/70">
             Save your first immersion session.
-          </p>
+          </p>}
           {filtered ? (
             <Button onClick={resetFilters}>Reset</Button>
           ) : (
-            <Link
-              to="/log"
-              state={{ nativeFrom: "/records" }}
+            <CreateLogButton
+              nativeFrom="/records"
               className="btn btn-primary"
             >
               <Plus className="h-5 w-5" />
               Log your first session
-            </Link>
+            </CreateLogButton>
           )}
         </div>
       )}
-      <div className="space-y-3">
+      {scope !== "stem" && !isPending && <div className="space-y-3">
         {logs.length > 0 && <BulkLogToolbar
           shownIds={logs.filter((log) => !log.offlineStatus).map((log) => log._id)}
           loadAllIds={async () => {
@@ -281,18 +323,22 @@ export default function NativeRecordsScreen() {
           setSelectedIds={setSelectedIds}
           scopeKey={JSON.stringify([user?.username, filters])}
         />}
-        {logs.map((log) => (
+        {mixed.items.map(({ side, item: log }) => (
+          side === "second" ? <StemLogCard key={log._id} log={log} tree={tree} /> :
           log.offlineStatus ? <LogCard key={log._id} log={log} user={user?.username} /> :
           <SelectableLogRow key={log._id} ids={[log._id]} selectedIds={selectedIds} setSelectedIds={setSelectedIds}>
             <LogCard log={log} user={user?.username} selectionMode={selectedIds.size > 0} />
           </SelectableLogRow>
         ))}
-      </div>
-      <InfiniteScrollSentinel
-        hasNextPage={Boolean(query.hasNextPage)}
-        isFetchingNextPage={query.isFetchingNextPage}
-        onLoadMore={() => void query.fetchNextPage()}
-      />
+      </div>}
+      {scope !== "stem" && <InfiniteScrollSentinel
+        hasNextPage={mixed.loadFirst || mixed.loadSecond}
+        isFetchingNextPage={query.isFetchingNextPage || stem.query.isFetchingNextPage}
+        onLoadMore={() => {
+          if (mixed.loadFirst) void query.fetchNextPage();
+          if (mixed.loadSecond) void stem.query.fetchNextPage();
+        }}
+      />}
       <Modal
         open={open}
         onClose={() => setOpen(false)}

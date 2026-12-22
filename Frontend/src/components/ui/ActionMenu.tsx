@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { useNativeDismiss } from '../../native/useNativeDismiss';
 import { isMobileApp } from '../../utils/nativeRuntime';
-import Button from './Button';
 import Modal from './Modal';
-import type { ButtonSize } from './buttons';
+import { buttonClass, type ButtonSize } from './buttons';
 
 export interface MenuAction {
   label: string;
@@ -22,16 +21,18 @@ interface ActionMenuProps {
   title?: string;
   actions: MenuAction[];
   size?: ButtonSize;
+  /** A button of its own in place of the three dots. */
+  trigger?: { className: string; label?: string; content: ReactNode };
 }
 
 const MENU_WIDTH = 224;
 const EDGE = 8;
 
 /** The menu of a row or a page. The phone shows it as a sheet at the bottom. */
-function ActionMenu({ label, title, actions, size = 'sm' }: ActionMenuProps) {
+function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-  const triggerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
   const sheet = isMobileApp();
   const floating = open && !sheet;
@@ -39,7 +40,7 @@ function ActionMenu({ label, title, actions, size = 'sm' }: ActionMenuProps) {
 
   const close = () => {
     setOpen(false);
-    triggerRef.current?.querySelector('button')?.focus();
+    triggerRef.current?.focus();
   };
   const select = (action: MenuAction) => {
     close();
@@ -111,18 +112,21 @@ function ActionMenu({ label, title, actions, size = 'sm' }: ActionMenuProps) {
   });
 
   return (
-    <div ref={triggerRef} className="shrink-0">
-      <Button
-        appearance="ghost"
-        size={size}
-        shape="square"
-        aria-label={label}
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={
+          trigger?.className ??
+          buttonClass({ appearance: 'ghost', size, shape: 'square', className: 'shrink-0' })
+        }
+        aria-label={trigger ? trigger.label : label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <Ellipsis className="h-4 w-4" />
-      </Button>
+        {trigger ? trigger.content : <Ellipsis className="h-4 w-4" />}
+      </button>
       {sheet && open && (
         <Modal open onClose={() => setOpen(false)} title={title ?? label}>
           <ul role="menu" className="menu menu-lg w-full p-0">
@@ -150,7 +154,7 @@ function ActionMenu({ label, title, actions, size = 'sm' }: ActionMenuProps) {
           </ul>,
           triggerRef.current?.closest('dialog[open]') ?? document.body,
         )}
-    </div>
+    </>
   );
 }
 

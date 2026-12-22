@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { dayRange, studyNumbers, weekRange } from './studyDays';
+import type { StemLog } from './types';
+
+const rule = { timezone: 'America/Sao_Paulo', dayStartHour: 4, weekStartsOn: 1 as const };
+const log = (date: string, minutes: number | null, results: string[] = []) =>
+  ({ date, minutes, exercises: results.map((result) => ({ result })) }) as StemLog;
+
+describe('weekRange', () => {
+  it('starts on the first day of the week at the start hour of the day', () => {
+    // Tuesday, December 22, 2026.
+    expect(weekRange(new Date('2026-12-22T15:00:00Z'), rule)).toEqual({
+      from: '2026-12-21T07:00:00.000Z', to: '2026-12-28T07:00:00.000Z',
+    });
+    expect(weekRange(new Date('2026-12-22T15:00:00Z'), { ...rule, weekStartsOn: 0 }).from).toBe('2026-12-20T07:00:00.000Z');
+  });
+
+  it('keeps the night in the week before', () => {
+    // Monday at 03:00 is still Sunday.
+    expect(weekRange(new Date('2026-12-21T06:00:00Z'), rule).from).toBe('2026-12-14T07:00:00.000Z');
+  });
+});
+
+it('adds the numbers of today and of the week', () => {
+  const logs = [
+    log('2026-12-22T14:00:00Z', 60, ['right', 'wrong']),
+    // Tuesday at 03:30 counts for Monday.
+    log('2026-12-22T06:30:00Z', 25, ['right']),
+    log('2026-12-22T08:00:00Z', null, ['wrong']),
+  ];
+  const numbers = studyNumbers(logs, new Date('2026-12-22T15:00:00Z'), rule);
+  expect(numbers.today).toEqual({ minutes: 60, exercises: 3, right: 1 });
+  expect(numbers.week).toEqual({ minutes: 85, exercises: 4, right: 2 });
+});
+
+it('includes the whole last day of a range', () => {
+  expect(dayRange('2026-12-31', '2026-12-31', 'America/Sao_Paulo')).toEqual({
+    from: '2026-12-31T03:00:00.000Z', to: '2027-01-01T03:00:00.000Z',
+  });
+  expect(dayRange('', '', 'UTC')).toEqual({});
+});

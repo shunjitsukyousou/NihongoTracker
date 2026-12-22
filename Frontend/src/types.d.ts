@@ -1328,7 +1328,8 @@ export interface IPendingAchievement {
 export type UnifiedFeedItem =
   | { kind: 'log'; sortDate: Date; data: ILog }
   | { kind: 'achievement'; sortDate: Date; data: IPendingAchievement }
-  | { kind: 'post'; sortDate: Date; data: ISocialActivity };
+  | { kind: 'post'; sortDate: Date; data: ISocialActivity }
+  | { kind: 'stem'; sortDate: Date; data: import('./stem/types').StemLog };
 
 export type UnifiedFeedFilter = 'all' | 'logs' | 'achievements';
 

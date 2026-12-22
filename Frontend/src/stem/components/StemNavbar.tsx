@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { isMobileApp } from '../../utils/nativeRuntime';
 
 const TABS = [
+  { path: '/stem', label: 'Overview' },
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
   { path: '/stem/logs', label: 'Logs' },
@@ -10,7 +11,8 @@ const TABS = [
 /** The second bar of the STEM screens, like `ProfileNavbar`. */
 export default function StemNavbar() {
   const { pathname } = useLocation();
-  const isActive = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const isActive = (path: string) =>
+    pathname === path || (path !== '/stem' && pathname.startsWith(`${path}/`));
 
   if (isMobileApp())
     return (

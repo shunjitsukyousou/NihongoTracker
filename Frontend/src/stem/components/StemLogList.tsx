@@ -1,10 +1,8 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { CalendarDays, FolderPlus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
   deleteStemLogsFn,
-  getStemLogsFn,
   updateStemLogsFn,
   type StemLogFilter,
 } from '../../api/stemApi';
@@ -23,14 +21,12 @@ import { parseDateValue } from '../../utils/dateInput';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
 import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
-import { stemKeys } from '../queryKeys';
-import { useStemChange, useStemTopics } from '../queries';
+import { useStemChange, useStemLogPages, useStemTopics } from '../queries';
 import type { LogsChange, StemLog } from '../types';
 import { deleteLogsText } from '../logText';
 import StemLogCard from './StemLogCard';
 import TopicSelectModal from './TopicSelectModal';
 
-const PAGE = 20;
 const NONE: ReadonlySet<string> = new Set();
 
 /** The logs of a filter, newest first. It loads more at the end of the page. */
@@ -44,20 +40,7 @@ export default function StemLogList({
   selectable?: boolean;
 }) {
   const { tree } = useStemTopics();
-  const query = useInfiniteQuery({
-    queryKey: stemKeys.logPages(filter),
-    queryFn: ({ pageParam }) => getStemLogsFn({ ...filter, page: pageParam, limit: PAGE }),
-    initialPageParam: 1,
-    getNextPageParam: (page, pages) =>
-      pages.length * PAGE < page.total ? pages.length + 1 : undefined,
-    placeholderData: keepPreviousData,
-  });
-  // A new log between two requests moves the others, so one log can be in two pages.
-  const logs = [
-    ...new Map(
-      (query.data?.pages ?? []).flatMap((page) => page.logs).map((log) => [log._id, log]),
-    ).values(),
-  ];
+  const { query, logs } = useStemLogPages(filter);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? 0;
 
   // Another filter starts with an empty selection.

@@ -57,7 +57,17 @@ import {
   X,
 } from 'lucide-react';
 import Spinner from '../components/ui/Spinner';
+import StudyScopeSwitch from '../components/StudyScopeSwitch';
+import QueryError from '../components/ui/QueryError';
+import { useStudyScope } from '../store/studyScope';
+import StemLogCard from '../stem/components/StemLogCard';
+import StemLogList from '../stem/components/StemLogList';
+import { useStemLogPages, useStemTopics } from '../stem/queries';
+import type { StemLog } from '../stem/types';
+import { mixLogs } from '../utils/mixLogs';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+
+const NO_STEM_LOGS: StemLog[] = [];
 
 /** The shared date formatter adds time and zone unless opted out. */
 const DATE_ONLY: Intl.DateTimeFormatOptions = {
@@ -379,6 +389,21 @@ function ProfileScreen() {
   const readingProgressPercentage =
     (readingProgressXP / totalReadingXpToLevelUp) * 100;
 
+  const scope = useStudyScope();
+  // STEM logs have no XP and no type of media, so they join only the newest logs of all types.
+  const canMix = filterType === 'all' && sortBy === 'date' && sortDirection === 'desc';
+  const withStem = scope === 'both' && showsLogs && canMix;
+  const stemFilter = {
+    ...(dateRange
+      ? { from: dateRange.startDate.toISOString(), to: dateRange.endDate.toISOString() }
+      : {}),
+    ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+  };
+  const stem = useStemLogPages(stemFilter, withStem);
+  const { tree } = useStemTopics(scope === 'both');
+  const stemLogs = withStem ? stem.logs : NO_STEM_LOGS;
+  const hasMoreStem = withStem && stem.query.hasNextPage;
+
   const isLogSortValue = sortBy !== 'rarity' && sortBy !== 'points';
   const backendSortBy = isLogSortValue ? sortBy : 'date';
   const backendSortDirection = isLogSortValue ? sortDirection : 'desc';
@@ -425,7 +450,7 @@ function ProfileScreen() {
     },
     initialPageParam: 1,
     staleTime: Infinity,
-    enabled: Boolean(username),
+    enabled: Boolean(username) && scope !== 'stem',
   });
 
   const displayedLogs = (() => {
@@ -658,7 +683,7 @@ function ProfileScreen() {
         }
       }
 
-      if (item.kind === 'post') return null;
+      if (item.kind === 'post' || item.kind === 'stem') return null;
 
       switch (sortBy) {
         case 'rarity':
@@ -670,7 +695,13 @@ function ProfileScreen() {
       }
     };
 
-    return [...logItems, ...achievementItems, ...postItems].sort((a, b) => {
+    const stemItems: UnifiedFeedItem[] = stemLogs.map((log) => ({
+      kind: 'stem',
+      sortDate: new Date(log.date),
+      data: log,
+    }));
+
+    return [...logItems, ...achievementItems, ...postItems, ...stemItems].sort((a, b) => {
       const valueA = getSortValue(a);
       const valueB = getSortValue(b);
 
@@ -683,20 +714,31 @@ function ProfileScreen() {
       const diff = valueB - valueA;
       return sortDirection === 'asc' ? -diff : diff;
     });
-  }, [displayedLogs, filteredAchievements, filteredPosts, sortBy, sortDirection, pinnedLogId]);
+  }, [displayedLogs, filteredAchievements, filteredPosts, sortBy, sortDirection, pinnedLogId, stemLogs]);
 
   const visibleUnifiedFeed = unifiedFeed.slice(0, visibleActivityCount);
   const hasMoreUnifiedActivity =
     Boolean(hasNextPage) ||
     Boolean(hasNextPosts) ||
+    hasMoreStem ||
     visibleUnifiedFeed.length < unifiedFeed.length;
 
   const loadMoreUnifiedActivity = async () => {
     await Promise.all([
       hasNextPage ? fetchNextPage() : null,
       hasNextPosts ? fetchNextPosts() : null,
+      hasMoreStem ? stem.query.fetchNextPage() : null,
     ]);
     setVisibleActivityCount((count) => count + limit);
+  };
+
+  const mixedLogs = mixLogs(
+    { items: groupedLogs, dateOf: (group) => group.logs[0].date ?? 0, hasMore: Boolean(hasNextPage) },
+    { items: stemLogs, dateOf: (log) => log.date, hasMore: hasMoreStem }
+  );
+  const loadMoreLogs = () => {
+    if (!withStem || mixedLogs.loadFirst) void fetchNextPage();
+    if (mixedLogs.loadSecond) void stem.query.fetchNextPage();
   };
 
   const profileLayout = resolveProfileLayout(user?.profileLayout);
@@ -880,6 +922,19 @@ function ProfileScreen() {
               hasLeftColumn ? '' : 'w-full max-w-3xl'
             }`}
           >
+            <StudyScopeSwitch className="self-start" />
+            {scope === 'stem' ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="card-title">STEM logs</h2>
+                  <Link to="/stem/logs" className="btn btn-sm">
+                    Search and filter
+                  </Link>
+                </div>
+                <StemLogList selectable />
+              </>
+            ) : (
+            <>
             <div className="flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <h2 className="card-title self-start">{username}'s Activity</h2>
@@ -1444,6 +1499,18 @@ function ProfileScreen() {
               </div>
             </div>
 
+            {scope === 'both' && showsLogs && !canMix && (
+              <p className="text-sm text-base-content/70">
+                STEM logs show only with All Types and Newest First.
+              </p>
+            )}
+            {withStem && stem.query.isError && (
+              <QueryError
+                error={stem.query.error}
+                onRetry={() => void stem.query.refetch()}
+                retrying={stem.query.isFetching}
+              />
+            )}
             {/* Unified feed: achievements + log cards mixed chronologically */}
             {feedKind === 'achievements' ? (
               // Show ONLY achievements
@@ -1494,7 +1561,11 @@ function ProfileScreen() {
                   <ActivityCard activity={pinnedActivity} surface="default" pinned />
                 )}
                 {logs?.pages ? (
-                  groupedLogs.map((entry) => {
+                  mixedLogs.items.map((mixed) => {
+                    if (mixed.side === 'second') {
+                      return <StemLogCard key={mixed.item._id} log={mixed.item} tree={tree} />;
+                    }
+                    const entry = mixed.item;
                     if (!entry.isPlaylistGroup && entry.logs[0]._id === pinnedLogId) {
                       return null;
                     }
@@ -1528,7 +1599,7 @@ function ProfileScreen() {
                     <p className="text-center">No logs available</p>
                   </div>
                 )}
-                {logs?.pages && displayedLogs.length === 0 ? (
+                {logs?.pages && displayedLogs.length === 0 && stemLogs.length === 0 ? (
                   <div className="card w-full surface p-4">
                     <div className="alert alert-info">
                       <span>No logs match your search criteria</span>
@@ -1537,12 +1608,12 @@ function ProfileScreen() {
                 ) : null}
                 <button
                   className="btn btn-primary w-full sm:btn-wide mt-2 self-center"
-                  onClick={() => fetchNextPage()}
-                  disabled={!hasNextPage || isFetchingNextPage}
+                  onClick={loadMoreLogs}
+                  disabled={!(hasNextPage || hasMoreStem) || isFetchingNextPage || stem.query.isFetchingNextPage}
                 >
-                  {isFetchingNextPage ? (
+                  {isFetchingNextPage || stem.query.isFetchingNextPage ? (
                     <Spinner size="sm" />
-                  ) : hasNextPage ? (
+                  ) : hasNextPage || hasMoreStem ? (
                     'Load More'
                   ) : (
                     'Nothing more to load'
@@ -1581,6 +1652,9 @@ function ProfileScreen() {
                           />
                         );
                       }
+                      if (item.kind === 'stem') {
+                        return <StemLogCard key={item.data._id} log={item.data} tree={tree} />;
+                      }
                       // Log: find group
                       const log = item.data;
                       const groupKey =
@@ -1608,6 +1682,7 @@ function ProfileScreen() {
                 {logs?.pages &&
                 displayedLogs.length === 0 &&
                 filteredAchievements.length === 0 &&
+                stemLogs.length === 0 &&
                 filteredPosts.length === 0 ? (
                   <div className="card w-full surface p-4">
                     <div className="alert alert-info">
@@ -1629,6 +1704,8 @@ function ProfileScreen() {
                   </button>
                 )}
               </>
+            )}
+            </>
             )}
           </div>
         </div>

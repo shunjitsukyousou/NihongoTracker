@@ -58,6 +58,10 @@ import StartSessionModal from './StartSessionModal';
 import { displayNameOf } from '../utils/displayName';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
+import { useStudyScope } from '../store/studyScope';
+import StudyScopeSwitch from './StudyScopeSwitch';
+import CreateLogButton from './CreateLogButton';
+import StemHome, { StemBlock } from '../stem/components/StemHome';
 import { plural } from '../utils/plural';
 
 const DASHBOARD_STATS_LABELS = {
@@ -178,6 +182,7 @@ function Dashboard() {
     },
   });
 
+  const scope = useStudyScope();
   const statsLanguage = useStatsLanguage();
   // A linked activity can be past the first entries, so a link shows them all.
   const activityExpanded = showAllActivity || Boolean(focusedActivityId);
@@ -498,13 +503,16 @@ function Dashboard() {
       {isMobileApp() && <div className="space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0"><p className="text-sm text-base-content/70">Welcome back</p><h2 className="truncate text-2xl font-bold">{displayNameOf(user)}</h2></div>
-          <span className="badge badge-secondary gap-1"><Flame className="h-4 w-4" />{streak}</span>
+          {scope !== 'stem' && <span className="badge badge-secondary gap-1"><Flame className="h-4 w-4" />{streak}</span>}
         </div>
-        <StatsLanguageSwitcher className="w-full overflow-x-auto" />
+        {scope !== 'stem' && <StatsLanguageSwitcher className="w-full overflow-x-auto" />}
         <div className="space-y-2">
-          <Link to="/log" state={{ nativeFrom: '/' }} className="btn btn-primary w-full"><Plus className="h-5 w-5" />Create log</Link>
-          <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />Start session</Button>
+          <CreateLogButton nativeFrom="/" className="btn btn-primary w-full"><Plus className="h-5 w-5" />Create log</CreateLogButton>
+          {scope !== 'stem' && <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />Start session</Button>}
         </div>
+        {scope === 'stem' && <StemHome onHome />}
+        {scope === 'both' && <StemBlock />}
+        {scope !== 'stem' && <>
         <StartSessionModal
           open={startSessionOpen}
           onClose={() => setStartSessionOpen(false)}
@@ -526,6 +534,7 @@ function Dashboard() {
           {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? 'The activity feed could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetchActivity()}>Retry</Button></div> : socialActivities.length ? (activityExpanded ? socialActivities : socialActivities.slice(0, NATIVE_ACTIVITY_PREVIEW)).map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">There is no activity yet.</p>}
           {activityExpanded ? <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} /> : !activityLoading && !activityError && (socialActivities.length > NATIVE_ACTIVITY_PREVIEW || hasNextActivityPage) && <Button block onClick={() => setShowAllActivity(true)}>Show all</Button>}
         </section>
+        </>}
       </div>}
 
       {!isMobileApp() && <><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -536,9 +545,10 @@ function Dashboard() {
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-base-content">
             {displayNameOf(user)}
           </h1>
-          <p className="text-base-content/70 mt-1">{greeting}</p>
+          {scope !== 'stem' && <p className="text-base-content/70 mt-1">{greeting}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div
+            <StudyScopeSwitch />
+            {scope !== 'stem' && <><div
               className="join"
               role="group"
               aria-label="Dashboard layout"
@@ -562,16 +572,16 @@ function Dashboard() {
                 Compact
               </button>
             </div>
-            <StatsLanguageSwitcher />
+            <StatsLanguageSwitcher /></>}
           </div>
         </div>
         <div
           className={"hidden md:grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto"}
         >
-          <Link to="/log" className="btn btn-primary btn-lg">
+          <CreateLogButton className="btn btn-primary btn-lg">
             <Plus className="w-5 h-5" />
             Create Log
-          </Link>
+          </CreateLogButton>
           <Link
             to={`/user/${user.username}`}
             className="btn btn-secondary btn-lg"
@@ -582,6 +592,9 @@ function Dashboard() {
         </div>
       </div>
 
+      {scope === 'stem' && <StemHome onHome />}
+      {scope === 'both' && <StemBlock />}
+      {scope !== 'stem' && <>
       <DetectedGames />
       <PlaySessions />
 
@@ -863,6 +876,7 @@ function Dashboard() {
 
         </div>
       </div>
+      </>}
 
       </>}
       <dialog

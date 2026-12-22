@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useUserDataStore } from "../store/userData";
 import { useNotificationCount } from "../hooks/useNotificationCount";
 import { nativeRoute } from "./navigation";
+import StudyScopeSwitch from "../components/StudyScopeSwitch";
 import SearchModal from "../components/SearchModal";
 import Button from "../components/ui/Button";
 import { useNativeTitleStore } from "./nativeTitle";
@@ -30,6 +31,8 @@ export default function NativeHeader() {
   const title = dataTitle ?? foreignProfile ?? route.title;
   const showSearch =
     Boolean(user) && (route.primary || !NO_SEARCH_SCREENS.has(route.screen));
+  // The control does not fit beside the title.
+  const hasSwitch = Boolean(user) && (route.screen === "home" || route.screen === "records");
   return (
     <>
       <header className="native-header bg-base-100 text-base-content">
@@ -49,8 +52,13 @@ export default function NativeHeader() {
               <ArrowLeft className="h-5 w-5" />
             </Button>
           )}
+          {hasSwitch && (
+            <div className="min-w-0 flex-1">
+              <StudyScopeSwitch className="flex-nowrap" />
+            </div>
+          )}
           <h1
-            className="min-w-0 flex-1 truncate text-lg font-semibold"
+            className={hasSwitch ? "sr-only" : "min-w-0 flex-1 truncate text-lg font-semibold"}
             data-generic-title={dataTitle || foreignProfile ? undefined : ""}
           >
             {title}

@@ -44,7 +44,7 @@ test('edits the topic tree', async ({ page }) => {
 
 test('adds a resource with its sections', async ({ page }) => {
   await page.goto('/stem');
-  await page.getByRole('button', { name: 'New resource' }).first().click();
+  await page.getByRole('button', { name: 'Add a resource' }).click();
   const form = page.getByRole('dialog');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form.getByText('Enter a title for the resource.')).toBeVisible();

@@ -1,17 +1,25 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
+  getStemLogsFn,
   getStemResourceFn,
   getStemResourcesFn,
   getStemTopicsFn,
+  type StemLogFilter,
 } from '../api/stemApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import { invalidateStem, stemKeys } from './queryKeys';
 import { buildTopicTree } from './topicTree';
 
-export function useStemTopics() {
-  const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn });
+export function useStemTopics(enabled = true) {
+  const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
   const tree = useMemo(() => buildTopicTree(query.data ?? []), [query.data]);
   return { ...query, tree };
 }
@@ -26,6 +34,31 @@ export function useStemResource(id: string, enabled = true) {
     queryFn: () => getStemResourceFn(id),
     enabled,
   });
+}
+
+const LOG_PAGE = 20;
+
+/** The logs of a filter in pages, newest first. */
+export function useStemLogPages(filter: StemLogFilter, enabled = true) {
+  const query = useInfiniteQuery({
+    queryKey: stemKeys.logPages(filter),
+    queryFn: ({ pageParam }) => getStemLogsFn({ ...filter, page: pageParam, limit: LOG_PAGE }),
+    initialPageParam: 1,
+    getNextPageParam: (page, pages) =>
+      pages.length * LOG_PAGE < page.total ? pages.length + 1 : undefined,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+  const logs = useMemo(
+    // A new log between two requests moves the others, so one log can be in two pages.
+    () => [
+      ...new Map(
+        (query.data?.pages ?? []).flatMap((page) => page.logs).map((log) => [log._id, log]),
+      ).values(),
+    ],
+    [query.data],
+  );
+  return { query, logs };
 }
 
 interface StemChangeOptions<Input, Answer> {

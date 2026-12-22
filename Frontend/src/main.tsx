@@ -117,6 +117,7 @@ const RecommendationsScreen = lazy(
 );
 
 const StemLayout = lazy(() => import('./stem/StemLayout.tsx'));
+const StemHomeScreen = lazy(() => import('./stem/screens/StemHomeScreen.tsx'));
 const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
 const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
 const LogFormScreen = lazy(() => import('./stem/screens/LogFormScreen.tsx'));
@@ -163,8 +164,7 @@ const router = createBrowserRouter(
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="achievements" element={<AchievementsScreen />} />
         <Route path="stem" element={<StemLayout />}>
-          {/* The STEM home does not exist yet. */}
-          <Route index element={<Navigate to="resources" replace />} />
+          <Route index element={<StemHomeScreen />} />
           <Route path="resources" element={<ResourceListScreen />} />
           <Route path="resources/:id" element={<ResourceScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />

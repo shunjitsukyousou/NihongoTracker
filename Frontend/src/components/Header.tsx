@@ -20,6 +20,7 @@ import {
 
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
+import CreateLogButton from './CreateLogButton';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
@@ -401,17 +402,14 @@ function Header() {
                 <NotificationBell />
               </div>
 
-              <Link
-                className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex"
-                to="/log"
-              >
+              <CreateLogButton className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex">
                 <span className="hidden sm:inline">
                   Create Log
                 </span>
                 <span className="inline sm:hidden">
                   Log
                 </span>
-              </Link>
+              </CreateLogButton>
               <Link
                 to="/settings"
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle hidden min-[1450px]:inline-flex"
