@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { Gamepad2 } from 'lucide-react';
 import Button from '../ui/Button';
@@ -25,14 +24,13 @@ function duration(seconds: number) {
 }
 
 function DetectedGame({ game }: { game: IDetectedGame }) {
-  const { t } = useTranslation('desktop');
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<Mode>('title');
   const [name, setName] = useState(game.query || game.title);
   const input = { path: game.path, arguments: '', processName: game.process.toLowerCase(), track: true };
 
   const linked = (program: IProgram) => {
-    toast.success(t('programs.detected.linked', { title: program.media.title.contentTitleNative }));
+    toast.success(`${program.media.title.contentTitleNative} linked. Its play time continues.`);
     void queryClient.invalidateQueries({ queryKey: ['programs'] });
   };
 
@@ -62,7 +60,7 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
           {game.process}
           {game.engine ? ` · ${game.engine}` : ''}
           {' · '}
-          {t('programs.detected.playedFor', { time: duration(game.seconds) })}
+          {`${duration(game.seconds)} played`}
         </p>
       </div>
       <div className="join" role="group">
@@ -74,7 +72,7 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
             aria-pressed={option === mode}
             onClick={() => setMode(option)}
           >
-            {option === 'title' ? t('programs.editor.modeTitle') : t('programs.detected.customName')}
+            {option === 'title' ? 'A title' : 'Custom name'}
           </button>
         ))}
       </div>
@@ -91,11 +89,11 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
             className="input input-sm min-w-48 flex-1 focus:input-primary"
             value={name}
             maxLength={200}
-            aria-label={t('programs.editor.name')}
+            aria-label="Name"
             onChange={(event) => setName(event.target.value)}
           />
           <Button type="submit" size="sm" variant="primary" loading={saveCustom.isPending}>
-            {t('programs.detected.saveCustom')}
+            Save with this name
           </Button>
         </form>
       )}
@@ -105,7 +103,6 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
 
 /** Games that had the focus but have no linked program. One confirmation links them. */
 export default function DetectedGames() {
-  const { t } = useTranslation('desktop');
   const status = useProgramStatus();
   const detected = useQuery({
     queryKey: ['programs', 'detected'],
@@ -123,7 +120,7 @@ export default function DetectedGames() {
       <div className="card-body gap-3">
         <h2 className="card-title text-base">
           <Gamepad2 className="size-5 text-primary" />
-          {t('programs.detected.title')}
+          New game detected
         </h2>
         <ul className="space-y-3">
           {games.map((game) => <DetectedGame key={game._id} game={game} />)}

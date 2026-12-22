@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { isMobileApp } from '../utils/nativeRuntime';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
@@ -12,7 +11,6 @@ interface GuardProps {
 }
 
 function WebUnsavedChangesGuard({ dirty, bypassRef }: GuardProps) {
-  const { t } = useTranslation('nav');
   // A change of query string stays on the same form, so compare only the path.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -39,12 +37,12 @@ function WebUnsavedChangesGuard({ dirty, bypassRef }: GuardProps) {
     <Modal
       open={blocker.state === 'blocked'}
       onClose={keepEditing}
-      title={t('native.unsavedTitle')}
+      title="Unsaved changes"
       size="sm"
       actions={
         <>
           <Button appearance="ghost" onClick={keepEditing}>
-            {t('native.keepEditing')}
+            Keep editing
           </Button>
           <Button
             variant="error"
@@ -52,12 +50,12 @@ function WebUnsavedChangesGuard({ dirty, bypassRef }: GuardProps) {
               if (blocker.state === 'blocked') blocker.proceed();
             }}
           >
-            {t('native.discard')}
+            Discard
           </Button>
         </>
       }
     >
-      <p>{t('native.unsavedMessage')}</p>
+      <p>Leaving now will discard the changes in this form.</p>
     </Modal>
   );
 }

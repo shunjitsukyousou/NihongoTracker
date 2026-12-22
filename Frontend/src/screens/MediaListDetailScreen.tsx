@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { useTranslation } from 'react-i18next';
 import {
   DndContext,
   closestCenter,
@@ -34,9 +33,8 @@ import {
   updateMediaListFn,
 } from '../api/listsApi';
 import { IMediaListEntry } from '../types';
-import { useUserDataStore } from '../store/userData';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
 import MediaListFormModal, {
   MediaListFormValues,
@@ -44,6 +42,7 @@ import MediaListFormModal, {
 import Loader from '../components/Loader';
 import { displayNameOf } from '../utils/displayName';
 import { confirmDialog } from '../utils/confirmDialog';
+import { plural } from '../utils/plural';
 
 interface EntryRowProps {
   entry: IMediaListEntry;
@@ -64,7 +63,6 @@ function EntryRow({
   onNoteChange,
   onRemove,
 }: EntryRowProps) {
-  const { t } = useTranslation(['media', 'common']);
   const id = `${entry.mediaType}:${entry.mediaId}`;
   const {
     attributes,
@@ -77,7 +75,7 @@ function EntryRow({
 
   const media = entry.media;
   const title = getMediaDisplayTitle(media);
-  const mediaTypeLabelKey = getLogTypeLabelKey(entry.mediaType);
+  const mediaTypeLabel = getLogTypeLabel(entry.mediaType);
 
   const content = (
     <>
@@ -95,8 +93,8 @@ function EntryRow({
       <div className="flex-1 min-w-0">
         <p className="font-medium truncate">{title}</p>
         <p className="text-xs text-base-content/70">
-          {mediaTypeLabelKey
-            ? t(mediaTypeLabelKey, { ns: 'common' })
+          {mediaTypeLabel
+            ? mediaTypeLabel
             : entry.mediaType}
         </p>
         {!isEditing && entry.note && (
@@ -123,7 +121,7 @@ function EntryRow({
           <button
             type="button"
             className="btn btn-ghost btn-xs cursor-grab"
-            aria-label={t('lists.detail.reorderEntry')}
+            aria-label="Reorder entry"
             {...attributes}
             {...listeners}
           >
@@ -149,7 +147,7 @@ function EntryRow({
             type="button"
             className="btn btn-ghost btn-xs text-error"
             onClick={onRemove}
-            aria-label={t('lists.detail.removeEntry')}
+            aria-label="Remove entry"
           >
             <Trash className="w-4 h-4" />
           </button>
@@ -159,7 +157,7 @@ function EntryRow({
       {isEditing && (
         <input
           className="input input-sm w-full"
-          placeholder={t('lists.detail.notePlaceholder')}
+          placeholder="Why is this on the list? (optional)"
           maxLength={500}
           value={noteDraft}
           onChange={(e) => onNoteChange(e.target.value)}
@@ -170,11 +168,9 @@ function EntryRow({
 }
 
 function MediaListDetailScreen() {
-  const { t } = useTranslation('media');
   const { listId } = useParams<{ listId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useUserDataStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [draftEntries, setDraftEntries] = useState<IMediaListEntry[]>([]);
@@ -187,7 +183,6 @@ function MediaListDetailScreen() {
   });
 
   const list = data?.list;
-  const isOwner = !!currentUser && list?.user?._id === currentUser._id;
 
   useEffect(() => {
     if (list?.entries) setDraftEntries(list.entries);
@@ -223,9 +218,9 @@ function MediaListDetailScreen() {
     onSuccess: () => {
       setIsEditing(false);
       refresh();
-      toast.success(t('lists.detail.toast.updated'));
+      toast.success('List updated');
     },
-    onError: () => toast.error(t('lists.detail.toast.saveFailed')),
+    onError: () => toast.error('Could not save the list'),
   });
 
   const saveMeta = useMutation({
@@ -234,18 +229,18 @@ function MediaListDetailScreen() {
     onSuccess: () => {
       setShowMetaModal(false);
       refresh();
-      toast.success(t('lists.detail.toast.updated'));
+      toast.success('List updated');
     },
-    onError: () => toast.error(t('lists.detail.toast.updateFailed')),
+    onError: () => toast.error('Could not update the list'),
   });
 
   const removeList = useMutation({
     mutationFn: () => deleteMediaListFn(listId as string),
     onSuccess: () => {
-      toast.success(t('lists.detail.toast.deleted'));
+      toast.success('List deleted');
       navigate('/lists');
     },
-    onError: () => toast.error(t('lists.detail.toast.deleteFailed')),
+    onError: () => toast.error('Could not delete the list'),
   });
 
   function handleDragEnd(event: DragEndEvent) {
@@ -271,13 +266,13 @@ function MediaListDetailScreen() {
       <div className="min-h-screen bg-base-200 pt-28 px-4">
         <div className="max-w-3xl mx-auto text-center">
           <h1 className="text-2xl font-bold mb-2">
-            {t('lists.detail.unavailableTitle')}
+            List unavailable
           </h1>
           <p className="text-base-content/70">
-            {t('lists.detail.unavailableBody')}
+            This list does not exist or is private.
           </p>
           <Link to="/lists" className="btn btn-primary mt-6">
-            {t('lists.detail.browse')}
+            Browse lists
           </Link>
         </div>
       </div>
@@ -296,12 +291,12 @@ function MediaListDetailScreen() {
             </h1>
             {!list.isPublic && (
               <span className="badge badge-ghost gap-1">
-                <Lock className="w-3 h-3" /> {t('lists.detail.private')}
+                <Lock className="w-3 h-3" /> Private
               </span>
             )}
             {list.isRanked && (
               <span className="badge badge-ghost">
-                {t('lists.detail.ranked')}
+                Ranked
               </span>
             )}
           </div>
@@ -319,7 +314,7 @@ function MediaListDetailScreen() {
               {displayNameOf(list.user)}
             </Link>
             <span className="text-sm text-base-content/70">
-              · {t('lists.entries', { count: list.entryCount })}
+              · {`${list.entryCount} ${plural(list.entryCount, 'item', 'items')}`}
             </span>
           </div>
 
@@ -330,14 +325,14 @@ function MediaListDetailScreen() {
           )}
 
           <div className="flex flex-wrap items-center gap-2 mt-5">
-            {isOwner && !isEditing && (
+            {!isEditing && (
               <>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
                   onClick={() => setShowMetaModal(true)}
                 >
-                  <Pencil className="w-4 h-4" /> {t('lists.detail.editDetails')}
+                  <Pencil className="w-4 h-4" /> Edit details
                 </button>
                 <button
                   type="button"
@@ -345,29 +340,29 @@ function MediaListDetailScreen() {
                   onClick={() => setIsEditing(true)}
                 >
                   <GripVertical className="w-4 h-4" />{' '}
-                  {t('lists.detail.reorder')}
+                  Reorder items
                 </button>
                 <button
                   type="button"
                   className="btn btn-error btn-outline btn-sm"
                   onClick={async () => {
                     const confirmed = await confirmDialog(
-                      t('lists.detail.deleteConfirm', { name: list.title }),
+                      `Delete the list "${list.title}"? This cannot be undone.`,
                       {
                         destructive: true,
-                        confirmLabel: t('lists.detail.delete'),
+                        confirmLabel: 'Delete',
                       },
                     );
                     if (confirmed) removeList.mutate();
                   }}
                   disabled={removeList.isPending}
                 >
-                  <Trash className="w-4 h-4" /> {t('lists.detail.delete')}
+                  <Trash className="w-4 h-4" /> Delete
                 </button>
               </>
             )}
 
-            {isOwner && isEditing && (
+            {isEditing && (
               <>
                 <button
                   type="button"
@@ -375,7 +370,7 @@ function MediaListDetailScreen() {
                   onClick={() => saveEntries.mutate()}
                   disabled={saveEntries.isPending}
                 >
-                  <Save className="w-4 h-4" /> {t('lists.detail.save')}
+                  <Save className="w-4 h-4" /> Save changes
                 </button>
                 <button
                   type="button"
@@ -385,7 +380,7 @@ function MediaListDetailScreen() {
                     setIsEditing(false);
                   }}
                 >
-                  <X className="w-4 h-4" /> {t('lists.detail.cancel')}
+                  <X className="w-4 h-4" /> Cancel
                 </button>
               </>
             )}
@@ -393,7 +388,7 @@ function MediaListDetailScreen() {
         </header>
 
         {entries.length === 0 ? (
-          <p className="text-base-content/70">{t('lists.detail.empty')}</p>
+          <p className="text-base-content/70">This list is empty. Add media from any media page.</p>
         ) : (
           <DndContext
             sensors={sensors}

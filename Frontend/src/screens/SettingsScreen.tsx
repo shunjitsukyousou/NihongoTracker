@@ -57,7 +57,6 @@ import {
   PROFILE_WIDGET_META,
   resolveProfileLayout,
 } from '../utils/profileWidgets';
-import { Trans, useTranslation } from 'react-i18next';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
@@ -132,8 +131,6 @@ type GifCropMetadata = {
 
 const MAX_MEDIA_SIZE_MB = 8;
 
-// Kept out of the t() call: inline string options confuse the i18next
-// extractor, which reads them as namespace names.
 const AVATAR_DIMENSIONS = '230x230';
 const BANNER_DIMENSIONS = '1700x330';
 
@@ -182,7 +179,6 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
     },
     ref,
   ) {
-    const { t } = useTranslation('settings');
     const [length, setLength] = useState(aboutRef.current.length);
     const [value, setValue] = useState(aboutRef.current);
     const [isDirty, setIsDirty] = useState(false);
@@ -236,7 +232,7 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
           value.slice(selectionEnd);
 
         if (newValue.length > maxLength) {
-          toast.error(t('toast.aboutMaxLength'));
+          toast.error('About Me text is at the maximum length.');
           return;
         }
 
@@ -253,7 +249,7 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
           textarea.setSelectionRange(startPos, endPos);
         });
       },
-      [value, maxLength, aboutRef, onPreviewChange, t],
+      [value, maxLength, aboutRef, onPreviewChange],
     );
 
     useImperativeHandle(
@@ -270,7 +266,7 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
       <>
         <textarea
           className="textarea focus:textarea-primary transition-colors w-full min-h-48 font-mono text-sm"
-          placeholder={t('profile.aboutPlaceholder')}
+          placeholder="Tell people what you read, watch, or study (Markdown supported)"
           value={value}
           maxLength={maxLength}
           ref={textareaRef}
@@ -331,7 +327,7 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
               {isSaving ? (
                 <Spinner size="sm" />
               ) : (
-                t('profile.saveAbout')
+                'Save About'
               )}
             </button>
           </div>
@@ -349,20 +345,18 @@ type SettingsTab =
   | 'advanced';
 
 const TAB_CONFIG = [
-  { id: 'profile', labelKey: 'tabs.profile', icon: UserRound },
-  { id: 'customization', labelKey: 'tabs.customization', icon: Palette },
-  { id: 'account', labelKey: 'tabs.account', icon: ShieldCheck },
-  { id: 'preferences', labelKey: 'tabs.preferences', icon: Settings2 },
-  { id: 'advanced', labelKey: 'tabs.advanced', icon: CloudDownload },
+  { id: 'profile', label: 'Profile', icon: UserRound },
+  { id: 'customization', label: 'Customization', icon: Palette },
+  { id: 'account', label: 'Account', icon: ShieldCheck },
+  { id: 'preferences', label: 'Preferences', icon: Settings2 },
+  { id: 'advanced', label: 'Data Management', icon: CloudDownload },
 ] as const satisfies readonly {
   id: SettingsTab;
-  labelKey: string;
+  label: string;
   icon: React.ElementType;
 }[];
 
 function SettingsScreen() {
-  const { t } = useTranslation('settings');
-  const { t: tCommon } = useTranslation('common');
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
@@ -454,7 +448,7 @@ function SettingsScreen() {
     onSuccess: (data: ILoginResponse) => {
       clearNativeDirty();
       setNativeDirty(false);
-      toast.success(t('toast.userUpdated'));
+      toast.success('User updated');
 
       setUser(data);
       aboutRef.current = data.about || '';
@@ -506,7 +500,7 @@ function SettingsScreen() {
       if (error instanceof AxiosError) {
         toast.error(getApiErrorMessage(error));
       } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
+        toast.error(error.message ? error.message : 'An error occurred');
       }
     },
   });
@@ -515,7 +509,7 @@ function SettingsScreen() {
   const { mutate: saveAbout, isPending: isSavingAbout } = useMutation({
     mutationFn: updateUserFn,
     onSuccess: (data: ILoginResponse) => {
-      toast.success(t('toast.aboutUpdated'));
+      toast.success('About updated');
       setUser(data);
       aboutRef.current = data.about || '';
       void queryClient.invalidateQueries({
@@ -531,7 +525,7 @@ function SettingsScreen() {
       if (error instanceof AxiosError) {
         toast.error(getApiErrorMessage(error));
       } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
+        toast.error(error.message ? error.message : 'An error occurred');
       }
     },
   });
@@ -559,7 +553,7 @@ function SettingsScreen() {
       },
       onError: (error) => {
         toast.error(
-          `${t('toast.preferenceSaveFailed')}: ${getApiErrorMessage(error)}`,
+          `${'Failed to save preference'}: ${getApiErrorMessage(error)}`,
         );
       },
     });
@@ -760,7 +754,7 @@ function SettingsScreen() {
       if (error instanceof AxiosError) {
         toast.error(getApiErrorMessage(error));
       } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
+        toast.error(error.message ? error.message : 'An error occurred');
       }
     },
   });
@@ -777,13 +771,13 @@ function SettingsScreen() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(t('toast.exportSuccess'));
+      toast.success('Data exported successfully!');
     },
     onError: (error) => {
       if (error instanceof AxiosError) {
-        toast.error(error.response?.data.message || t('toast.exportFailed'));
+        toast.error(error.response?.data.message || 'Failed to export data');
       } else {
-        toast.error(t('toast.exportFailed'));
+        toast.error('Failed to export data');
       }
     },
   });
@@ -801,7 +795,7 @@ function SettingsScreen() {
       if (error instanceof AxiosError) {
         toast.error(getApiErrorMessage(error));
       } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
+        toast.error(error.message ? error.message : 'An error occurred');
       }
     },
   });
@@ -823,10 +817,10 @@ function SettingsScreen() {
     onError: (error) => {
       if (error instanceof AxiosError) {
         toast.error(
-          error.response?.data.message || t('toast.apiKeyCreateFailed'),
+          error.response?.data.message || 'Failed to create API key',
         );
       } else {
-        toast.error(t('toast.apiKeyCreateFailed'));
+        toast.error('Failed to create API key');
       }
     },
   });
@@ -834,16 +828,16 @@ function SettingsScreen() {
   const { mutate: deleteApiKey, isPending: isDeletingKey } = useMutation({
     mutationFn: deleteApiKeyFn,
     onSuccess: () => {
-      toast.success(t('toast.apiKeyRevoked'));
+      toast.success('API key revoked');
       fetchApiKeys();
     },
     onError: (error) => {
       if (error instanceof AxiosError) {
         toast.error(
-          error.response?.data.message || t('toast.apiKeyRevokeFailed'),
+          error.response?.data.message || 'Failed to revoke API key',
         );
       } else {
-        toast.error(t('toast.apiKeyRevokeFailed'));
+        toast.error('Failed to revoke API key');
       }
     },
   });
@@ -860,7 +854,7 @@ function SettingsScreen() {
       'logFileImport',
     ) as HTMLInputElement;
     if (!logImportInput.files || logImportInput.files.length === 0) {
-      toast.error(t('toast.selectFile'));
+      toast.error('Please select a file');
       return;
     }
     const file = logImportInput.files[0];
@@ -873,7 +867,7 @@ function SettingsScreen() {
     if (!user) return;
     const inputValue = confirmUsernameRef.current?.value || '';
     if (inputValue !== user.username) {
-      toast.error(t('toast.usernameMismatch'));
+      toast.error('Username does not match. Data was not deleted.');
       return;
     }
     (document.getElementById('clear_data_modal') as HTMLDialogElement).close();
@@ -893,10 +887,10 @@ function SettingsScreen() {
       editor.insertSnippet(
         prefix,
         '',
-        t('markdown.snippets.heading', { level }),
+        `Heading ${level}`,
       );
     },
-    [t],
+    [],
   );
 
   const insertListItem = useCallback(
@@ -905,65 +899,65 @@ function SettingsScreen() {
       if (!editor) return;
       const bullet = ordered ? '1. ' : '- ';
       const prefix = `${editor.needsLineBreak() ? '\n' : ''}${bullet}`;
-      editor.insertSnippet(prefix, '', t('markdown.snippets.listItem'));
+      editor.insertSnippet(prefix, '', 'List item');
     },
-    [t],
+    [],
   );
 
   const insertQuote = useCallback(() => {
     const editor = aboutEditorRef.current;
     if (!editor) return;
     const prefix = `${editor.needsLineBreak() ? '\n' : ''}> `;
-    editor.insertSnippet(prefix, '', t('markdown.snippets.quote'));
-  }, [t]);
+    editor.insertSnippet(prefix, '', 'Quote text');
+  }, []);
 
   const insertCodeBlock = useCallback(() => {
     const editor = aboutEditorRef.current;
     if (!editor) return;
     const lineBreak = editor.needsLineBreak() ? '\n' : '';
     const prefix = `${lineBreak}\`\`\`\n`;
-    editor.insertSnippet(prefix, '\n```\n', t('markdown.snippets.code'));
-  }, [t]);
+    editor.insertSnippet(prefix, '\n```\n', 'code sample');
+  }, []);
 
   const insertBold = useCallback(() => {
     aboutEditorRef.current?.insertSnippet(
       '**',
       '**',
-      t('markdown.snippets.bold'),
+      'bold text',
     );
-  }, [t]);
+  }, []);
 
   const insertItalic = useCallback(() => {
     aboutEditorRef.current?.insertSnippet(
       '*',
       '*',
-      t('markdown.snippets.italic'),
+      'italic text',
     );
-  }, [t]);
+  }, []);
 
   const insertInlineCode = useCallback(() => {
     aboutEditorRef.current?.insertSnippet(
       '`',
       '`',
-      t('markdown.snippets.inlineCode'),
+      'code',
     );
-  }, [t]);
+  }, []);
 
   const insertLink = useCallback(() => {
     aboutEditorRef.current?.insertSnippet(
       '[',
       '](https://example.com)',
-      t('markdown.snippets.link'),
+      'link text',
     );
-  }, [t]);
+  }, []);
 
   const insertSpoiler = useCallback(() => {
     aboutEditorRef.current?.insertSnippet(
       '||',
       '||',
-      t('markdown.snippets.spoiler'),
+      'spoiler text',
     );
-  }, [t]);
+  }, []);
 
   async function handleUpdateUser(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -981,7 +975,7 @@ function SettingsScreen() {
 
     if (displayName.trim() !== (user?.displayName ?? '')) {
       if (displayNameLength(displayName) > DISPLAY_NAME_MAX_LENGTH) {
-        toast.error(t('profile.displayNameTooLong', { max: DISPLAY_NAME_MAX_LENGTH }));
+        toast.error(`Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or less`);
         return;
       }
       formData.append('displayName', displayName.trim());
@@ -1316,7 +1310,7 @@ function SettingsScreen() {
     if (!file) return;
 
     if (file.size > avatarMaxSizeBytes) {
-      toast.error(t('profile.avatarTooLarge', { size: avatarMaxSizeMb }));
+      toast.error(`Avatar must be smaller than ${avatarMaxSizeMb}MB`);
       e.target.value = '';
       return;
     }
@@ -1338,7 +1332,7 @@ function SettingsScreen() {
     if (!file) return;
 
     if (file.size > bannerMaxSizeBytes) {
-      toast.error(t('profile.bannerTooLarge', { size: bannerMaxSizeMb }));
+      toast.error(`Banner must be smaller than ${bannerMaxSizeMb}MB`);
       e.target.value = '';
       return;
     }
@@ -1367,8 +1361,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={() => insertHeading(1)}
-        title={t('markdown.heading1')}
-        aria-label={t('markdown.a11y.heading1')}
+        title="Heading 1"
+        aria-label="Insert heading level 1"
       >
         <Heading1 className="w-4 h-4" />
       </button>
@@ -1376,8 +1370,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={() => insertHeading(2)}
-        title={t('markdown.heading2')}
-        aria-label={t('markdown.a11y.heading2')}
+        title="Heading 2"
+        aria-label="Insert heading level 2"
       >
         <Heading2 className="w-4 h-4" />
       </button>
@@ -1385,8 +1379,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={() => insertHeading(3)}
-        title={t('markdown.heading3')}
-        aria-label={t('markdown.a11y.heading3')}
+        title="Heading 3"
+        aria-label="Insert heading level 3"
       >
         <Heading3 className="w-4 h-4" />
       </button>
@@ -1398,8 +1392,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertBold}
-        title={t('markdown.bold')}
-        aria-label={t('markdown.a11y.bold')}
+        title="Bold"
+        aria-label="Insert bold text"
       >
         <Bold className="w-4 h-4" />
       </button>
@@ -1407,8 +1401,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertItalic}
-        title={t('markdown.italic')}
-        aria-label={t('markdown.a11y.italic')}
+        title="Italic"
+        aria-label="Insert italic text"
       >
         <Italic className="w-4 h-4" />
       </button>
@@ -1416,8 +1410,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertInlineCode}
-        title={t('markdown.inlineCode')}
-        aria-label={t('markdown.a11y.inlineCode')}
+        title="Inline code"
+        aria-label="Insert inline code"
       >
         <Type className="w-4 h-4" />
       </button>
@@ -1425,8 +1419,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertCodeBlock}
-        title={t('markdown.codeBlock')}
-        aria-label={t('markdown.a11y.codeBlock')}
+        title="Code block"
+        aria-label="Insert code block"
       >
         <Code className="w-4 h-4" />
       </button>
@@ -1438,8 +1432,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={() => insertListItem(false)}
-        title={t('markdown.bulletedList')}
-        aria-label={t('markdown.a11y.bulletedList')}
+        title="Bulleted list"
+        aria-label="Insert bulleted list"
       >
         <List className="w-4 h-4" />
       </button>
@@ -1447,8 +1441,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={() => insertListItem(true)}
-        title={t('markdown.numberedList')}
-        aria-label={t('markdown.a11y.numberedList')}
+        title="Numbered list"
+        aria-label="Insert numbered list"
       >
         <ListOrdered className="w-4 h-4" />
       </button>
@@ -1456,8 +1450,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertQuote}
-        title={t('markdown.quote')}
-        aria-label={t('markdown.a11y.quote')}
+        title="Quote"
+        aria-label="Insert quote"
       >
         <Quote className="w-4 h-4" />
       </button>
@@ -1469,8 +1463,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertLink}
-        title={t('markdown.link')}
-        aria-label={t('markdown.a11y.link')}
+        title="Link"
+        aria-label="Insert link"
       >
         <LinkIcon className="w-4 h-4" />
       </button>
@@ -1478,8 +1472,8 @@ function SettingsScreen() {
         type="button"
         className="btn btn-ghost btn-xs"
         onClick={insertSpoiler}
-        title={t('markdown.spoiler')}
-        aria-label={t('markdown.a11y.spoiler')}
+        title="Spoiler"
+        aria-label="Insert spoiler"
       >
         <EyeOff className="w-4 h-4" />
       </button>
@@ -1497,8 +1491,8 @@ function SettingsScreen() {
           setImageAlt('');
           setIsImageModalOpen(true);
         }}
-        title={t('markdown.image')}
-        aria-label={t('markdown.a11y.image')}
+        title="Image"
+        aria-label="Insert image"
       >
         <ImageIcon className="w-4 h-4" />
       </button>
@@ -1508,7 +1502,7 @@ function SettingsScreen() {
           type="button"
           className={`btn btn-xs ${aboutViewMode === 'edit' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setAboutViewMode('edit')}
-          title={t('markdown.editOnly')}
+          title="Edit only"
         >
           <Code className="w-3 h-3" />
         </button>
@@ -1516,7 +1510,7 @@ function SettingsScreen() {
           type="button"
           className={`btn btn-xs ${aboutViewMode === 'split' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setAboutViewMode('split')}
-          title={t('markdown.splitView')}
+          title="Split view"
         >
           <SplitSquareHorizontal className="w-3 h-3" />
         </button>
@@ -1524,7 +1518,7 @@ function SettingsScreen() {
           type="button"
           className={`btn btn-xs ${aboutViewMode === 'preview' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setAboutViewMode('preview')}
-          title={t('markdown.previewOnly')}
+          title="Preview only"
         >
           <Eye className="w-3 h-3" />
         </button>
@@ -1569,23 +1563,23 @@ function SettingsScreen() {
       >
         <div className="modal-box">
           <h3 className="font-bold text-lg text-error mb-2">
-            {t('danger.clearAll')}
+            Clear All Data
           </h3>
           <p className="text-base-content/70 mb-4">
-            {t('danger.deleteWarning')}{' '}
+            This will permanently delete all your logs and statistics. This action{' '}
             <span className="font-bold text-error">
-              {t('danger.cannotBeUndone')}
+              cannot be undone
             </span>
             .
           </p>
           <p className="text-base-content/70 mb-4">
-            {t('danger.confirmUsername')}{' '}
+            To confirm, type your username:{' '}
             <span className="font-bold">{user?.username}</span>
           </p>
           <input
             type="text"
             className="input w-full mb-4"
-            placeholder={t('account.usernamePlaceholder')}
+            placeholder="Enter your username"
             ref={confirmUsernameRef}
             onChange={(e) => {
               setIsUsernameMatch(e.target.value === user?.username);
@@ -1602,7 +1596,7 @@ function SettingsScreen() {
                   setIsUsernameMatch(false);
                 }}
               >
-                {t('common.cancel')}
+                Cancel
               </button>
             </form>
             <button
@@ -1615,7 +1609,7 @@ function SettingsScreen() {
               ) : (
                 <>
                   <Trash2 className="h-4 w-4" />
-                  {t('danger.clearAll')}
+                  Clear All Data
                 </>
               )}
             </button>
@@ -1636,7 +1630,7 @@ function SettingsScreen() {
       </dialog>
 
       <ImageCropDialog
-        title={t('crop.avatarTitle')}
+        title="Crop Avatar"
         imageSrc={avatarSrc}
         isOpen={showAvatarCrop}
         aspect={1}
@@ -1649,7 +1643,7 @@ function SettingsScreen() {
       />
 
       <ImageCropDialog
-        title={t('crop.bannerTitle')}
+        title="Crop Banner"
         imageSrc={bannerSrc}
         isOpen={showBannerCrop}
         aspect={BANNER_ASPECT_RATIO}
@@ -1668,7 +1662,7 @@ function SettingsScreen() {
             bg-base-100 band here was the only one in the app. */}
         <div className="native-web-only mb-8">
           <h1 className="text-3xl font-bold text-base-content mb-2">
-            {t('header.title')}
+            Settings
           </h1>
         </div>
 
@@ -1677,7 +1671,7 @@ function SettingsScreen() {
             <div className="card surface sticky top-[calc(var(--site-header-offset)+1.5rem)] follow-site-header">
               <div className="card-body p-2">
                 <nav className="flex flex-row lg:flex-col gap-1">
-                  {TAB_CONFIG.map(({ id, labelKey, icon: Icon }) => (
+                  {TAB_CONFIG.map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       type="button"
@@ -1688,7 +1682,7 @@ function SettingsScreen() {
      ? 'bg-primary text-primary-content shadow-sm'
      : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
  }`}
-                      aria-label={t(labelKey)}
+                      aria-label={label}
                       aria-current={activeTab === id ? 'page' : undefined}
                       onClick={() => {
                         setActiveTab(id);
@@ -1704,7 +1698,7 @@ function SettingsScreen() {
                       }}
                     >
                       <Icon className="h-4 w-4 flex-shrink-0" />
-                      <span className="hidden sm:block">{t(labelKey)}</span>
+                      <span className="hidden sm:block">{label}</span>
                     </button>
                   ))}
                 </nav>
@@ -1723,14 +1717,14 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-2xl font-bold">
-                          {t('profile.tab')}
+                          Profile
                         </h2>
                       </div>
                     </div>
 
                     <form onSubmit={handleUpdateProfile} className="space-y-8">
                       <Field
-                        label={t('profile.displayName')}
+                        label="Display name"
                         aside={`${displayNameLength(displayName)}/${DISPLAY_NAME_MAX_LENGTH}`}
                       >
                         <input
@@ -1743,8 +1737,8 @@ function SettingsScreen() {
                       </Field>
 
                       <Field
-                        label={t('profile.about')}
-                        aside={t('profile.markdownSupported')}
+                        label="About Me"
+                        aside="Markdown supported"
                       >
                         {MarkdownToolbar}
 
@@ -1774,7 +1768,7 @@ function SettingsScreen() {
                               {aboutViewMode === 'split' && (
                                 <div className="text-xs text-base-content/70 font-medium uppercase tracking-wide mb-3 flex items-center gap-1">
                                   <Eye className="w-3 h-3" />
-                                  {t('profile.preview')}
+                                  Preview
                                 </div>
                               )}
                               {renderedAboutPreview ? (
@@ -1785,8 +1779,8 @@ function SettingsScreen() {
                               ) : (
                                 <p className="text-base-content/70 text-sm italic">
                                   {aboutViewMode === 'preview'
-                                    ? t('profile.previewEmpty')
-                                    : t('profile.previewPlaceholder')}
+                                    ? 'Nothing to preview yet. Start typing in the editor.'
+                                    : 'Preview will appear here...'}
                                 </p>
                               )}
                             </div>
@@ -1794,7 +1788,7 @@ function SettingsScreen() {
                         </div>
                       </Field>
 
-                      <Field label={t('profile.avatar')}>
+                      <Field label="Avatar">
                         <div className="flex flex-col sm:flex-row gap-4 items-start">
                           <div className="flex-1 w-full">
                             <div className="join w-full">
@@ -1816,7 +1810,7 @@ function SettingsScreen() {
                                     }
                                   >
                                     <RotateCcw className="w-4 h-4" />
-                                    {t('profile.undoRemove')}
+                                    Undo
                                   </button>
                                 ) : (
                                   <button
@@ -1825,27 +1819,23 @@ function SettingsScreen() {
                                     onClick={handleRemoveAvatarClick}
                                   >
                                     <Trash2 className="w-4 h-4" />
-                                    {t('profile.removeAvatar')}
+                                    Remove avatar
                                   </button>
                                 ))}
                             </div>
                             <label className="label pt-1 flex flex-col items-start gap-1">
                               <span className="text-base-content/70 leading-relaxed">
-                                {t('profile.allowedFormats', {
-                                  gif: ', GIF',
-                                  maxSize: avatarMaxSizeMb,
-                                  dimensions: AVATAR_DIMENSIONS,
-                                })}
+                                {`Allowed Formats: JPEG, PNG, WebP, GIF. Max size: ${avatarMaxSizeMb} MB. Optimal dimensions: ${AVATAR_DIMENSIONS}`}
                               </span>
                               {avatarHasPendingCrop && (
                                 <span className="text-success">
-                                  {t('profile.avatarCropped')}
+                                  Cropped avatar ready to upload
                                 </span>
                               )}
                               {canToggleAvatarRemoval &&
                                 avatarMarkedForRemoval && (
                                   <span className="text-warning">
-                                    {t('profile.removeAvatarPending')}
+                                    Avatar will be removed when you save
                                   </span>
                                 )}
                             </label>
@@ -1865,7 +1855,7 @@ function SettingsScreen() {
                               !avatarMarkedForRemoval && (
                                 <img
                                   src={user.avatar}
-                                  alt={t('profile.currentAvatarAlt')}
+                                  alt="Current avatar"
                                   className="rounded-lg border-2 border-base-300 shadow-sm object-cover"
                                   style={{
                                     width: 120,
@@ -1884,14 +1874,14 @@ function SettingsScreen() {
                             />
                             {avatarCropMetadata && !croppedAvatarFile && (
                               <span className="text-xs text-success text-center max-w-[120px]">
-                                {t('profile.gifCropOnSave')}
+                                GIF crop will be applied when you save
                               </span>
                             )}
                           </div>
                         </div>
                       </Field>
 
-                      <Field label={t('profile.banner')}>
+                      <Field label="Banner">
                         <div className="flex flex-col gap-4">
                           <div className="w-full">
                             <div className="join w-full">
@@ -1913,7 +1903,7 @@ function SettingsScreen() {
                                     }
                                   >
                                     <RotateCcw className="w-4 h-4" />
-                                    {t('profile.undoRemove')}
+                                    Undo
                                   </button>
                                 ) : (
                                   <button
@@ -1922,27 +1912,23 @@ function SettingsScreen() {
                                     onClick={handleRemoveBannerClick}
                                   >
                                     <Trash2 className="w-4 h-4" />
-                                    {t('profile.removeBanner')}
+                                    Remove banner
                                   </button>
                                 ))}
                             </div>
                             <label className="label pt-1 flex flex-col items-start gap-1">
                               <span className="text-base-content/70 leading-relaxed">
-                                {t('profile.allowedFormats', {
-                                  gif: ', GIF',
-                                  maxSize: bannerMaxSizeMb,
-                                  dimensions: BANNER_DIMENSIONS,
-                                })}
+                                {`Allowed Formats: JPEG, PNG, WebP, GIF. Max size: ${bannerMaxSizeMb} MB. Optimal dimensions: ${BANNER_DIMENSIONS}`}
                               </span>
                               {bannerHasPendingCrop && (
                                 <span className="text-success">
-                                  {t('profile.bannerCropped')}
+                                  Cropped banner ready to upload
                                 </span>
                               )}
                               {canToggleBannerRemoval &&
                                 bannerMarkedForRemoval && (
                                   <span className="text-warning">
-                                    {t('profile.removeBannerPending')}
+                                    Banner will be removed when you save
                                   </span>
                                 )}
                             </label>
@@ -1953,7 +1939,7 @@ function SettingsScreen() {
                             !bannerMarkedForRemoval && (
                               <img
                                 src={user.banner}
-                                alt={t('profile.currentBannerAlt')}
+                                alt="Current banner"
                                 className="rounded-lg border-2 border-base-300 shadow-sm object-cover object-center w-full"
                                 style={{
                                   aspectRatio: BANNER_ASPECT_CSS,
@@ -1970,7 +1956,7 @@ function SettingsScreen() {
                           />
                           {bannerCropMetadata && !croppedBannerFile && (
                             <span className="text-xs text-success">
-                              {t('profile.gifCropOnSave')}
+                              GIF crop will be applied when you save
                             </span>
                           )}
                         </div>
@@ -1985,12 +1971,12 @@ function SettingsScreen() {
                           {isPending ? (
                             <>
                               <Spinner size="sm" />
-                              {t('profile.saving')}
+                              Saving...
                             </>
                           ) : (
                             <>
                               <Check className="h-4 w-4" />
-                              {t('profile.save')}
+                              Save Profile
                             </>
                           )}
                         </button>
@@ -2015,30 +2001,28 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-2xl font-bold">
-                          {t('account.tab')}
+                          Account
                         </h2>
                         <p className="text-base-content/70">
-                          {t('account.subtitle')}
+                          Change the username in your profile links.
                         </p>
                       </div>
                     </div>
 
                     <form onSubmit={handleUpdateUser} className="space-y-6">
-                      <Field label={t('account.username')} className="w-full">
+                      <Field label="Username" className="w-full">
                         <input
                           type="text"
                           className="input focus:input-secondary transition-colors w-full"
                           placeholder={
-                            user?.username || t('account.usernamePlaceholder')
+                            user?.username || 'Enter your username'
                           }
                           value={username}
                           onChange={(e) => setUsername(e.target.value)}
                         />
                         <label className="label">
                           <span className="text-base-content/70">
-                            {t('account.currentUsername', {
-                              username: user?.username || t('account.notSet'),
-                            })}
+                            {`Current: ${user?.username || 'Not set'}`}
                           </span>
                         </label>
                       </Field>
@@ -2055,12 +2039,12 @@ function SettingsScreen() {
                           {isPending ? (
                             <>
                               <Spinner size="sm" />
-                              {t('account.updating')}
+                              Updating...
                             </>
                           ) : (
                             <>
                               <KeyRound className="h-4 w-4" />
-                              {t('account.update')}
+                              Update Account
                             </>
                           )}
                         </button>
@@ -2077,10 +2061,10 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-xl font-bold text-error">
-                          {t('danger.title')}
+                          Danger Zone
                         </h2>
                         <p className="text-error/70 text-sm">
-                          {t('danger.subtitle')}
+                          Irreversible actions
                         </p>
                       </div>
                     </div>
@@ -2088,9 +2072,9 @@ function SettingsScreen() {
                     <div className="alert alert-error alert-soft mb-4">
                       <XCircle className="stroke-current shrink-0 h-6 w-6" />
                       <div>
-                        <h3 className="font-bold">{t('danger.warning')}</h3>
+                        <h3 className="font-bold">Warning!</h3>
                         <div className="text-xs">
-                          {t('danger.irreversibleNote')}
+                          This action cannot be undone and will permanently delete all your data.
                         </div>
                       </div>
                     </div>
@@ -2106,7 +2090,7 @@ function SettingsScreen() {
                       }
                     >
                       <Trash2 className="h-5 w-5" />
-                      {t('danger.clearAll')}
+                      Clear All Data
                     </button>
                   </div>
                 </div>
@@ -2124,7 +2108,7 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-2xl font-bold">
-                          {t('preferences.title')}
+                          Preferences
                         </h2>
                       </div>
                     </div>
@@ -2132,14 +2116,14 @@ function SettingsScreen() {
                     <div className="space-y-6">
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium">
-                          {t('preferences.theme')}
+                          Theme
                         </legend>
                         <ThemeSwitcher />
                       </fieldset>
 
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium gap-2">
-                          {t('preferences.weekStartsOn')}
+                          Week starts on
                           {isPreferencesPending && (
                             <Spinner size="sm" />
                           )}
@@ -2152,14 +2136,14 @@ function SettingsScreen() {
                           }
                           disabled={isPending || isPreferencesPending}
                         >
-                          <option value={1}>{t('preferences.monday')}</option>
-                          <option value={0}>{t('preferences.sunday')}</option>
+                          <option value={1}>Monday</option>
+                          <option value={0}>Sunday</option>
                         </DropdownSelect>
                       </fieldset>
 
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium gap-2">
-                          {t('preferences.dayStartHour')}
+                          Next day starts at
                           {isPreferencesPending && (
                             <Spinner size="sm" />
                           )}
@@ -2175,19 +2159,19 @@ function SettingsScreen() {
                           {DAY_START_HOURS.map((hour) => (
                             <option key={hour} value={hour}>
                               {hour === 0
-                                ? t('preferences.dayStartMidnight')
+                                ? 'Midnight (default)'
                                 : `${String(hour).padStart(2, '0')}:00`}
                             </option>
                           ))}
                         </DropdownSelect>
                         <p className="label text-base-content/70 text-wrap">
-                          {t('preferences.dayStartHourHint')}
+                          Activity before this hour counts toward the previous day for streaks and daily goals. Useful if you stay up late.
                         </p>
                       </fieldset>
 
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium gap-2">
-                          {t('preferences.timezone')}
+                          Timezone
                           {isPreferencesPending && (
                             <Spinner size="sm" />
                           )}
@@ -2203,7 +2187,7 @@ function SettingsScreen() {
                         <label className="flex w-full cursor-pointer items-center justify-between gap-4">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span className="font-medium">
-                              {t('preferences.blurAdult')}
+                              Blur Adult Content
                             </span>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
@@ -2225,7 +2209,7 @@ function SettingsScreen() {
                         <label className="flex w-full cursor-pointer items-center justify-between gap-4">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span className="font-medium">
-                              {t('preferences.hideAdultFromSearch')}
+                              Hide adult media from search results
                             </span>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
@@ -2256,7 +2240,7 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-2xl font-bold">
-                          {t('tags.title')}
+                          Tags
                         </h2>
                       </div>
                     </div>
@@ -2277,7 +2261,7 @@ function SettingsScreen() {
                       </div>
                       <div>
                         <h2 className="text-2xl font-bold">
-                          {t('data.title')}
+                          Data Management
                         </h2>
                       </div>
                     </div>
@@ -2286,7 +2270,7 @@ function SettingsScreen() {
                       <div>
                         <h3 className="font-semibold mb-3 text-base-content flex items-center gap-2">
                           <CloudUpload className="h-4 w-4 text-info" />
-                          {t('data.importFrom')}
+                          Import from File
                         </h3>
                         <form onSubmit={handleFileImport} className="space-y-3">
                           <input
@@ -2307,7 +2291,7 @@ function SettingsScreen() {
                             }
                           >
                             <HelpCircle className="w-4 h-4" />
-                            {t('data.csvFormatHelp')}
+                            CSV Format Help
                           </button>
                           <button
                             type="submit"
@@ -2317,12 +2301,12 @@ function SettingsScreen() {
                             {isImportPending ? (
                               <>
                                 <Spinner size="sm" />
-                                {t('data.importing')}
+                                Importing...
                               </>
                             ) : (
                               <>
                                 <CloudUpload className="h-5 w-5" />
-                                {t('data.import')}
+                                Import File
                               </>
                             )}
                           </button>
@@ -2334,7 +2318,7 @@ function SettingsScreen() {
                       <div>
                         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
                           <Download className="h-4 w-4 text-success" />
-                          {t('data.export')}
+                          Export Data
                         </h3>
                         <button
                           type="button"
@@ -2345,12 +2329,12 @@ function SettingsScreen() {
                           {isExportPending ? (
                             <>
                               <Spinner size="sm" />
-                              {t('data.exporting')}
+                              Exporting...
                             </>
                           ) : (
                             <>
                               <Download className="h-5 w-5" />
-                              {t('data.exportCsv')}
+                              Export as CSV
                             </>
                           )}
                         </button>
@@ -2367,26 +2351,26 @@ function SettingsScreen() {
                       <div>
                         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
                           <Key className="h-4 w-4" />
-                          {t('apiKeys.title')}
+                          API Keys
                         </h3>
                         <p className="text-base-content/70 text-sm mb-3">
-                          {t('apiKeys.intro')}{' '}
+                          Generate API keys to interact with the NihongoTracker API programmatically. Use the{' '}
                           <a
                             href="/api/docs"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="link link-primary"
                           >
-                            {t('apiKeys.docs')}
+                            API documentation
                           </a>{' '}
-                          {t('apiKeys.introEnd')}
+                          to explore available endpoints.
                         </p>
 
                         <div className="flex gap-2 mb-4">
                           <input
                             type="text"
                             className="input focus:input-primary transition-colors flex-1"
-                            placeholder={t('apiKeys.namePlaceholder')}
+                            placeholder="Key name (e.g. My Script)"
                             value={apiKeyName}
                             maxLength={100}
                             onChange={(e) => setApiKeyName(e.target.value)}
@@ -2409,7 +2393,7 @@ function SettingsScreen() {
                             ) : (
                               <Plus className="h-4 w-4" />
                             )}
-                            {t('apiKeys.generate')}
+                            Generate
                           </button>
                         </div>
 
@@ -2455,7 +2439,7 @@ function SettingsScreen() {
                                   className="btn btn-ghost btn-xs"
                                   onClick={() => setNewlyCreatedKey(null)}
                                 >
-                                  {t('common.dismiss')}
+                                  Dismiss
                                 </button>
                               </div>
                             </div>
@@ -2468,7 +2452,7 @@ function SettingsScreen() {
                           </div>
                         ) : apiKeys.length === 0 ? (
                           <p className="text-base-content/70 text-sm text-center py-4">
-                            {t('apiKeys.empty')}
+                            No API keys yet.
                           </p>
                         ) : (
                           <div className="space-y-2">
@@ -2515,17 +2499,15 @@ function SettingsScreen() {
                                   disabled={isDeletingKey}
                                   onClick={async () => {
                                     const confirmed = await confirmDialog(
-                                      t('apiKeys.revokeConfirm', {
-                                        name: key.name,
-                                      }),
+                                      `Revoke the key "${key.name}"? Apps that use it stop working at once.`,
                                       {
                                         destructive: true,
-                                        confirmLabel: t('apiKeys.revoke'),
+                                        confirmLabel: 'Revoke key',
                                       },
                                     );
                                     if (confirmed) deleteApiKey(key._id);
                                   }}
-                                  title={t('apiKeys.revoke')}
+                                  title="Revoke key"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -2551,27 +2533,27 @@ function SettingsScreen() {
       >
         <div className="modal-box space-y-4">
           <h3 className="font-bold text-lg">
-            {t('markdown.insertImageTitle')}
+            Insert Image
           </h3>
           <fieldset className="fieldset">
             <legend className="fieldset-legend">
-              {t('markdown.imageUrl')}
+              Image URL
             </legend>
             <input
               type="url"
               className="input"
-              placeholder={t('markdown.imageUrlPlaceholder')}
+              placeholder="https://example.com/image.png"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               ref={imageUrlInputRef}
             />
           </fieldset>
           <fieldset className="fieldset">
-            <legend className="fieldset-legend">{t('markdown.altText')}</legend>
+            <legend className="fieldset-legend">Alt text</legend>
             <input
               type="text"
               className="input"
-              placeholder={t('markdown.imageAltPlaceholder')}
+              placeholder="Describe the image"
               value={imageAlt}
               onChange={(e) => setImageAlt(e.target.value)}
             />
@@ -2582,23 +2564,23 @@ function SettingsScreen() {
               className="btn btn-ghost"
               onClick={() => setIsImageModalOpen(false)}
             >
-              {t('common.cancel')}
+              Cancel
             </button>
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => {
                 if (!imageUrl.trim()) {
-                  toast.error(t('toast.imageUrlRequired'));
+                  toast.error('Please provide an image URL');
                   return;
                 }
                 const url = imageUrl.trim();
-                const alt = imageAlt.trim() || t('markdown.snippets.imageAlt');
+                const alt = imageAlt.trim() || 'Image';
                 aboutEditorRef.current?.insertSnippet('![', `](${url})`, alt);
                 setIsImageModalOpen(false);
               }}
             >
-              {t('markdown.insert')}
+              Insert
             </button>
           </div>
         </div>
@@ -2612,15 +2594,15 @@ function SettingsScreen() {
         className="modal modal-bottom sm:modal-middle"
       >
         <div className="modal-box">
-          <h3 className="text-lg font-bold mb-4">{t('csvHelp.title')}</h3>
-          <p className="text-base-content/70 mb-4">{t('csvHelp.headerNote')}</p>
+          <h3 className="text-lg font-bold mb-4">Custom CSV Format</h3>
+          <p className="text-base-content/70 mb-4">Your CSV file should have the following columns as headers in the first row:</p>
           <div className="overflow-x-auto">
             <table className="table table-sm">
               <thead>
                 <tr>
-                  <th>{t('csvHelp.field')}</th>
-                  <th>{t('csvHelp.required')}</th>
-                  <th>{t('csvHelp.description')}</th>
+                  <th>Field</th>
+                  <th>Required</th>
+                  <th>Description</th>
                 </tr>
               </thead>
               <tbody>
@@ -2630,7 +2612,7 @@ function SettingsScreen() {
                   </td>
                   <td>
                     <span className="text-error font-semibold">
-                      {t('csvHelp.yes')}
+                      Yes
                     </span>
                   </td>
                   <td>
@@ -2644,7 +2626,7 @@ function SettingsScreen() {
                   </td>
                   <td>
                     <span className="text-error font-semibold">
-                      {t('csvHelp.yes')}
+                      Yes
                     </span>
                   </td>
                   <td>
@@ -2661,15 +2643,15 @@ function SettingsScreen() {
                       mediaId
                     </code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.mediaId')}</td>
+                  <td>No</td>
+                  <td>AniList, VNDB or content ID for the media</td>
                 </tr>
                 <tr>
                   <td>
                     <code className="badge badge-neutral badge-sm">time</code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.time')}</td>
+                  <td>No</td>
+                  <td>Time spent in minutes</td>
                 </tr>
                 <tr>
                   <td>
@@ -2677,8 +2659,8 @@ function SettingsScreen() {
                       characters
                     </code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.chars')}</td>
+                  <td>No</td>
+                  <td>Number of characters read</td>
                 </tr>
                 <tr>
                   <td>
@@ -2686,15 +2668,15 @@ function SettingsScreen() {
                       episodes
                     </code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.episodes')}</td>
+                  <td>No</td>
+                  <td>Number of episodes watched</td>
                 </tr>
                 <tr>
                   <td>
                     <code className="badge badge-neutral badge-sm">pages</code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.pages')}</td>
+                  <td>No</td>
+                  <td>Number of pages read</td>
                 </tr>
                 <tr>
                   <td>
@@ -2702,20 +2684,17 @@ function SettingsScreen() {
                       description
                     </code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
-                  <td>{t('csvHelp.descriptionField')}</td>
+                  <td>No</td>
+                  <td>Description or title of the media</td>
                 </tr>
                 <tr>
                   <td>
                     <code className="badge badge-neutral badge-sm">tags</code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
+                  <td>No</td>
                   <td>
-                    <Trans
-                      i18nKey="csvHelp.tags"
-                      ns="settings"
-                      components={{ code: <code className="text-xs" /> }}
-                    />
+                    Tag names separated by semicolons (e.g.{' '}
+                      <code className="text-xs">tag1;tag2</code>)
                   </td>
                 </tr>
                 <tr>
@@ -2724,27 +2703,25 @@ function SettingsScreen() {
                       language
                     </code>
                   </td>
-                  <td>{t('csvHelp.no')}</td>
+                  <td>No</td>
                   <td>
-                    <Trans
-                      i18nKey="csvHelp.language"
-                      ns="settings"
-                      components={{ code: <code className="text-xs" /> }}
-                    />
+                    Language code, such as <code className="text-xs">ja</code> or{' '}
+                      <code className="text-xs">zh</code>. Without it, the log gets the
+                      language of the last log of its title, or your first language.
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
           <div className="mt-4 p-3 surface-muted">
-            <p className="text-sm font-semibold mb-1">{t('csvHelp.example')}</p>
+            <p className="text-sm font-semibold mb-1">Example:</p>
             <code className="text-xs block whitespace-pre-wrap text-base-content/80">
               {`date,type,mediaId,time,characters,episodes,pages,description,tags\n2025-01-15,reading,,60,5000,,,My Novel,novels;fiction\n2025-01-16,anime,21,24,,2,,Anime Title,`}
             </code>
           </div>
           <div className="modal-action">
             <form method="dialog">
-              <button className="btn btn-primary">{t('account.gotIt')}</button>
+              <button className="btn btn-primary">Got it!</button>
             </form>
           </div>
         </div>
@@ -2765,7 +2742,6 @@ type SortableWidgetRowProps = {
   label: string;
   description?: string;
   visible: boolean;
-  ownerOnly?: boolean;
   onToggle: () => void;
 };
 
@@ -2774,10 +2750,8 @@ function SortableWidgetRow({
   label,
   description,
   visible,
-  ownerOnly,
   onToggle,
 }: SortableWidgetRowProps) {
-  const { t } = useTranslation('settings');
   const {
     attributes,
     listeners,
@@ -2804,21 +2778,14 @@ function SortableWidgetRow({
       <button
         type="button"
         className="cursor-grab touch-none text-base-content/70 hover:text-base-content/70 active:cursor-grabbing"
-        aria-label={t('layout.dragToReorder')}
+        aria-label="Drag to reorder"
         {...attributes}
         {...listeners}
       >
         <GripVertical className="h-4 w-4" />
       </button>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate font-medium">{label}</span>
-          {ownerOnly && (
-            <span className="badge badge-ghost badge-xs shrink-0">
-              {t('layout.onlyYou')}
-            </span>
-          )}
-        </div>
+        <span className="block truncate font-medium">{label}</span>
         {description && (
           <p className="truncate text-xs text-base-content/70">{description}</p>
         )}
@@ -2827,9 +2794,9 @@ function SortableWidgetRow({
         type="button"
         onClick={onToggle}
         className="btn btn-ghost btn-sm btn-square"
-        title={visible ? t('profileWidgets.hide') : t('profileWidgets.show')}
+        title={visible ? 'Hide widget' : 'Show widget'}
         aria-label={
-          visible ? t('profileWidgets.hide') : t('profileWidgets.show')
+          visible ? 'Hide widget' : 'Show widget'
         }
       >
         {visible ? (
@@ -2843,8 +2810,6 @@ function SortableWidgetRow({
 }
 
 function ProfileLayoutEditor() {
-  const { t } = useTranslation('settings');
-  const tSettings = t;
   const { user, setUser } = useUserDataStore();
   const queryClient = useQueryClient();
   const [layout, setLayout] = useState<ProfileWidgetLayout[]>(() =>
@@ -2877,12 +2842,10 @@ function ProfileLayoutEditor() {
     onError: (error) => {
       if (error instanceof AxiosError) {
         toast.error(
-          t('toast.layoutSaveFailedDetail', {
-            message: error.response?.data?.message ?? '',
-          }),
+          `Failed to save layout: ${error.response?.data?.message ?? ''}`,
         );
       } else {
-        toast.error(t('toast.layoutSaveFailed'));
+        toast.error('Failed to save profile layout');
       }
     },
   });
@@ -2920,8 +2883,8 @@ function ProfileLayoutEditor() {
               <LayoutList className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <h2 className="text-2xl font-bold">{t('layout.title')}</h2>
-              <p className="text-base-content/70">{t('layout.subtitle')}</p>
+              <h2 className="text-2xl font-bold">Profile Layout</h2>
+              <p className="text-base-content/70">Drag to reorder the widgets on your profile, or hide the ones you don't want to show.</p>
             </div>
           </div>
           <button
@@ -2929,10 +2892,10 @@ function ProfileLayoutEditor() {
             onClick={resetDefault}
             className="btn btn-ghost btn-sm gap-1"
             disabled={isPending}
-            title={t('layout.resetTitle')}
+            title="Reset to default order"
           >
             <RotateCcw className="h-4 w-4" />
-            {t('common.reset')}
+            Reset
           </button>
         </div>
 
@@ -2953,12 +2916,11 @@ function ProfileLayoutEditor() {
                   <SortableWidgetRow
                     key={w.id}
                     id={w.id}
-                    label={tSettings(meta.labelKey)}
+                    label={meta.label}
                     description={
-                      meta.descriptionKey && tSettings(meta.descriptionKey)
+                      meta.description
                     }
                     visible={w.visible}
-                    ownerOnly={meta.ownerOnly}
                     onToggle={() => toggleVisibility(w.id)}
                   />
                 );
@@ -2968,7 +2930,7 @@ function ProfileLayoutEditor() {
         </DndContext>
 
         <p className="mt-3 text-xs text-base-content/70">
-          {t('layout.autosaveNote')}
+          Changes save automatically and apply to how everyone sees your profile.
         </p>
       </div>
     </div>

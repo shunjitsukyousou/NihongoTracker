@@ -3,7 +3,6 @@ import QueryError from '../ui/QueryError';
 import DropdownSelect from '../ui/DropdownSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import { Info, Lock } from 'lucide-react';
@@ -21,7 +20,7 @@ import {
   getHeatmapCellColor,
   getNameEffectRender,
   getProfileAccentStyle,
-  getSignatureStatValue,
+  getSignatureStatText,
   resolveAccentColor,
 } from '../../utils/customization';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -45,6 +44,65 @@ import type {
 } from '../../types';
 import { displayNameOf } from '../../utils/displayName';
 
+const NAME_EFFECT_LABELS = {
+  none: 'None',
+  gradient: 'Gradient',
+  glow: 'Glow',
+  shimmer: 'Shimmer',
+  aura: 'Rainbow aura',
+};
+
+const AVATAR_FRAME_LABELS = {
+  text: 'Text',
+  none: 'None',
+  gradient: 'Custom gradient',
+  aura: 'Aura',
+  bronze: 'Bronze',
+  silver: 'Silver',
+  gold: 'Gold',
+  sakura: 'Sakura',
+  neon: 'Neon',
+  rainbow: 'Rainbow',
+  hearts: 'Hearts',
+  petals: 'Petals',
+  starlight: 'Starlight',
+  sigil: 'Crimson sigil',
+  fireflies: 'Fireflies',
+  constellations: 'Constellations',
+  segmented: 'Segmented',
+  sweep: 'Sweep',
+  electric: 'Electroshock',
+  crystal: 'Crystal',
+};
+
+const SIGNATURE_STAT_LABELS = {
+  chars: 'Characters read',
+  hours: 'Total hours',
+  logs: 'Logs',
+  xp: 'Total XP',
+  none: 'None',
+  streak: 'Current streak',
+  level: 'Level',
+};
+
+const PROFILE_ACCENT_LABELS = {
+  custom: 'Custom',
+  sakura: 'Sakura',
+  default: 'Theme',
+  ocean: 'Ocean',
+  forest: 'Forest',
+  retro: 'Retro',
+  mono: 'Monochrome',
+};
+
+const BANNER_EFFECT_LABELS = {
+  none: 'None',
+  sakura: 'Sakura petals',
+  fireflies: 'Fireflies',
+  snow: 'Snow',
+  stars: 'Stars',
+};
+
 const DEFAULT_COLOR_1 = '#7c3aed';
 const DEFAULT_COLOR_2 = '#ec4899';
 const DEFAULT_ACCENT_COLOR = '#7c3aed';
@@ -57,12 +115,8 @@ const DEFAULT_ACCENT_COLOR = '#7c3aed';
  * changing a tier rule) needs no change here.
  */
 export default function CustomizationSettings() {
-  const { t } = useTranslation('settings');
-  const { t: nt } = useTranslation('nav');
   const [nativeDirty, setNativeDirty] = useState(false);
   const clearNativeDirty = useNativeUnsavedChanges(nativeDirty);
-  const { t: tProfile } = useTranslation('profile');
-  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
   const prefersReducedMotion = useReducedMotion();
@@ -101,7 +155,7 @@ export default function CustomizationSettings() {
     onSuccess: (result) => {
       clearNativeDirty();
       setNativeDirty(false);
-      toast.success(t('customization.saved'));
+      toast.success('Customization updated');
       if (user) {
         setUser({ ...user, customization: result.customization });
       }
@@ -114,7 +168,7 @@ export default function CustomizationSettings() {
       toast.error(
         error instanceof AxiosError
           ? getApiErrorMessage(error)
-          : tCommon('errors.generic')
+          : 'An error occurred'
       );
     },
   });
@@ -126,7 +180,7 @@ export default function CustomizationSettings() {
     : '';
 
   const previewEffect = getNameEffectRender(draft);
-  const previewSignature = getSignatureStatValue(
+  const previewSignature = getSignatureStatText(
     draft.signatureStat,
     draft.signatureStat && draft.signatureStat !== 'none'
       ? data?.signatureValues?.[draft.signatureStat]
@@ -150,9 +204,7 @@ export default function CustomizationSettings() {
   }): string {
     switch (option.lockReason) {
       case 'level':
-        return t('customization.locks.level', {
-          level: option.requirement ?? 0,
-        });
+        return `Reach level ${option.requirement ?? 0}`;
       default:
         return '';
     }
@@ -191,7 +243,7 @@ export default function CustomizationSettings() {
     );
   }
 
-  if (isMobileApp() && !isLoading && !options) return <div className="alert flex flex-col items-start" role="alert"><p>{navigator.onLine ? nt('native.unavailable') : nt('native.offline')}</p><Button onClick={() => void refetch()}>{nt('native.retry')}</Button></div>;
+  if (isMobileApp() && !isLoading && !options) return <div className="alert flex flex-col items-start" role="alert"><p>{navigator.onLine ? 'This screen could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetch()}>Retry</Button></div>;
   if (!isLoading && !options && error) {
     return (
       <QueryError
@@ -216,9 +268,9 @@ export default function CustomizationSettings() {
           <Info className="h-5 w-5 shrink-0" />
           <div>
             <h3 className="font-semibold">
-              {t('customization.reducedMotionTitle')}
+              Animations are paused on your device
             </h3>
-            <p className="text-sm">{t('customization.reducedMotionBody')}</p>
+            <p className="text-sm">Your system has "reduce motion" turned on, so animated cosmetics (shimmer, name aura, animated frames, banner particles) are shown still instead of moving. Everyone else sees them animate.</p>
           </div>
         </div>
       )}
@@ -226,7 +278,7 @@ export default function CustomizationSettings() {
       <div className="card surface">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.previewTitle')}
+            Preview
           </h2>
 
           <div
@@ -268,11 +320,7 @@ export default function CustomizationSettings() {
                   </div>
                   {previewSignature && (
                     <p className="text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                      {tProfile(previewSignature.labelKey, {
-                        value: previewSignature.decimal
-                          ? previewSignature.value.toFixed(1)
-                          : previewSignature.value.toLocaleString(),
-                      })}
+                      {previewSignature}
                     </p>
                   )}
                 </div>
@@ -282,16 +330,16 @@ export default function CustomizationSettings() {
         </div>
       </div>
 
-      <CustomizationGroup title={t('customization.nameEffect')}>
+      <CustomizationGroup title="Name effect">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.nameEffect')}
+            Name effect
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.nameEffects.map((option) =>
               optionButton<NameEffect>(
                 option,
-                t(`customization.nameEffects.${option.value}`),
+                NAME_EFFECT_LABELS[option.value],
                 (draft.nameEffect ?? 'none') === option.value,
                 () =>
                   setDraft((prev) => ({ ...prev, nameEffect: option.value })),
@@ -303,7 +351,7 @@ export default function CustomizationSettings() {
             <div className="mt-4 flex flex-wrap items-end gap-4">
               <label>
                 <span className="mb-1 block text-xs">
-                  {t('customization.color1')}
+                  Color 1
                 </span>
                 <input
                   type="color"
@@ -320,7 +368,7 @@ export default function CustomizationSettings() {
               </label>
               <label>
                 <span className="mb-1 block text-xs">
-                  {t('customization.color2')}
+                  Color 2
                 </span>
                 <input
                   type="color"
@@ -346,7 +394,7 @@ export default function CustomizationSettings() {
                   }))
                 }
               >
-                {t('customization.resetColors')}
+                Use theme colors
               </button>
               {!options.customNameColors.unlocked && (
                 <span className="flex items-center gap-1 text-xs text-warning">
@@ -359,7 +407,7 @@ export default function CustomizationSettings() {
           {draft.nameEffect === 'aura' && (
             <div className="mt-4 grid max-w-xl gap-4 sm:grid-cols-2">
               <Field
-                label={t('customization.namePulseIntensity')}
+                label="Pulse intensity"
                 aside={`${draft.namePulseIntensity ?? 60}%`}
               >
                 {(id) => (
@@ -381,7 +429,7 @@ export default function CustomizationSettings() {
                 )}
               </Field>
               <Field
-                label={t('customization.namePulseSpeed')}
+                label="Pulse speed"
                 aside={`${(draft.namePulseSpeed ?? 3).toFixed(1)} s`}
               >
                 {(id) => (
@@ -407,19 +455,19 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title={t('customization.avatarFrame')}>
+      <CustomizationGroup title="Avatar frame">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.avatarFrame')}
+            Avatar frame
           </h2>
           <p className="text-sm text-base-content/70">
-            {t('customization.avatarFrameHint')}
+            Metal frames are earned by leveling up. Animated ones come with a Patreon tier.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.avatarFrames.map((option) =>
               optionButton<AvatarFrame>(
                 option,
-                t(`customization.avatarFrames.${option.value}`),
+                AVATAR_FRAME_LABELS[option.value],
                 (draft.avatarFrame ?? 'none') === option.value,
                 () =>
                   setDraft((prev) => ({ ...prev, avatarFrame: option.value })),
@@ -445,8 +493,8 @@ export default function CustomizationSettings() {
                     key={field}
                     className="gap-0 p-0 [&>.fieldset-legend]:mb-1 [&>.fieldset-legend]:p-0 [&>.fieldset-legend]:font-normal"
                     label={draft.avatarFrame === 'constellations'
-                      ? t('customization.constellationColor')
-                      : t('customization.frameColor', { number: index + 1 })}
+                      ? 'Star color'
+                      : `Frame color ${index + 1}`}
                   >
                     {(id) => (
                       <input
@@ -481,15 +529,15 @@ export default function CustomizationSettings() {
                   }))
                 }
               >
-                {t('customization.resetColors')}
+                Use theme colors
               </button>
             </div>
           )}
           {draft.avatarFrame === 'text' && (
             <Field
               className="mt-4 max-w-md"
-              label={t('customization.frameText')}
-              hint={t('customization.frameTextHint')}
+              label="Circular text"
+              hint="Up to 48 characters. Leave empty to use the default Japanese text."
             >
               {(id) => (
                 <input
@@ -512,12 +560,12 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title={t('customization.title')}>
+      <CustomizationGroup title="Equipped title">
         <div className="card-body p-4 sm:p-6">
-          <h2 className="card-title text-lg">{t('customization.title')}</h2>
+          <h2 className="card-title text-lg">Equipped title</h2>
           {titleOptions.length === 0 ? (
             <p className="mt-3 text-sm text-base-content/70">
-              {t('customization.noTitles')}
+              Unlock achievements to earn titles you can wear next to your name.
             </p>
           ) : (
             <DropdownSelect
@@ -530,7 +578,7 @@ export default function CustomizationSettings() {
                 }))
               }
             >
-              <option value="">{t('customization.noTitleOption')}</option>
+              <option value="">No title</option>
               {titleOptions.map((title) => (
                 <option key={title.key} value={title.key}>
                   {title.label}
@@ -541,16 +589,16 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title={t('customization.signatureStat')}>
+      <CustomizationGroup title="Signature stat">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.signatureStat')}
+            Signature stat
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.signatureStats.map((option) =>
               optionButton<SignatureStat>(
                 option,
-                t(`customization.signatureStats.${option.value}`),
+                SIGNATURE_STAT_LABELS[option.value],
                 (draft.signatureStat ?? 'none') === option.value,
                 () =>
                   setDraft((prev) => ({
@@ -563,19 +611,19 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title={t('customization.profileAccent')}>
+      <CustomizationGroup title="Profile accent">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.profileAccent')}
+            Profile accent
           </h2>
           <p className="text-sm text-base-content/70">
-            {t('customization.profileAccentHint')}
+            Recolors your whole profile page: heatmap, progress bars, buttons and highlights.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.profileAccents.map((option) =>
               optionButton<ProfileAccent>(
                 option,
-                t(`customization.profileAccents.${option.value}`),
+                PROFILE_ACCENT_LABELS[option.value],
                 (draft.profileAccent ?? 'default') === option.value,
                 () =>
                   setDraft((prev) => ({
@@ -616,7 +664,7 @@ export default function CustomizationSettings() {
             <div className="mt-4 flex flex-wrap items-end gap-4">
               <label>
                 <span className="mb-1 block text-xs">
-                  {t('customization.accentColor')}
+                  Accent color
                 </span>
                 <input
                   type="color"
@@ -639,7 +687,7 @@ export default function CustomizationSettings() {
                       type="button"
                       className="h-8 w-8 rounded-full border border-base-300"
                       style={{ backgroundColor: color }}
-                      title={t(`customization.profileAccents.${key}` as never)}
+                      title={PROFILE_ACCENT_LABELS[key as keyof typeof PROFILE_ACCENT_LABELS]}
                       onClick={() =>
                         setDraft((prev) => ({ ...prev, accentColor: color }))
                       }
@@ -656,14 +704,14 @@ export default function CustomizationSettings() {
             style={getProfileAccentStyle(draft)}
           >
             <p className="mb-2 text-xs uppercase tracking-wide text-base-content/70">
-              {t('customization.accentPreviewLabel')}
+              Accent preview
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" className="btn btn-primary btn-sm">
-                {t('customization.accentPreviewButton')}
+                Button
               </button>
               <span className="badge badge-primary">
-                {t('customization.accentPreviewBadge')}
+                Badge
               </span>
               <progress
                 className="progress progress-primary w-32"
@@ -674,23 +722,23 @@ export default function CustomizationSettings() {
                 className="text-sm font-semibold"
                 style={{ color: resolveAccentColor(draft) }}
               >
-                {t('customization.accentPreviewText')}
+                Popular Choice
               </span>
             </div>
           </div>
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title={t('customization.bannerEffect')}>
+      <CustomizationGroup title="Banner effect">
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            {t('customization.bannerEffect')}
+            Banner effect
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {options.bannerEffects.map((option) =>
               optionButton<BannerEffect>(
                 option,
-                t(`customization.bannerEffects.${option.value}`),
+                BANNER_EFFECT_LABELS[option.value],
                 (draft.bannerEffect ?? 'none') === option.value,
                 () =>
                   setDraft((prev) => ({ ...prev, bannerEffect: option.value })),
@@ -710,10 +758,10 @@ export default function CustomizationSettings() {
           {isPending ? (
             <>
               <Spinner size="sm" />
-              {t('customization.saving')}
+              Saving...
             </>
           ) : (
-            t('customization.save')
+            'Save customization'
           )}
         </button>
       </div>

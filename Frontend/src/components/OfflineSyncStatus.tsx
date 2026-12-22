@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CloudOff, ListChecks, Pencil, RefreshCw, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUserDataStore } from '../store/userData';
@@ -23,9 +22,27 @@ import Modal from './ui/Modal';
 import Button from './ui/Button';
 import Field from './ui/Field';
 import type { ICreateLog } from '../types';
+import { OFFLINE_STATUS_LABELS } from '../constants/labels';
+
+const OFFLINE_TYPE_LABELS = {
+  profile: 'Profile',
+  settings: 'Customization and settings',
+  log: 'Log',
+  follow: 'Follow user',
+  unfollow: 'Unfollow user',
+  joinClub: 'Join club',
+  leaveClub: 'Leave club',
+};
+
+const OFFLINE_UNIT_LABELS = {
+  episodes: 'Episodes',
+  pages: 'Pages',
+  chars: 'Characters',
+  time: 'Minutes',
+  volume: 'Volume',
+};
 
 export default function OfflineSyncStatus() {
-  const { t } = useTranslation('nav');
   const queryClient = useQueryClient();
   const userId = useUserDataStore((state) => state.user?._id);
   const [operations, setOperations] = useState<OfflineOperation[]>([]);
@@ -88,7 +105,7 @@ export default function OfflineSyncStatus() {
       await queryClient.invalidateQueries();
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : t('offline.failed'),
+        failure instanceof Error ? failure.message : 'Needs attention',
       );
     } finally {
       setBusy(false);
@@ -113,14 +130,7 @@ export default function OfflineSyncStatus() {
             ) : (
               <CloudOff className="h-4 w-4" />
             )}
-            {t(
-              failed
-                ? 'offline.attention'
-                : online
-                  ? 'offline.pendingCount'
-                  : 'offline.offlineCount',
-              { count: operations.length },
-            )}
+            {failed ? 'Review changes' : online ? `Pending: ${operations.length}` : `Offline: ${operations.length} pending`}
           </Button>
         </aside>
       )}
@@ -130,10 +140,10 @@ export default function OfflineSyncStatus() {
           setOpen(false);
           setEditing(undefined);
         }}
-        title={t('offline.title')}
+        title="Pending changes"
       >
         <p className="text-sm text-base-content/70">
-          {t('offline.explanation')}
+          Changes are saved on this phone and sent when it reaches your computer again. XP is confirmed after syncing.
         </p>
         {error && (
           <p className="text-error mt-3" role="alert">
@@ -141,14 +151,14 @@ export default function OfflineSyncStatus() {
           </p>
         )}
         {operations.length === 0 && (
-          <p className="py-6">{t('offline.empty')}</p>
+          <p className="py-6">No changes are pending. You can browse data saved on this phone.</p>
         )}
         <div className="space-y-3 mt-4">
           {operations.map((operation) => (
             <div key={operation.id} className="surface-muted p-3 space-y-2">
               <div className="flex justify-between gap-2">
                 <span className="font-semibold">
-                  {t(`offline.types.${operation.type}`)}
+                  {OFFLINE_TYPE_LABELS[operation.type]}
                 </span>
                 <span
                   className={
@@ -157,7 +167,7 @@ export default function OfflineSyncStatus() {
                       : 'badge badge-warning badge-sm'
                   }
                 >
-                  {t(`offline.${operation.status}`)}
+                  {OFFLINE_STATUS_LABELS[operation.status]}
                 </span>
               </div>
               <p className="text-sm break-words">
@@ -174,7 +184,7 @@ export default function OfflineSyncStatus() {
               )}
               {!canChange(operation) && (
                 <p className="text-xs text-base-content/70">
-                  {t('offline.confirmFirst')}
+                  Retry this request before editing or discarding it. The server may have received it.
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -186,7 +196,7 @@ export default function OfflineSyncStatus() {
                     onClick={() => setEditing(operation)}
                   >
                     <Pencil className="h-4 w-4" />
-                    {t('offline.edit')}
+                    Edit log
                   </Button>
                 )}
                 {canChange(operation) && (
@@ -203,7 +213,7 @@ export default function OfflineSyncStatus() {
                     }
                   >
                     <Trash2 className="h-4 w-4" />
-                    {t('offline.discard')}
+                    Discard
                   </Button>
                 )}
               </div>
@@ -216,7 +226,7 @@ export default function OfflineSyncStatus() {
             className="btn btn-ghost btn-sm"
             onClick={() => setOpen(false)}
           >
-            {t('links.settings')}
+            Settings
           </Link>
           <Button
             variant="primary"
@@ -226,14 +236,14 @@ export default function OfflineSyncStatus() {
             onClick={() => void perform(retryOfflineQueue)}
           >
             <RefreshCw className="h-4 w-4" />
-            {t('offline.retry')}
+            Retry
           </Button>
         </div>
       </Modal>
       <Modal
         open={Boolean(editing)}
         onClose={() => setEditing(undefined)}
-        title={t('offline.edit')}
+        title="Edit log"
       >
         {editing && (
           <form
@@ -269,7 +279,7 @@ export default function OfflineSyncStatus() {
               });
             }}
           >
-            <Field label={t('offline.description')}>
+            <Field label="Description">
               {(id) => (
                 <textarea
                   id={id}
@@ -286,7 +296,7 @@ export default function OfflineSyncStatus() {
                   (editing.payload.log as ICreateLog)[name] !== undefined,
               )
               .map((name) => (
-                <Field key={name} label={t(`offline.units.${name}`)}>
+                <Field key={name} label={OFFLINE_UNIT_LABELS[name]}>
                   {(id) => (
                     <input
                       id={id}
@@ -303,7 +313,7 @@ export default function OfflineSyncStatus() {
               ))}
             <div className="modal-action">
               <Button variant="primary" type="submit" loading={busy}>
-                {t('offline.save')}
+                Save
               </Button>
             </div>
           </form>

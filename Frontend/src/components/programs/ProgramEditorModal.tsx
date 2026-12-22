@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { AppWindow, FolderOpen, RefreshCw } from 'lucide-react';
 import Modal from '../ui/Modal';
@@ -45,8 +44,6 @@ function fileName(path: string) {
 
 /** Adds or edits any program: a title from the media sources, or a name of the user. */
 export default function ProgramEditorModal({ open, onClose, program, status }: ProgramEditorModalProps) {
-  const { t } = useTranslation('desktop');
-  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const [form, setForm] = useState<IProgramInput>(EMPTY);
   const [mode, setMode] = useState<Mode>('title');
@@ -127,7 +124,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
     },
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['programs'] });
-      toast.success(t('programs.editor.saved', { name: saved.media.title.contentTitleNative }));
+      toast.success(`${saved.media.title.contentTitleNative} saved`);
       onClose();
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -143,14 +140,14 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
   });
 
   const confirmRemove = async () => {
-    if (await confirmDialog(t('programs.removeConfirm'), { destructive: true, confirmLabel: t('programs.remove') })) {
+    if (await confirmDialog('Unlink the program from this title? Tracked sessions stay.', { destructive: true, confirmLabel: 'Unlink' })) {
       remove.mutate();
     }
   };
 
   const submit = () => {
     if (mode === 'title' && !target) {
-      toast.error(t('programs.editor.chooseTitle'));
+      toast.error('Choose a title or switch to a custom name.');
       return;
     }
     save.mutate();
@@ -163,8 +160,8 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
       size="lg"
       title={
         program
-          ? t('programs.editor.editTitle', { name: program.media.title.contentTitleNative })
-          : t('programs.editor.addTitle')
+          ? `Edit ${program.media.title.contentTitleNative}`
+          : 'Add program'
       }
       actions={
         <>
@@ -176,14 +173,14 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
               disabled={save.isPending || remove.isPending}
               onClick={() => void confirmRemove()}
             >
-              {t('programs.remove')}
+              Unlink
             </Button>
           )}
           <Button appearance="ghost" disabled={save.isPending} onClick={onClose}>
-            {tCommon('cancel')}
+            Cancel
           </Button>
           <Button variant="primary" loading={save.isPending} onClick={submit}>
-            {t('programs.save')}
+            Save
           </Button>
         </>
       }
@@ -192,7 +189,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
         {!program && status.tracking && (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">{t('programs.editor.openWindows')}</h3>
+              <h3 className="text-sm font-semibold">Open windows</h3>
               <Button
                 size="sm"
                 appearance="ghost"
@@ -200,7 +197,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
                 onClick={() => void windows.refetch()}
               >
                 <RefreshCw className="size-4" />
-                {t('programs.editor.refresh')}
+                Refresh
               </Button>
             </div>
             {windows.isPending ? (
@@ -223,32 +220,32 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
                         <span className="block truncate text-sm">{window.title}</span>
                         <span className="block truncate text-xs text-base-content/70">{window.process}</span>
                       </span>
-                      {window.linked && <span className="badge badge-ghost badge-sm">{t('programs.editor.alreadyLinked')}</span>}
+                      {window.linked && <span className="badge badge-ghost badge-sm">Added</span>}
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-base-content/70">{t('programs.editor.noWindows')}</p>
+              <p className="text-sm text-base-content/70">No other windows are open.</p>
             )}
           </div>
         )}
 
-        <Field label={t('programs.path')} required>
+        <Field label="Program or link" required>
           {(id) => (
             <div className="join w-full">
               <input
                 id={id}
                 className="input join-item w-full focus:input-primary"
                 value={form.path}
-                placeholder={t('programs.pathPlaceholder')}
+                placeholder={'C:\\Games\\Title\\game.exe'}
                 spellCheck={false}
                 onChange={(event) => setPath(event.target.value)}
               />
               {status.canPick && (
                 <Button className="join-item" appearance="outline" loading={picking} onClick={() => void pick()}>
                   <FolderOpen className="size-4" />
-                  {t('programs.browse')}
+                  Browse
                 </Button>
               )}
             </div>
@@ -256,7 +253,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
         </Field>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">{t('programs.editor.whatIsIt')}</h3>
+          <h3 className="text-sm font-semibold">What is it?</h3>
           <div className="join" role="group">
             {(['title', 'custom'] as const).map((option) => (
               <button
@@ -266,7 +263,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
                 aria-pressed={option === mode}
                 onClick={() => setMode(option)}
               >
-                {option === 'title' ? t('programs.editor.modeTitle') : t('programs.editor.modeCustom')}
+                {option === 'title' ? 'A title' : 'Custom name'}
               </button>
             ))}
           </div>
@@ -274,14 +271,14 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
             target ? (
               <div className="surface-muted flex items-center gap-3 p-3">
                 <span className="min-w-0 flex-1 truncate font-medium">{target.title.contentTitleNative}</span>
-                <Button size="sm" onClick={() => setTarget(null)}>{t('programs.editor.change')}</Button>
+                <Button size="sm" onClick={() => setTarget(null)}>Change</Button>
               </div>
             ) : (
               <TitleSearch query={query} disabled={save.isPending} onPick={setTarget} />
             )
           ) : (
             <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
-              <Field label={t('programs.editor.name')} required>
+              <Field label="Name" required>
                 {(id) => (
                   <input
                     id={id}
@@ -292,15 +289,15 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
                   />
                 )}
               </Field>
-              <Field label={t('programs.editor.logType')}>
+              <Field label="Log type">
                 <DropdownSelect
                   className="select w-full"
-                  aria-label={t('programs.editor.logType')}
+                  aria-label="Log type"
                   value={logType}
                   onChange={(event) => setLogType(event.target.value as NonNullable<ILog['type']>)}
                 >
-                  {[...LOG_TYPE_OPTIONS, { value: 'other' as const, labelKey: 'mediaTypes.other' as const }].map((option) => (
-                    <option key={option.value} value={option.value}>{tCommon(option.labelKey)}</option>
+                  {[...LOG_TYPE_OPTIONS, { value: 'other' as const, label: 'Other' as const }].map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </DropdownSelect>
               </Field>
@@ -308,7 +305,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
           )}
         </div>
 
-        <Field label={t('programs.arguments')}>
+        <Field label="Arguments">
           {(id) => (
             <input
               id={id}
@@ -328,10 +325,10 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
                 checked={form.track}
                 onChange={(event) => setForm({ ...form, track: event.target.checked })}
               />
-              <span className="text-sm">{t('programs.track')}</span>
+              <span className="text-sm">Track the time when this program has the focus</span>
             </label>
             {form.track && (
-              <Field label={t('programs.processName')} hint={t('programs.processNameHint')}>
+              <Field label="Program to track" hint="The file name of the window to track, such as game.exe. A launcher or a link starts another program, so enter that one.">
                 {(id) => (
                   <input
                     id={id}

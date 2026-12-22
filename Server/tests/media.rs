@@ -403,7 +403,7 @@ fn has_a_text_for_each_error_code() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut code = String::new();
     read(&root.join("src"), &mut code);
-    let file = root.join("../Frontend/src/i18n/locales/en/errors.json");
+    let file = root.join("../Frontend/src/text/errors.json");
     let texts: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let codes = code.split('"').filter_map(|word| word.split_once('.')).filter(|(group, name)| {
         let is_name = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_alphabetic());

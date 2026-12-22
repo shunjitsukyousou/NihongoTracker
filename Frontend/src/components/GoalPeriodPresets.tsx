@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import Field from './ui/Field';
 import {
   goalPeriodFromPreset,
   type GoalPeriod,
   type GoalPeriodPreset
 } from '../utils/goalPeriod';
+import { plural } from '../utils/plural';
 
 interface GoalPeriodPresetsProps {
   timeZone: string;
@@ -16,7 +16,6 @@ export default function GoalPeriodPresets({
   timeZone,
   onSelect
 }: GoalPeriodPresetsProps) {
-  const { t } = useTranslation('goals');
   const [days, setDays] = useState('7');
   const dayCount = Number(days);
   const validDays = /^\d+$/.test(days) && dayCount >= 1 && dayCount <= 3650;
@@ -27,31 +26,31 @@ export default function GoalPeriodPresets({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium">{t('modal.quickPeriods')}</p>
+      <p className="text-sm font-medium">Quick periods</p>
       <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
         <button
           type="button"
           className="btn btn-outline btn-sm w-full"
           onClick={() => selectPreset('today')}
         >
-          {t('modal.today')}
+          Today
         </button>
         <button
           type="button"
           className="btn btn-outline btn-sm w-full"
           onClick={() => selectPreset('thisWeek')}
         >
-          {t('modal.thisWeek')}
+          This Week
         </button>
         <button
           type="button"
           className="btn btn-outline btn-sm w-full"
           onClick={() => selectPreset('thisMonth')}
         >
-          {t('modal.thisMonth')}
+          This Month
         </button>
       </div>
-      <Field label={t('modal.days')}>
+      <Field label="Days">
         {(id) => (
           <div className="join flex w-full">
             <input
@@ -68,7 +67,7 @@ export default function GoalPeriodPresets({
               disabled={!validDays}
               onClick={() => selectPreset('nextDays')}
             >
-              {t('modal.nextDays', { count: validDays ? dayCount : 7 })}
+              {`Next ${validDays ? dayCount : 7} ${plural(validDays ? dayCount : 7, 'day', 'days')}`}
             </button>
           </div>
         )}

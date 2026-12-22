@@ -1,6 +1,5 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
-import { goalTimeframePace } from './goalPace.ts';
+import { describe, expect, it } from 'vitest';
+import { goalTimeframePace } from './goalPace';
 
 const base = {
   totalTarget: 1_000_000,
@@ -21,7 +20,7 @@ describe('goalTimeframePace', () => {
       timeframeProgress: 14_100
     });
 
-    assert.deepEqual(pace, {
+    expect(pace).toEqual({
       completed: true,
       requirement: 0,
       remaining: 0,
@@ -38,9 +37,9 @@ describe('goalTimeframePace', () => {
       timeframeProgress: 2_000_000
     });
 
-    assert.equal(pace.requirement, 0);
-    assert.equal(pace.remaining, 0);
-    assert.equal(pace.percentage, 100);
+    expect(pace.requirement).toBe(0);
+    expect(pace.remaining).toBe(0);
+    expect(pace.percentage).toBe(100);
   });
 
   it('marks a goal completed on its last day as done', () => {
@@ -52,8 +51,8 @@ describe('goalTimeframePace', () => {
       timeframeProgress: 50_000
     });
 
-    assert.equal(pace.completed, true);
-    assert.equal(pace.remaining, 0);
+    expect(pace.completed).toBe(true);
+    expect(pace.remaining).toBe(0);
   });
 
   it('keeps the backend pace for goals not yet reached', () => {
@@ -65,7 +64,7 @@ describe('goalTimeframePace', () => {
       timeframeProgress: 43_750
     });
 
-    assert.deepEqual(pace, {
+    expect(pace).toEqual({
       completed: false,
       requirement: 87_500,
       remaining: 43_750,
@@ -81,7 +80,7 @@ describe('goalTimeframePace', () => {
       timeframeProgress: 0
     });
 
-    assert.equal(pace.requirement, 100_000);
-    assert.equal(pace.percentage, 0);
+    expect(pace.requirement).toBe(100_000);
+    expect(pace.percentage).toBe(0);
   });
 });

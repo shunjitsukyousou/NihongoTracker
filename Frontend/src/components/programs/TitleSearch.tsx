@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
@@ -12,15 +11,15 @@ import { useUserDataStore } from '../../store/userData';
 
 export type SearchType = IMediaDocument['type'];
 
-const SEARCH_TYPES: { value: SearchType; labelKey: 'mediaTypes.vn' | 'mediaTypes.game' | 'mediaTypes.anime' | 'mediaTypes.manga' | 'mediaTypes.light-novel' | 'mediaTypes.book' | 'mediaTypes.movie' | 'mediaTypes.tvShow' }[] = [
-  { value: 'vn', labelKey: 'mediaTypes.vn' },
-  { value: 'game', labelKey: 'mediaTypes.game' },
-  { value: 'anime', labelKey: 'mediaTypes.anime' },
-  { value: 'manga', labelKey: 'mediaTypes.manga' },
-  { value: 'light-novel', labelKey: 'mediaTypes.light-novel' },
-  { value: 'book', labelKey: 'mediaTypes.book' },
-  { value: 'movie', labelKey: 'mediaTypes.movie' },
-  { value: 'tv show', labelKey: 'mediaTypes.tvShow' },
+const SEARCH_TYPES: { value: SearchType; label: string }[] = [
+  { value: 'vn', label: 'Visual Novel' },
+  { value: 'game', label: 'Video Game' },
+  { value: 'anime', label: 'Anime' },
+  { value: 'manga', label: 'Manga' },
+  { value: 'light-novel', label: 'Light Novel' },
+  { value: 'book', label: 'Book' },
+  { value: 'movie', label: 'Movie' },
+  { value: 'tv show', label: 'TV Show' },
 ];
 
 interface TitleSearchProps {
@@ -33,8 +32,6 @@ interface TitleSearchProps {
 
 /** Searches the media sources and shows the results as cards to pick from. */
 export default function TitleSearch({ query, initialType = 'vn', disabled = false, onPick }: TitleSearchProps) {
-  const { t } = useTranslation('desktop');
-  const { t: tCommon } = useTranslation('common');
   const [type, setType] = useState<SearchType>(initialType);
   const [text, setText] = useState(query);
   const [search, setSearch] = useState(query.trim());
@@ -64,24 +61,24 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
       <form className="flex flex-wrap gap-2" onSubmit={submit}>
         <DropdownSelect
           className="select select-sm w-40"
-          aria-label={t('programs.editor.searchType')}
+          aria-label="Type"
           value={type}
           onChange={(event) => setType(event.target.value as SearchType)}
         >
           {SEARCH_TYPES.map((option) => (
-            <option key={option.value} value={option.value}>{tCommon(option.labelKey)}</option>
+            <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </DropdownSelect>
         <label className="input input-sm min-w-48 flex-1 focus-within:input-primary">
           <Search className="size-4 opacity-50" />
           <input
             value={text}
-            aria-label={t('programs.editor.search')}
-            placeholder={t('programs.editor.search')}
+            aria-label="Search"
+            placeholder="Search"
             onChange={(event) => setText(event.target.value)}
           />
         </label>
-        <Button type="submit" size="sm">{t('programs.editor.search')}</Button>
+        <Button type="submit" size="sm">Search</Button>
       </form>
       {results.isFetching ? (
         <div className="flex justify-center py-3"><Spinner /></div>
@@ -115,7 +112,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
           ))}
         </ul>
       ) : search ? (
-        <p className="text-sm text-base-content/70">{t('programs.editor.noResults')}</p>
+        <p className="text-sm text-base-content/70">No titles found. Try another search or a custom name.</p>
       ) : null}
     </div>
   );

@@ -1,6 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { Link } from 'react-router-dom';
 import { getCurrentMediaFn } from '../api/trackerApi';
 import { ICurrentMediaItem } from '../types';
@@ -9,25 +7,25 @@ import OfflineImage from './OfflineImage';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 
-const TYPE_LABELS: Record<ICurrentMediaItem['type'], ParseKeys<'profile'>> = {
-  anime: 'favoritesWidget.types.anime',
-  manga: 'favoritesWidget.types.manga',
-  'light-novel': 'favoritesWidget.types.light-novel',
-  vn: 'favoritesWidget.types.vn',
-  game: 'favoritesWidget.types.game',
-  movie: 'favoritesWidget.types.movie',
-  'tv show': 'favoritesWidget.types.tvShow',
-  book: 'favoritesWidget.types.book',
+const TYPE_LABELS: Record<ICurrentMediaItem['type'], string> = {
+  anime: 'Anime',
+  manga: 'Manga',
+  'light-novel': 'Light Novel',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  book: 'Book',
 };
 
-const PROGRESS_LABELS: Record<
+const PROGRESS_UNITS: Record<
   NonNullable<ICurrentMediaItem['progress']>['unit'],
-  ParseKeys<'profile'>
+  string
 > = {
-  episodes: 'currentMediaWidget.episodes',
-  chars: 'currentMediaWidget.chars',
-  pages: 'currentMediaWidget.pages',
-  minutes: 'currentMediaWidget.minutes',
+  episodes: 'episodes',
+  chars: 'characters',
+  pages: 'pages',
+  minutes: 'min',
 };
 
 function mediaTitle(item: ICurrentMediaItem) {
@@ -46,7 +44,6 @@ function CurrentMediaRow({
   item: ICurrentMediaItem;
   blurAdult: boolean;
 }) {
-  const { t } = useTranslation('profile');
   const { formatNumber, formatRelativeDate } = useDateFormatting();
   const cover = item.contentImage || item.coverImage;
   const blur =
@@ -74,10 +71,8 @@ function CurrentMediaRow({
           {title}
         </p>
         <p className="text-xs text-base-content/70 truncate">
-          {t(TYPE_LABELS[item.type])} ·{' '}
-          {t('currentMediaWidget.lastLogged', {
-            date: formatRelativeDate(item.lastLogDate),
-          })}
+          {TYPE_LABELS[item.type]} ·{' '}
+          {`Last logged ${formatRelativeDate(item.lastLogDate)}`}
         </p>
         {progress && (
           <div className="flex items-center gap-2">
@@ -86,10 +81,7 @@ function CurrentMediaRow({
               maxProgress={progress.total}
             />
             <span className="text-xs text-base-content/70 whitespace-nowrap">
-              {t(PROGRESS_LABELS[progress.unit], {
-                current: formatNumber(progress.current),
-                total: formatNumber(progress.total),
-              })}
+              {`${formatNumber(progress.current)} / ${formatNumber(progress.total)} ${PROGRESS_UNITS[progress.unit]}`}
             </span>
           </div>
         )}
@@ -105,7 +97,6 @@ export default function CurrentMedia({
   username: string;
   blurAdult: boolean;
 }) {
-  const { t } = useTranslation('profile');
   const { data, isLoading } = useQuery({
     queryKey: ['currentMedia', username],
     queryFn: () => getCurrentMediaFn(username),
@@ -120,7 +111,7 @@ export default function CurrentMedia({
   return (
     <div className="card w-full surface">
       <div className="card-body w-full p-4 sm:p-6 gap-2">
-        <h2 className="card-title mb-1">{t('currentMediaWidget.title')}</h2>
+        <h2 className="card-title mb-1">Current Content</h2>
         {isLoading ? (
           <div className="space-y-3">
             {[0, 1, 2].map((index) => (

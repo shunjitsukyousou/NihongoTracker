@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BookOpen, Star } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { getTasteRecommendationsFn } from '../api/mediaSocialApi';
 import { useNativePageState } from '../native/useNativePageState';
@@ -17,6 +16,22 @@ import { BTN } from './ui/buttons';
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
+import { plural } from '../utils/plural';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+
+const REASON_LABELS = {
+  tag: 'Tag',
+  writer: 'Writer',
+  director: 'Director',
+  seiyuu: 'Voice',
+  developer: 'Studio',
+};
+
+const SORT_LABELS = {
+  match: 'Best match',
+  rating: 'Highest score',
+  popularity: 'Most popular',
+};
 
 function itemTitle(item: ITasteRecommendationItem): string {
   return item.title.contentTitleEnglish || item.title.contentTitleRomaji || item.title.contentTitleNative;
@@ -35,7 +50,6 @@ const EMPTY_FILTERS: TasteRecommendationFilters = {
 
 /** "For you": titles that match the taste of the titles the user logged. */
 function TasteRecommendations({ limit }: { limit: number }) {
-  const { t } = useTranslation(['media', 'common']);
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [type, setType] = useNativePageState<TasteRecommendationType>('recommendations:tasteType', () => 'vn');
@@ -80,12 +94,12 @@ function TasteRecommendations({ limit }: { limit: number }) {
         <BookOpen className="h-8 w-8 text-base-content/40" />
         <p className="font-medium">
           {query.data?.basedOn && hasFilters
-            ? t('tasteRecommendations.noFilterMatches')
+            ? 'No titles match these filters.'
             : query.data?.basedOn
-              ? t('tasteRecommendations.noMatches')
+              ? 'No new matches for now.'
               : isVn
-                ? t('tasteRecommendations.noHistory')
-                : t('tasteRecommendations.noHistoryAnilist')}
+                ? 'Log a visual novel linked to VNDB to get recommendations for your taste.'
+                : 'Log an anime, manga, or light novel linked to AniList to get recommendations for your taste.'}
         </p>
       </div>
     );
@@ -105,7 +119,7 @@ function TasteRecommendations({ limit }: { limit: number }) {
               aria-pressed={type === value}
               onClick={() => changeType(value)}
             >
-              {t(`common:mediaTypes.${value}`)}
+              {MEDIA_TYPE_LABELS[value]}
             </button>
           ))}
         </div>
@@ -113,36 +127,32 @@ function TasteRecommendations({ limit }: { limit: number }) {
           size="sm"
           label={
             filters.genres.length === 0
-              ? t('tasteRecommendations.filters.allGenres')
-              : t('tasteRecommendations.filters.genresCount', {
-                  count: filters.genres.length,
-                })
+              ? 'All genres'
+              : `${filters.genres.length} ${plural(filters.genres.length, 'genre', 'genres')}`
           }
           options={genreOptions}
           value={filters.genres}
           onChange={(genres) => setFilters({ ...filters, genres: genres.slice(0, MAX_GENRES) })}
-          selectAllLabel={t('levelRecommendations.filters.selectAll')}
-          selectNoneLabel={t('levelRecommendations.filters.selectNone')}
+          selectAllLabel="Select all"
+          selectNoneLabel="Clear"
         />
         <DropdownSelect
           className="btn-sm w-32"
-          aria-label={t('tasteRecommendations.filters.minScore')}
+          aria-label="Minimum score"
           value={filters.minScore}
           onChange={(event) => setFilters({ ...filters, minScore: Number(event.target.value) })}
         >
           {MIN_SCORES.map((score) => (
             <option key={score} value={score}>
               {score === 0
-                ? t('tasteRecommendations.filters.anyScore')
-                : t('tasteRecommendations.filters.scoreAtLeast', {
-                    score: score.toFixed(1),
-                  })}
+                ? 'Any score'
+                : `${score.toFixed(1)} or more`}
             </option>
           ))}
         </DropdownSelect>
         <DropdownSelect
           className="btn-sm w-40"
-          aria-label={t('tasteRecommendations.filters.sort')}
+          aria-label="Sort by"
           value={filters.sort}
           onChange={(event) =>
             setFilters({
@@ -153,7 +163,7 @@ function TasteRecommendations({ limit }: { limit: number }) {
         >
           {SORTS.map((sort) => (
             <option key={sort} value={sort}>
-              {t(`tasteRecommendations.sorts.${sort}`)}
+              {SORT_LABELS[sort]}
             </option>
           ))}
         </DropdownSelect>
@@ -164,7 +174,7 @@ function TasteRecommendations({ limit }: { limit: number }) {
             checked={filters.hideListed}
             onChange={(event) => setFilters({ ...filters, hideListed: event.target.checked })}
           />
-          {t('tasteRecommendations.filters.hideListed')}
+          Hide titles in my list
         </label>
         {hasFilters && (
           <button
@@ -172,7 +182,7 @@ function TasteRecommendations({ limit }: { limit: number }) {
             className={BTN.action}
             onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}
           >
-            {t('tasteRecommendations.filters.clear')}
+            Clear filters
           </button>
         )}
       </div>
@@ -192,13 +202,12 @@ function TasteGrid({
   blurAdult: boolean;
   isVn: boolean;
 }) {
-  const { t } = useTranslation('media');
   return (
     <div className="space-y-4">
       <p className="text-sm text-base-content/70">
         {isVn
-          ? t('tasteRecommendations.basedOn', { count: basedOn })
-          : t('tasteRecommendations.basedOnAnilist', { count: basedOn })}
+          ? `Based on ${basedOn} visual ${plural(basedOn, 'novel', 'novels')} you logged.`
+          : `Based on ${basedOn} anime, manga, ${plural(basedOn, 'or light novel', 'and light novels')} you logged.`}
       </p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
         {data.map((item) => {
@@ -221,7 +230,7 @@ function TasteGrid({
                   />
                 ) : null}
                 <span className="badge badge-primary badge-sm absolute left-1 top-1">
-                  {t('tasteRecommendations.match', { percent: item.match })}
+                  {`${item.match}% match`}
                 </span>
               </div>
               <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">{itemTitle(item)}</p>
@@ -234,9 +243,7 @@ function TasteGrid({
               <ul className="mt-1 space-y-0.5 text-xs text-base-content/70">
                 {item.reasons.map((reason) => (
                   <li key={`${reason.kind}:${reason.name}`} className="truncate" title={reason.name}>
-                    {t(`tasteRecommendations.reason.${reason.kind}`, {
-                      name: reason.name,
-                    })}
+                    {`${REASON_LABELS[reason.kind]}: ${reason.name}`}
                   </li>
                 ))}
               </ul>

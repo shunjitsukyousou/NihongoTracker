@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { MouseEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { getMediaFn } from '../../api/trackerApi';
 import { useUserDataStore } from '../../store/userData';
 import type { IMediaDocument } from '../../types';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import {
-  MENTION_MEDIA_TYPE_LABEL_KEYS,
+  MENTION_MEDIA_TYPE_LABELS,
   type MentionableMediaType,
 } from '../../utils/markdown';
 import OfflineImage from '../OfflineImage';
@@ -60,7 +59,6 @@ export function MediaMention({
   label?: string;
   variant?: MentionVariant;
 }) {
-  const { t } = useTranslation('common');
   const { data: media, isError } = useQuery({
     queryKey: ['media', contentId, mediaType],
     queryFn: () => getMediaFn(contentId, mediaType),
@@ -95,7 +93,7 @@ export function MediaMention({
             </p>
           )}
           <span className="badge badge-ghost badge-sm">
-            {t(MENTION_MEDIA_TYPE_LABEL_KEYS[mediaType])}
+            {MENTION_MEDIA_TYPE_LABELS[mediaType]}
           </span>
         </div>
       </Link>

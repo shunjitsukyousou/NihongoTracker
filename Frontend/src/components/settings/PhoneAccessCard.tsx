@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { Smartphone, Trash2 } from 'lucide-react';
 import {
@@ -20,7 +19,6 @@ const QUERY_KEY = ['phoneAccess'];
 
 /** Lets the Android app use the server of this computer. */
 export default function PhoneAccessCard() {
-  const { t } = useTranslation('settings');
   const queryClient = useQueryClient();
   const [code, setCode] = useState<IPhoneCode | null>(null);
   const { data: access } = useQuery({
@@ -61,9 +59,9 @@ export default function PhoneAccessCard() {
   const remove = useMutation({ mutationFn: removePhoneFn, onSuccess: save, onError });
 
   const confirmRemove = async (id: string, name: string) => {
-    const confirmed = await confirmDialog(t('phone.removeMessage', { name }), {
-      title: t('phone.remove'),
-      confirmLabel: t('phone.remove'),
+    const confirmed = await confirmDialog(`${name} needs a new code to connect again.`, {
+      title: 'Remove phone',
+      confirmLabel: 'Remove phone',
       destructive: true,
     });
     if (confirmed) remove.mutate(id);
@@ -78,34 +76,34 @@ export default function PhoneAccessCard() {
         <div className="flex items-center justify-between gap-4">
           <h2 className="card-title">
             <Smartphone className="size-5 text-primary" />
-            {t('phone.title')}
+            Android app
           </h2>
           <input
             type="checkbox"
             className="toggle toggle-primary"
-            aria-label={t('phone.allow')}
+            aria-label="Let phones connect"
             checked={access.enabled}
             disabled={toggle.isPending}
             onChange={(event) => toggle.mutate(event.target.checked)}
           />
         </div>
-        <p className="text-sm text-base-content/70">{t('phone.description')}</p>
+        <p className="text-sm text-base-content/70">Use NihongoTracker on your phone while both devices are on the same network. Logs that you add elsewhere wait on the phone.</p>
         {access.enabled && (
           <>
             <dl className="grid gap-4 sm:grid-cols-2">
               <div className="surface-muted p-4">
-                <dt className="text-sm text-base-content/70">{t('phone.address')}</dt>
+                <dt className="text-sm text-base-content/70">Address</dt>
                 <dd className="select-all break-all font-mono text-xl font-semibold">
-                  {address ?? t('phone.noAddress')}
+                  {address ?? 'No network found'}
                 </dd>
                 {others.length > 0 && (
                   <dd className="mt-1 break-all text-xs text-base-content/70">
-                    {t('phone.otherAddresses', { addresses: others.join(', ') })}
+                    {`If it does not answer, try: ${others.join(', ')}`}
                   </dd>
                 )}
               </div>
               <div className="surface-muted p-4">
-                <dt className="text-sm text-base-content/70">{t('phone.code')}</dt>
+                <dt className="text-sm text-base-content/70">Code</dt>
                 <dd>
                   {code ? (
                     <span className="select-all font-mono text-xl font-semibold tracking-widest">
@@ -119,13 +117,13 @@ export default function PhoneAccessCard() {
                       loading={create.isPending}
                       onClick={() => create.mutate()}
                     >
-                      {t('phone.showCode')}
+                      Show code
                     </Button>
                   )}
                 </dd>
               </div>
             </dl>
-            <p className="text-xs text-base-content/70">{t('phone.firewall')}</p>
+            <p className="text-xs text-base-content/70">If Windows asks, allow access on private networks. The connection is not encrypted, so use it only on a network that you trust.</p>
           </>
         )}
         {access.phones.length > 0 && (
@@ -135,15 +133,13 @@ export default function PhoneAccessCard() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{phone.name}</p>
                   <p className="text-xs text-base-content/70">
-                    {t('phone.lastUsed', {
-                      date: new Date(phone.lastUsedAt).toLocaleDateString(),
-                    })}
+                    {`Last used ${new Date(phone.lastUsedAt).toLocaleDateString()}`}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm btn-square"
-                  aria-label={t('phone.remove')}
+                  aria-label="Remove phone"
                   disabled={remove.isPending}
                   onClick={() => void confirmRemove(phone._id, phone.name)}
                 >

@@ -1,28 +1,27 @@
-import type { ParseKeys } from "i18next";
 
 type NativeTab = "home" | "records" | "profile";
 interface NativeRoute {
-  title: ParseKeys<"nav">;
+  title: string;
   parent: string | null;
   tab: NativeTab | null;
   screen: string;
   primary: boolean;
 }
 
-const settingTitles: Record<string, ParseKeys<"nav">> = {
-  profile: "native.settingsProfile",
-  customization: "native.customization",
-  account: "native.account",
-  preferences: "native.preferences",
-  advanced: "native.advanced",
+const settingTitles: Record<string, string> = {
+  profile: "Edit profile",
+  customization: "Customization",
+  account: "Account",
+  preferences: "Preferences",
+  advanced: "Advanced",
 };
-const sectionTitles: Record<string, ParseKeys<"nav">> = {
-  stats: "titles.sections.stats",
-  activity: "titles.sections.activity",
-  goals: "titles.goals",
-  achievements: "native.achievements",
-  list: "titles.sections.immersionList",
-  lists: "titles.lists",
+const sectionTitles: Record<string, string> = {
+  stats: "stats",
+  activity: "Activity",
+  goals: "Goals",
+  achievements: "Achievements",
+  list: "immersion list",
+  lists: "Lists",
 };
 
 export function nativeRoute(
@@ -43,7 +42,7 @@ export function nativeRoute(
   if (path === "/")
     return {
       ...base,
-      title: "native.home",
+      title: "Home",
       parent: null,
       tab: "home",
       primary: true,
@@ -52,7 +51,7 @@ export function nativeRoute(
   if (path === "/records")
     return {
       ...base,
-      title: "native.records",
+      title: "Logs",
       parent: null,
       tab: "records",
       primary: true,
@@ -64,8 +63,8 @@ export function nativeRoute(
     return {
       ...base,
       title: parts[2]
-        ? (sectionTitles[parts[2]] ?? "native.profile")
-        : "native.profile",
+        ? (sectionTitles[parts[2]] ?? "Profile")
+        : "Profile",
       // Without history, a foreign profile opened from a link returns to Home.
       parent: parts[2] ? profile : own ? null : "/",
       tab: own ? "profile" : null,
@@ -74,31 +73,31 @@ export function nativeRoute(
     };
   }
   if (parts[0] === "connect")
-    return { ...base, title: "titles.connect", parent: "/settings", tab: "profile" };
+    return { ...base, title: "Computer connection", parent: "/settings", tab: "profile" };
   if (parts[0] === "settings") {
     const tab = new URLSearchParams(search).get("tab");
     return {
       ...base,
-      title: tab && settingTitles[tab] ? settingTitles[tab] : "titles.settings",
+      title: tab && settingTitles[tab] ? settingTitles[tab] : "Settings",
       parent: tab ? "/settings" : ownProfile,
       tab: "profile",
       screen: "settings",
     };
   }
-  const titles: Record<string, ParseKeys<"nav">> = {
-    log: "titles.createLog",
-    notifications: "titles.notifications",
-    recommendations: "titles.recommendations",
-    browse: "titles.browse",
-    lists: "titles.lists",
-    anki: "titles.anki",
-    achievements: "native.achievements",
-    "shared-log": "native.sharedLog",
+  const titles: Record<string, string> = {
+    log: "Create Log",
+    notifications: "Notifications",
+    recommendations: "Recommendations",
+    browse: "Browse",
+    lists: "Lists",
+    anki: "Anki",
+    achievements: "Achievements",
+    "shared-log": "Shared log",
   };
   if (parts[0] === "log")
     return {
       ...base,
-      title: "titles.createLog",
+      title: "Create Log",
       parent: "/records",
       tab: "records",
       screen: "log",
@@ -106,7 +105,7 @@ export function nativeRoute(
   if (parts[0] === "session")
     return {
       ...base,
-      title: "titles.sessionTimer",
+      title: "Session timer",
       parent: "/",
       tab: "home",
       screen: "session",
@@ -119,10 +118,10 @@ export function nativeRoute(
     };
   // Media pages use /:mediaType/:mediaId. Any other path has no screen of its own.
   if (parts.length < 2 || parts[0] === "404")
-    return { ...base, title: "titles.notFound", screen: "notFound" };
+    return { ...base, title: "Page not found", screen: "notFound" };
   return {
     ...base,
-    title: "native.mediaDetails",
+    title: "Media",
     parent: parts.length > 2 ? `/${parts[0]}/${parts[1]}` : "/records",
     screen: "media",
   };

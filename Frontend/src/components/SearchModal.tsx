@@ -8,8 +8,6 @@ import {
   useMemo,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -34,48 +32,48 @@ type MediaTypeFilter = 'all' | string;
 
 const MEDIA_TYPE_CONFIG: Record<
   string,
-  { icon: typeof Play; color: string; labelKey: ParseKeys<'common'> }
+  { icon: typeof Play; color: string; label: string }
 > = {
   anime: {
     icon: Play,
     color: 'text-secondary',
-    labelKey: 'mediaTypes.anime',
+    label: 'Anime',
   },
   manga: {
     icon: Book,
     color: 'text-warning',
-    labelKey: 'mediaTypes.manga',
+    label: 'Manga',
   },
   'light-novel': {
     icon: Book,
     color: 'text-primary',
-    labelKey: 'mediaTypes.light-novel',
+    label: 'Light Novel',
   },
-  vn: { icon: Gamepad, color: 'text-accent', labelKey: 'mediaTypes.vn' },
+  vn: { icon: Gamepad, color: 'text-accent', label: 'Visual Novel' },
   game: {
     icon: Gamepad,
     color: 'text-neutral',
-    labelKey: 'mediaTypes.game',
+    label: 'Video Game',
   },
   video: {
     icon: Video,
     color: 'text-info',
-    labelKey: 'mediaTypes.video',
+    label: 'Video',
   },
   movie: {
     icon: Clapperboard,
     color: 'text-error',
-    labelKey: 'mediaTypes.movie',
+    label: 'Movie',
   },
   'tv show': {
     icon: MonitorPlay,
     color: 'text-success',
-    labelKey: 'mediaTypes.tvShow',
+    label: 'TV Show',
   },
   book: {
     icon: Book,
     color: 'text-accent',
-    labelKey: 'mediaTypes.book',
+    label: 'Book',
   },
 };
 
@@ -83,18 +81,18 @@ const MEDIA_TYPE_CONFIG: Record<
 // SearchResultType.type / MEDIA_TYPE_CONFIG).
 const MEDIA_TYPE_FILTERS: {
   value: MediaTypeFilter;
-  labelKey: ParseKeys<'common'>;
+  label: string;
 }[] = [
-  { value: 'all', labelKey: 'allTypes' },
-  { value: 'anime', labelKey: 'mediaTypes.anime' },
-  { value: 'manga', labelKey: 'mediaTypes.manga' },
-  { value: 'light-novel', labelKey: 'mediaTypes.light-novel' },
-  { value: 'vn', labelKey: 'mediaTypes.vn' },
-  { value: 'game', labelKey: 'mediaTypes.game' },
-  { value: 'video', labelKey: 'mediaTypes.video' },
-  { value: 'movie', labelKey: 'mediaTypes.movie' },
-  { value: 'tv show', labelKey: 'mediaTypes.tvShow' },
-  { value: 'book', labelKey: 'mediaTypes.book' },
+  { value: 'all', label: 'All types' },
+  { value: 'anime', label: 'Anime' },
+  { value: 'manga', label: 'Manga' },
+  { value: 'light-novel', label: 'Light Novel' },
+  { value: 'vn', label: 'Visual Novel' },
+  { value: 'game', label: 'Video Game' },
+  { value: 'video', label: 'Video' },
+  { value: 'movie', label: 'Movie' },
+  { value: 'tv show', label: 'TV Show' },
+  { value: 'book', label: 'Book' },
 ];
 
 const SCORE_BOOST_CAP = 100;
@@ -198,7 +196,6 @@ function MediaResultRow({
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
-  const { t: tCommon } = useTranslation('common');
   const config = MEDIA_TYPE_CONFIG[media.type] || MEDIA_TYPE_CONFIG.anime;
   const TypeIcon = config.icon;
   const shouldBlur =
@@ -272,7 +269,7 @@ function MediaResultRow({
           }`}
         >
           <TypeIcon className="w-3 h-3" />
-          {tCommon(config.labelKey)}
+          {config.label}
         </span>
       </div>
     </button>
@@ -286,8 +283,6 @@ function SearchModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation('media');
-  const { t: tCommon } = useTranslation('common');
   const [query, setQuery] = useState('');
   const [mediaTypeFilter, setMediaTypeFilter] =
     useState<MediaTypeFilter>('all');
@@ -533,7 +528,7 @@ function SearchModal({
             ref={inputRef}
             type="text"
             className="min-w-0 flex-1 bg-transparent outline-none text-base placeholder:text-base-content/30"
-            placeholder={t('search.placeholder')}
+            placeholder="Search media..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -546,18 +541,16 @@ function SearchModal({
               ref={typeTriggerRef}
               type="button"
               className="btn btn-ghost btn-sm gap-1.5 font-normal"
-              title={t('search.filterByType')}
-              aria-label={t('search.filterByType')}
+              title="Filter by media type"
+              aria-label="Filter by media type"
               aria-haspopup="menu"
               aria-expanded={typeMenuOpen}
               onClick={() => setTypeMenuOpen((open) => !open)}
             >
               <Filter className="w-3.5 h-3.5 opacity-60" />
               <span className="text-sm">
-                {tCommon(
-                  MEDIA_TYPE_FILTERS.find((o) => o.value === mediaTypeFilter)
-                    ?.labelKey ?? 'allTypes'
-                )}
+                {MEDIA_TYPE_FILTERS.find((o) => o.value === mediaTypeFilter)
+                    ?.label ?? 'All types'}
               </span>
               <ChevronDown className="w-3.5 h-3.5 opacity-60" />
             </button>
@@ -585,7 +578,7 @@ function SearchModal({
                         inputRef.current?.focus();
                       }}
                     >
-                      {tCommon(opt.labelKey)}
+                      {opt.label}
                     </button>
                   </li>
                 ))}
@@ -603,7 +596,7 @@ function SearchModal({
           <div className="px-4 py-2 border-b border-base-content/10">
             <DropdownSelect
               className="select select-sm w-full"
-              aria-label={t('search.filterByType')}
+              aria-label="Filter by media type"
               value={mediaTypeFilter}
               onChange={(e) => {
                 const next = e.target.value as MediaTypeFilter;
@@ -612,7 +605,7 @@ function SearchModal({
             >
               {MEDIA_TYPE_FILTERS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {tCommon(opt.labelKey)}
+                  {opt.label}
                 </option>
               ))}
             </DropdownSelect>
@@ -626,9 +619,9 @@ function SearchModal({
           {!hasQuery && (
             <div className="px-4 py-16 text-center text-base-content/70">
               <Search className="w-8 h-8 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">{t('search.typeToSearch')}</p>
+              <p className="text-sm">Type at least 2 characters to search</p>
               <p className="text-xs mt-1 text-base-content/25">
-                {t('search.subtitle')}
+                Search across anime, manga, novels, games, and more
               </p>
             </div>
           )}
@@ -636,7 +629,7 @@ function SearchModal({
           {hasQuery && !isSearching && !hasResults && (
             <div className="px-4 py-16 text-center text-base-content/70">
               <p className="text-sm">
-                {t('search.noResults', { query: debouncedQuery })}
+                {`No results found for “${debouncedQuery}”`}
               </p>
             </div>
           )}
@@ -669,15 +662,15 @@ function SearchModal({
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">↑</kbd>
               <kbd className="kbd kbd-xs">↓</kbd>
-              {t('search.hints.navigate')}
+              navigate
             </span>
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">↵</kbd>
-              {t('search.hints.select')}
+              select
             </span>
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">esc</kbd>
-              {t('search.hints.close')}
+              close
             </span>
           </div>
           <span className="flex items-center gap-1">

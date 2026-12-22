@@ -9,8 +9,8 @@ import { getMobileAccessToken } from '../offline/mobileSession';
 import { isNativeApp } from '../utils/nativeRuntime';
 
 /**
- * Loads the local owner account. The app has no sign-in screen. The Android app
- * first connects to the computer.
+ * Loads the owner. `App` and `NativeShell` show it in place of each page until the owner is known, so
+ * a page always has a user. The Android app first connects to the computer.
  */
 function LocalOwnerGate() {
   const setUser = useUserDataStore((state) => state.setUser);

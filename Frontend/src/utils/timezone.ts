@@ -1,11 +1,5 @@
-import i18n from '../i18n';
-
-/**
- * The active UI language. This module is inherently locale-aware, so it reads
- * the i18next singleton directly rather than taking a locale parameter: that
- * keeps the ~40 existing call sites correct without touching any of them.
- */
-export const getLocale = (): string => i18n.language || 'en';
+/** The locale of dates and numbers. The app is in English only. */
+export const getLocale = (): string => 'en';
 
 /**
  * Timezone utility functions for handling user timezone preferences
@@ -322,7 +316,7 @@ export const formatRelativeDateInTimezone = (
   // Only "just now" needs one: a zero delta renders as "this minute", which
   // reads wrong.
   if (diffMinutes < 1) {
-    return i18n.t('common:time.justNow');
+    return 'Just now';
   } else if (diffMinutes < 60) {
     return relativeTime(-diffMinutes, 'minute');
   } else if (diffHours < 24) {

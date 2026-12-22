@@ -16,8 +16,6 @@ import {
 import RootLayout from './components/RootLayout.tsx';
 import QueryProvider from './components/QueryProvider';
 import { isNativeApp } from './utils/nativeRuntime';
-import { I18nextProvider } from 'react-i18next';
-import i18n, { initI18n } from './i18n';
 import { TimezoneProvider } from './contexts/TimezoneContext.tsx';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
@@ -80,7 +78,7 @@ if (typeof window !== 'undefined') {
 const App = lazy(() => import('./App.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
-const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
+const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
@@ -94,7 +92,6 @@ const NotificationsScreen = lazy(
 );
 const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
-const ProtectedRoutes = lazy(() => import('./contexts/protectedRoute.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
@@ -127,7 +124,7 @@ const router = createBrowserRouter(
       errorElement={<RouteErrorBoundary />}
     >
       <Route path="/" element={<App />}>
-        <Route index={true} path="/" element={<HomeScreen />} />
+        <Route index={true} path="/" element={<Dashboard />} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="browse" element={<BrowseScreen />} />
@@ -146,18 +143,16 @@ const router = createBrowserRouter(
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
         </Route>
-        <Route element={<ProtectedRoutes />}>
-          {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
-          {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
-          {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
-          <Route index path="log" element={<LogScreen />} />
-          <Route path="notifications" element={<NotificationsScreen />} />
-          <Route path="recommendations" element={<RecommendationsScreen />} />
-          {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
-          <Route path="anki" element={<AnkiScreen />} />
-          <Route path="settings" element={<SettingsScreen />} />
-          <Route path="achievements" element={<AchievementsScreen />} />
-        </Route>
+        {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
+        {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
+        {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
+        <Route index path="log" element={<LogScreen />} />
+        <Route path="notifications" element={<NotificationsScreen />} />
+        <Route path="recommendations" element={<RecommendationsScreen />} />
+        {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
+        <Route path="anki" element={<AnkiScreen />} />
+        <Route path="settings" element={<SettingsScreen />} />
+        <Route path="achievements" element={<AchievementsScreen />} />
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
           <Route path="characters" element={<MediaCharacters />} />
@@ -177,8 +172,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Translations are awaited before the first render so there is never a flash of
-// English and no component has to suspend on a missing namespace.
 async function bootstrap() {
   // Google image hosts answer 429 to the Referer of the app WebView (https://localhost).
   if (isNativeApp()) {
@@ -187,7 +180,6 @@ async function bootstrap() {
     referrer.content = 'no-referrer';
     document.head.appendChild(referrer);
   }
-  await initI18n();
   // Without its session, the Android app must connect to the computer again.
   if (!(await initializeMobileSession()))
     useUserDataStore.setState({ user: null });
@@ -199,7 +191,6 @@ async function bootstrap() {
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <I18nextProvider i18n={i18n}>
         <QueryProvider>
           <TimezoneProvider>
             <Suspense
@@ -213,7 +204,6 @@ async function bootstrap() {
             </Suspense>
           </TimezoneProvider>
         </QueryProvider>
-      </I18nextProvider>
     </React.StrictMode>,
   );
 }

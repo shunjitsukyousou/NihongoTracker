@@ -1,7 +1,5 @@
 import Spinner from './ui/Spinner';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Trans, useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUserDataStore } from '../store/userData';
 import {
@@ -60,6 +58,13 @@ import StartSessionModal from './StartSessionModal';
 import { displayNameOf } from '../utils/displayName';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
+import { plural } from '../utils/plural';
+
+const DASHBOARD_STATS_LABELS = {
+  reading: 'Reading',
+  listening: 'Listening',
+  total: 'Total',
+};
 
 type DashboardLayout = 'classic' | 'compact';
 
@@ -104,9 +109,6 @@ function getStoredDashboardLayout(): DashboardLayout {
 }
 
 function Dashboard() {
-  const { t } = useTranslation('home');
-  const { t: nt } = useTranslation('nav');
-  const { t: at } = useTranslation('android');
   const [startSessionOpen, setStartSessionOpen] = useState(false);
   const [showAllActivity, setShowAllActivity] = useState(false);
   const sessionStarter = useStartSession();
@@ -115,17 +117,16 @@ function Dashboard() {
   const [searchParams] = useSearchParams();
   const focusedActivityId = searchParams.get('activity');
 
-  // Pick the key once so the greeting stays put, but translate on every render
-  // so it follows a language change.
-  const [greetingKey] = useState<ParseKeys<'home'>>(() => {
-    const keys: ParseKeys<'home'>[] = [
-      'dashboard.greetings.immersion',
-      'dashboard.greetings.track',
-      'dashboard.greetings.fluency',
-      'dashboard.greetings.keepUp',
-      'dashboard.greetings.journey',
+  // Pick the greeting once, so it does not change on each render.
+  const [greeting] = useState<string>(() => {
+    const greetings = [
+      "Let's get some immersion done!",
+      'Time to track your progress!',
+      'Another day, another step towards fluency!',
+      'Nice work. Keep the streak going!',
+      'What are you reading or watching today?',
     ];
-    return keys[Math.floor(Math.random() * keys.length)];
+    return greetings[Math.floor(Math.random() * greetings.length)];
   });
 
   const { formatRelativeDate, formatNumber } = useDateFormatting();
@@ -438,7 +439,7 @@ function Dashboard() {
 
       setUser(loginResponse);
     } catch (error) {
-      console.error(t('dashboard.refreshFailed'), error);
+      console.error('Failed to refresh user data after quick log', error);
     }
   }
 
@@ -496,13 +497,13 @@ function Dashboard() {
 
       {isMobileApp() && <div className="space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="text-sm text-base-content/70">{t('dashboard.welcomeBack')}</p><h2 className="truncate text-2xl font-bold">{displayNameOf(user)}</h2></div>
+          <div className="min-w-0"><p className="text-sm text-base-content/70">Welcome back</p><h2 className="truncate text-2xl font-bold">{displayNameOf(user)}</h2></div>
           <span className="badge badge-secondary gap-1"><Flame className="h-4 w-4" />{streak}</span>
         </div>
         <StatsLanguageSwitcher className="w-full overflow-x-auto" />
         <div className="space-y-2">
-          <Link to="/log" state={{ nativeFrom: '/' }} className="btn btn-primary w-full"><Plus className="h-5 w-5" />{nt('native.createLog')}</Link>
-          <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />{at('sessionTimer.start')}</Button>
+          <Link to="/log" state={{ nativeFrom: '/' }} className="btn btn-primary w-full"><Plus className="h-5 w-5" />Create log</Link>
+          <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />Start session</Button>
         </div>
         <StartSessionModal
           open={startSessionOpen}
@@ -512,35 +513,35 @@ function Dashboard() {
         />
         {sessionStarter.dialog}
         <section className="card surface"><div className="card-body space-y-3">
-          <h2 className="font-semibold">{nt('native.thisMonth')}</h2>
-          {hoursPending ? <div className="skeleton h-16" /> : hoursError ? <div role="alert" className="text-sm space-y-2"><p>{navigator.onLine ? nt('native.unavailable') : nt('native.offline')}</p><Button onClick={() => void refetchHours()}>{nt('native.retry')}</Button></div> : <div className="grid grid-cols-3 gap-2">
-            {(['reading', 'listening', 'total'] as const).map((key) => <div key={key} className="min-w-0"><p className="text-xs text-base-content/70">{t(`dashboard.stats.${key}`)}</p><p className="text-xl font-bold">{immersionStats.currentMonth[key]}<span className="text-sm font-normal text-base-content/70"> h</span></p></div>)}
+          <h2 className="font-semibold">This month</h2>
+          {hoursPending ? <div className="skeleton h-16" /> : hoursError ? <div role="alert" className="text-sm space-y-2"><p>{navigator.onLine ? 'This screen could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetchHours()}>Retry</Button></div> : <div className="grid grid-cols-3 gap-2">
+            {(['reading', 'listening', 'total'] as const).map((key) => <div key={key} className="min-w-0"><p className="text-xs text-base-content/70">{DASHBOARD_STATS_LABELS[key]}</p><p className="text-xl font-bold">{immersionStats.currentMonth[key]}<span className="text-sm font-normal text-base-content/70"> h</span></p></div>)}
           </div>}
         </div></section>
         <ImmersionGoals username={user.username} />
         <RecentMediaRail allLogs={recentMediaHighlights} limit={recentMediaLimit} onQuickLog={handleQuickLogOpen} onRemove={handleRemoveMedia} onManage={() => setManageHiddenOpen(true)} />
         <LevelRecommendations limit={6} compact />
         <section className="space-y-3">
-          <h2 className="font-semibold">{nt('native.activity')}</h2>
-          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? t('dashboard.feed.loadError') : nt('native.offline')}</p><Button onClick={() => void refetchActivity()}>{nt('native.retry')}</Button></div> : socialActivities.length ? (activityExpanded ? socialActivities : socialActivities.slice(0, NATIVE_ACTIVITY_PREVIEW)).map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">{t('dashboard.feed.empty')}</p>}
-          {activityExpanded ? <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} /> : !activityLoading && !activityError && (socialActivities.length > NATIVE_ACTIVITY_PREVIEW || hasNextActivityPage) && <Button block onClick={() => setShowAllActivity(true)}>{nt('native.showAll')}</Button>}
+          <h2 className="font-semibold">Activity</h2>
+          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? 'The activity feed could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetchActivity()}>Retry</Button></div> : socialActivities.length ? (activityExpanded ? socialActivities : socialActivities.slice(0, NATIVE_ACTIVITY_PREVIEW)).map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">There is no activity yet.</p>}
+          {activityExpanded ? <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} /> : !activityLoading && !activityError && (socialActivities.length > NATIVE_ACTIVITY_PREVIEW || hasNextActivityPage) && <Button block onClick={() => setShowAllActivity(true)}>Show all</Button>}
         </section>
       </div>}
 
       {!isMobileApp() && <><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm uppercase tracking-wide text-primary font-semibold">
-            {t('dashboard.welcomeBack')}
+            Welcome back
           </p>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-base-content">
             {displayNameOf(user)}
           </h1>
-          <p className="text-base-content/70 mt-1">{t(greetingKey)}</p>
+          <p className="text-base-content/70 mt-1">{greeting}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div
               className="join"
               role="group"
-              aria-label={t('dashboard.layout.label')}
+              aria-label="Dashboard layout"
             >
               <button
                 type="button"
@@ -549,7 +550,7 @@ function Dashboard() {
                 onClick={() => handleDashboardLayoutChange('classic')}
               >
                 <LayoutGrid className="h-4 w-4" />
-                {t('dashboard.layout.classic')}
+                Classic
               </button>
               <button
                 type="button"
@@ -558,7 +559,7 @@ function Dashboard() {
                 onClick={() => handleDashboardLayoutChange('compact')}
               >
                 <List className="h-4 w-4" />
-                {t('dashboard.layout.compact')}
+                Compact
               </button>
             </div>
             <StatsLanguageSwitcher />
@@ -569,14 +570,14 @@ function Dashboard() {
         >
           <Link to="/log" className="btn btn-primary btn-lg">
             <Plus className="w-5 h-5" />
-            {t('dashboard.actions.createLog')}
+            Create Log
           </Link>
           <Link
             to={`/user/${user.username}`}
             className="btn btn-secondary btn-lg"
           >
             <User className="w-5 h-5" />
-            {t('dashboard.actions.profile')}
+            Profile
           </Link>
         </div>
       </div>
@@ -590,7 +591,7 @@ function Dashboard() {
             <div className="card-body gap-4 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className={DASHBOARD_CARD_EYEBROW_CLASS}>
-                  {t('dashboard.recentMedia')}
+                  Recent Media
                 </h2>
                 <Button
                   appearance="outline"
@@ -598,12 +599,12 @@ function Dashboard() {
                   onClick={() => setManageHiddenOpen(true)}
                 >
                   <Settings2 className="h-4 w-4" />
-                  {t('dashboard.manage')}
+                  Manage
                 </Button>
               </div>
               {compactMediaHighlights.length === 0 ? (
                 <p className="py-12 text-center text-sm text-base-content/70">
-                  {t('dashboard.recentEmpty')}
+                  Your recent media will appear here after you log it.
                 </p>
               ) : (
                 <div className="overflow-x-auto pb-1">
@@ -631,10 +632,10 @@ function Dashboard() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase text-secondary">
-                  {t('dashboard.streak.label')}
+                  Streak
                 </p>
                 <p className="truncate text-sm font-bold">
-                  {t('dashboard.streak.days', { count: streak })}
+                  {`${streak} ${plural(streak, 'day', 'days')}`}
                 </p>
               </div>
             </div>
@@ -650,7 +651,7 @@ function Dashboard() {
                   className="surface-muted col-span-2 flex min-w-0 items-center justify-between gap-2 px-3 py-2 lg:col-span-1"
                 >
                   <span className="truncate text-xs font-semibold uppercase text-base-content/70">
-                    {t(`dashboard.stats.${key}`)}
+                    {DASHBOARD_STATS_LABELS[key]}
                   </span>
                   <span className={`shrink-0 text-sm font-bold ${accent}`}>
                     {immersionStats.currentMonth[key]}h
@@ -659,10 +660,8 @@ function Dashboard() {
                     className={`shrink-0 text-xs ${change > 0 ? 'text-success' : change < 0 ? 'text-error' : 'text-base-content/70'}`}
                     aria-label={
                       change === 0
-                        ? t('dashboard.stats.noChange')
-                        : t('dashboard.stats.change', {
-                            percent: Math.abs(change),
-                          })
+                        ? 'No change'
+                        : `${Math.abs(change)}% vs. last month`
                     }
                   >
                     {change > 0 ? '+' : change < 0 ? '−' : ''}
@@ -698,13 +697,13 @@ function Dashboard() {
               </div>
               <div>
                 <p className="text-sm uppercase tracking-wide text-secondary">
-                  {t('dashboard.streak.label')}
+                  Streak
                 </p>
                 <h3 className="text-2xl font-bold text-base-content">
-                  {t('dashboard.streak.days', { count: streak })}
+                  {`${streak} ${plural(streak, 'day', 'days')}`}
                 </h3>
                 <p className="text-base-content/70 text-sm">
-                  {t('dashboard.streak.hint')}
+                  Keep it burning with daily immersion
                 </p>
               </div>
             </div>
@@ -727,27 +726,27 @@ function Dashboard() {
           <div className="card surface">
             <div className="card-body p-4 sm:p-6">
               <h2 className={DASHBOARD_CARD_TITLE_CLASS}>
-                {t('dashboard.immersion.title')}
+                This Month's Immersion
               </h2>
               <p className={`${DASHBOARD_CARD_DESCRIPTION_CLASS} -mt-1 mb-4`}>
-                {t('dashboard.immersion.subtitle')}
+                Compared to the same period last month
               </p>
               <div className="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-3">
                 {[
                   {
-                    label: t('dashboard.stats.reading'),
+                    label: 'Reading',
                     value: `${immersionStats.currentMonth.reading}h`,
                     change: immersionStats.changes.reading,
                     accent: 'text-primary',
                   },
                   {
-                    label: t('dashboard.stats.listening'),
+                    label: 'Listening',
                     value: `${immersionStats.currentMonth.listening}h`,
                     change: immersionStats.changes.listening,
                     accent: 'text-secondary',
                   },
                   {
-                    label: t('dashboard.stats.total'),
+                    label: 'Total',
                     value: `${immersionStats.currentMonth.total}h`,
                     change: immersionStats.changes.total,
                     accent: 'text-base-content',
@@ -779,10 +778,8 @@ function Dashboard() {
                         <ChevronDown className="w-4 h-4 shrink-0" />
                       )}
                       {stat.change !== 0
-                        ? t('dashboard.stats.change', {
-                            percent: Math.abs(stat.change),
-                          })
-                        : t('dashboard.stats.noChange')}
+                        ? `${Math.abs(stat.change)}% vs. last month`
+                        : 'No change'}
                     </p>
                   </div>
                 ))}
@@ -796,10 +793,10 @@ function Dashboard() {
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0">
                   <h2 className={DASHBOARD_CARD_TITLE_CLASS}>
-                    {t('dashboard.feed.globalFeed')}
+                    Activity
                   </h2>
                   <p className={DASHBOARD_CARD_DESCRIPTION_CLASS}>
-                    {t('dashboard.feed.subtitle')}
+                    Your recent logs, achievements, and notes
                   </p>
                 </div>
               </div>
@@ -811,13 +808,13 @@ function Dashboard() {
                   ))
                 ) : activityError ? (
                   <div role="alert" className="alert alert-error">
-                    <span>{t('dashboard.feed.loadError')}</span>
+                    <span>The activity feed could not be loaded.</span>
                     <button
                       type="button"
                       className="btn btn-sm"
                       onClick={() => void refetchActivity()}
                     >
-                      {t('dashboard.feed.retry')}
+                      Try again
                     </button>
                   </div>
                 ) : socialActivities.length > 0 ? (
@@ -830,7 +827,7 @@ function Dashboard() {
                   ))
                 ) : (
                   <div className="surface-muted p-6 text-center text-sm text-base-content/70">
-                    <p>{t('dashboard.feed.empty')}</p>
+                    <p>There is no activity yet.</p>
                   </div>
                 )}
               </div>
@@ -843,7 +840,7 @@ function Dashboard() {
                     loading={isFetchingNextActivityPage}
                     onClick={() => void fetchNextActivityPage()}
                   >
-                    {t('dashboard.feed.loadMore')}
+                    Load more activity
                   </Button>
                 </div>
               )}
@@ -874,14 +871,11 @@ function Dashboard() {
         onCancel={(event) => { event.preventDefault(); setMediaToRemove(null); }}
       >
         <div className="modal-box">
-          <h3 className="font-bold text-lg">{t('dashboard.hideTitle')}</h3>
+          <h3 className="font-bold text-lg">Hide from Recent Media?</h3>
           <p className="py-4">
-            <Trans
-              t={t}
-              i18nKey="dashboard.hideConfirm"
-              values={{ title: mediaToRemove?.title ?? '' }}
-              components={{ title: <span className="font-semibold" /> }}
-            />
+            Are you sure you want to hide{' '}
+            <span className="font-semibold">{mediaToRemove?.title}</span> from
+            your recent media? It will no longer appear in quick actions.
           </p>
           <div className="modal-action">
             <button
@@ -889,7 +883,7 @@ function Dashboard() {
               className="btn"
               onClick={() => setMediaToRemove(null)}
             >
-              {t('dashboard.actions.cancel')}
+              Cancel
             </button>
             <button
               type="button"
@@ -900,14 +894,14 @@ function Dashboard() {
               {hideMediaMutation.isPending ? (
                 <Spinner size="sm" />
               ) : (
-                t('dashboard.actions.hide')
+                'Hide'
               )}
             </button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
           <button type="button" onClick={() => setMediaToRemove(null)}>
-            {t('common.close')}
+            Close
           </button>
         </form>
       </dialog>
@@ -934,8 +928,6 @@ function RecentMediaPanel({
   onRemove,
   onManage,
 }: RecentMediaPanelProps) {
-  const { t } = useTranslation('home');
-
   return (
     <div className="card surface">
       <div className="card-body space-y-4">
@@ -945,10 +937,10 @@ function RecentMediaPanel({
               className={`${DASHBOARD_CARD_TITLE_CLASS} flex items-center gap-2`}
             >
               <CirclePlus className="w-5 h-5 text-primary" />
-              {t('dashboard.recentMedia')}
+              Recent Media
             </h2>
             <p className={`${DASHBOARD_CARD_DESCRIPTION_CLASS} mt-1`}>
-              {t('dashboard.quickShortcuts')}
+              Quick log shortcuts
             </p>
           </div>
           <Button
@@ -958,12 +950,12 @@ function RecentMediaPanel({
             className="shrink-0"
           >
             <Settings2 className="w-4 h-4" />
-            {t('dashboard.manage')}
+            Manage
           </Button>
         </div>
         {logs.length === 0 ? (
           <p className="text-base-content/70 text-sm">
-            {t('dashboard.recentEmpty')}
+            Your recent media will appear here after you log it.
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-3">
@@ -998,7 +990,6 @@ function RecentMediaRail({
   onRemove,
   onManage,
 }: RecentMediaRailProps) {
-  const { t } = useTranslation('home');
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
 
@@ -1024,37 +1015,37 @@ function RecentMediaRail({
         <div className="flex items-center justify-between">
           <div>
             <p className={DASHBOARD_CARD_EYEBROW_CLASS}>
-              {t('dashboard.recentMedia')}
+              Recent Media
             </p>
             <h2 className={DASHBOARD_CARD_TITLE_CLASS}>
-              {t('dashboard.jumpBackIn')}
+              Jump back in
             </h2>
             <p className={`${DASHBOARD_CARD_DESCRIPTION_CLASS} mt-1`}>
-              {t('dashboard.quickShortcuts')}
+              Quick log shortcuts
             </p>
           </div>
           <div className="flex flex-col items-end gap-1.5 shrink-0">
             {showSwipeHint && (
               <span className="text-xs text-base-content/70">
-                {t('dashboard.swipe')}
+                Swipe
               </span>
             )}
             <Button
               appearance="outline"
               size="sm"
               onClick={onManage}
-              aria-label={t('dashboard.manage')}
+              aria-label="Manage"
             >
               <Settings2 className="w-4 h-4" />
               <span className="hidden sm:inline">
-                {t('dashboard.manage')}
+                Manage
               </span>
             </Button>
           </div>
         </div>
         {logs.length === 0 ? (
           <p className="text-base-content/70 text-sm">
-            {t('dashboard.recentEmpty')}
+            Your recent media will appear here after you log it.
           </p>
         ) : (
           <div className="overflow-x-auto -mx-2 px-2 pb-2" ref={scrollRef}>
@@ -1089,7 +1080,6 @@ function RecentMediaRailTile({
   onQuickLog,
   onRemove,
 }: RecentMediaRailTileProps) {
-  const { t } = useTranslation('home');
   const mediaCover = (log.media as IMediaDocument | undefined)?.coverImage;
   const image = log.media?.contentImage || mediaCover;
   const title = log.media?.title?.contentTitleNative || log.description;
@@ -1103,7 +1093,7 @@ function RecentMediaRailTile({
   function handleRemoveClick(e: React.MouseEvent) {
     e.stopPropagation();
     if (mediaId) {
-      onRemove(mediaId, title || t('dashboard.thisMedia'));
+      onRemove(mediaId, title || 'this media');
     }
   }
 
@@ -1120,7 +1110,7 @@ function RecentMediaRailTile({
           type="button"
           onClick={handleRemoveClick}
           className="absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-full bg-error/90 text-error-content flex items-center justify-center opacity-0 group-hover/tile:opacity-100 transition-opacity hover:bg-error focus:opacity-100"
-          aria-label={t('dashboard.hideAria')}
+          aria-label="Hide from recent media"
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -1141,7 +1131,7 @@ function RecentMediaRailTile({
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-2 text-left">
         <span className="text-xs uppercase tracking-[0.3em] text-white/70">
-          {t('dashboard.quickLog')}
+          Quick Log
         </span>
         <p className="text-xs font-semibold leading-tight text-white line-clamp-2">
           {title}
@@ -1167,7 +1157,6 @@ function RecentMediaTile({
   onQuickLog,
   onRemove,
 }: RecentMediaTileProps) {
-  const { t } = useTranslation('home');
   const mediaCover = (log.media as IMediaDocument | undefined)?.coverImage;
   const image = log.media?.contentImage || mediaCover;
   const title = log.media?.title?.contentTitleNative || log.description;
@@ -1188,7 +1177,7 @@ function RecentMediaTile({
   function handleRemoveClick(e: React.MouseEvent) {
     e.stopPropagation();
     if (mediaId) {
-      onRemove(mediaId, title || t('dashboard.thisMedia'));
+      onRemove(mediaId, title || 'this media');
     }
   }
 
@@ -1205,7 +1194,7 @@ function RecentMediaTile({
           type="button"
           onClick={handleRemoveClick}
           className="absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-full bg-error/90 text-error-content flex items-center justify-center opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 transition-opacity hover:bg-error"
-          aria-label={t('dashboard.hideAria')}
+          aria-label="Hide from recent media"
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -1240,7 +1229,7 @@ function RecentMediaTile({
         }}
       >
         <span className="text-xs uppercase tracking-[0.3em] text-white/80">
-          {t('dashboard.quickLog')}
+          Quick Log
         </span>
         <p className="text-xs font-semibold leading-tight line-clamp-2">
           {title}
@@ -1253,19 +1242,19 @@ function RecentMediaTile({
   );
 }
 
-const hiddenMediaTypeLabelKey: Record<
+const hiddenMediaTypeLabel: Record<
   IHiddenRecentMediaItem['type'],
-  ParseKeys<'common'>
+  string
 > = {
-  anime: 'mediaTypes.anime',
-  manga: 'mediaTypes.manga',
-  'light-novel': 'mediaTypes.light-novel',
-  vn: 'mediaTypes.vn',
-  game: 'mediaTypes.game',
-  video: 'mediaTypes.video',
-  movie: 'mediaTypes.movie',
-  'tv show': 'mediaTypes.tvShow',
-  book: 'mediaTypes.book',
+  anime: 'Anime',
+  manga: 'Manga',
+  'light-novel': 'Light Novel',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  video: 'Video',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  book: 'Book',
 };
 
 type ManageHiddenMediaProps = {
@@ -1283,8 +1272,6 @@ function ManageHiddenMedia({
   onRecentMediaLimitChange,
   onUnhidden,
 }: ManageHiddenMediaProps) {
-  const { t } = useTranslation('home');
-  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
 
   const { data: hiddenMedia = [], isLoading } = useQuery({
@@ -1306,17 +1293,15 @@ function ManageHiddenMedia({
     <Modal
       open={open}
       onClose={onClose}
-      title={t('dashboard.manageHiddenTitle')}
+      title="Hidden recent media"
     >
       <p className="text-sm text-base-content/70 -mt-2 mb-4">
-        {t('dashboard.manageHiddenDescription')}
+        Media you hid from quick actions can be restored here. Restored media will reappear in recent media when logged again.
       </p>
       <Field
-        label={t('dashboard.quickLogCardCount')}
-        aside={t('dashboard.quickLogCardCountOption', {
-          count: recentMediaLimit,
-        })}
-        hint={t('dashboard.quickLogCardCountHint')}
+        label="Quick log cards"
+        aside={`${recentMediaLimit} ${plural(recentMediaLimit, 'card', 'cards')}`}
+        hint="Choose how many recent media cards appear on your dashboard."
         className="mb-4"
       >
         {(id) => (
@@ -1328,9 +1313,7 @@ function ManageHiddenMedia({
             step={1}
             className="range range-primary w-full"
             value={recentMediaLimit}
-            aria-valuetext={t('dashboard.quickLogCardCountOption', {
-              count: recentMediaLimit,
-            })}
+            aria-valuetext={`${recentMediaLimit} ${plural(recentMediaLimit, 'card', 'cards')}`}
             onChange={(event) =>
               onRecentMediaLimitChange(Number(event.target.value))
             }
@@ -1347,7 +1330,7 @@ function ManageHiddenMedia({
         <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
           <Settings2 className="w-8 h-8 text-base-content/70" />
           <p className="text-sm text-base-content/70">
-            {t('dashboard.manageHiddenEmpty')}
+            Nothing hidden yet.
           </p>
         </div>
       ) : (
@@ -1381,7 +1364,7 @@ function ManageHiddenMedia({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold truncate">{title}</p>
                   <p className="text-xs text-base-content/70">
-                    {tCommon(hiddenMediaTypeLabelKey[media.type])}
+                    {hiddenMediaTypeLabel[media.type]}
                   </p>
                 </div>
                 <Button
@@ -1393,7 +1376,7 @@ function ManageHiddenMedia({
                   className="shrink-0"
                 >
                   <Eye className="w-4 h-4" />
-                  {t('dashboard.unhide')}
+                  Unhide
                 </Button>
               </div>
             );

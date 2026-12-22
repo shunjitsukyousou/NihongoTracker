@@ -1,5 +1,5 @@
-import type { TFunction } from 'i18next';
 import { createVnRouteFn } from '../api/vnRoutesApi';
+import { ROUTE_TYPE_LABELS } from '../constants/labels';
 import type { IVnRoute } from '../types';
 
 /** Name that the backend gives the common route when the user gives none. */
@@ -18,13 +18,12 @@ export function isVndbMediaId(mediaId: string | undefined | null): mediaId is st
   return Boolean(mediaId && /^v\d+$/.test(mediaId));
 }
 
-/** Show the translated label for the default common route, and the stored name for others. */
+/** Show the app label for the default common route, and the stored name for others. */
 export function vnRouteLabel(
-  route: Pick<IVnRoute, 'name' | 'type'>,
-  t: TFunction<'media'>
+  route: Pick<IVnRoute, 'name' | 'type'>
 ): string {
   return route.type === 'common' && route.name === VN_COMMON_ROUTE_NAME
-    ? t('routes.types.common')
+    ? ROUTE_TYPE_LABELS.common
     : route.name;
 }
 

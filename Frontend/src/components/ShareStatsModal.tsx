@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ParseKeys } from 'i18next';
-import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Download, Palette, RotateCcw, Share2, Trophy } from 'lucide-react';
@@ -32,6 +30,8 @@ import DropdownSelect from './ui/DropdownSelect';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { getLocale } from '../utils/timezone';
 
 interface ShareStatsModalProps {
   username: string;
@@ -43,45 +43,45 @@ type RangeMode = 'total' | 'week' | 'month' | 'year' | 'custom';
 
 const RANGE_OPTIONS: Array<{
   value: RangeMode;
-  labelKey: ParseKeys<'stats'>;
+  label: string;
 }> = [
-  { value: 'week', labelKey: 'share.thisWeek' },
-  { value: 'month', labelKey: 'share.thisMonth' },
-  { value: 'year', labelKey: 'share.thisYear' },
-  { value: 'total', labelKey: 'share.allTime' },
-  { value: 'custom', labelKey: 'share.custom' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+  { value: 'year', label: 'This year' },
+  { value: 'total', label: 'All time' },
+  { value: 'custom', label: 'Custom' },
 ];
 
 const FORMAT_OPTIONS: Array<{
   value: StatsCardFormat;
-  labelKey: ParseKeys<'stats'>;
+  label: string;
 }> = [
-  { value: 'portrait', labelKey: 'share.portrait' },
-  { value: 'square', labelKey: 'share.square' },
-  { value: 'story', labelKey: 'share.story' },
+  { value: 'portrait', label: 'Portrait (4:5)' },
+  { value: 'square', label: 'Square (1:1)' },
+  { value: 'story', label: 'Story (9:16)' },
 ];
 
-const STYLE_LABELS: Record<StatsCardStyle, ParseKeys<'stats'>> = {
-  classic: 'share.styles.classic',
-  seigaiha: 'share.styles.seigaiha',
-  nightSky: 'share.styles.nightSky',
-  sakura: 'share.styles.sakura',
-  halftone: 'share.styles.halftone',
+const STYLE_LABELS: Record<StatsCardStyle, string> = {
+  classic: 'Classic',
+  seigaiha: 'Seigaiha waves',
+  nightSky: 'Night sky',
+  sakura: 'Sakura',
+  halftone: 'Halftone',
 };
 
-const PALETTE_LABELS: Record<StatsCardPalette, ParseKeys<'stats'>> = {
-  theme: 'share.palettes.theme',
-  midnight: 'share.palettes.midnight',
-  paper: 'share.palettes.paper',
+const PALETTE_LABELS: Record<StatsCardPalette, string> = {
+  theme: 'Current theme',
+  midnight: 'Midnight',
+  paper: 'Paper',
 };
 
 const TITLE_LANGUAGE_OPTIONS: Array<{
   value: StatsCardTitleLanguage;
-  labelKey: ParseKeys<'stats'>;
+  label: string;
 }> = [
-  { value: 'native', labelKey: 'share.titleNative' },
-  { value: 'romaji', labelKey: 'share.titleRomaji' },
-  { value: 'english', labelKey: 'share.titleEnglish' },
+  { value: 'native', label: 'Native' },
+  { value: 'romaji', label: 'Romaji' },
+  { value: 'english', label: 'English' },
 ];
 
 const ACCENT_PRESETS = [
@@ -133,8 +133,6 @@ export default function ShareStatsModal({
   open,
   onClose,
 }: ShareStatsModalProps) {
-  const { t, i18n } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
   const colors = useThemeColors();
   const viewer = useUserDataStore((state) => state.user);
   const supporter = canCustomizeStatsCard(viewer);
@@ -230,9 +228,9 @@ export default function ShareStatsModal({
     }
     return {
       statsParams: { timeRange: 'total', timezone, topMedia: 5 },
-      dateLabel: t('share.allTime'),
+      dateLabel: 'All time',
     };
-  }, [mode, customStart, customEnd, timezone, weekStartsOn, formatDate, t]);
+  }, [mode, customStart, customEnd, timezone, weekStartsOn, formatDate]);
 
   const {
     data: profile,
@@ -273,26 +271,26 @@ export default function ShareStatsModal({
         dateLabel,
         colors,
         design: effectiveDesign,
-        locale: i18n.language,
+        locale: getLocale(),
         labels: {
-          heading: t('share.cardHeading'),
-          hours: t('share.immersedHours'),
-          total: t('share.total'),
-          reading: t('cards.reading'),
-          listening: t('cards.listening'),
-          dailyAverage: t('cards.dailyAverage'),
-          characters: t('cards.charsRead'),
-          charsUnit: t('units.chars'),
-          episodesUnit: t('share.episodesUnit'),
-          streak: t('cards.currentStreak'),
-          days: t('share.days'),
-          logs: t('cards.logCount'),
-          topMedia: t('share.topMediaHeading'),
+          heading: 'My immersion journey',
+          hours: 'Hours immersed',
+          total: 'Total',
+          reading: 'Reading',
+          listening: 'Listening',
+          dailyAverage: 'Daily Average',
+          characters: 'Characters Read',
+          charsUnit: 'chars',
+          episodesUnit: 'ep.',
+          streak: 'Current Streak',
+          days: 'days',
+          logs: 'Log Count',
+          topMedia: 'Most immersed',
           mediaTypes: {
             ...Object.fromEntries(
               Object.entries(MEDIA_TYPE_KEYS).map(([type, key]) => [
                 type,
-                tCommon(`mediaTypes.${key}` as ParseKeys<'common'>),
+                MEDIA_TYPE_LABELS[key as keyof typeof MEDIA_TYPE_LABELS],
               ])
             ),
             'light-novel': 'LN',
@@ -334,9 +332,6 @@ export default function ShareStatsModal({
     customReady,
     colors,
     effectiveDesign,
-    i18n.language,
-    t,
-    tCommon,
     attempt,
   ]);
 
@@ -362,13 +357,13 @@ export default function ShareStatsModal({
       const result = await shareStatsImage(
         imageBlob,
         fileName,
-        t('share.shareTitle', { username }),
-        t('share.shareText', { username })
+        `${username}'s immersion stats`,
+        `${username}'s immersion journey on NihongoTracker`
       );
-      if (result === 'downloaded') toast.info(t('share.downloadedInstead'));
+      if (result === 'downloaded') toast.info('Sharing not supported here, image downloaded instead');
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
-      toast.error(t('share.shareFailed'));
+      toast.error('Could not share the image');
     } finally {
       setIsSharing(false);
     }
@@ -377,10 +372,10 @@ export default function ShareStatsModal({
   if (!open) return null;
 
   return (
-    <Modal open={open} onClose={onClose} title={t('share.title')} size="xl">
+    <Modal open={open} onClose={onClose} title="Share your stats" size="xl">
       <div className="grid min-w-0 gap-5 md:grid-cols-[1fr_1fr]">
         <div className="min-w-0 space-y-3">
-          <Field label={t('share.period')}>
+          <Field label="Date range">
             <div className="grid grid-cols-2 gap-2">
               {RANGE_OPTIONS.map((opt) => (
                 <Button
@@ -391,7 +386,7 @@ export default function ShareStatsModal({
                   appearance={mode === opt.value ? 'solid' : 'outline'}
                   aria-pressed={mode === opt.value}
                 >
-                  {t(opt.labelKey)}
+                  {opt.label}
                 </Button>
               ))}
             </div>
@@ -399,7 +394,7 @@ export default function ShareStatsModal({
 
           {mode === 'custom' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label={t('share.from')}>
+              <Field label="From">
                 <DatePickerInput
                   size="sm"
                   value={customStart}
@@ -407,7 +402,7 @@ export default function ShareStatsModal({
                   onChange={setCustomStart}
                 />
               </Field>
-              <Field label={t('share.to')}>
+              <Field label="To">
                 <DatePickerInput
                   size="sm"
                   value={customEnd}
@@ -419,7 +414,7 @@ export default function ShareStatsModal({
             </div>
           )}
 
-          <Field label={t('share.format')}>
+          <Field label="Format">
             <div className="join w-full">
               {FORMAT_OPTIONS.map((option) => (
                 <button
@@ -431,7 +426,7 @@ export default function ShareStatsModal({
                     setDesign((value) => ({ ...value, format: option.value }))
                   }
                 >
-                  {t(option.labelKey)}
+                  {option.label}
                 </button>
               ))}
             </div>
@@ -441,7 +436,7 @@ export default function ShareStatsModal({
             <label className="flex items-center justify-between gap-3 text-sm font-semibold">
               <span className="flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-primary" />
-                {t('share.showTopMedia')}
+                Show most immersed media
               </span>
               <input
                 type="checkbox"
@@ -459,10 +454,10 @@ export default function ShareStatsModal({
               <>
                 {stats && !stats.topMedia?.length && (
                   <p className="text-xs text-base-content/70">
-                    {t('share.noTopMedia')}
+                    No media linked to logs in this period yet.
                   </p>
                 )}
-                <Field label={t('share.topMediaCount')}>
+                <Field label="Titles to show">
                   <div className="join w-full">
                     {Array.from(
                       { length: maxTopMedia(effectiveDesign.format) },
@@ -485,7 +480,7 @@ export default function ShareStatsModal({
                     ))}
                   </div>
                 </Field>
-                <Field label={t('share.titleLanguage')}>
+                <Field label="Title language">
                   {(id) => (
                     <DropdownSelect
                       id={id}
@@ -501,7 +496,7 @@ export default function ShareStatsModal({
                     >
                       {TITLE_LANGUAGE_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {t(option.labelKey)}
+                          {option.label}
                         </option>
                       ))}
                     </DropdownSelect>
@@ -514,10 +509,10 @@ export default function ShareStatsModal({
           <div className="surface-muted space-y-3 p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Palette className="h-4 w-4 text-secondary" />
-              {t('share.cardStyle')}
+              Appearance
             </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label={t('share.style')}>
+                  <Field label="Card style">
                     {(id) => (
                       <DropdownSelect
                         id={id}
@@ -532,13 +527,13 @@ export default function ShareStatsModal({
                       >
                         {STATS_CARD_STYLES.map((style) => (
                           <option key={style} value={style}>
-                            {t(STYLE_LABELS[style])}
+                            {STYLE_LABELS[style]}
                           </option>
                         ))}
                       </DropdownSelect>
                     )}
                   </Field>
-                  <Field label={t('share.background')}>
+                  <Field label="Background">
                     {(id) => (
                       <DropdownSelect
                         id={id}
@@ -553,14 +548,14 @@ export default function ShareStatsModal({
                       >
                         {STATS_CARD_PALETTES.map((palette) => (
                           <option key={palette} value={palette}>
-                            {t(PALETTE_LABELS[palette])}
+                            {PALETTE_LABELS[palette]}
                           </option>
                         ))}
                       </DropdownSelect>
                     )}
                   </Field>
                 </div>
-                <Field label={t('share.accent')}>
+                <Field label="Accent color">
                   {(id) => (
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -600,13 +595,13 @@ export default function ShareStatsModal({
                         }
                       >
                         <RotateCcw className="h-4 w-4" />
-                        {t('share.themeColor')}
+                        Use theme color
                       </Button>
                     </div>
                   )}
                 </Field>
                 <Field
-                  label={t('share.caption')}
+                  label="Personal message"
                   aside={`${design.caption.length}/60`}
                 >
                   {(id) => (
@@ -615,7 +610,7 @@ export default function ShareStatsModal({
                       className="input input-sm w-full focus:input-primary"
                       maxLength={60}
                       value={design.caption}
-                      placeholder={t('share.captionPlaceholder')}
+                      placeholder="Read my first visual novel without a dictionary!"
                       onChange={(event) =>
                         setDesign((value) => ({
                           ...value,
@@ -627,10 +622,10 @@ export default function ShareStatsModal({
                 </Field>
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span>
-                    {t('share.useBanner')}
+                    Use profile banner
                     {!profile?.banner && (
                       <span className="block text-xs text-base-content/70">
-                        {t('share.noBanner')}
+                        Upload a profile banner to use it here.
                       </span>
                     )}
                   </span>
@@ -656,12 +651,12 @@ export default function ShareStatsModal({
         >
           {mode === 'custom' && !customReady ? (
             <p className="text-sm text-base-content/70">
-              {t('share.pickDates')}
+              Pick a start and end date.
             </p>
           ) : failed ? (
             <div className="space-y-3 p-4 text-center" role="alert">
               <p className="text-sm text-base-content/70">
-                {t('share.generateFailed')}
+                Failed to generate stats image
               </p>
               <Button
                 size="sm"
@@ -671,13 +666,13 @@ export default function ShareStatsModal({
                   if (statsFailed) void refetchStats();
                 }}
               >
-                {t('share.retry')}
+                Try again
               </Button>
             </div>
           ) : imageUrl ? (
             <img
               src={imageUrl}
-              alt={t('share.previewAlt')}
+              alt="Stats card preview"
               className={`h-auto max-h-[65vh] w-auto max-w-full object-contain shadow-sm transition-opacity md:max-h-full ${
                 busy ? 'opacity-50' : 'opacity-100'
               }`}
@@ -700,7 +695,7 @@ export default function ShareStatsModal({
             disabled={!ready || isSharing}
           >
             <Download className="h-4 w-4" />
-            {t('share.download')}
+            Download PNG
           </Button>
         )}
         <Button
@@ -710,7 +705,7 @@ export default function ShareStatsModal({
           loading={isSharing}
         >
           <Share2 className="h-4 w-4" />
-          {t('share.share')}
+          Share
         </Button>
       </div>
     </Modal>

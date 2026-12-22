@@ -10,9 +10,10 @@ import {
   getAchievementFullDescription,
   getAchievementName,
 } from '../../utils/achievementText';
-import { useTranslation } from 'react-i18next';
 import { getAchievementIconSlug } from '../../utils/achievementIcon';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
+import { plural } from '../../utils/plural';
+import { RARITY_LABELS } from '../../constants/labels';
 
 /** Per-rarity particle intensity for the flip-reveal burst. */
 const RARITY_BURST: Record<string, number> = {
@@ -32,7 +33,6 @@ export default function AchievementRevealModal({
   achievements,
   onClose,
 }: AchievementRevealModalProps) {
-  const { t } = useTranslation('achievements');
   const { formatNumber } = useDateFormatting();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -222,7 +222,7 @@ export default function AchievementRevealModal({
 
       <div className="flex flex-col items-center gap-6 px-4 max-w-sm w-full">
         <div className="text-xs font-bold uppercase tracking-widest text-white/70">
-          {t('reveal.unlocked')}
+          Achievement Unlocked!
         </div>
 
         <div className="achievement-flip-scene w-48 h-48">
@@ -274,7 +274,7 @@ export default function AchievementRevealModal({
               className="text-2xl font-extrabold text-white"
               style={{ opacity: 0 }}
             >
-              {getAchievementName(a) || t('secretName')}
+              {getAchievementName(a) || 'Secret Achievement'}
             </h2>
 
             <span
@@ -287,7 +287,7 @@ export default function AchievementRevealModal({
                 opacity: 0,
               }}
             >
-              {t(`rarity.${rarity}`)}
+              {RARITY_LABELS[rarity]}
             </span>
 
             <p
@@ -306,10 +306,8 @@ export default function AchievementRevealModal({
               style={{ opacity: 0 }}
             >
               {a.rarityPercent !== undefined &&
-                `${t('card.rarityPercent', {
-                  percent: formatNumber(a.rarityPercent),
-                })} • `}
-              {a.points > 0 && t('card.pts', { count: a.points })}
+                `${`${formatNumber(a.rarityPercent)}% of users`} • `}
+              {a.points > 0 && `${a.points} ${plural(a.points, 'pt', 'pts')}`}
             </div>
           </div>
         )}
@@ -323,7 +321,7 @@ export default function AchievementRevealModal({
               }}
               className="btn btn-ghost btn-sm text-white/60 hover:text-white"
             >
-              {t('reveal.previous')}
+              Previous
             </button>
           )}
           <button
@@ -334,11 +332,8 @@ export default function AchievementRevealModal({
             className="btn btn-primary btn-sm px-6"
           >
             {isLast
-              ? t('reveal.done')
-              : t('reveal.next', {
-                  current: currentIndex + 1,
-                  total: achievements.length,
-                })}
+              ? 'Awesome!'
+              : `Next (${currentIndex + 1}/${achievements.length})`}
           </button>
           {!isLast && (
             <button
@@ -348,7 +343,7 @@ export default function AchievementRevealModal({
               }}
               className="btn btn-ghost btn-sm text-white/60 hover:text-white"
             >
-              {t('reveal.skipAll')}
+              Skip all
             </button>
           )}
         </div>

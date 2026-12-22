@@ -1,16 +1,20 @@
 name: STEM tests
 
 on:
+  # The release workflows run these tests first.
+  workflow_call:
   push:
     branches: [main]
     paths:
       - 'Stem/**'
-      - 'Frontend/src/i18n/locales/en/errors.json'
+      - 'Frontend/src/text/errors.json'
+      - 'Frontend/src/stem/types.ts'
       - '.github/workflows/stem-tests.yml'
   pull_request:
     paths:
       - 'Stem/**'
-      - 'Frontend/src/i18n/locales/en/errors.json'
+      - 'Frontend/src/text/errors.json'
+      - 'Frontend/src/stem/types.ts'
       - '.github/workflows/stem-tests.yml'
 
 permissions:

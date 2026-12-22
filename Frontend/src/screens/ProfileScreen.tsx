@@ -36,7 +36,6 @@ import {
 } from '../types';
 import {
   resolveProfileLayout,
-  PROFILE_WIDGET_META,
 } from '../utils/profileWidgets';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
@@ -57,8 +56,6 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import Spinner from '../components/ui/Spinner';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 
@@ -81,19 +78,17 @@ const RARITY_ORDER: Record<AchievementRarity, number> = {
 /** Module scope: key names, never text. */
 const achievementCategoryOptions: Array<{
   value: 'all' | AchievementCategory;
-  labelKey: ParseKeys<'profile'>;
+  label: string;
 }> = [
-  { value: 'all', labelKey: 'categories.all' },
-  { value: 'streaks', labelKey: 'categories.streaks' },
-  { value: 'immersion', labelKey: 'categories.immersion' },
-  { value: 'social', labelKey: 'categories.social' },
-  { value: 'milestone', labelKey: 'categories.milestone' },
-  { value: 'secret', labelKey: 'categories.secret' },
+  { value: 'all', label: 'All Categories' },
+  { value: 'streaks', label: 'Streaks' },
+  { value: 'immersion', label: 'Immersion' },
+  { value: 'social', label: 'Social' },
+  { value: 'milestone', label: 'Milestone' },
+  { value: 'secret', label: 'Secret' },
 ];
 
 function ProfileScreen() {
-  const { t } = useTranslation('profile');
-  const { t: tCommon } = useTranslation('common');
   const limit = 10;
   const { user, username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedUser } = useUserDataStore();
@@ -148,20 +143,17 @@ function ProfileScreen() {
   const aboutPreviewHeight = 224;
   const [feedKind, setFeedKind] = useState<UnifiedFeedFilter>('all');
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
-  const canBulkEditLogs = Boolean(loggedUser?.username && username && loggedUser.username === username) ||
-    Boolean(loggedUser?.roles?.includes('admin'));
   const [visibleActivityCount, setVisibleActivityCount] = useState(limit);
   // The activity API needs a session, so anonymous visitors see only logs and achievements.
-  const canSeeActivities = Boolean(loggedUser);
 
   const feedKindOptions: Array<{
     label: string;
     value: UnifiedFeedFilter;
     icon: React.ElementType;
   }> = [
-    { label: t('feed.all'), value: 'all', icon: Star },
-    { label: t('feed.logs'), value: 'logs', icon: LayoutList },
-    { label: t('feed.achievements'), value: 'achievements', icon: Trophy },
+    { label: 'All activity', value: 'all', icon: Star },
+    { label: 'Logs', value: 'logs', icon: LayoutList },
+    { label: 'Achievements', value: 'achievements', icon: Trophy },
   ];
   const showsLogs = feedKind === 'all' || feedKind === 'logs';
   const showsAchievements = feedKind === 'all' || feedKind === 'achievements';
@@ -169,30 +161,30 @@ function ProfileScreen() {
   const sortFieldOptions =
     feedKind === 'achievements'
       ? [
-          { value: 'date', label: t('sort.date') },
-          { value: 'rarity', label: t('sort.rarity') },
-          { value: 'points', label: t('sort.points') },
+          { value: 'date', label: 'Date' },
+          { value: 'rarity', label: 'Rarity' },
+          { value: 'points', label: 'Points' },
         ]
       : feedKind === 'logs'
         ? [
-            { value: 'date', label: t('sort.date') },
-            { value: 'xp', label: t('sort.xp') },
-            { value: 'episodes', label: t('sort.episodes') },
-            { value: 'chars', label: t('sort.chars') },
-            { value: 'pages', label: t('sort.pages') },
-            { value: 'time', label: t('sort.time') },
-            { value: 'readingSpeed', label: t('sort.readingSpeed') },
+            { value: 'date', label: 'Date' },
+            { value: 'xp', label: 'XP' },
+            { value: 'episodes', label: 'Episodes' },
+            { value: 'chars', label: 'Characters' },
+            { value: 'pages', label: 'Pages' },
+            { value: 'time', label: 'Time' },
+            { value: 'readingSpeed', label: 'Reading Speed' },
           ]
         : [
-            { value: 'date', label: t('sort.date') },
-            { value: 'xp', label: t('sort.xp') },
-            { value: 'episodes', label: t('sort.episodes') },
-            { value: 'chars', label: t('sort.chars') },
-            { value: 'pages', label: t('sort.pages') },
-            { value: 'time', label: t('sort.time') },
-            { value: 'readingSpeed', label: t('sort.readingSpeed') },
-            { value: 'rarity', label: t('sort.rarity') },
-            { value: 'points', label: t('sort.points') },
+            { value: 'date', label: 'Date' },
+            { value: 'xp', label: 'XP' },
+            { value: 'episodes', label: 'Episodes' },
+            { value: 'chars', label: 'Characters' },
+            { value: 'pages', label: 'Pages' },
+            { value: 'time', label: 'Time' },
+            { value: 'readingSpeed', label: 'Reading Speed' },
+            { value: 'rarity', label: 'Rarity' },
+            { value: 'points', label: 'Points' },
           ];
 
   useEffect(() => {
@@ -561,13 +553,13 @@ function ProfileScreen() {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(username && canSeeActivities),
+    enabled: Boolean(username),
     staleTime: 60_000,
   });
 
   // Other activities use the same search and date filters as achievements, on the client.
   const { pinnedActivity, filteredPosts } = useMemo(() => {
-    if (!canSeeActivities || !postPages) {
+    if (!postPages) {
       return { pinnedActivity: null, filteredPosts: [] as ISocialActivity[] };
     }
     const term = searchTerm.trim().toLowerCase();
@@ -614,7 +606,7 @@ function ProfileScreen() {
           return sortDirection === 'asc' ? -diff : diff;
         }),
     };
-  }, [canSeeActivities, postPages, searchTerm, dateRange, sortDirection, feedKind, filterType]);
+  }, [postPages, searchTerm, dateRange, sortDirection, feedKind, filterType]);
   // A pinned log shows above the feed, so it is not repeated in its place.
   const pinnedLogId = pinnedActivity?.log?._id ?? null;
 
@@ -707,7 +699,6 @@ function ProfileScreen() {
     setVisibleActivityCount((count) => count + limit);
   };
 
-  const isOwner = username === loggedUser?.username;
   const profileLayout = resolveProfileLayout(user?.profileLayout);
 
   // Left-column widgets keyed by id: rendered in the order/visibility the
@@ -721,15 +712,13 @@ function ProfileScreen() {
       <div className="card w-full surface">
         <div className="card-body w-full p-4 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 className="card-title">{t('about.title')}</h2>
-            {isOwner && (
-              <Link
-                to="/settings"
-                className="btn btn-ghost btn-xs text-primary"
-              >
-                {t('about.edit')}
-              </Link>
-            )}
+            <h2 className="card-title">About</h2>
+            <Link
+              to="/settings"
+              className="btn btn-ghost btn-xs text-primary"
+            >
+              Edit profile
+            </Link>
           </div>
           {aboutHtml ? (
             <div className="space-y-3">
@@ -760,14 +749,14 @@ function ProfileScreen() {
                     }}
                     aria-expanded={showFullAbout}
                   >
-                    {showFullAbout ? t('about.showLess') : t('about.readMore')}
+                    {showFullAbout ? 'Show less' : 'Read more'}
                   </span>
                 </div>
               )}
             </div>
           ) : (
             <p className="text-base-content/70 text-sm">
-              {isOwner ? t('about.emptyOwn') : t('about.emptyOther')}
+              Add a short introduction from Settings → Profile Information.
             </p>
           )}
         </div>
@@ -776,7 +765,6 @@ function ProfileScreen() {
     favorites: username ? (
       <FavoriteMedia
         favorites={user?.favorites ?? []}
-        isOwner={isOwner}
         username={username}
         blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
       />
@@ -791,20 +779,17 @@ function ProfileScreen() {
       <div className="card w-full surface">
         <div className="card-body w-full p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title">{t('progress.title')}</h2>
+            <h2 className="card-title">Progress Stats</h2>
             <StatsLanguageSwitcher />
           </div>
           <div className="stats stats-vertical w-full shadow-none bg-transparent">
             <div className="stat px-0 py-4">
-              <div className="stat-title">{t('progress.overall')}</div>
+              <div className="stat-title">Overall Progress</div>
               <div className="stat-value text-2xl">
-                {t('progress.level', { level: user?.stats?.userLevel ?? 0 })}
+                {`Level ${user?.stats?.userLevel ?? 0}`}
               </div>
               <div className="stat-desc mb-3">
-                {t('progress.xp', {
-                  current: userProgressXP,
-                  total: totalUserXpToLevelUp,
-                })}
+                {`${userProgressXP}/${totalUserXpToLevelUp} XP`}
               </div>
               <ProgressBar
                 progress={userProgressPercentage}
@@ -813,17 +798,12 @@ function ProfileScreen() {
             </div>
 
             <div className="stat px-0 py-4">
-              <div className="stat-title">{t('progress.listening')}</div>
+              <div className="stat-title">Listening Progress</div>
               <div className="stat-value text-2xl">
-                {t('progress.level', {
-                  level: user?.stats?.listeningLevel ?? 0,
-                })}
+                {`Level ${user?.stats?.listeningLevel ?? 0}`}
               </div>
               <div className="stat-desc mb-3">
-                {t('progress.xp', {
-                  current: listeningProgressXP,
-                  total: totalListeningXpToLevelUp,
-                })}
+                {`${listeningProgressXP}/${totalListeningXpToLevelUp} XP`}
               </div>
               <ProgressBar
                 progress={listeningProgressPercentage}
@@ -832,17 +812,12 @@ function ProfileScreen() {
             </div>
 
             <div className="stat px-0 py-4">
-              <div className="stat-title">{t('progress.reading')}</div>
+              <div className="stat-title">Reading Progress</div>
               <div className="stat-value text-2xl">
-                {t('progress.level', {
-                  level: user?.stats?.readingLevel ?? 0,
-                })}
+                {`Level ${user?.stats?.readingLevel ?? 0}`}
               </div>
               <div className="stat-desc mb-3">
-                {t('progress.xp', {
-                  current: readingProgressXP,
-                  total: totalReadingXpToLevelUp,
-                })}
+                {`${readingProgressXP}/${totalReadingXpToLevelUp} XP`}
               </div>
               <ProgressBar
                 progress={readingProgressPercentage}
@@ -856,7 +831,7 @@ function ProfileScreen() {
     immersionActivity: (
       <div className="card w-full surface overflow-visible">
         <div className="card-body w-full p-4 sm:p-6 overflow-visible">
-          <h2 className="card-title mb-4">{t('activity.title')}</h2>
+          <h2 className="card-title mb-4">Immersion Activity</h2>
           {username && (
             <ImmersionHeatmap
               username={username}
@@ -876,7 +851,6 @@ function ProfileScreen() {
   // When none remain, collapse to a single centered column of just the activity.
   const leftWidgets = profileLayout.filter(({ id, visible }) => {
     if (!visible) return false;
-    if (PROFILE_WIDGET_META[id]?.ownerOnly && !isOwner) return false;
     return Boolean(widgetNodes[id]);
   });
   const hasLeftColumn = leftWidgets.length > 0;
@@ -956,7 +930,7 @@ function ProfileScreen() {
                       <input
                         type="text"
                         className="grow"
-                        placeholder={t('search.placeholder')}
+                        placeholder="Search logs..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                       />
@@ -974,7 +948,7 @@ function ProfileScreen() {
                         >
                           <Funnel className="w-4 h-4" />
                           {filterType === 'all'
-                            ? t('filters.allTypes')
+                            ? 'All Types'
                             : filterType.charAt(0).toUpperCase() +
                               filterType.slice(1)}
                           <ChevronDown className="w-4 h-4 ml-auto" />
@@ -984,47 +958,47 @@ function ProfileScreen() {
                           className="dropdown-content menu surface-raised z-[1] w-full sm:w-52 p-2"
                         >
                           {[
-                            { value: 'all', label: t('filters.allTypes') },
+                            { value: 'all', label: 'All Types' },
                             {
                               value: 'anime',
-                              label: tCommon('mediaTypes.anime'),
+                              label: 'Anime',
                             },
                             {
                               value: 'manga',
-                              label: tCommon('mediaTypes.manga'),
+                              label: 'Manga',
                             },
                             {
                               value: 'light-novel',
-                              label: tCommon('mediaTypes.light-novel'),
+                              label: 'Light Novel',
                             },
                             {
                               value: 'reading',
-                              label: tCommon('mediaTypes.reading'),
+                              label: 'Reading',
                             },
-                            { value: 'vn', label: tCommon('mediaTypes.vn') },
+                            { value: 'vn', label: 'Visual Novel' },
                             {
                               value: 'game',
-                              label: tCommon('mediaTypes.game'),
+                              label: 'Video Game',
                             },
                             {
                               value: 'video',
-                              label: tCommon('mediaTypes.video'),
+                              label: 'Video',
                             },
                             {
                               value: 'movie',
-                              label: tCommon('mediaTypes.movie'),
+                              label: 'Movie',
                             },
                             {
                               value: 'tv show',
-                              label: tCommon('mediaTypes.tvShow'),
+                              label: 'TV Show',
                             },
                             {
                               value: 'book',
-                              label: tCommon('mediaTypes.book'),
+                              label: 'Book',
                             },
                             {
                               value: 'audio',
-                              label: tCommon('mediaTypes.audio'),
+                              label: 'Audio',
                             },
                           ].map((option) => (
                             <li key={option.value}>
@@ -1059,11 +1033,9 @@ function ProfileScreen() {
                           className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
                         >
                           <Tag className="w-4 h-4" />
-                          {t(
-                            achievementCategoryOptions.find(
+                          {achievementCategoryOptions.find(
                               (o) => o.value === achievementCategory
-                            )?.labelKey ?? 'categories.all'
-                          )}
+                            )?.label ?? 'All Categories'}
                           <ChevronDown className="w-4 h-4 ml-auto" />
                         </div>
                         <ul
@@ -1082,7 +1054,7 @@ function ProfileScreen() {
                                   setAchievementCategory(option.value)
                                 }
                               >
-                                {t(option.labelKey)}
+                                {option.label}
                               </a>
                             </li>
                           ))}
@@ -1098,16 +1070,16 @@ function ProfileScreen() {
                       >
                         <Clock className="w-4 h-4" />
                         {dateFilter === 'all'
-                          ? t('time.all')
+                          ? 'All Time'
                           : dateFilter === 'today'
-                            ? t('time.today')
+                            ? 'Today'
                             : dateFilter === 'week'
-                              ? t('time.week')
+                              ? 'This Week'
                               : dateFilter === 'month'
-                                ? t('time.month')
+                                ? 'This Month'
                                 : dateFilter === 'year'
-                                  ? t('time.year')
-                                  : t('time.custom')}
+                                  ? 'This Year'
+                                  : 'Custom Range'}
                         <ChevronDown className="w-4 h-4 ml-auto" />
                       </div>
                       <ul
@@ -1115,12 +1087,12 @@ function ProfileScreen() {
                         className="dropdown-content menu surface-raised z-[1] w-full sm:w-52 p-2"
                       >
                         {[
-                          { value: 'all', label: t('time.all') },
-                          { value: 'today', label: t('time.today') },
-                          { value: 'week', label: t('time.week') },
-                          { value: 'month', label: t('time.month') },
-                          { value: 'year', label: t('time.year') },
-                          { value: 'custom', label: t('time.custom') },
+                          { value: 'all', label: 'All Time' },
+                          { value: 'today', label: 'Today' },
+                          { value: 'week', label: 'This Week' },
+                          { value: 'month', label: 'This Month' },
+                          { value: 'year', label: 'This Year' },
+                          { value: 'custom', label: 'Custom Range' },
                         ].map((option) => (
                           <li key={option.value}>
                             <a
@@ -1154,7 +1126,7 @@ function ProfileScreen() {
                                 setShowUnknownDates(e.target.checked)
                               }
                             />
-                            <span>{t('filters.includeUnknownDates')}</span>
+                            <span>Include unknown dates</span>
                           </label>
                         </li>
                       </ul>
@@ -1167,9 +1139,9 @@ function ProfileScreen() {
                         className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
                       >
                         <ListFilter className="w-4 h-4" />
-                        {t('filters.sortBadge')}{' '}
+                        Sort:{' '}
                         {sortFieldOptions.find((o) => o.value === sortBy)
-                          ?.label ?? t('sort.date')}{' '}
+                          ?.label ?? 'Date'}{' '}
                         {sortDirection === 'desc' ? (
                           <ArrowDown className="w-3 h-3" />
                         ) : (
@@ -1182,7 +1154,7 @@ function ProfileScreen() {
                         className="dropdown-content menu surface-raised z-[1] w-full sm:w-60 p-2"
                       >
                         <li className="menu-title">
-                          <span>{t('sort.field')}</span>
+                          <span>Sort Field</span>
                         </li>
                         {sortFieldOptions.map((option) => (
                           <li key={option.value}>
@@ -1200,7 +1172,7 @@ function ProfileScreen() {
                         ))}
                         <div className="divider my-1"></div>
                         <li className="menu-title">
-                          <span>{t('sort.direction')}</span>
+                          <span>Sort Direction</span>
                         </li>
                         <li>
                           <a
@@ -1209,8 +1181,8 @@ function ProfileScreen() {
                           >
                             <ArrowDown className="w-4 h-4" />
                             {sortBy === 'date'
-                              ? t('sort.newestFirst')
-                              : t('sort.highestToLowest')}
+                              ? 'Newest First'
+                              : 'Highest to Lowest'}
                           </a>
                         </li>
                         <li>
@@ -1220,8 +1192,8 @@ function ProfileScreen() {
                           >
                             <ArrowUp className="w-4 h-4" />
                             {sortBy === 'date'
-                              ? t('sort.oldestFirst')
-                              : t('sort.lowestToHighest')}
+                              ? 'Oldest First'
+                              : 'Lowest to Highest'}
                           </a>
                         </li>
                       </ul>
@@ -1240,7 +1212,7 @@ function ProfileScreen() {
                       >
                         {customStartDate
                           ? formatDateOnly(customStartDate)
-                          : t('time.startDate')}
+                          : 'Start Date'}
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           className="h-4 w-4 ml-1"
@@ -1293,7 +1265,7 @@ function ProfileScreen() {
                       >
                         {customEndDate
                           ? formatDateOnly(customEndDate)
-                          : t('time.endDate')}
+                          : 'End Date'}
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           className="h-4 w-4 ml-1"
@@ -1346,7 +1318,7 @@ function ProfileScreen() {
                   sortDirection !== 'desc') && (
                   <div className="flex flex-wrap gap-2 items-center">
                     <span className="text-xs text-base-content/70">
-                      {t('filters.active')}
+                      Active filters:
                     </span>
 
                     {searchTerm && (
@@ -1355,7 +1327,7 @@ function ProfileScreen() {
                         <button
                           className="ml-1 hover:bg-primary-focus rounded-full"
                           onClick={() => setSearchTerm('')}
-                          aria-label={t('search.clear')}
+                          aria-label="Clear search"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1368,7 +1340,7 @@ function ProfileScreen() {
                         <button
                           className="ml-1 hover:bg-secondary-focus rounded-full"
                           onClick={() => setFilterType('all')}
-                          aria-label={t('filters.clearType')}
+                          aria-label="Clear type filter"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1377,16 +1349,14 @@ function ProfileScreen() {
 
                     {showsAchievements && achievementCategory !== 'all' && (
                       <div className="badge badge-secondary badge-sm gap-1">
-                        {t('filters.categoryBadge')}{' '}
-                        {t(
-                          achievementCategoryOptions.find(
+                        Category:{' '}
+                        {achievementCategoryOptions.find(
                             (o) => o.value === achievementCategory
-                          )?.labelKey ?? 'categories.all'
-                        )}
+                          )?.label ?? 'All Categories'}
                         <button
                           className="ml-1 hover:bg-secondary-focus rounded-full"
                           onClick={() => setAchievementCategory('all')}
-                          aria-label={t('filters.clearCategory')}
+                          aria-label="Clear category filter"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1396,23 +1366,14 @@ function ProfileScreen() {
                     {dateFilter !== 'all' && (
                       <div className="badge badge-accent badge-sm gap-1">
                         {dateFilter === 'custom'
-                          ? t('time.range', {
-                              start:
-                                (customStartDate &&
-                                  formatDate(customStartDate, DATE_ONLY)) ||
-                                t('time.start'),
-                              end:
-                                (customEndDate &&
-                                  formatDate(customEndDate, DATE_ONLY)) ||
-                                t('time.end'),
-                            })
+                          ? `${(customStartDate && formatDate(customStartDate, DATE_ONLY)) || 'Start'} to ${(customEndDate && formatDate(customEndDate, DATE_ONLY)) || 'End'}`
                           : dateFilter === 'today'
-                            ? t('time.today')
+                            ? 'Today'
                             : dateFilter === 'week'
-                              ? t('time.week')
+                              ? 'This Week'
                               : dateFilter === 'month'
-                                ? t('time.month')
-                                : t('time.year')}
+                                ? 'This Month'
+                                : 'This Year'}
                         <button
                           className="ml-1 hover:bg-accent-focus rounded-full"
                           onClick={() => {
@@ -1420,7 +1381,7 @@ function ProfileScreen() {
                             setCustomStartDate(undefined);
                             setCustomEndDate(undefined);
                           }}
-                          aria-label={t('filters.clearDate')}
+                          aria-label="Clear date filter"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1429,11 +1390,11 @@ function ProfileScreen() {
 
                     {showUnknownDates && (
                       <div className="badge badge-neutral badge-sm gap-1">
-                        {t('filters.includeUnknownDates')}
+                        Include unknown dates
                         <button
                           className="ml-1 hover:bg-neutral-focus rounded-full"
                           onClick={() => setShowUnknownDates(false)}
-                          aria-label={t('filters.hideUnknownDates')}
+                          aria-label="Hide unknown dates"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1442,20 +1403,20 @@ function ProfileScreen() {
 
                     {(sortBy !== 'date' || sortDirection !== 'desc') && (
                       <div className="badge badge-info badge-sm gap-1">
-                        {t('filters.sortBadge')}{' '}
+                        Sort:{' '}
                         {sortBy !== 'date'
                           ? sortFieldOptions.find((o) => o.value === sortBy)
                               ?.label
                           : sortDirection === 'asc'
-                            ? t('sort.oldestFirst')
-                            : t('sort.newestFirst')}
+                            ? 'Oldest First'
+                            : 'Newest First'}
                         <button
                           className="ml-1 hover:bg-info-focus rounded-full"
                           onClick={() => {
                             setSortBy('date');
                             setSortDirection('desc');
                           }}
-                          aria-label={t('filters.clearSort')}
+                          aria-label="Clear sort filter"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1476,7 +1437,7 @@ function ProfileScreen() {
                         setShowUnknownDates(false);
                       }}
                     >
-                      {t('filters.clearAll')}
+                      Clear all
                     </button>
                   </div>
                 )}
@@ -1490,8 +1451,8 @@ function ProfileScreen() {
                 <div className="card w-full surface p-4">
                   <p className="text-center text-base-content/70">
                     {(achievementActivity ?? []).length === 0
-                      ? t('achievements.none')
-                      : t('achievements.noMatches')}
+                      ? 'No achievements yet'
+                      : 'No achievements match your filters'}
                   </p>
                 </div>
               ) : (
@@ -1507,30 +1468,28 @@ function ProfileScreen() {
             ) : feedKind === 'logs' ? (
               // Show ONLY logs (original log card rendering)
               <>
-                {canBulkEditLogs && (
-                  <BulkLogToolbar
-                    shownIds={displayedLogs.map((log) => log._id)}
-                    loadAllIds={async () => {
-                      const all = await getUserLogsFn(username as string, {
-                        limit: 0,
-                        page: 1,
-                        search: searchTerm,
-                        type: filterType !== 'all' ? filterType : undefined,
-                        start: dateRange?.startDate?.toISOString(),
-                        end: dateRange?.endDate?.toISOString(),
-                        sortBy: backendSortBy,
-                        sortDirection: backendSortDirection,
-                      });
-                      return all.filter((log) => showUnknownDates || !log.unknownDate)
-                        .map((log) => log._id);
-                    }}
-                    selectedIds={selectedLogIds}
-                    setSelectedIds={setSelectedLogIds}
-                    scopeKey={JSON.stringify([username, searchTerm, filterType, dateFilter,
-                      customStartDate?.toISOString(), customEndDate?.toISOString(),
-                      showUnknownDates, backendSortBy, backendSortDirection])}
-                  />
-                )}
+                <BulkLogToolbar
+                  shownIds={displayedLogs.map((log) => log._id)}
+                  loadAllIds={async () => {
+                    const all = await getUserLogsFn(username as string, {
+                      limit: 0,
+                      page: 1,
+                      search: searchTerm,
+                      type: filterType !== 'all' ? filterType : undefined,
+                      start: dateRange?.startDate?.toISOString(),
+                      end: dateRange?.endDate?.toISOString(),
+                      sortBy: backendSortBy,
+                      sortDirection: backendSortDirection,
+                    });
+                    return all.filter((log) => showUnknownDates || !log.unknownDate)
+                      .map((log) => log._id);
+                  }}
+                  selectedIds={selectedLogIds}
+                  setSelectedIds={setSelectedLogIds}
+                  scopeKey={JSON.stringify([username, searchTerm, filterType, dateFilter,
+                    customStartDate?.toISOString(), customEndDate?.toISOString(),
+                    showUnknownDates, backendSortBy, backendSortDirection])}
+                />
                 {pinnedActivity && (
                   <ActivityCard activity={pinnedActivity} surface="default" pinned />
                 )}
@@ -1553,7 +1512,7 @@ function ProfileScreen() {
                         selectionMode={isMobileApp() && selectedLogIds.size > 0}
                       />
                     );
-                    return canBulkEditLogs ? (
+                    return (
                       <SelectableLogRow
                         key={entry.key}
                         ids={entry.logs.map((log) => log._id)}
@@ -1562,17 +1521,17 @@ function ProfileScreen() {
                       >
                         {card}
                       </SelectableLogRow>
-                    ) : card;
+                    );
                   })
                 ) : (
                   <div className="card w-full surface p-4">
-                    <p className="text-center">{t('feed.noLogs')}</p>
+                    <p className="text-center">No logs available</p>
                   </div>
                 )}
                 {logs?.pages && displayedLogs.length === 0 ? (
                   <div className="card w-full surface p-4">
                     <div className="alert alert-info">
-                      <span>{t('feed.noLogsMatch')}</span>
+                      <span>No logs match your search criteria</span>
                     </div>
                   </div>
                 ) : null}
@@ -1584,9 +1543,9 @@ function ProfileScreen() {
                   {isFetchingNextPage ? (
                     <Spinner size="sm" />
                   ) : hasNextPage ? (
-                    t('loadMore')
+                    'Load More'
                   ) : (
-                    t('nothingMore')
+                    'Nothing more to load'
                   )}
                 </button>
               </>
@@ -1599,7 +1558,7 @@ function ProfileScreen() {
                 {unifiedFeed.length === 0 && !pinnedActivity ? (
                   <div className="card w-full surface p-4">
                     <p className="text-center text-base-content/70">
-                      {t('feed.noActivity')}
+                      No activity yet
                     </p>
                   </div>
                 ) : (
@@ -1652,7 +1611,7 @@ function ProfileScreen() {
                 filteredPosts.length === 0 ? (
                   <div className="card w-full surface p-4">
                     <div className="alert alert-info">
-                      <span>{t('feed.noActivityMatch')}</span>
+                      <span>No activity matches your search criteria</span>
                     </div>
                   </div>
                 ) : null}
@@ -1665,7 +1624,7 @@ function ProfileScreen() {
                     {isFetchingNextPage ? (
                       <Spinner size="sm" />
                     ) : (
-                      t('loadMore')
+                      'Load More'
                     )}
                   </button>
                 )}
@@ -1681,7 +1640,6 @@ function ProfileScreen() {
 // ─── Achievement Showcase Widget ─────────────────────────────────────────────
 
 function AchievementShowcaseWidget({ username }: { username: string }) {
-  const { t } = useTranslation('profile');
   const { data: achievements, isLoading } = useQuery({
     queryKey: ['userAchievements', username],
     queryFn: () => getUserAchievementsFn(username),
@@ -1711,12 +1669,12 @@ function AchievementShowcaseWidget({ username }: { username: string }) {
     <div className="card w-full surface">
       <div className="card-body w-full p-4 sm:p-6">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="card-title text-base">{t('achievements.title')}</h2>
+          <h2 className="card-title text-base">Achievements</h2>
           <Link
             to={`/user/${username}/achievements`}
             className="btn btn-ghost btn-xs opacity-60 hover:opacity-100"
           >
-            {t('achievements.viewAll')}
+            View all
           </Link>
         </div>
 

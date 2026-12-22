@@ -48,9 +48,7 @@ import Spinner from '../components/ui/Spinner';
 import ProgressBar from '../components/ProgressBar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
-import { getLogTypeLabelKey } from '../utils/logTypes';
-import type { ParseKeys } from 'i18next';
-import { useTranslation } from 'react-i18next';
+import { getLogTypeLabel } from '../utils/logTypes';
 import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import {
@@ -61,6 +59,7 @@ import {
   type StatusFilter,
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { plural } from '../utils/plural';
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'title' | 'type' | 'recent';
@@ -81,38 +80,38 @@ type MediaStatusPayload = {
 const STATUS_CONFIG: Record<
   'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
   {
-    labelKey: ParseKeys<'media'>;
+    label: string;
     badgeClass: string;
     buttonClass: string;
     icon: React.FC<{ className?: string }>;
   }
 > = {
   completed: {
-    labelKey: 'list.status.completed',
+    label: 'Completed',
     badgeClass: 'badge-success',
     buttonClass: 'btn-success',
     icon: CircleCheck,
   },
   dropped: {
-    labelKey: 'list.status.dropped',
+    label: 'Dropped',
     badgeClass: 'badge-error',
     buttonClass: 'btn-error',
     icon: Ban,
   },
   paused: {
-    labelKey: 'list.status.paused',
+    label: 'Paused',
     badgeClass: 'badge-warning',
     buttonClass: 'btn-warning',
     icon: Clock,
   },
   planning: {
-    labelKey: 'list.status.planning',
+    label: 'Planning',
     badgeClass: 'badge-info',
     buttonClass: 'btn-info',
     icon: Star,
   },
   in_progress: {
-    labelKey: 'list.status.inProgress',
+    label: 'In Progress',
     badgeClass: 'badge-primary',
     buttonClass: 'btn-primary',
     icon: Play,
@@ -132,10 +131,8 @@ const MEDIA_TYPE_ICONS: Record<string, typeof Play> = {
 };
 
 function ListScreen() {
-  const { t } = useTranslation(['media', 'common']);
   const mediaTypeLabel = (type: string) => {
-    const key = getLogTypeLabelKey(type);
-    return key ? t(key, { ns: 'common' }) : type;
+    return getLogTypeLabel(type) ?? type;
   };
   const { username } = useParams<{ username: string }>();
   const { user } = useUserDataStore();
@@ -247,7 +244,6 @@ function ListScreen() {
     MEDIA_TYPES.length,
   ]);
 
-  const isOwnProfile = user?.username === username;
 
   useEffect(() => {
     setSelectedKeys(new Set());
@@ -255,7 +251,7 @@ function ListScreen() {
   }, [username, user?._id]);
 
   const onToggleSelection = (media: IMediaDocument) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     const key = mediaSelectionKey(media);
     setSelectedKeys((previous) => {
       const next = new Set(previous);
@@ -305,7 +301,7 @@ function ListScreen() {
     media: IMediaDocument,
     newStatus: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
   ) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     updateStatusMutation.mutate({
       mediaId: media.contentId,
       type: media.type,
@@ -353,7 +349,7 @@ function ListScreen() {
   });
 
   const handleRemoveMedia = (media: IMediaDocument) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     setRemoveWithLogs(false);
     setMediaToRemove(media);
   };
@@ -606,7 +602,7 @@ function ListScreen() {
               d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          <span>{t('list.loadFailed')}</span>
+          <span>Failed to load immersion list</span>
         </div>
       </div>
     );
@@ -623,7 +619,7 @@ function ListScreen() {
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-bold text-lg">{t('header.removeTitle')}</h3>
+                <h3 className="font-bold text-lg">Remove from your list?</h3>
                 <p className="text-sm text-base-content/70 mt-1 break-words">
                   {mediaToRemove.title.contentTitleNative}
                 </p>
@@ -672,7 +668,7 @@ function ListScreen() {
                 </>
               ) : (
                 <p className="text-sm text-base-content/70">
-                  {t('header.noLogsNote')}
+                  This entry has no logs, only its status will be removed.
                 </p>
               )}
             </div>
@@ -683,7 +679,7 @@ function ListScreen() {
                 onClick={closeRemoveModal}
                 disabled={removeMediaMutation.isPending}
               >
-                {t('common.cancel')}
+                Cancel
               </button>
               <button
                 className="btn btn-error gap-2"
@@ -739,7 +735,7 @@ function ListScreen() {
                     <input
                       type="text"
                       className="grow"
-                      placeholder={t('list.searchPlaceholder')}
+                      placeholder="Search by title, romaji, or english..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
@@ -753,14 +749,12 @@ function ListScreen() {
                         <>
                           <SelectedTypeIcon className="w-4 h-4 shrink-0" />
                           {selectedTypes.length === 0
-                            ? t('list.noTypes')
+                            ? 'No Types'
                             : selectedTypes.length === MEDIA_TYPES.length
-                              ? t('list.allTypes')
+                              ? 'All Types'
                               : selectedTypes.length === 1
                                 ? mediaTypeLabel(selectedTypes[0])
-                                : t('list.typesCount', {
-                                    count: selectedTypes.length,
-                                  })}
+                                : `${selectedTypes.length} Types`}
                         </>
                       }
                       value={selectedTypes}
@@ -781,31 +775,14 @@ function ListScreen() {
                           ),
                         };
                       })}
-                      selectAllLabel={t('list.selectAll')}
-                      selectNoneLabel={t('list.selectNone')}
+                      selectAllLabel="Select All"
+                      selectNoneLabel="Select None"
                     />
                     <MultiSelectDropdown
                       label={
                         <>
                           <SelectedStatusIcon className="w-4 h-4 shrink-0" />
-                          {t('list.statusLabel', {
-                            status:
-                              selectedStatuses.length === 0
-                                ? t('list.noStatuses')
-                                : selectedStatuses.length ===
-                                    STATUS_FILTERS.length
-                                  ? t('list.status.all')
-                                  : selectedStatuses.length === 1
-                                    ? selectedStatuses[0] === 'unset'
-                                      ? t('list.status.unset')
-                                      : t(
-                                          STATUS_CONFIG[selectedStatuses[0]]
-                                            .labelKey,
-                                        )
-                                    : t('list.statusesCount', {
-                                        count: selectedStatuses.length,
-                                      }),
-                          })}
+                          {`Status: ${selectedStatuses.length === 0 ? 'No statuses' : selectedStatuses.length === STATUS_FILTERS.length ? 'All' : selectedStatuses.length === 1 ? selectedStatuses[0] === 'unset' ? 'No status' : STATUS_CONFIG[selectedStatuses[0]] .label : `${selectedStatuses.length} statuses`}`}
                         </>
                       }
                       value={selectedStatuses}
@@ -822,14 +799,14 @@ function ListScreen() {
                             <span className="flex items-center gap-3">
                               <StatusIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
                               {value === 'unset'
-                                ? t('list.status.unset')
-                                : t(STATUS_CONFIG[value].labelKey)}
+                                ? 'No status'
+                                : STATUS_CONFIG[value].label}
                             </span>
                           ),
                         };
                       })}
-                      selectAllLabel={t('list.selectAll')}
-                      selectNoneLabel={t('list.selectNone')}
+                      selectAllLabel="Select All"
+                      selectNoneLabel="Select None"
                     />
 
                     <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]">
@@ -839,25 +816,18 @@ function ListScreen() {
                         className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
                       >
                         <ListFilter className="w-4 h-4" />
-                        {t('list.sortLabel', {
-                          sort:
-                            sortBy === 'title'
-                              ? t('list.sort.title')
-                              : sortBy === 'type'
-                                ? t('list.sort.type')
-                                : t('list.sort.recent'),
-                        })}
+                        {`Sort: ${sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : 'Recent'}`}
                       </div>
                       <ul
                         tabIndex={0}
                         className="dropdown-content z-50 menu p-2 surface-raised w-full sm:w-52"
                       >
                         {[
-                          { value: 'title', label: t('list.sort.byTitle') },
-                          { value: 'type', label: t('list.sort.byType') },
+                          { value: 'title', label: 'By Title (A-Z)' },
+                          { value: 'type', label: 'By Type' },
                           {
                             value: 'recent',
-                            label: t('list.sort.recentlyLogged'),
+                            label: 'Recently Logged',
                           },
                         ].map((option) => (
                           <li key={option.value}>
@@ -882,29 +852,29 @@ function ListScreen() {
                       type="button"
                       className="btn btn-outline flex-1 sm:flex-none gap-2"
                       onClick={() => setRandomPickOpen(true)}
-                      title={t('list.randomPick.button')}
+                      title="Pick for me"
                     >
                       <Dices className="w-4 h-4" />
-                      <span className="hidden sm:inline">{t('list.randomPick.button')}</span>
+                      <span className="hidden sm:inline">Pick for me</span>
                     </button>
                     <div className="join flex-1 sm:flex-none">
                       <button
                         className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'grid' ? 'btn-primary' : 'btn-outline'}`}
-                        aria-label={t('list.grid')}
+                        aria-label="Grid"
                         aria-pressed={viewMode === 'grid'}
                         onClick={() => setViewMode('grid')}
                       >
                         <LayoutGrid className="w-4 h-4" />
-                        <span className="sm:hidden ml-2">{t('list.grid')}</span>
+                        <span className="sm:hidden ml-2">Grid</span>
                       </button>
                       <button
                         className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'list' ? 'btn-primary' : 'btn-outline'}`}
-                        aria-label={t('list.list')}
+                        aria-label="List"
                         aria-pressed={viewMode === 'list'}
                         onClick={() => setViewMode('list')}
                       >
                         <LayoutList className="w-4 h-4" />
-                        <span className="sm:hidden ml-2">{t('list.list')}</span>
+                        <span className="sm:hidden ml-2">List</span>
                       </button>
                     </div>
                     <button
@@ -912,7 +882,7 @@ function ListScreen() {
                       onClick={() =>
                         startGroupTransition(() => setGrouped((prev) => !prev))
                       }
-                      title={grouped ? t('list.ungroupBy') : t('list.groupBy')}
+                      title={grouped ? 'Ungroup by type' : 'Group by type'}
                     >
                       {isPendingGroup ? (
                         <Spinner size="xs" />
@@ -920,7 +890,7 @@ function ListScreen() {
                         <Layers className="w-4 h-4" />
                       )}
                       <span className="hidden sm:inline">
-                        {grouped ? t('list.grouped') : t('list.ungrouped')}
+                        {grouped ? 'Grouped' : 'Ungrouped'}
                       </span>
                     </button>
                   </div>
@@ -929,84 +899,79 @@ function ListScreen() {
 
               <div className="flex items-center justify-between mt-4 pt-4 border-t">
                 <p className="text-sm text-base-content/70">
-                  {t('list.showing', {
-                    shown: stats.filteredCount,
-                    total: stats.totalCount,
-                  })}
-                  {searchQuery && t('list.showingFor', { query: searchQuery })}
+                  {`Showing ${stats.filteredCount} of ${stats.totalCount} items`}
+                  {searchQuery && ` for "${searchQuery}"`}
                 </p>
               </div>
-              {isOwnProfile && (
-                <div className="mt-4 space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      appearance="outline"
-                      size="sm"
-                      disabled={
-                        batchBusy ||
-                        updateStatusMutation.isPending ||
-                        removeMediaMutation.isPending
-                      }
-                      onClick={() => {
-                        setSelectionMode((previous) => !previous);
-                        setSelectedKeys(new Set());
-                      }}
-                    >
-                      {selectionMode
-                        ? t('list.batch.done')
-                        : t('list.batch.selectItems')}
-                    </Button>
-                    {selectionMode && (
-                      <>
-                        <Button
-                          appearance="outline"
-                          size="sm"
-                          disabled={
-                            batchBusy || filteredAndSortedMedia.length === 0
-                          }
-                          onClick={() =>
-                            setSelectedKeys(
-                              (previous) =>
-                                new Set([
-                                  ...previous,
-                                  ...filteredAndSortedMedia.map(
-                                    mediaSelectionKey,
-                                  ),
-                                ]),
-                            )
-                          }
-                        >
-                          {t('list.batch.selectVisible')}
-                        </Button>
-                      </>
-                    )}
-                  </div>
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    appearance="outline"
+                    size="sm"
+                    disabled={
+                      batchBusy ||
+                      updateStatusMutation.isPending ||
+                      removeMediaMutation.isPending
+                    }
+                    onClick={() => {
+                      setSelectionMode((previous) => !previous);
+                      setSelectedKeys(new Set());
+                    }}
+                  >
+                    {selectionMode
+                      ? 'Exit selection'
+                      : 'Select items'}
+                  </Button>
                   {selectionMode && (
-                    <ImmersionListBatchActions
-                      username={username!}
-                      selectedMedia={selectedMedia}
-                      hiddenCount={selectedMedia.length - visibleSelectedCount}
-                      statusOptions={Object.entries(STATUS_CONFIG).map(
-                        ([value, config]) => ({
-                          value: value as MediaStatusPayload['status'],
-                          label: t(config.labelKey),
-                        }),
-                      )}
-                      onComplete={(keys) =>
-                        setSelectedKeys(
-                          (previous) =>
-                            new Set(
-                              [...previous].filter(
-                                (key) => !keys.includes(key),
-                              ),
-                            ),
-                        )
-                      }
-                      onBusyChange={setBatchBusy}
-                    />
+                    <>
+                      <Button
+                        appearance="outline"
+                        size="sm"
+                        disabled={
+                          batchBusy || filteredAndSortedMedia.length === 0
+                        }
+                        onClick={() =>
+                          setSelectedKeys(
+                            (previous) =>
+                              new Set([
+                                ...previous,
+                                ...filteredAndSortedMedia.map(
+                                  mediaSelectionKey,
+                                ),
+                              ]),
+                          )
+                        }
+                      >
+                        Select visible
+                      </Button>
+                    </>
                   )}
                 </div>
-              )}
+                {selectionMode && (
+                  <ImmersionListBatchActions
+                    username={username!}
+                    selectedMedia={selectedMedia}
+                    hiddenCount={selectedMedia.length - visibleSelectedCount}
+                    statusOptions={Object.entries(STATUS_CONFIG).map(
+                      ([value, config]) => ({
+                        value: value as MediaStatusPayload['status'],
+                        label: config.label,
+                      }),
+                    )}
+                    onComplete={(keys) =>
+                      setSelectedKeys(
+                        (previous) =>
+                          new Set(
+                            [...previous].filter(
+                              (key) => !keys.includes(key),
+                            ),
+                          ),
+                      )
+                    }
+                    onBusyChange={setBatchBusy}
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1027,14 +992,14 @@ function ListScreen() {
                     <div className="w-24 h-24 mx-auto bg-base-300 rounded-full flex items-center justify-center">
                       <Bookmark className="w-12 h-12 text-base-content/70" />
                     </div>
-                    <h3 className="text-2xl font-bold">{t('list.noMedia')}</h3>
+                    <h3 className="text-2xl font-bold">No media found</h3>
                     <p className="text-base-content/70">
                       {searchQuery
-                        ? t('list.emptySearch', { query: searchQuery })
+                        ? `No media matches your search for "${searchQuery}". Try different keywords or filters.`
                         : selectedTypes.length !== MEDIA_TYPES.length ||
                             selectedStatuses.length !== STATUS_FILTERS.length
-                          ? t('list.emptyFilters')
-                          : t('list.emptyLibrary')}
+                          ? 'No media matches the selected filters.'
+                          : 'Your library is empty. Log a title to add it here.'}
                     </p>
                     {(searchQuery ||
                       selectedTypes.length !== MEDIA_TYPES.length ||
@@ -1043,7 +1008,7 @@ function ListScreen() {
                         className="btn btn-outline"
                         onClick={clearFilters}
                       >
-                        {t('list.clearFilters')}
+                        Clear filters
                       </button>
                     )}
                   </div>
@@ -1055,7 +1020,6 @@ function ListScreen() {
                       key={mediaSelectionKey(item)}
                       media={item}
                       {...selectionProps}
-                      isOwnProfile={!!isOwnProfile}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
                       onLogMedia={handleOpenQuickLog}
@@ -1070,7 +1034,6 @@ function ListScreen() {
                       key={mediaSelectionKey(item)}
                       media={item}
                       {...selectionProps}
-                      isOwnProfile={!!isOwnProfile}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
                       onLogMedia={handleOpenQuickLog}
@@ -1086,17 +1049,17 @@ function ListScreen() {
                   <div className="w-24 h-24 mx-auto bg-base-300 rounded-full flex items-center justify-center">
                     <Bookmark className="w-12 h-12 text-base-content/70" />
                   </div>
-                  <h3 className="text-2xl font-bold">{t('list.noMedia')}</h3>
+                  <h3 className="text-2xl font-bold">No media found</h3>
                   <p className="text-base-content/70">
                     {selectedTypes.length !== MEDIA_TYPES.length ||
                     selectedStatuses.length !== STATUS_FILTERS.length
-                      ? t('list.emptyFilters')
-                      : t('list.emptyLibrary')}
+                      ? 'No media matches the selected filters.'
+                      : 'Your library is empty. Log a title to add it here.'}
                   </p>
                   {(selectedTypes.length !== MEDIA_TYPES.length ||
                     selectedStatuses.length !== STATUS_FILTERS.length) && (
                     <Button appearance="outline" onClick={clearFilters}>
-                      {t('list.clearFilters')}
+                      Clear filters
                     </Button>
                   )}
                 </div>
@@ -1111,7 +1074,6 @@ function ListScreen() {
                     mediaList={mediaList}
                     viewMode={viewMode}
                     count={mediaList.length}
-                    isOwnProfile={!!isOwnProfile}
                     onSetStatus={handleSetStatus}
                     pendingToggleId={pendingToggleId}
                     onLogMedia={handleOpenQuickLog}
@@ -1137,7 +1099,6 @@ function EpisodeProgress({
   media: IMediaDocument;
   className?: string;
 }) {
-  const { t } = useTranslation('media');
   const { formatNumber } = useDateFormatting();
   const total = media.episodes ?? 0;
   const current = media.totalEpisodes ?? 0;
@@ -1148,10 +1109,7 @@ function EpisodeProgress({
     <div className={`flex items-center gap-2 ${className}`}>
       <ProgressBar progress={Math.min(current, total)} maxProgress={total} />
       <span className="text-xs text-base-content/70 whitespace-nowrap">
-        {t('list.episodeProgress', {
-          current: formatNumber(current),
-          total: formatNumber(total),
-        })}
+        {`${formatNumber(current)} / ${formatNumber(total)} episodes`}
       </span>
     </div>
   );
@@ -1162,7 +1120,6 @@ function MediaGroup({
   mediaList,
   viewMode,
   count,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1173,7 +1130,6 @@ function MediaGroup({
   mediaList: (IMediaDocument & { category: string })[];
   viewMode: ViewMode;
   count: number;
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1182,49 +1138,48 @@ function MediaGroup({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const { t: tCommon } = useTranslation('common');
   // Colours come from constants/mediaColors so this heading matches the log
   // cards and the charts for the same media type.
   const typeConfig = {
     anime: {
       icon: Play,
       color: MEDIA_TYPE_CLASSES.anime.color,
-      label: tCommon('mediaTypeGroups.anime'),
+      label: 'Anime',
     },
     manga: {
       icon: Book,
       color: MEDIA_TYPE_CLASSES.manga.color,
-      label: tCommon('mediaTypeGroups.manga'),
+      label: 'Manga',
     },
     'light-novel': {
       icon: Book,
       color: MEDIA_TYPE_CLASSES['light-novel'].color,
-      label: tCommon('mediaTypeGroups.light-novel'),
+      label: 'Light Novel',
     },
     vn: {
       icon: Gamepad,
       color: MEDIA_TYPE_CLASSES.vn.color,
-      label: tCommon('mediaTypeGroups.vn'),
+      label: 'Visual Novel',
     },
     game: {
       icon: Gamepad,
       color: MEDIA_TYPE_CLASSES.game.color,
-      label: tCommon('mediaTypeGroups.game'),
+      label: 'Video Game',
     },
     video: {
       icon: Video,
       color: MEDIA_TYPE_CLASSES.video.color,
-      label: tCommon('mediaTypeGroups.video'),
+      label: 'Video',
     },
     movie: {
       icon: Clapperboard,
       color: MEDIA_TYPE_CLASSES.movie.color,
-      label: tCommon('mediaTypeGroups.movie'),
+      label: 'Movie',
     },
     'tv show': {
       icon: MonitorPlay,
       color: MEDIA_TYPE_CLASSES['tv show'].color,
-      label: tCommon('mediaTypeGroups.tvShow'),
+      label: 'TV Show',
     },
     book: {
       icon: Book,
@@ -1247,7 +1202,7 @@ function MediaGroup({
         <div>
           <h2 className="text-xl font-bold">{config.label}</h2>
           <p className="text-sm text-base-content/70">
-            {tCommon('list.itemsCount', { count, ns: 'media' })}
+            {`${count} ${plural(count, 'item', 'items')}`}
           </p>
         </div>
       </div>
@@ -1259,7 +1214,6 @@ function MediaGroup({
               key={mediaSelectionKey(item)}
               media={item}
               {...selectionProps}
-              isOwnProfile={isOwnProfile}
               onSetStatus={onSetStatus}
               pendingToggleId={pendingToggleId}
               onLogMedia={onLogMedia}
@@ -1274,7 +1228,6 @@ function MediaGroup({
               key={mediaSelectionKey(item)}
               media={item}
               {...selectionProps}
-              isOwnProfile={isOwnProfile}
               onSetStatus={onSetStatus}
               pendingToggleId={pendingToggleId}
               onLogMedia={onLogMedia}
@@ -1289,7 +1242,6 @@ function MediaGroup({
 
 function MediaCard({
   media,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1300,7 +1252,6 @@ function MediaCard({
   batchBusy,
 }: MediaSelectionProps & {
   media: IMediaDocument & { category: string };
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1309,17 +1260,15 @@ function MediaCard({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const { t } = useTranslation(['media', 'common']);
   const mediaTypeLabel = (type: string) => {
-    const key = getLogTypeLabelKey(type);
-    return key ? t(key, { ns: 'common' }) : type;
+    return getLogTypeLabel(type) ?? type;
   };
   const { user } = useUserDataStore();
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
 
   const handleCardClick = () => {
-    if (isOwnProfile && selectionMode) {
+    if (selectionMode) {
       onToggleSelection(media);
       return;
     }
@@ -1402,7 +1351,7 @@ function MediaCard({
       className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg'} ${config.border} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
     >
-      {isOwnProfile && selectionMode && (
+      {selectionMode && (
         <label
           className="absolute top-2 left-2 z-40 surface p-2 cursor-pointer"
           onClick={(event) => event.stopPropagation()}
@@ -1413,13 +1362,11 @@ function MediaCard({
             checked={selectedKeys.has(mediaSelectionKey(media))}
             disabled={batchBusy}
             onChange={() => onToggleSelection(media)}
-            aria-label={t('list.batch.selectItem', {
-              title: media.title.contentTitleNative,
-            })}
+            aria-label={`Select ${media.title.contentTitleNative}`}
           />
         </label>
       )}
-      {isOwnProfile && !selectionMode && !hasStatus && (
+      {!selectionMode && !hasStatus && (
         <button
           type="button"
           className="btn btn-ghost btn-xs btn-circle native-compact-touch absolute top-2 right-2 z-40 bg-base-100/80 border-base-300 text-error"
@@ -1428,14 +1375,14 @@ function MediaCard({
             e.stopPropagation();
             onRemoveMedia(media);
           }}
-          aria-label={t('header.removeFromList')}
-          title={t('header.removeFromList')}
+          aria-label="Remove from list"
+          title="Remove from list"
         >
           <Trash2 className="w-4 h-4" />
         </button>
       )}
       {/* Status dropdown button at the top right */}
-      {isOwnProfile && !selectionMode && hasStatus && (
+      {!selectionMode && hasStatus && (
         <div
           className="dropdown dropdown-end absolute top-2 right-2 z-40"
           onClick={(e) => e.stopPropagation()}
@@ -1455,7 +1402,7 @@ function MediaCard({
             tabIndex={0}
             className={`btn btn-xs btn-circle native-compact-touch ${statusCfg ? statusCfg.badgeClass.replace('badge-', 'btn-') : 'btn-ghost bg-base-100/80 border-base-300'}`}
             disabled={isToggling}
-            aria-label={t('list.setStatus')}
+            aria-label="Set status"
           >
             {isToggling ? (
               <Spinner size="xs" />
@@ -1481,7 +1428,7 @@ function MediaCard({
                   onClick={() => onSetStatus(media, key)}
                 >
                   <cfg.icon className="w-3 h-3" />
-                  {t(cfg.labelKey)}
+                  {cfg.label}
                 </button>
               </li>
             ))}
@@ -1494,7 +1441,7 @@ function MediaCard({
                 onClick={() => onRemoveMedia(media)}
               >
                 <Trash2 className="w-3 h-3" />
-                {t('header.remove')}
+                Remove
               </button>
             </li>
           </ul>
@@ -1520,7 +1467,7 @@ function MediaCard({
         {statusCfg && (
           <div className="absolute bottom-2 left-2">
             <div className={`badge ${statusCfg.badgeClass} badge-sm gap-1`}>
-              <statusCfg.icon className="w-3 h-3" /> {t(statusCfg.labelKey)}
+              <statusCfg.icon className="w-3 h-3" /> {statusCfg.label}
             </div>
           </div>
         )}
@@ -1536,20 +1483,20 @@ function MediaCard({
         >
           <div className="text-white text-center p-4">
             <TrendingUp className="w-6 h-6 mx-auto mb-2" />
-            <p className="text-sm font-medium">{t('list.viewDetails')}</p>
+            <p className="text-sm font-medium">View Details</p>
           </div>
         </div>
 
-        {isOwnProfile && !selectionMode && (
+        {!selectionMode && (
           <button
             type="button"
             className={`btn btn-primary btn-sm btn-circle native-compact-touch absolute bottom-2 right-2 z-20 shadow-sm transition-opacity duration-300 ${isStatusMenuOpen ? 'pointer-events-none opacity-0' : 'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100'}`}
-            aria-label={t('list.quickLog')}
+            aria-label="Quick Log"
             onClick={(e) => {
               e.stopPropagation();
               onLogMedia(media);
             }}
-            title={t('list.quickLog')}
+            title="Quick Log"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -1592,7 +1539,6 @@ function MediaCard({
 
 function MediaListItem({
   media,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1603,7 +1549,6 @@ function MediaListItem({
   batchBusy,
 }: MediaSelectionProps & {
   media: IMediaDocument & { category: string };
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1612,10 +1557,8 @@ function MediaListItem({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const { t } = useTranslation(['media', 'common']);
   const mediaTypeLabel = (type: string) => {
-    const key = getLogTypeLabelKey(type);
-    return key ? t(key, { ns: 'common' }) : type;
+    return getLogTypeLabel(type) ?? type;
   };
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
@@ -1644,7 +1587,7 @@ function MediaListItem({
     );
 
     if (!sourceWithoutQuoteMarkers.trim()) {
-      return t('list.noDescription');
+      return 'No description available';
     }
 
     let formattedDescription = sourceWithoutQuoteMarkers;
@@ -1683,7 +1626,7 @@ function MediaListItem({
   })();
 
   const handleCardClick = () => {
-    if (isOwnProfile && selectionMode) {
+    if (selectionMode) {
       onToggleSelection(media);
       return;
     }
@@ -1734,7 +1677,7 @@ function MediaListItem({
     >
       <div className="card-body p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">
-          {isOwnProfile && selectionMode && (
+          {selectionMode && (
             <label
               className="self-start p-2 cursor-pointer"
               onClick={(event) => event.stopPropagation()}
@@ -1745,9 +1688,7 @@ function MediaListItem({
                 checked={selectedKeys.has(mediaSelectionKey(media))}
                 disabled={batchBusy}
                 onChange={() => onToggleSelection(media)}
-                aria-label={t('list.batch.selectItem', {
-                  title: media.title.contentTitleNative,
-                })}
+                aria-label={`Select ${media.title.contentTitleNative}`}
               />
             </label>
           )}
@@ -1779,7 +1720,7 @@ function MediaListItem({
                     className={`badge ${statusCfg.badgeClass} badge-sm shrink-0 gap-1`}
                   >
                     <statusCfg.icon className="h-3 w-3" />{' '}
-                    {t(statusCfg.labelKey)}
+                    {statusCfg.label}
                   </span>
                 )}
               </div>
@@ -1833,7 +1774,7 @@ function MediaListItem({
             </div>
           </div>
 
-          {isOwnProfile && !selectionMode && (
+          {!selectionMode && (
             <div
               className={
                 hasStatus
@@ -1849,16 +1790,16 @@ function MediaListItem({
                   e.stopPropagation();
                   onLogMedia(media);
                 }}
-                title={t('list.quickLog')}
+                title="Quick Log"
               >
                 <Plus className="h-4 w-4" />
-                <span className="lg:sr-only">{t('header.log')}</span>
+                <span className="lg:sr-only">Log</span>
               </Button>
               {hasStatus && (
                 <DropdownSelect
                   value={currentStatus ?? ''}
                   disabled={isToggling}
-                  aria-label={t('list.setStatus')}
+                  aria-label="Set status"
                   aria-busy={isToggling}
                   className={`h-12 min-h-12 w-full min-w-0 gap-2 lg:btn-sm lg:h-9 lg:min-h-9 lg:w-44 ${statusCfg?.buttonClass ?? ''}`}
                   optionClassName="min-h-12 gap-2 lg:min-h-9"
@@ -1876,7 +1817,7 @@ function MediaListItem({
                       ) : (
                         <Circle className="h-4 w-4 shrink-0" />
                       )}
-                      {t('list.setStatus')}
+                      Set status
                     </span>
                   </option>
                   {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
@@ -1887,7 +1828,7 @@ function MediaListItem({
                         ) : (
                           <cfg.icon className="h-4 w-4 shrink-0" />
                         )}
-                        {t(cfg.labelKey)}
+                        {cfg.label}
                       </span>
                     </option>
                   ))}
@@ -1905,10 +1846,10 @@ function MediaListItem({
                   e.stopPropagation();
                   onRemoveMedia(media);
                 }}
-                title={t('header.removeFromList')}
+                title="Remove from list"
               >
                 <Trash2 className="h-4 w-4" />
-                <span className="lg:sr-only">{t('header.remove')}</span>
+                <span className="lg:sr-only">Remove</span>
               </Button>
             </div>
           )}

@@ -5,7 +5,6 @@ import {
   FileUp,
   Scale,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
@@ -19,7 +18,6 @@ export default function GettingStartedModal({
   open,
   onClose,
 }: GettingStartedModalProps) {
-  const { t } = useTranslation('home');
   const [step, setStep] = useState(0);
   const stepCount = 3;
 
@@ -31,7 +29,7 @@ export default function GettingStartedModal({
       title={
         <span className="flex items-center gap-2">
           <BookOpenCheck className="size-5 text-primary" />
-          {t('onboarding.title')}
+          Welcome to NihongoTracker
         </span>
       }
       actions={
@@ -39,16 +37,16 @@ export default function GettingStartedModal({
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             {step > 0 && (
               <Button appearance="ghost" onClick={() => setStep(step - 1)}>
-                {t('onboarding.back')}
+                Back
               </Button>
             )}
             {step < stepCount - 1 ? (
               <Button variant="primary" onClick={() => setStep(step + 1)}>
-                {t('onboarding.next')}
+                Next
               </Button>
             ) : (
               <Link className="btn btn-primary" to="/log" onClick={onClose}>
-                {t('onboarding.startLogging')}
+                Start logging
               </Link>
             )}
           </div>
@@ -56,24 +54,18 @@ export default function GettingStartedModal({
       }
     >
       <p className="mb-4 text-sm leading-relaxed text-base-content/70 sm:text-base">
-        {t('onboarding.subtitle')}
+        A few quick tips to help you get started and keep the rankings fair.
       </p>
 
       <div className="mb-4 flex items-center justify-between gap-4">
         <span className="text-sm text-base-content/70">
-          {t('onboarding.stepCounter', {
-            current: step + 1,
-            total: stepCount,
-          })}
+          {`Step ${step + 1} of ${stepCount}`}
         </span>
         <progress
           className="progress progress-primary w-32"
           value={step + 1}
           max={stepCount}
-          aria-label={t('onboarding.stepCounter', {
-            current: step + 1,
-            total: stepCount,
-          })}
+          aria-label={`Step ${step + 1} of ${stepCount}`}
         />
       </div>
 
@@ -83,10 +75,10 @@ export default function GettingStartedModal({
             <div className="card-body gap-3 p-4">
               <BookOpenCheck className="size-6 text-primary" />
               <h3 className="card-title text-base">
-                {t('onboarding.logTitle')}
+                How to log
               </h3>
               <p className="text-sm leading-relaxed text-base-content/70">
-                {t('onboarding.logBody')}
+                Open Create Log, choose what you read, watched, played, or listened to, fill in the details, then save.
               </p>
             </div>
           </section>
@@ -94,10 +86,10 @@ export default function GettingStartedModal({
             <div className="card-body gap-3 p-4">
               <CalendarClock className="size-6 text-secondary" />
               <h3 className="card-title text-base">
-                {t('onboarding.whenTitle')}
+                Log close to the session
               </h3>
               <p className="text-sm leading-relaxed text-base-content/70">
-                {t('onboarding.whenBody')}
+                Log while you immerse or as soon as you can afterward. The date defaults to today, so timely logs are the most accurate.
               </p>
             </div>
           </section>
@@ -110,17 +102,17 @@ export default function GettingStartedModal({
             <div className="card-body gap-3 p-4">
               <FileUp className="size-6 text-info" />
               <h3 className="card-title text-base">
-                {t('onboarding.importTitle')}
+                Bring your old logs, if you want
               </h3>
               <p className="text-sm leading-relaxed text-base-content/70">
-                {t('onboarding.importBody')}
+                Already have logs in another tracker? You can import them from Settings. Or skip this and start fresh today.
               </p>
               <Link
                 className="link link-primary text-sm font-medium"
                 to="/settings?tab=advanced"
                 onClick={onClose}
               >
-                {t('onboarding.importLink')}
+                Go to import settings
               </Link>
             </div>
           </section>
@@ -133,10 +125,10 @@ export default function GettingStartedModal({
             <div className="card-body gap-3 p-4">
               <Scale className="size-6 text-secondary" />
               <h3 className="card-title text-base">
-                {t('onboarding.beFair')}
+                Keep dates honest
               </h3>
               <p className="text-sm leading-relaxed text-base-content/70">
-                {t('onboarding.unknownDate')}
+                When adding very old logs, if you do not know the date, open Advanced Options and choose Unknown date instead of guessing. This keeps date-based rankings fair.
               </p>
             </div>
           </section>

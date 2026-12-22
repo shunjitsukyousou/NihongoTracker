@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ImageOff, RotateCcw, Search, Star, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BROWSE_MEDIA_TYPES,
@@ -21,6 +20,31 @@ import QueryError from '../components/ui/QueryError';
 import { useUserDataStore } from '../store/userData';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+import { plural } from '../utils/plural';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+
+const BROWSE_SECTIONS_LABELS = {
+  trending: 'Trending now',
+  popular: 'Popular this year',
+  rated: 'Top rated',
+  beginner: 'Beginner friendly',
+};
+
+const BROWSE_DIFFICULTIES_LABELS = {
+  advanced: 'Advanced (Jiten 3 to 4)',
+  beginner: 'Beginner (Jiten 0 to 2)',
+  intermediate: 'Intermediate (Jiten 2 to 3)',
+  expert: 'Expert (Jiten 4 to 5)',
+};
+
+const BROWSE_SORTS_LABELS = {
+  trending: 'Trending',
+  popular: 'Popular',
+  rated: 'Top rated',
+  relevance: 'Relevance',
+  easiest: 'Easiest',
+  hardest: 'Hardest',
+};
 
 const PAGE_SIZE = 24;
 const SECTION_SIZE = 6;
@@ -83,8 +107,6 @@ function isDifficulty(value: string | null): value is Difficulty {
 }
 
 function BrowseCard({ item }: { item: IBrowseItem }) {
-  const { t } = useTranslation('media');
-  const { t: tCommon } = useTranslation('common');
   const blurAdult = useUserDataStore(
     (state) => state.user?.settings?.blurAdultContent ?? true
   );
@@ -93,7 +115,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
   const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
   const title = itemTitle(item);
   const meta = [
-    tCommon(`mediaTypes.${mediaTypeKey(item.type)}`),
+    MEDIA_TYPE_LABELS[mediaTypeKey(item.type)],
     item.year ? String(item.year) : null,
   ]
     .filter(Boolean)
@@ -116,7 +138,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
         )}
         {item.jitenDifficulty !== null && (
           <span className="badge badge-neutral badge-sm absolute left-2 top-2">
-            {t('browse.jiten', { value: item.jitenDifficulty.toFixed(1) })}
+            {`Jiten ${item.jitenDifficulty.toFixed(1)}`}
           </span>
         )}
       </div>
@@ -134,7 +156,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
         {item.readers > 0 && (
           <span
             className="inline-flex items-center gap-0.5"
-            title={t('browse.readers', { count: item.readers })}
+            title={`${item.readers} ${plural(item.readers, 'user', 'users')} logged this in the last year`}
           >
             <Users className="h-3 w-3" />
             {item.readers}
@@ -167,7 +189,6 @@ function BrowseSection({
   types: BrowseMediaType[];
   onViewAll: () => void;
 }) {
-  const { t } = useTranslation('media');
   const language = useStatsLanguage();
   const params: BrowseParams = {
     types,
@@ -188,14 +209,14 @@ function BrowseSection({
     <section className="space-y-4">
       <div className="flex items-end justify-between gap-3">
         <h2 className="text-base font-bold uppercase tracking-wide">
-          {t(`browse.sections.${section.id}`)}
+          {BROWSE_SECTIONS_LABELS[section.id]}
         </h2>
         <button
           type="button"
           className="btn btn-ghost btn-xs"
           onClick={onViewAll}
         >
-          {t('browse.viewAll')}
+          View all
         </button>
       </div>
       {query.isPending && <SkeletonGrid count={SECTION_SIZE} />}
@@ -214,7 +235,6 @@ function BrowseSection({
 }
 
 function BrowseResults({ params }: { params: BrowseParams }) {
-  const { t } = useTranslation('media');
   const query = useInfiniteQuery({
     queryKey: ['browse', 'results', params],
     queryFn: ({ pageParam }) =>
@@ -233,7 +253,7 @@ function BrowseResults({ params }: { params: BrowseParams }) {
   if (!items.length) {
     return (
       <p className="surface-muted p-6 text-center text-sm text-base-content/70">
-        {t('browse.empty')}
+        No titles match these filters.
       </p>
     );
   }
@@ -254,8 +274,6 @@ function BrowseResults({ params }: { params: BrowseParams }) {
 }
 
 export default function BrowseScreen() {
-  const { t } = useTranslation('media');
-  const { t: tCommon } = useTranslation('common');
   const [searchParams, setSearchParams] = useSearchParams();
 
   const q = searchParams.get('q') ?? '';
@@ -337,7 +355,7 @@ export default function BrowseScreen() {
 
   const typeOptions = BROWSE_MEDIA_TYPES.map((type) => ({
     value: type,
-    label: tCommon(`mediaTypes.${mediaTypeKey(type)}`),
+    label: MEDIA_TYPE_LABELS[mediaTypeKey(type)],
   }));
   const genreOptions = [...new Set([...(genresQuery.data ?? []), ...genres])].map(
     (genre) => ({ value: genre, label: genre })
@@ -353,12 +371,12 @@ export default function BrowseScreen() {
 
   return (
     <PageContainer className="space-y-10">
-      <h1 className="sr-only">{t('browse.title')}</h1>
+      <h1 className="sr-only">Browse</h1>
       <StatsLanguageSwitcher />
       <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-3 lg:grid-cols-6">
         <div className="col-span-2 md:col-span-3 lg:col-span-1">
           <label htmlFor="browse-search" className={labelClass}>
-            {t('browse.filters.search')}
+            Search
           </label>
           <label className="input w-full focus-within:input-primary">
             <Search className="h-4 w-4 opacity-60" />
@@ -373,14 +391,14 @@ export default function BrowseScreen() {
           </label>
         </div>
         <div className="*:w-full">
-          <span className={labelClass}>{t('browse.filters.type')}</span>
+          <span className={labelClass}>Type</span>
           <MultiSelectDropdown
             label={
               types.length === 0
-                ? t('browse.filters.any')
+                ? 'Any'
                 : types.length === 1
-                  ? tCommon(`mediaTypes.${mediaTypeKey(types[0])}`)
-                  : t('browse.filters.typesCount', { count: types.length })
+                  ? MEDIA_TYPE_LABELS[mediaTypeKey(types[0])]
+                  : `${types.length} ${plural(types.length, 'type', 'types')}`
             }
             options={typeOptions}
             value={types}
@@ -390,29 +408,29 @@ export default function BrowseScreen() {
                 genres: undefined,
               })
             }
-            selectAllLabel={t('browse.filters.selectAll')}
-            selectNoneLabel={t('browse.filters.selectNone')}
+            selectAllLabel="Select all"
+            selectNoneLabel="Clear"
           />
         </div>
         <div className="*:w-full">
-          <span className={labelClass}>{t('browse.filters.genres')}</span>
+          <span className={labelClass}>Genres</span>
           {genreOptions.length === 0 ? (
             <DropdownSelect
               className="w-full"
-              aria-label={t('browse.filters.genres')}
+              aria-label="Genres"
               value=""
               disabled
             >
-              <option value="">{t('browse.filters.any')}</option>
+              <option value="">Any</option>
             </DropdownSelect>
           ) : (
           <MultiSelectDropdown
             label={
               genres.length === 0
-                ? t('browse.filters.any')
+                ? 'Any'
                 : genres.length === 1
                   ? genres[0]
-                  : t('browse.filters.genresCount', { count: genres.length })
+                  : `${genres.length} ${plural(genres.length, 'genre', 'genres')}`
             }
             options={genreOptions}
             value={genres}
@@ -421,20 +439,20 @@ export default function BrowseScreen() {
                 genres: next.length ? next.slice(0, 5).join(',') : undefined,
               })
             }
-            selectAllLabel={t('browse.filters.selectAll')}
-            selectNoneLabel={t('browse.filters.selectNone')}
+            selectAllLabel="Select all"
+            selectNoneLabel="Clear"
           />
           )}
         </div>
         <div>
-          <span className={labelClass}>{t('browse.filters.year')}</span>
+          <span className={labelClass}>Year</span>
           <DropdownSelect
             className="w-full"
-            aria-label={t('browse.filters.year')}
+            aria-label="Year"
             value={year ? String(year) : ''}
             onChange={(event) => updateParams({ year: event.target.value || undefined })}
           >
-            <option value="">{t('browse.filters.any')}</option>
+            <option value="">Any</option>
             {years.map((value) => (
               <option key={value} value={String(value)}>
                 {value}
@@ -443,34 +461,34 @@ export default function BrowseScreen() {
           </DropdownSelect>
         </div>
         <div>
-          <span className={labelClass}>{t('browse.filters.difficulty')}</span>
+          <span className={labelClass}>Difficulty</span>
           <DropdownSelect
             className="w-full"
-            aria-label={t('browse.filters.difficulty')}
+            aria-label="Difficulty"
             value={difficulty ?? ''}
             onChange={(event) =>
               updateParams({ difficulty: event.target.value || undefined })
             }
           >
-            <option value="">{t('browse.filters.any')}</option>
+            <option value="">Any</option>
             {(Object.keys(DIFFICULTIES) as Difficulty[]).map((value) => (
               <option key={value} value={value}>
-                {t(`browse.difficulties.${value}`)}
+                {BROWSE_DIFFICULTIES_LABELS[value]}
               </option>
             ))}
           </DropdownSelect>
         </div>
         <div>
-          <span className={labelClass}>{t('browse.filters.sort')}</span>
+          <span className={labelClass}>Sort</span>
           <DropdownSelect
             className="w-full"
-            aria-label={t('browse.filters.sort')}
+            aria-label="Sort"
             value={activeSort}
             onChange={(event) => updateParams({ sort: event.target.value })}
           >
             {SORTS.filter((value) => value !== 'relevance' || q).map((value) => (
               <option key={value} value={value}>
-                {t(`browse.sorts.${value}`)}
+                {BROWSE_SORTS_LABELS[value]}
               </option>
             ))}
           </DropdownSelect>
@@ -481,7 +499,7 @@ export default function BrowseScreen() {
         <div className="-mt-6 flex justify-end">
           <Button size="sm" appearance="ghost" onClick={resetAll}>
             <RotateCcw className="h-4 w-4" />
-            {t('browse.filters.reset')}
+            Reset filters
           </Button>
         </div>
       )}
@@ -490,7 +508,7 @@ export default function BrowseScreen() {
         <section className="space-y-4">
           <h2 className="flex items-center gap-2 text-base font-bold uppercase tracking-wide">
             {activeSort === 'trending' && <TrendingUp className="h-4 w-4 text-primary" />}
-            {q ? t('browse.resultsFor', { query: q }) : t(`browse.sorts.${activeSort}`)}
+            {q ? `Results for "${q}"` : BROWSE_SORTS_LABELS[activeSort]}
           </h2>
           <BrowseResults params={params} />
         </section>

@@ -1,6 +1,6 @@
 import { AxiosError } from 'axios';
-import type { ParseKeys } from 'i18next';
-import i18n from '../i18n';
+import { catalogText } from '../text/catalog';
+import errors from '../text/errors.json';
 
 interface ApiErrorBody {
   message?: string;
@@ -12,53 +12,27 @@ interface ApiErrorBody {
  * Turns any thrown value from an API call into a message to show the user.
  *
  * Order matters:
- *  1. a `code` the client knows about wins, translated into the active language.
- *  2. otherwise the server's English `message` is shown verbatim: this is the
- *     behaviour the app had before i18n, so an unmigrated endpoint or an older
- *     client against a newer server degrades to exactly what it did before.
- *  3. finally a generic fallback.
- *
- * Reads the i18next singleton rather than a hook so it can be used inside
- * mutation `onError` callbacks and other non-component code.
+ *  1. the text of the server's error `code` in `text/errors.json`.
+ *  2. the server's own `message`, for a code that this client does not know.
+ *  3. the fallback text of the caller.
  */
 export function getApiErrorMessage(
   error: unknown,
-  fallbackKey: ParseKeys<'errors'> = 'common.unexpected'
+  fallback = 'Something went wrong. Please try again.'
 ): string {
-  const body =
-    error instanceof AxiosError
-      ? (error.response?.data as ApiErrorBody | undefined)
-      : undefined;
-
-  // Error codes are runtime strings from the server, so the typed `t` signature
-  // cannot apply here. The catalogue is kept in sync by a backend test instead.
-  const translate = i18n.t.bind(i18n) as unknown as (
-    key: string,
-    params?: Record<string, string | number>
-  ) => string;
-
-  if (body?.code) {
-    const key = `errors:${body.code}`;
-    if (i18n.exists(key)) {
-      return translate(key, body.params);
-    }
-  }
-
-  if (body?.message) {
-    return body.message;
-  }
-
-  // Axios writes its own English text, such as "Network Error".
-  // Show a translated message in its place.
   if (error instanceof AxiosError) {
-    if (!error.response) return translate('common:errors.network');
-    if (error.response.status >= 500) return translate('common:errors.server');
-    return translate(`errors:${fallbackKey}`);
+    const body = error.response?.data as ApiErrorBody | undefined;
+    const known = body?.code && catalogText(errors, body.code, body.params);
+    if (known) return known;
+    if (body?.message) return body.message;
+
+    // Axios writes its own technical text, such as "Request failed with status code 500".
+    if (!error.response) return 'NihongoTracker does not answer. Check that it is open on your computer and try again.';
+    if (error.response.status >= 500) return 'The server could not complete the request. Please try again.';
+    return fallback;
   }
 
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
+  if (error instanceof Error && error.message) return error.message;
 
-  return translate(`errors:${fallbackKey}`);
+  return fallback;
 }

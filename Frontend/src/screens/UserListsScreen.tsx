@@ -4,23 +4,18 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Plus } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { createMediaListFn, getUserMediaListsFn } from '../api/listsApi';
-import { useUserDataStore } from '../store/userData';
 import MediaListCard from '../components/MediaListCard';
 import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
 
 function UserListsScreen() {
-  const { t } = useTranslation('media');
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useUserDataStore();
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const isOwnProfile = currentUser?.username === username;
 
   const { data, isLoading } = useQuery({
     queryKey: ['userMediaLists', username],
@@ -33,10 +28,10 @@ function UserListsScreen() {
     onSuccess: (result) => {
       setShowCreateModal(false);
       void queryClient.invalidateQueries({ queryKey: ['userMediaLists'] });
-      toast.success(t('lists.toast.created'));
+      toast.success('List created');
       navigate(`/lists/${result.list._id}`);
     },
-    onError: () => toast.error(t('lists.toast.createFailed')),
+    onError: () => toast.error('Could not create the list'),
   });
 
   const lists = data?.lists ?? [];
@@ -45,16 +40,14 @@ function UserListsScreen() {
     <div className="px-4 py-6">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-6">
-          <h2 className="text-2xl font-bold">{t('lists.heading')}</h2>
-          {isOwnProfile && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus className="w-4 h-4" /> {t('lists.create')}
-            </button>
-          )}
+          <h2 className="text-2xl font-bold">Lists</h2>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="w-4 h-4" /> New list
+          </button>
         </div>
 
         {isLoading ? (
@@ -63,7 +56,7 @@ function UserListsScreen() {
           </div>
         ) : lists.length === 0 ? (
           <p className="text-base-content/70 py-12 text-center">
-            {isOwnProfile ? t('lists.emptyOwn') : t('lists.emptyOther')}
+            You have not created any lists yet.
           </p>
         ) : (
           <div className="border-t border-base-content/10">

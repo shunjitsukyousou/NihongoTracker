@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
 import {
   buildMediaMention,
   isMentionableMediaType,
-  MENTION_MEDIA_TYPE_LABEL_KEYS,
+  MENTION_MEDIA_TYPE_LABELS,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Modal from '../ui/Modal';
@@ -28,7 +27,6 @@ export default function MentionPickerModal({
   onSelect: (token: string) => void;
   initialQuery?: string;
 }) {
-  const { t } = useTranslation('common');
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const debouncedQuery = useDebounce(query.trim(), 300);
@@ -66,7 +64,7 @@ export default function MentionPickerModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={t('mentions.title')}
+      title="Mention"
       size="lg"
     >
       <div className="space-y-3">
@@ -78,7 +76,7 @@ export default function MentionPickerModal({
             className="grow"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('mentions.searchMedia')}
+            placeholder="Search works..."
           />
           {mediaQuery.isFetching && <Spinner size="sm" />}
         </label>
@@ -86,13 +84,13 @@ export default function MentionPickerModal({
         <div className="max-h-[24rem] overflow-y-auto overscroll-contain">
           {!hasQuery && (
             <p className="px-4 py-10 text-center text-sm text-base-content/70">
-              {t('mentions.typeToSearch')}
+              Type at least 2 characters to search.
             </p>
           )}
 
           {hasQuery && !mediaQuery.isFetching && resultCount === 0 && (
             <p className="px-4 py-10 text-center text-sm text-base-content/70">
-              {t('mentions.noResults', { query: debouncedQuery })}
+              {`No results for "${debouncedQuery}".`}
             </p>
           )}
 
@@ -138,7 +136,7 @@ export default function MentionPickerModal({
                   </span>
                   <span className="badge badge-ghost badge-sm shrink-0">
                     {isMentionableMediaType(media.type) &&
-                      t(MENTION_MEDIA_TYPE_LABEL_KEYS[media.type])}
+                      MENTION_MEDIA_TYPE_LABELS[media.type]}
                   </span>
                 </RowButton>
               );

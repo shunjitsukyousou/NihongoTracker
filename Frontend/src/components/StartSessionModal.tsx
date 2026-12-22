@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { ILog, IMediaDocument } from '../types';
 import useSearch from '../hooks/useSearch';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
@@ -38,10 +37,9 @@ function MediaRow({
   media: IMediaDocument;
   onPick: (media: IMediaDocument) => void;
 }) {
-  const { t: tCommon } = useTranslation('common');
   const cover = media.coverImage || media.contentImage;
   const blurred = media.type === 'vn' ? media.isAdultImage : media.isAdult;
-  const typeKey = LOG_TYPE_OPTIONS.find(({ value }) => value === media.type)?.labelKey;
+  const typeLabel = LOG_TYPE_OPTIONS.find(({ value }) => value === media.type)?.label;
   return (
     <RowButton onClick={() => onPick(media)} className="px-2">
       {cover ? (
@@ -57,9 +55,9 @@ function MediaRow({
         <span className="block truncate font-medium">
           {media.title.contentTitleNative}
         </span>
-        {typeKey && (
+        {typeLabel && (
           <span className="block text-xs text-base-content/70">
-            {tCommon(typeKey)}
+            {typeLabel}
           </span>
         )}
       </span>
@@ -74,8 +72,6 @@ export default function StartSessionModal({
   recent,
   onPick,
 }: StartSessionModalProps) {
-  const { t } = useTranslation('android');
-  const { t: tCommon } = useTranslation('common');
   const [type, setType] = useState<ILog['type']>('anime');
   const [query, setQuery] = useState('');
   const { data: results, isFetching } = useSearch(type ?? '', query, undefined, 1, 10, {
@@ -89,25 +85,25 @@ export default function StartSessionModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('sessionTimer.pickTitle')}>
+    <Modal open={open} onClose={onClose} title="Start a session">
       <div className="space-y-3">
-        <Field label={t('sessionTimer.search')}>
+        <Field label="Search media">
           <div className="flex gap-2">
             <DropdownSelect
               className="select w-36 shrink-0"
               value={type ?? ''}
               onChange={(event) => setType(event.target.value as ILog['type'])}
             >
-              {SEARCH_TYPE_OPTIONS.map(({ value, labelKey }) => (
+              {SEARCH_TYPE_OPTIONS.map(({ value, label }) => (
                 <option key={value} value={value}>
-                  {tCommon(labelKey)}
+                  {label}
                 </option>
               ))}
             </DropdownSelect>
             <input
               type="search"
               className="input min-w-0 flex-1 focus:input-primary"
-              placeholder={t('sessionTimer.searchPlaceholder')}
+              placeholder="Title"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -130,13 +126,13 @@ export default function StartSessionModal({
               ))
             ) : (
               <p className="p-2 text-sm text-base-content/70">
-                {t('sessionTimer.noResults')}
+                No results
               </p>
             )}
           </div>
         ) : (
           <section className="space-y-1">
-            <h4 className="text-sm font-semibold">{t('sessionTimer.recent')}</h4>
+            <h4 className="text-sm font-semibold">Recent media</h4>
             {recent.length ? (
               recent.map((media) => (
                 <MediaRow
@@ -147,7 +143,7 @@ export default function StartSessionModal({
               ))
             ) : (
               <p className="p-2 text-sm text-base-content/70">
-                {t('sessionTimer.noRecent')}
+                No recent media yet.
               </p>
             )}
           </section>

@@ -1,21 +1,18 @@
 name: Desktop release
 
-# Push a tag such as desktop-v0.2.0, run this workflow manually with a version, or merge a pull request into main.
+# Push a tag such as desktop-v0.2.0, or run this workflow manually. A merge into main makes no release.
+# All tests must pass first.
 # The run builds the Windows installer, makes a release, and updates the file that installed apps read for updates.
 # Updates need the TAURI_SIGNING_PRIVATE_KEY secret and the NT_UPDATE_PUBKEY variable (see App/README.md).
 on:
   push:
     tags:
       - 'desktop-v*'
-  # A merged pull request into main also makes a release.
-  pull_request:
-    types: [closed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, for example 0.2.0'
-        required: true
+        description: 'Version, for example 0.2.0. Empty: the next patch version'
+        required: false
         type: string
 
 permissions:
@@ -26,16 +23,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  stem:
+    uses: ./.github/workflows/stem-tests.yml
+
   windows:
-    # A closed pull request that was not merged makes no release.
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged
+    needs: [tests, stem]
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      # A pull_request run has the merge ref in GITHUB_SHA, not the commit on main.
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - name: Resolve version
         id: version
@@ -44,18 +43,18 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            # A merged pull request gets the next patch version after the newest desktop-v tag.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION="${GITHUB_REF_NAME#desktop-v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            # Without a version, use the next patch version after the newest desktop-v tag.
             # Stop when the tags cannot be read, so a run never restarts the versions at 0.0.1.
             TAGS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --jq '.[].ref')" || exit 1
             LATEST="$(printf '%s\n' "$TAGS" \
               | sed -nE 's#^refs/tags/desktop-v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sort -V | tail -n 1)"
             IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST:-0.0.0}"
             VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
-          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            VERSION="${GITHUB_REF_NAME#desktop-v}"
-          else
-            VERSION="${INPUT_VERSION#v}"
           fi
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::The version must use the X.Y.Z format. Received: '$VERSION'"
@@ -100,7 +99,7 @@ jobs:
         with:
           projectPath: App
           tagName: ${{ steps.version.outputs.tag }}
-          releaseCommitish: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          releaseCommitish: ${{ github.sha }}
           releaseName: NihongoTracker ${{ steps.version.outputs.version }}
           releaseBody: Download the NihongoTracker setup file below. Installed apps update themselves.
           releaseDraft: false

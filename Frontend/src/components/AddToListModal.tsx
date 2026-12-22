@@ -1,7 +1,6 @@
 import Spinner from './ui/Spinner';
 import ModalBackdrop from './ui/ModalBackdrop';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Check, Plus, Lock, ListOrdered } from 'lucide-react';
@@ -26,7 +25,6 @@ function AddToListModal({
   mediaType,
   onClose,
 }: AddToListModalProps) {
-  const { t } = useTranslation('media');
   const queryClient = useQueryClient();
   const [newListTitle, setNewListTitle] = useState('');
 
@@ -56,7 +54,7 @@ function AddToListModal({
       invalidate();
       toast.success(result.message);
     },
-    onError: () => toast.error(t('addToList.updateFailed')),
+    onError: () => toast.error('Could not update the list'),
   });
 
   const createList = useMutation({
@@ -70,9 +68,9 @@ function AddToListModal({
     onSuccess: () => {
       setNewListTitle('');
       invalidate();
-      toast.success(t('addToList.created'));
+      toast.success('List created with this media');
     },
-    onError: () => toast.error(t('addToList.createFailed')),
+    onError: () => toast.error('Could not create the list'),
   });
 
   if (!open) return null;
@@ -82,7 +80,7 @@ function AddToListModal({
   return (
     <div className="modal modal-bottom sm:modal-middle modal-open">
       <div className="modal-box max-w-md">
-        <h3 className="font-bold text-lg mb-4">{t('addToList.title')}</h3>
+        <h3 className="font-bold text-lg mb-4">Add to list</h3>
 
         {isLoading ? (
           <div className="flex justify-center py-8">
@@ -92,7 +90,7 @@ function AddToListModal({
           <div className="flex flex-col gap-1 max-h-72 overflow-y-auto">
             {lists.length === 0 && (
               <p className="text-sm text-base-content/70 py-4">
-                {t('addToList.empty')}
+                You have no lists yet. Create one below.
               </p>
             )}
             {lists.map((list) => (
@@ -146,7 +144,7 @@ function AddToListModal({
         >
           <input
             className="input join-item flex-1"
-            placeholder={t('addToList.newTitlePlaceholder')}
+            placeholder="New list title"
             maxLength={100}
             value={newListTitle}
             onChange={(e) => setNewListTitle(e.target.value)}
@@ -162,7 +160,7 @@ function AddToListModal({
 
         <div className="modal-action">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            {t('addToList.done')}
+            Done
           </button>
         </div>
       </div>

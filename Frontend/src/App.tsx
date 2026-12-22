@@ -6,9 +6,8 @@ import NativeShell from './native/NativeShell';
 import { isMobileApp } from './utils/nativeRuntime';
 import MobileBottomNav from './components/MobileBottomNav';
 import { useUserDataStore } from './store/userData';
+import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 
 const APP_NAME = 'NihongoTracker';
 
@@ -84,121 +83,74 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
   return null;
 }
 
-type TitleKey = ParseKeys<['nav', 'common']>;
-
-/**
- * URL segment → translation key. Spelled out as literals rather than built with
- * template strings so every key is type-checked and the i18next extractor can
- * see them.
- */
-const MEDIA_TYPE_TITLE_KEYS: Record<string, TitleKey> = {
-  anime: 'common:mediaTypes.anime',
-  manga: 'common:mediaTypes.manga',
-  'light-novel': 'common:mediaTypes.light-novel',
-  vn: 'common:mediaTypes.vn',
-  game: 'common:mediaTypes.game',
-  video: 'common:mediaTypes.video',
-  movie: 'common:mediaTypes.movie',
-  'tv show': 'common:mediaTypes.tvShow',
-  audio: 'common:mediaTypes.audio',
-  book: 'common:mediaTypes.book',
+const MEDIA_TYPE_TITLES: Record<string, string> = {
+  anime: 'Anime',
+  manga: 'Manga',
+  'light-novel': 'Light Novel',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  video: 'Video',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  audio: 'Audio',
+  book: 'Book',
 };
 
-const USER_SECTION_TITLE_KEYS: Record<string, TitleKey> = {
-  stats: 'titles.sections.stats',
-  wrapped: 'titles.sections.wrapped',
-  list: 'titles.sections.immersionList',
-  lists: 'titles.sections.lists',
-  goals: 'titles.sections.goals',
+const USER_SECTION_TITLES: Record<string, string> = {
+  stats: 'stats',
+  wrapped: 'Wrapped',
+  list: 'immersion list',
+  lists: 'lists',
+  goals: 'goals',
 };
 
-interface TitleDescriptor {
-  /** Key inside the `nav:titles` bundle, or null for the bare app name. */
-  key: TitleKey | null;
-  /**
-   * Nested keys are resolved by the caller: i18next only expands `$t()` inside
-   * translation values, not inside interpolation parameters.
-   */
-  sectionKey?: TitleKey;
-  typeKey?: TitleKey;
-  username?: string;
-}
-
-/**
- * Resolves a pathname to a translation key rather than a finished string, so
- * the document title follows the active language.
- */
-function getTitleDescriptor(pathname: string): TitleDescriptor {
+/** The document title of a path, or null for the bare app name. */
+function getTitle(pathname: string): string | null {
   const segments = pathname.split('/').filter(Boolean);
 
-  if (segments.length === 0) return { key: 'titles.home' };
+  if (segments.length === 0) return 'Home';
 
 
-  if (segments[0] === 'settings') return { key: 'titles.settings' };
-  if (segments[0] === 'connect') return { key: 'titles.connect' };
-  if (segments[0] === 'notifications') return { key: 'titles.notifications' };
+  if (segments[0] === 'settings') return 'Settings';
+  if (segments[0] === 'connect') return 'Computer connection';
+  if (segments[0] === 'notifications') return 'Notifications';
   if (segments[0] === 'recommendations')
-    return { key: 'titles.recommendations' };
-  if (segments[0] === 'browse') return { key: 'titles.browse' };
-  if (segments[0] === 'programs') return { key: 'titles.programs' };
-  if (segments[0] === 'anki') return { key: 'titles.anki' };
+    return 'Recommendations';
+  if (segments[0] === 'browse') return 'Browse';
+  if (segments[0] === 'programs') return 'Programs';
+  if (segments[0] === 'anki') return 'Anki';
 
   if (segments[0] === 'lists') {
-    return { key: segments.length > 1 ? 'titles.list' : 'titles.lists' };
+    return segments.length > 1 ? 'List' : 'Lists';
   }
 
-  if (segments[0] === 'extension') return { key: 'titles.extensionConnect' };
-  if (segments[0] === 'about') return { key: 'titles.about' };
-  if (segments[0] === 'shared-log') return { key: 'titles.sharedLog' };
+  if (segments[0] === 'extension') return 'Connect extension';
+  if (segments[0] === 'about') return 'About';
+  if (segments[0] === 'shared-log') return 'Shared Log';
 
-  const typeKey = MEDIA_TYPE_TITLE_KEYS[segments[0]];
-  if (typeKey) {
-    return { key: 'titles.mediaDetails', typeKey };
+  const type = MEDIA_TYPE_TITLES[segments[0]];
+  if (type) {
+    return `${type} Details`;
   }
 
   if (segments[0] === 'user') {
-    return {
-      key: 'titles.userSection',
-      username: segments[1] || 'User',
-      sectionKey:
-        USER_SECTION_TITLE_KEYS[segments[2]] ?? 'titles.sections.profile',
-    };
+    const section = USER_SECTION_TITLES[segments[2]] ?? 'profile';
+    return `${segments[1] || 'User'}'s ${section}`;
   }
-  if (segments[0] === 'goals') return { key: 'titles.goals' };
-  if (segments[0] === 'log') return { key: 'titles.createLog' };
-  if (segments[0] === 'session') return { key: 'titles.sessionTimer' };
-  if (segments[0] === 'records') return { key: 'native.records' };
-  return { key: null };
+  if (segments[0] === 'goals') return 'Goals';
+  if (segments[0] === 'log') return 'Create Log';
+  if (segments[0] === 'session') return 'Session timer';
+  if (segments[0] === 'records') return 'Logs';
+  return null;
 }
 
 function TitleManager() {
   const { pathname } = useLocation();
-  const { t, i18n } = useTranslation(['nav', 'common']);
 
   useEffect(() => {
-    const { key, sectionKey, typeKey, username } = getTitleDescriptor(pathname);
-
-    if (!key) {
-      document.title = APP_NAME;
-      return;
-    }
-
-    const params: Record<string, string> = {};
-    if (sectionKey) params.section = t(sectionKey);
-    if (typeKey) params.type = t(typeKey);
-    if (username) params.username = username;
-
-    // The keys are already checked as ParseKeys above. Widening here only
-    // relaxes the per-key interpolation signature, which cannot be expressed
-    // over a union of keys.
-    const translate = t as (
-      key: TitleKey,
-      params?: Record<string, string>,
-    ) => string;
-
-    document.title = `${translate(key, params)} • ${APP_NAME}`;
-    // i18n.language is a dependency so the title is recomputed on switch
-  }, [pathname, t, i18n.language]);
+    const title = getTitle(pathname);
+    document.title = title ? `${title} • ${APP_NAME}` : APP_NAME;
+  }, [pathname]);
 
   return null;
 }
@@ -301,13 +253,13 @@ function App() {
   if (isMobileApp()) return <><TitleManager /><NativeShell /></>;
 
   return (
-    <div className={user ? 'app-shell mobile-nav-shell' : 'app-shell'}>
+    <div className="app-shell mobile-nav-shell">
       <TitleManager />
       <ScrollToTop />
-      <Header />
+      {user && <Header />}
       <ToastContainer autoClose={2000} position="bottom-right" />
       <main className="min-w-0 flex-1 bg-base-200">
-        <Outlet />
+        {user ? <Outlet /> : <LocalOwnerGate />}
       </main>
       <MobileBottomNav />
     </div>

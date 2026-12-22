@@ -1,6 +1,4 @@
 import { Line } from 'react-chartjs-2';
-import { useTranslation } from 'react-i18next';
-
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -38,7 +36,6 @@ function LineChart({
   data: ChartData<'line', (number | Point | null)[]>;
   compact?: boolean;
 }) {
-  const { t } = useTranslation('common');
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
 
@@ -104,7 +101,7 @@ function LineChart({
               d="M13 16h-1v-4h-1m1-4h-.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          <span>{t('charts.noData')}</span>
+          <span>No data available for the selected timeframe.</span>
         </div>
       )}
     </div>

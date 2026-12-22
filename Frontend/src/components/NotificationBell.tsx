@@ -1,7 +1,6 @@
 import Spinner from './ui/Spinner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 import {
   getNotificationBody,
   getNotificationLabel,
@@ -55,7 +54,6 @@ const formatBadgeCount = (count: number): string => {
 };
 
 function NotificationBell() {
-  const { t } = useTranslation('notifications');
   const { user } = useUserDataStore();
   const queryClient = useQueryClient();
   const isLoggedIn = Boolean(user);
@@ -249,7 +247,7 @@ function NotificationBell() {
         <button
           type="button"
           className="absolute inset-y-0 left-0 w-10 rounded-l-lg rounded-r-none bg-error text-error-content -translate-x-full transition-all duration-300 ease-out cursor-pointer hover:bg-error/90 group-hover:translate-x-0 group-hover:pointer-events-auto pointer-events-none flex items-center justify-center"
-          title={t('item.delete')}
+          title="Delete notification"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -318,7 +316,7 @@ function NotificationBell() {
                     isUnread ? 'badge-primary' : 'badge-ghost'
                   }`}
                 >
-                  {isUnread ? t('item.unread') : t('item.read')}
+                  {isUnread ? 'Unread' : 'Read'}
                 </span>
               </div>
               {getNotificationBody(item) && (
@@ -358,8 +356,8 @@ function NotificationBell() {
         }}
         aria-label={
           totalCount > 0
-            ? t('bell.ariaLabel', { count: totalCount })
-            : t('page.title')
+            ? `Notifications (${totalCount})`
+            : 'Notifications'
         }
       >
         <Bell className="w-4 h-4" />
@@ -376,7 +374,7 @@ function NotificationBell() {
       >
         <div className="border-b border-base-300/70 px-4 pt-4 pb-3">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">{t('page.title')}</span>
+            <span className="text-sm font-semibold">Notifications</span>
           </div>
         </div>
 
@@ -387,22 +385,22 @@ function NotificationBell() {
           {!isLoggedIn ? (
             <div className="px-4 py-6 text-center">
               <p className="mb-3 text-sm text-base-content/70">
-                {t('bell.signInPrompt')}
+                Sign in to see your notifications.
               </p>
               <Link to="/login" className="btn btn-primary btn-sm">
-                {t('bell.logIn')}
+                Log in
               </Link>
             </div>
           ) : dropdownQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 px-4 py-6 text-sm text-base-content/70">
               <Spinner size="xs" />
-              {t('bell.loading')}
+              Loading...
             </div>
           ) : dropdownQuery.isError ? (
             <div className="px-4 py-6 text-center">
               <AlertCircle className="mx-auto mb-2 h-8 w-8 text-error" />
               <p className="text-sm text-base-content/70">
-                {t('list.error.title')}
+                Unable to load notifications
               </p>
             </div>
           ) : dropdownItems.length === 0 ? (
@@ -410,7 +408,7 @@ function NotificationBell() {
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-base-200">
                 <Inbox className="h-7 w-7 text-base-content/70" />
               </div>
-              <p className="text-sm text-base-content/70">{t('bell.empty')}</p>
+              <p className="text-sm text-base-content/70">No notifications yet</p>
             </div>
           ) : (
             <div className="space-y-2 px-2 py-2">
@@ -418,7 +416,7 @@ function NotificationBell() {
               <div ref={listSentinelRef} className="h-6" />
               {dropdownQuery.isFetchingNextPage && (
                 <div className="px-4 py-2 text-center text-xs text-base-content/70">
-                  {t('list.loadingMore')}
+                  Loading more...
                 </div>
               )}
             </div>
@@ -431,7 +429,7 @@ function NotificationBell() {
               to="/notifications"
               className="btn btn-ghost btn-sm w-full text-primary"
             >
-              {t('bell.goToPage')}
+              Go to page
             </Link>
           </div>
         )}
@@ -454,10 +452,10 @@ function NotificationBell() {
               </div>
               <div>
                 <h3 className="font-bold text-lg text-base-content">
-                  {t('deleteConfirm.title')}
+                  Delete notification?
                 </h3>
                 <p className="text-sm text-base-content/70">
-                  {t('deleteConfirm.description')}
+                  This removes it from your notifications.
                 </p>
               </div>
             </div>
@@ -476,7 +474,7 @@ function NotificationBell() {
                 }
               />
               <span className="flex items-center gap-2 text-base-content/90">
-                {t('deleteConfirm.dontShowAgain')}
+                Don't show again
               </span>
             </label>
 
@@ -490,7 +488,7 @@ function NotificationBell() {
                   setDeleteConfirmDontShowAgain(false);
                 }}
               >
-                {t('deleteConfirm.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -498,13 +496,13 @@ function NotificationBell() {
                 onClick={handleConfirmDelete}
               >
                 <Check className="w-4 h-4" />
-                {t('deleteConfirm.confirm')}
+                Delete
               </button>
             </div>
           </div>
           <form method="dialog" className="modal-backdrop">
             <button
-              aria-label={t('deleteConfirm.close')}
+              aria-label="Close delete confirmation"
               onClick={() => {
                 setDeleteConfirmOpen(false);
                 setDeleteConfirmItem(null);

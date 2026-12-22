@@ -4,7 +4,7 @@ use axum::Json;
 use serde_json::{json, Value};
 
 /// An error for the client, in the format of the errors of `Server/`. Each code needs a text in
-/// `Frontend/src/i18n/locales/en/errors.json`. A test checks this.
+/// `Frontend/src/text/errors.json`. A test checks this.
 #[derive(Debug)]
 pub struct Error {
     pub status: u16,

@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, useOutletContext } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { Check, Eye, EyeOff, Plus } from 'lucide-react';
 import { useUserDataStore } from '../store/userData';
 import {
@@ -34,6 +33,15 @@ import type {
   VnCharacterRole,
   VnRouteType,
 } from '../types';
+import { plural } from '../utils/plural';
+import { ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../constants/labels';
+
+const CHARACTERS_GROUPS_LABELS = {
+  main: 'Protagonist',
+  primary: 'Main characters',
+  side: 'Side characters',
+  appears: 'Also appear',
+};
 
 const ROLE_ORDER: VnCharacterRole[] = ['main', 'primary', 'side', 'appears'];
 
@@ -43,7 +51,6 @@ function firstRoute(routes: IVnRoute[]): IVnRoute | undefined {
 }
 
 export default function MediaCharacters() {
-  const { t } = useTranslation('media');
   const { mediaDocument } = useOutletContext<OutletMediaContextType>();
   const { user } = useUserDataStore();
   const loggedIn = Boolean(user);
@@ -89,9 +96,9 @@ export default function MediaCharacters() {
   };
 
   const deleteEnding = async (ending: IVnEnding) => {
-    const confirmed = await confirmDialog(t('endings.deleteConfirm', { name: ending.name }), {
+    const confirmed = await confirmDialog(`Delete the ending ${ending.name}?`, {
       destructive: true,
-      confirmLabel: t('endings.delete'),
+      confirmLabel: 'Delete ending',
     });
     if (confirmed) endingActions.remove.mutate(ending._id);
   };
@@ -119,7 +126,7 @@ export default function MediaCharacters() {
   const submitRoute = (event: FormEvent) => {
     event.preventDefault();
     if (!draft.name.trim()) {
-      setNameError(t('routes.nameRequired'));
+      setNameError('Enter a route name');
       return;
     }
     setNameError(null);
@@ -162,13 +169,13 @@ export default function MediaCharacters() {
             )}
             {hasRoute && (
               <span className={`absolute left-2 top-2 ${VN_ROUTE_BADGE[route.type]}`}>
-                {t(`routes.types.${route.type}`)}
+                {ROUTE_TYPE_LABELS[route.type]}
               </span>
             )}
             {hasRoute && route.completedByMe && (
               <span
                 className="badge badge-success badge-sm absolute right-2 top-2"
-                title={t('routes.finished')}
+                title="Finished"
               >
                 <Check className="w-3 h-3" />
               </span>
@@ -185,7 +192,7 @@ export default function MediaCharacters() {
           <button
             type="button"
             className="w-fit text-left"
-            aria-label={t('endings.of', { name: character.name })}
+            aria-label={`Endings of ${character.name}`}
             onClick={() => openCharacter(character.characterId, true)}
           >
             <VnEndingBadges counts={endings.counts} />
@@ -199,10 +206,10 @@ export default function MediaCharacters() {
     <main className="container mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t('characters.title')}</h1>
+          <h1 className="text-2xl font-bold">Characters</h1>
           {loggedIn && allRoutes.length > 0 && (
             <p className="text-sm text-base-content/70">
-              {t('routes.finishedSummary', { finished, total: allRoutes.length })}
+              {`You finished ${finished} of ${allRoutes.length} routes`}
             </p>
           )}
         </div>
@@ -213,14 +220,14 @@ export default function MediaCharacters() {
           onClick={() => setShowSpoilers((value) => !value)}
         >
           {showSpoilers ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-          {showSpoilers ? t('routes.hideSpoilers') : t('routes.showSpoilers')}
+          {showSpoilers ? 'Hide spoilers' : 'Show spoilers'}
         </Button>
       </div>
 
       {isError && <QueryError onRetry={() => refetch()} />}
 
       {data && characters.length === 0 && (
-        <p className="text-base-content/70">{t('characters.empty')}</p>
+        <p className="text-base-content/70">VNDB has no characters for this visual novel.</p>
       )}
 
       <div className="flex flex-col gap-8">
@@ -230,7 +237,7 @@ export default function MediaCharacters() {
           return (
             <section key={role}>
               <h2 className="mb-3 text-lg font-semibold">
-                {t(`characters.groups.${role}`)}
+                {CHARACTERS_GROUPS_LABELS[role]}
               </h2>
               <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
                 {group.map(renderCard)}
@@ -241,35 +248,35 @@ export default function MediaCharacters() {
 
         {hiddenCount > 0 && (
           <p className="text-sm text-base-content/70">
-            {t('characters.hiddenSpoilers', { count: hiddenCount })}
+            {`${hiddenCount} ${plural(hiddenCount, 'character is hidden because it is a spoiler', 'characters are hidden because they are spoilers')}.`}
           </p>
         )}
 
         {data && (otherRoutes.length > 0 || hiddenRoutes > 0 || loggedIn) && (
           <section>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">{t('routes.otherRoutes')}</h2>
+              <h2 className="text-lg font-semibold">Other routes</h2>
               {loggedIn && (
                 <Button size="sm" appearance="outline" onClick={() => setAddOpen(true)}>
                   <Plus className="w-4 h-4" />
-                  {t('routes.add')}
+                  Add route
                 </Button>
               )}
             </div>
             {otherRoutes.length === 0 && (
-              <p className="text-sm text-base-content/70">{t('routes.otherRoutesEmpty')}</p>
+              <p className="text-sm text-base-content/70">Routes that do not belong to one character, like an after story, go here.</p>
             )}
             <ul className="flex flex-col divide-y divide-base-300">
               {otherRoutes.map((route) => (
                 <li key={route._id} className="flex flex-col gap-2 py-3">
-                  <p className="font-medium">{vnRouteLabel(route, t)}</p>
+                  <p className="font-medium">{vnRouteLabel(route)}</p>
                   <VnRouteControls route={route} actions={actions} loggedIn={loggedIn} />
                 </li>
               ))}
             </ul>
             {hiddenRoutes > 0 && (
               <p className="mt-2 text-sm text-base-content/70">
-                {t('routes.hiddenSpoilers', { count: hiddenRoutes })}
+                {`${hiddenRoutes} ${plural(hiddenRoutes, 'route is hidden because it is a spoiler', 'routes are hidden because they are spoilers')}.`}
               </p>
             )}
           </section>
@@ -278,18 +285,18 @@ export default function MediaCharacters() {
         {endingsQuery.data && (vnEndings || loggedIn) && (
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">{t('endings.title')}</h2>
+              <h2 className="text-lg font-semibold">Endings</h2>
               {loggedIn && (
                 <Button size="sm" appearance="outline" onClick={() => openEndingForm(null)}>
                   <Plus className="w-4 h-4" />
-                  {t('endings.add')}
+                  Add ending
                 </Button>
               )}
             </div>
             {vnEndings && (
               <VnEndingsSection
                 group={vnEndings}
-                title={t('endings.otherEndings')}
+                title="Other endings"
                 showSpoilers={showSpoilers}
                 onDelete={loggedIn ? deleteEnding : undefined}
               />
@@ -297,7 +304,7 @@ export default function MediaCharacters() {
           </section>
         )}
 
-        <p className="text-xs text-base-content/70">{t('characters.source')}</p>
+        <p className="text-xs text-base-content/70">Character data from VNDB.</p>
       </div>
 
       <VnCharacterModal
@@ -328,11 +335,11 @@ export default function MediaCharacters() {
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title={t('routes.addTitle')}
+        title="Add a route"
         actions={
           <>
             <Button appearance="ghost" onClick={() => setAddOpen(false)}>
-              {t('routes.cancel')}
+              Cancel
             </Button>
             <Button
               variant="primary"
@@ -340,13 +347,13 @@ export default function MediaCharacters() {
               form="vn-route-form"
               loading={actions.create.isPending}
             >
-              {t('routes.add')}
+              Add route
             </Button>
           </>
         }
       >
         <form id="vn-route-form" className="flex flex-col gap-3" onSubmit={submitRoute} noValidate>
-          <Field label={t('routes.name')} error={nameError} required>
+          <Field label="Route name" error={nameError} required>
             {(id) => (
               <input
                 id={id}
@@ -357,7 +364,7 @@ export default function MediaCharacters() {
               />
             )}
           </Field>
-          <Field label={t('routes.type')}>
+          <Field label="Route type">
             <DropdownSelect
               className="select w-full"
               value={draft.type}
@@ -367,12 +374,12 @@ export default function MediaCharacters() {
             >
               {VN_ROUTE_TYPES.map((value) => (
                 <option key={value} value={value}>
-                  {t(`routes.types.${value}`)}
+                  {ROUTE_TYPE_LABELS[value]}
                 </option>
               ))}
             </DropdownSelect>
           </Field>
-          <Field label={t('routes.spoiler')}>
+          <Field label="Spoiler">
             <DropdownSelect
               className="select w-full"
               value={draft.spoiler}
@@ -380,7 +387,7 @@ export default function MediaCharacters() {
             >
               {VN_SPOILER_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  {t(`routes.spoilerLevels.${level}`)}
+                  {SPOILER_LEVEL_LABELS[level]}
                 </option>
               ))}
             </DropdownSelect>

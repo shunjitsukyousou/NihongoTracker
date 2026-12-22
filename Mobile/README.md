@@ -53,7 +53,7 @@ This build reads the sibling `../Frontend` package. After a fresh clone, install
 
 ## GitHub releases
 
-`.github/workflows/android-release.yml` builds a signed release APK and attaches it to a GitHub release. Push a tag such as `android-v1.2.0`, or run the workflow manually with a version. Each pull request that you merge into `main` also makes a release, with the next patch version after the newest `android-v` tag. The version code is the workflow run number.
+`.github/workflows/android-release.yml` builds a signed release APK and attaches it to a GitHub release. Push a tag such as `android-v1.2.0`, or run the workflow manually. An empty version gives the next patch version after the newest `android-v` tag. The workflow runs all tests first, and a failed test stops the release. A merge into `main` makes no release. The version code is the workflow run number.
 
 A release needs these repository secrets:
 

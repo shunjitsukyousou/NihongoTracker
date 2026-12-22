@@ -22,90 +22,87 @@ import {
   MonitorPlay,
 } from 'lucide-react';
 import { validateSharedLogData } from '../utils/validation';
-import type { ValidationKey } from '../utils/validation';
-import { useValidationText } from '../hooks/useValidationText';
-import { useTranslation } from 'react-i18next';
 
 const logTypeConfig = {
   'light-novel': {
-    labelKey: 'common:mediaTypes.light-novel',
+    label: 'Light Novel',
     icon: Book,
     color: 'text-primary',
     bgColor: 'bg-primary/10',
     borderColor: 'border-primary/20',
   },
   reading: {
-    labelKey: 'common:mediaTypes.reading',
+    label: 'Reading',
     icon: Book,
     color: 'text-primary',
     bgColor: 'bg-primary/10',
     borderColor: 'border-primary/20',
   },
   anime: {
-    labelKey: 'common:mediaTypes.anime',
+    label: 'Anime',
     icon: Play,
     color: 'text-secondary',
     bgColor: 'bg-secondary/10',
     borderColor: 'border-secondary/20',
   },
   vn: {
-    labelKey: 'common:mediaTypes.vn',
+    label: 'Visual Novel',
     icon: GamepadDirectional,
     color: 'text-accent',
     bgColor: 'bg-accent/10',
     borderColor: 'border-accent/20',
   },
   game: {
-    labelKey: 'common:mediaTypes.game',
+    label: 'Video Game',
     icon: GamepadDirectional,
     color: 'text-primary',
     bgColor: 'bg-primary/10',
     borderColor: 'border-primary/20',
   },
   video: {
-    labelKey: 'common:mediaTypes.video',
+    label: 'Video',
     icon: Video,
     color: 'text-info',
     bgColor: 'bg-info/10',
     borderColor: 'border-info/20',
   },
   manga: {
-    labelKey: 'common:mediaTypes.manga',
+    label: 'Manga',
     icon: Book,
     color: 'text-warning',
     bgColor: 'bg-warning/10',
     borderColor: 'border-warning/20',
   },
   audio: {
-    labelKey: 'common:mediaTypes.audio',
+    label: 'Audio',
     icon: Volume2,
     color: 'text-success',
     bgColor: 'bg-success/10',
     borderColor: 'border-success/20',
   },
   movie: {
-    labelKey: 'common:mediaTypes.movie',
+    label: 'Movie',
     icon: Clapperboard,
     color: 'text-primary',
     bgColor: 'bg-primary/10',
     borderColor: 'border-primary/30',
   },
   'tv show': {
-    labelKey: 'common:mediaTypes.tvShow',
+    label: 'TV Show',
     icon: MonitorPlay,
     color: 'text-success',
     bgColor: 'bg-success/10',
     borderColor: 'border-success/30',
   },
   book: {
-    labelKey: 'common:mediaTypes.book',
+    label: 'Book',
     icon: BookOpen,
     color: 'text-warning',
     bgColor: 'bg-warning/10',
     borderColor: 'border-warning/30',
   },
   other: {
-    labelKey: 'common:mediaTypes.other',
+    label: 'Other',
     icon: Ellipsis,
     color: 'text-neutral',
     bgColor: 'bg-neutral/10',
@@ -114,8 +111,6 @@ const logTypeConfig = {
 } as const;
 
 function SharedLogScreen() {
-  const { t } = useTranslation(['logs', 'common']);
-  const vt = useValidationText();
   const { logId } = useParams<{ logId: string }>();
   const navigate = useNavigate();
   const { user } = useUserDataStore();
@@ -128,7 +123,7 @@ function SharedLogScreen() {
     pages: 0,
     description: '',
   });
-  const [errors, setErrors] = useState<Record<string, ValidationKey>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const {
@@ -149,7 +144,7 @@ function SharedLogScreen() {
           ['logs', 'user'].includes(query.queryKey[0] as string),
       });
       invalidateLogScreenQueries(queryClient, sharedLog?.type, user?.username);
-      toast.success(t('toast.createdFromShared'));
+      toast.success('Log created successfully from shared link!');
       navigate(`/user/${user?.username}`);
     },
   });
@@ -196,12 +191,12 @@ function SharedLogScreen() {
     setErrors(validation.errors);
 
     if (!validation.isValid) {
-      toast.error(t('toast.fixValidation'));
+      toast.error('Please fix validation errors');
       return;
     }
 
     if (!sharedLog) {
-      toast.error(t('toast.sharedUnavailable'));
+      toast.error('Shared log data is not available');
       return;
     }
 
@@ -233,10 +228,10 @@ function SharedLogScreen() {
                 <Share2 className="w-10 h-10 text-primary" />
               </div>
               <h2 className="text-3xl font-bold text-base-content mb-2">
-                {t('shared.ctaTitle')}
+                Check Out This Log!
               </h2>
               <p className="text-base-content/70 text-lg">
-                {t('shared.ctaBody')}
+                Someone shared a log with you. Create an account to track your own immersion.
               </p>
             </div>
 
@@ -244,11 +239,11 @@ function SharedLogScreen() {
               <div className="flex items-center justify-center gap-2 mb-2">
                 <div className="badge badge-primary badge-outline">
                   <Book className="w-3 h-3 mr-1" />
-                  {t('shared.sharedProgress')}
+                  Shared Progress
                 </div>
               </div>
               <p className="text-sm text-base-content/70">
-                {t('shared.joinBody')}
+                Join our community to track your own progress and share achievements
               </p>
             </div>
 
@@ -258,19 +253,19 @@ function SharedLogScreen() {
                 onClick={() => navigate('/login')}
               >
                 <Play className="w-5 h-5" />
-                {t('shared.signIn')}
+                Sign In to Continue
               </button>
               <div className="divider text-xs">or</div>
               <button
                 className="btn btn-outline btn-lg w-full"
                 onClick={() => navigate('/register')}
               >
-                {t('shared.createAccount')}
+                Create New Account
               </button>
             </div>
 
             <p className="text-xs text-base-content/70 mt-6">
-              {t('shared.joinPitch')}
+              Join thousands of learners tracking their progress
             </p>
           </div>
         </div>
@@ -287,10 +282,10 @@ function SharedLogScreen() {
               <Spinner size="lg" className="text-primary" />
             </div>
             <h2 className="text-xl font-semibold mb-2">
-              {t('shared.loadingTitle')}
+              Loading Shared Log
             </h2>
             <p className="text-base-content/70">
-              {t('shared.loadingSubtitle')}
+              Fetching the shared content for you...
             </p>
             <div className="flex justify-center gap-1 mt-4">
               <Spinner size="sm" />
@@ -310,23 +305,23 @@ function SharedLogScreen() {
               <span className="text-4xl">😔</span>
             </div>
             <h2 className="text-2xl font-bold text-base-content mb-4">
-              {t('shared.notFoundTitle')}
+              Oops! Log Not Found
             </h2>
             <p className="text-base-content/70 mb-6">
-              {t('shared.notFoundBody')}
+              The shared log could not be found. It may have been deleted or the link might be incorrect.
             </p>
             <div className="space-y-3">
               <button
                 onClick={() => navigate('/')}
                 className="btn btn-primary w-full"
               >
-                {t('shared.goToDashboard')}
+                Go to Dashboard
               </button>
               <button
                 onClick={() => navigate(-1)}
                 className="btn btn-ghost w-full"
               >
-                {t('shared.goBack')}
+                Go Back
               </button>
             </div>
           </div>
@@ -356,13 +351,13 @@ function SharedLogScreen() {
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-3 bg-base-100 rounded-full px-6 py-3 shadow-lg mb-4">
             <Share2 className="w-6 h-6 text-primary" />
-            <span className="font-semibold text-lg">{t('shared.title')}</span>
+            <span className="font-semibold text-lg">Shared Log</span>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold text-base-content mb-2">
-            {t('shared.addHeading')}
+            Add This to Your Progress
           </h1>
           <p className="text-base-content/70 text-lg max-w-2xl mx-auto">
-            {t('shared.subtitle')}
+            Someone shared an immersion log with you. You can create one for the same title.
           </p>
         </div>
 
@@ -390,10 +385,10 @@ function SharedLogScreen() {
                     <div>
                       <div className={`badge ${typeConfig.color} gap-1`}>
                         <TypeIcon className="w-3 h-3" />
-                        {t(typeConfig.labelKey)}
+                        {typeConfig.label}
                       </div>
                       <h3 className="font-semibold text-lg mt-1">
-                        {t('shared.sharedProgress')}
+                        Shared Progress
                       </h3>
                     </div>
                   </div>
@@ -401,7 +396,7 @@ function SharedLogScreen() {
                   <div className="space-y-3">
                     <div>
                       <span className="text-sm font-medium text-base-content/70">
-                        {t('shared.titleLabel')}
+                        Title
                       </span>
                       <p className="font-semibold">{logTitle}</p>
                     </div>
@@ -411,7 +406,7 @@ function SharedLogScreen() {
                       sharedLog.media.title?.contentTitleEnglish && (
                         <div>
                           <span className="text-sm font-medium text-base-content/70">
-                            {t('shared.englishTitle')}
+                            English Title
                           </span>
                           <p className="text-sm">
                             {sharedLog.media.title.contentTitleEnglish}
@@ -425,7 +420,7 @@ function SharedLogScreen() {
                       {sharedLog.type === 'anime' && sharedLog.episodes ? (
                         <div className="flex justify-between items-center py-2 px-3 surface-muted">
                           <span className="text-sm font-medium">
-                            {t('shared.episodes')}
+                            Episodes
                           </span>
                           <span className="font-bold">
                             {sharedLog.episodes}
@@ -435,7 +430,7 @@ function SharedLogScreen() {
                       {sharedLog.time ? (
                         <div className="flex justify-between items-center py-2 px-3 surface-muted">
                           <span className="text-sm font-medium">
-                            {t('shared.time')}
+                            Time
                           </span>
                           <span className="font-bold">
                             {sharedLog.time >= 60
@@ -447,7 +442,7 @@ function SharedLogScreen() {
                       {sharedLog.chars ? (
                         <div className="flex justify-between items-center py-2 px-3 surface-muted">
                           <span className="text-sm font-medium">
-                            {t('shared.characters')}
+                            Characters
                           </span>
                           <span className="font-bold">
                             {sharedLog.chars.toLocaleString()}
@@ -457,14 +452,14 @@ function SharedLogScreen() {
                       {sharedLog.pages ? (
                         <div className="flex justify-between items-center py-2 px-3 surface-muted">
                           <span className="text-sm font-medium">
-                            {t('shared.pages')}
+                            Pages
                           </span>
                           <span className="font-bold">{sharedLog.pages}</span>
                         </div>
                       ) : null}
                       <div className="flex justify-between items-center py-2 px-3 bg-primary/10 rounded-lg">
                         <span className="text-sm font-medium">
-                          {t('shared.xpEarned')}
+                          XP Earned
                         </span>
                         <span className="font-bold text-primary">
                           {sharedLog.xp}
@@ -486,10 +481,10 @@ function SharedLogScreen() {
                   </div>
                   <div>
                     <h2 className="text-2xl font-bold">
-                      {t('shared.addToProgress')}
+                      Add to Your Progress
                     </h2>
                     <p className="text-base-content/70">
-                      {t('shared.copyHint')}
+                      Copy this log to your own profile
                     </p>
                   </div>
                 </div>
@@ -509,10 +504,10 @@ function SharedLogScreen() {
                     />
                   </svg>
                   <div>
-                    <h3 className="font-bold">{t('shared.readyToAdd')}</h3>
+                    <h3 className="font-bold">Ready to add!</h3>
                     <div className="text-sm">
                       This log will be added to your profile: "
-                      {customValues.description}" • {t(typeConfig.labelKey)}
+                      {customValues.description}" • {typeConfig.label}
                       {customValues.time > 0 && ` • ${customValues.time} min`}
                       {sharedLog.type === 'anime' &&
                         customValues.episodes > 0 &&
@@ -527,11 +522,11 @@ function SharedLogScreen() {
 
                 <details className="collapse collapse-arrow bg-base-200">
                   <summary className="collapse-title text-lg font-medium">
-                    {t('shared.adjustValues')}
+                    Want to adjust the values? (Optional)
                   </summary>
                   <div className="collapse-content">
                     <div className="space-y-4 pt-4">
-                      <Field label={t('shared.description')}>
+                      <Field label="Description">
                         <input
                           type="text"
                           className={`input w-full ${
@@ -547,12 +542,12 @@ function SharedLogScreen() {
                           onChange={(e) =>
                             handleFieldChange('description', e.target.value)
                           }
-                          placeholder={t('shared.descriptionPlaceholder')}
+                          placeholder="Enter your description"
                         />
                         {errors.description && (
                           <label className="label">
                             <span className="text-error">
-                              {vt(errors.description)}
+                              {errors.description}
                             </span>
                           </label>
                         )}
@@ -560,7 +555,7 @@ function SharedLogScreen() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {sharedLog.type === 'anime' && (
-                          <Field label={t('shared.episodes')}>
+                          <Field label="Episodes">
                             <input
                               type="number"
                               min="0"
@@ -574,19 +569,19 @@ function SharedLogScreen() {
                                   Number(e.target.value)
                                 )
                               }
-                              placeholder={t('shared.episodesPlaceholder')}
+                              placeholder="Number of episodes"
                             />
                             {errors.episodes && (
                               <label className="label">
                                 <span className="text-error">
-                                  {vt(errors.episodes)}
+                                  {errors.episodes}
                                 </span>
                               </label>
                             )}
                           </Field>
                         )}
 
-                        <Field label={t('shared.timeMinutes')}>
+                        <Field label="Time (minutes)">
                           <input
                             type="number"
                             min="0"
@@ -598,7 +593,7 @@ function SharedLogScreen() {
                                 time: Number(e.target.value),
                               })
                             }
-                            placeholder={t('shared.timePlaceholder')}
+                            placeholder="Time in minutes"
                           />
                         </Field>
 
@@ -606,7 +601,7 @@ function SharedLogScreen() {
                           sharedLog.type === 'light-novel' ||
                           sharedLog.type === 'vn' ||
                           sharedLog.type === 'manga') && (
-                          <Field label={t('shared.characters')}>
+                          <Field label="Characters">
                             <input
                               type="number"
                               min="0"
@@ -618,13 +613,13 @@ function SharedLogScreen() {
                                   chars: Number(e.target.value),
                                 })
                               }
-                              placeholder={t('shared.charsPlaceholder')}
+                              placeholder="Character count"
                             />
                           </Field>
                         )}
 
                         {sharedLog.type === 'manga' && (
-                          <Field label={t('shared.pages')}>
+                          <Field label="Pages">
                             <input
                               type="number"
                               min="0"
@@ -636,7 +631,7 @@ function SharedLogScreen() {
                                   pages: Number(e.target.value),
                                 })
                               }
-                              placeholder={t('shared.pagesPlaceholder')}
+                              placeholder="Number of pages"
                             />
                           </Field>
                         )}
@@ -651,7 +646,7 @@ function SharedLogScreen() {
                     className="btn btn-outline btn-lg w-full sm:w-auto"
                     disabled={isCreating}
                   >
-                    {t('shared.maybeLater')}
+                    Maybe Later
                   </button>
                   <button
                     onClick={handleCreateLog}
@@ -661,12 +656,12 @@ function SharedLogScreen() {
                     {isCreating ? (
                       <>
                         <Spinner size="sm" />
-                        {t('shared.adding')}
+                        Adding to Your Log...
                       </>
                     ) : (
                       <>
                         <Plus className="w-5 h-5" />
-                        {t('shared.addToMyProgress')}
+                        Add to My Progress
                       </>
                     )}
                   </button>

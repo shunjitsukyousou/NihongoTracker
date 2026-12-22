@@ -64,6 +64,8 @@ The setting `DATA_PATH` moves it, for example to a synced drive. The folder hold
 
 **Settings > Data Management > Backup** downloads one `.ntbackup` file with all data and images. **Restore from backup** replaces all data with a backup file. Before it changes anything, it keeps the current data in `nihongotracker-before-restore.db` in the data folder.
 
+When an update of the app changes the database, the app first makes a backup in the folder `backups` of the data folder. It keeps the newest five. They hold no images, and **Restore from backup** reads them.
+
 **Export as CSV** writes all logs to a CSV file, and the import in the same tab reads such a file back. An import of the same file again skips the logs that it already added.
 
 ### Stored Media
@@ -90,7 +92,7 @@ cp .env.local.example .env.local   # tells the dev server where the API is
 npm run dev            # the app on http://localhost:5173
 ```
 
-Run `cargo test` and `cargo clippy --all-targets` in `Server/` and `Stem/`, and `npm run lint` and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
+Run `cargo test` and `cargo clippy --all-targets` in `Server/` and `Stem/`, and `npm test`, `npm run lint`, and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
 
 ## Set Up From a Copy of the Files
 
@@ -159,7 +161,7 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`. A merged pull request into `main` also starts both workflows, with the next patch version after the newest tag of each.
+The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`. You can also run each workflow by hand in the **Actions** tab. An empty version gives the next patch version after its newest tag. A merge into `main` makes no release. Both workflows run all tests first, and a failed test stops the release.
 
 ---
 

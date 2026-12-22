@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import {
   BookOpen,
   CalendarCheck,
@@ -34,7 +32,7 @@ import {
   type TitleEstimate,
   type WorkloadTotals,
 } from '../utils/immersionListStats';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import { getLocale } from '../utils/timezone';
 import Button from './ui/Button';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
@@ -42,6 +40,7 @@ import QueryError from './ui/QueryError';
 import { Skeleton } from './ui/Skeleton';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
+import { plural } from '../utils/plural';
 
 const STATUS_ORDER: StatusFilter[] = [...MEDIA_STATUSES, 'unset'];
 
@@ -54,13 +53,13 @@ const STATUS_BAR_CLASS: Record<StatusFilter, string> = {
   unset: 'bg-base-content/30',
 };
 
-const STATUS_LABEL_KEY: Record<StatusFilter, ParseKeys<'media'>> = {
-  completed: 'list.status.completed',
-  in_progress: 'list.status.inProgress',
-  planning: 'list.status.planning',
-  paused: 'list.status.paused',
-  dropped: 'list.status.dropped',
-  unset: 'list.status.unset',
+const STATUS_LABELS: Record<StatusFilter, string> = {
+  completed: 'Completed',
+  in_progress: 'In Progress',
+  planning: 'Planning',
+  paused: 'Paused',
+  dropped: 'Dropped',
+  unset: 'No status',
 };
 
 const LIST_TYPES: IMediaDocument['type'][] = [
@@ -93,7 +92,6 @@ export default function ImmersionListStats({
 }: {
   username?: string;
 }) {
-  const { t } = useTranslation(['media', 'common']);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(LIST_TYPES);
   const {
     data: list,
@@ -117,8 +115,7 @@ export default function ImmersionListStats({
   });
   const speed = extra?.readingSpeed;
   const typeLabel = (type: string) => {
-    const key = getLogTypeLabelKey(type);
-    return key ? t(key, { ns: 'common' }) : type;
+    return getLogTypeLabel(type) ?? type;
   };
   const media = list
     ? (Object.values(list).flat() as IMediaDocument[]).filter((item) =>
@@ -142,18 +139,12 @@ export default function ImmersionListStats({
         maximumFractionDigits: 1,
       }).format(value),
     duration: (minutes) => {
-      if (minutes <= 0) return t('list.stats.none');
+      if (minutes <= 0) return '0';
       if (minutes < 60) {
-        return t('list.stats.minutes', {
-          value: new Intl.NumberFormat(locale).format(Math.round(minutes)),
-        });
+        return `${new Intl.NumberFormat(locale).format(Math.round(minutes))} min`;
       }
       const hours = minutes / 60;
-      return t('list.stats.hours', {
-        value: new Intl.NumberFormat(locale, {
-          maximumFractionDigits: hours < 10 ? 1 : 0,
-        }).format(hours),
-      });
+      return `${new Intl.NumberFormat(locale, { maximumFractionDigits: hours < 10 ? 1 : 0, }).format(hours)} h`;
     },
   };
   const share = (count: number) => (stats.total ? count / stats.total : 0);
@@ -192,12 +183,12 @@ export default function ImmersionListStats({
         <>
           <Filter className="w-4 h-4 shrink-0" />
           {selectedTypes.length === 0
-            ? t('list.noTypes')
+            ? 'No Types'
             : selectedTypes.length === LIST_TYPES.length
-              ? t('list.allTypes')
+              ? 'All Types'
               : selectedTypes.length === 1
                 ? typeLabel(selectedTypes[0])
-                : t('list.typesCount', { count: selectedTypes.length })}
+                : `${selectedTypes.length} Types`}
         </>
       }
       value={selectedTypes}
@@ -211,30 +202,25 @@ export default function ImmersionListStats({
           </span>
         ),
       }))}
-      selectAllLabel={t('list.selectAll')}
-      selectNoneLabel={t('list.selectNone')}
+      selectAllLabel="Select All"
+      selectNoneLabel="Select None"
     />
   );
 
   const speedNote = speed?.charsPerHour
     ? speed.windowDays
-      ? t('list.stats.speedRecent', {
-          speed: fmt.number(speed.charsPerHour),
-          days: speed.windowDays,
-        })
-      : t('list.stats.speedAllTime', { speed: fmt.number(speed.charsPerHour) })
-    : t('list.stats.speedDefault', {
-        speed: fmt.number(DEFAULT_READING_SPEED_CPH),
-      });
+      ? `Reading time uses your speed of ${fmt.number(speed.charsPerHour)} chars/h from the last ${speed.windowDays} days. Episodes without a duration count as 24 min.`
+      : `Reading time uses your all-time speed of ${fmt.number(speed.charsPerHour)} chars/h. Episodes without a duration count as 24 min.`
+    : `Reading time uses a default speed of ${fmt.number(DEFAULT_READING_SPEED_CPH)} chars/h, because there are not enough reading logs with time and characters.`;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold">{t('list.stats.title')}</h2>
+          <h2 className="text-2xl font-bold">List stats</h2>
           <p className="text-sm text-base-content/70 flex items-center gap-2 mt-1">
             {extraLoading && <Spinner size="xs" />}
-            {extraLoading ? t('list.stats.loadingCounts') : speedNote}
+            {extraLoading ? 'Looking up character counts and reading speed...' : speedNote}
           </p>
         </div>
         {typeFilter}
@@ -243,7 +229,7 @@ export default function ImmersionListStats({
       {stats.total === 0 ? (
         <div className="card surface">
           <p className="py-16 text-center text-base-content/70">
-            {t('list.stats.empty')}
+            No titles with a status match the selected types.
           </p>
         </div>
       ) : (
@@ -252,39 +238,30 @@ export default function ImmersionListStats({
             <KpiTile
               icon={Library}
               iconClass="text-secondary"
-              label={t('list.stats.kpiTitles')}
+              label="Titles"
               value={fmt.number(stats.total)}
-              sub={t('list.stats.kpiTypes', { count: stats.byType.length })}
+              sub={`across ${stats.byType.length} media ${plural(stats.byType.length, 'type', 'types')}`}
             />
             <KpiTile
               icon={CircleCheck}
               iconClass="text-success"
-              label={t('list.stats.kpiCompleted')}
+              label="Completed"
               value={fmt.percent(share(stats.byStatus.completed))}
-              sub={t('list.stats.ofTotal', {
-                count: fmt.number(stats.byStatus.completed),
-                total: fmt.number(stats.total),
-              })}
+              sub={`${fmt.number(stats.byStatus.completed)} of ${fmt.number(stats.total)}`}
             />
             <KpiTile
               icon={Star}
               iconClass="text-info"
-              label={t('list.stats.kpiPlanned')}
+              label="Planned"
               value={fmt.percent(share(stats.byStatus.planning))}
-              sub={t('list.stats.ofTotal', {
-                count: fmt.number(stats.byStatus.planning),
-                total: fmt.number(stats.total),
-              })}
+              sub={`${fmt.number(stats.byStatus.planning)} of ${fmt.number(stats.total)}`}
             />
             <KpiTile
               icon={Hourglass}
               iconClass="text-warning"
-              label={t('list.stats.kpiBacklog')}
+              label="Backlog"
               value={fmt.duration(stats.backlog.totalMinutes)}
-              sub={t('list.stats.kpiBacklogSub', {
-                planned: fmt.duration(stats.planned.totalMinutes),
-                remaining: fmt.duration(stats.remaining.totalMinutes),
-              })}
+              sub={`${fmt.duration(stats.planned.totalMinutes)} planned + ${fmt.duration(stats.remaining.totalMinutes)} in progress`}
             />
           </div>
 
@@ -293,7 +270,7 @@ export default function ImmersionListStats({
               <div className="card-body gap-4">
                 <h3 className="card-title text-lg">
                   <Gauge className="w-5 h-5 text-primary" />
-                  {t('list.stats.statusTitle')}
+                  Status distribution
                 </h3>
                 <StackedBar
                   counts={stats.byStatus}
@@ -301,7 +278,7 @@ export default function ImmersionListStats({
                   className="h-4"
                   label={STATUS_ORDER.map(
                     (status) =>
-                      `${t(STATUS_LABEL_KEY[status])}: ${stats.byStatus[status]}`,
+                      `${STATUS_LABELS[status]}: ${stats.byStatus[status]}`,
                   ).join(', ')}
                 />
                 <ul className="space-y-2">
@@ -312,7 +289,7 @@ export default function ImmersionListStats({
                         className={`w-3 h-3 rounded-full shrink-0 ${STATUS_BAR_CLASS[status]}`}
                       />
                       <span className="flex-1 text-sm">
-                        {t(STATUS_LABEL_KEY[status])}
+                        {STATUS_LABELS[status]}
                       </span>
                       <span className="text-sm font-semibold tabular-nums">
                         {fmt.number(stats.byStatus[status])}
@@ -330,7 +307,7 @@ export default function ImmersionListStats({
               <div className="card-body gap-4">
                 <h3 className="card-title text-lg">
                   <Layers className="w-5 h-5 text-primary" />
-                  {t('list.stats.byTypeTitle')}
+                  By media type
                 </h3>
                 <ul className="space-y-4">
                   {stats.byType.map((entry) => {
@@ -345,17 +322,9 @@ export default function ImmersionListStats({
                             {typeLabel(entry.type)}
                           </span>
                           <span className="text-xs text-base-content/70 tabular-nums">
-                            {t('list.stats.byTypeCompleted', {
-                              done: fmt.number(entry.byStatus.completed),
-                              total: fmt.number(entry.total),
-                              percent: fmt.percent(
-                                entry.byStatus.completed / entry.total,
-                              ),
-                            })}
+                            {`${fmt.number(entry.byStatus.completed)}/${fmt.number(entry.total)} completed (${fmt.percent( entry.byStatus.completed / entry.total, )})`}
                             {backlogMinutes > 0 &&
-                              ` · ${t('list.stats.byTypeLeft', {
-                                time: fmt.duration(backlogMinutes),
-                              })}`}
+                              ` · ${`${fmt.duration(backlogMinutes)} left`}`}
                           </span>
                         </div>
                         <StackedBar
@@ -364,7 +333,7 @@ export default function ImmersionListStats({
                           className="h-2.5"
                           label={`${typeLabel(entry.type)}: ${STATUS_ORDER.map(
                             (status) =>
-                              `${t(STATUS_LABEL_KEY[status])} ${entry.byStatus[status]}`,
+                              `${STATUS_LABELS[status]} ${entry.byStatus[status]}`,
                           ).join(', ')}`}
                         />
                       </li>
@@ -379,14 +348,14 @@ export default function ImmersionListStats({
             <WorkloadCard
               icon={Star}
               iconClass="text-info"
-              title={t('list.stats.planned')}
+              title="Planned"
               totals={stats.planned}
               fmt={fmt}
             />
             <WorkloadCard
               icon={Play}
               iconClass="text-primary"
-              title={t('list.stats.remaining')}
+              title="Left in progress"
               totals={stats.remaining}
               fmt={fmt}
             />
@@ -405,10 +374,7 @@ export default function ImmersionListStats({
 
           {(stats.completedChars > 0 || stats.completedWatchMinutes > 0) && (
             <p className="text-sm text-base-content/70">
-              {t('list.stats.completedTotals', {
-                chars: fmt.number(stats.completedChars),
-                time: fmt.duration(stats.completedWatchMinutes),
-              })}
+              {`Completed titles: ${fmt.number(stats.completedChars)} characters and ${fmt.duration(stats.completedWatchMinutes)} of watch time.`}
             </p>
           )}
         </>
@@ -491,7 +457,6 @@ function WorkloadCard({
   totals: WorkloadTotals;
   fmt: Formatters;
 }) {
-  const { t } = useTranslation('media');
   const unknown = totals.charsUnknown + totals.watchUnknown;
   const readShare =
     totals.totalMinutes > 0 ? totals.readMinutes / totals.totalMinutes : 0;
@@ -506,13 +471,13 @@ function WorkloadCard({
               {title}
             </h3>
             <p className="text-sm text-base-content/70">
-              {t('list.stats.titlesCount', { count: totals.titles })}
+              {`${totals.titles} ${plural(totals.titles, 'title', 'titles')}`}
             </p>
           </div>
           <div className="text-right">
             <p className="text-xs text-base-content/70 flex items-center justify-end gap-1">
               <Clock className="w-3.5 h-3.5" />
-              {t('list.stats.totalTime')}
+              Estimated total time
             </p>
             <p className="text-3xl font-bold tabular-nums">
               {fmt.duration(totals.totalMinutes)}
@@ -535,13 +500,11 @@ function WorkloadCard({
             <div className="flex justify-between text-xs text-base-content/70">
               <span className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="w-2 h-2 rounded-full bg-secondary" />
-                {t('list.stats.readingShare', { percent: fmt.percent(readShare) })}
+                {`Reading ${fmt.percent(readShare)}`}
               </span>
               <span className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="w-2 h-2 rounded-full bg-accent" />
-                {t('list.stats.watchingShare', {
-                  percent: fmt.percent(1 - readShare),
-                })}
+                {`Watching ${fmt.percent(1 - readShare)}`}
               </span>
             </div>
           </div>
@@ -550,28 +513,28 @@ function WorkloadCard({
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <WorkloadStat
             icon={BookOpen}
-            label={t('list.stats.characters')}
+            label="Characters"
             value={fmt.number(totals.chars)}
           />
           <WorkloadStat
             icon={Clock}
-            label={t('list.stats.readingTime')}
+            label="Reading time"
             value={fmt.duration(totals.readMinutes)}
           />
           <WorkloadStat
             icon={MonitorPlay}
-            label={t('list.stats.episodes')}
+            label="Episodes"
             value={fmt.number(totals.episodes)}
           />
           <WorkloadStat
             icon={Tv}
-            label={t('list.stats.watchTime')}
+            label="Watch time"
             value={fmt.duration(totals.watchMinutes)}
           />
         </dl>
         {unknown > 0 && (
           <p className="text-xs text-base-content/70">
-            {t('list.stats.unknown', { count: unknown })}
+            {`${unknown} ${plural(unknown, 'title has no length data and is', 'titles have no length data and are')} not counted.`}
           </p>
         )}
       </div>
@@ -612,7 +575,6 @@ function PaceCard({
   pace?: IImmersionListStatsData['pace'];
   fmt: Formatters;
 }) {
-  const { t } = useTranslation('media');
   const hasUserPace = Boolean(
     pace && (pace.charsPerDay > 0 || pace.watchMinutesPerDay > 0),
   );
@@ -621,9 +583,9 @@ function PaceCard({
     selectedMode === 'user' && !hasUserPace ? 1 : selectedMode;
   const locale = getLocale();
   const rows = [
-    { key: 'remaining', label: t('list.stats.remaining'), totals: remaining },
-    { key: 'planned', label: t('list.stats.planned'), totals: planned },
-    { key: 'backlog', label: t('list.stats.backlog'), totals: backlog },
+    { key: 'remaining', label: 'Left in progress', totals: remaining },
+    { key: 'planned', label: 'Planned', totals: planned },
+    { key: 'backlog', label: 'Total backlog', totals: backlog },
   ];
 
   /**
@@ -654,7 +616,7 @@ function PaceCard({
       <div className="card-body gap-4">
         <h3 className="card-title text-lg">
           <CalendarCheck className="w-5 h-5 text-primary" />
-          {t('list.stats.paceTitle')}
+          Time to finish
         </h3>
         <div className="space-y-2">
           {hasUserPace && (
@@ -664,7 +626,7 @@ function PaceCard({
               aria-pressed={mode === 'user'}
               onClick={() => setMode('user')}
             >
-              {t('list.stats.paceUser')}
+              Your pace
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -676,19 +638,13 @@ function PaceCard({
                 aria-pressed={mode === option}
                 onClick={() => setMode(option)}
               >
-                {t('list.stats.pacePerDay', {
-                  value: new Intl.NumberFormat(locale).format(option),
-                })}
+                {`${new Intl.NumberFormat(locale).format(option)} h/day`}
               </button>
             ))}
           </div>
           {mode === 'user' && pace && (
             <p className="text-xs text-base-content/70">
-              {t('list.stats.paceUserDetail', {
-                chars: fmt.number(pace.charsPerDay),
-                time: fmt.duration(pace.watchMinutesPerDay),
-                days: pace.days,
-              })}
+              {`Your average in the last ${pace.days} days: ${fmt.number(pace.charsPerDay)} characters and ${fmt.duration(pace.watchMinutesPerDay)} of watching per day. Reading and watching advance at the same time.`}
             </p>
           )}
         </div>
@@ -713,25 +669,19 @@ function PaceCard({
                 <div className="text-right">
                   {row.totals.totalMinutes <= 0 ? (
                     <p className="text-sm text-base-content/70">
-                      {t('list.stats.paceNothing')}
+                      Nothing left
                     </p>
                   ) : days === null ? (
                     <p className="text-sm text-base-content/70">
-                      {t('list.stats.paceNoRate')}
+                      No recent activity of this kind
                     </p>
                   ) : (
                     <>
                       <p className="font-semibold tabular-nums">
-                        {t('list.stats.paceDays', { count: days })}
+                        {`${days} ${plural(days, 'day', 'days')}`}
                       </p>
                       <p className="text-xs text-base-content/70">
-                        {t('list.stats.paceFinish', {
-                          date: finish.toLocaleDateString(locale, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          }),
-                        })}
+                        {`by ${finish.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', })}`}
                       </p>
                     </>
                   )}
@@ -754,16 +704,15 @@ function TitlesCard({
   fmt: Formatters;
   typeLabel: (type: string) => string;
 }) {
-  const { t } = useTranslation('media');
   const { user } = useUserDataStore();
   const [scope, setScope] = useState<TitleScope>('all');
   const [visible, setVisible] = useState(TITLE_PAGE_SIZE);
   const scoped =
     scope === 'all' ? titles : titles.filter((item) => item.status === scope);
   const scopeLabel: Record<TitleScope, string> = {
-    all: t('list.status.all'),
-    planning: t('list.status.planning'),
-    in_progress: t('list.status.inProgress'),
+    all: 'All',
+    planning: 'Planning',
+    in_progress: 'In Progress',
   };
 
   return (
@@ -772,7 +721,7 @@ function TitlesCard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="card-title text-lg">
             <Ruler className="w-5 h-5 text-primary" />
-            {t('list.stats.titlesTitle')}
+            Longest titles ahead
           </h3>
           <div className="join">
             {TITLE_SCOPES.map((value) => (
@@ -794,7 +743,7 @@ function TitlesCard({
 
         {scoped.length === 0 ? (
           <p className="py-8 text-center text-sm text-base-content/70">
-            {t('list.stats.titlesEmpty')}
+            No planned or in-progress titles.
           </p>
         ) : (
           <ul className="divide-y divide-base-300">
@@ -807,11 +756,9 @@ function TitlesCard({
                   : item.media.isAdult);
               const amount =
                 item.chars !== null
-                  ? t('list.stats.charsLeft', { value: fmt.number(item.chars) })
+                  ? `${fmt.number(item.chars)} chars left`
                   : item.episodes !== null
-                    ? t('list.stats.episodesLeft', {
-                        value: fmt.number(item.episodes),
-                      })
+                    ? `${fmt.number(item.episodes)} ep. left`
                     : null;
               return (
                 <li key={`${item.media.type}:${item.media.contentId}`}>
@@ -862,7 +809,7 @@ function TitlesCard({
                       className={`shrink-0 text-right font-semibold tabular-nums ${item.minutes === null ? 'text-xs font-normal text-base-content/70' : ''}`}
                     >
                       {item.minutes === null
-                        ? t('list.stats.unknownLength')
+                        ? 'Unknown length'
                         : fmt.duration(item.minutes)}
                     </span>
                   </Link>
@@ -877,7 +824,7 @@ function TitlesCard({
             size="sm"
             onClick={() => setVisible((previous) => previous + TITLE_PAGE_SIZE)}
           >
-            {t('list.stats.showMore', { count: scoped.length - visible })}
+            {`Show more (${scoped.length - visible})`}
           </Button>
         )}
       </div>

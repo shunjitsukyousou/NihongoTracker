@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { BellRing } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import Button from '../components/ui/Button';
 import { useUserDataStore } from '../store/userData';
 import {
@@ -14,7 +13,6 @@ import {
  * Android shows that dialog only a limited number of times.
  */
 export default function NativePushPrompt() {
-  const { t } = useTranslation('nav');
   const accountId = useUserDataStore((state) => state.user?._id);
   const status = usePushPermissionStore((state) => state.status);
   const [busy, setBusy] = useState(false);
@@ -30,9 +28,9 @@ export default function NativePushPrompt() {
       <div className="min-w-0 flex-1 space-y-3">
         <div>
           <h2 id="native-push-title" className="font-semibold">
-            {t('native.pushTitle')}
+            Get notified
           </h2>
-          <p className="text-sm text-base-content/70">{t('native.pushBody')}</p>
+          <p className="text-sm text-base-content/70">Hear about duels, mentions, club activity, and your goal digests, even when the app is closed.</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -46,14 +44,14 @@ export default function NativePushPrompt() {
                 .finally(() => setBusy(false));
             }}
           >
-            {t('native.pushEnable')}
+            Turn on
           </Button>
           <Button
             appearance="ghost"
             size="sm"
             onClick={() => dismissPushPrompt(accountId)}
           >
-            {t('native.pushLater')}
+            Not now
           </Button>
         </div>
       </div>

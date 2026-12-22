@@ -1,51 +1,53 @@
-import type { ParseKeys } from 'i18next';
 import { ProfileWidgetId, ProfileWidgetLayout } from '../types';
 
 interface ProfileWidgetMeta {
   id: ProfileWidgetId;
-  /** Translation keys: this module is pure, callers render them with `t`. */
-  labelKey: ParseKeys<'settings'>;
+  label: string;
   /** Set only when the label does not explain what the widget shows. */
-  descriptionKey?: ParseKeys<'settings'>;
-  /** Only shown on the owner's own profile (never rendered for other visitors). */
-  ownerOnly?: boolean;
+  description?: string;
 }
 
 // Order here is the canonical default order of the left column on the profile.
 export const PROFILE_WIDGETS: ProfileWidgetMeta[] = [
   {
     id: 'profileStats',
-    labelKey: 'profileWidgets.profileStats.label',
+    label: 'Profile Stats',
+
   },
   {
     id: 'about',
-    labelKey: 'profileWidgets.about.label',
+    label: 'About',
+
   },
   {
     id: 'favorites',
-    labelKey: 'profileWidgets.favorites.label',
+    label: 'Favorite Media',
+
   },
   {
     id: 'currentMedia',
-    labelKey: 'profileWidgets.currentMedia.label',
-    descriptionKey: 'profileWidgets.currentMedia.description',
+    label: 'Current Content',
+    description: 'Up to three works you have logged recently and have not finished.',
   },
   {
     id: 'progressStats',
-    labelKey: 'profileWidgets.progressStats.label',
+    label: 'Progress Stats',
+
   },
   {
     id: 'immersionActivity',
-    labelKey: 'profileWidgets.immersionActivity.label',
+    label: 'Immersion Activity',
+
   },
   {
     id: 'immersionGoals',
-    labelKey: 'profileWidgets.immersionGoals.label',
-    ownerOnly: true,
+    label: 'Immersion Goals',
+
   },
   {
     id: 'achievements',
-    labelKey: 'profileWidgets.achievements.label',
+    label: 'Featured Achievements',
+
   },
 ];
 

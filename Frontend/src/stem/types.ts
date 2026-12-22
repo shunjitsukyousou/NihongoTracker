@@ -1,0 +1,461 @@
+// Generated from the Rust types of `Stem/` by `Stem/src/contract.rs`. Do not edit.
+// To write it again, run in `Stem/`: UPDATE_TYPES=1 cargo test contract
+
+/** The difficulty of an exercise, or the level of a resource. */
+export type Rating = 1 | 2 | 3 | 4 | 5;
+
+export const RESOURCE_KINDS = [
+  'textbook',
+  'course',
+  'lecture-series',
+  'problem-set',
+  'past-exam',
+  'video',
+  'paper',
+  'other',
+] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export const LENGTH_UNITS = [
+  'pages',
+  'lectures',
+  'videos',
+  'problems',
+] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+
+export const RESOURCE_STATUSES = [
+  'planned',
+  'active',
+  'paused',
+  'finished',
+  'dropped',
+] as const;
+export type ResourceStatus = (typeof RESOURCE_STATUSES)[number];
+
+export const SECTION_STATUSES = [
+  'not-started',
+  'in-progress',
+  'done',
+] as const;
+export type SectionStatus = (typeof SECTION_STATUSES)[number];
+
+export type Pages = {
+  from: number;
+  to: number;
+};
+
+/** Where an exercise is: a number in a section or a resource, or a text. */
+export type ExercisePlace = {
+  resourceId: string | null;
+  sectionId: string | null;
+  number: number | null;
+  text: string | null;
+};
+
+export type AttemptResult = 'right' | 'wrong';
+
+export type AttemptOrigin = 'log' | 'review';
+
+/** What a try is: the first one, one on the review screen, or a later one in a log. */
+export type AttemptSource = 'first' | 'review' | 'redo';
+
+export type TriedCounts = {
+  tried: number;
+  /** Right on the first try. */
+  right: number;
+};
+
+export type StemTopic = {
+  _id: string;
+  name: string;
+  parents: Array<string>;
+  color: string | null;
+  order: number;
+  archived: boolean;
+  /** 1 for a subject, 2 for a field, 3 for a topic. */
+  level: number;
+  /** The numbers count the topics below it too, and each log and exercise once. */
+  minutes: number;
+  logs: number;
+  exercises: TriedCounts;
+};
+
+export type ExerciseCounts = {
+  tried: number;
+  /** Right on the first try. */
+  right: number;
+  /** The set count of a section, or its highest number. Null for a resource. */
+  count: number | null;
+  /** The highest number. For a resource, only of the exercises without a section. */
+  lastNumber: number | null;
+};
+
+export type ResourceLength = {
+  unit: LengthUnit;
+  total: number;
+};
+
+export type StemResource = {
+  _id: string;
+  kind: ResourceKind;
+  title: string;
+  authors: Array<string>;
+  link: string | null;
+  image: string | null;
+  length: ResourceLength | null;
+  topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
+  level: Rating;
+  status: ResourceStatus;
+  minutes: number;
+  logs: number;
+  exercises: ExerciseCounts;
+  lastLogAt: string | null;
+  /** The sections of the newest log. A deleted section can still be here. */
+  lastSections: Array<string> | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StemSection = {
+  _id: string;
+  resourceId: string;
+  parent: string | null;
+  name: string;
+  order: number;
+  topics: Array<string>;
+  pages: Pages | null;
+  /** The count that the user set. */
+  exerciseCount: number | null;
+  status: SectionStatus;
+  minutes: number;
+  exercises: ExerciseCounts;
+};
+
+/** A resource with its sections in book order: each chapter, then its sections. */
+export type StemResourceDetail = {
+  sections: Array<StemSection>;
+  _id: string;
+  kind: ResourceKind;
+  title: string;
+  authors: Array<string>;
+  link: string | null;
+  image: string | null;
+  length: ResourceLength | null;
+  topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
+  level: Rating;
+  status: ResourceStatus;
+  minutes: number;
+  logs: number;
+  exercises: ExerciseCounts;
+  lastLogAt: string | null;
+  /** The sections of the newest log. A deleted section can still be here. */
+  lastSections: Array<string> | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** The answer to a new section: its resource, and the ID of the section. */
+export type AddedSection = {
+  sectionId: string;
+  sections: Array<StemSection>;
+  _id: string;
+  kind: ResourceKind;
+  title: string;
+  authors: Array<string>;
+  link: string | null;
+  image: string | null;
+  length: ResourceLength | null;
+  topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
+  level: Rating;
+  status: ResourceStatus;
+  minutes: number;
+  logs: number;
+  exercises: ExerciseCounts;
+  lastLogAt: string | null;
+  /** The sections of the newest log. A deleted section can still be here. */
+  lastSections: Array<string> | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SectionName = {
+  _id: string;
+  name: string;
+};
+
+export type TopicResource = {
+  resource: StemResource;
+  /** The resource itself has the topic, not only some of its sections. */
+  whole: boolean;
+  /** The sections that have the topic, in book order. */
+  sections: Array<SectionName>;
+};
+
+/** A topic with the resources that have it, or a topic below it. */
+export type StemTopicDetail = {
+  resources: Array<TopicResource>;
+  _id: string;
+  name: string;
+  parents: Array<string>;
+  color: string | null;
+  order: number;
+  archived: boolean;
+  /** 1 for a subject, 2 for a field, 3 for a topic. */
+  level: number;
+  /** The numbers count the topics below it too, and each log and exercise once. */
+  minutes: number;
+  logs: number;
+  exercises: TriedCounts;
+};
+
+export type ExerciseFields = {
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+export type StemExercise = {
+  _id: string;
+  tries: number;
+  firstResult: AttemptResult;
+  lastResult: AttemptResult;
+  lastDate: string;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+export type StemAttempt = {
+  _id: string;
+  exerciseId: string;
+  logId: string | null;
+  date: string;
+  /** The row in the log. */
+  order: number;
+  result: AttemptResult;
+  origin: AttemptOrigin;
+  source: AttemptSource;
+  seconds: number | null;
+};
+
+/** An exercise with its attempts, oldest first. */
+export type StemExerciseDetail = {
+  attempts: Array<StemAttempt>;
+  _id: string;
+  tries: number;
+  firstResult: AttemptResult;
+  lastResult: AttemptResult;
+  lastDate: string;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+/** The row of an attempt in a log, with the exercise as it is now. */
+export type StemLogRow = {
+  attemptId: string;
+  exerciseId: string;
+  result: AttemptResult;
+  source: AttemptSource;
+  seconds: number | null;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+export type LogResource = {
+  _id: string;
+  title: string;
+  kind: ResourceKind;
+  image: string | null;
+  /** A deleted resource has no page. */
+  deleted: boolean;
+};
+
+export type StemLog = {
+  _id: string;
+  date: string;
+  resourceId: string | null;
+  sections: Array<string>;
+  topics: Array<string>;
+  minutes: number | null;
+  pages: Pages | null;
+  pageCount: number | null;
+  units: number;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+  /** The topics of the log, its sections, its resource, and its exercises, and all topics above. */
+  allTopics: Array<string>;
+  resource: LogResource | null;
+  sectionNames: Array<string>;
+  exercises: Array<StemLogRow>;
+};
+
+/** A page of logs, with the number of all logs that match. */
+export type StemLogPage = {
+  logs: Array<StemLog>;
+  total: number;
+};
+
+export type UpdatedLogs = {
+  updatedCount: number;
+};
+
+export type DeletedLogs = {
+  deletedCount: number;
+};
+
+/** The fields of a topic. A new topic needs `name`. */
+export type TopicChange = {
+  name?: string;
+  parents?: Array<string>;
+  color?: string | null;
+  order?: number;
+  archived?: boolean;
+};
+
+/** The fields of a resource. A new resource needs `kind`, `title`, and `level`. */
+export type ResourceChange = {
+  kind?: ResourceKind;
+  title?: string;
+  authors?: Array<string>;
+  link?: string | null;
+  image?: string | null;
+  length?: ResourceLength | null;
+  topics?: Array<string>;
+  level?: Rating;
+  status?: ResourceStatus;
+};
+
+/** The fields of a section. A new section needs `name`. */
+export type SectionChange = {
+  name?: string;
+  parent?: string | null;
+  topics?: Array<string>;
+  pages?: Pages | null;
+  exerciseCount?: number | null;
+  status?: SectionStatus;
+};
+
+/**
+ * Where an exercise is: a number in a section or a resource, or a text. Without `resourceId`, the
+ * number belongs to the resource of the log.
+ */
+export type PlaceInput = {
+  resourceId?: string | null;
+  sectionId?: string | null;
+  number?: number | null;
+  text?: string | null;
+};
+
+/** The fields of an exercise that keep their value when they are missing. */
+export type ExerciseInput = {
+  where?: PlaceInput;
+  topics?: Array<string>;
+  difficulty?: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares?: Record<string, number> | null;
+  unsure?: boolean;
+  retired?: boolean;
+  note?: string;
+};
+
+/** A change of an exercise. `join` gives the attempts to the exercise that has the new number. */
+export type ExerciseChange = {
+  join?: boolean;
+  where?: PlaceInput;
+  topics?: Array<string>;
+  difficulty?: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares?: Record<string, number> | null;
+  unsure?: boolean;
+  retired?: boolean;
+  note?: string;
+};
+
+/**
+ * A row of a log. A new exercise needs `topics`, `difficulty`, and `result`. A row with `attemptId`
+ * changes that attempt, and a row without it is a new one.
+ */
+export type LogRowInput = {
+  attemptId?: string;
+  exerciseId?: string;
+  result?: AttemptResult;
+  seconds?: number | null;
+  where?: PlaceInput;
+  topics?: Array<string>;
+  difficulty?: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares?: Record<string, number> | null;
+  unsure?: boolean;
+  retired?: boolean;
+  note?: string;
+};
+
+/** The fields of a log. `exercises` is the whole list, so an attempt that no row names goes. */
+export type LogChange = {
+  date?: string;
+  resourceId?: string | null;
+  sections?: Array<string>;
+  topics?: Array<string>;
+  minutes?: number | null;
+  pages?: Pages | null;
+  pageCount?: number | null;
+  units?: number;
+  note?: string;
+  exercises?: Array<LogRowInput>;
+};
+
+/** A change of many logs. `addTopics` keeps the topics that a log has. */
+export type LogsChange = {
+  date?: string;
+  addTopics?: Array<string>;
+};
+
+/** An answer on the review screen. Without `date`, it is now. */
+export type NewAttempt = {
+  result: AttemptResult;
+  seconds?: number | null;
+  date?: string;
+};
+
+export type AttemptChange = {
+  result?: AttemptResult;
+  seconds?: number | null;
+};

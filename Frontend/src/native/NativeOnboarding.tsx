@@ -15,17 +15,35 @@ import {
   Trophy,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 import Button from "../components/ui/Button";
 import {
   ONBOARDING_STEP_COUNT,
   useNativeOnboardingStore,
 } from "./onboardingStore";
 
+const ONBOARDING_TITLE_LABELS = {
+  logs: 'Every session counts',
+  welcome: 'Welcome to NihongoTracker',
+  progress: 'Find your rhythm',
+};
+
+const ONBOARDING_DESCRIPTION_LABELS = {
+  logs: 'Save what you read, listen to, or play. Your logs earn XP and help you stay consistent.',
+  welcome: 'Turn the stories you enjoy into a language learning habit.',
+  progress: 'Choose a small goal and make immersion part of your day.',
+};
+
+const PROGRESS_TITLE_LABELS = {
+  goals: 'Goals that fit you',
+};
+
+const PROGRESS_DESCRIPTION_LABELS = {
+  goals: 'Set daily, weekly, or deadline-based goals.',
+};
+
 const SCREENS = ["welcome", "logs", "progress"] as const;
 
 export default function NativeOnboarding({ account }: { account: string }) {
-  const { t } = useTranslation("nav");
   const navigate = useNavigate();
   const step = useNativeOnboardingStore((store) => store.steps[account] ?? 0);
   const setStep = useNativeOnboardingStore((store) => store.setStep);
@@ -63,7 +81,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
               appearance="ghost"
               size="sm"
               shape="square"
-              aria-label={t("native.back")}
+              aria-label="Back"
               onClick={() => setStep(account, step - 1)}
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -73,7 +91,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
             NihongoTracker
           </span>
           <Button appearance="ghost" size="sm" onClick={complete}>
-            {t("onboarding.skip")}
+            Skip
           </Button>
         </div>
       </header>
@@ -92,19 +110,13 @@ export default function NativeOnboarding({ account }: { account: string }) {
         >
           <div className="space-y-2">
             <p className="text-xs font-medium text-base-content/70">
-              {t("onboarding.step", {
-                current: step + 1,
-                total: ONBOARDING_STEP_COUNT,
-              })}
+              {`${step + 1} of ${ONBOARDING_STEP_COUNT}`}
             </p>
             <progress
               className="progress progress-primary h-1 w-full"
               value={step + 1}
               max={ONBOARDING_STEP_COUNT}
-              aria-label={t("onboarding.step", {
-                current: step + 1,
-                total: ONBOARDING_STEP_COUNT,
-              })}
+              aria-label={`${step + 1} of ${ONBOARDING_STEP_COUNT}`}
             />
           </div>
 
@@ -132,10 +144,10 @@ export default function NativeOnboarding({ account }: { account: string }) {
               tabIndex={-1}
               className="text-2xl font-bold outline-none"
             >
-              {t(`onboarding.${screen}.title`)}
+              {ONBOARDING_TITLE_LABELS[screen]}
             </h1>
             <p className="text-base-content/70">
-              {t(`onboarding.${screen}.description`)}
+              {ONBOARDING_DESCRIPTION_LABELS[screen]}
             </p>
           </div>
 
@@ -150,10 +162,10 @@ export default function NativeOnboarding({ account }: { account: string }) {
                 <Gamepad2 className="h-8 w-8" />
               </div>
               <p className="text-center font-medium">
-                {t("onboarding.welcome.media")}
+                Anime, novels, manga, games, and more
               </p>
               <p className="text-center text-sm text-base-content/70">
-                {t("onboarding.welcome.hint")}
+                Log your immersion, see your progress, and grow at your own pace.
               </p>
             </div>
           )}
@@ -162,7 +174,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
             <>
               <div className="surface space-y-4 p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-base-content/70">
-                  {t("onboarding.logs.example")}
+                  An example log
                 </p>
                 <div className="flex items-center gap-3">
                   <Headphones
@@ -171,17 +183,17 @@ export default function NativeOnboarding({ account }: { account: string }) {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
-                      {t("onboarding.logs.session")}
+                      An episode of anime
                     </p>
                     <p className="text-sm text-base-content/70">
-                      {t("onboarding.logs.duration")}
+                      25 minutes of immersion
                     </p>
                   </div>
                   <span className="badge badge-primary shrink-0">+ XP</span>
                 </div>
               </div>
               <p className="text-center text-sm text-base-content/70">
-                {t("onboarding.logs.hint")}
+                Use Create log on Home. Add time, episodes, pages, or characters depending on the media.
               </p>
             </>
           )}
@@ -200,10 +212,10 @@ export default function NativeOnboarding({ account }: { account: string }) {
                   />
                   <div className="min-w-0">
                     <p className="font-semibold">
-                      {t(`onboarding.progress.${id}Title`)}
+                      {PROGRESS_TITLE_LABELS[id]}
                     </p>
                     <p className="text-sm text-base-content/70">
-                      {t(`onboarding.progress.${id}Description`)}
+                      {PROGRESS_DESCRIPTION_LABELS[id]}
                     </p>
                   </div>
                 </div>
@@ -218,7 +230,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
         <div className="mx-auto max-w-md space-y-2">
           {last ? (
             <Button variant="primary" block onClick={complete}>
-              {t("onboarding.finish")}
+              Get started
             </Button>
           ) : (
             <Button
@@ -226,7 +238,7 @@ export default function NativeOnboarding({ account }: { account: string }) {
               block
               onClick={() => setStep(account, step + 1)}
             >
-              {t("onboarding.next")}
+              Next
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Button>
           )}

@@ -71,4 +71,24 @@ module.exports = {
       },
     ],
   },
+  overrides: [
+    {
+      // STEM and the language side share components, not screens.
+      files: ['src/stem/**/*.{ts,tsx}', 'src/api/stemApi.ts'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['../screens/*', '../../screens/*', '../../../screens/*'],
+                message:
+                  'STEM code must not import language screens. Move the shared part to src/components.',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
 };

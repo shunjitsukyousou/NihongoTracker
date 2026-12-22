@@ -29,6 +29,8 @@ cargo clippy --all-targets
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
 | `api.rs` | The routes |
+| `views.rs` | The answers of the routes |
+| `contract.rs` | Tests that write and check the TypeScript types of the frontend |
 | `input.rs`, `error.rs` | Reading of request fields, and errors |
 
 ## Rules
@@ -67,14 +69,27 @@ cargo clippy --all-targets
 - A record keeps the fields that this version does not know.
 - For a new kind of record, raise `SCHEMA_VERSION` and remove the `applied:` values of `sync_info` in that migration. Then the app reads the files of the other computers again and finds the records that the old version skipped.
 
+## Types of the frontend
+
+`Frontend/src/stem/types.ts` comes from `views.rs` (answers) and `contract.rs` (requests). A test fails when the file is old. To write it again:
+
+```bash
+UPDATE_TYPES=1 cargo test contract
+```
+
+In PowerShell: `$env:UPDATE_TYPES=1; cargo test contract; Remove-Item Env:UPDATE_TYPES`.
+
+The routes read requests field by field, so a request type is only a description. A test sends each field of each request type through the routes and looks for it in the answer. Add new request fields there.
+
 ## Routes
 
 All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, and null removes the value.
 
 | Route | Methods |
 | --- | --- |
-| `/topics` | `GET`, `POST` |
-| `/topics/{id}` | `PATCH`, `DELETE` |
+| `/topics` | `GET` with the time, logs, and exercises of each topic, `POST` |
+| `/topics/{id}` | `GET` with the resources and sections that have it, `PATCH`, `DELETE` |
+| `/topics/order` | `PUT` with `topics`, all subjects or all topics below one parent in the new order |
 | `/topics/{id}/merge` | `POST` with `into` |
 | `/resources` | `GET`, `POST` |
 | `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
@@ -82,7 +97,8 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/resources/{id}/sections/bulk` | `POST` with `text`, one section on each line. An indented line is a section of the chapter above it |
 | `/resources/{id}/sections/order` | `PUT` with `sections`, all IDs in the new order |
 | `/sections/{id}` | `PATCH`, `DELETE` |
-| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `search`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs/bulk` | `PATCH` with `ids` and `updates` (`date`, `addTopics`), `DELETE` with `ids`. A missing log stops the request |
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |

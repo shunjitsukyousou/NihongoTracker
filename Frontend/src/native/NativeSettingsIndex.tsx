@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 import {
   ChevronRight,
   UserRound,
@@ -11,26 +10,25 @@ import {
 } from "lucide-react";
 
 const categories = [
-  { id: "profile", key: "native.settingsProfile", icon: UserRound },
-  { id: "customization", key: "native.customization", icon: Palette },
-  { id: "account", key: "native.account", icon: ShieldCheck },
-  { id: "preferences", key: "native.preferences", icon: Settings2 },
-  { id: "advanced", key: "native.advanced", icon: CloudDownload },
+  { id: "profile", key: "Edit profile", icon: UserRound },
+  { id: "customization", key: "Customization", icon: Palette },
+  { id: "account", key: "Account", icon: ShieldCheck },
+  { id: "preferences", key: "Preferences", icon: Settings2 },
+  { id: "advanced", key: "Advanced", icon: CloudDownload },
 ] as const;
 const tools = [
-  { path: "/browse", key: "titles.browse" },
-  { path: "/recommendations", key: "titles.recommendations" },
-  { path: "/lists", key: "titles.lists" },
-  { path: "/anki", key: "titles.anki" },
+  { path: "/browse", key: "Browse" },
+  { path: "/recommendations", key: "Recommendations" },
+  { path: "/lists", key: "Lists" },
+  { path: "/anki", key: "Anki" },
 ] as const;
 
 export default function NativeSettingsIndex() {
-  const { t } = useTranslation("nav");
   return (
     <section className="native-page space-y-6">
       <nav
         className="surface divide-y divide-base-300"
-        aria-label={t("titles.settings")}
+        aria-label="Settings"
       >
         {categories.map(({ id, key, icon: Icon }) => (
           <Link
@@ -39,22 +37,22 @@ export default function NativeSettingsIndex() {
             className="flex min-h-16 items-center gap-3 px-4 py-3"
           >
             <Icon className="h-5 w-5 text-base-content/70" />
-            <span className="flex-1">{t(key)}</span>
+            <span className="flex-1">{key}</span>
             <ChevronRight className="h-4 w-4 text-base-content/70" />
           </Link>
         ))}
         <Link to="/connect" className="flex min-h-16 items-center gap-3 px-4 py-3">
           <Monitor className="h-5 w-5 text-base-content/70" />
-          <span className="flex-1">{t("titles.connect")}</span>
+          <span className="flex-1">Computer connection</span>
           <ChevronRight className="h-4 w-4 text-base-content/70" />
         </Link>
       </nav>
       {[
-        { title: "native.tools", items: tools },
+        { title: "Tools", items: tools },
       ].map(({ title, items }) => (
         <section key={title} className="space-y-2">
           <h2 className="text-sm font-semibold text-base-content/70">
-            {t(title as "native.help")}
+            {title}
           </h2>
           <nav className="surface divide-y divide-base-300">
             {items.map(({ path, key }) => (
@@ -63,7 +61,7 @@ export default function NativeSettingsIndex() {
                 to={path}
                 className="flex min-h-12 items-center justify-between gap-3 px-4 py-3"
               >
-                <span>{t(key)}</span>
+                <span>{key}</span>
                 <ChevronRight className="h-4 w-4 text-base-content/70" />
               </Link>
             ))}

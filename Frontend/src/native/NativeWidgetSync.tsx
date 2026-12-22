@@ -1,11 +1,18 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { getDailyGoalsFn, getUserFn } from '../api/trackerApi';
 import { useUserDataStore } from '../store/userData';
 import { getDayKeyInTimezone, shiftByDayStart } from '../utils/timezone';
 import { goalMediaTypeKey } from '../utils/goalMediaTypes';
 import { clearWidgets, updateWidgets, type WidgetSnapshot } from './widgets';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+
+const TYPES_LABELS = {
+  episodes: 'Episodes',
+  pages: 'Pages',
+  chars: 'Characters',
+  time: 'Time',
+};
 
 function weekStartKey(dayKey: string, weekStartsOn: number) {
   const date = new Date(`${dayKey}T00:00:00Z`);
@@ -27,7 +34,6 @@ function utcDayKey(value: Date | string | null | undefined) {
  * Log changes invalidate those keys, so the widgets update after each log.
  */
 export default function NativeWidgetSync() {
-  const { t } = useTranslation(['android', 'goals', 'common']);
   const user = useUserDataStore((store) => store.user);
   const username = user?.username;
 
@@ -72,17 +78,14 @@ export default function NativeWidgetSync() {
       )
       .map((goal) => {
         const cadence = goal.cadence === 'weekly' ? 'weekly' : 'daily';
-        const type = t(`goals:types.${goal.type}`);
+        const type = TYPES_LABELS[goal.type];
         const base = goal.mediaType
-          ? t('android:widgets.goal', {
-              type,
-              media: t(`common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`),
-            })
+          ? `${type} · ${MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]}`
           : type;
         return {
           label:
             cadence === 'weekly'
-              ? t('android:widgets.weekly', { goal: base })
+              ? `${base} (week)`
               : base,
           type: goal.type,
           cadence,
@@ -107,18 +110,18 @@ export default function NativeWidgetSync() {
           : 0,
       goals,
       labels: {
-        streakOne: t('android:widgets.streakOne'),
-        streakOther: t('android:widgets.streakOther'),
-        loggedToday: t('android:widgets.loggedToday'),
-        keepStreak: t('android:widgets.keepStreak'),
-        startStreak: t('android:widgets.startStreak'),
-        level: t('android:widgets.level'),
-        today: t('android:widgets.today'),
-        noGoals: t('android:widgets.noGoals'),
-        allDone: t('android:widgets.allDone'),
+        streakOne: 'day streak',
+        streakOther: 'day streak',
+        loggedToday: 'Logged today',
+        keepStreak: 'Log today to keep your streak',
+        startStreak: 'Log today to start a streak',
+        level: 'Level {level}',
+        today: 'Today',
+        noGoals: 'No goals yet. Create one in the app.',
+        allDone: 'All goals done for now',
       },
     });
-  }, [user, profile, goalsData, t]);
+  }, [user, profile, goalsData]);
 
   return null;
 }

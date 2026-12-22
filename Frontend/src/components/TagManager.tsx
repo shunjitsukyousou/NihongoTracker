@@ -1,7 +1,6 @@
 import Spinner from './ui/Spinner';
 import { useState } from 'react';
 import Field from './ui/Field';
-import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getUserTagsByUsernameFn,
@@ -16,7 +15,6 @@ import Wheel from '@uiw/react-color-wheel';
 import { useUserDataStore } from '../store/userData';
 
 export default function TagManager() {
-  const { t } = useTranslation('settings');
   const [editingTag, setEditingTag] = useState<ITag | null>(null);
   const [tagToDelete, setTagToDelete] = useState<ITag | null>(null);
   const [editName, setEditName] = useState('');
@@ -34,7 +32,7 @@ export default function TagManager() {
     mutationFn: createTagFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
-      toast.success(t('tags.manager.created'));
+      toast.success('Tag created successfully');
       (
         document.getElementById('create_tag_modal') as HTMLDialogElement
       )?.close();
@@ -43,7 +41,7 @@ export default function TagManager() {
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
-        error.response?.data?.message || t('tags.manager.createFailed')
+        error.response?.data?.message || 'Failed to create tag'
       );
     },
   });
@@ -58,13 +56,13 @@ export default function TagManager() {
     }) => updateTagFn(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
-      toast.success(t('tags.manager.updated'));
+      toast.success('Tag updated successfully');
       (document.getElementById('edit_tag_modal') as HTMLDialogElement)?.close();
       setEditingTag(null);
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
-        error.response?.data?.message || t('tags.manager.updateFailed')
+        error.response?.data?.message || 'Failed to update tag'
       );
     },
   });
@@ -74,19 +72,19 @@ export default function TagManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['logs'] });
-      toast.success(t('tags.manager.deleted'));
+      toast.success('Tag deleted successfully');
       setTagToDelete(null);
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
-        error.response?.data?.message || t('tags.manager.deleteFailed')
+        error.response?.data?.message || 'Failed to delete tag'
       );
     },
   });
 
   const handleCreateTag = () => {
     if (!editName.trim()) {
-      toast.error(t('tags.manager.nameRequired'));
+      toast.error('Tag name is required');
       return;
     }
     createMutation.mutate({ name: editName.trim(), color: editColor });
@@ -95,7 +93,7 @@ export default function TagManager() {
   const handleUpdateTag = () => {
     if (!editingTag) return;
     if (!editName.trim()) {
-      toast.error(t('tags.manager.nameRequired'));
+      toast.error('Tag name is required');
       return;
     }
     updateMutation.mutate({
@@ -142,7 +140,7 @@ export default function TagManager() {
     <>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t('tags.manager.title')}</h3>
+          <h3 className="text-lg font-semibold">Manage Tags</h3>
           <button
             className="btn btn-primary btn-sm"
             onClick={openCreateModal}
@@ -161,14 +159,14 @@ export default function TagManager() {
                 d="M12 4v16m8-8H4"
               />
             </svg>
-            {t('tags.manager.createTag')}
+            Create Tag
           </button>
         </div>
 
         <div className="space-y-2">
           {tags.length === 0 ? (
             <div className="text-center py-8 text-base-content/70">
-              <p>{t('tags.manager.empty')}</p>
+              <p>No tags yet. Create your first tag to organize your logs!</p>
             </div>
           ) : (
             tags.map((tag) => (
@@ -191,7 +189,7 @@ export default function TagManager() {
                       <button
                         className="btn btn-ghost btn-sm btn-square"
                         onClick={() => openEditModal(tag)}
-                        title={t('tags.manager.editAction')}
+                        title="Edit tag"
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -211,7 +209,7 @@ export default function TagManager() {
                       <button
                         className="btn btn-ghost btn-sm btn-square text-error"
                         onClick={() => handleDeleteTag(tag)}
-                        title={t('tags.manager.deleteTag')}
+                        title="Delete tag"
                         disabled={deleteMutation.isPending}
                       >
                         <svg
@@ -244,14 +242,14 @@ export default function TagManager() {
       >
         <div className="modal-box max-w-md">
           <h3 className="font-bold text-lg mb-4">
-            {t('tags.manager.createNew')}
+            Create New Tag
           </h3>
           <div>
-            <Field label={t('tags.manager.tagName')} className="mb-4">
+            <Field label="Tag Name" className="mb-4">
               <input
                 type="text"
                 className="input"
-                placeholder={t('tags.manager.namePlaceholder')}
+                placeholder="e.g., Study, Fun, Practice"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 maxLength={30}
@@ -259,7 +257,7 @@ export default function TagManager() {
               />
             </Field>
 
-            <Field label={t('tags.manager.tagColor')} className="mb-4">
+            <Field label="Tag Color" className="mb-4">
               <div className="flex flex-col items-center gap-3">
                 <div
                   className="badge badge-lg"
@@ -269,7 +267,7 @@ export default function TagManager() {
                     color: editColor,
                   }}
                 >
-                  {editName || t('tags.manager.preview')}
+                  {editName || 'Preview'}
                 </div>
                 <div style={{ width: '200px', height: '200px' }}>
                   <Wheel
@@ -284,7 +282,7 @@ export default function TagManager() {
                   className="input input-sm w-full text-center"
                   value={editColor}
                   onChange={(e) => setEditColor(e.target.value)}
-                  placeholder={t('tags.manager.colorPlaceholder')}
+                  placeholder="#3b82f6"
                 />
               </div>
             </Field>
@@ -301,7 +299,7 @@ export default function TagManager() {
                   )?.close()
                 }
               >
-                {t('tags.manager.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -312,7 +310,7 @@ export default function TagManager() {
                 {createMutation.isPending ? (
                   <Spinner size="sm" />
                 ) : (
-                  t('tags.manager.create')
+                  'Create'
                 )}
               </button>
             </div>
@@ -329,14 +327,14 @@ export default function TagManager() {
       >
         <div className="modal-box max-w-md">
           <h3 className="font-bold text-lg mb-4">
-            {t('tags.manager.editTag')}
+            Edit Tag
           </h3>
           <div>
-            <Field label={t('tags.manager.tagName')} className="mb-4">
+            <Field label="Tag Name" className="mb-4">
               <input
                 type="text"
                 className="input"
-                placeholder={t('tags.manager.namePlaceholder')}
+                placeholder="e.g., Study, Fun, Practice"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 maxLength={30}
@@ -344,7 +342,7 @@ export default function TagManager() {
               />
             </Field>
 
-            <Field label={t('tags.manager.tagColor')} className="mb-4">
+            <Field label="Tag Color" className="mb-4">
               <div className="flex flex-col items-center gap-3">
                 <div
                   className="badge badge-lg"
@@ -354,7 +352,7 @@ export default function TagManager() {
                     color: editColor,
                   }}
                 >
-                  {editName || t('tags.manager.preview')}
+                  {editName || 'Preview'}
                 </div>
                 <div style={{ width: '200px', height: '200px' }}>
                   <Wheel
@@ -369,7 +367,7 @@ export default function TagManager() {
                   className="input input-sm w-full text-center"
                   value={editColor}
                   onChange={(e) => setEditColor(e.target.value)}
-                  placeholder={t('tags.manager.colorPlaceholder')}
+                  placeholder="#3b82f6"
                 />
               </div>
             </Field>
@@ -386,7 +384,7 @@ export default function TagManager() {
                   )?.close()
                 }
               >
-                {t('tags.manager.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -412,7 +410,7 @@ export default function TagManager() {
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
           <div className="modal-box max-w-md">
             <h3 className="font-bold text-lg mb-2">
-              {t('tags.manager.deleteTitle')}
+              Delete tag?
             </h3>
             <p className="text-base-content/70 mb-4">
               This will remove the tag "{tagToDelete.name}" from all logs.
@@ -424,7 +422,7 @@ export default function TagManager() {
                 onClick={() => setTagToDelete(null)}
                 disabled={deleteMutation.isPending}
               >
-                {t('tags.manager.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -435,10 +433,10 @@ export default function TagManager() {
                 {deleteMutation.isPending ? (
                   <>
                     <Spinner size="sm" />
-                    {t('tags.manager.deleting')}
+                    Deleting...
                   </>
                 ) : (
-                  t('tags.manager.deleteTag')
+                  'Delete tag'
                 )}
               </button>
             </div>

@@ -1,8 +1,6 @@
 import ModalBackdrop from './ui/ModalBackdrop';
 import OfflineImage from './OfflineImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -52,16 +50,16 @@ const TYPE_ORDER: MediaListMediaType[] = [
 ];
 
 /** Module scope: key names, never text. */
-const TYPE_LABELS: Record<MediaListMediaType, ParseKeys<'profile'>> = {
-  anime: 'favoritesWidget.types.anime',
-  manga: 'favoritesWidget.types.manga',
-  'light-novel': 'favoritesWidget.types.light-novel',
-  vn: 'favoritesWidget.types.vn',
-  game: 'favoritesWidget.types.game',
-  video: 'favoritesWidget.types.video',
-  movie: 'favoritesWidget.types.movie',
-  'tv show': 'favoritesWidget.types.tvShow',
-  book: 'favoritesWidget.types.book',
+const TYPE_LABELS: Record<MediaListMediaType, string> = {
+  anime: 'Anime',
+  manga: 'Manga',
+  'light-novel': 'Light Novel',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  video: 'Video',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  book: 'Book',
 };
 
 function favoriteKey(fav: { mediaType: string; mediaId: string }) {
@@ -98,7 +96,6 @@ function FavoriteCover({
   onShow: ShowFn;
   onHide: () => void;
 }) {
-  const { t } = useTranslation('profile');
   const media = fav.media;
   const blur = shouldBlurCover(media, blurAdult);
   const cover = media?.contentImage || media?.coverImage;
@@ -132,8 +129,8 @@ function FavoriteCover({
         }`}
         aria-label={
           fav.note
-            ? t('favoritesWidget.viewNote')
-            : t('favoritesWidget.viewInfo')
+            ? 'View note and info'
+            : 'View info'
         }
         onClick={(e) => {
           // Do not navigate the wrapping Link. Toggle the popover instead.
@@ -179,7 +176,6 @@ function FavoritePopover({
   active: { fav: IFavoriteEntry; rect: DOMRect } | null;
   onClose: () => void;
 }) {
-  const { t } = useTranslation('profile');
   useEffect(() => {
     if (!active) return;
     const close = () => onClose();
@@ -241,7 +237,7 @@ function FavoritePopover({
         {media && (
           <span className="badge badge-ghost badge-sm mt-2">
             {TYPE_LABELS[media.type as MediaListMediaType]
-              ? t(TYPE_LABELS[media.type as MediaListMediaType])
+              ? TYPE_LABELS[media.type as MediaListMediaType]
               : media.type}
           </span>
         )}
@@ -273,7 +269,6 @@ function SortableFavorite({
   onRemove: () => void;
   onEditNote: () => void;
 }) {
-  const { t } = useTranslation('profile');
   const id = favoriteKey(fav);
   const {
     attributes,
@@ -304,7 +299,7 @@ function SortableFavorite({
         className="relative rounded-lg cursor-grab active:cursor-grabbing touch-none"
         {...attributes}
         {...listeners}
-        aria-label={t('favoritesWidget.drag')}
+        aria-label="Drag to reorder"
       >
         <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-base-300 ring-1 ring-base-content/10">
           {cover ? (
@@ -328,7 +323,7 @@ function SortableFavorite({
               ? 'bg-primary text-primary-content'
               : 'bg-base-100/80 text-base-content/70'
           }`}
-          aria-label={t('favoritesWidget.editNote')}
+          aria-label="Edit note"
           onPointerDown={stopDrag}
           onClick={onEditNote}
         >
@@ -338,7 +333,7 @@ function SortableFavorite({
         <button
           type="button"
           className="absolute top-1 right-1 bg-error text-error-content rounded-full p-0.5 shadow-sm"
-          aria-label={t('favoritesWidget.remove')}
+          aria-label="Remove favorite"
           onPointerDown={stopDrag}
           onClick={onRemove}
         >
@@ -364,7 +359,6 @@ function NoteModal({
   onClose: () => void;
   onSave: (value: string) => void;
 }) {
-  const { t } = useTranslation('profile');
   const [value, setValue] = useState(fav.note ?? '');
 
   return (
@@ -372,7 +366,7 @@ function NoteModal({
       <div className="modal-box">
         <h3 className="font-bold text-lg flex items-center gap-2">
           <NotebookPen className="w-5 h-5" />
-          {t('favoritesWidget.noteTitle')}
+          Note
         </h3>
         <p className="text-sm text-base-content/70 mt-1 truncate">
           {mediaTitle(fav.media)}
@@ -381,7 +375,7 @@ function NoteModal({
           className="textarea w-full mt-3"
           rows={4}
           maxLength={500}
-          placeholder={t('favoritesWidget.notePlaceholder')}
+          placeholder="Why a favorite?"
           value={value}
           autoFocus
           onChange={(e) => setValue(e.target.value)}
@@ -391,7 +385,7 @@ function NoteModal({
         </div>
         <div className="modal-action">
           <button className="btn btn-ghost btn-sm" onClick={onClose}>
-            {t('favoritesWidget.cancel')}
+            Cancel
           </button>
           <button
             className="btn btn-primary btn-sm"
@@ -400,7 +394,7 @@ function NoteModal({
               onClose();
             }}
           >
-            <Save className="w-4 h-4" /> {t('favoritesWidget.saveNote')}
+            <Save className="w-4 h-4" /> Save note
           </button>
         </div>
       </div>
@@ -413,16 +407,13 @@ function NoteModal({
 
 function FavoriteMedia({
   favorites,
-  isOwner,
   username,
   blurAdult,
 }: {
   favorites: IFavoriteEntry[];
-  isOwner: boolean;
   username: string;
   blurAdult: boolean;
 }) {
-  const { t } = useTranslation('profile');
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<IFavoriteEntry[]>(favorites);
@@ -460,9 +451,9 @@ function FavoriteMedia({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user', username] });
       setIsEditing(false);
-      toast.success(t('favoritesWidget.updated'));
+      toast.success('Favorites updated');
     },
-    onError: () => toast.error(t('favoritesWidget.updateFailed')),
+    onError: () => toast.error('Could not update favorites'),
   });
 
   const groups = useMemo(() => {
@@ -511,7 +502,6 @@ function FavoriteMedia({
   }
 
   // Hide entirely when there is nothing to show and viewer cannot add.
-  if (!isOwner && favorites.length === 0) return null;
 
   const draftKeys = new Set(draft.map((f) => favoriteKey(f)));
   const noteEditFav = draft.find((f) => favoriteKey(f) === noteEditKey) ?? null;
@@ -520,35 +510,34 @@ function FavoriteMedia({
     <div className="card w-full surface overflow-visible">
       <div className="card-body w-full p-4 sm:p-6 overflow-visible">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="card-title">{t('favorites.title')}</h2>
-          {isOwner &&
-            (isEditing ? (
-              <div className="flex items-center gap-1">
-                <button
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => {
-                    setDraft(favorites);
-                    setIsEditing(false);
-                  }}
-                >
-                  <X className="w-4 h-4" /> {t('favoritesWidget.cancel')}
-                </button>
-                <button
-                  className="btn btn-primary btn-xs"
-                  onClick={handleSave}
-                  disabled={save.isPending}
-                >
-                  <Save className="w-4 h-4" /> {t('favoritesWidget.save')}
-                </button>
-              </div>
-            ) : (
+          <h2 className="card-title">Favorites</h2>
+          {isEditing ? (
+            <div className="flex items-center gap-1">
               <button
-                className="btn btn-ghost btn-xs text-primary"
-                onClick={() => setIsEditing(true)}
+                className="btn btn-ghost btn-xs"
+                onClick={() => {
+                  setDraft(favorites);
+                  setIsEditing(false);
+                }}
               >
-                <Pencil className="w-4 h-4" /> {t('favoritesWidget.edit')}
+                <X className="w-4 h-4" /> Cancel
               </button>
-            ))}
+              <button
+                className="btn btn-primary btn-xs"
+                onClick={handleSave}
+                disabled={save.isPending}
+              >
+                <Save className="w-4 h-4" /> Save
+              </button>
+            </div>
+          ) : (
+            <button
+              className="btn btn-ghost btn-xs text-primary"
+              onClick={() => setIsEditing(true)}
+            >
+              <Pencil className="w-4 h-4" /> Edit
+            </button>
+          )}
         </div>
 
         {isEditing ? (
@@ -587,7 +576,7 @@ function FavoriteMedia({
                     >
                       <Plus className="w-6 h-6" />
                       <span className="text-xs">
-                        {t('favoritesWidget.add')}
+                        Add
                       </span>
                     </button>
                   )}
@@ -595,24 +584,19 @@ function FavoriteMedia({
               </SortableContext>
             </DndContext>
             <p className="text-xs text-base-content/70 mt-2">
-              {t('favoritesWidget.hint', {
-                current: draft.length,
-                max: MAX_FAVORITES,
-              })}
+              {`${draft.length}/${MAX_FAVORITES} · drag to reorder, tap the note icon to add a note.`}
             </p>
           </>
         ) : favorites.length === 0 ? (
           <p className="text-base-content/70 text-sm">
-            {isOwner
-              ? t('favoritesWidget.emptyOwn')
-              : t('favoritesWidget.empty')}
+            Add your favorite media to feature them here.
           </p>
         ) : (
           <div className="flex flex-col gap-4">
             {groups.map((group) => (
               <div key={group.type}>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/70 mb-2">
-                  {t(TYPE_LABELS[group.type])}
+                  {TYPE_LABELS[group.type]}
                 </h3>
                 <div className="flex flex-wrap gap-3">
                   {group.items.map((fav) => (

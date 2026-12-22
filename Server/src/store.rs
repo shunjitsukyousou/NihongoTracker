@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use rusqlite::{params, Connection};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::cache::Cache;
@@ -13,7 +14,9 @@ use crate::log::{date_text, Log};
 use crate::media;
 use crate::xp::normalize_jiten;
 
-pub const SCHEMA_VERSION: i64 = 3;
+/// Raise this when the tables or the saved records change, or when a version removes data. The server
+/// makes a backup before it opens a database with a lower version (`backup::before_update`).
+pub const SCHEMA_VERSION: i64 = 4;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -61,12 +64,17 @@ CREATE TABLE IF NOT EXISTS sync_info (
 ) STRICT;
 ";
 
+/// The value of `applied:<file>` in `sync_info` when the file has records that this version skipped.
+const SKIPPED: &str = "skipped";
+
 /// Kinds of documents that older versions kept. `anilist` held the AniList link with its access
 /// token. The others held likes, comments, ignored programs, and reviews.
 const RETIRED_KINDS: [&str; 6] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram", "review"];
 
 /// Removes the data of removed features, so the app and its backups do not keep it. `read_all`
-/// reads only known kinds, so without this step the rows stay in the file.
+/// reads only known kinds, so without this step the rows stay in the file. Only a migration and a
+/// restore call it, because both keep a copy of the data first. To remove more data, raise
+/// `SCHEMA_VERSION` and call it again in the new step.
 fn remove_retired(db: &Connection) -> Result<()> {
     for kind in RETIRED_KINDS {
         db.execute("DELETE FROM documents WHERE kind = ?1", [kind])?;
@@ -330,10 +338,18 @@ impl Store {
             if version < 3 {
                 tx.execute_batch(SYNC_SCHEMA)?;
             }
+            if version < 4 {
+                remove_retired(&tx)?;
+                // Older versions marked files as read when they skipped records of newer versions.
+                // The stamps make a second read safe.
+                tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
-        remove_retired(&db)?;
+        // An update starts the program again, so this version may know the records that the last
+        // one skipped.
+        db.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:' AND value = ?1", [SKIPPED])?;
         let mut store = Self {
             db,
             logs: HashMap::new(),
@@ -729,6 +745,15 @@ impl Store {
         self.db.query_row("SELECT stamp FROM sync_stamps WHERE key = ?1", [key], |row| row.get(0)).ok()
     }
 
+    /// Applies a file of another computer and remembers it. A file with records of a newer version
+    /// gets the value `SKIPPED`, so the next start of the program reads it again.
+    pub fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize> {
+        let applied = self.apply_remote(entries)?;
+        let state = if entries.iter().all(is_known) { "yes" } else { SKIPPED };
+        self.set_sync_info(&[(&format!("applied:{path}"), Some(state))])?;
+        Ok(applied)
+    }
+
     /// Applies the entries of another computer. For each record, the entry with the newest stamp
     /// wins, so the order of the entries does not matter. Returns the number of applied entries.
     pub fn apply_remote(&mut self, entries: &[Value]) -> Result<usize> {
@@ -891,6 +916,19 @@ fn remote_key(entry: &Value) -> Option<String> {
     }
 }
 
+/// Tells whether this version can read an entry of another computer.
+fn is_known(entry: &Value) -> bool {
+    match entry["t"].as_str() {
+        Some("log") => entry["b"].is_null() || Log::deserialize(&entry["b"]).is_ok(),
+        Some("media") => true,
+        Some("doc") => {
+            let kind = entry["kind"].as_str().unwrap_or_default();
+            Kind::from_name(kind).is_some() || RETIRED_KINDS.contains(&kind)
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -899,7 +937,7 @@ mod tests {
     fn removes_the_data_of_removed_features() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(&format!("{SCHEMA}{LINES_SCHEMA}{SYNC_SCHEMA}")).unwrap();
-        db.pragma_update(None, "user_version", SCHEMA_VERSION).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
         let log = r#"{"_id":"a","user":"u","type":"audio","mediaId":null,"xp":5,"time":10,"private":true,
             "matchDismissed":true,"date":"2026-01-01T00:00:00.000Z","createdAt":"2026-01-01T00:00:00.000Z",
             "updatedAt":"2026-01-01T00:00:00.000Z"}"#;
@@ -930,5 +968,61 @@ mod tests {
         let entry = serde_json::json!({ "t": "doc", "kind": "reaction", "id": "b", "s": "2-d", "b": {} });
         assert_eq!(store.apply_remote(&[entry]).unwrap(), 0, "an older computer can still send likes");
         assert!(store.db.query_row("SELECT 1 FROM documents WHERE kind = 'reaction'", [], |_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn keeps_the_fields_of_a_newer_version() {
+        let mut store = Store::in_memory().unwrap();
+        store.start_journal("d").unwrap();
+        let body = serde_json::json!({
+            "_id": "a", "user": "u", "type": "audio", "xp": 5, "time": 10, "mood": "calm", "private": true,
+            "xpBreakdown": { "baseXp": 5, "timeCreditedMin": 10, "difficulty": null, "categoryLevelAt": 1,
+                "multiplier": 1, "version": 3, "source": "new" },
+            "date": "2026-01-01T00:00:00.000Z", "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+        });
+        let entry = serde_json::json!({ "t": "log", "id": "a", "s": "1-x", "b": body, "m": null });
+        assert_eq!(store.apply_remote(&[entry]).unwrap(), 1);
+
+        let edited = Log { description: "edited here".into(), ..store.log("a").unwrap().clone() };
+        store.apply(vec![Change::PutLog(Box::new(edited))]).unwrap();
+        let sent: Value = serde_json::from_str(&store.sync_pending(1).unwrap()[0].1).unwrap();
+        assert_eq!(sent["b"]["description"], "edited here");
+        assert_eq!(sent["b"]["mood"], "calm");
+        assert_eq!(sent["b"]["xpBreakdown"]["source"], "new");
+        assert!(sent["b"].get("private").is_none(), "a removed field does not come back");
+    }
+
+    #[test]
+    fn reads_a_file_again_when_it_skipped_a_record() {
+        let folder = std::env::temp_dir().join(format!("nihongotracker-store-test-{}", crate::log::new_id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("nihongotracker.db");
+        let tag = serde_json::json!({ "t": "doc", "kind": "tag", "id": "t", "s": "1-x", "b": { "_id": "t" } });
+        let new = serde_json::json!({ "t": "doc", "kind": "newKind", "id": "n", "s": "2-x", "b": {} });
+        let old = serde_json::json!({ "t": "doc", "kind": "reaction", "id": "r", "s": "3-x", "b": {} });
+        let applied = |store: &Store| store.sync_info_keys("applied:").unwrap();
+        {
+            let mut store = Store::open(&path).unwrap();
+            assert_eq!(store.apply_file("known", &[tag.clone(), old]).unwrap(), 1);
+            assert_eq!(store.apply_file("newer", &[tag, new]).unwrap(), 0);
+            assert_eq!(applied(&store).len(), 2, "the same program does not read a file again each minute");
+        }
+        let store = Store::open(&path).unwrap();
+        assert_eq!(applied(&store), HashSet::from(["applied:known".to_string()]));
+        assert!(store.document(Kind::Tag, "t").is_some());
+        drop(store);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn the_update_reads_all_files_again() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(&format!("{SCHEMA}{LINES_SCHEMA}{SYNC_SCHEMA}")).unwrap();
+        db.execute("INSERT INTO sync_info VALUES ('applied:x', 'yes'), ('device', 'd')", []).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
+        let store = Store::load(db, Cache::in_memory()).unwrap();
+        assert!(store.sync_info("applied:x").is_none());
+        assert_eq!(store.sync_info("device").as_deref(), Some("d"));
     }
 }

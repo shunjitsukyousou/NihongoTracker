@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { ChevronDown, Flag, Trash2 } from 'lucide-react';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
@@ -13,6 +12,18 @@ import type {
   IVnEndingGroup,
   VnEndingKind,
 } from '../../types';
+import { plural } from '../../utils/plural';
+import { SPOILER_LEVEL_LABELS } from '../../constants/labels';
+
+const ENDING_KIND_LABELS = {
+  other: 'Other',
+  main: 'Main',
+  true: 'True',
+  good: 'Good',
+  normal: 'Normal',
+  bad: 'Bad',
+  harem: 'Harem',
+};
 
 /** Must match `MAX_NAME` in `Server/src/vn_routes.rs`. */
 const ENDING_NAME_MAX_LENGTH = 80;
@@ -43,20 +54,19 @@ const MAX_DOTS = 8;
 
 /** The ending count with one colored dot for each ending kind. */
 export function VnEndingBadges({ counts }: { counts: IVnEndingGroup['counts'] }) {
-  const { t } = useTranslation('media');
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const dots = KIND_ORDER.flatMap((kind) => Array.from({ length: counts[kind] }, () => kind));
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-base-content/70">
       <Flag className="w-3 h-3" />
-      {t('endings.count', { count: total })}
+      {`${total} ${plural(total, 'ending', 'endings')}`}
       {dots.length <= MAX_DOTS && (
         <span className="inline-flex items-center gap-0.5" aria-hidden="true">
           {dots.map((kind, index) => (
             <span
               key={`${kind}-${index}`}
               className={`size-1.5 rounded-full ${KIND_DOT[kind]}`}
-              title={t(`endings.kinds.${kind}`)}
+              title={ENDING_KIND_LABELS[kind]}
             />
           ))}
         </span>
@@ -75,13 +85,12 @@ function VnEndingList({
   showSpoilers: boolean;
   onDelete?: (ending: IVnEnding) => void;
 }) {
-  const { t } = useTranslation('media');
   return (
     <ul className="flex flex-col gap-2">
       {endings.map((ending) => (
         <li key={ending._id} className="flex items-center gap-2 text-sm">
           <span className={`${KIND_BADGE[ending.kind]} w-16 shrink-0 justify-center`}>
-            {t(`endings.kinds.${ending.kind}`)}
+            {ENDING_KIND_LABELS[ending.kind]}
           </span>
           <span
             className={showSpoilers || ending.spoiler === 0 ? 'spoiler revealed' : 'spoiler'}
@@ -94,8 +103,8 @@ function VnEndingList({
               appearance="ghost"
               shape="square"
               className="ml-auto"
-              aria-label={t('endings.delete')}
-              title={t('endings.delete')}
+              aria-label="Delete ending"
+              title="Delete ending"
               onClick={() => onDelete(ending)}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -124,7 +133,6 @@ export function VnEndingsSection({
   heading?: 'h2' | 'h4';
   onDelete?: (ending: IVnEnding) => void;
 }) {
-  const { t } = useTranslation('media');
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="flex flex-col gap-3">
@@ -144,7 +152,7 @@ export function VnEndingsSection({
           onClick={() => setOpen((value) => !value)}
         >
           <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-          {open ? t('endings.hide') : t('endings.show')}
+          {open ? 'Hide endings' : 'Show endings'}
         </Button>
       </div>
       {open && (
@@ -167,7 +175,6 @@ export function VnEndingFormModal({
   defaultCharacterId: string | null;
   actions: VnEndingActions;
 }) {
-  const { t } = useTranslation('media');
   const [draft, setDraft] = useState<ICreateVnEndingPayload>({
     name: '',
     kind: 'good',
@@ -180,7 +187,7 @@ export function VnEndingFormModal({
     event.preventDefault();
     const name = draft.name.trim();
     if (!name) {
-      setNameError(t('endings.nameRequired'));
+      setNameError('Enter an ending name');
       return;
     }
     setNameError(null);
@@ -191,11 +198,11 @@ export function VnEndingFormModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={t('endings.addTitle')}
+      title="Add an ending"
       actions={
         <>
           <Button appearance="ghost" onClick={onClose}>
-            {t('routes.cancel')}
+            Cancel
           </Button>
           <Button
             variant="primary"
@@ -203,13 +210,13 @@ export function VnEndingFormModal({
             form="vn-ending-form"
             loading={actions.create.isPending}
           >
-            {t('endings.add')}
+            Add ending
           </Button>
         </>
       }
     >
       <form id="vn-ending-form" className="flex flex-col gap-3" onSubmit={submit} noValidate>
-        <Field label={t('endings.name')} error={nameError} required>
+        <Field label="Ending name" error={nameError} required>
           {(id) => (
             <input
               id={id}
@@ -220,7 +227,7 @@ export function VnEndingFormModal({
             />
           )}
         </Field>
-        <Field label={t('endings.kind')}>
+        <Field label="Ending type">
           <DropdownSelect
             className="select w-full"
             value={draft.kind}
@@ -230,12 +237,12 @@ export function VnEndingFormModal({
           >
             {KIND_ORDER.map((kind) => (
               <option key={kind} value={kind}>
-                {t(`endings.kinds.${kind}`)}
+                {ENDING_KIND_LABELS[kind]}
               </option>
             ))}
           </DropdownSelect>
         </Field>
-        <Field label={t('endings.character')}>
+        <Field label="Character">
           <DropdownSelect
             className="select w-full"
             value={draft.characterId ?? ''}
@@ -243,7 +250,7 @@ export function VnEndingFormModal({
               setDraft({ ...draft, characterId: event.target.value || null })
             }
           >
-            <option value="">{t('endings.noCharacter')}</option>
+            <option value="">No character</option>
             {characters.map((character) => (
               <option key={character.characterId} value={character.characterId}>
                 {character.name}
@@ -251,7 +258,7 @@ export function VnEndingFormModal({
             ))}
           </DropdownSelect>
         </Field>
-        <Field label={t('routes.spoiler')}>
+        <Field label="Spoiler">
           <DropdownSelect
             className="select w-full"
             value={draft.spoiler}
@@ -259,7 +266,7 @@ export function VnEndingFormModal({
           >
             {VN_SPOILER_LEVELS.map((level) => (
               <option key={level} value={level}>
-                {t(`routes.spoilerLevels.${level}`)}
+                {SPOILER_LEVEL_LABELS[level]}
               </option>
             ))}
           </DropdownSelect>

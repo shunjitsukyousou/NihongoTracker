@@ -13,7 +13,6 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
@@ -21,7 +20,7 @@ import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
   buildMediaMention,
   isMentionableMediaType,
-  MENTION_MEDIA_TYPE_LABEL_KEYS,
+  MENTION_MEDIA_TYPE_LABELS,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Spinner from '../ui/Spinner';
@@ -79,7 +78,6 @@ export default function MentionAutocomplete({
   onChange,
   maxLength,
 }: MentionAutocompleteProps) {
-  const { t } = useTranslation('common');
   const listboxId = useId();
   const [trigger, setTrigger] = useState<Trigger | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -143,7 +141,7 @@ export default function MentionAutocomplete({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{title}</span>
                 <span className="block truncate text-xs text-base-content/70">
-                  {t(MENTION_MEDIA_TYPE_LABEL_KEYS[media.type])}
+                  {MENTION_MEDIA_TYPE_LABELS[media.type]}
                 </span>
               </span>
             </>
@@ -159,8 +157,8 @@ export default function MentionAutocomplete({
           <Search className="h-4 w-4 shrink-0 opacity-60" />
           <span className="min-w-0 flex-1 truncate">
             {query.length >= MIN_SEARCH_LENGTH
-              ? t('mentions.searchAll', { query })
-              : t('mentions.browse')}
+              ? `Search all results for "${query}"`
+              : 'Browse works'}
           </span>
         </>
       ),
@@ -168,7 +166,7 @@ export default function MentionAutocomplete({
     return [...mediaOptions, browse];
     // `works` is a new array each render. Its source data drives the memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaQuery.data, canSearch, query, blurAdult, t]);
+  }, [mediaQuery.data, canSearch, query, blurAdult]);
 
   const close = useCallback(() => setTrigger(null), []);
   useNativeDismiss(trigger !== null, close);
@@ -375,15 +373,15 @@ export default function MentionAutocomplete({
               <AtSign className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="min-w-0 flex-1">
                 {query.length < MIN_SEARCH_LENGTH
-                  ? t('mentions.autocompleteHint')
-                  : t('mentions.autocompleteSearching', { query })}
+                  ? 'Mention a work: keep typing a title'
+                  : `Mentions for "${query}"`}
               </span>
               {isSearching && <Spinner size="xs" />}
             </div>
             <ul
               id={listboxId}
               role="listbox"
-              aria-label={t('mentions.title')}
+              aria-label="Mention"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
             >
               {mediaCount > 0 && (
@@ -391,7 +389,7 @@ export default function MentionAutocomplete({
                   role="presentation"
                   className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-base-content/70"
                 >
-                  {t('mentions.media')}
+                  Works
                 </li>
               )}
               {options
@@ -402,7 +400,7 @@ export default function MentionAutocomplete({
                   role="presentation"
                   className="px-2.5 py-2 text-xs text-base-content/70"
                 >
-                  {t('mentions.noResults', { query: debouncedQuery })}
+                  {`No results for "${debouncedQuery}".`}
                 </li>
               )}
               {mediaCount > 0 && (
@@ -411,7 +409,7 @@ export default function MentionAutocomplete({
               {renderOption(options[options.length - 1], options.length - 1)}
             </ul>
             <p className="hidden border-t border-base-300 px-3 py-1.5 text-[0.7rem] text-base-content/70 sm:block">
-              {t('mentions.keyboardHint')}
+              ↑↓ to move, Enter to insert, Esc to close
             </p>
           </div>,
           portalTarget

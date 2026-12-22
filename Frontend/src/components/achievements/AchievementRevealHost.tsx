@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+
 const AchievementRevealModal = lazy(() => import('./AchievementRevealModal'));
 import {
   refreshNotificationsAfterReveal,

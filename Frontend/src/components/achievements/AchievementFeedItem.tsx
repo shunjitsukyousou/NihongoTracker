@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
-import { useTranslation } from 'react-i18next';
 import type { IPendingAchievement } from '../../types';
 import { RARITY_COLOR, rarityTint } from './rarity';
 import { AchievementDetailModal } from './AchievementCard';
@@ -9,6 +8,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getAchievementName } from '../../utils/achievementText';
 import { getAchievementIconSlug } from '../../utils/achievementIcon';
 import { displayNameOf } from '../../utils/displayName';
+import { RARITY_LABELS } from '../../constants/labels';
 
 interface AchievementFeedItemProps {
   item: IPendingAchievement;
@@ -23,7 +23,6 @@ export default function AchievementFeedItem({
   showUser = false,
   relativeDate,
 }: AchievementFeedItemProps) {
-  const { t } = useTranslation('achievements');
   const { formatDate } = useDateFormatting();
   const [showDetail, setShowDetail] = useState(false);
   const a = item.achievement;
@@ -99,10 +98,10 @@ export default function AchievementFeedItem({
             </Link>
           ) : null}
           <span className="text-base-content/70 text-xs">
-            {showUser ? t('feed.earned') : t('feed.unlocked')}
+            {showUser ? 'earned' : 'Achievement unlocked:'}
           </span>
           <span className="font-medium text-sm">
-            {getAchievementName(a) || t('secretName')}
+            {getAchievementName(a) || 'Secret Achievement'}
           </span>
         </div>
         <div className="flex items-center gap-2 mt-0.5">
@@ -114,7 +113,7 @@ export default function AchievementFeedItem({
               color,
             }}
           >
-            {t(`rarity.${rarity}`)}
+            {RARITY_LABELS[rarity]}
           </span>
           <span className="text-xs text-base-content/70">{dateLabel}</span>
         </div>

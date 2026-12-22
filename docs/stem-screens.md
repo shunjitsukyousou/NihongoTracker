@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. No screen here is built, and the build waits for the owner's go-ahead. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. No screen here is built yet. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -58,7 +58,7 @@ Rules for the work:
 
 - Start a phase only after the owner says so. Do not add screens of a later phase.
 - STEM code stays apart: `Frontend/src/stem/` for components and hooks, `Frontend/src/stem/screens/` for screens, and `Frontend/src/api/stemApi.ts` for requests. Shared components get small, general changes only.
-- UI text goes in a new `stem` file of the text catalog (`i18n/locales/en/stem.json`, added to `index.ts`). If the catalog is gone when you build, follow what the other screens do then.
+- UI text goes in the components. The app has no text catalog, except the texts that the server selects by a key (`Frontend/src/text/`).
 - `Stem/` must not read `nihongotracker.db`, and `Server/` must not read the tables of `stem.db`. Only `Server/src/stem.rs` connects both.
 - Update `CLAUDE.md`, `Stem/README.md`, and the status lines of both plans in the same pull request.
 
@@ -129,7 +129,7 @@ A route that is missing in one of these places fails in a way that is easy to ov
 
 | File | Change | Without it |
 | --- | --- | --- |
-| `main.tsx` | Static `stem/...` routes inside `ProtectedRoutes`, and a `stem/*` route to `NotFound` | `/stem/anything` matches `:mediaType/:mediaId` and opens an empty media page |
+| `main.tsx` | Static `stem/...` routes, and a `stem/*` route to `NotFound` | `/stem/anything` matches `:mediaType/:mediaId` and opens an empty media page |
 | `native/navigation.ts` | Title, parent, tab, and `screen` for each route | The phone shows "Media" as the title, and Back goes to the Logs tab |
 | `App.tsx` | Document titles | The window title is only the app name |
 | `native/NativeHeader.tsx` | `stemForm` and `stemSession` in `NO_SEARCH_SCREENS`, and the switch in place of the title | Search covers a form |
@@ -492,7 +492,7 @@ Not planned in detail: goals for minutes and exercises, CSV export, programming 
 
 ## 6. Missing on the server
 
-The screens need these additions. Each belongs to the pull request of its phase. All paths are under `/api/stem`, except where the table says otherwise.
+The screens need these additions. A1 to A7 are done. Each of the others belongs to the pull request of its phase. All paths are under `/api/stem`, except where the table says otherwise.
 
 | # | Phase | Addition | For |
 | --- | --- | --- | --- |
@@ -533,12 +533,12 @@ The phone reads and writes through the computer. Away from it:
 
 ## 8. Build order
 
-Each phase is one pull request. A merge into `main` also builds desktop and Android releases, so a phase must be complete before you merge it.
+Each phase is one pull request. A merge into `main` makes no release. You start a release by hand when a phase is ready to use.
 
 **Phase 2, in this order.** Each step can be checked before the next.
 
-1. Server additions A1 to A7 with tests.
-2. Types and `stemApi.ts`, query keys, routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
+1. Server additions A1 to A7 with tests (done).
+2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
 3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first.
 4. Resource list, new resource, resource page, and section editor.
 5. Log form, first without exercises, then with rows, then edit.
@@ -554,8 +554,8 @@ Each phase is one pull request. A merge into `main` also builds desktop and Andr
 
 **Checks for each phase**
 
-- `cargo test` and `cargo clippy --all-targets` in `Stem/` and `Server/`, and `npm run lint` and `npm run build` in `Frontend/`.
-- By hand, on a desktop window, a narrow browser, and `?mobilePreview=1`, in a light and a dark theme. There is no frontend test runner.
+- `cargo test` and `cargo clippy --all-targets` in `Stem/` and `Server/`, and `npm test`, `npm run lint`, and `npm run build` in `Frontend/`.
+- By hand, on a desktop window, a narrow browser, and `?mobilePreview=1`, in a light and a dark theme.
 - With the switch on Languages, every existing screen looks and works as before.
 - On a real phone for phase 3: the notification buttons from the lock screen, and a review away from the computer.
 - One full pass with real data: add a book with a pasted table of contents, log exercises 1 to 8 with two wrong, log number 3 again, edit the log, and check the numbers on the resource, topic, and exercise pages.
@@ -585,7 +585,7 @@ Defaults that I chose. Say so if you want one of them different.
 
 ## Appendix: data shapes
 
-What the server sends now, from `Stem/src/` at `b52fd0b`. Dates are ISO texts in UTC, and IDs are texts. Put these types in `Frontend/src/stem/types.ts`.
+What the server sends now, from `Stem/src/` at `b52fd0b`. Dates are ISO texts in UTC, and IDs are texts. The types are now in `Frontend/src/stem/types.ts`, which `Stem/` generates. Do not edit that file. `Stem/README.md` says how to write it again. When this list and the file differ, the file is right.
 
 ```ts
 type Level = 1 | 2 | 3 | 4 | 5;

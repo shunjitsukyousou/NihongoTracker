@@ -1,22 +1,8 @@
 {
-  "achievement": {
-    "fieldsRequired": "key, name, and condition are required",
-    "invalidId": "Invalid achievement id",
-    "keyExists": "Achievement key already exists",
-    "notEarned": "One or more achievements are not earned by this user",
-    "notFound": "Achievement not found",
-    "showcaseDuplicates": "showcaseIds must not contain duplicates",
-    "showcaseInvalidIds": "showcaseIds must be valid achievement ids",
-    "showcaseMax": "Maximum 5 achievements in showcase",
-    "showcaseNotArray": "showcaseIds must be an array",
-    "unlockFieldsRequired": "username and achievementKey are required"
-  },
   "admin": {
     "fieldMustBeNumber": "{{field}} must be a number",
-    "invalidMediaId": "Invalid media id",
     "mediaNotFound": "Media not found",
-    "nativeTitleRequired": "Native title cannot be empty",
-    "unknownUsers": "Unknown users: {{usernames}}"
+    "nativeTitleRequired": "Native title cannot be empty"
   },
   "ankiConnect": {
     "unavailable": "Anki did not answer. Open Anki with the AnkiConnect add-on."
@@ -34,26 +20,17 @@
     "notFound": "API key not found"
   },
   "auth": {
-    "banned": "Your account has been suspended",
-    "emailNotVerified": "Verify your email address first",
-    "failed": "Sign-in failed. Please try again.",
     "forbidden": "You do not have permission to do that",
-    "invalidToken": "Your session is no longer valid. Please sign in again.",
-    "notAuthenticated": "You need to sign in to do that",
-    "tokenExpired": "Your session has expired. Please sign in again.",
-    "tokenNotActive": "Your session is not active yet. Please sign in again."
+    "invalidToken": "Your session is no longer valid. Please sign in again."
   },
   "common": {
     "internal": "Something went wrong on our side",
-    "resourceNotFound": "Resource not found",
     "routeNotFound": "That page could not be found",
-    "unexpected": "Something went wrong. Please try again.",
     "validationError": "Some of the submitted data is not valid"
   },
   "customization": {
     "accentColorRequired": "Pick a color for your custom accent",
     "invalidColor": "Colors must be in #rrggbb format",
-    "invalidPayload": "The customization data is not valid",
     "invalidValue": "That customization option does not exist",
     "locked": "You have not unlocked that customization option yet",
     "titleNotUnlocked": "You have not unlocked that title yet"
@@ -85,8 +62,7 @@
     "alreadyExists": "You already have a forecast for this media",
     "invalidDate": "Choose a date after today",
     "mediaNotMeasurable": "This media does not have a reliable completion total",
-    "notFound": "Forecast not found",
-    "tierRequired": "Immersion Planner requires an active Enthusiast or Consumer tier"
+    "notFound": "Forecast not found"
   },
   "immersionList": {
     "invalidMediaType": "That media type is not valid",
@@ -104,11 +80,6 @@
     "noFile": "No file uploaded",
     "rowMissingFields": "Each row must have at least a \"date\" and \"type\" field"
   },
-  "integration": {
-    "apiUrlNotSet": "API URL not set",
-    "discordIdNotSet": "Discord ID not set",
-    "privateKeyNotSet": "Private key is not set"
-  },
   "layout": {
     "cardMustBeObject": "Each card must be an object",
     "cardNeedsVisible": "Each card needs a visible flag",
@@ -125,25 +96,15 @@
     "widgetNeedsVisible": "Each widget needs a visible flag"
   },
   "log": {
-    "atLeastOneId": "Select at least one log",
-    "createFailed": "The log could not be created",
-    "descriptionRequired": "A description is required",
     "idsRequired": "The ids must be a non-empty list",
-    "manabeNotConfigured": "The Manabe integration is not configured",
-    "noneFound": "No logs found",
     "noneFoundOrForbidden": "No logs found, or they are not yours",
     "notFound": "Log not found",
     "notFoundOrForbidden": "That log does not exist or is not yours",
-    "notFoundPlural_one": "Log not found",
-    "notFoundPlural_other": "Logs not found",
-    "notFoundSingle": "Log not found",
     "rangeMinAboveMax": "The minimum for {{field}} cannot be greater than its maximum",
-    "saveFailed": "The log could not be saved",
     "typeNotFound": "Log type not found",
     "typeRequired": "A log type is required"
   },
   "media": {
-    "invalidContentType": "Invalid content type",
     "notFound": "Media not found",
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
@@ -162,16 +123,8 @@
     "titleTooLong": "The list title must be {{max}} characters or less",
     "tooManyEntries": "A list can have at most {{max}} titles"
   },
-  "search": {
-    "failed": "Search operation failed"
-  },
-  "social": {
-    "rateLimited": "You are doing that too quickly. Please try again shortly."
-  },
   "tag": {
     "fieldsRequired": "Name and color are required",
-    "invalidId": "Invalid tag ID",
-    "limitReached": "You can only create up to {{max}} tags",
     "nameExists": "A tag with this name already exists",
     "notFound": "Tag not found"
   },
@@ -193,21 +146,14 @@
     "bannerCropWithoutFile": "Crop data was sent without a banner file",
     "bannerRemoveWithUpload": "You cannot remove and upload a banner at the same time",
     "cropOutOfBounds": "Crop area exceeds GIF bounds. Please reselect the crop area and try again.",
-    "cropWithoutFile": "Crop data was sent without an avatar or banner file",
-    "failed": "File upload failed",
     "fieldDimensionsPositive": "{{field}} width and height must be greater than 0",
     "fieldInvalidJson": "{{field}} must be valid JSON",
     "fieldNegative": "{{field}} coordinates must be 0 or greater",
     "fieldNotFinite": "{{field}} must be a finite number",
-    "fieldNotJsonString": "{{field}} must be a JSON string",
     "fileTooLarge": "File size exceeds the {{max}}MB limit",
     "gifCropFailed": "Failed to crop animated GIF",
-    "gifDimensionsUnknown": "Could not determine GIF dimensions for cropping",
-    "gifOnlyMetadata": "GIF crop metadata can only be used with GIF files",
     "invalidFieldName": "Only avatar and banner uploads are allowed",
     "invalidImageType": "Only image files are allowed (JPEG, PNG, GIF, WebP, SVG)",
-    "noFile": "No file provided",
-    "sourceDimensionPositive": "{{field}} must be greater than 0",
     "storageFailed": "Error uploading file to storage"
   },
   "activity": {
@@ -220,30 +166,21 @@
   },
   "levelRecommendations": {
     "dismissalLimit": "You reached the limit of hidden titles",
-    "invalidMedia": "Choose a valid title to hide",
-    "tierRequired": "Filters and hidden titles require an active Enthusiast or Consumer tier"
+    "invalidMedia": "Choose a valid title to hide"
   },
   "user": {
     "aboutTooLong": "Your bio must be 2000 characters or less",
-    "discordIdLinked": "That Discord account is already linked to another user",
-    "invalidAvatar": "That avatar image is not valid",
-    "invalidBanner": "That banner image is not valid",
     "invalidDiscordId": "That Discord ID is not valid",
     "invalidLanguages": "Choose between 1 and 12 languages",
     "invalidTimezone": "That timezone is not valid",
-    "noStats": "User does not have stats",
     "notFound": "User not found",
-    "updateFailed": "The user could not be updated",
     "usernameConfirmMismatch": "The username does not match. Type your username to confirm.",
     "usernameInvalid": "Username can only contain letters, numbers and underscores",
     "usernameLength": "Your username must be between 1 and 20 characters",
-    "usernameRequired": "username is required",
     "usernameTaken": "That username is already taken",
-    "displayNameInvalid": "Invalid display name",
     "displayNameTooLong": "Display name must be 32 characters or less"
   },
   "insights": {
-    "tierRequired": "Insights require an active Enthusiast or Consumer tier",
     "invalidPeriod": "Choose two valid periods of at most two years",
     "invalidDigest": "Choose a valid summary setting"
   },
@@ -254,10 +191,8 @@
     "invalidType": "Choose a route type",
     "invalidSpoiler": "Choose a spoiler level",
     "invalidCharacter": "Choose a character from this visual novel",
-    "invalidVote": "Invalid vote",
     "exists": "This route already exists",
     "tooMany": "This visual novel already has {{max}} routes",
-    "deleteForbidden": "You cannot delete this route",
     "invalidForLog": "This route does not belong to the logged visual novel"
   },
   "vnEnding": {
@@ -265,8 +200,7 @@
     "invalidName": "Enter an ending name of up to {{max}} characters",
     "invalidKind": "Choose an ending type",
     "exists": "This ending already exists",
-    "tooMany": "This visual novel already has {{max}} endings",
-    "forbidden": "You cannot change this ending"
+    "tooMany": "This visual novel already has {{max}} endings"
   },
   "phone": {
     "codeRequired": "Enter the code that the computer shows",
@@ -329,6 +263,7 @@
     "topicLoop": "A topic cannot be below itself.",
     "topicNameRequired": "Enter a name for the topic.",
     "topicNotFound": "Topic not found.",
-    "topicTooDeep": "The tree has three levels: subject, field, and topic."
+    "topicTooDeep": "The tree has three levels: subject, field, and topic.",
+    "topicsChanged": "The topics changed in the meantime. Open the topics again."
   }
 }

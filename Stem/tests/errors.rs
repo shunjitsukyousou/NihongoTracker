@@ -8,7 +8,7 @@ use serde_json::Value;
 #[test]
 fn has_a_text_for_each_error_code() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let file = root.join("../Frontend/src/i18n/locales/en/errors.json");
+    let file = root.join("../Frontend/src/text/errors.json");
     let texts: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let mut codes = BTreeSet::new();
     for entry in fs::read_dir(root.join("src")).unwrap() {

@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
@@ -15,6 +14,15 @@ import type {
   IVnRoute,
   VnRouteType,
 } from '../../types';
+import { ROUTE_TYPE_LABELS } from '../../constants/labels';
+import { getLocale } from '../../utils/timezone';
+
+const ROLE_LABELS = {
+  main: 'Protagonist',
+  primary: 'Main character',
+  side: 'Side character',
+  appears: 'Appears',
+};
 
 const SPOILER_PATTERN = /\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi;
 
@@ -65,22 +73,21 @@ export default function VnCharacterModal({
   blurAdult,
   onClose,
 }: VnCharacterModalProps) {
-  const { t, i18n } = useTranslation('media');
   const [newType, setNewType] = useState<VnRouteType>('main');
 
   const facts: Array<[string, string]> = [];
-  if (character?.age) facts.push([t('characters.age'), String(character.age)]);
-  if (character?.height) facts.push([t('characters.height'), `${character.height} cm`]);
+  if (character?.age) facts.push(['Age', String(character.age)]);
+  if (character?.height) facts.push(['Height', `${character.height} cm`]);
   if (character?.birthMonth && character.birthDay) {
     facts.push([
-      t('characters.birthday'),
+      'Birthday',
       new Date(2000, character.birthMonth - 1, character.birthDay).toLocaleDateString(
-        i18n.language,
+        getLocale(),
         { month: 'long', day: 'numeric' }
       ),
     ]);
   }
-  if (character?.bloodType) facts.push([t('characters.bloodType'), character.bloodType]);
+  if (character?.bloodType) facts.push(['Blood type', character.bloodType]);
 
   return (
     <Modal open={character !== null} onClose={onClose} size="lg" title={character?.name}>
@@ -101,7 +108,7 @@ export default function VnCharacterModal({
                 <p className="text-base-content/70">{character.original}</p>
               )}
               <span className="badge badge-outline badge-sm">
-                {t(`characters.roles.${character.role}`)}
+                {ROLE_LABELS[character.role]}
               </span>
               {facts.length > 0 && (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -122,27 +129,27 @@ export default function VnCharacterModal({
 
           <div className="divider my-0" />
           <div className="flex flex-col gap-3">
-            <h4 className="font-semibold">{t('routes.title')}</h4>
+            <h4 className="font-semibold">Routes</h4>
             {routes.map((route) => (
               <div key={route._id} className="flex flex-col gap-1">
-                {routes.length > 1 && <p className="text-sm font-medium">{vnRouteLabel(route, t)}</p>}
+                {routes.length > 1 && <p className="text-sm font-medium">{vnRouteLabel(route)}</p>}
                 <VnRouteControls route={route} actions={actions} loggedIn={loggedIn} />
               </div>
             ))}
             {routes.length === 0 && (
-              <p className="text-sm text-base-content/70">{t('routes.none')}</p>
+              <p className="text-sm text-base-content/70">No route is registered for this character.</p>
             )}
             {routes.length === 0 && loggedIn && (
               <div className="flex flex-wrap items-center gap-2">
                 <DropdownSelect
                   className="select select-sm w-40"
-                  aria-label={t('routes.type')}
+                  aria-label="Route type"
                   value={newType}
                   onChange={(event) => setNewType(event.target.value as VnRouteType)}
                 >
                   {VN_ROUTE_TYPES.map((value) => (
                     <option key={value} value={value}>
-                      {t(`routes.types.${value}`)}
+                      {ROUTE_TYPE_LABELS[value]}
                     </option>
                   ))}
                 </DropdownSelect>
@@ -160,7 +167,7 @@ export default function VnCharacterModal({
                   }
                 >
                   <Plus className="w-4 h-4" />
-                  {t('routes.hasRoute')}
+                  This character has a route
                 </Button>
               </div>
             )}
@@ -172,13 +179,13 @@ export default function VnCharacterModal({
               {endings ? (
                 <VnEndingsSection
                   group={endings}
-                  title={t('endings.title')}
+                  title="Endings"
                   showSpoilers={showSpoilers}
                   defaultOpen={endingsOpen}
                   onDelete={onDeleteEnding}
                 />
               ) : (
-                <h4 className="font-semibold">{t('endings.title')}</h4>
+                <h4 className="font-semibold">Endings</h4>
               )}
               {onAddEnding && (
                 <Button
@@ -188,7 +195,7 @@ export default function VnCharacterModal({
                   onClick={() => onAddEnding(character.characterId)}
                 >
                   <Plus className="w-4 h-4" />
-                  {t('endings.add')}
+                  Add ending
                 </Button>
               )}
             </>

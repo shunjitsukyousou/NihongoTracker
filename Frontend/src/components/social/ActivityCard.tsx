@@ -11,18 +11,18 @@ import {
   Star,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import LogCard from "../LogCard";
 import { ISocialActivity } from "../../types";
 import { formatRelativeDateInTimezone } from "../../utils/timezone";
 import { getMediaTypeClasses } from "../../constants/mediaColors";
-import { getLogTypeLabelKey } from "../../utils/logTypes";
+import { getLogTypeLabel } from "../../utils/logTypes";
 import UserAvatar from "../UserAvatar";
 import FeedCard from "./FeedCard";
 import { useUserDataStore } from "../../store/userData";
 import { useDateFormatting } from "../../hooks/useDateFormatting";
 import { displayNameOf } from '../../utils/displayName';
+import { plural } from "../../utils/plural";
 
 interface ActivityCardProps {
   activity: ISocialActivity;
@@ -161,8 +161,6 @@ export default function ActivityCard({
   surface = 'muted',
   pinned = false,
 }: ActivityCardProps) {
-  const { t } = useTranslation("social");
-  const { t: tCommon } = useTranslation("common");
   const { formatDateTime } = useDateFormatting();
   const { user: currentUser } = useUserDataStore();
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -185,28 +183,27 @@ export default function ActivityCard({
   const logType = metadataString(activity, "logType").toLowerCase();
   const activityType = (logType || mediaType).toLowerCase() || "other";
   const typeClasses = getMediaTypeClasses(activityType);
-  const typeLabelKey = getLogTypeLabelKey(activityType);
-  const typeLabel = typeLabelKey ? tCommon(typeLabelKey) : "";
+  const typeLabel = getLogTypeLabel(activityType) ?? "";
   const hasLogType = isImmersionActivity && Boolean(typeLabel);
   const consumptionAction = logType.includes("audio")
-    ? t("activity.listened")
+    ? "listened to"
     : ["anime", "video", "movie", "tv show"].includes(logType)
-      ? t("activity.watched")
+      ? "watched"
       : activityType === "game"
-        ? t("activity.played")
-        : t("activity.read");
+        ? "played"
+        : "read";
   const metricParts = [
     metadataNumber(activity, "time")
-      ? t("metrics.minutes", { count: metadataNumber(activity, "time") })
+      ? `${metadataNumber(activity, "time")} ${plural(metadataNumber(activity, "time"), "minute", "minutes")}`
       : "",
     metadataNumber(activity, "chars")
-      ? t("metrics.characters", { count: metadataNumber(activity, "chars") })
+      ? `${metadataNumber(activity, "chars")} ${plural(metadataNumber(activity, "chars"), "character", "characters")}`
       : "",
     metadataNumber(activity, "pages")
-      ? t("metrics.pages", { count: metadataNumber(activity, "pages") })
+      ? `${metadataNumber(activity, "pages")} ${plural(metadataNumber(activity, "pages"), "page", "pages")}`
       : "",
     metadataNumber(activity, "episodes")
-      ? t("metrics.episodes", { count: metadataNumber(activity, "episodes") })
+      ? `${metadataNumber(activity, "episodes")} ${plural(metadataNumber(activity, "episodes"), "episode", "episodes")}`
       : "",
   ].filter(Boolean);
 
@@ -221,7 +218,7 @@ export default function ActivityCard({
               : (LOG_TYPE_ICONS[logType] ?? BookOpen),
           action:
             activity.type === "notable_immersion_session"
-              ? t("activity.notableSession")
+              ? "completed a notable immersion session"
               : consumptionAction,
           subject: linkedMediaPath
             ? mediaTitle
@@ -230,11 +227,11 @@ export default function ActivityCard({
       case "achievement_unlocked":
         return {
           Icon: Award,
-          action: t("activity.achievement"),
+          action: "unlocked an achievement",
           subject: achievementName,
         };
       default:
-        return { Icon: BookOpen, action: t("activity.generic"), subject: "" };
+        return { Icon: BookOpen, action: "shared an update", subject: "" };
     }
   })();
   const { Icon } = activityCopy;
@@ -371,8 +368,8 @@ export default function ActivityCard({
             {description && description !== activityCopy.subject && (
               <ExpandableActivityText
                 text={description}
-                readMoreLabel={t("activity.readMore")}
-                showLessLabel={t("activity.showLess")}
+                readMoreLabel="Read more"
+                showLessLabel="Show less"
                 onExpandedChange={handleDescriptionExpandedChange}
               />
             )}
@@ -389,13 +386,13 @@ export default function ActivityCard({
                 {pinned && (
                   <span className="badge badge-soft badge-primary badge-sm gap-1">
                     <Pin className="h-3 w-3" />
-                    {t("posts.pinned")}
+                    Pinned
                   </span>
                 )}
                 {activity.importance === "important" && (
                   <span className="badge badge-soft badge-warning badge-sm gap-1">
                     <Star className="h-3 w-3" />
-                    {t("activity.notable")}
+                    Notable
                   </span>
                 )}
                 {metricParts.length > 0 && (

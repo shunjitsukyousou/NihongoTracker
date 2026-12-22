@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Bell, Search, Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 import { useUserDataStore } from "../store/userData";
 import { useNotificationCount } from "../hooks/useNotificationCount";
 import { nativeRoute } from "./navigation";
@@ -20,7 +19,6 @@ function profileUsername(pathname: string) {
 }
 
 export default function NativeHeader() {
-  const { t } = useTranslation("nav");
   const { pathname, search } = useLocation();
   const user = useUserDataStore((state) => state.user);
   const count = useNotificationCount();
@@ -29,7 +27,7 @@ export default function NativeHeader() {
   const dataTitle = useNativeTitleStore((state) => state.titles[pathname]);
   // The own profile tab keeps its tab name. Other profiles show the username.
   const foreignProfile = route.tab === "profile" ? undefined : profileUsername(pathname);
-  const title = dataTitle ?? foreignProfile ?? t(route.title);
+  const title = dataTitle ?? foreignProfile ?? route.title;
   const showSearch =
     Boolean(user) && (route.primary || !NO_SEARCH_SCREENS.has(route.screen));
   return (
@@ -41,7 +39,7 @@ export default function NativeHeader() {
               appearance="ghost"
               size="sm"
               shape="square"
-              aria-label={t("native.back")}
+              aria-label="Back"
               onClick={() =>
                 window.dispatchEvent(
                   new Event("nihongo:native-back", { cancelable: true }),
@@ -62,7 +60,7 @@ export default function NativeHeader() {
               appearance="ghost"
               size="sm"
               shape="square"
-              aria-label={t("a11y.search")}
+              aria-label="Search"
               onClick={() => setSearchOpen(true)}
             >
               <Search className="h-5 w-5" />
@@ -73,7 +71,7 @@ export default function NativeHeader() {
               <Link
                 to="/notifications"
                 className="btn btn-ghost btn-sm btn-square relative"
-                aria-label={t("a11y.notifications")}
+                aria-label="Notifications"
               >
                 <Bell className="h-5 w-5" />
                 {count > 0 && (
@@ -87,7 +85,7 @@ export default function NativeHeader() {
                 <Link
                   to="/settings"
                   className="btn btn-ghost btn-sm btn-square"
-                  aria-label={t("titles.settings")}
+                  aria-label="Settings"
                 >
                   <Settings className="h-5 w-5" />
                 </Link>

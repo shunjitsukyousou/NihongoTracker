@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -16,7 +15,7 @@ import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { useTimezone } from '../hooks/useTimezone';
 import { convertToUserTimezone, shiftByDayStart } from '../utils/timezone';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import { useUserDataStore } from '../store/userData';
 
 ChartJS.register(
@@ -74,8 +73,6 @@ const StackedBarChart: React.FC<StackedBarChartProps> = ({
   timeframe,
   showTitle = true,
 }) => {
-  const { t } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
   const { timezone, dayStartHour } = useTimezone();
@@ -224,10 +221,10 @@ const StackedBarChart: React.FC<StackedBarChartProps> = ({
         return aggregated.minutes / 60;
       });
 
-      const labelKey = getLogTypeLabelKey(stat.type);
+      const label = getLogTypeLabel(stat.type);
 
       return {
-        label: labelKey ? tCommon(labelKey) : stat.type,
+        label: label ?? stat.type,
         data,
         backgroundColor: typeColors[stat.type] || typeColors.other,
       };
@@ -420,18 +417,18 @@ const StackedBarChart: React.FC<StackedBarChartProps> = ({
                 d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
               ></path>
             </svg>
-            <span>{t('stacked.noData')}</span>
+            <span>No data available for the selected timeframe.</span>
           </div>
         </div>
     );
   }
 
-  const selectedTypeLabelKey = getLogTypeLabelKey(selectedType);
+  const selectedTypeLabel = getLogTypeLabel(selectedType);
   const typeLabel =
     selectedType === 'all'
-      ? tCommon('allMediaTypes')
-      : selectedTypeLabelKey
-        ? tCommon(selectedTypeLabelKey)
+      ? 'All Media Types'
+      : selectedTypeLabel
+        ? selectedTypeLabel
         : selectedType;
 
   const timeframeLabel =
@@ -452,7 +449,7 @@ const StackedBarChart: React.FC<StackedBarChartProps> = ({
           <div className="flex items-center justify-between mb-6 px-4">
             <div>
               <h2 className="text-2xl font-bold text-primary mb-2">
-                {t('stacked.activity')}
+                Activity
               </h2>
               <p className="text-sm text-base-content mb-4">
                 {typeLabel} - {timeframeLabel}

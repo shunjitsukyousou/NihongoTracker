@@ -37,7 +37,6 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import Modal from '../components/ui/Modal';
 import Field from '../components/ui/Field';
 import Button from '../components/ui/Button';
-import { useTranslation } from 'react-i18next';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { isMobileApp } from '../utils/nativeRuntime';
 
@@ -88,7 +87,6 @@ const getDeckForVolume = (
 };
 
 function MediaDetails() {
-  const { t } = useTranslation(['media', 'common']);
   const { mediaDocument, mediaType, username } =
     useOutletContext<OutletMediaContextType>();
   const { user: currentUser } = useUserDataStore();
@@ -123,13 +121,13 @@ function MediaDetails() {
       return adminUpdateMediaFn(String(mediaDocument._id), { jitenDeckId });
     },
     onSuccess: async () => {
-      toast.success(t('jitenLink.saved'));
+      toast.success('Jiten deck link updated.');
       setJitenLinkModalOpen(false);
       await queryClient.invalidateQueries({
         queryKey: ['media', mediaDocument?.contentId, mediaDocument?.type],
       });
     },
-    onError: () => toast.error(t('jitenLink.saveFailed')),
+    onError: () => toast.error('Could not save the Jiten deck link. Check that the deck exists.'),
   });
 
   function saveJitenDeckLink() {
@@ -138,7 +136,7 @@ function MediaDetails() {
       raw.match(/(?:^|\/)(\d+)(?:\/detail)?(?:[/?#].*)?$/)?.[1] ?? raw;
     const deckId = Number(deckIdText);
     if (!Number.isSafeInteger(deckId) || deckId <= 0) {
-      toast.error(t('jitenLink.invalidId'));
+      toast.error('Enter a valid Jiten deck ID or URL.');
       return;
     }
     jitenLinkMutation.mutate(deckId);
@@ -546,8 +544,6 @@ function MediaDetails() {
           : { label: 'Not started', className: 'badge-ghost' };
     }
   })();
-  const isOwnProfile =
-    !!currentUser?.username && (!username || currentUser.username === username);
   const useCurrentVolumeProgress =
     isVolumeBasedMedia && currentVolumeCharCount > 0;
   const progressCharsRead = isVolumeBasedMedia
@@ -571,7 +567,6 @@ function MediaDetails() {
 
   useEffect(() => {
     if (
-      !isOwnProfile ||
       !shouldAutoCompleteMedia ||
       !mediaDocument?.contentId ||
       !mediaDocument?.type
@@ -593,7 +588,6 @@ function MediaDetails() {
     });
   }, [
     autoCompleteMedia,
-    isOwnProfile,
     mediaDocument?.contentId,
     mediaDocument?.type,
     shouldAutoCompleteMedia,
@@ -610,7 +604,6 @@ function MediaDetails() {
 
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
-  const canBulkEditLogs = isOwnProfile || Boolean(currentUser?.roles?.includes('admin'));
   const canManageJitenLink =
     currentUser?.roles === 'admin' || currentUser?.roles === 'mod';
   const supportsJitenLink = Boolean(
@@ -848,7 +841,7 @@ function MediaDetails() {
                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                       />
                     </svg>
-                    {t('details.title')}
+                    Media Details
                   </h2>
 
                   {mediaDocument && (
@@ -884,7 +877,7 @@ function MediaDetails() {
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="font-medium text-base-content/70 min-w-20">
-                      {t('details.type')}
+                      Type:
                     </span>
                     <div className="badge badge-primary badge-lg capitalize font-medium">
                       {mediaDocument?.type === 'vn'
@@ -900,7 +893,7 @@ function MediaDetails() {
                   {difficultyInfo && (
                     <div className="flex items-center gap-3">
                       <span className="font-medium text-base-content/70 min-w-20">
-                        {t('details.difficulty')}
+                        Difficulty:
                       </span>
                       <div
                         className="badge badge-lg gap-2"
@@ -919,14 +912,14 @@ function MediaDetails() {
                     <>
                       <div className="flex items-center gap-3">
                         <span className="font-medium text-base-content/70 min-w-20">
-                          {t('details.episodes')}
+                          Episodes:
                         </span>
                         <span>{mediaDocument?.episodes ?? 'Unknown'}</span>
                       </div>
                       {mediaType === 'anime' && (
                         <div className="flex items-center gap-3">
                           <span className="font-medium text-base-content/70 min-w-20">
-                            {t('details.duration')}
+                            Duration:
                           </span>
                           <span>
                             {mediaDocument?.episodeDuration &&
@@ -947,7 +940,7 @@ function MediaDetails() {
                     <>
                       <div className="flex items-center gap-3">
                         <span className="font-medium text-base-content/70 min-w-20">
-                          {t('details.pages')}
+                          Pages:
                         </span>
                         <span>{mediaDocument?.pageCount ?? 'Unknown'}</span>
                       </div>
@@ -955,7 +948,7 @@ function MediaDetails() {
                         mediaDocument.authors.length > 0 && (
                           <div className="flex items-center gap-3">
                             <span className="font-medium text-base-content/70 min-w-20">
-                              {t('details.authors')}
+                              Authors:
                             </span>
                             <span>{mediaDocument.authors.join(', ')}</span>
                           </div>
@@ -963,7 +956,7 @@ function MediaDetails() {
                       {mediaDocument?.publishedDate && (
                         <div className="flex items-center gap-3">
                           <span className="font-medium text-base-content/70 min-w-20">
-                            {t('details.published')}
+                            Published:
                           </span>
                           <span>{mediaDocument.publishedDate}</span>
                         </div>
@@ -975,14 +968,14 @@ function MediaDetails() {
                     <>
                       <div className="flex items-center gap-3">
                         <span className="font-medium text-base-content/70 min-w-20">
-                          {t('details.volumes')}
+                          Volumes:
                         </span>
                         <span>{mediaDocument?.volumes ?? 'Unknown'}</span>
                       </div>
                       {mediaType === 'manga' && (
                         <div className="flex items-center gap-3">
                           <span className="font-medium text-base-content/70 min-w-20">
-                            {t('details.chapters')}
+                            Chapters:
                           </span>
                           <span>{mediaDocument?.chapters ?? 'Unknown'}</span>
                         </div>
@@ -993,7 +986,7 @@ function MediaDetails() {
                   {mediaDocument?.jiten?.mainDeck.characterCount ? (
                     <div className="flex items-center gap-3">
                       <span className="font-medium text-base-content/70 min-w-20">
-                        {t('details.characters')}
+                        Characters:
                       </span>
                       <span>
                         {numberWithCommas(
@@ -1020,7 +1013,7 @@ function MediaDetails() {
                           d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.102m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
                         />
                       </svg>
-                      {t('details.externalLinks')}
+                      External Links
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {(mediaDocument?.type === 'anime' ||
@@ -1163,8 +1156,8 @@ function MediaDetails() {
                         >
                           <Link2 className="w-4 h-4" />
                           {mediaDocument?.jitenDeckId
-                            ? t('jitenLink.edit')
-                            : t('jitenLink.link')}
+                            ? 'Change Jiten deck'
+                            : 'Link Jiten deck'}
                         </Button>
                       )}
                     </div>
@@ -1205,7 +1198,7 @@ function MediaDetails() {
                       <div className="flex items-center justify-between">
                         <div>
                           <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                            {t('stats.totalXp')}
+                            Total XP
                           </h3>
                           <p className="text-3xl font-bold text-primary mt-1">
                             {numberWithCommas(totalXp || 0)}
@@ -1236,7 +1229,7 @@ function MediaDetails() {
                         <div className="flex items-center justify-between">
                           <div>
                             <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                              {t('stats.totalTime')}
+                              Total Time
                             </h3>
                             <p className="text-3xl font-bold text-secondary mt-1">
                               {totalTime >= 60
@@ -1276,7 +1269,7 @@ function MediaDetails() {
                           <div className="flex items-center justify-between">
                             <div>
                               <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {t('stats.episodesWatched')}
+                                Episodes Watched
                               </h3>
                               <p className="text-3xl font-bold text-accent mt-1">
                                 {totalEpisodesWatched}
@@ -1309,10 +1302,10 @@ function MediaDetails() {
                               {isEpisodeProgressCompleted ? (
                                 <>
                                   <p className="text-xs text-base-content/70">
-                                    {t('stats.completed')}
+                                    Completed
                                   </p>
                                   <p className="text-xs text-base-content/70">
-                                    {t('stats.allCaughtUp')}
+                                    All caught up
                                   </p>
                                 </>
                               ) : (
@@ -1336,7 +1329,7 @@ function MediaDetails() {
                           <div className="flex items-center justify-between">
                             <div>
                               <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {t('stats.pagesRead')}
+                                Pages Read
                               </h3>
                               <p className="text-3xl font-bold text-accent mt-1">
                                 {numberWithCommas(
@@ -1375,7 +1368,7 @@ function MediaDetails() {
                           <div className="flex items-center justify-between">
                             <div>
                               <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {t('stats.currentVolume')}
+                                Current Volume
                               </h3>
                               <p className="text-3xl font-bold text-accent mt-1">
                                 {currentVolume ?? '?'}
@@ -1432,7 +1425,7 @@ function MediaDetails() {
                           <div className="flex items-center justify-between">
                             <div>
                               <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {t('stats.charsRead')}
+                                Characters Read
                               </h3>
                               <p className="text-3xl font-bold text-info mt-1">
                                 {numberWithCommas(totalCharsRead)}
@@ -1516,13 +1509,13 @@ function MediaDetails() {
                           <div className="flex items-center justify-between">
                             <div>
                               <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {t('stats.readingSpeed')}
+                                Reading Speed
                               </h3>
                               <p className="text-3xl font-bold text-warning mt-1">
                                 {numberWithCommas(Math.round(readingSpeed))}
                               </p>
                               <p className="text-xs text-base-content/70">
-                                {t('stats.charsPerHour')}
+                                chars/hour
                               </p>
                             </div>
                             <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
@@ -1563,7 +1556,7 @@ function MediaDetails() {
                       <div className="space-y-3">
                         <div className="flex justify-between items-center">
                           <span className="text-sm font-medium">
-                            {t('stats.completion')}
+                            Completion
                           </span>
                           <span className="text-sm font-bold">
                             {progressPercentage.toFixed(1)}%
@@ -1592,7 +1585,7 @@ function MediaDetails() {
                               <div className="card surface">
                                 <div className="card-body">
                                   <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                    {t('stats.recentSpeed')}
+                                    Recent Speed
                                   </h3>
                                   <p className="text-2xl font-bold mt-1">
                                     {numberWithCommas(
@@ -1612,7 +1605,7 @@ function MediaDetails() {
                               <div className="card surface">
                                 <div className="card-body">
                                   <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                    {t('stats.timeToFinish')}
+                                    Time to Finish
                                   </h3>
                                   <p className="text-2xl font-bold mt-1">
                                     {progressEstimatedTimeToFinish >= 1
@@ -1658,13 +1651,13 @@ function MediaDetails() {
                         d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
                       />
                     </svg>
-                    {t('chart.title')}
+                    Activity Chart
                   </h2>
 
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-base-content/70">
-                        {t('chart.metric')}
+                        Metric:
                       </span>
                       <div className="join">
                         <button
@@ -1685,14 +1678,14 @@ function MediaDetails() {
                           onClick={() => setChartMetric('hours')}
                         >
                           <Clock3 className="w-4 h-4" />
-                          {t('chart.hours')}
+                          Hours
                         </button>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-base-content/70">
-                        {t('chart.view')}
+                        View:
                       </span>
                       <div className="join">
                         <button
@@ -1702,7 +1695,7 @@ function MediaDetails() {
                           onClick={() => setChartView('line')}
                         >
                           <LineChart className="w-4 h-4" />
-                          {t('chart.line')}
+                          Line
                         </button>
                         <button
                           className={`join-item btn btn-sm ${
@@ -1711,7 +1704,7 @@ function MediaDetails() {
                           onClick={() => setChartView('bar')}
                         >
                           <BarChart3 className="w-4 h-4" />
-                          {t('chart.bar')}
+                          Bar
                         </button>
                       </div>
                     </div>
@@ -1745,7 +1738,7 @@ function MediaDetails() {
                         d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                       />
                     </svg>
-                    {t('activity.title')}
+                    Recent Activity
                   </h2>
                   {logsArray.length > 0 && (
                     <div className="badge badge-neutral">
@@ -1762,13 +1755,13 @@ function MediaDetails() {
                         type="text"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder={t('activity.searchPlaceholder')}
+                        placeholder="Search descriptions, tags, or values"
                         className="grow"
                       />
                       {searchTerm && (
                         <button
                           type="button"
-                          aria-label={t('activity.a11y.clearSearch')}
+                          aria-label="Clear search"
                           className="btn btn-ghost btn-xs"
                           onClick={() => setSearchTerm('')}
                         >
@@ -1831,7 +1824,7 @@ function MediaDetails() {
                           className="dropdown-content menu surface-raised z-[1] w-full sm:w-64 p-2"
                         >
                           <li className="menu-title">
-                            <span>{t('activity.sortField')}</span>
+                            <span>Sort field</span>
                           </li>
                           {sortOptions.map((option) => (
                             <li key={option.value}>
@@ -1847,7 +1840,7 @@ function MediaDetails() {
                           ))}
                           <div className="divider my-1"></div>
                           <li className="menu-title">
-                            <span>{t('activity.direction')}</span>
+                            <span>Direction</span>
                           </li>
                           <li>
                             <a
@@ -1857,7 +1850,7 @@ function MediaDetails() {
                               onClick={() => setSortDirection('desc')}
                             >
                               <ArrowDown className="w-3 h-3" />
-                              {t('activity.desc')}
+                              Highest to lowest
                             </a>
                           </li>
                           <li>
@@ -1868,7 +1861,7 @@ function MediaDetails() {
                               onClick={() => setSortDirection('asc')}
                             >
                               <ArrowUp className="w-3 h-3" />
-                              {t('activity.asc')}
+                              Lowest to highest
                             </a>
                           </li>
                         </ul>
@@ -1962,7 +1955,7 @@ function MediaDetails() {
                   {hasActiveFilters && (
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="text-base-content/70">
-                        {t('activity.activeFilters')}
+                        Active filters:
                       </span>
 
                       {searchTerm && (
@@ -1971,7 +1964,7 @@ function MediaDetails() {
                           <button
                             type="button"
                             className="ml-1 hover:bg-primary-focus rounded-full"
-                            aria-label={t('activity.a11y.clearSearch')}
+                            aria-label="Clear search"
                             onClick={() => setSearchTerm('')}
                           >
                             ✕
@@ -1987,7 +1980,7 @@ function MediaDetails() {
                           <button
                             type="button"
                             className="ml-1 hover:bg-secondary-focus rounded-full"
-                            aria-label={t('activity.a11y.clearDate')}
+                            aria-label="Clear date filter"
                             onClick={() => setDateFilter('all')}
                           >
                             ✕
@@ -2002,7 +1995,7 @@ function MediaDetails() {
                           <button
                             type="button"
                             className="ml-1 hover:bg-info-focus rounded-full"
-                            aria-label={t('activity.a11y.resetSort')}
+                            aria-label="Reset sort"
                             onClick={() => {
                               setSortBy('date');
                               setSortDirection('desc');
@@ -2018,7 +2011,7 @@ function MediaDetails() {
                         className="btn btn-ghost btn-xs text-base-content/70 hover:text-base-content"
                         onClick={handleClearFilters}
                       >
-                        {t('activity.clearAll')}
+                        Clear all
                       </button>
                     </div>
                   )}
@@ -2027,20 +2020,18 @@ function MediaDetails() {
                 {logsArray.length > 0 ? (
                   filteredLogs.length > 0 ? (
                     <div className="space-y-3">
-                      {canBulkEditLogs && (
-                        <BulkLogToolbar
-                          shownIds={visibleLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
-                          loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
-                          selectedIds={selectedLogIds}
-                          setSelectedIds={setSelectedLogIds}
-                          scopeKey={JSON.stringify([username, mediaDocument?.contentId,
-                            mediaDocument?.type, searchTerm, dateFilter,
-                            customStartDate?.toISOString(), customEndDate?.toISOString(),
-                            sortBy, sortDirection])}
-                        />
-                      )}
+                      <BulkLogToolbar
+                        shownIds={visibleLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
+                        loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
+                        selectedIds={selectedLogIds}
+                        setSelectedIds={setSelectedLogIds}
+                        scopeKey={JSON.stringify([username, mediaDocument?.contentId,
+                          mediaDocument?.type, searchTerm, dateFilter,
+                          customStartDate?.toISOString(), customEndDate?.toISOString(),
+                          sortBy, sortDirection])}
+                      />
                       {visibleLogs.map((log) => (
-                        canBulkEditLogs && !log.offlineStatus ? (
+                        !log.offlineStatus ? (
                           <SelectableLogRow
                             key={log._id}
                             ids={[log._id]}
@@ -2094,10 +2085,10 @@ function MediaDetails() {
                         </svg>
                       </div>
                       <h3 className="text-lg font-semibold text-base-content/70 mb-2">
-                        {t('activity.noMatches')}
+                        No logs match your filters
                       </h3>
                       <p className="text-base-content/70 max-w-md mx-auto">
-                        {t('activity.noMatchesBody')}
+                        Try adjusting your search, date range, or sorting to see more entries for this media.
                       </p>
                     </div>
                   )
@@ -2119,10 +2110,10 @@ function MediaDetails() {
                       </svg>
                     </div>
                     <h3 className="text-lg font-semibold text-base-content/70 mb-2">
-                      {t('activity.empty')}
+                      No activity found
                     </h3>
                     <p className="text-base-content/70 max-w-md mx-auto">
-                      {t('activity.emptyBody')}
+                      Logs for this title will appear here after you add the first one.
                     </p>
                   </div>
                 )}
@@ -2135,7 +2126,7 @@ function MediaDetails() {
       <Modal
         open={jitenLinkModalOpen}
         onClose={() => setJitenLinkModalOpen(false)}
-        title={t('jitenLink.title')}
+        title="Link a Jiten deck"
         actions={
           <>
             {mediaDocument?.jitenDeckId && (
@@ -2145,28 +2136,28 @@ function MediaDetails() {
                 loading={jitenLinkMutation.isPending}
                 onClick={() => jitenLinkMutation.mutate(null)}
               >
-                {t('jitenLink.remove')}
+                Remove link
               </Button>
             )}
             <Button
               appearance="ghost"
               onClick={() => setJitenLinkModalOpen(false)}
             >
-              {t('common.cancel')}
+              Cancel
             </Button>
             <Button
               variant="primary"
               loading={jitenLinkMutation.isPending}
               onClick={saveJitenDeckLink}
             >
-              {t('jitenLink.save')}
+              Save link
             </Button>
           </>
         }
       >
         <Field
-          label={t('jitenLink.deckId')}
-          hint={t('jitenLink.hint')}
+          label="Jiten deck ID or URL"
+          hint="Paste the Jiten deck URL or enter its numeric ID."
         >
           {(id) => (
             <input

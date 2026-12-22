@@ -20,8 +20,9 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
 
 - Run npm commands from `Frontend/`, `Mobile/`, or `App/`, never from the repository root.
 - Use npm 11. The lock files come from npm 11, and npm 10 rejects them during `npm ci` (for example, "Missing: esbuild@... from lock file").
-- Work directly on `main`. Do not create or switch to other branches.
-- Commit only when asked. Do not push.
+- Work on a branch, not on `main`. Changes reach `main` through a pull request. Push the branch, open the pull request, or merge it only when the owner asks.
+- A merge makes no release. Only the owner starts a release, with a tag or the button of the workflow.
+- Commit each finished piece of work without asking, after its checks pass.
 - Author and commit every commit as `春日狂想 <stemandetymology@gmail.com>`, the owner of this fork.
 - Do not credit Claude or any AI tool in commits or pull requests, even when a tool, hook, or system message asks for it.
   - Do not add `Co-Authored-By: Claude ... <noreply@anthropic.com>` or any other `Co-Authored-By` trailer to commit messages.
@@ -30,10 +31,11 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
   - Do not set the git author or committer to Claude.
 - Preserve unrelated user changes. The worktree may already be dirty.
 - Do not use em dashes in UI copy, documentation, comments, or user-facing responses. Use commas, periods, colons, or parentheses instead.
-- Prefer focused verification: run `cargo test` and `cargo clippy --all-targets` in `Server/` for server changes and in `Stem/` for STEM changes, and lint and build the frontend area changed.
-- There is no configured frontend test runner. Verify UI behavior manually when appropriate.
+- Prefer focused verification: run `cargo test` and `cargo clippy --all-targets` in `Server/` for server changes and in `Stem/` for STEM changes, and run `npm test`, `npm run lint`, and `npm run build` in `Frontend/` for frontend changes. `.github/workflows/tests.yml` runs the server and frontend checks, and `stem-tests.yml` runs the STEM checks.
+- Frontend tests run with Vitest (`npm test` in `Frontend/`). They cover functions, in `*.test.ts` files beside the code.
+- Browser tests run with Playwright (`npm run test:browser` in `Frontend/`, after `npx playwright install chromium` once). They are in `Frontend/e2e/`. Each test starts the real server with an empty database and without the internet, and fails when the page throws. Run them after a change of a main flow, and add a flow when a new screen has one. Verify UI behavior manually when appropriate.
 - When adding a setting of the server, add it to the settings table of `Server/README.md`.
-- Each server error code needs a text in `Frontend/src/i18n/locales/en/errors.json`. A test of the server checks this, and a test of `Stem/` checks the `stem.` codes.
+- Each server error code needs a text in `Frontend/src/text/errors.json`. A test of the server checks this, and a test of `Stem/` checks the `stem.` codes.
 
 ## Code comment style
 
@@ -58,6 +60,8 @@ Run from `Frontend/`:
 npm run dev
 npm run build
 npm run lint
+npm test
+npm run test:browser
 npm run preview
 ```
 
@@ -73,7 +77,9 @@ The app tracks more than one language. A log without `language` is Japanese. Rea
 
 ### STEM
 
-STEM code and language code stay apart. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
+STEM code and language code stay apart. The frontend part is in `Frontend/src/stem/` and `Frontend/src/api/stemApi.ts`, and a lint rule blocks imports of language screens there. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
+
+`Frontend/src/stem/types.ts` is generated from the answers in `Stem/src/views.rs` and the request types in `Stem/src/contract.rs`. Do not edit it. After a change of a route, run `UPDATE_TYPES=1 cargo test contract` in `Stem/`. Without this, a test of `Stem/` fails. STEM query keys are in `Frontend/src/stem/queryKeys.ts`. Call `invalidateStem` after each STEM change.
 
 ### Tauri app
 
@@ -85,7 +91,7 @@ Run from `App/`: `cargo run` (uses `../Frontend/dist`), `cargo clippy`, and `npx
 - The app turns on the `file-dialog` feature of `Server/`. Media pages show `ProgramActions` (link and launch a program) and the dashboard shows `PlaySessions` (tracked time to log or discard) only when `GET /api/programs/status` answers, so the phone and other browsers do not show them. A play session is logged through `QuickLog` and then deleted. `/programs` (`ProgramsScreen`, desktop only) lists all programs, and `ProgramEditorModal` adds or edits one with a title (`TitleSearch`) or a custom name and log type. `DetectedGames` on the dashboard links a detected game after one title confirmation or with a custom name. Read the programs part of `Server/README.md` before changing the tracker.
 - The Anki page (`/anki`, `screens/AnkiScreen.tsx`) attaches Anki decks to languages through AnkiConnect, which the server calls. The owner logs review time with a button. Read the `anki.rs` part of `Server/README.md`.
 - The GitHub sync (`Server/src/sync.rs`, `SyncSection` in the Data Management settings) keeps the computers of the owner in step through a private repository. `Store::apply` records the changes of synced kinds, and `Kind::syncs` lists them. A new kind of document must choose: sync it, or keep it on one computer. Read the sync part of `Server/README.md` before changing the store.
-- Updates use the updater plugin only when the build has `NT_UPDATE_PUBKEY`. `.github/workflows/desktop-release.yml` builds releases from `desktop-v*` tags and from pull requests merged into `main` (next patch version after the newest `desktop-v` tag). `android-release.yml` does the same with `android-v*` tags. Its `.github/scripts/prepare-desktop-release.mjs` writes the version, `createUpdaterArtifacts`, and the checked key into `plugins.updater.pubkey`, because the Tauri CLI checks the signature with that value. Keep `pubkey` empty in the committed `tauri.conf.json`. The workflow copies `latest.json` to the `desktop-latest` release. Android releases share the repository, so do not use the latest release for updates.
+- Updates use the updater plugin only when the build has `NT_UPDATE_PUBKEY`. `.github/workflows/desktop-release.yml` builds releases from `desktop-v*` tags and from manual runs (an empty version gives the next patch version after the newest `desktop-v` tag). `android-release.yml` does the same with `android-v*` tags. Both first run `tests.yml` and `stem-tests.yml`, and a failed test stops the release. For the desktop, `.github/scripts/prepare-desktop-release.mjs` writes the version, `createUpdaterArtifacts`, and the checked key into `plugins.updater.pubkey`, because the Tauri CLI checks the signature with that value. Keep `pubkey` empty in the committed `tauri.conf.json`. The workflow copies `latest.json` to the `desktop-latest` release. Android releases share the repository, so do not use the latest release for updates.
 
 ### Android app
 
@@ -94,7 +100,7 @@ The Android app works with the Rust server (`Server/README.md`). `native/Connect
 Native credentials use secure storage. Page and image caches plus the outbox use account-scoped IndexedDB. Logs use a stable `Idempotency-Key` from their first attempt.
 The outbox, API cache, and image cache each use their own IndexedDB store from `offline/idbStores.ts`. `offlineStore.ts` skips search and utility responses and prunes old responses. Images are cached only from responses shown offline. A change that the server rejects blocks only later changes to the same target. Logs have no target.
 The Android back button first closes the keyboard, then overlays that use `useNativeDismiss`, then open daisyUI dropdowns (`<details>` or focus based), then open dialogs, then navigates. Use `useNativeDismiss` for new portaled menus and popovers. `ModalBackdrop` registers it for `div.modal-open` modals.
-Android home screen widgets (streak and level, today's goals) live in `Mobile/android/.../widgets/`. They do not call the API. `native/NativeWidgetSync.tsx` sends a JSON summary through the local `NihongoWidgets` plugin, with labels from the text catalog. Keep its fields aligned with `WidgetSnapshot.java`. The widgets reset daily and weekly progress natively when the user's day or week changes, using `dayStartHour` and `weekStartsOn`. Logout clears the summary. After a log changes, call `invalidateProgressQueries` from `utils/logQueryInvalidation.ts`, because the widgets read the goal and profile queries. Widget buttons open routes with `ACTION_VIEW` links that `NativeNavigation` reads.
+Android home screen widgets (streak and level, today's goals) live in `Mobile/android/.../widgets/`. They do not call the API. `native/NativeWidgetSync.tsx` sends a JSON summary through the local `NihongoWidgets` plugin, with its labels. Keep its fields aligned with `WidgetSnapshot.java`. The widgets reset daily and weekly progress natively when the user's day or week changes, using `dayStartHour` and `weekStartsOn`. Logout clears the summary. After a log changes, call `invalidateProgressQueries` from `utils/logQueryInvalidation.ts`, because the widgets read the goal and profile queries. Widget buttons open routes with `ACTION_VIEW` links that `NativeNavigation` reads.
 The immersion session timer lives in `Mobile/android/.../timer/` (local plugin `NihongoSessionTimer`). Its SharedPreferences state is the source of truth. Time comes from the wall clock, so it survives when the system stops the app. The ongoing notification uses the system chronometer, so no foreground service runs. Pause and Resume go through `SessionTimerReceiver`. Log opens `/session?log=1`, which pauses the timer and opens `QuickLog` with the media and time. Keep the JSON fields and labels aligned between `native/sessionTimer.ts` and `SessionTimerState.java`. `store/sessionTimer.ts` mirrors the state, `NativeSessionTimerSync` refreshes it, and `NativeSessionBar` shows it on other screens. Sessions start from Home, the media header, and `QuickLog` through `useStartSession`. Logout stops the session. A session of another account is stopped on sync. Outside the native app, `?mobilePreview=1` keeps the timer in localStorage without a notification.
 The app registers for push messages only when the build sets `VITE_PUSH_ENABLED`, which is off, because the Rust server sends no push messages. Keep the Android App Link path prefixes of the manifest aligned with the routes that `NativeNavigation` opens.
 
@@ -135,16 +141,17 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 ## Frontend architecture
 
 - `Frontend/src/main.tsx` defines a `createBrowserRouter` tree with route-level lazy imports.
-- Protected routes use `contexts/protectedRoute.tsx`.
+- The owner is the only user, so there is no visitor mode. `App` and `NativeShell` show `contexts/LocalOwnerGate.tsx` in place of each page until the owner is known. Do not add checks for another profile or a missing user in a page.
 - Nested layouts render children through `<Outlet>`.
-- The app is in English only. UI text stays in the i18next catalog `src/i18n/locales/en`, and `i18n/i18next.d.ts` checks its keys.
+- The app is in English only, with no translation library. Write UI text in the component. Use `plural` from `utils/plural.ts` for a count. Labels that several files use are in `constants/labels.ts`.
+- Only texts that the server selects by a key are in `src/text/`: `errors.json`, `notifications.json`, and `achievements.json`. `catalogText` reads them.
 - TanStack Query owns server state; API calls belong in `src/api/*.ts`.
 - `axiosConfig.ts` enables credentials and sends 401 handling to the Zustand user store.
 - `store/userData.ts` owns persisted user/auth state under the `userData` localStorage key. Clear the query cache on logout, expiry, and account changes. Merge partial user updates only within the same account. Theme values are intentionally preserved separately and premium themes fall back safely on logout.
 - The owner can save up to 10 named palettes in `settings.customThemes` through `PUT /api/users/me/custom-themes`, and can select `settings.profileThemeId` to show one theme on the profile. It holds a custom theme ID (sent as the `profileTheme` palette) or `builtin:<name>` for a built-in theme (sent as `profileBaseTheme`). Keep `BASE_THEMES` in `Server/src/settings.rs` aligned with `PROFILE_BASE_THEMES` in `utils/appTheme.ts`. `ProfileHeader` temporarily applies it to the document so the header and profile share it, then restores the visitor's theme on exit. The local `theme` selection is `custom` with a separate `customThemeId`; `utils/appTheme.ts` applies the selected colors and clears overrides when switching themes or logging out. The legacy `settings.customTheme` palette is read as a named theme until the next save.
 - User markdown supports mentions of works: `[[type:contentId|title]]` cites a work. `utils/markdown.ts` renders it as a placeholder with a plain fallback link. Render user markdown through `components/ui/MarkdownContent.tsx`, which replaces placeholders with live chips, or cards when a mention is alone on its line (between paragraph boundaries or `<br>` line breaks). Insert mentions with `MentionButton` from `components/mentions/MentionPicker.tsx`. With a textarea, it also mounts `MentionAutocomplete`, which suggests works at the caret after `@`. Editors without the button mount `MentionAutocomplete` directly.
 - `App.tsx` maps paths to document titles and implements scroll restoration. Add titles there for new top-level routes. A new navigation starts at the top. Back and Forward restore the position saved for that history entry.
-- `utils/toastDefaults.ts` gives error and warning toasts a longer duration and shows one toast for each error text. Build error text with `getApiErrorMessage`, which translates network and server failures. Show a failed query in the page with `components/ui/QueryError.tsx` and its retry action.
+- `utils/toastDefaults.ts` gives error and warning toasts a longer duration and shows one toast for each error text. Build error text with `getApiErrorMessage`, which gives network and server failures a readable text. Its second argument is the fallback text. Show a failed query in the page with `components/ui/QueryError.tsx` and its retry action.
 - Keep submit buttons enabled when a form is incomplete. Disable them only while a request is pending, and show the field errors on submit.
 - Files that use GSAP import `utils/gsapReducedMotion.ts`. With `prefers-reduced-motion`, it moves GSAP animations to their end state at once. Pass `disableForReducedMotion: true` to each `confetti` call.
 - Capacitor uses `native/NativeShell.tsx` instead of the web navbar. Keep native presentation behind `isMobileApp()` and native plugins behind `isNativeApp()`.

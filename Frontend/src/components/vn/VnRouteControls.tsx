@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Check, Pencil, Trash2 } from 'lucide-react';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
@@ -13,6 +12,9 @@ import {
   type VnRouteActions,
 } from '../../hooks/useVnRoutes';
 import type { IVnRoute, VnRouteType } from '../../types';
+import { plural } from '../../utils/plural';
+import { ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../../constants/labels';
+import { getLocale } from '../../utils/timezone';
 
 /** Must match `MAX_NAME` in `Server/src/vn_routes.rs`. */
 const ROUTE_NAME_MAX_LENGTH = 80;
@@ -25,7 +27,6 @@ interface VnRouteControlsProps {
 
 /** Route type, the numbers of its logs, and the finish, edit, and delete actions. */
 export default function VnRouteControls({ route, actions, loggedIn }: VnRouteControlsProps) {
-  const { t, i18n } = useTranslation('media');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: route.name, type: route.type, spoiler: route.spoiler });
   const [nameError, setNameError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
     event.preventDefault();
     const name = draft.name.trim();
     if (!name) {
-      setNameError(t('routes.nameRequired'));
+      setNameError('Enter a route name');
       return;
     }
     actions.update.mutate(
@@ -50,9 +51,9 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
   };
 
   const removeRoute = async () => {
-    const confirmed = await confirmDialog(t('routes.deleteConfirm', { name: vnRouteLabel(route, t) }), {
+    const confirmed = await confirmDialog(`Delete the route ${vnRouteLabel(route)}?`, {
       destructive: true,
-      confirmLabel: t('routes.delete'),
+      confirmLabel: 'Delete route',
     });
     if (confirmed) actions.remove.mutate(route);
   };
@@ -64,14 +65,10 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={VN_ROUTE_BADGE[route.type]}>{t(`routes.types.${route.type}`)}</span>
+        <span className={VN_ROUTE_BADGE[route.type]}>{ROUTE_TYPE_LABELS[route.type]}</span>
         {stats && (
           <span className="text-xs text-base-content/70">
-            {t('routes.stats', {
-              chars: stats.chars.toLocaleString(i18n.language),
-              time: t('routes.statsTime', { hours, minutes }),
-              count: stats.logs,
-            })}
+            {`${stats.chars.toLocaleString(getLocale())} characters in ${hours}h ${minutes}m (${stats.logs} ${plural(stats.logs, 'log)', 'logs)')}`}
           </span>
         )}
       </div>
@@ -87,18 +84,18 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
             onClick={() => actions.toggleCompletion.mutate(route)}
           >
             <Check className="w-4 h-4" />
-            {route.completedByMe ? t('routes.finished') : t('routes.markDone')}
+            {route.completedByMe ? 'Finished' : 'Mark as finished'}
           </Button>
           <Button size="sm" appearance="ghost" onClick={startEditing}>
             <Pencil className="w-4 h-4" />
-            {t('routes.edit')}
+            Edit
           </Button>
           <Button
             size="sm"
             appearance="ghost"
             shape="square"
             className="text-error"
-            aria-label={t('routes.delete')}
+            aria-label="Delete route"
             disabled={actions.remove.isPending}
             onClick={removeRoute}
           >
@@ -109,7 +106,7 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
 
       {loggedIn && editing && (
         <form className="flex flex-col gap-2" onSubmit={save} noValidate>
-          <Field label={t('routes.name')} error={nameError} required>
+          <Field label="Route name" error={nameError} required>
             {(id) => (
               <input
                 id={id}
@@ -123,33 +120,33 @@ export default function VnRouteControls({ route, actions, loggedIn }: VnRouteCon
           <div className="flex flex-wrap items-end gap-2">
             <DropdownSelect
               className="select select-sm w-40"
-              aria-label={t('routes.type')}
+              aria-label="Route type"
               value={draft.type}
               onChange={(event) => setDraft({ ...draft, type: event.target.value as VnRouteType })}
             >
               {VN_ROUTE_TYPES.map((value) => (
                 <option key={value} value={value}>
-                  {t(`routes.types.${value}`)}
+                  {ROUTE_TYPE_LABELS[value]}
                 </option>
               ))}
             </DropdownSelect>
             <DropdownSelect
               className="select select-sm w-40"
-              aria-label={t('routes.spoiler')}
+              aria-label="Spoiler"
               value={draft.spoiler}
               onChange={(event) => setDraft({ ...draft, spoiler: Number(event.target.value) })}
             >
               {VN_SPOILER_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  {t(`routes.spoilerLevels.${level}`)}
+                  {SPOILER_LEVEL_LABELS[level]}
                 </option>
               ))}
             </DropdownSelect>
             <Button size="sm" appearance="ghost" onClick={() => setEditing(false)}>
-              {t('routes.cancel')}
+              Cancel
             </Button>
             <Button size="sm" variant="primary" type="submit" loading={actions.update.isPending}>
-              {t('routes.save')}
+              Save
             </Button>
           </div>
         </form>

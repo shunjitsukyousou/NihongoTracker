@@ -1,0 +1,38 @@
+import { addLog, expect, test } from './test';
+
+/** Each main page with its heading. A page that throws shows the error page, without this heading. */
+const PAGES: [path: string, heading: string | RegExp][] = [
+  ['/', "This Month's Immersion"],
+  ['/log', 'Log Your Immersion'],
+  ['/browse', 'Browse'],
+  ['/lists', 'Lists'],
+  ['/user/learner', 'Profile Stats'],
+  ['/user/learner/stats', "learner's Statistics"],
+  ['/user/learner/wrapped', /immersion/i],
+  ['/user/learner/list', '猫の本'],
+  ['/user/learner/lists', 'Lists'],
+  ['/user/learner/goals', "learner's Goals"],
+  ['/user/learner/achievements', "learner's Achievements"],
+  ['/book/test-1', '猫の本'],
+  ['/notifications', 'All notifications'],
+  ['/recommendations', 'For your level'],
+  ['/programs', 'Programs'],
+  ['/anki', 'Anki'],
+  ['/settings', 'Profile Layout'],
+  ['/settings?tab=customization', 'Name effect'],
+  ['/settings?tab=account', 'Account'],
+  ['/settings?tab=preferences', 'Languages'],
+  ['/settings?tab=advanced', 'Backup'],
+];
+
+test('opens each main page', async ({ page, request }) => {
+  test.slow();
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await addLog(request, { type: 'book', time: 60, pages: 40, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+  for (const [path, heading] of PAGES) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect.soft(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+    });
+  }
+});

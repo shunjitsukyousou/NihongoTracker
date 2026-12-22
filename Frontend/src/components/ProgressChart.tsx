@@ -12,8 +12,7 @@ import {
 } from '../utils/timezone';
 import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
 import { effectiveLogMinutes } from '../utils/immersionTime';
-import { useTranslation } from 'react-i18next';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import { useUserDataStore } from '../store/userData';
 import { isMobileApp } from '../utils/nativeRuntime';
 
@@ -111,8 +110,6 @@ export default function ProgressChart({
   const weekStartsOn = useUserDataStore(
     (state) => state.user?.settings?.weekStartsOn ?? 1,
   );
-  const { t } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
   const { timezone, dayStartHour } = useTimezone();
   // The user's day for an instant. Activity before the day start hour counts toward the previous day.
   const toUserDay = (date: Date) =>
@@ -487,14 +484,14 @@ export default function ProgressChart({
     ],
   };
 
-  const selectedTypeLabelKey = getLogTypeLabelKey(selectedType);
+  const selectedTypeLabel = getLogTypeLabel(selectedType);
   const typeLabel =
     logs && !statsData
       ? 'This Media'
       : selectedType === 'all'
-        ? tCommon('allMediaTypes')
-        : selectedTypeLabelKey
-          ? tCommon(selectedTypeLabelKey)
+        ? 'All Media Types'
+        : selectedTypeLabel
+          ? selectedTypeLabel
           : selectedType;
 
   return (
@@ -505,7 +502,7 @@ export default function ProgressChart({
           <div className="min-w-0">
             {showTitle && (
               <h2 className="text-2xl font-bold text-primary mb-2">
-                {t('progress.activity')}
+                Activity
               </h2>
             )}
             {showTitle && hasData ? (
@@ -539,11 +536,11 @@ export default function ProgressChart({
                 }
                 className="select"
               >
-                <option value="total">{t('progress.total')}</option>
-                <option value="year">{t('progress.year')}</option>
-                <option value="month">{t('progress.month')}</option>
-                <option value="week">{t('progress.week')}</option>
-                <option value="today">{t('range.today')}</option>
+                <option value="total">Total</option>
+                <option value="year">Year</option>
+                <option value="month">Month</option>
+                <option value="week">Week</option>
+                <option value="today">Today</option>
               </DropdownSelect>
             </div>
           )}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Dices } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { IMediaDocument } from '../types';
 import { useUserDataStore } from '../store/userData';
@@ -10,6 +9,16 @@ import {
   type RandomPickScope,
 } from '../utils/immersionList';
 import Modal from './ui/Modal';
+
+const SCOPE_LABELS = {
+  backlog: 'Whole backlog',
+  planning: 'Planning',
+};
+
+const EMPTY_LABELS = {
+  backlog: 'No unfinished title that is not dropped matches the type filter.',
+  planning: 'No title with the Planning status matches the type filter.',
+};
 
 const SCOPES: RandomPickScope[] = ['planning', 'backlog'];
 
@@ -24,7 +33,6 @@ function RandomPickModal({
   /** The titles of the list that match the type filter. */
   media: IMediaDocument[];
 }) {
-  const { t } = useTranslation('media');
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [scope, setScope] = useState<RandomPickScope>('planning');
@@ -49,21 +57,21 @@ function RandomPickModal({
       open={open}
       onClose={onClose}
       size="sm"
-      title={t('list.randomPick.title')}
+      title="What should I start next?"
       actions={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            {t('list.randomPick.close')}
+            Close
           </button>
           <button type="button" className="btn btn-primary" onClick={() => draw(scope, pick)}>
             <Dices className="w-4 h-4" />
-            {t('list.randomPick.again')}
+            Pick another
           </button>
         </>
       }
     >
       <div className="space-y-4">
-        <div className="join w-full" role="group" aria-label={t('list.randomPick.scope')}>
+        <div className="join w-full" role="group" aria-label="Pick from">
           {SCOPES.map((value) => (
             <button
               key={value}
@@ -75,7 +83,7 @@ function RandomPickModal({
                 draw(value, null);
               }}
             >
-              {t(`list.randomPick.scopes.${value}`)}
+              {SCOPE_LABELS[value]}
             </button>
           ))}
         </div>
@@ -94,11 +102,11 @@ function RandomPickModal({
             ) : null}
             <span className="min-w-0">
               <span className="block text-lg font-semibold line-clamp-3">{title}</span>
-              <span className="block text-sm text-base-content/70">{t('list.randomPick.open')}</span>
+              <span className="block text-sm text-base-content/70">Open the title page</span>
             </span>
           </Link>
         ) : (
-          <p className="text-sm text-base-content/70">{t(`list.randomPick.empty.${scope}`)}</p>
+          <p className="text-sm text-base-content/70">{EMPTY_LABELS[scope]}</p>
         )}
       </div>
     </Modal>

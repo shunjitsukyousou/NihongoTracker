@@ -6,13 +6,9 @@ import {
   Settings,
   ChartLine,
   List,
-  House,
   Menu,
   X,
   Search,
-  Sun,
-  Moon,
-  SunMoon,
   Bell,
   Layers,
   Compass,
@@ -26,14 +22,10 @@ import SearchModal from './SearchModal';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
-import { applyAppTheme } from '../utils/appTheme';
-import { useTranslation } from 'react-i18next';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
-
-const THEME_CYCLE: ThemeMode[] = ['dark', 'light', 'system'];
 
 const normalizeThemeMode = (theme: string | null | undefined): ThemeMode => {
   if (
@@ -63,7 +55,6 @@ const resolveThemeForDocument = (theme: ThemeMode) => {
 };
 
 function Header() {
-  const { t } = useTranslation(['nav', 'common']);
   const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
   const { pathname } = useLocation();
@@ -133,23 +124,6 @@ function Header() {
     };
   }, [themeMode]);
 
-  function toggleTheme() {
-    const currentIndex = THEME_CYCLE.indexOf(themeMode);
-    const nextTheme = THEME_CYCLE[(currentIndex + 1) % THEME_CYCLE.length];
-    setThemeMode(nextTheme);
-    applyAppTheme(nextTheme);
-    localStorage.setItem('theme', nextTheme);
-    window.dispatchEvent(new CustomEvent('themeChange', { detail: nextTheme }));
-  }
-
-  const themeIcon =
-    themeMode === 'system' ? (
-      <SunMoon className="w-5 h-5" />
-    ) : themeMode === 'dark' ? (
-      <Moon className="w-5 h-5" />
-    ) : (
-      <Sun className="w-5 h-5" />
-    );
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -160,6 +134,8 @@ function Header() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  if (!user) return null;
 
   return (
     <div className="relative">
@@ -175,12 +151,10 @@ function Header() {
           <>
             <button
               type="button"
-              aria-label={t('a11y.primaryNavigation')}
+              aria-label="Primary navigation"
               aria-haspopup="dialog"
               onClick={() => navigationDialogRef.current?.showModal()}
-              className={`btn btn-ghost ${
-                user ? 'min-[1450px]:hidden' : 'xl:hidden'
-              }`}
+              className="btn btn-ghost min-[1450px]:hidden"
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -192,18 +166,17 @@ function Header() {
               <div className="modal-box flex h-dvh max-h-dvh w-[min(22rem,90vw)] max-w-none flex-col rounded-box bg-base-100 p-0 text-base-content shadow-lg">
                 <div className="flex items-center justify-between border-b border-base-300 px-4 py-3">
                   <h2 id="site-navigation-title" className="text-lg font-semibold">
-                    {t('sections.navigation')}
+                    Navigation
                   </h2>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm btn-square"
-                    aria-label={t('common:close')}
+                    aria-label="Close"
                     onClick={() => navigationDialogRef.current?.close()}
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-            {user ? (
               <ul
                 className="menu min-h-0 w-full flex-1 overflow-y-auto p-4"
                 onClick={closeNavigationOnLinkClick}
@@ -211,7 +184,7 @@ function Header() {
 
                 <li className="menu-title px-2">
                   <span className="text-xs font-bold text-base-content/70">
-                    {t('sections.navigation')}
+                    Navigation
                   </span>
                 </li>
                 <li>
@@ -220,7 +193,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <Send className="w-4 h-4" />
-                    {t('links.recommendations')}
+                    Recommendations
                   </Link>
                 </li>
                 <li>
@@ -229,7 +202,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <ChartLine className="w-4 h-4" />
-                    {t('links.stats')}
+                    Stats
                   </Link>
                 </li>
                 <li>
@@ -238,7 +211,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <Compass className="w-4 h-4" />
-                    {t('links.browse')}
+                    Browse
                   </Link>
                 </li>
                 <li>
@@ -247,7 +220,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <Layers className="w-4 h-4" />
-                    {t('links.lists')}
+                    Lists
                   </Link>
                 </li>
                 {programStatus && (
@@ -257,7 +230,7 @@ function Header() {
                       className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                     >
                       <MonitorPlay className="w-4 h-4" />
-                      {t('links.programs')}
+                      Programs
                     </Link>
                   </li>
                 )}
@@ -267,7 +240,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <SquareStack className="w-4 h-4" />
-                    {t('links.anki')}
+                    Anki
                   </Link>
                 </li>
                 <li>
@@ -276,7 +249,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <List className="w-4 h-4" />
-                    {t('links.immersionList')}
+                    Immersion List
                   </Link>
                 </li>
                 <li>
@@ -284,7 +257,7 @@ function Header() {
                 </li>
                 <li className="menu-title px-2">
                   <span className="text-xs font-bold text-base-content/70">
-                    {t('sections.account')}
+                    Account
                   </span>
                 </li>
                 <li>
@@ -293,7 +266,7 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <User className="w-4 h-4" />
-                    {t('links.profile')}
+                    Profile
                   </Link>
                 </li>
                 <li>
@@ -302,39 +275,14 @@ function Header() {
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
                     <Settings className="w-4 h-4" />
-                    {t('links.settings')}
+                    Settings
                   </Link>
                 </li>
               </ul>
-            ) : (
-              <ul
-                className="menu min-h-0 w-full flex-1 overflow-y-auto p-4"
-                onClick={closeNavigationOnLinkClick}
-              >
-                <li>
-                  <Link
-                    to="/"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <House className="text-lg" />
-                    {t('links.home')}
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/browse"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <Compass className="w-4 h-4" />
-                    {t('links.browse')}
-                  </Link>
-                </li>
-              </ul>
-            )}
               </div>
               <form method="dialog" className="modal-backdrop">
-                <button aria-label={t('common:close')}>
-                  {t('common:close')}
+                <button aria-label="Close">
+                  Close
                 </button>
               </form>
             </dialog>
@@ -346,7 +294,6 @@ function Header() {
             NT
           </Link>
         </div>
-        {user ? (
           <div className="hidden xl:inline-flex flex-none justify-center">
             <ul className="inline-flex flex-row gap-1 min-[1450px]:gap-3 min-[1600px]:gap-6">
               <li>
@@ -354,7 +301,7 @@ function Header() {
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                   to={`/user/${user.username}/stats`}
                 >
-                  {t('links.stats')}
+                  Stats
                 </Link>
               </li>
               <li>
@@ -362,7 +309,7 @@ function Header() {
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                   to="/browse"
                 >
-                  {t('links.browse')}
+                  Browse
                 </Link>
               </li>
               <li className="hidden min-[1450px]:block">
@@ -370,7 +317,7 @@ function Header() {
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                   to="/lists"
                 >
-                  {t('links.lists')}
+                  Lists
                 </Link>
               </li>
               {programStatus && (
@@ -379,7 +326,7 @@ function Header() {
                     className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                     to="/programs"
                   >
-                    {t('links.programs')}
+                    Programs
                   </Link>
                 </li>
               )}
@@ -388,7 +335,7 @@ function Header() {
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                   to="/anki"
                 >
-                  {t('links.anki')}
+                  Anki
                 </Link>
               </li>
               <li className="hidden min-[1450px]:block">
@@ -396,39 +343,17 @@ function Header() {
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
                   to={`/user/${user.username}/list`}
                 >
-                  {t('links.immersionList')}
+                  Immersion List
                 </Link>
               </li>
             </ul>
           </div>
-        ) : (
-          <div className="navbar-center hidden xl:flex flex-none justify-center">
-            <ul className="inline-flex flex-row gap-6">
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/"
-                >
-                  {t('links.home')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/browse"
-                >
-                  {t('links.browse')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-        )}
 
         <div className="navbar-end flex-1 w-auto gap-1 sm:gap-3 mx-1 sm:mx-3">
           <button
             className="btn btn-ghost btn-sm sm:btn-md gap-2"
             onClick={() => setIsSearchOpen(true)}
-            aria-label={t('a11y.search')}
+            aria-label="Search"
           >
             <Search className="w-4 h-4" />
             <span className="hidden min-[1750px]:inline text-xs text-base-content/70">
@@ -441,12 +366,10 @@ function Header() {
             </span>
           </button>
 
-          {user && (
-            <>
               <Link
                 to="/notifications"
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle md:hidden relative"
-                aria-label={t('a11y.notifications')}
+                aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
                 {totalCount > 0 && (
@@ -459,33 +382,29 @@ function Header() {
               <div className="hidden md:block">
                 <NotificationBell />
               </div>
-            </>
-          )}
 
-          {user ? (
-            <>
               <Link
                 className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex"
                 to="/log"
               >
                 <span className="hidden sm:inline">
-                  {t('actions.createLog')}
+                  Create Log
                 </span>
                 <span className="inline sm:hidden">
-                  {t('actions.createLogShort')}
+                  Log
                 </span>
               </Link>
               <Link
                 to="/settings"
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle hidden min-[1450px]:inline-flex"
-                aria-label={t('links.settings')}
-                title={t('links.settings')}
+                aria-label="Settings"
+                title="Settings"
               >
                 <Settings className="w-4 h-4" />
               </Link>
               <Link
                 to={`/user/${user.username}`}
-                aria-label={t('a11y.profile', { username: user.username })}
+                aria-label={`${user.username} profile`}
                 // Not btn-circle: that pins the button to the same 40px as the
                 // avatar, so a frame would spill outside it. p-1 leaves room.
                 className="btn btn-ghost avatar m-1 h-auto min-h-0 w-auto rounded-full p-1"
@@ -500,20 +419,6 @@ function Header() {
                   containerClassName="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
                 />
               </Link>
-            </>
-          ) : (
-            <>
-              <button
-                className="btn btn-ghost btn-sm sm:btn-md btn-circle"
-                onClick={toggleTheme}
-                aria-label={t('a11y.themeToggle', {
-                  mode: t(`themeModes.${themeMode}`),
-                })}
-              >
-                {themeIcon}
-              </button>
-            </>
-          )}
         </div>
       </div>
 

@@ -1,6 +1,5 @@
 import ProfileNavbar from './ProfileNavbar';
 import { displayNameOf, hasDisplayName } from '../utils/displayName';
-import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useLayoutEffect, useState } from 'react';
@@ -14,7 +13,7 @@ import { OutletProfileContextType } from '../types';
 import {
   getNameEffectRender,
   getProfileAccentStyle,
-  getSignatureStatValue,
+  getSignatureStatText,
 } from '../utils/customization';
 import { getAchievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
@@ -30,7 +29,6 @@ import {
 import { useStatsLanguage } from '../store/statsLanguage';
 
 export default function ProfileHeader() {
-  const { t } = useTranslation('profile');
   const { username = '' } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const currentUser = useUserDataStore((state) => state.user);
@@ -62,11 +60,11 @@ export default function ProfileHeader() {
 
     return () => {
       window.removeEventListener('themeChange', applyProfileTheme);
-      const visitor = useUserDataStore.getState().user;
+      const owner = useUserDataStore.getState().user;
       applyAppTheme(
         localStorage.getItem('theme') || 'system',
-        canManageCustomThemes(visitor)
-          ? getSelectedCustomTheme(visitor?.settings)
+        canManageCustomThemes(owner)
+          ? getSelectedCustomTheme(owner?.settings)
           : undefined,
       );
     };
@@ -88,11 +86,10 @@ export default function ProfileHeader() {
   const equippedTitle = customization?.equippedTitle
     ? getAchievementName({ key: customization.equippedTitle })
     : '';
-  const signatureStat = getSignatureStatValue(
+  const signatureStat = getSignatureStatText(
     user?.signature?.stat,
     user?.signature?.value
   );
-  const isOwnProfile = currentUser?.username === user?.username;
 
   return (
     // The owner's profile accent stays scoped here when no full profile theme
@@ -121,11 +118,7 @@ export default function ProfileHeader() {
             avatar and name stay above the ambient effect. */}
         <div className="relative z-[1] flex flex-col justify-end size-full bg-linear-to-t from-shadow/[0.6] to-40% bg-cover">
           <div
-            className={`native-profile-identity flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2 ${
-              currentUser && user && !isOwnProfile
-                ? 'native-profile-identity-other'
-                : ''
-            }`}
+            className="native-profile-identity flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
           >
             <div className="native-profile-avatar">
               {isLoadingUser ? (
@@ -134,7 +127,7 @@ export default function ProfileHeader() {
                 <UserAvatar
                   username={user?.username}
                   avatar={user?.avatar}
-                  alt={t('header.avatarAlt', { username: user?.username ?? '' })}
+                  alt={`${user?.username ?? ''} avatar`}
                   frame={customization?.avatarFrame}
                   customization={customization}
                   containerClassName="w-24 h-24 rounded-full"
@@ -171,11 +164,7 @@ export default function ProfileHeader() {
               </div>
               {signatureStat && (
                 <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                  {t(signatureStat.labelKey, {
-                    value: signatureStat.decimal
-                      ? signatureStat.value.toFixed(1)
-                      : signatureStat.value.toLocaleString(),
-                  })}
+                  {signatureStat}
                 </p>
               )}
               {!isLoadingUser && user?.username && (
@@ -183,26 +172,22 @@ export default function ProfileHeader() {
               )}
             </div>
             <div className="native-profile-actions flex items-center gap-2 sm:ml-auto">
-              {currentUser && isOwnProfile && (
-                <Link
-                  to="/recommendations"
-                  className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
-                >
-                  <Inbox className="h-4 w-4" />
-                  {t('social.recommendations')}
-                </Link>
-              )}
-              {currentUser && isOwnProfile && (
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
-                  title={t('header.shareStatsTitle')}
-                >
-                  <Share2 className="h-4 w-4" />
-                  {t('header.shareStats')}
-                </button>
-              )}
+              <Link
+                to="/recommendations"
+                className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
+              >
+                <Inbox className="h-4 w-4" />
+                Recommendations
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
+                title="Share stats as an image"
+              >
+                <Share2 className="h-4 w-4" />
+                Share stats
+              </button>
             </div>
           </div>
         </div>
