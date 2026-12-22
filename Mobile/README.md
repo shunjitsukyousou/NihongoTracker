@@ -64,4 +64,4 @@ A release needs these repository secrets:
 | `ANDROID_KEY_ALIAS`         | The key alias                           |
 | `ANDROID_KEY_PASSWORD`      | The key password                        |
 
-Make a keystore once with `keytool -genkeypair -keystore release.keystore -alias nihongo -keyalg RSA -keysize 4096 -validity 10000`, and keep a copy outside the repository. Keep the same keystore for all releases. Android installs an update only when its signature matches the installed app. Add the SHA-256 fingerprint of this certificate to `ANDROID_APP_SHA256_FINGERPRINTS` so App Links verify.
+Make a keystore once with `keytool -genkeypair -keystore release.keystore -alias nihongo -keyalg RSA -keysize 4096 -validity 10000`, and keep a copy outside the repository. Keep the same keystore for all releases. Android installs an update only when its signature matches the installed app.
