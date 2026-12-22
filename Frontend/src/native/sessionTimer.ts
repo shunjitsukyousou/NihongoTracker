@@ -1,4 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
+import type { ProblemTimer } from '../stem/problemTimer';
 import type { IMediaDocument } from '../types';
 import { isNativeApp } from '../utils/nativeRuntime';
 
@@ -18,11 +19,10 @@ export type SessionMedia = Pick<
   | 'volumes'
 >;
 
-/**
- * The immersion session timer.
- * Keep the fields aligned with Mobile/android/.../timer/SessionTimerState.java.
- */
-export interface SessionTimerState {
+/** An immersion session. Keep the fields aligned with Mobile/android/.../timer/SessionTimerState.java. */
+export interface ImmersionSession {
+  /** Sessions of an older version have no kind. */
+  kind?: 'immersion';
   userId: string;
   /** The title that the notification shows. */
   title: string;
@@ -32,14 +32,22 @@ export interface SessionTimerState {
   /** Start of the current run (epoch milliseconds), or null while paused. */
   runningSince: number | null;
   startedAt: number;
-  labels: Record<string, string>;
 }
+
+/** The one session of this device. The notification of the phone shows it. */
+export type SessionTimerState = ImmersionSession | ProblemTimer;
+
+export const isProblemTimer = (state: SessionTimerState | null): state is ProblemTimer =>
+  state?.kind === 'stem';
+
+/** The screen of a session. */
+export const sessionRoute = (state: SessionTimerState | null) =>
+  isProblemTimer(state) ? '/stem/session' : '/session';
 
 export interface SessionStartInput {
   userId: string;
   title: string;
   media: SessionMedia;
-  labels: Record<string, string>;
 }
 
 interface StateResult {
@@ -52,7 +60,9 @@ interface NihongoSessionTimerPlugin {
   resume(): Promise<StateResult>;
   stop(): Promise<StateResult>;
   getState(): Promise<StateResult>;
-  refresh(options: { labels?: string }): Promise<StateResult>;
+  /** Writes only when the stored text is still `before`, because the notification changes it too. */
+  replace(options: { before: string; data: string }): Promise<StateResult & { replaced: boolean }>;
+  refresh(): Promise<StateResult>;
   checkPermissions(): Promise<{ notifications: string }>;
   requestPermissions(): Promise<{ notifications: string }>;
   addListener(
@@ -83,7 +93,8 @@ function parseState(raw: string | null | undefined): SessionTimerState | null {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as SessionTimerState;
-    return value?.media?.contentId ? value : null;
+    const isValid = isProblemTimer(value) ? Array.isArray(value.events) : Boolean(value?.media?.contentId);
+    return isValid ? value : null;
   } catch {
     return null;
   }
@@ -122,7 +133,7 @@ async function callNative(
   }
 }
 
-export function sessionElapsedMs(state: SessionTimerState, now = Date.now()) {
+export function sessionElapsedMs(state: ImmersionSession, now = Date.now()) {
   const accumulated = Math.max(0, state.accumulatedMs || 0);
   if (!state.runningSince) return accumulated;
   return accumulated + Math.max(0, now - state.runningSince);
@@ -134,15 +145,42 @@ export function getSessionState() {
 
 export function startSession(input: SessionStartInput) {
   const now = Date.now();
-  const data: SessionTimerState = {
-    ...input,
-    accumulatedMs: 0,
-    runningSince: now,
-    startedAt: now,
-  };
+  return begin({ ...input, accumulatedMs: 0, runningSince: now, startedAt: now });
+}
+
+export function startProblemTimer(input: Omit<ProblemTimer, 'kind' | 'startedAt' | 'events'>) {
+  return begin({ ...input, kind: 'stem', startedAt: Date.now(), events: [] });
+}
+
+function begin(data: SessionTimerState) {
   return callNative(
     () => NihongoSessionTimer.start({ data: JSON.stringify(data) }),
     () => writeLocal(data)
+  );
+}
+
+/** Changes the problem timer from its newest state, also when the notification changed it a moment ago. */
+export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer) {
+  return callNative(
+    async () => {
+      // Each new try means that a press on the notification came between.
+      for (let tries = 0; tries < 10; tries++) {
+        const current = await NihongoSessionTimer.getState();
+        const timer = parseState(current.state);
+        if (!isProblemTimer(timer)) return current;
+        const next = update(timer);
+        if (next === timer) return current;
+        const answer = await NihongoSessionTimer.replace({ before: current.state!, data: JSON.stringify(next) });
+        if (answer.replaced) return answer;
+      }
+      return NihongoSessionTimer.getState();
+    },
+    () => {
+      const timer = readLocal();
+      if (!isProblemTimer(timer)) return timer;
+      const next = update(timer);
+      return next === timer ? timer : writeLocal(next);
+    }
   );
 }
 
@@ -151,7 +189,7 @@ export function pauseSession() {
     () => NihongoSessionTimer.pause(),
     () => {
       const state = readLocal();
-      if (!state?.runningSince) return state;
+      if (!state || isProblemTimer(state) || !state.runningSince) return state;
       return writeLocal({
         ...state,
         accumulatedMs: sessionElapsedMs(state),
@@ -166,7 +204,7 @@ export function resumeSession() {
     () => NihongoSessionTimer.resume(),
     () => {
       const state = readLocal();
-      if (!state || state.runningSince) return state;
+      if (!state || isProblemTimer(state) || state.runningSince) return state;
       return writeLocal({ ...state, runningSince: Date.now() });
     }
   );
@@ -179,18 +217,9 @@ export function stopSession() {
   );
 }
 
-/** Show the notification again and update its labels. */
-export function refreshSession(labels?: Record<string, string>) {
-  return callNative(
-    () =>
-      NihongoSessionTimer.refresh({
-        labels: labels ? JSON.stringify(labels) : undefined,
-      }),
-    () => {
-      const state = readLocal();
-      return state && labels ? writeLocal({ ...state, labels }) : state;
-    }
-  );
+/** Show the notification again. */
+export function refreshSession() {
+  return callNative(() => NihongoSessionTimer.refresh(), readLocal);
 }
 
 /** Return false when the user does not allow notifications. The timer still works in the app. */
@@ -207,9 +236,14 @@ export async function ensureSessionNotifications() {
   }
 }
 
-/** Call the listener when the notification actions change the session. */
+/** Call the listener when the notification or another window changes the session. */
 export function onSessionChange(listener: () => void) {
   localListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    // The key is null when the whole storage was cleared.
+    if (event.key === LOCAL_KEY || event.key === null) listener();
+  };
+  window.addEventListener('storage', onStorage);
   let removeNative: (() => Promise<void>) | undefined;
   let disposed = false;
   if (nativeAvailable()) {
@@ -225,6 +259,7 @@ export function onSessionChange(listener: () => void) {
   return () => {
     disposed = true;
     localListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
     void removeNative?.();
   };
 }

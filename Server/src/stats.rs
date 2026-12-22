@@ -43,10 +43,12 @@ fn level_fields(stats: &mut Value, name: &str, xp: i64, has_logs: bool) {
     stats[format!("{name}XpToCurrentLevel")] = json!(xp_for_level(level));
 }
 
-pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
+/// The numbers of the account. The main level counts the languages and STEM.
+pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, stem_xp: i64) -> Value {
     let has_logs = store.logs().next().is_some();
     let mut stats = json!({});
-    level_fields(&mut stats, "user", store.logs().map(|log| log.xp).sum(), has_logs);
+    let languages: i64 = store.logs().map(|log| log.xp).sum();
+    level_fields(&mut stats, "user", languages + stem_xp, has_logs || stem_xp > 0);
     level_fields(&mut stats, "reading", category_xp(store, Category::Reading), has_logs);
     level_fields(&mut stats, "listening", category_xp(store, Category::Listening), has_logs);
 

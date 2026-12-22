@@ -276,8 +276,8 @@ pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Va
     Ok(Json(json!({ "xp": xp, "xpBreakdown": breakdown })))
 }
 
-fn celebration(store: &Store, log: &Log, level_before: i64) -> Value {
-    let stats = stats::user_stats(store, user::day_rule(store), Utc::now());
+fn celebration(store: &Store, log: &Log, level_before: i64, stem_xp: i64) -> Value {
+    let stats = stats::user_stats(store, user::day_rule(store), Utc::now(), stem_xp);
     let level = stats["userLevel"].as_i64().unwrap_or(0);
     let mut result = json!({
         "xpGained": log.xp,
@@ -365,7 +365,8 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     log.xp = xp;
     log.xp_breakdown = Some(breakdown);
 
-    let level_before = stats::user_stats(&store, user::day_rule(&store), now)["userLevel"].as_i64().unwrap_or(1);
+    let stem_xp = app.stem_xp();
+    let level_before = stats::user_stats(&store, user::day_rule(&store), now, stem_xp)["userLevel"].as_i64().unwrap_or(1);
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
     changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), media));
     changes.extend(show_again(&store, &log));
@@ -374,7 +375,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
 
     let mut result = serde_json::to_value(&log)?;
     result["newAchievements"] = json!([]);
-    result["celebration"] = celebration(&store, &log, level_before);
+    result["celebration"] = celebration(&store, &log, level_before, stem_xp);
     Ok(Json(result))
 }
 

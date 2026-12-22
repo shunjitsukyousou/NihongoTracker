@@ -290,7 +290,7 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
         .copied()
         .filter(|log| !log.unknown_date && category(&log.kind) == Some(Category::Reading))
         .collect();
-    let stats = user_stats(store, day_rule(store), now);
+    let stats = user_stats(store, day_rule(store), now, 0);
 
     let mut report = json!({
         "totals": totals(&logs, period.days),

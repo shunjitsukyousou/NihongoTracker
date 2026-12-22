@@ -112,6 +112,8 @@ export type StemResource = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -152,6 +154,8 @@ export type StemResourceDetail = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -178,6 +182,8 @@ export type AddedSection = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -234,6 +240,8 @@ export type StemExercise = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -257,6 +265,7 @@ export type StemAttempt = {
   origin: AttemptOrigin;
   source: AttemptSource;
   seconds: number | null;
+  xp: number;
 };
 
 /** An exercise with its attempts, oldest first. */
@@ -267,6 +276,8 @@ export type StemExerciseDetail = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -279,6 +290,51 @@ export type StemExerciseDetail = {
   note: string;
 };
 
+/** The answer to a new attempt: its exercise, and the ID of the attempt for an undo. */
+export type AddedAttempt = {
+  attemptId: string;
+  attempts: Array<StemAttempt>;
+  _id: string;
+  tries: number;
+  firstResult: AttemptResult;
+  lastResult: AttemptResult;
+  lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+/** A day with the number of its reviews. */
+export type DueDay = {
+  day: string;
+  count: number;
+};
+
+/** The reviews of today and of the days that the request asks for. */
+export type StemReviews = {
+  today: string;
+  /** The resource with the most overdue exercise comes first, in the order of the book. */
+  exercises: Array<StemExercise>;
+  /** The first day after today that has reviews. */
+  next: DueDay | null;
+  /** All exercises that come back, also later. */
+  inReviews: number;
+};
+
+export type StemSettings = {
+  /** The chance to solve an exercise on the day when it comes back, from 0.8 to 0.95. */
+  desiredRetention: number;
+};
+
 /** The row of an attempt in a log, with the exercise as it is now. */
 export type StemLogRow = {
   attemptId: string;
@@ -286,6 +342,7 @@ export type StemLogRow = {
   result: AttemptResult;
   source: AttemptSource;
   seconds: number | null;
+  xp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -325,12 +382,99 @@ export type StemLog = {
   resource: LogResource | null;
   sectionNames: Array<string>;
   exercises: Array<StemLogRow>;
+  /** The XP of its exercises. */
+  xp: number;
 };
 
 /** A page of logs, with the number of all logs that match. */
 export type StemLogPage = {
   logs: Array<StemLog>;
   total: number;
+};
+
+export type StatsTotals = {
+  /** The time of the logs and of the reviews without a log. */
+  minutes: number;
+  logs: number;
+  /** The first tries. */
+  exercises: number;
+  right: number;
+  /** All tries of the logs that have a time. */
+  exercisesPerHour: number | null;
+  /** All later tries, on the review screen or in a log. */
+  reviews: number;
+  reviewsRight: number;
+  xp: number;
+};
+
+export type StatsDay = {
+  day: string;
+  minutes: number;
+  /** The time of each subject. A log on two subjects gives a half to each. */
+  subjects: Record<string, number>;
+  exercises: number;
+  right: number;
+  reviews: number;
+  reviewsRight: number;
+};
+
+export type TopicStats = {
+  _id: string;
+  minutes: number;
+  exercises: number;
+  right: number;
+  reviews: number;
+  xp: number;
+};
+
+export type ResourceStats = {
+  _id: string;
+  title: string;
+  minutes: number;
+  pages: number;
+  pagesPerHour: number | null;
+  exercises: number;
+  right: number;
+  xp: number;
+  sectionsDone: number;
+  sections: number;
+};
+
+export type WeakSection = {
+  _id: string;
+  name: string;
+  resourceId: string;
+  resourceTitle: string;
+  exercises: number;
+  right: number;
+};
+
+export type HardExercise = {
+  /** The wrong tries of the period. */
+  wrong: number;
+  exercise: StemExercise;
+};
+
+export type NeglectedTopic = {
+  _id: string;
+  lastDay: string;
+};
+
+/** The study of a period. The routes for topics, resources, and exercises have their names. */
+export type StemStats = {
+  today: string;
+  totals: StatsTotals;
+  /** Only the days with study, oldest first. */
+  days: Array<StatsDay>;
+  /** The reviews of the next 30 days. Today has the overdue ones too. */
+  due: Array<DueDay>;
+  topics: Array<TopicStats>;
+  /** The resource with the most time comes first. */
+  resources: Array<ResourceStats>;
+  weakSections: Array<WeakSection>;
+  hardest: Array<HardExercise>;
+  /** The topics without study in the last 30 days, in no matter which period. */
+  neglected: Array<NeglectedTopic>;
 };
 
 export type UpdatedLogs = {
@@ -433,6 +577,11 @@ export type LogChange = {
   date?: string;
   resourceId?: string | null;
   sections?: Array<string>;
+  /**
+   * The sections of the log that are done. The other ones are in progress. Without this list, only a
+   * new section of the log that is not started changes: it is in progress then.
+   */
+  doneSections?: Array<string>;
   topics?: Array<string>;
   minutes?: number | null;
   pages?: Pages | null;
@@ -458,4 +607,8 @@ export type NewAttempt = {
 export type AttemptChange = {
   result?: AttemptResult;
   seconds?: number | null;
+};
+
+export type SettingsChange = {
+  desiredRetention?: number;
 };

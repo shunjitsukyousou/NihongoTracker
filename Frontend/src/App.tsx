@@ -5,6 +5,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import NativeShell from './native/NativeShell';
 import { isMobileApp } from './utils/nativeRuntime';
 import MobileBottomNav from './components/MobileBottomNav';
+import StemSessionBar from './stem/components/StemSessionBar';
 import { useUserDataStore } from './store/userData';
 import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -104,6 +105,17 @@ const USER_SECTION_TITLES: Record<string, string> = {
   goals: 'goals',
 };
 
+const STEM_TITLES: Record<string, string> = {
+  log: 'New STEM log',
+  logs: 'STEM logs',
+  exercises: 'STEM exercise',
+  reviews: 'STEM reviews',
+  session: 'Problem timer',
+  stats: 'STEM statistics',
+  resources: 'STEM resources',
+  topics: 'STEM topics',
+};
+
 /** The document title of a path, or null for the bare app name. */
 function getTitle(pathname: string): string | null {
   const segments = pathname.split('/').filter(Boolean);
@@ -119,6 +131,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'browse') return 'Browse';
   if (segments[0] === 'programs') return 'Programs';
   if (segments[0] === 'anki') return 'Anki';
+  if (segments[0] === 'stem') return STEM_TITLES[segments[1]] ?? 'STEM';
 
   if (segments[0] === 'lists') {
     return segments.length > 1 ? 'List' : 'Lists';
@@ -261,6 +274,7 @@ function App() {
       <main className="min-w-0 flex-1 bg-base-200">
         {user ? <Outlet /> : <LocalOwnerGate />}
       </main>
+      {user && <StemSessionBar className="sticky bottom-20 z-30 mx-auto my-2 w-[calc(100%-2rem)] max-w-xl md:bottom-4" />}
       <MobileBottomNav />
     </div>
   );

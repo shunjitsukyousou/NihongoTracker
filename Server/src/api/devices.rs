@@ -188,7 +188,7 @@ pub async fn pair(State(app): State<App>, from_phone: Option<Extension<FromPhone
     }
     let mut store = app.store();
     let session = devices::add_phone(&mut store, body["name"].as_str().unwrap_or_default())?;
-    Ok(Json(json!({ "user": user::authenticated(&store), "session": session })))
+    Ok(Json(json!({ "user": user::authenticated(&store, app.stem_xp()), "session": session })))
 }
 
 /// The app asks for a new token only after the server refused the old one.

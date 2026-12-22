@@ -7,6 +7,7 @@ import DropdownSelect from '../ui/DropdownSelect';
 import OfflineImage from '../OfflineImage';
 import type { IMediaDocument, SearchResultType } from '../../types';
 import { searchMediaFn } from '../../api/trackerApi';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { useUserDataStore } from '../../store/userData';
 
 export type SearchType = IMediaDocument['type'];
@@ -111,6 +112,8 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
             </li>
           ))}
         </ul>
+      ) : results.isError ? (
+        <p className="text-sm text-error" role="alert">{getApiErrorMessage(results.error)}</p>
       ) : search ? (
         <p className="text-sm text-base-content/70">No titles found. Try another search or a custom name.</p>
       ) : null}

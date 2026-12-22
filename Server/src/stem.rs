@@ -6,6 +6,33 @@ pub use off::Stem;
 #[cfg(feature = "stem")]
 pub use on::Stem;
 
+/// The STEM study of one day.
+#[derive(Default)]
+pub struct StudyDay {
+    pub minutes: f64,
+    pub review_minutes: f64,
+    pub reviews: usize,
+    pub reviews_right: usize,
+    pub subjects: std::collections::BTreeSet<String>,
+}
+
+/// All days with STEM study.
+pub type Study = std::collections::BTreeMap<chrono::NaiveDate, StudyDay>;
+
+/// The XP of all STEM study.
+pub struct Xp {
+    pub total: f64,
+    /// The XP of each topic with the topics below it, and the part of the topic itself.
+    pub topics: std::collections::BTreeMap<String, (f64, f64)>,
+}
+
+impl Xp {
+    /// The part of the main level.
+    pub fn whole(&self) -> i64 {
+        self.total.round() as i64
+    }
+}
+
 #[cfg(feature = "stem")]
 mod on {
     use std::collections::{HashMap, HashSet};
@@ -16,8 +43,10 @@ mod on {
     use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
     use serde_json::Value;
 
+    use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
+    use super::{Study, StudyDay, Xp};
     use crate::sync::{receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -74,8 +103,28 @@ mod on {
             Self(nihongotracker_stem::Stem::new(Store::in_memory().expect("SQLite works in memory")))
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
-            Router::new().nest("/stem", router(self.0.clone()))
+        /// `days` gives the day rule of the user, which decides when a review is due.
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
+            let stem = self.0.clone().with_days(move || {
+                let rule = days();
+                Box::new(move |date| rule.day_of(date))
+            });
+            Router::new().nest("/stem", router(stem))
+        }
+
+        pub fn study(&self, rule: DayRule) -> Study {
+            let days = self.0.days(Box::new(move |date| rule.day_of(date)));
+            let days = days.into_iter().map(|(date, day)| {
+                let nihongotracker_stem::StudyDay { minutes, review_minutes, reviews, reviews_right, subjects } = day;
+                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, subjects })
+            });
+            days.collect()
+        }
+
+        pub fn xp(&self) -> Option<Xp> {
+            let xp = self.0.xp();
+            let topics = xp.topics.into_iter().map(|(id, topic)| (id, (topic.total, topic.own)));
+            Some(Xp { total: xp.total, topics: topics.collect() })
         }
 
         pub fn checkpoint(&self) {
@@ -145,7 +194,9 @@ mod off {
 
     use axum::Router;
 
+    use crate::day::DayRule;
     use crate::error::Result;
+    use super::{Study, Xp};
     use crate::sync::{Remote, Report};
 
     #[derive(Clone)]
@@ -168,8 +219,16 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
             Router::new()
+        }
+
+        pub fn study(&self, _rule: DayRule) -> Study {
+            Study::new()
+        }
+
+        pub fn xp(&self) -> Option<Xp> {
+            None
         }
 
         pub fn checkpoint(&self) {}

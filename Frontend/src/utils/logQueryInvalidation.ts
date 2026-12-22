@@ -26,6 +26,8 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
     ),
   });
   void queryClient.invalidateQueries({ queryKey: ['user'] });
+  void queryClient.invalidateQueries({ queryKey: ['levels'] });
+  void queryClient.invalidateQueries({ queryKey: ['study'] });
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
   });

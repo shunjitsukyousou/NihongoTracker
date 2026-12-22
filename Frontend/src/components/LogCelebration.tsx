@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import '../utils/gsapReducedMotion';
 import { confetti } from '@tsparticles/confetti';
@@ -15,8 +15,6 @@ import {
   toggleSfx,
 } from '../utils/sfx';
 
-type Step = 'xp' | 'levelup';
-
 interface LogCelebrationProps {
   celebration: ILogCelebration;
   onClose: () => void;
@@ -26,9 +24,10 @@ export default function LogCelebration({
   celebration,
   onClose,
 }: LogCelebrationProps) {
-  const { xpGained, streak, levelUp, xp } = celebration;
+  const { name, xpGained, streak, levelUp, xp } = celebration;
 
-  const [step, setStep] = useState<Step>('xp');
+  // Step 0 is the XP. A step for each level that went up comes after it.
+  const [step, setStep] = useState(0);
   const [muted, setMuted] = useState(isSfxMuted);
 
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -39,13 +38,12 @@ export default function LogCelebration({
   const streakRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
 
-  const steps = useMemo<Step[]>(() => {
-    const s: Step[] = ['xp'];
-    if (levelUp) s.push('levelup');
-    return s;
-  }, [levelUp]);
-
-  const isLastStep = steps.indexOf(step) === steps.length - 1;
+  const levelUps = [
+    ...(levelUp ? [{ ...levelUp, name: undefined, xp }] : []),
+    ...(celebration.levelUps ?? []),
+  ];
+  const shown = levelUps[step - 1];
+  const isLastStep = step >= levelUps.length;
 
   const handleClose = () => {
     if (closingRef.current) return;
@@ -58,12 +56,8 @@ export default function LogCelebration({
   };
 
   const handleAdvance = () => {
-    const idx = steps.indexOf(step);
-    if (idx >= steps.length - 1) {
-      handleClose();
-    } else {
-      setStep(steps[idx + 1]);
-    }
+    if (isLastStep) handleClose();
+    else setStep(step + 1);
   };
 
   // Overlay fade-in once.
@@ -77,7 +71,7 @@ export default function LogCelebration({
 
   // ── Step 1: success pop + XP roll-up ────────────────────────────────────
   useEffect(() => {
-    if (step !== 'xp') return;
+    if (step !== 0) return;
 
     playLogSuccess();
     if (isNativeApp()) haptic('success');
@@ -155,7 +149,7 @@ export default function LogCelebration({
 
   // ── Step 2: level up fanfare (LevelUpAnimation brings its own confetti) ─
   useEffect(() => {
-    if (step !== 'levelup') return;
+    if (step === 0) return;
     playLevelUp();
     navigator.vibrate?.([40, 60, 40]);
   }, [step]);
@@ -181,9 +175,9 @@ export default function LogCelebration({
         )}
       </button>
 
-      {steps.length > 1 && (
+      {levelUps.length > 0 && (
         <div className="absolute top-6 left-1/2 -translate-x-1/2 flex gap-2">
-          {steps.map((s) => (
+          {[0, ...levelUps.map((_, index) => index + 1)].map((s) => (
             <div
               key={s}
               className={`w-2 h-2 rounded-full transition-all duration-300 ${
@@ -195,7 +189,7 @@ export default function LogCelebration({
       )}
 
       <div className="flex flex-col items-center gap-5 px-4 max-w-md w-full text-center">
-        {step === 'xp' && (
+        {step === 0 && (
           <>
             <div
               ref={checkRef}
@@ -235,7 +229,7 @@ export default function LogCelebration({
                 <span className="text-2xl font-light text-white/50">XP</span>
               </div>
               <div className="flex justify-between text-xs font-medium text-white/60 mt-4 mb-1">
-                <span>Level {xp.level}</span>
+                <span>{name ? `${name} level` : 'Level'} {xp.level}</span>
                 <span>
                   {xp.current.toLocaleString()} /{' '}
                   {xp.toNextLevel.toLocaleString()} XP
@@ -270,13 +264,15 @@ export default function LogCelebration({
           </>
         )}
 
-        {step === 'levelup' && levelUp && (
+        {shown && (
           <LevelUpAnimation
-            initialLevel={levelUp.from}
-            finalLevel={levelUp.to}
-            xpCurrentLevel={xp.toCurrentLevel}
-            xpNextLevel={xp.toNextLevel}
-            finalXp={xp.current}
+            key={step}
+            name={shown.name}
+            initialLevel={shown.from}
+            finalLevel={shown.to}
+            xpCurrentLevel={shown.xp.toCurrentLevel}
+            xpNextLevel={shown.xp.toNextLevel}
+            finalXp={shown.xp.current}
           />
         )}
 

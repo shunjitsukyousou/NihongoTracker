@@ -1,31 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import type { IMediaDocument } from '../types';
-import Modal from '../components/ui/Modal';
-import Button from '../components/ui/Button';
+import ReplaceSessionModal from '../components/ReplaceSessionModal';
 import { useUserDataStore } from '../store/userData';
 import {
   startSessionTimer,
   useSessionTimerStore,
 } from '../store/sessionTimer';
-import { ensureSessionNotifications, type SessionMedia } from './sessionTimer';
+import { ensureSessionNotifications, isProblemTimer, type SessionMedia } from './sessionTimer';
 import { haptic } from './haptics';
-
-/** Notification labels. Keep the keys aligned with SessionTimerNotification.java. */
-export function useSessionLabels() {
-  return useMemo(
-    () => ({
-      channel: 'Immersion timer',
-      running: 'Session in progress',
-      paused: 'Paused: {time}',
-      pause: 'Pause',
-      resume: 'Resume',
-      log: 'Log',
-    }),
-    []
-  );
-}
 
 function toSessionMedia(media: IMediaDocument): SessionMedia {
   return {
@@ -60,7 +44,6 @@ export function useStartSession() {
   const { pathname, search } = useLocation();
   const user = useUserDataStore((store) => store.user);
   const active = useSessionTimerStore((store) => store.state);
-  const labels = useSessionLabels();
   const [pending, setPending] = useState<{
     media: IMediaDocument;
     onStarted?: () => void;
@@ -82,7 +65,6 @@ export function useStartSession() {
           userId: user._id,
           title: media.title.contentTitleNative,
           media: toSessionMedia(media),
-          labels,
         });
         haptic('medium');
         if (!allowed) toast.info('Notifications are off, so the timer shows only in the app.');
@@ -95,12 +77,13 @@ export function useStartSession() {
         setPending(null);
       }
     },
-    [user, labels, openSession]
+    [user, openSession]
   );
 
   const start = useCallback(
     (media: IMediaDocument, onStarted?: () => void) => {
-      if (active?.media.contentId === media.contentId && active.media.type === media.type) {
+      const current = isProblemTimer(active) ? null : active?.media;
+      if (current?.contentId === media.contentId && current.type === media.type) {
         onStarted?.();
         openSession();
       } else if (active) {
@@ -113,35 +96,13 @@ export function useStartSession() {
   );
 
   const dialog = (
-    <Modal
+    <ReplaceSessionModal
       open={pending !== null}
+      starting={starting}
       onClose={() => setPending(null)}
-      title="Replace the current session?"
-      actions={
-        <>
-          <Button
-            appearance="ghost"
-            onClick={() => {
-              const onStarted = pending?.onStarted;
-              setPending(null);
-              onStarted?.();
-              openSession();
-            }}
-          >
-            Open current session
-          </Button>
-          <Button
-            variant="primary"
-            loading={starting}
-            onClick={() => pending && void begin(pending.media, pending.onStarted)}
-          >
-            Start new session
-          </Button>
-        </>
-      }
-    >
-      <p>{`A session for ${active?.title ?? ''} is active. Its time is not logged if you start a new one.`}</p>
-    </Modal>
+      onOpened={pending?.onStarted}
+      onReplace={() => pending && void begin(pending.media, pending.onStarted)}
+    />
   );
 
   return { start, starting, dialog };

@@ -90,9 +90,9 @@ pub fn change(store: &Store, edit: impl FnOnce(&mut Value)) -> Change {
 }
 
 /// The account as the frontend reads it.
-pub fn authenticated(store: &Store) -> Value {
+pub fn authenticated(store: &Store, stem_xp: i64) -> Value {
     let mut user = owner(store).clone();
-    user["stats"] = stats::user_stats(store, day_rule(store), Utc::now());
+    user["stats"] = stats::user_stats(store, day_rule(store), Utc::now(), stem_xp);
     user["favorites"] = json!(settings::favorites(store));
     if user["discordId"].is_null() {
         user["discordId"] = json!("");
@@ -100,8 +100,8 @@ pub fn authenticated(store: &Store) -> Value {
     user
 }
 
-pub fn profile(store: &Store) -> Value {
-    let mut user = authenticated(store);
+pub fn profile(store: &Store, stem_xp: i64) -> Value {
+    let mut user = authenticated(store, stem_xp);
     let signature = customization::signature(store, &user["stats"]);
     let id = user["_id"].clone();
     let layouts = [user["settings"]["statsLayout"].clone(), user["settings"]["profileLayout"].clone()];

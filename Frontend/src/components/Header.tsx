@@ -15,10 +15,12 @@ import {
   Send,
   MonitorPlay,
   SquareStack,
+  Atom,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
+import CreateLogButton from './CreateLogButton';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
@@ -245,6 +247,15 @@ function Header() {
                 </li>
                 <li>
                   <Link
+                    to="/stem"
+                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                  >
+                    <Atom className="w-4 h-4" />
+                    STEM
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     to={`/user/${user.username}/list`}
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
@@ -338,6 +349,14 @@ function Header() {
                   Anki
                 </Link>
               </li>
+              <li>
+                <Link
+                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
+                  to="/stem"
+                >
+                  STEM
+                </Link>
+              </li>
               <li className="hidden min-[1450px]:block">
                 <Link
                   className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
@@ -383,17 +402,14 @@ function Header() {
                 <NotificationBell />
               </div>
 
-              <Link
-                className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex"
-                to="/log"
-              >
+              <CreateLogButton className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex">
                 <span className="hidden sm:inline">
                   Create Log
                 </span>
                 <span className="inline sm:hidden">
                   Log
                 </span>
-              </Link>
+              </CreateLogButton>
               <Link
                 to="/settings"
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle hidden min-[1450px]:inline-flex"

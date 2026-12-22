@@ -1,20 +1,9 @@
-import { useEffect, useState } from 'react';
-import {
-  sessionElapsedMs,
-  type SessionTimerState,
-} from '../native/sessionTimer';
+import { sessionElapsedMs, type ImmersionSession } from '../native/sessionTimer';
+import useNow from './useNow';
 
 /** Return the elapsed session seconds. Update every second while the timer runs. */
-export default function useSessionElapsed(state: SessionTimerState | null) {
-  const [now, setNow] = useState(() => Date.now());
-  const running = Boolean(state?.runningSince);
-
-  useEffect(() => {
-    setNow(Date.now());
-    if (!running) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [running, state]);
+export default function useSessionElapsed(state: ImmersionSession | null) {
+  const now = useNow(Boolean(state?.runningSince), state);
 
   return state ? Math.floor(sessionElapsedMs(state, now) / 1000) : 0;
 }

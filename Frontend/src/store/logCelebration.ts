@@ -13,12 +13,13 @@ export const useLogCelebrationStore = create<LogCelebrationState>((set) => ({
   celebrate: (payload) =>
     set((state) => {
       if (!payload) return state;
-      if (!state.pending) return { pending: payload };
+      if (!state.pending || state.pending.name !== payload.name) return { pending: payload };
       // Coalesce rapid-fire logs (playlist batches): accumulate XP, keep the
       // freshest snapshot of everything else, and preserve the earliest
       // level-up bounds so it still animates from→to across the whole batch.
       const merged: ILogCelebration = {
         ...payload,
+        levelUps: [...(state.pending.levelUps ?? []), ...(payload.levelUps ?? [])],
         xpGained: state.pending.xpGained + payload.xpGained,
         levelUp:
           state.pending.levelUp || payload.levelUp

@@ -105,6 +105,12 @@ jobs:
             echo "::warning::No signing key. This APK cannot update an installed app."
           fi
 
+      - name: Run the unit tests
+        working-directory: Mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build a test APK
         if: steps.signing.outputs.ready == 'false'
         working-directory: Mobile/android

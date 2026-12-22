@@ -317,8 +317,11 @@ html[data-native-app="true"] .native-log-form :is(.label, .alert) svg {
 html[data-native-app="true"] .native-log-form .alert {
   grid-template-columns: auto minmax(0, 1fr);
 }
-html[data-native-app="true"] [data-native-screen="log"] {
+html[data-native-app="true"] .native-shell:has(.native-log-submit) {
   padding-bottom: calc(7rem + var(--native-safe-bottom));
+}
+html[data-native-app="true"] .native-shell:has(.native-log-submit) .native-session-bar {
+  bottom: calc(5.5rem + var(--native-safe-bottom));
 }
 html[data-native-app="true"] .native-log-submit {
   position: fixed;

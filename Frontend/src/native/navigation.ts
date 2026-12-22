@@ -110,6 +110,45 @@ export function nativeRoute(
       tab: "home",
       screen: "session",
     };
+  if (parts[0] === "stem") {
+    if ((parts[1] === "log" && !parts[2]) || (parts[1] === "logs" && parts[2]))
+      return {
+        ...base,
+        title: parts[2] ? "Edit STEM log" : "New STEM log",
+        parent: "/records",
+        tab: "records",
+        screen: "stemForm",
+      };
+    if (parts[1] === "session" && !parts[2] && search.includes("log=1"))
+      return { ...base, title: "New STEM log", parent: "/stem/session", tab: "home", screen: "stemForm" };
+    if (parts[1] === "session" && !parts[2])
+      return {
+        ...base,
+        title: "Problem timer",
+        parent: "/",
+        tab: "home",
+        screen: "stemSession",
+      };
+    if (parts[1] === "exercises" && parts[2])
+      return {
+        ...base,
+        title: "Exercise",
+        parent: "/stem/logs",
+        tab: "home",
+        screen: "stem",
+      };
+    const lists: Record<string, string> = { reviews: "Reviews", resources: "Resources", topics: "Topics", logs: "Logs", stats: "Statistics" };
+    const title = lists[parts[1]];
+    if (parts[1] && (!title || (["reviews", "stats"].includes(parts[1]) && parts[2])))
+      return { ...base, title: "Page not found", screen: "notFound" };
+    return {
+      ...base,
+      title: title ?? "STEM",
+      parent: parts[2] ? `/stem/${parts[1]}` : parts[1] ? "/stem" : "/",
+      tab: "home",
+      screen: "stem",
+    };
+  }
   if (titles[parts[0]])
     return {
       ...base,

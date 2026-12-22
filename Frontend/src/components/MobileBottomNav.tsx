@@ -1,6 +1,7 @@
 import { House, Plus, NotebookPen, UserRound } from 'lucide-react';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { Link, useLocation } from 'react-router-dom';
+import CreateLogButton from './CreateLogButton';
 import { useUserDataStore } from '../store/userData';
 
 function MobileBottomNav() {
@@ -21,7 +22,7 @@ function MobileBottomNav() {
       to: '/log',
       label: 'Log',
       icon: Plus,
-      active: pathname === '/log',
+      active: pathname === '/log' || pathname === '/stem/log',
     },
     {
       to: profilePath,
@@ -39,7 +40,12 @@ function MobileBottomNav() {
       className={isMobileApp() ? 'mobile-bottom-dock dock dock-md' : 'mobile-bottom-dock dock dock-md md:hidden'}
       aria-label="Primary navigation"
     >
-      {destinations.map(({ to, label, icon: Icon, active }) => (
+      {destinations.map(({ to, label, icon: Icon, active }) => to === '/log' ? (
+        <CreateLogButton key={to} className={active ? 'dock-active text-primary' : ''} active={active}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+          <span className="dock-label">{label}</span>
+        </CreateLogButton>
+      ) : (
         <Link
           key={to}
           to={(() => {

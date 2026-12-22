@@ -50,7 +50,7 @@
                 android:resource="@xml/widget_goals_info" />
         </receiver>
 
-        <!-- Pause and resume actions of the session timer notification. -->
+        <!-- Buttons of the session timer notification. -->
         <receiver
             android:name=".timer.SessionTimerReceiver"
             android:exported="false" />

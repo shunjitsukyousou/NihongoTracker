@@ -4,6 +4,8 @@ import '../utils/gsapReducedMotion';
 import { confetti } from '@tsparticles/confetti';
 
 interface LevelUpAnimationProps {
+  /** Names another level than the main one. */
+  name?: string;
   initialLevel: number;
   finalLevel: number;
   // thresholds and xp at the moment after logging (for the new level)
@@ -13,6 +15,7 @@ interface LevelUpAnimationProps {
 }
 
 function LevelUpAnimation({
+  name,
   initialLevel,
   finalLevel,
   xpCurrentLevel,
@@ -133,7 +136,7 @@ function LevelUpAnimation({
           className="text-3xl sm:text-4xl font-extrabold text-warning"
           style={{ opacity: 0 }}
         >
-          Congratulations! Level Up!
+          {name ? `${name}: level up!` : 'Congratulations! Level Up!'}
         </h2>
 
         <div

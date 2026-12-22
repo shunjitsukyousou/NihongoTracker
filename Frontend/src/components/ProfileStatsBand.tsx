@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
-import {
-  getUserAchievementsFn,
-  getUserLogsFn,
-} from '../api/trackerApi';
+import { getUserAchievementsFn } from '../api/trackerApi';
 import ShareStatsModal from './ShareStatsModal';
-import { effectiveLogMinutes } from '../utils/immersionTime';
+import { useStudy } from '../hooks/useStudy';
+import { useStudyScope } from '../store/studyScope';
 
 interface ProfileStatsBandProps {
   username: string;
@@ -29,12 +27,8 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
   const [totalTimeTipOpen, setTotalTimeTipOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  // Shares the query key (and therefore the cached response) with ImmersionHeatmap
-  const { data: logs } = useQuery({
-    queryKey: ['heatmap-logs', username],
-    queryFn: () => getUserLogsFn(username, { limit: 0 }),
-    enabled: !!username,
-  });
+  const scope = useStudyScope();
+  const { data: study } = useStudy();
 
   // Shares the query key with AchievementShowcaseWidget on the profile page
   const { data: achievements } = useQuery({
@@ -44,19 +38,10 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
     enabled: !!username,
   });
 
-  const { totalMinutes, totalXp } = useMemo(() => {
-    let totalMinutes = 0;
-    let totalXp = 0;
-
-    for (const log of logs ?? []) {
-      // Not `log.time`: anime logged as episodes without a duration carries no
-      // `time`, and every other total in the app counts it at 24 min/episode.
-      totalMinutes += effectiveLogMinutes(log);
-      totalXp += Math.max(0, Number(log.xp) || 0);
-    }
-
-    return { totalMinutes, totalXp };
-  }, [logs]);
+  const sum = (field: 'minutes' | 'xp') =>
+    (scope === 'stem' ? 0 : (study?.totals.languages[field] ?? 0)) +
+    (scope === 'languages' ? 0 : (study?.totals.stem[field] ?? 0));
+  const [totalMinutes, totalXp] = [sum('minutes'), sum('xp')];
 
   const earnedAchievements =
     achievements?.filter((a) => a.isEarned).length ?? 0;
@@ -96,7 +81,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-base-content/70">
-              Total Immersion Time
+              {scope === 'languages' ? 'Total Immersion Time' : 'Total Time'}
             </div>
             {/* `d` here is 24 hours of immersion, not a calendar day, so
                 the plain hour count is worth having one tap away. */}
@@ -105,7 +90,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
               className={`tooltip tooltip-bottom cursor-help text-lg font-semibold leading-tight ${
                 totalTimeTipOpen ? 'tooltip-open' : ''
               }`}
-              data-tip={`${formatNumber(totalMinutes / 60, { maximumFractionDigits: 1, })} hours of immersion`}
+              data-tip={`${formatNumber(totalMinutes / 60, { maximumFractionDigits: 1, })} hours`}
               onClick={() => setTotalTimeTipOpen((open) => !open)}
               onBlur={() => setTotalTimeTipOpen(false)}
             >

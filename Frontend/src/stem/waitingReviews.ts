@@ -1,0 +1,41 @@
+import {
+  getOfflineOperations,
+  removeOfflineOperation,
+  updateOfflineOperation,
+  type OfflineOperation,
+} from '../offline/offlineStore';
+import { useUserDataStore } from '../store/userData';
+import { isNativeApp } from '../utils/nativeRuntime';
+import type { NewAttempt, StemReviews } from './types';
+
+/** An answer on the review screen that waits on the phone for the computer. */
+export interface WaitingReview {
+  exerciseId: string;
+  attempt: NewAttempt;
+  /** Names the exercise in the list of pending changes. */
+  name: string;
+  /** The user took the answer back, but the computer can have it already. So the phone sends both. */
+  isUndone?: boolean;
+}
+
+async function waitingOperations(): Promise<OfflineOperation[]> {
+  const userId = useUserDataStore.getState().user?._id;
+  if (!isNativeApp() || !userId) return [];
+  return (await getOfflineOperations(userId)).filter((operation) => operation.type === 'stemAttempt');
+}
+
+/** Leaves out the exercises with an answer that waits, because the user is done with them today. */
+export async function withoutWaiting(reviews: StemReviews): Promise<StemReviews> {
+  const done = new Set((await waitingOperations()).filter(({ payload }) => !payload.isUndone).map(({ payload }) => payload.exerciseId));
+  return { ...reviews, exercises: reviews.exercises.filter((exercise) => !done.has(exercise._id)) };
+}
+
+/** Takes a waiting answer back. False means that it does not wait any more. */
+export async function discardWaiting(id: string): Promise<boolean> {
+  const operation = (await waitingOperations()).find((other) => other.id === id);
+  if (!operation) return false;
+  if (operation.attempted)
+    await updateOfflineOperation({ ...operation, payload: { ...operation.payload, isUndone: true } });
+  else await removeOfflineOperation(operation);
+  return true;
+}

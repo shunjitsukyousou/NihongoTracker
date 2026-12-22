@@ -103,6 +103,7 @@
     "notFound": "Media not found",
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
+    "googleBooksKey": "Google Books refused the search. Add a free key to GOOGLE_BOOKS_API_KEY in File > Settings file, then start the app again.",
     "sourceUnavailable": "A media source did not answer. Try again later.",
     "videoNotFound": "Video not found",
     "youtubeUnavailable": "YouTube did not answer. Try again later, or set YOUTUBE_API_KEY."
@@ -169,7 +170,6 @@
     "invalidLanguages": "Choose between 1 and 12 languages",
     "invalidTimezone": "That timezone is not valid",
     "notFound": "User not found",
-    "usernameConfirmMismatch": "The username does not match. Type your username to confirm.",
     "usernameInvalid": "Username can only contain letters, numbers and underscores",
     "usernameLength": "Your username must be between 1 and 20 characters",
     "usernameTaken": "That username is already taken",

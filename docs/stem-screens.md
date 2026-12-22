@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. No screen here is built yet. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 is built: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The phone also works without the computer (step 8). The reviews of phase 3 are built too (B1 to B4, [part 3.1](#31-reviews)), and also the problem timer on the desktop and the phone ([part 3.2](#32-problem-timer)). The XP and levels of phase 4 are built too ([part 4](#4-phase-4-screens)). Phase 5 (statistics, streaks, and the combined views) is built too ([part 5](#5-phase-5-screens)). [later.md](later.md) lists all open work. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -109,7 +109,7 @@ What each choice shows, by phase:
 | STEM | `/stem/log` |
 | Both | A small menu with "Language log" and "STEM log" |
 
-This holds for the header button, the buttons on Home, the round button on the Logs tab, and the Log item of the bottom bar in a narrow browser. Put the rule in one hook, `useCreateLog`. The menu is a portal and uses `useNativeDismiss`, so Android Back closes it.
+This holds for the header button, the buttons on Home, the round button on the Logs tab, and the Log item of the bottom bar in a narrow browser. `CreateLogButton` has the rule. The menu is a portal and uses `useNativeDismiss`, so Android Back closes it.
 
 ### 1.3 Desktop navigation
 
@@ -133,7 +133,7 @@ A route that is missing in one of these places fails in a way that is easy to ov
 | `native/navigation.ts` | Title, parent, tab, and `screen` for each route | The phone shows "Media" as the title, and Back goes to the Logs tab |
 | `App.tsx` | Document titles | The window title is only the app name |
 | `native/NativeHeader.tsx` | `stemForm` and `stemSession` in `NO_SEARCH_SCREENS`, and the switch in place of the title | Search covers a form |
-| `native/NativeFab.tsx`, `components/MobileBottomNav.tsx` | `useCreateLog` | The button always opens the language form |
+| `native/NativeFab.tsx`, `components/MobileBottomNav.tsx` | `CreateLogButton` | The button always opens the language form |
 | `offline/offlineStore.ts` | `stem/resources` and `stem/logs` in `IMAGE_SOURCE_REQUESTS` | Covers do not show offline |
 
 Parents for Back on the phone: `/stem` goes to `/`. Resources, topics, logs, reviews, and statistics go to `/stem`. A resource or topic page goes to its list. The log form goes to `/records`. An exercise page goes to its resource, or to `/stem/logs` when it has none. The timer goes to `/`.
@@ -319,7 +319,7 @@ Note       [                                                    ]
 **Fields, from top to bottom**
 
 1. **Resource:** optional, newest first, with "None" and "New resource".
-2. **Sections:** optional, only with a resource, in book order. A new log starts with `lastSections` of the resource. Leave out IDs that are not in the current sections, because a deleted section can still be in the last log.
+2. **Sections:** optional, only with a resource, in book order. A new log starts with `lastSections` of the resource. Leave out IDs that are not in the current sections, because a deleted section can still be in the last log. Each section has a "Done" box, which starts with the status of the section. Without it, the section is in progress after the save.
 3. **Topics:** chips. Topics from the resource and its sections show as fixed chips, because you change them there. You add and remove your own.
 4. **Time, pages, date:** hours and minutes, a page range or a page count, and `DatePickerInput`. Units (lectures, videos) replace pages when the resource counts them.
 5. **Exercises:** see below.
@@ -432,7 +432,7 @@ Concrete Mathematics · 5.1 Basic identities ▾
 
 - **Start:** a dialog with resource, section, and topic, all optional, and the first number. It opens from Home, a resource or section, and the log form.
 - **Change section:** a control on the screen, because a session can cross into the next section. The number then continues from the last one of that section.
-- **Reading:** Right and Wrong change to one button, Start problem.
+- **Reading:** Right and Wrong change to one button, Start problem. The problem that was open keeps its number and its time, and continues after the reading.
 - **Stop:** pauses and opens the log form with all rows and times. The session ends only after you save or discard, so Back from the form returns to it.
 - **More than 6 hours without a press:** when you return, ask whether you forgot it, and offer the last press as the end.
 - **Desktop:** `StemSessionBar` shows on every page with number, time, Right, Wrong, and Pause. Same keys as reviews, plus D for Reading, and only on the timer screen, so typing elsewhere never marks a problem.
@@ -440,13 +440,11 @@ Concrete Mathematics · 5.1 Basic identities ▾
 - A second press on Right or Wrong within one second does nothing.
 - Only one session runs at a time. Starting the other kind asks first, with the dialog that `useStartSession` has now.
 
-**What the code has now, and what changes**
+**In the code**
 
-- The session timer is for the phone only. `/session` and `NativeSessionTimerSync` are not part of the desktop app, so the desktop needs the sync component and the bar in `RootLayout` or `App`.
-- `parseState` in `native/sessionTimer.ts` and `SessionTimerState.load` in Java both reject a state without `media`. A STEM session has none. Add `kind: "stem"`, treat a state without `kind` as an immersion session, and check `media` only for that kind.
-- Save a STEM session as a list of events with a time (`right`, `wrong`, `reading`, `problem`, `skip`, `pause`, `resume`, `number`, `section`), and compute all times from it. Then Undo removes the last right, wrong, reading, or skip, and the time joins the part before it, as the plan asks. Later pauses stay. TypeScript and Java must read the list in the same way.
-- Two desktop windows share localStorage. Listen for the `storage` event, or one window overwrites the other.
-- `SessionTimerReceiver` gets the new actions, and `SessionTimerNotification` gets the new buttons and labels.
+- `stem/problemTimer.ts` keeps the presses as a list of events with a time and computes all times from it. `ProblemTimer.java` reads the same list for the notification, and `problemTimer.cases.txt` tests both.
+- The device has one saved session. `kind: "stem"` marks the problem timer, and a session without a kind is an immersion session.
+- The desktop keeps it in localStorage, and `SessionTimerSync` listens to changes of other windows.
 
 **Uses:** no route of its own. The log form saves everything.
 
@@ -538,19 +536,19 @@ Each phase is one pull request. A merge into `main` makes no release. You start 
 **Phase 2, in this order.** Each step can be checked before the next.
 
 1. Server additions A1 to A7 with tests (done).
-2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
-3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first.
-4. Resource list, new resource, resource page, and section editor.
-5. Log form, first without exercises, then with rows, then edit.
-6. Log card, log list, exercise page, and topic page.
-7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity.
-8. Phone: offline logs (decision 1), prefetch, Back, and titles.
+2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes) (done for the screens that exist).
+3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first (done).
+4. Resource list, new resource, resource page, and section editor (done).
+5. Log form with exercise rows, and edit (done).
+6. Log card, log list, exercise page, and topic page (done). The Exercises tab also shows the numbers without a try, up to the count of the section. Back on the phone goes from an exercise without history to the log list.
+7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity (done). In a mixed list, you select only language logs. A filter by type of media, or another order than newest first, leaves the STEM logs out.
+8. Phone: offline logs (decision 1), prefetch, Back, and titles (done). The outbox also keeps the form, so you can change a waiting log. An exercise of a waiting log has no page yet.
 
-**Phase 3:** B1 to B4 with FSRS, reviews, then the shared timer component, the desktop timer, the Android plugin and notification, and last `stemAttempt`.
+**Phase 3:** B1 to B4 with FSRS and reviews, also `stemAttempt` (done). Then the desktop timer, the Android plugin and notification, and the row without a result in the log form (done).
 
-**Phase 4:** C1 to C3, topic tree and home, profile, then the animation and the level preview.
+**Phase 4:** C1 to C3, topic tree and home, profile, then the animation and the level preview (done). C3 needs no route: each resource has `xpAtLevels`.
 
-**Phase 5:** D1 to D3, statistics, then the combined Home, profile, and heatmap.
+**Phase 5:** D1 to D3, statistics, then the combined Home, profile, and heatmap (done). D2 and D3 are one route of `Server/`, `GET /api/study`, because the streak of both needs both sides.
 
 **Checks for each phase**
 
