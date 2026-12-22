@@ -1,6 +1,8 @@
 name: STEM tests
 
 on:
+  # The release workflows run these tests first.
+  workflow_call:
   push:
     branches: [main]
     paths:

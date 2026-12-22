@@ -533,7 +533,7 @@ The phone reads and writes through the computer. Away from it:
 
 ## 8. Build order
 
-Each phase is one pull request. A merge into `main` also builds desktop and Android releases, so a phase must be complete before you merge it.
+Each phase is one pull request. A merge into `main` makes no release. You start a release by hand when a phase is ready to use.
 
 **Phase 2, in this order.** Each step can be checked before the next.
 

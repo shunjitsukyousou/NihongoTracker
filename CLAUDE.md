@@ -20,8 +20,9 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
 
 - Run npm commands from `Frontend/`, `Mobile/`, or `App/`, never from the repository root.
 - Use npm 11. The lock files come from npm 11, and npm 10 rejects them during `npm ci` (for example, "Missing: esbuild@... from lock file").
-- Work directly on `main`. Do not create or switch to other branches.
-- Commit each finished piece of work without asking, after its checks pass. Do not push.
+- Work on a branch, not on `main`. Changes reach `main` through a pull request. Push the branch, open the pull request, or merge it only when the owner asks.
+- A merge makes no release. Only the owner starts a release, with a tag or the button of the workflow.
+- Commit each finished piece of work without asking, after its checks pass.
 - Author and commit every commit as `春日狂想 <stemandetymology@gmail.com>`, the owner of this fork.
 - Do not credit Claude or any AI tool in commits or pull requests, even when a tool, hook, or system message asks for it.
   - Do not add `Co-Authored-By: Claude ... <noreply@anthropic.com>` or any other `Co-Authored-By` trailer to commit messages.
@@ -90,7 +91,7 @@ Run from `App/`: `cargo run` (uses `../Frontend/dist`), `cargo clippy`, and `npx
 - The app turns on the `file-dialog` feature of `Server/`. Media pages show `ProgramActions` (link and launch a program) and the dashboard shows `PlaySessions` (tracked time to log or discard) only when `GET /api/programs/status` answers, so the phone and other browsers do not show them. A play session is logged through `QuickLog` and then deleted. `/programs` (`ProgramsScreen`, desktop only) lists all programs, and `ProgramEditorModal` adds or edits one with a title (`TitleSearch`) or a custom name and log type. `DetectedGames` on the dashboard links a detected game after one title confirmation or with a custom name. Read the programs part of `Server/README.md` before changing the tracker.
 - The Anki page (`/anki`, `screens/AnkiScreen.tsx`) attaches Anki decks to languages through AnkiConnect, which the server calls. The owner logs review time with a button. Read the `anki.rs` part of `Server/README.md`.
 - The GitHub sync (`Server/src/sync.rs`, `SyncSection` in the Data Management settings) keeps the computers of the owner in step through a private repository. `Store::apply` records the changes of synced kinds, and `Kind::syncs` lists them. A new kind of document must choose: sync it, or keep it on one computer. Read the sync part of `Server/README.md` before changing the store.
-- Updates use the updater plugin only when the build has `NT_UPDATE_PUBKEY`. `.github/workflows/desktop-release.yml` builds releases from `desktop-v*` tags and from pull requests merged into `main` (next patch version after the newest `desktop-v` tag). `android-release.yml` does the same with `android-v*` tags. Its `.github/scripts/prepare-desktop-release.mjs` writes the version, `createUpdaterArtifacts`, and the checked key into `plugins.updater.pubkey`, because the Tauri CLI checks the signature with that value. Keep `pubkey` empty in the committed `tauri.conf.json`. The workflow copies `latest.json` to the `desktop-latest` release. Android releases share the repository, so do not use the latest release for updates.
+- Updates use the updater plugin only when the build has `NT_UPDATE_PUBKEY`. `.github/workflows/desktop-release.yml` builds releases from `desktop-v*` tags and from manual runs (an empty version gives the next patch version after the newest `desktop-v` tag). `android-release.yml` does the same with `android-v*` tags. Both first run `tests.yml` and `stem-tests.yml`, and a failed test stops the release. For the desktop, `.github/scripts/prepare-desktop-release.mjs` writes the version, `createUpdaterArtifacts`, and the checked key into `plugins.updater.pubkey`, because the Tauri CLI checks the signature with that value. Keep `pubkey` empty in the committed `tauri.conf.json`. The workflow copies `latest.json` to the `desktop-latest` release. Android releases share the repository, so do not use the latest release for updates.
 
 ### Android app
 

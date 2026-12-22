@@ -1,6 +1,8 @@
 name: Tests
 
 on:
+  # The release workflows run these tests first.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -19,7 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # A release has the name of its own workflow here, so a push to main does not cancel its tests.
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

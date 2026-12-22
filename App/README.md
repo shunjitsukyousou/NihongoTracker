@@ -41,8 +41,8 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-You can also run the **Desktop release** workflow by hand and type the version. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
+You can also run the **Desktop release** workflow by hand in the **Actions** tab. Type a version, or leave it empty for the next patch version: `desktop-v1.0.6` gives `desktop-v1.0.7`. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
 
-Each pull request that you merge into `main` also makes a release. The workflow takes the newest `desktop-v` tag and adds 1 to its last number, for example `desktop-v1.0.6` gives `desktop-v1.0.7`.
+The workflow runs all tests first, and a failed test stops the release. A merge into `main` makes no release.
 
 The app checks for updates at start and from **File > Check for updates**. It asks before it installs.
