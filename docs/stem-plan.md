@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: phase 1 (the server part) is built. The other phases wait for your go-ahead. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan.
+Status: phase 1 (the server part) is built. The other phases wait for your go-ahead. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
 
 ## Goal
 
@@ -509,8 +509,8 @@ Parameters: period and optional `topic`, `resource`, or `kind`.
 Each phase is one pull request that works on its own.
 
 1. **Crate, store, and sync (done).** `Stem/` with `stem.db`, the topic tree with seeds, resources, sections, logs, exercises, attempts, the GitHub sync, backups, and tests.
-2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor, log form with exercises, log list.
-3. **Reviews and timers.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with its timer and undo, the problem timer on web and Android (segments in the session timer plugin, notification buttons), and the Android outbox types. Both timers share one timer component.
+2. **Frontend basics.** `stemApi.ts`, the switch, topic tree screen, resource list and page, section editor, log form with exercises, log list, and the Android outbox type `stemLog`, so the phone can save a log away from the computer.
+3. **Reviews and timers.** The scheduler trait, FSRS through the `fsrs` crate, the review screen with its timer and undo, the problem timer on web and Android (segments in the session timer plugin, notification buttons), and the Android outbox type `stemAttempt`. Both timers share one timer component.
 4. **XP and levels.** STEM XP, `GET /api/levels`, the total level, the full tree of levels.
 5. **Statistics, streaks, and combined views.**
 6. **Later.** Goals, CSV export, programming, Wrapped and Insights, FSRS parameter fitting, and RWKV when it can run.
