@@ -7,8 +7,6 @@ import type { ICustomTheme, ISavedCustomTheme } from '../types';
 import { useUserDataStore } from '../store/userData';
 import {
   applyAppTheme,
-  canManageCustomThemes,
-  canShowProfileTheme,
   DEFAULT_CUSTOM_THEME,
   FREE_THEMES,
   formatThemeName,
@@ -39,15 +37,11 @@ const colorKeys = [
 export default function ThemeSwitcher() {
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
-  const hasCustomAccess = canManageCustomThemes(user);
-  const hasProfileThemeAccess = canShowProfileTheme(user);
   const savedThemes = useMemo(
     () => getSavedCustomThemes(user?.settings),
     [user?.settings],
   );
-  const profileThemeId = hasProfileThemeAccess
-    ? (user?.settings?.profileThemeId ?? null)
-    : null;
+  const profileThemeId = user?.settings?.profileThemeId ?? null;
 
   const [theme, setTheme] = useState(
     () => localStorage.getItem('theme') || 'system',
@@ -63,9 +57,9 @@ export default function ThemeSwitcher() {
   useEffect(() => {
     const selected =
       savedThemes.find((item) => item.id === selectedId) ?? savedThemes[0];
-    applyAppTheme(theme, hasCustomAccess ? selected : undefined);
+    applyAppTheme(theme, selected);
     localStorage.setItem('theme', theme);
-  }, [theme, selectedId, savedThemes, hasCustomAccess]);
+  }, [theme, selectedId, savedThemes]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -232,191 +226,186 @@ export default function ThemeSwitcher() {
                 </li>
               );
             })}
-            {hasCustomAccess &&
-              savedThemes.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="w-full rounded-field p-2 text-left hover:bg-base-200"
-                    onClick={() => chooseTheme('custom', item.id)}
-                  >
-                    {item.name}
-                  </button>
-                </li>
-              ))}
+            {savedThemes.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-field p-2 text-left hover:bg-base-200"
+                  onClick={() => chooseTheme('custom', item.id)}
+                >
+                  {item.name}
+                </button>
+              </li>
+            ))}
           </ul>
         </div>
 
-        {hasProfileThemeAccess && (
-          <div className="dropdown w-full">
-            <div tabIndex={0} role="button" className="btn w-full">
-              Profile theme: {profileThemeLabel}
-            </div>
-            <ul
-              tabIndex={0}
-              className="dropdown-content surface-raised z-50 w-56 max-h-72 overflow-y-auto p-2"
-            >
-              <li>
+        <div className="dropdown w-full">
+          <div tabIndex={0} role="button" className="btn w-full">
+            Profile theme: {profileThemeLabel}
+          </div>
+          <ul
+            tabIndex={0}
+            className="dropdown-content surface-raised z-50 w-56 max-h-72 overflow-y-auto p-2"
+          >
+            <li>
+              <button
+                type="button"
+                className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
+                disabled={saving}
+                onClick={() => void persistThemes(savedThemes, null)}
+              >
+                None
+              </button>
+            </li>
+            {PROFILE_BASE_THEMES.map((item) => (
+              <li key={item}>
                 <button
                   type="button"
                   className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
                   disabled={saving}
-                  onClick={() => void persistThemes(savedThemes, null)}
+                  onClick={() =>
+                    void persistThemes(
+                      savedThemes,
+                      toProfileBaseThemeId(item),
+                    )
+                  }
                 >
-                  None
+                  {item}
                 </button>
               </li>
-              {PROFILE_BASE_THEMES.map((item) => (
-                <li key={item}>
-                  <button
-                    type="button"
-                    className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
-                    disabled={saving}
-                    onClick={() =>
-                      void persistThemes(
-                        savedThemes,
-                        toProfileBaseThemeId(item),
-                      )
-                    }
-                  >
-                    {item}
-                  </button>
-                </li>
+            ))}
+            {savedThemes.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
+                  disabled={saving}
+                  onClick={() => void persistThemes(savedThemes, item.id)}
+                >
+                  {item.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="surface-muted space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">
+            Custom themes
+          </h3>
+          <span className="text-sm text-base-content/70">
+            {savedThemes.length}/10
+          </span>
+        </div>
+        {savedThemes.length > 0 && (
+          <ul className="space-y-2">
+            {savedThemes.map((item) => (
+              <li
+                key={item.id}
+                className="surface flex flex-wrap items-center gap-2 p-2"
+              >
+                <span className="min-w-24 flex-1 font-medium">
+                  {item.name}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => chooseTheme('custom', item.id)}
+                >
+                  Use
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setEditingId(item.id);
+                    setName(item.name);
+                    setPalette(item);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-error btn-outline btn-sm"
+                  disabled={saving}
+                  onClick={() => void deleteTheme(item.id)}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(editingId || savedThemes.length < 10) && (
+          <div className="space-y-3">
+            <Field label="Theme name" required>
+              {(id) => (
+                <input
+                  id={id}
+                  className="input w-full"
+                  maxLength={40}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              )}
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {colorKeys.map((key) => (
+                <Field key={key} label={THEME_COLOR_LABELS[key]}>
+                  {(id) => (
+                    <div className="flex items-center gap-2">
+                      <input
+                        id={id}
+                        type="color"
+                        className="h-10 w-12 cursor-pointer"
+                        value={palette[key]}
+                        onChange={(event) =>
+                          setPalette((previous) => ({
+                            ...previous,
+                            [key]: event.target.value,
+                          }))
+                        }
+                      />
+                      <span className="font-mono text-sm">
+                        {palette[key]}
+                      </span>
+                    </div>
+                  )}
+                </Field>
               ))}
-              {savedThemes.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="w-full rounded-field p-2 text-left hover:bg-base-200 disabled:opacity-50"
-                    disabled={saving}
-                    onClick={() => void persistThemes(savedThemes, item.id)}
-                  >
-                    {item.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={saving || !name.trim()}
+                onClick={() => void saveTheme()}
+              >
+                {saving
+                  ? 'Saving...'
+                  : 'Save theme'}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setEditingId(null);
+                    setName('');
+                    setPalette(DEFAULT_CUSTOM_THEME);
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
-
-      {hasCustomAccess && (
-        <div className="surface-muted space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">
-              Custom themes
-            </h3>
-            <span className="text-sm text-base-content/70">
-              {savedThemes.length}/10
-            </span>
-          </div>
-          {savedThemes.length > 0 && (
-            <ul className="space-y-2">
-              {savedThemes.map((item) => (
-                <li
-                  key={item.id}
-                  className="surface flex flex-wrap items-center gap-2 p-2"
-                >
-                  <span className="min-w-24 flex-1 font-medium">
-                    {item.name}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => chooseTheme('custom', item.id)}
-                  >
-                    Use
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setEditingId(item.id);
-                      setName(item.name);
-                      setPalette(item);
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-error btn-outline btn-sm"
-                    disabled={saving}
-                    onClick={() => void deleteTheme(item.id)}
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {(editingId || savedThemes.length < 10) && (
-            <div className="space-y-3">
-              <Field label="Theme name" required>
-                {(id) => (
-                  <input
-                    id={id}
-                    className="input w-full"
-                    maxLength={40}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                )}
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {colorKeys.map((key) => (
-                  <Field key={key} label={THEME_COLOR_LABELS[key]}>
-                    {(id) => (
-                      <div className="flex items-center gap-2">
-                        <input
-                          id={id}
-                          type="color"
-                          className="h-10 w-12 cursor-pointer"
-                          value={palette[key]}
-                          onChange={(event) =>
-                            setPalette((previous) => ({
-                              ...previous,
-                              [key]: event.target.value,
-                            }))
-                          }
-                        />
-                        <span className="font-mono text-sm">
-                          {palette[key]}
-                        </span>
-                      </div>
-                    )}
-                  </Field>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={saving || !name.trim()}
-                  onClick={() => void saveTheme()}
-                >
-                  {saving
-                    ? 'Saving...'
-                    : 'Save theme'}
-                </button>
-                {editingId && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => {
-                      setEditingId(null);
-                      setName('');
-                      setPalette(DEFAULT_CUSTOM_THEME);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

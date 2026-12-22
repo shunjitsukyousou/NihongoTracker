@@ -1,6 +1,4 @@
-mod common;
-
-use common::{add, call, get, new_server};
+use crate::common::{add, call, get, new_server};
 use serde_json::{json, Value};
 
 fn language(log: &Value) -> &str {
@@ -160,8 +158,8 @@ async fn counts_goals_for_one_language() {
 }
 
 mod search {
-    use super::common::sources::Sources;
-    use super::common::{call, get, server_with};
+    use crate::common::sources::Sources;
+    use crate::common::{call, get, server_with};
     use nihongotracker::store::Store;
     use serde_json::{json, Value};
 

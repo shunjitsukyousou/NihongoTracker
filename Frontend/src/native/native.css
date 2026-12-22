@@ -165,16 +165,6 @@ html[data-native-app="true"][data-native-keyboard="true"] .native-shell-dock {
   margin: 0 auto;
   padding: 1rem;
 }
-.native-toolbar {
-  /* Cover the full width so a selection ring does not show at the sides. */
-  margin-inline: -1rem;
-  padding-inline: 1rem;
-  position: sticky;
-  top: calc(3.5rem + var(--native-safe-top));
-  z-index: 20;
-  background: var(--color-base-200);
-  padding-block: 0.5rem;
-}
 .native-floating-action {
   position: fixed;
   right: calc(1rem + var(--native-safe-right));
@@ -264,7 +254,7 @@ html[data-native-app="true"] .native-profile-info {
 html[data-native-app="true"] .native-profile-info > div {
   align-items: start;
 }
-/* Keep the name on its own line and put the title and supporter badges side by side. */
+/* Keep the name on its own line and put the badges side by side. */
 html[data-native-app="true"] .native-profile-info > .native-profile-name-row {
   flex-direction: row;
   flex-wrap: wrap;
@@ -400,15 +390,6 @@ html[data-native-app="true"][data-native-keyboard="true"]
   .native-customization-save {
   padding-bottom: 0.75rem;
 }
-html[data-native-app="true"] .th-session-content {
-  padding-top: calc(4.5rem + var(--native-safe-top));
-  padding-bottom: calc(1rem + var(--native-safe-bottom));
-  padding-left: calc(1rem + var(--native-safe-left));
-  padding-right: calc(1rem + var(--native-safe-right));
-}
-html[data-native-app="true"] .th-root .th-topbar {
-  top: var(--native-safe-top);
-}
 @media (prefers-reduced-motion: reduce) {
   html[data-native-app="true"] {
     scroll-behavior: auto;
@@ -467,7 +448,7 @@ html[data-native-app="true"] .native-profile-identity {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
 }
 /* Win over the rule that keeps scroll containers inside the page width. */
-html[data-native-app="true"] .native-content :is(.native-chip-row, .native-toolbar) {
+html[data-native-app="true"] .native-content .native-chip-row {
   max-width: none;
 }
 /* Media actions: the main action and the status span the row, the rest share it. */

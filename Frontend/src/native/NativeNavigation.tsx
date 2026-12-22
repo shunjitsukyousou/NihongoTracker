@@ -13,17 +13,16 @@ import { nativeRoute } from "./navigation";
 import Modal from "../components/ui/Modal";
 import Button from "../components/ui/Button";
 import { NativeDirtyContext } from "./NativeDirtyContext";
-import { useNativePush } from "./useNativePush";
 
 const positions = new Map<string, number>();
-const APP_LINK_HOSTS = new Set(["nihongotracker.app", "www.nihongotracker.app"]);
+const APP_LINK_HOST = "nihongotracker.app";
 let launchUrlRead = false;
 
-/** Return the in-app route of a verified site link, or null for other URLs. */
+/** Return the in-app route of a link from a widget or the timer, or null for other URLs. */
 function appLinkRoute(url: string) {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || !APP_LINK_HOSTS.has(parsed.hostname))
+    if (parsed.protocol !== "https:" || parsed.hostname !== APP_LINK_HOST)
       return null;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
@@ -46,7 +45,6 @@ export default function NativeNavigation({
   const clearDirty = useCallback(() => {
     dirty.current = false;
   }, []);
-  useNativePush(user?._id, navigate);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty.current &&

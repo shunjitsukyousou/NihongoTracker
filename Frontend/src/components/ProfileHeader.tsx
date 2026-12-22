@@ -23,7 +23,6 @@ import { useOfflineImage } from '../hooks/useOfflineImage';
 import { useUserDataStore } from '../store/userData';
 import {
   applyAppTheme,
-  canManageCustomThemes,
   getSelectedCustomTheme,
 } from '../utils/appTheme';
 import { useStatsLanguage } from '../store/statsLanguage';
@@ -63,9 +62,7 @@ export default function ProfileHeader() {
       const owner = useUserDataStore.getState().user;
       applyAppTheme(
         localStorage.getItem('theme') || 'system',
-        canManageCustomThemes(owner)
-          ? getSelectedCustomTheme(owner?.settings)
-          : undefined,
+        getSelectedCustomTheme(owner?.settings),
       );
     };
   }, [user?.profileTheme, user?.profileBaseTheme, currentUser]);

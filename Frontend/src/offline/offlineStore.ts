@@ -27,12 +27,7 @@ export type OfflineOperationType =
   | 'stemLog'
   | 'stemAttempt'
   | 'profile'
-  | 'settings'
-  /** Kept so that changes queued by older app versions still type-check. */
-  | 'follow'
-  | 'unfollow'
-  | 'joinClub'
-  | 'leaveClub';
+  | 'settings';
 
 export interface OfflineOperation {
   id: string;

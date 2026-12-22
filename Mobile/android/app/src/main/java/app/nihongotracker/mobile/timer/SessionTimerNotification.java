@@ -26,7 +26,7 @@ final class SessionTimerNotification {
     private static final int NOTIFICATION_ID = 4100;
 
     /**
-     * The web app reads ACTION_VIEW links to this host as in-app routes.
+     * The web app reads ACTION_VIEW links to this host as in-app routes. The app never opens the site.
      * See appLinkRoute in Frontend/src/native/NativeNavigation.tsx.
      */
     private static final String APP_LINK = "https://nihongotracker.app";

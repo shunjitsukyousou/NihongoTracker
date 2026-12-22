@@ -22,7 +22,6 @@ import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
 import { installToastDefaults } from './utils/toastDefaults';
 import {
   applyAppTheme,
-  canManageCustomThemes,
   getSelectedCustomTheme,
   isCustomTheme,
 } from './utils/appTheme';
@@ -55,9 +54,7 @@ if (typeof document !== 'undefined') {
     try {
       const savedUser = JSON.parse(localStorage.getItem('userData') || '{}')
         ?.state?.user;
-      if (canManageCustomThemes(savedUser)) {
-        palette = getSelectedCustomTheme(savedUser.settings);
-      }
+      palette = getSelectedCustomTheme(savedUser?.settings);
     } catch {
       /* Ignore malformed saved state. */
     }

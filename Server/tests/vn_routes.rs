@@ -1,9 +1,8 @@
 //! Routes and endings that the owner adds to a VN, and the route of a VN log.
-mod common;
 
 use axum::Router;
-use common::sources::Sources;
-use common::{add, call, get, server_with};
+use crate::common::sources::Sources;
+use crate::common::{add, call, get, server_with};
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
 

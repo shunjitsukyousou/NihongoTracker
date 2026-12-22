@@ -1,9 +1,8 @@
 //! The current media widget of the profile.
-mod common;
 
 use chrono::{Duration, Utc};
-use common::sources::Sources;
-use common::{add, call, get, new_server, server_with};
+use crate::common::sources::Sources;
+use crate::common::{add, call, get, new_server, server_with};
 use nihongotracker::log::date_text;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};

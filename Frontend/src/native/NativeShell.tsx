@@ -12,7 +12,6 @@ import NativeOnboarding from "./NativeOnboarding";
 import NativeFab from "./NativeFab";
 import NativeSessionBar from "./NativeSessionBar";
 import PullToRefresh from "./PullToRefresh";
-import NativePushPrompt from "./NativePushPrompt";
 import NativeTooltipPress from "./NativeTooltipPress";
 import { useNativeOnboardingStore } from "./onboardingStore";
 
@@ -41,7 +40,6 @@ export default function NativeShell() {
           className="native-content min-w-0 flex-1 bg-base-200"
           data-native-main
         >
-          {route.screen === "home" && <NativePushPrompt />}
           {user ? (
             <Outlet key={route.screen === "settings" ? search : undefined} />
           ) : (

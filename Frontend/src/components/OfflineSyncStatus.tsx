@@ -33,10 +33,6 @@ const OFFLINE_TYPE_LABELS = {
   log: 'Log',
   stemLog: 'STEM log',
   stemAttempt: 'STEM review',
-  follow: 'Follow user',
-  unfollow: 'Unfollow user',
-  joinClub: 'Join club',
-  leaveClub: 'Leave club',
 };
 
 function stemLogText(operation: OfflineOperation) {

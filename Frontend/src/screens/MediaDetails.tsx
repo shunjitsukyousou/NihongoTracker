@@ -9,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getUserLogsFn,
   updateMediaCompletionStatusFn,
-  adminUpdateMediaFn,
 } from '../api/trackerApi';
 import { numberWithCommas } from '../utils/utils';
 import { effectiveLogMinutes } from '../utils/immersionTime';
@@ -18,7 +17,6 @@ import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import { useState, useEffect, useRef } from 'react';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
-import { toast } from 'react-toastify';
 import {
   Search,
   Funnel,
@@ -31,13 +29,9 @@ import {
   Zap,
   LineChart,
   BarChart3,
-  Link2,
   BookOpen,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import Modal from '../components/ui/Modal';
-import Field from '../components/ui/Field';
-import Button from '../components/ui/Button';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { isMobileApp } from '../utils/nativeRuntime';
 
@@ -94,8 +88,6 @@ function MediaDetails() {
   const { getCurrentTime, getDayBounds, formatDateOnly } = useDateFormatting();
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
-  const [jitenLinkModalOpen, setJitenLinkModalOpen] = useState(false);
-  const [jitenDeckInput, setJitenDeckInput] = useState('');
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<
@@ -115,33 +107,6 @@ function MediaDetails() {
   const [chartView, setChartView] = useState<'line' | 'bar'>('line');
   const autoCompletionTriggerRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
-
-  const jitenLinkMutation = useMutation({
-    mutationFn: (jitenDeckId: number | null) => {
-      if (!mediaDocument?._id) throw new Error('Media record is not available');
-      return adminUpdateMediaFn(String(mediaDocument._id), { jitenDeckId });
-    },
-    onSuccess: async () => {
-      toast.success('Jiten deck link updated.');
-      setJitenLinkModalOpen(false);
-      await queryClient.invalidateQueries({
-        queryKey: ['media', mediaDocument?.contentId, mediaDocument?.type],
-      });
-    },
-    onError: () => toast.error('Could not save the Jiten deck link. Check that the deck exists.'),
-  });
-
-  function saveJitenDeckLink() {
-    const raw = jitenDeckInput.trim();
-    const deckIdText =
-      raw.match(/(?:^|\/)(\d+)(?:\/detail)?(?:[/?#].*)?$/)?.[1] ?? raw;
-    const deckId = Number(deckIdText);
-    if (!Number.isSafeInteger(deckId) || deckId <= 0) {
-      toast.error('Enter a valid Jiten deck ID or URL.');
-      return;
-    }
-    jitenLinkMutation.mutate(deckId);
-  }
 
   useEffect(() => {
     if (dateFilter !== 'custom') {
@@ -605,14 +570,6 @@ function MediaDetails() {
 
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
-  const canManageJitenLink =
-    currentUser?.roles === 'admin' || currentUser?.roles === 'mod';
-  const supportsJitenLink = Boolean(
-    mediaDocument &&
-      ['anime', 'manga', 'light-novel', 'vn', 'movie', 'book'].includes(
-        mediaDocument.type
-      )
-  );
   const igdbGameUrl = (() => {
     if (!mediaDocument || mediaDocument.type !== 'game') {
       return null;
@@ -1155,26 +1112,6 @@ function MediaDetails() {
                           </svg>
                           Jiten
                         </a>
-                      )}
-                      {canManageJitenLink && supportsJitenLink && mediaDocument?._id && (
-                        <Button
-                          appearance="outline"
-                          size="sm"
-                          className="gap-2"
-                          onClick={() => {
-                            setJitenDeckInput(
-                              mediaDocument?.jitenDeckId
-                                ? String(mediaDocument.jitenDeckId)
-                                : ''
-                            );
-                            setJitenLinkModalOpen(true);
-                          }}
-                        >
-                          <Link2 className="w-4 h-4" />
-                          {mediaDocument?.jitenDeckId
-                            ? 'Change Jiten deck'
-                            : 'Link Jiten deck'}
-                        </Button>
                       )}
                     </div>
                   </div>
@@ -2138,55 +2075,6 @@ function MediaDetails() {
           </div>
         </div>
       </div>
-
-      <Modal
-        open={jitenLinkModalOpen}
-        onClose={() => setJitenLinkModalOpen(false)}
-        title="Link a Jiten deck"
-        actions={
-          <>
-            {mediaDocument?.jitenDeckId && (
-              <Button
-                variant="error"
-                appearance="outline"
-                loading={jitenLinkMutation.isPending}
-                onClick={() => jitenLinkMutation.mutate(null)}
-              >
-                Remove link
-              </Button>
-            )}
-            <Button
-              appearance="ghost"
-              onClick={() => setJitenLinkModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              loading={jitenLinkMutation.isPending}
-              onClick={saveJitenDeckLink}
-            >
-              Save link
-            </Button>
-          </>
-        }
-      >
-        <Field
-          label="Jiten deck ID or URL"
-          hint="Paste the Jiten deck URL or enter its numeric ID."
-        >
-          {(id) => (
-            <input
-              id={id}
-              className="input w-full"
-              value={jitenDeckInput}
-              onChange={(event) => setJitenDeckInput(event.target.value)}
-              placeholder="https://jiten.moe/decks/media/123/detail"
-              autoFocus
-            />
-          )}
-        </Field>
-      </Modal>
     </div>
   );
 }

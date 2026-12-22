@@ -15,7 +15,7 @@ import app.nihongotracker.mobile.R;
 /** Shared helpers for the home screen widgets. */
 final class Widgets {
     /**
-     * The web app reads ACTION_VIEW links to this host as in-app routes.
+     * The web app reads ACTION_VIEW links to this host as in-app routes. The app never opens the site.
      * See appLinkRoute in Frontend/src/native/NativeNavigation.tsx.
      */
     private static final String APP_LINK = "https://nihongotracker.app";

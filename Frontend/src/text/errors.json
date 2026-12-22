@@ -1,9 +1,4 @@
 {
-  "admin": {
-    "fieldMustBeNumber": "{{field}} must be a number",
-    "mediaNotFound": "Media not found",
-    "nativeTitleRequired": "Native title cannot be empty"
-  },
   "ankiConnect": {
     "unavailable": "Anki did not answer. Open Anki with the AnkiConnect add-on."
   },

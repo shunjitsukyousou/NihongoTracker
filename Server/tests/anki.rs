@@ -1,9 +1,8 @@
 //! Anki decks attached to languages, and their review time from a fake AnkiConnect.
-mod common;
 
 use axum::routing::post;
 use axum::{Json, Router};
-use common::{call, get, server, server_with};
+use crate::common::{call, get, server, server_with};
 use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};

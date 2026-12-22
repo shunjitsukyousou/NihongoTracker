@@ -16,7 +16,6 @@ import {
   unpinActivityFn,
 } from '../api/activitiesApi';
 import { invalidateSocialQueries } from '../utils/socialQueries';
-import { hasEnthusiastAccess } from '../utils/premiumAccess';
 
 import {
   Trash,
@@ -220,7 +219,6 @@ function LogCard({
     chars,
     media,
     mediaTitle,
-    manabeId,
     unknownDate,
   } = log;
   const customTitle = !log.mediaId ? mediaTitle?.trim() || '' : '';
@@ -681,8 +679,7 @@ function LogCard({
     return result.activityId;
   }
 
-  const canPin = Boolean(social) && (pinned || hasEnthusiastAccess(user));
-  const pinLocked = Boolean(social) && !pinned && !hasEnthusiastAccess(user);
+  const canPin = Boolean(social);
   const { mutate: togglePin, isPending: pinPending } = useMutation({
     mutationFn: async () => {
       if (pinned) return unpinActivityFn();
@@ -821,14 +818,6 @@ function LogCard({
                           {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
                           {pinned ? 'Unpin from profile' : 'Pin to profile'}
                         </button>
-                      </li>
-                    )}
-                    {pinLocked && (
-                      <li className="menu-disabled" title="Pinning to your profile is available for Enthusiast and Consumer supporters">
-                        <span className="gap-2">
-                          <Pin className="w-4 h-4" />
-                          Pin to profile
-                        </span>
                       </li>
                     )}
                     <li>
@@ -1320,15 +1309,6 @@ function LogCard({
                     <div className="flex justify-between">
                       <span className="font-medium">User:</span>
                       <span>{logUser}</span>
-                    </div>
-                  ) : null}
-
-                  {manabeId ? (
-                    <div className="flex justify-between">
-                      <span className="font-medium">
-                        Manabe id:
-                      </span>
-                      <span>{manabeId}</span>
                     </div>
                   ) : null}
 

@@ -80,7 +80,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: App -> target
+          # The key must include the features of Server and Stem. Without them, the run keeps an old cache
+          # and compiles many libraries again each time.
+          workspaces: |
+            App -> target
+            Server -> target
+            Stem -> target
 
       - name: Install the frontend packages
         working-directory: Frontend

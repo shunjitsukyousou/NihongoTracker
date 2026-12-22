@@ -7,12 +7,9 @@ const projectDir = fileURLToPath(new URL('..', import.meta.url));
 const frontendDir = path.resolve(projectDir, '../Frontend');
 const webOutput = path.join(frontendDir, 'dist-capacitor');
 const local = process.argv.includes('--local');
-// Push messages need a server with Firebase, and the Rust server has none.
 // The app asks for the address of the computer. A local build already has the one for USB.
 const env = {
   ...process.env,
-  VITE_APP_ENV: process.env.VITE_APP_ENV || (local ? 'development' : 'production'),
-  VITE_PUSH_ENABLED: process.env.VITE_PUSH_ENABLED || 'false',
   VITE_API_BASE_URL: process.env.VITE_API_BASE_URL || (local ? 'http://localhost:3000/api/' : ''),
 };
 

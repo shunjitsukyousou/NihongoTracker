@@ -1,12 +1,11 @@
 //! Search, title pages, lists, and the feed.
-mod common;
 
 use std::fs;
 
 use axum::Router;
 use chrono::{Duration, Utc};
-use common::sources::Sources;
-use common::{add, call, get, new_server, server_with};
+use crate::common::sources::Sources;
+use crate::common::{add, call, get, new_server, server_with};
 use nihongotracker::log::{date_text, new_id};
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
@@ -154,21 +153,6 @@ async fn stores_a_title_with_its_difficulty_only_for_a_log() {
     assert_eq!(get(&app, "/media/tv%20show/tvmaze-2").await["episodes"], 2);
     assert_eq!(error(&app, "GET", "/media/anime/999", json!({})).await, (404, "media.notFound".into()));
     assert_eq!(error(&app, "GET", "/media/nothing/1", json!({})).await.0, 404);
-}
-
-#[tokio::test]
-async fn edits_a_stored_title() {
-    let (_sources, app) = online().await;
-    add(&app, json!({ "type": "vn", "chars": 10, "mediaId": "v2" })).await;
-    let path = format!("/admin/media/{}", get(&app, "/media/vn/v2").await["_id"].as_str().unwrap());
-    let (status, body) = call(&app, "PATCH", &path, json!({ "jitenDeckId": 5, "characters": "500", "title": { "contentTitleEnglish": "Cat" } })).await;
-    assert_eq!((status, &body["media"]["characters"]), (200, &json!(500)));
-    let page = get(&app, "/media/vn/v2").await;
-    assert_eq!((&page["title"]["contentTitleEnglish"], &page["title"]["contentTitleRomaji"]), (&json!("Cat"), &json!("Monogatari")));
-    assert_eq!((&page["jitenDifficulty"], &page["jiten"]["mainDeck"]["deckId"]), (&json!(5.0), &json!(5)));
-    assert_eq!(error(&app, "PATCH", &path, json!({ "episodes": "many" })).await.1, "admin.fieldMustBeNumber");
-    call(&app, "PATCH", &path, json!({ "jitenDeckId": null })).await;
-    assert_eq!(get(&app, "/media/vn/v2").await["jitenDifficulty"], Value::Null);
 }
 
 #[tokio::test]

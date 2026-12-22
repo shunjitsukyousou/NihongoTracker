@@ -337,16 +337,6 @@ export async function removeMediaFromImmersionListFn(payload: {
   };
 }
 
-interface IFeatureFlags {
-  wrapped: boolean;
-  posts: boolean;
-}
-
-export async function getFeatureFlagsFn() {
-  const { data } = await api.get<IFeatureFlags>('features');
-  return data;
-}
-
 export async function getWrappedFn(username: string, year?: number, language?: string) {
   const { data } = await api.get<IWrappedStats>(`users/${username}/wrapped`, {
     params: { year, language },
@@ -898,13 +888,5 @@ export async function getUserAchievementActivityFn(
     `achievements/user/${username}/recent`,
     { params: { limit } }
   );
-  return data;
-}
-
-export async function adminUpdateMediaFn(
-  id: string,
-  payload: Partial<IMediaDocument>
-): Promise<{ message: string; media: IMediaDocument }> {
-  const { data } = await api.patch(`admin/media/${id}`, payload);
   return data;
 }

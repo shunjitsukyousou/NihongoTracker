@@ -1,11 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useUserDataStore } from '../store/userData';
 import { useState } from 'react';
 import { Ellipsis, Settings } from 'lucide-react';
 import { isMobileApp } from '../utils/nativeRuntime';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
-import { useFeatureFlags } from '../hooks/useFeatureFlags';
 
 const TAB_LABELS = {
   stats: 'Stats',
@@ -19,11 +17,6 @@ const TAB_LABELS = {
 function ProfileNavbar({ username }: { username: string | undefined }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
-  const loggedUser = useUserDataStore((state) => state.user);
-  const isAdmin = loggedUser?.roles?.includes('admin');
-  const featureFlags = useFeatureFlags();
-  // Admins see Wrapped before it is turned on, so they can check it.
-  const showWrappedTab = featureFlags.wrapped || Boolean(isAdmin);
 
   const isActive = (path: string) => {
     if (path === `/user/${username}/`) {
@@ -51,7 +44,7 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
     </nav>
     <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
       <nav className="flex flex-col gap-2">
-        {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).filter((tab) => tab !== 'wrapped' || showWrappedTab).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{tab === 'list' ? 'Immersion List' : TAB_LABELS[tab]}</Link>)}
+        {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{tab === 'list' ? 'Immersion List' : TAB_LABELS[tab]}</Link>)}
         <Link to="/settings" className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}><Settings className="h-5 w-5" />Settings</Link>
       </nav>
     </Modal>
@@ -76,16 +69,14 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
               Stats
             </Link>
           </li>
-          {showWrappedTab && (
-            <li>
-              <Link
-                to={`/user/${username}/wrapped`}
-                className={tabClass(`/user/${username}/wrapped`)}
-              >
-                Wrapped
-              </Link>
-            </li>
-          )}
+          <li>
+            <Link
+              to={`/user/${username}/wrapped`}
+              className={tabClass(`/user/${username}/wrapped`)}
+            >
+              Wrapped
+            </Link>
+          </li>
           <li>
             <Link
               to={`/user/${username}/list`}

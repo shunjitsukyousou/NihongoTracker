@@ -83,17 +83,13 @@ async function sendOperation(operation: OfflineOperation) {
     if (payload.isUndone) await axiosInstance.delete(`stem/attempts/${answer.data.attemptId}`);
     return answer;
   }
-  if (type === 'profile') {
-    const form = new FormData();
-    Object.entries(payload.fields as Record<string, string>).forEach(
-      ([key, value]) => form.append(key, value),
-    );
-    return axiosInstance.put('/users', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-  }
-  // Older app versions can have queued club and follow changes. These features no longer exist, so drop them.
-  return { data: { message: 'Discarded' } };
+  const form = new FormData();
+  Object.entries(payload.fields as Record<string, string>).forEach(
+    ([key, value]) => form.append(key, value),
+  );
+  return axiosInstance.put('/users', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
 }
 
 /**

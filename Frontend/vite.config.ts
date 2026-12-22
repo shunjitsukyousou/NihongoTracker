@@ -6,9 +6,6 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
-    define: {
-      __APP_ENV__: JSON.stringify(env.VITE_APP_ENV),
-    },
     plugins: [
       react({
         babel: {
