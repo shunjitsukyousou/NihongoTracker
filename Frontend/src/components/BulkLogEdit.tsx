@@ -249,12 +249,17 @@ export function BulkLogToolbar({
   selectedIds,
   setSelectedIds,
   scopeKey,
+  title = 'Log selection',
+  isSelecting = false,
 }: {
   shownIds: string[];
   loadAllIds: () => Promise<string[]>;
   selectedIds: Set<string>;
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
   scopeKey: string;
+  title?: string;
+  /** The user also selects logs of another kind. */
+  isSelecting?: boolean;
 }) {
   const [loadingAll, setLoadingAll] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -280,14 +285,14 @@ export function BulkLogToolbar({
 
   return (
     <>
-      {isMobileApp() && selectedIds.size === 0 && (
+      {isMobileApp() && selectedIds.size === 0 && !isSelecting && (
         <p className="text-sm text-base-content/70">Hold a log to select it. Then tap other logs to add them.</p>
       )}
       {selectedIds.size > 0 && (
         <div className="surface-muted space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">Log selection</p>
+              <p className="text-sm font-semibold">{title}</p>
               <p className="text-sm text-base-content/70">
                 {`${selectedIds.size} ${plural(selectedIds.size, 'log', 'logs')} selected`}
               </p>
@@ -339,16 +344,19 @@ export function SelectableLogRow({
   ids,
   selectedIds,
   setSelectedIds,
+  isSelecting = false,
   children,
 }: {
   ids: string[];
   selectedIds: Set<string>;
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
+  /** The user also selects other logs of the list, so a tap selects this one too. */
+  isSelecting?: boolean;
   children: ReactNode;
 }) {
   const selected = ids.every((id) => selectedIds.has(id));
   const mobile = isMobileApp();
-  const selectionMode = selectedIds.size > 0;
+  const selectionMode = isSelecting || selectedIds.size > 0;
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const held = useRef(false);

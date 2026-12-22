@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { dayOf } from '../stem/studyDays';
 import { useUserDataStore } from '../store/userData';
+import { KEEP_SCROLL } from '../utils/keepScroll';
 import { completeRange, periodRange, type DayRange, type PeriodName } from '../utils/period';
 import { useTimezone } from './useTimezone';
 
@@ -23,7 +24,7 @@ export function usePeriod() {
           else next.delete(key);
         return next;
       },
-      { replace: true },
+      KEEP_SCROLL,
     );
   const range = period === 'custom' ? completeRange(typed) : periodRange(period, today, weekStartsOn);
   return { today, period, range, typed, setPeriod };

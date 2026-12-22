@@ -29,8 +29,6 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] **Statistics without the computer:** the phone shows only the pages that it opened before.
 - [ ] **Notes and Retire on the phone:** they need the computer. Only the answers of a review wait on the phone.
 - [ ] **XP of a waiting log:** the lists on the phone show it only when the computer has the log, because the computer computes it. The animation comes then.
-- [ ] **Mixed log lists:** with Both, you select only language logs. STEM logs need the switch on STEM.
-- [ ] **STEM logs on the profile:** the list has no filters of its own. A button opens the STEM log list, which has them.
 - [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, and change the ones that wait.
 - [ ] **Statuses without the computer:** a waiting log changes the status of its sections only when the computer has it.
 - [ ] **Statuses with two computers:** when both finish different sections of a chapter before a sync, the chapter follows only with the next change of one of its sections.

@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { choose, expect, test } from './test';
+import { addLog, choose, expect, test } from './test';
 
 /**
  * Runs the page as the Android app, connected to the server. SecureStorage is in localStorage, and
@@ -225,4 +225,25 @@ test('goes back from an exercise to its resource without history', async ({ page
   await expect(page.getByText('Calculus').first()).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('nihongo:native-back', { cancelable: true })));
   await expect(page).toHaveURL(new RegExp(`/stem/resources/${book._id}\\?tab=exercises$`));
+});
+
+test('selects logs of both kinds on the phone', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 30, note: 'Lecture' } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await asPhone(page, request, baseURL!);
+  await page.goto('/records');
+  const row = (text: string) => page.getByRole('checkbox', { name: 'Select log' }).filter({ hasText: text });
+  await expect(row('Lecture')).toBeVisible();
+
+  // Hold the language log, then a tap selects the STEM log too.
+  await row('Podcast').hover();
+  await page.mouse.down();
+  await expect(row('Podcast')).toBeChecked();
+  await page.mouse.up();
+  await row('Lecture').getByText('Lecture').click();
+  await expect(row('Lecture')).toBeChecked();
+  await expect(page.getByRole('toolbar', { name: 'Selected STEM logs' })).toContainText('1 STEM log selected');
+  await expect(page.getByText('Language logs')).toBeVisible();
+  await expect(page).toHaveURL(/\/records$/);
 });

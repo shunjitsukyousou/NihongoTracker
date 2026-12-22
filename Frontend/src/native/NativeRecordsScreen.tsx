@@ -16,9 +16,11 @@ import { SkeletonCard } from "../components/ui/Skeleton";
 import { useTimezone } from "../hooks/useTimezone";
 import { useNativePageState } from "./useNativePageState";
 import { useStudyScope } from "../store/studyScope";
-import StemLogCard from "../stem/components/StemLogCard";
+import SelectableStemLog from "../stem/components/SelectableStemLog";
+import StemSelectionBar from "../stem/components/StemSelectionBar";
 import StemLogList from "../stem/components/StemLogList";
 import { useStemLogPages, useStemTopics } from "../stem/queries";
+import { useStemSelection } from "../stem/useStemSelection";
 import { dayRange } from "../stem/studyDays";
 import { mixLogs } from "../utils/mixLogs";
 import QueryError from "../components/ui/QueryError";
@@ -136,6 +138,11 @@ export default function NativeRecordsScreen() {
       hasMore: withStem && stem.query.hasNextPage,
     },
   );
+  const stemSelection = useStemSelection(
+    mixed.items.flatMap((entry) => (entry.side === "second" ? [entry.item] : [])),
+    JSON.stringify([stemFilter, withStem]),
+  );
+  const isSelecting = selectedIds.size > 0 || stemSelection.chosen.length > 0;
   const isPending = query.isPending || (withStem && stem.query.isPending);
   const resetFilters = () => {
     setSearchText("");
@@ -306,7 +313,10 @@ export default function NativeRecordsScreen() {
         </div>
       )}
       {scope !== "stem" && !isPending && <div className="space-y-3">
-        {logs.length > 0 && <BulkLogToolbar
+        {stemSelection.chosen.length > 0 && <StemSelectionBar selection={stemSelection} isMixed />}
+        {mixed.items.length > 0 && <BulkLogToolbar
+          title={scope === "both" ? "Language logs" : undefined}
+          isSelecting={isSelecting}
           shownIds={logs.filter((log) => !log.offlineStatus).map((log) => log._id)}
           loadAllIds={async () => {
             const all = await getUserLogsFn(user!.username, {
@@ -324,10 +334,10 @@ export default function NativeRecordsScreen() {
           scopeKey={JSON.stringify([user?.username, filters])}
         />}
         {mixed.items.map(({ side, item: log }) => (
-          side === "second" ? <StemLogCard key={log._id} log={log} tree={tree} /> :
+          side === "second" ? <SelectableStemLog key={log._id} log={log} tree={tree} selection={stemSelection} isSelecting={isSelecting} /> :
           log.offlineStatus ? <LogCard key={log._id} log={log} user={user?.username} /> :
-          <SelectableLogRow key={log._id} ids={[log._id]} selectedIds={selectedIds} setSelectedIds={setSelectedIds}>
-            <LogCard log={log} user={user?.username} selectionMode={selectedIds.size > 0} />
+          <SelectableLogRow key={log._id} ids={[log._id]} selectedIds={selectedIds} setSelectedIds={setSelectedIds} isSelecting={isSelecting}>
+            <LogCard log={log} user={user?.username} selectionMode={isSelecting} />
           </SelectableLogRow>
         ))}
       </div>}
