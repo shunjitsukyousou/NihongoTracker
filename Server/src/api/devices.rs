@@ -1,6 +1,7 @@
 //! The phone port, the pairing of phones, API keys, and the session that other programs share.
 use std::net::Ipv4Addr;
 use std::sync::MutexGuard;
+use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::{Path, Request, State};
@@ -15,7 +16,13 @@ use tokio::sync::oneshot;
 use super::{App, Body, FromPhone, PhoneId};
 use crate::error::{ApiError, Result};
 use crate::store::{Change, Kind};
+use crate::notifications::{self, New};
 use crate::{devices, uploads, user};
+
+/// The time between two tries to open the phone port.
+const PORT_RETRY: Duration = Duration::from_secs(20);
+/// The kind of the notification about a phone port that does not open.
+const PORT_PROBLEM: &str = "phone_port";
 
 /// The running server for phones.
 pub struct PhoneServer {
@@ -69,13 +76,74 @@ impl App {
         self.phone_server.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Starts the phone port again after a restart of the computer.
+    fn phone_problem(&self) -> MutexGuard<'_, Option<String>> {
+        self.phone_problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn allows_phones(&self) -> bool {
+        self.store().documents(Kind::PhoneAccess).next().is_some()
+    }
+
+    /// Starts the phone port again after a restart of the computer. While another program uses the
+    /// port, it tries again every `PORT_RETRY`.
     pub async fn resume_phone_access(&self) {
-        let is_allowed = self.store().documents(Kind::PhoneAccess).next().is_some();
-        if is_allowed {
-            if let Err(error) = self.open_phone_port().await {
-                crate::problems::report(format!("Phones cannot connect: {error}"));
+        if !self.allows_phones() || self.try_phone_port().await {
+            return;
+        }
+        let app = self.clone();
+        tokio::spawn(async move {
+            let mut is_told = false;
+            loop {
+                tokio::time::sleep(PORT_RETRY).await;
+                // The user can turn phones off, or the app can close, in the meantime.
+                if app.phone_problem().is_none() || !app.allows_phones() || app.try_phone_port().await {
+                    return;
+                }
+                // The first failure can come from the last run of the app, which still closes.
+                if !is_told {
+                    is_told = true;
+                    app.tell_phone_problem();
+                }
             }
+        });
+    }
+
+    async fn try_phone_port(&self) -> bool {
+        match self.open_phone_port().await {
+            Ok(()) => {
+                *self.phone_problem() = None;
+                if let Err(error) = notifications::delete_of(&mut self.store(), PORT_PROBLEM) {
+                    crate::problems::report(format!("Could not delete a notification: {error}"));
+                }
+                true
+            }
+            Err(error) => {
+                crate::problems::report(format!("Phones cannot connect: {error}"));
+                *self.phone_problem() = Some(error.message);
+                false
+            }
+        }
+    }
+
+    fn tell_phone_problem(&self) {
+        let Some(problem) = self.phone_problem().clone() else { return };
+        let new = New {
+            kind: "system",
+            title: "Your phone cannot connect to this computer".into(),
+            title_key: None,
+            body: Some(format!("{problem}. Close the program that uses the port, or restart the computer.")),
+            body_key: None,
+            link: Some("/settings?tab=advanced".into()),
+            entity_type: Some(PORT_PROBLEM),
+            entity_id: None,
+            meta: serde_json::Map::new(),
+            expire_at: None,
+        };
+        let mut store = self.store();
+        let saved = notifications::delete_of(&mut store, PORT_PROBLEM)
+            .and_then(|()| store.apply(vec![notifications::create(new, chrono::Utc::now())]));
+        if let Err(error) = saved {
+            crate::problems::report(format!("Could not save a notification: {error}"));
         }
     }
 
@@ -111,6 +179,7 @@ impl App {
     }
 
     fn close_phone_port(&self) {
+        *self.phone_problem() = None;
         if let Some(server) = self.phone_server().take() {
             let _ = server.stop.send(());
         }
@@ -139,9 +208,11 @@ impl App {
 
     fn phone_access(&self) -> Value {
         let port = self.phone_server().as_ref().map(|server| server.port);
+        let problem = self.phone_problem().clone();
         let addresses = || devices::addresses().into_iter().map(|ip| format!("{ip}:{}", port.unwrap_or_default()));
         json!({
-            "enabled": port.is_some(),
+            "enabled": port.is_some() || problem.is_some(),
+            "problem": problem,
             "addresses": if port.is_some() { addresses().collect() } else { Vec::new() },
             "phones": devices::phones(&self.store()),
         })
@@ -157,11 +228,14 @@ pub async fn set_access(State(app): State<App>, Body(body): Body) -> Result<Json
     let id = || "access".to_string();
     if enabled {
         app.open_phone_port().await?;
+        *app.phone_problem() = None;
+        notifications::delete_of(&mut app.store(), PORT_PROBLEM)?;
         app.store().apply(vec![Change::Put(Kind::PhoneAccess, id(), json!({}))])?;
     } else {
         app.store().apply(vec![Change::Delete(Kind::PhoneAccess, id())])?;
         app.pairing.clear();
         app.close_phone_port();
+        notifications::delete_of(&mut app.store(), PORT_PROBLEM)?;
     }
     Ok(Json(app.phone_access()))
 }

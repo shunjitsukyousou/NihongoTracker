@@ -22,7 +22,7 @@ use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id, parse_date};
 use crate::notifications::{self, New};
 use crate::stem::Stem;
-use crate::store::{Change, Kind, Store, LAST_SENT};
+use crate::store::{Store, LAST_SENT};
 use crate::uploads;
 
 const ROOT: &str = "nihongotracker";
@@ -462,10 +462,7 @@ pub fn forget_failure(store: &mut Store) -> Result<()> {
     if store.sync_info(FAILING_SINCE).is_none() {
         return Ok(());
     }
-    let shown = store.documents(Kind::Notification).filter(|item| item["entityType"] == FAILURE);
-    let ids = shown.filter_map(|item| item["_id"].as_str());
-    let changes: Vec<Change> = ids.map(|id| Change::Delete(Kind::Notification, id.into())).collect();
-    store.apply(changes)?;
+    notifications::delete_of(store, FAILURE)?;
     store.set_sync_info(&[(FAILING_SINCE, None), (FAILURE_SHOWN, None)])
 }
 
@@ -488,6 +485,7 @@ pub fn parse_repository(text: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::log::Log;
+    use crate::store::{Change, Kind};
     use crate::user::{ensure_owner, owner_id};
     use std::sync::Mutex as StdMutex;
 
