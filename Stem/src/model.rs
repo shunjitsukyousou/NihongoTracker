@@ -166,6 +166,9 @@ pub struct Log {
     pub resource_id: Option<String>,
     #[serde(default)]
     pub sections: Vec<String>,
+    /// The sections that this log changed to done. Without the log, they are not done.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done_sections: Vec<String>,
     #[serde(default)]
     pub topics: Vec<String>,
     #[serde(default, serialize_with = "optional_number")]

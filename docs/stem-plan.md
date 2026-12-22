@@ -239,7 +239,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 ```
 
 - `status` is `not-started`, `in-progress`, or `done`.
-- Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". Without a count that you set, it is the highest exercise number logged in the section. A log starts its sections, and the log form can set them to done. A chapter follows its sections. You can also set `status` by hand.
+- Sections are ordered, in two levels. `exerciseCount` gives "31 of 46 done". Without a count that you set, it is the highest exercise number logged in the section. A log starts its sections, and the log form can set them to done. A deleted log takes that back. A chapter follows its sections. You can also set `status` by hand.
 - Bulk add: paste a table of contents, one line per section, with indentation for subsections.
 
 ### Log

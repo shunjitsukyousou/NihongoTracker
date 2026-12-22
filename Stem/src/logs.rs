@@ -213,8 +213,7 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) 
     if done.iter().flatten().any(|section| !log.sections.contains(section)) {
         return Err(Error::invalid("doneSections"));
     }
-    let before = store.logs().get(&log.id).map_or(&[][..], |log| &log.sections);
-    let mut changes = resources::study(store, before, &log.sections, done.as_deref());
+    let mut changes = resources::save_log(store, &mut log, done.as_deref());
     changes.push(Change::put(log));
     changes.extend(rows.changes);
     store.apply(changes)
@@ -247,6 +246,7 @@ pub fn create(store: &mut Store, body: &Value, operation: Option<&str>) -> Resul
         date: now,
         resource_id: None,
         sections: Vec::new(),
+        done_sections: Vec::new(),
         topics: Vec::new(),
         minutes: None,
         pages: None,
@@ -302,20 +302,22 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
 /// Deletes logs with their attempts. Returns the number of logs.
 pub fn delete_many(store: &mut Store, body: &Value) -> Result<usize> {
     let logs = read_many(store, body)?;
-    let changes = logs.iter().flat_map(|log| removal(store, &log.id)).collect();
-    store.apply(changes)?;
-    Ok(logs.len())
+    let count = logs.len();
+    store.apply(removal(store, &logs))?;
+    Ok(count)
 }
 
-fn removal(store: &Store, id: &str) -> Vec<Change> {
-    let own = store.attempts().values().filter(|attempt| attempt.log_id.as_deref() == Some(id));
+fn removal(store: &Store, logs: &[Log]) -> Vec<Change> {
+    let is_gone = |attempt: &&Attempt| logs.iter().any(|log| attempt.log_id.as_ref() == Some(&log.id));
+    let own = store.attempts().values().filter(is_gone);
     let mut changes: Vec<Change> = own.map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
-    changes.push(Change::Delete(Kind::Log, id.into()));
+    changes.extend(logs.iter().map(|log| Change::Delete(Kind::Log, log.id.clone())));
+    changes.extend(resources::delete_logs(store, logs));
     changes
 }
 
 /// Deletes a log with its attempts. An exercise that another log or a review tried stays.
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {
-    find(store, id)?;
-    store.apply(removal(store, id))
+    let log = find(store, id)?.clone();
+    store.apply(removal(store, &[log]))
 }

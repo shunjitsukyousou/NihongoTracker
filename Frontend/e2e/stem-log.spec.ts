@@ -180,4 +180,17 @@ test('starts and finishes sections from a log', async ({ page, request }) => {
   await page.getByRole('dialog').getByRole('button', { name: /^(Add|Save)/ }).click();
   await expect(status('Three')).toHaveText('Not started');
   await expect(status('One')).toHaveText('In progress');
+
+  // The newest log finished the section, so it is not done without that log.
+  for (const left of ['In progress', 'Not started']) {
+    await page.goto('/stem/logs');
+    await page.getByRole('button', { name: 'Options for the log of Book' }).first().click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    const deleted = page.waitForResponse((answer) => answer.request().method() === 'DELETE');
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    expect((await deleted).ok()).toBe(true);
+    await page.goto(`/stem/resources/${book.id}`);
+    await expect(status('Two')).toHaveText(left);
+    await expect(status('One')).toHaveText(left);
+  }
 });
