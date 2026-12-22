@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: phase 1 (the server part) and phase 2 (the screens and the phone without the computer) are built. Phase 3 (reviews and the problem timer) is built too. The other phases wait for your go-ahead, and [later.md](later.md) lists all open work. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
+Status: phase 1 (the server part) and phase 2 (the screens and the phone without the computer) are built. Phase 3 (reviews and the problem timer) and phase 4 (XP and levels) are built too. The other phases wait for your go-ahead, and [later.md](later.md) lists all open work. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
 
 ## Goal
 
@@ -131,7 +131,7 @@ The real code made these changes necessary or safer. None of them changes a deci
 | --- | --- | --- | --- |
 | Link between an attempt and a log | The exercise had `logId` | The attempt has `logId` and `order` (its row) | An exercise that you redo belongs to more than one log |
 | First try, redo, review | Stored on the attempt | The server finds the first try from the dates. The attempt stores only whether it came from a log or a review | You can add an older log later, and two computers can both record a first try |
-| XP of an attempt | Stored from the start | Not stored yet. Phase 4 adds it | The records already have all values of the formula |
+| XP of an attempt | Stored from the start | Not stored. Phase 4 computes it on each request | The records already have all values of the formula |
 | ID of an exercise | Two records, which the server joins after a sync | The ID comes from the resource, section, and number, so both computers make the same record | No join can fail or lose an attempt |
 | Deleted topic | Removed from every record | Its records and children read as its parents. A record of a deleted field still counts for the subject | A rewrite of all records could undo a change of the other computer |
 | Deleted subject | Its fields move to its parents, but it has none | The app refuses while the subject has fields of its own | The fields would become subjects |
@@ -459,7 +459,8 @@ Time and exercise statistics do not split. A log on two topics shows its full ti
 - **First try:** right gives 2 XP × your difficulty rating (2 to 10 XP). Wrong gives none.
 - **Review or redo:** right gives 1 XP × FSRS's difficulty of the exercise, rounded (1 to 10 XP). Wrong gives none. A first try gives first-try XP only once per exercise.
 - **Resource level:** both are multiplied by the multiplier of the resource level: level 1 ×0.5, 2 ×0.75, 3 ×1, 4 ×1.5, 5 ×2. An exercise without a resource uses ×1.
-- Each attempt stores its base XP (before the multiplier) with a formula version. The server applies the multiplier of the current resource level on each request, so a change of level changes past XP at once, and the sync never has to rewrite attempts.
+- No XP is stored. The server computes the XP of each attempt from the ratings, the tries, and the current resource level on each request, so a change of any of them changes past XP at once, and the sync never has to rewrite attempts. (The first version of the plan stored a base XP. It would go stale after an edit or a sync, because an older try can arrive later.)
+- FSRS's difficulty is the one before the try, so it is the difficulty that you faced.
 
 What this means:
 

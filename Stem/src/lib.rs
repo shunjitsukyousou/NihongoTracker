@@ -16,8 +16,10 @@ mod seeds;
 mod store;
 mod topics;
 mod views;
+mod xp;
 
 pub use api::{router, Stem};
 pub use error::{Error, Result};
 pub use reviews::DayOf;
 pub use store::{Store, SCHEMA_VERSION};
+pub use xp::{TopicXp, Xp};

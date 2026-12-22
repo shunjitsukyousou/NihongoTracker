@@ -3,6 +3,7 @@ import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import type { ILog, SearchResultType } from '../types';
 import { getStemExercisesFn, getStemLogsFn, getStemResourceFn, getStemResourcesFn, getStemReviewsFn, getStemTopicsFn } from '../api/stemApi';
+import { getLevelsFn } from '../api/levelsApi';
 import { LOG_PAGE, RECENT_LOGS, weekFilter } from '../stem/filters';
 import { activeResources } from '../stem/resourceProgress';
 import { rememberMedia } from './mediaCache';
@@ -26,6 +27,7 @@ async function prefetchStem(sameAccount: () => boolean) {
     getStemResourcesFn(),
     getStemTopicsFn(),
     getStemReviewsFn(),
+    getLevelsFn(),
     getStemLogsFn(RECENT_LOGS),
     getStemLogsFn(week),
     getStemLogsFn({ page: 1, limit: LOG_PAGE }),

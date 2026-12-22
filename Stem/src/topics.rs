@@ -89,7 +89,7 @@ impl<'a> Tree<'a> {
         self.parents.contains_key(id)
     }
 
-    fn parents(&self, id: &str) -> &[&'a str] {
+    pub fn parents(&self, id: &str) -> &[&'a str] {
         self.parents.get(id).map_or(&[], Vec::as_slice)
     }
 
@@ -130,6 +130,16 @@ impl<'a> Tree<'a> {
     fn without_ancestors(&self, ids: &[&'a str]) -> Vec<&'a str> {
         let above: HashSet<&str> = ids.iter().flat_map(|id| self.above(id)).collect();
         ids.iter().copied().filter(|id| !above.contains(id)).collect()
+    }
+
+    /// The topics of a record that have no other topic of the record below them.
+    pub fn lowest(&self, ids: &[String]) -> Vec<&'a str> {
+        self.without_ancestors(&self.resolve(ids))
+    }
+
+    /// Whether a topic is the other one, or below it.
+    pub fn is_in(&self, id: &str, other: &str) -> bool {
+        id == other || self.above(id).contains(other)
     }
 
     /// All topics above a topic, without the topic.

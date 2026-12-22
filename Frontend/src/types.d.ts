@@ -1299,11 +1299,19 @@ declare global {
   }
 }
 
-/**
- * Mirror of Backend/src/types.ts ILogCelebration: post-log feedback payload
- * returned inline by POST /logs.
- */
+/** A level that went up, with the progress on the new level. */
+export interface INamedLevelUp {
+  name: string;
+  from: number;
+  to: number;
+  xp: ILogCelebration['xp'];
+}
+
+/** The animation after a log. `POST /logs` returns it for a language log. */
 export interface ILogCelebration {
+  /** Names another level than the main one, such as STEM. */
+  name?: string;
+  levelUps?: INamedLevelUp[];
   xpGained: number;
   streak: number;
   levelUp?: { from: number; to: number };

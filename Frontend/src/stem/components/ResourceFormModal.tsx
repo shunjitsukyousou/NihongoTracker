@@ -7,6 +7,7 @@ import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { numberText } from '../../utils/numberText';
 import { KIND_LABELS, LEVEL_LABELS, LEVELS, STATUS_LABELS, UNIT_LABELS } from '../labels';
 import { useStemChange, useStemResources } from '../queries';
 import {
@@ -238,6 +239,7 @@ export default function ResourceFormModal({ resource, onClose, onSaved }: Resour
           <LevelChoice
             value={values.level}
             onChange={(level) => set({ level })}
+            resource={resource}
             others={resources.filter((other) => other._id !== resource?._id)}
           />
         </Field>
@@ -315,11 +317,15 @@ function LevelChoice({
   value,
   onChange,
   others,
+  resource,
 }: {
   value: Rating | null;
   onChange: (level: Rating) => void;
   others: StemResource[];
+  /** The saved resource. Another level changes the XP of its past exercises too. */
+  resource?: StemResource;
 }) {
+  const change = resource && value ? Math.round(resource.xpAtLevels[value - 1] - resource.xpAtLevels[resource.level - 1]) : 0;
   return (
     <div role="radiogroup" aria-label="Level" className="min-w-0 space-y-1">
       {LEVELS.map((level) => {
@@ -345,6 +351,11 @@ function LevelChoice({
           </label>
         );
       })}
+      {resource && value && change !== 0 && (
+        <p role="status" className="pt-1 text-sm">
+          {LEVEL_LABELS[resource.level]} to {LEVEL_LABELS[value]}: {numberText(Math.abs(change))} XP {change > 0 ? 'more' : 'less'}
+        </p>
+      )}
     </div>
   );
 }

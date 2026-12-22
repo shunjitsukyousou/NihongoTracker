@@ -196,3 +196,27 @@ async fn a_review_day_follows_the_settings_of_the_user() {
     }
     assert!(days[0] > days[1], "{days:?}");
 }
+
+#[tokio::test]
+async fn the_main_level_counts_languages_and_stem() {
+    let app = router(new_app(), None);
+    assert_eq!(get(&app, "/levels").await["total"]["xp"], 0.0);
+    add(&app, json!({ "type": "audio", "time": 60 })).await;
+    add(&app, json!({ "type": "audio", "time": 60, "language": "zh" })).await;
+    let topic = algebra(&app).await;
+    let rows: Vec<Value> = (0..20).map(|_| json!({ "topics": [topic], "difficulty": 5, "result": "right" })).collect();
+    let (status, log) = call(&app, "POST", "/stem/logs", json!({ "exercises": rows })).await;
+    assert_eq!((status, &log["xp"]), (201, &json!(200)));
+
+    let levels = get(&app, "/levels").await;
+    assert_eq!(levels["total"], json!({ "xp": 470.0, "level": 2, "levelXp": 353, "nextLevelXp": 717 }));
+    assert_eq!((&levels["languages"]["xp"], &levels["languages"]["byLanguage"]["zh"]["xp"]), (&json!(270.0), &json!(135.0)));
+    assert_eq!((&levels["languages"]["listening"]["xp"], &levels["languages"]["reading"]["xp"]), (&json!(270.0), &json!(0.0)));
+    assert_eq!((&levels["stem"]["level"], &levels["stem"]["topics"][&topic]["ownXp"]), (&json!(1), &json!(200.0)));
+
+    let stats = get(&app, "/users/me").await["stats"].clone();
+    assert_eq!((&stats["userXp"], &stats["userLevel"], &stats["listeningXp"]), (&json!(470), &json!(2), &json!(270)));
+    let saved = add(&app, json!({ "type": "audio", "time": 120 })).await;
+    assert_eq!(saved["celebration"]["xp"]["current"], 740, "the animation of a language log shows the same total");
+    assert_eq!(saved["celebration"]["levelUp"], json!({ "from": 2, "to": 3 }));
+}

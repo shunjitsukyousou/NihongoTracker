@@ -2,7 +2,7 @@
 
 STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
 
-This crate has topics, resources, sections, logs, exercises, attempts, reviews, and what the sync and the backups need. It has no XP or statistics yet. The screens are in `Frontend/src/stem/`.
+This crate has topics, resources, sections, logs, exercises, attempts, reviews, XP, and what the sync and the backups need. It has no statistics yet. The screens are in `Frontend/src/stem/`.
 
 ```bash
 cargo test
@@ -30,6 +30,7 @@ cargo clippy --all-targets
 | `exercises.rs` | Exercises and attempts |
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
+| `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -63,7 +64,6 @@ cargo clippy --all-targets
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
-- An attempt has no XP yet. The records have all values that the XP formula needs.
 
 ### Reviews
 
@@ -71,6 +71,15 @@ cargo clippy --all-targets
 - The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
 - A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
 - The desired retention is one record (`settings`), which all computers share.
+
+### XP
+
+- Only a right try gives XP. The first try of an exercise gives 2 XP for each point of its difficulty. A later one gives the difficulty of FSRS before that try, from 1 to 10, as a whole number.
+- The level of the resource multiplies both: ×0.5, ×0.75, ×1, ×1.5, or ×2. An exercise without a resource has ×1. A deleted resource keeps its multiplier.
+- XP is not in the database. `exercises::tried` computes it from the tries on each request. So an edit, another resource level, or the sync changes past XP at once.
+- The XP of an exercise goes to its lowest topics. It splits between the subjects by `shares`, then evenly between the topics of a subject, then evenly between the parents of a topic. So a topic is the sum of the topics below it and of its own part.
+- An exercise whose subject was deleted counts only for STEM as a whole.
+- `Stem::xp` gives the sums to `Server/`, which adds the levels (`GET /api/levels`). This crate knows no level curve.
 
 ### Sync
 

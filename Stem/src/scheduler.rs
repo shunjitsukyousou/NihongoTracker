@@ -25,11 +25,12 @@ impl Default for Fsrs {
     }
 }
 
-impl Scheduler for Fsrs {
-    fn interval(&self, tries: &[Try], retention: f64) -> f64 {
+impl Fsrs {
+    /// The memory and the interval after each try.
+    fn states(&self, tries: &[Try], retention: f64) -> Vec<(MemoryState, f32)> {
+        let mut found = Vec::new();
         let mut memory: Option<MemoryState> = None;
-        let mut last = tries[0].day;
-        let mut interval = 0.0;
+        let Some(mut last) = tries.first().map(|first| first.day) else { return found };
         for Try { day, is_right } in tries {
             let elapsed = u32::try_from((*day - last).num_days()).unwrap_or(0);
             last = *day;
@@ -37,9 +38,21 @@ impl Scheduler for Fsrs {
             let Ok(next) = self.0.next_states(memory, retention as f32, elapsed) else { break };
             let next = if *is_right { next.good } else { next.again };
             memory = Some(next.memory);
-            interval = next.interval;
+            found.push((next.memory, next.interval));
         }
-        f64::from(interval)
+        found
+    }
+
+    /// The difficulty of the exercise after each try, from 1 to 10. In FSRS-6 it depends only on the
+    /// results, so another day rule or retention changes no XP.
+    pub fn difficulties(&self, tries: &[Try]) -> Vec<f64> {
+        self.states(tries, 0.9).into_iter().map(|(memory, _)| f64::from(memory.difficulty)).collect()
+    }
+}
+
+impl Scheduler for Fsrs {
+    fn interval(&self, tries: &[Try], retention: f64) -> f64 {
+        self.states(tries, retention).last().map_or(0.0, |(_, interval)| f64::from(*interval))
     }
 }
 
@@ -89,6 +102,20 @@ mod tests {
         let tries = [Try { day, is_right: false }, Try { day, is_right: true }];
         assert!(due_on(&Fsrs::default(), &tries, 0.9).unwrap() > day);
         assert_eq!(due_on(&Fsrs::default(), &[], 0.9), None);
+    }
+
+    #[test]
+    fn a_wrong_try_makes_an_exercise_harder() {
+        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        let of = |results: &str, step: u64| -> Vec<f64> {
+            let tries = results.chars().zip(0..);
+            let tries: Vec<Try> =
+                tries.map(|(result, index)| Try { day: start + Days::new(index * step), is_right: result == 'r' }).collect();
+            Fsrs::default().difficulties(&tries).into_iter().map(f64::round).collect()
+        };
+        assert_eq!(of("wrw", 5), [6.0, 6.0, 9.0]);
+        assert_eq!(of("rr", 5), [2.0, 2.0]);
+        assert_eq!(of("wrwr", 0), of("wrwr", 40), "the days change nothing");
     }
 
     #[test]

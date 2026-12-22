@@ -49,6 +49,7 @@ test('logs exercises, does one again, and edits the log', async ({ page, request
   await expect(page.getByText('STEM log added')).toBeVisible();
   await expect(page.getByText('8 of 8 exercises · 75% right first try · 1 h 30 min')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Awesome!' }).click();
   // Number 3 again: the form knows it, and starts with the same section and the next number.
   await page.getByRole('link', { name: 'Log', exact: true }).click();
   await page.getByRole('button', { name: 'One more exercise of Combinatorics' }).click();

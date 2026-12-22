@@ -14,6 +14,7 @@ use crate::views::{
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
+use crate::xp::{self, Xp};
 use crate::{exercises, input, logs, resources, topics};
 
 const PAGE: usize = 50;
@@ -49,6 +50,11 @@ impl Stem {
     /// A panic in another request does not break the store, because SQLite saves before memory.
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The XP of all STEM study, for the levels of the host.
+    pub fn xp(&self) -> Xp {
+        xp::read(&self.store())
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.

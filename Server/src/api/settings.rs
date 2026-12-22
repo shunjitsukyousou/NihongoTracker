@@ -49,13 +49,13 @@ pub async fn update_profile(State(app): State<App>, parts: Multipart) -> Result<
     let form = read_form(parts).await?;
     let mut store = app.store();
     settings::update_profile(&mut store, &app.uploads, &form)?;
-    Ok(Json(user::authenticated(&store)))
+    Ok(Json(user::authenticated(&store, app.stem_xp())))
 }
 
 pub async fn clear_data(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let mut store = app.store();
     settings::clear_data(&mut store, &app.uploads, &body)?;
-    Ok(Json(json!({ "message": "User data cleared", "user": user::authenticated(&store) })))
+    Ok(Json(json!({ "message": "User data cleared", "user": user::authenticated(&store, app.stem_xp()) })))
 }
 
 pub async fn stats_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
@@ -90,24 +90,24 @@ pub async fn immersion_languages(State(app): State<App>, Body(body): Body) -> Re
     let mut store = app.store();
     let change = user::change(&store, |user| user["settings"]["immersionLanguages"] = languages::list_value(&codes));
     store.apply(vec![change])?;
-    Ok(Json(user::authenticated(&store)))
+    Ok(Json(user::authenticated(&store, app.stem_xp())))
 }
 
 pub async fn digest(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     Ok(Json(settings::digest(&mut app.store(), &body)?))
 }
 
-fn stats(store: &Store) -> Value {
-    user_stats(store, user::day_rule(store), Utc::now())
+fn stats(app: &App, store: &Store) -> Value {
+    user_stats(store, user::day_rule(store), Utc::now(), app.stem_xp())
 }
 
 pub async fn customization(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    Json(customization::report(&store, &stats(&store)))
+    Json(customization::report(&store, &stats(&app, &store)))
 }
 
 pub async fn customize(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let mut store = app.store();
-    let stats = stats(&store);
+    let stats = stats(&app, &store);
     Ok(Json(customization::update(&mut store, &stats, &body)?))
 }

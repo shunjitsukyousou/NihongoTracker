@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { getLevelsFn, type Levels } from '../../api/levelsApi';
 import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
@@ -44,6 +45,7 @@ import {
   type FormErrors,
   type LogForm,
 } from '../logForm';
+import { celebrateStem } from '../celebrate';
 import { formOfTimer, type ProblemTimer } from '../problemTimer';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
@@ -187,6 +189,7 @@ function LogFormFields({
   };
   const set = (fields: Partial<LogForm>) => change((current) => ({ ...current, ...fields }));
 
+  const levelsRef = useRef<Levels | null>(null);
   const save = useStemChange(
     async () => {
       const day =
@@ -201,6 +204,8 @@ function LogFormFields({
           throw new Error('Your computer already has this log. Edit it in the log list.');
         fields.date ??= waiting.log.date;
       }
+      // The levels before the log tell which ones went up.
+      levelsRef.current = await getLevelsFn().catch(() => null);
       return addStemLogFn(
         fields,
         operationId,
@@ -214,7 +219,10 @@ function LogFormFields({
         clearNativeDirty();
         if (isWaitingId(saved._id))
           toast.success('Saved on this phone. It goes to your computer when the phone reaches it.');
-        else toast.success(log ? 'Log saved' : 'STEM log added');
+        else {
+          toast.success(log ? 'Log saved' : 'STEM log added');
+          if (!log) void celebrateStem(saved.xp, levelsRef.current, tree);
+        }
         if (isTimed) {
           navigate('/stem/logs', { replace: true });
           void stopSessionTimer();

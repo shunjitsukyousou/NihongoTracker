@@ -5,7 +5,7 @@ import ActivityCard from '../components/social/ActivityCard';
 import { getActivityFeedFn } from '../api/activitiesApi';
 import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import { isMobileApp } from '../utils/nativeRuntime';
-import ProgressBar from '../components/ProgressBar';
+import ProfileLevels from '../components/ProfileLevels';
 import ProfileStatsBand from '../components/ProfileStatsBand';
 import ImmersionGoals from '../components/ImmersionGoals';
 import ImmersionHeatmap from '../components/ImmersionHeatmap';
@@ -362,35 +362,9 @@ function ProfileScreen() {
   };
 
   const dateRange = getDateRange();
-  const totalUserXpToLevelUp = user?.stats?.userXpToNextLevel
-    ? user?.stats?.userXpToNextLevel - user?.stats?.userXpToCurrentLevel
-    : 0;
-  const userProgressXP = user?.stats?.userXp
-    ? user?.stats?.userXp - user?.stats?.userXpToCurrentLevel
-    : 0;
-  const userProgressPercentage = (userProgressXP / totalUserXpToLevelUp) * 100;
-
-  const totalListeningXpToLevelUp = user?.stats?.listeningXpToNextLevel
-    ? user?.stats?.listeningXpToNextLevel -
-      user?.stats?.listeningXpToCurrentLevel
-    : 0;
-  const listeningProgressXP = user?.stats?.listeningXp
-    ? user?.stats?.listeningXp - user?.stats?.listeningXpToCurrentLevel
-    : 0;
-  const listeningProgressPercentage =
-    (listeningProgressXP / totalListeningXpToLevelUp) * 100;
-
-  const totalReadingXpToLevelUp = user?.stats?.readingXpToNextLevel
-    ? user?.stats?.readingXpToNextLevel - user?.stats?.readingXpToCurrentLevel
-    : 0;
-  const readingProgressXP = user?.stats?.readingXp
-    ? user?.stats?.readingXp - user?.stats?.readingXpToCurrentLevel
-    : 0;
-  const readingProgressPercentage =
-    (readingProgressXP / totalReadingXpToLevelUp) * 100;
 
   const scope = useStudyScope();
-  // STEM logs have no XP and no type of media, so they join only the newest logs of all types.
+  // STEM logs have no type of media and a request of their own, so they join only the newest logs of all types.
   const canMix = filterType === 'all' && sortBy === 'date' && sortDirection === 'desc';
   const withStem = scope === 'both' && showsLogs && canMix;
   const stemFilter = {
@@ -824,49 +798,7 @@ function ProfileScreen() {
             <h2 className="card-title">Progress Stats</h2>
             <StatsLanguageSwitcher />
           </div>
-          <div className="stats stats-vertical w-full shadow-none bg-transparent">
-            <div className="stat px-0 py-4">
-              <div className="stat-title">Overall Progress</div>
-              <div className="stat-value text-2xl">
-                {`Level ${user?.stats?.userLevel ?? 0}`}
-              </div>
-              <div className="stat-desc mb-3">
-                {`${userProgressXP}/${totalUserXpToLevelUp} XP`}
-              </div>
-              <ProgressBar
-                progress={userProgressPercentage}
-                maxProgress={100}
-              />
-            </div>
-
-            <div className="stat px-0 py-4">
-              <div className="stat-title">Listening Progress</div>
-              <div className="stat-value text-2xl">
-                {`Level ${user?.stats?.listeningLevel ?? 0}`}
-              </div>
-              <div className="stat-desc mb-3">
-                {`${listeningProgressXP}/${totalListeningXpToLevelUp} XP`}
-              </div>
-              <ProgressBar
-                progress={listeningProgressPercentage}
-                maxProgress={100}
-              />
-            </div>
-
-            <div className="stat px-0 py-4">
-              <div className="stat-title">Reading Progress</div>
-              <div className="stat-value text-2xl">
-                {`Level ${user?.stats?.readingLevel ?? 0}`}
-              </div>
-              <div className="stat-desc mb-3">
-                {`${readingProgressXP}/${totalReadingXpToLevelUp} XP`}
-              </div>
-              <ProgressBar
-                progress={readingProgressPercentage}
-                maxProgress={100}
-              />
-            </div>
-          </div>
+          <ProfileLevels />
         </div>
       </div>
     ),

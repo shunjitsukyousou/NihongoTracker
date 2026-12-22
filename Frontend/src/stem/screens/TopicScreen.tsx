@@ -8,6 +8,8 @@ import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import LevelProgress from '../../components/LevelProgress';
+import { useLevels } from '../../hooks/useLevels';
 import { useNativeTitle } from '../../native/nativeTitle';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import NumberList from '../components/NumberList';
@@ -52,6 +54,8 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
   });
   const below = tree.below(topic._id).filter((other) => !other.archived);
   const { _id: id, exercises } = topic;
+  const { data: levels } = useLevels();
+  const level = levels?.stem.topics[id];
   return (
     <div className="space-y-6">
       {!isMobileApp() && (
@@ -84,6 +88,7 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
           </Link>
           <ActionMenu label="Options for the topic" title={topic.name} actions={actionsOf(topic)} />
         </div>
+        {level && <LevelProgress title="Progress" node={level} />}
         <NumberList
           numbers={[
             { label: 'Time', value: minutesText(topic.minutes) },
@@ -103,7 +108,7 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
             {below.map((other) => (
               <li
                 key={other._id}
-                className="relative flex items-center gap-3 px-4 py-2.5 hover:bg-base-200/60"
+                className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-base-200/60 sm:flex-nowrap"
               >
                 <TopicDot color={tree.color(other._id)} />
                 <Link
@@ -112,11 +117,12 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
                 >
                   {other.name}
                 </Link>
-                <span className="text-right text-xs text-base-content/70 tabular-nums">
+                <span className="w-full text-xs text-base-content/70 tabular-nums empty:hidden sm:w-auto sm:text-right">
                   {[
                     other.minutes ? minutesText(other.minutes) : null,
                     other.exercises.tried ? `${other.exercises.tried} exercises` : null,
                     other.exercises.tried ? `${accuracyText(other.exercises)} right` : null,
+                    levels?.stem.topics[other._id] && `level ${levels.stem.topics[other._id].level}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

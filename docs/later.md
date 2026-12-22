@@ -14,20 +14,13 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] A sync of STEM data between two computers through GitHub.
 - [ ] One pass with real data: a book with a pasted table of contents, exercises 1 to 8 with two wrong, number 3 again, an edit of the log, and the numbers on the resource, topic, and exercise pages.
 
-## STEM phase 4: XP and levels
-
-- [ ] XP for right answers, with the multiplier of the resource (C2)
-- [ ] The level tree: total, languages, and STEM with its subjects, fields, and topics (C1)
-- [ ] Levels on the STEM home, the topics, and the profile, and the animation after a log
-- [ ] The preview of the XP before a resource gets another level (C3)
-
 ## STEM phase 5: statistics and combined views
 
 - [ ] The STEM statistics screen, and the switch on the statistics page (D1)
 - [ ] Streaks for all of STEM, for each subject, and for both sides together (D3)
 - [ ] One heatmap in minutes for both sides, and shared totals on Home and the profile (D2)
 
-Until then, the statistics, heatmap, streaks, and profile cards count only languages.
+Until then, the statistics, heatmap, streaks, and profile cards count only languages. The main level already counts STEM.
 
 ## After phase 5
 
@@ -43,6 +36,8 @@ Until then, the statistics, heatmap, streaks, and profile cards count only langu
 
 - [ ] **Time of reviews:** the numbers of today and this week count only logs. The time of reviews joins them with the daily summaries of phase 5 (D2).
 - [ ] **Notes and Retire on the phone:** they need the computer. Only the answers of a review wait on the phone.
+- [ ] **XP of reviews:** a right review gives XP, but the end of a review session does not show it.
+- [ ] **XP of a waiting log:** the phone shows it, with the animation, only for a log that the computer has. A waiting log shows no XP, and no animation comes later.
 - [ ] **An open review session:** a reload ends it. The answers stay, and the rest is still due.
 - [ ] **The timer in two windows:** when one window shows the log form, a press in the other window does not reach the form.
 - [ ] **Mixed log lists:** with Both, you select only language logs. STEM logs need the switch on STEM.

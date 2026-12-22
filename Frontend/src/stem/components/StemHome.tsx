@@ -14,6 +14,7 @@ import ActiveResources from './ActiveResources';
 import NewResourceButton from './NewResourceButton';
 import StartTimerButton from './StartTimerButton';
 import StemLogCard from './StemLogCard';
+import StemLevels from './StemLevels';
 import StudyNumbers from './StudyNumbers';
 
 const LINKS = [
@@ -111,6 +112,7 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
         </div>
       ) : (
         <>
+          <StemLevels />
           <StudyNumbers boxClass="surface" wide />
           <Part title="Active resources" to="/stem/resources">
             {active.length ? (

@@ -54,12 +54,15 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
       _id: resource._id, title: resource.title, kind: resource.kind, image: resource.image, deleted: false,
     },
     sectionNames: chosen.map((section) => section.name),
+    // The computer gives the XP when it has the log.
+    xp: 0,
     exercises: views.map((row, index) => ({
       attemptId: `${PREFIX}${id}-${index}`,
       exerciseId: `${PREFIX}${id}-${index}`,
       result: row.row.result ?? 'wrong',
       source: row.before ? 'redo' : 'first',
       seconds: log.exercises?.[index]?.seconds ?? null,
+      xp: 0,
       where: {
         resourceId: form.resourceId,
         sectionId: row.group.sectionId,

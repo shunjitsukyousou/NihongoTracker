@@ -126,6 +126,9 @@ pub struct ResourceView {
     pub minutes: f64,
     pub logs: usize,
     pub exercises: ExerciseCounts,
+    /// The XP of its exercises at each level from 1 to 5, for a preview of another level.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
+    pub xp_at_levels: [f64; 5],
     pub last_log_at: Option<String>,
     /// The sections of the newest log. A deleted section can still be here.
     pub last_sections: Option<Vec<String>>,
@@ -283,6 +286,9 @@ pub struct AttemptView {
     pub origin: Origin,
     pub source: Source,
     pub seconds: Option<i64>,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
 }
 
 /// The row of an attempt in a log, with the exercise as it is now.
@@ -295,6 +301,9 @@ pub struct LogRow {
     pub result: Outcome,
     pub source: Source,
     pub seconds: Option<i64>,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
     #[serde(flatten)]
     pub fields: ExerciseFields,
 }
@@ -336,6 +345,10 @@ pub struct LogView {
     pub resource: Option<LogResource>,
     pub section_names: Vec<String>,
     pub exercises: Vec<LogRow>,
+    /// The XP of its exercises.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
 }
 
 /// A page of logs, with the number of all logs that match.

@@ -17,7 +17,7 @@ import ExerciseMoveModal from '../components/ExerciseMoveModal';
 import ResultMark from '../components/ResultMark';
 import TopicChips from '../components/TopicChips';
 import TryEditModal from '../components/TryEditModal';
-import { exerciseName, exercisePlace, secondsText, SOURCE_LABELS } from '../labels';
+import { exerciseName, exercisePlace, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResources, useStemTopics } from '../queries';
 import type { StemAttempt, StemExerciseDetail } from '../types';
@@ -147,7 +147,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
                   {formatDateOnly(attempt.date)}
                 </p>
                 <p className="text-xs text-base-content/70">
-                  {[SOURCE_LABELS[attempt.source], attempt.seconds && secondsText(attempt.seconds)]
+                  {[SOURCE_LABELS[attempt.source], attempt.seconds && secondsText(attempt.seconds), attempt.xp > 0 && xpText(attempt.xp)]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>

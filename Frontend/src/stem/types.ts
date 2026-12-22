@@ -112,6 +112,8 @@ export type StemResource = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -152,6 +154,8 @@ export type StemResourceDetail = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -178,6 +182,8 @@ export type AddedSection = {
   minutes: number;
   logs: number;
   exercises: ExerciseCounts;
+  /** The XP of its exercises at each level from 1 to 5, for a preview of another level. */
+  xpAtLevels: Array<number>;
   lastLogAt: string | null;
   /** The sections of the newest log. A deleted section can still be here. */
   lastSections: Array<string> | null;
@@ -259,6 +265,7 @@ export type StemAttempt = {
   origin: AttemptOrigin;
   source: AttemptSource;
   seconds: number | null;
+  xp: number;
 };
 
 /** An exercise with its attempts, oldest first. */
@@ -335,6 +342,7 @@ export type StemLogRow = {
   result: AttemptResult;
   source: AttemptSource;
   seconds: number | null;
+  xp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -374,6 +382,8 @@ export type StemLog = {
   resource: LogResource | null;
   sectionNames: Array<string>;
   exercises: Array<StemLogRow>;
+  /** The XP of its exercises. */
+  xp: number;
 };
 
 /** A page of logs, with the number of all logs that match. */

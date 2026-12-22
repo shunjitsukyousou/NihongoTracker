@@ -16,6 +16,9 @@ import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import type { LevelNode } from '../../api/levelsApi';
+import { useLevels } from '../../hooks/useLevels';
+import { numberText } from '../../utils/numberText';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import TopicDot from '../components/TopicDot';
@@ -59,11 +62,14 @@ type Row =
       open: boolean;
       hasBelow: boolean;
     }
+  /** The XP of exercises that have the parent itself, and no topic below it. */
+  | { kind: 'rest'; key: string; topic: StemTopic; depth: number; xp: number }
   | { kind: 'new'; key: string; parent: string | null; depth: number };
 
 const INDENT = ['pl-0', 'pl-6', 'pl-12', 'pl-18'];
 
 export default function TopicTreeScreen() {
+  const { data: levels } = useLevels();
   const { tree, data, isError, error, isFetching, refetch } = useStemTopics();
   const [open, setOpen] = useOpenBranches();
   const [showArchived, setShowArchived] = useState(false);
@@ -99,7 +105,10 @@ export default function TopicTreeScreen() {
         const hasBelow = tree.below(topic._id).some(isVisible);
         const isOpen = Boolean(words) || open.includes(topic._id) || adding === topic._id;
         const row: Row = { kind: 'topic', key, topic, parent, depth, open: isOpen, hasBelow };
-        return isOpen ? [row, ...rowsBelow(topic._id, depth + 1, key)] : [row];
+        if (!isOpen) return [row];
+        const xp = hasBelow && !words ? (levels?.stem.topics[topic._id]?.ownXp ?? 0) : 0;
+        const rest: Row[] = xp > 0 ? [{ kind: 'rest', key: `${key}/rest`, topic, depth: depth + 1, xp }] : [];
+        return [row, ...rowsBelow(topic._id, depth + 1, key), ...rest];
       });
     if (adding === (parent ?? 'root'))
       rows.push({ kind: 'new', key: `${path}/new`, parent, depth });
@@ -189,11 +198,23 @@ export default function TopicTreeScreen() {
           <span className="w-24 text-right">Time</span>
           <span className="w-24 text-right">Exercises</span>
           <span className="w-24 text-right">Right first try</span>
+          <span className="w-14 text-right">Level</span>
+          <span className="w-24 text-right">XP</span>
           <span className="w-8" />
         </div>
         <ul className="divide-y divide-base-300/60">
           {rows.map((row) =>
-            row.kind === 'new' ? (
+            row.kind === 'rest' ? (
+              <li key={row.key} className="flex items-center gap-3 px-3 py-2 text-sm text-base-content/70">
+                <span className={`min-w-0 flex-1 ${INDENT[row.depth]}`}>
+                  <span className="block truncate pl-10">
+                    {row.topic.name} ({row.topic.level === 1 ? 'no field' : 'no topic'})
+                  </span>
+                </span>
+                <span className="w-24 text-right tabular-nums">{numberText(row.xp)}<span className="sm:hidden"> XP</span></span>
+                <span className="w-8" />
+              </li>
+            ) : row.kind === 'new' ? (
               <li key={row.key} className="px-3 py-2">
                 <div className={INDENT[row.depth]}>
                   <NewTopic
@@ -213,6 +234,7 @@ export default function TopicTreeScreen() {
               <TopicRow
                 key={row.key}
                 row={row}
+                level={levels?.stem.topics[row.topic._id]}
                 color={tree.color(row.topic._id)}
                 otherParents={row.topic.parents
                   .filter((id) => id !== row.parent)
@@ -238,6 +260,7 @@ export default function TopicTreeScreen() {
 
 function TopicRow({
   row: { topic, depth, open, hasBelow },
+  level,
   color,
   otherParents,
   actions,
@@ -245,6 +268,7 @@ function TopicRow({
   onToggle,
 }: {
   row: Extract<Row, { kind: 'topic' }>;
+  level?: LevelNode;
   color: string | null;
   otherParents: string[];
   actions: MenuAction[];
@@ -257,6 +281,8 @@ function TopicRow({
     time,
     topic.exercises.tried ? `${topic.exercises.tried} exercises` : null,
     accuracy && `${accuracy} right`,
+    level && `level ${level.level}`,
+    level && `${numberText(level.xp)} XP`,
   ];
   const chevron = (
     <ChevronRight
@@ -322,6 +348,8 @@ function TopicRow({
       <span className="hidden w-24 text-right text-sm tabular-nums sm:block">
         {accuracy ?? '-'}
       </span>
+      <span className="hidden w-14 text-right text-sm tabular-nums sm:block">{level?.level ?? '-'}</span>
+      <span className="hidden w-24 text-right text-sm tabular-nums sm:block">{level ? numberText(level.xp) : '-'}</span>
       <ActionMenu label={`Options for ${topic.name}`} title={topic.name} actions={actions} />
     </li>
   );

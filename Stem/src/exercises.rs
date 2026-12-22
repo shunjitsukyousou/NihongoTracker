@@ -12,9 +12,11 @@ use crate::input;
 use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
 use crate::resources;
 use crate::reviews::Schedule;
+use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
 use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
+use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
 const MAX_PLACE: usize = 300;
@@ -33,12 +35,18 @@ fn attempt_not_found() -> Error {
 pub struct Tried<'a> {
     pub exercise: &'a Exercise,
     pub attempts: Vec<&'a Attempt>,
+    /// The XP of each attempt.
+    pub xp: Vec<f64>,
 }
 
 impl Tried<'_> {
     /// Right on the first try. `tried` gives only exercises with an attempt.
     pub fn right_first(&self) -> bool {
         self.attempts[0].result == Outcome::Right
+    }
+
+    pub fn xp_of(&self, attempt: &Attempt) -> f64 {
+        self.attempts.iter().position(|other| other.id == attempt.id).map_or(0.0, |index| self.xp[index])
     }
 
     /// What an attempt is: the first try, a try on the review screen, or a later try in a log. The
@@ -61,10 +69,12 @@ pub fn tried(store: &Store) -> Vec<Tried<'_>> {
     for attempt in store.attempts().values() {
         attempts.entry(&attempt.exercise_id).or_default().push(attempt);
     }
+    let scheduler = Fsrs::default();
     let found = store.exercises().values().filter_map(|exercise| {
         let mut attempts = attempts.remove(exercise.id.as_str())?;
         attempts.sort_by_key(|attempt| (attempt.date, attempt.order, &attempt.id));
-        Some(Tried { exercise, attempts })
+        let xp = xp::of_tries(store, &scheduler, exercise, &attempts);
+        Some(Tried { exercise, attempts, xp })
     });
     found.collect()
 }
@@ -132,6 +142,7 @@ fn row(store: &Store, tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
         result: attempt.result,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        xp: tried.xp_of(attempt),
         fields: fields(store, tree, tried.exercise),
     }
 }
@@ -191,6 +202,7 @@ pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<Exercise
         origin: attempt.origin,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        xp: tried.xp_of(attempt),
     });
     Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
 }

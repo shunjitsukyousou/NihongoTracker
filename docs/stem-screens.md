@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. Phase 2 is built: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The phone also works without the computer (step 8). The reviews of phase 3 are built too (B1 to B4, [part 3.1](#31-reviews)), and also the problem timer on the desktop and the phone ([part 3.2](#32-problem-timer)). Phase 4 is next. [later.md](later.md) lists all open work. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 is built: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form, the log list, the exercise page, and the topic page are built too (steps 5 and 6), and also the STEM home, the switch, the create button, and Both on Home and in the log lists (step 7). The phone also works without the computer (step 8). The reviews of phase 3 are built too (B1 to B4, [part 3.1](#31-reviews)), and also the problem timer on the desktop and the phone ([part 3.2](#32-problem-timer)). The XP and levels of phase 4 are built too ([part 4](#4-phase-4-screens)). Phase 5 is next. [later.md](later.md) lists all open work. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -546,7 +546,7 @@ Each phase is one pull request. A merge into `main` makes no release. You start 
 
 **Phase 3:** B1 to B4 with FSRS and reviews, also `stemAttempt` (done). Then the desktop timer, the Android plugin and notification, and the row without a result in the log form (done).
 
-**Phase 4:** C1 to C3, topic tree and home, profile, then the animation and the level preview.
+**Phase 4:** C1 to C3, topic tree and home, profile, then the animation and the level preview (done). C3 needs no route: each resource has `xpAtLevels`.
 
 **Phase 5:** D1 to D3, statistics, then the combined Home, profile, and heatmap.
 

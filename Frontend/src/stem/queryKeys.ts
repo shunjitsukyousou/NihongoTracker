@@ -26,8 +26,8 @@ export const stemKeys = {
 
 /**
  * Call this after each STEM change. The numbers of topics, sections, and resources come from the
- * logs, so a narrower rule misses some of them.
+ * logs, so a narrower rule misses some of them. The levels and the main level of the user count STEM too.
  */
 export function invalidateStem(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: stemKeys.all });
+  return Promise.all([stemKeys.all, ['levels'], ['user']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

@@ -6,6 +6,20 @@ pub use off::Stem;
 #[cfg(feature = "stem")]
 pub use on::Stem;
 
+/// The XP of all STEM study.
+pub struct Xp {
+    pub total: f64,
+    /// The XP of each topic with the topics below it, and the part of the topic itself.
+    pub topics: std::collections::BTreeMap<String, (f64, f64)>,
+}
+
+impl Xp {
+    /// The part of the main level.
+    pub fn whole(&self) -> i64 {
+        self.total.round() as i64
+    }
+}
+
 #[cfg(feature = "stem")]
 mod on {
     use std::collections::{HashMap, HashSet};
@@ -19,6 +33,7 @@ mod on {
     use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
+    use super::Xp;
     use crate::sync::{receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -82,6 +97,12 @@ mod on {
                 Box::new(move |date| rule.day_of(date))
             });
             Router::new().nest("/stem", router(stem))
+        }
+
+        pub fn xp(&self) -> Option<Xp> {
+            let xp = self.0.xp();
+            let topics = xp.topics.into_iter().map(|(id, topic)| (id, (topic.total, topic.own)));
+            Some(Xp { total: xp.total, topics: topics.collect() })
         }
 
         pub fn checkpoint(&self) {
@@ -153,6 +174,7 @@ mod off {
 
     use crate::day::DayRule;
     use crate::error::Result;
+    use super::Xp;
     use crate::sync::{Remote, Report};
 
     #[derive(Clone)]
@@ -177,6 +199,10 @@ mod off {
 
         pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
             Router::new()
+        }
+
+        pub fn xp(&self) -> Option<Xp> {
+            None
         }
 
         pub fn checkpoint(&self) {}

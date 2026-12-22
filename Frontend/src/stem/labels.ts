@@ -72,6 +72,9 @@ export function secondsText(seconds: number): string {
   return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
 }
 
+/** The XP of one try. A multiplier can give a part of a point. */
+export const xpText = (xp: number) => `${Number(xp.toFixed(2))} XP`;
+
 export const SOURCE_LABELS: Record<AttemptSource, string> = {
   first: 'First try',
   redo: 'Done again',

@@ -69,7 +69,9 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<
     let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let sections = log.sections.iter().filter_map(|id| store.sections().get(id));
     let all_topics = all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice));
+    let exercises = exercises::rows(store, tree, tried, &log.id);
     LogView {
+        xp: exercises.iter().map(|row| row.xp).sum(),
         id: log.id.clone(),
         date: date_text(&log.date),
         resource_id: log.resource_id.clone(),
@@ -91,7 +93,7 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<
             deleted: resource.deleted,
         }),
         section_names: sections.map(|section| section.name.clone()).collect(),
-        exercises: exercises::rows(store, tree, tried, &log.id),
+        exercises,
     }
 }
 

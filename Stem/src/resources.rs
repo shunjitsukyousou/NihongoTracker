@@ -10,6 +10,7 @@ use crate::input;
 use crate::model::{date_text, new_id, Length, Log, Resource, Section};
 use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
+use crate::xp;
 use crate::views::{
     LengthView, ResourceDetail, ResourceView, SectionName, SectionView, TopicResource, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
 };
@@ -129,6 +130,7 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
     let sections = ordered(store, &resource.id);
     let topics = resource.topics.iter().chain(sections.iter().flat_map(|section| &section.topics));
     ResourceView {
+        xp_at_levels: xp::at_levels(store, &own),
         all_topics: tree.with_above(topics).into_iter().map(String::from).collect(),
         id: resource.id.clone(),
         kind: resource.kind.clone(),

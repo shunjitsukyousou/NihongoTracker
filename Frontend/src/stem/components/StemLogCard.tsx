@@ -5,8 +5,9 @@ import { deleteStemLogFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
-import { exerciseName, minutesText, secondsText, SOURCE_LABELS } from '../labels';
+import { exerciseName, minutesText, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { useStemChange } from '../queries';
 import { deleteLogsText, logTitle } from '../logText';
 import { OFFLINE_STATUS_LABELS } from '../../constants/labels';
@@ -36,6 +37,7 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
     pages && `p. ${pages.from === pages.to ? pages.from : `${pages.from} to ${pages.to}`}`,
     !pages && count ? `${count} ${plural(count, 'page', 'pages')}` : null,
     log.units ? unitsText(log) : null,
+    log.xp ? `${numberText(log.xp)} XP` : null,
   ].filter(Boolean);
 
   const askDelete = async () => {
@@ -122,6 +124,7 @@ function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean })
     `difficulty ${row.difficulty}`,
     row.source !== 'first' && SOURCE_LABELS[row.source].toLowerCase(),
     row.seconds && secondsText(row.seconds),
+    row.xp > 0 && xpText(row.xp),
   ].filter(Boolean);
   return (
     <li className="px-3 py-2">
