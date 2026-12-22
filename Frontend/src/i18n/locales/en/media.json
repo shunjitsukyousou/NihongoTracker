@@ -79,6 +79,7 @@
     "removeTitle": "Remove from your list?"
   },
   "list": {
+    "episodeProgress": "{{current}} / {{total}} episodes",
     "noStatuses": "No statuses",
     "statusesCount": "{{count}} statuses",
     "emptyFilters": "No media matches the selected filters.",
