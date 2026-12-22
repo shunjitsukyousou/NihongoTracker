@@ -218,3 +218,5 @@ NihongoTracker awards 135 base XP per credited immersion hour. Reading quantitie
 ## License
 
 This project is licensed under the **ISC License**. See the [LICENSE](LICENSE) file for details.
+
+The achievement icons come from [game-icons.net](https://game-icons.net) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

@@ -16,21 +16,11 @@ import MediaListCard from '../components/MediaListCard';
 import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
+import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 
-const MEDIA_TYPE_FILTERS: Array<{
-  value: '' | MediaListMediaType;
-  label: string;
-}> = [
+const MEDIA_TYPE_FILTERS: { value: '' | MediaListMediaType; label: string }[] = [
   { value: '', label: 'All types' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'manga', label: 'Manga' },
-  { value: 'light-novel', label: 'Light Novel' },
-  { value: 'vn', label: 'Visual Novel' },
-  { value: 'game', label: 'Video Game' },
-  { value: 'video', label: 'Video' },
-  { value: 'movie', label: 'Movie' },
-  { value: 'tv show', label: 'TV Show' },
-  { value: 'book', label: 'Book' },
+  ...MEDIA_TYPE_OPTIONS,
 ];
 
 function ListsDiscoverScreen() {

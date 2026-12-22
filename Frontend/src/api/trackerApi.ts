@@ -105,11 +105,6 @@ export async function clearUserDataFn(username: string) {
   return data;
 }
 
-export async function getLogFn(id: string): Promise<ILog> {
-  const { data } = await api.get<ILog>(`logs/${id}`);
-  return data;
-}
-
 export const updateLogFn = async (id: string, data: IUpdateLogRequest) => {
   const response = await api.patch(`/logs/${id}`, data);
   return response.data;
@@ -214,7 +209,7 @@ export async function createLogFn(logValues: ICreateLog) {
     );
   }
   // Celebrate/reveal here rather than per-caller so every log entry point
-  // (log screen, quick log, shared log, playlist batches) gets
+  // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   revealAchievements(data?.newAchievements);

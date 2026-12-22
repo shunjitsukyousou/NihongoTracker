@@ -5,7 +5,6 @@ import QuickLog, { type QuickLogInitialValues } from '../components/QuickLog';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
-import { goalMediaTypeKey } from '../utils/goalMediaTypes';
 import { buttonClass } from '../components/ui/buttons';
 import useSessionElapsed, { formatSessionTime } from '../hooks/useSessionElapsed';
 import {
@@ -121,7 +120,7 @@ export default function SessionTimerScreen() {
         )}
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-base-content/70">
-            {MEDIA_TYPE_LABELS[goalMediaTypeKey(state.media.type)]}
+            {MEDIA_TYPE_LABELS[state.media.type]}
           </p>
           <h2 className="line-clamp-2 font-semibold">{state.title}</h2>
           <p className="text-xs text-base-content/70">

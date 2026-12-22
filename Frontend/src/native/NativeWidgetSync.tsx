@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { getDailyGoalsFn, getUserFn } from '../api/trackerApi';
 import { useUserDataStore } from '../store/userData';
 import { getDayKeyInTimezone, shiftByDayStart } from '../utils/timezone';
-import { goalMediaTypeKey } from '../utils/goalMediaTypes';
 import { clearWidgets, updateWidgets, type WidgetSnapshot } from './widgets';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -80,7 +79,7 @@ export default function NativeWidgetSync() {
         const cadence = goal.cadence === 'weekly' ? 'weekly' : 'daily';
         const type = TYPES_LABELS[goal.type];
         const base = goal.mediaType
-          ? `${type} · ${MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]}`
+          ? `${type} · ${MEDIA_TYPE_LABELS[goal.mediaType]}`
           : type;
         return {
           label:

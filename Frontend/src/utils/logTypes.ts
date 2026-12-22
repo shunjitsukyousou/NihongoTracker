@@ -1,34 +1,57 @@
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import type { ILog } from '../types';
 
-/**
- * The log types offered by the create/quick log forms, in display order.
- *
- * Kept here rather than inline in each form: QuickLog and LogScreen drifted
- * apart once already and QuickLog silently lost the `book` type.
- */
-export const LOG_TYPE_OPTIONS: {
-  value: NonNullable<ILog['type']>;
-  label: string;
-}[] = [
-  { value: 'anime', label: 'Anime' },
-  { value: 'manga', label: 'Manga' },
-  { value: 'vn', label: 'Visual Novel' },
-  { value: 'game', label: 'Video Game' },
-  { value: 'video', label: 'Video' },
-  { value: 'tv show', label: 'TV Show' },
-  { value: 'movie', label: 'Movie' },
-  { value: 'light-novel', label: 'Light Novel' },
-  { value: 'reading', label: 'Reading' },
-  { value: 'book', label: 'Book' },
-  { value: 'audio', label: 'Audio' },
-];
+type LogType = ILog['type'];
 
-const LABEL_BY_TYPE = new Map<string, string>([
-  ...LOG_TYPE_OPTIONS.map(({ value, label }) => [value, label] as const),
-  ['other', 'Other'],
+/** Options with a value and a label, for the lists that offer types. */
+export function typeOptions<T extends LogType>(
+  types: readonly T[]
+): { value: T; label: string }[] {
+  return types.map((value) => ({ value, label: MEDIA_TYPE_LABELS[value] }));
+}
+
+/** The log types offered by the create and quick log forms, in display order. */
+export const LOG_TYPE_OPTIONS = typeOptions([
+  'anime',
+  'manga',
+  'vn',
+  'game',
+  'video',
+  'tv show',
+  'movie',
+  'light-novel',
+  'reading',
+  'book',
+  'audio',
 ]);
+
+/** The types of titles that the media sources and the lists know, in display order. */
+export const MEDIA_TYPE_OPTIONS = typeOptions([
+  'anime',
+  'manga',
+  'light-novel',
+  'vn',
+  'game',
+  'video',
+  'movie',
+  'tv show',
+  'book',
+]);
+
+/** The types with a reading speed. */
+export const READING_TYPES = [
+  'reading',
+  'light-novel',
+  'vn',
+  'game',
+  'manga',
+  'book',
+] as const satisfies readonly LogType[];
+
+/** The types whose titles have episodes. */
+export const EPISODE_TYPES: readonly string[] = ['anime', 'tv show'];
 
 /** Label of a log type, for lists that build their own options. */
 export function getLogTypeLabel(type: string): string | undefined {
-  return LABEL_BY_TYPE.get(type as NonNullable<ILog['type']>);
+  return (MEDIA_TYPE_LABELS as Record<string, string>)[type];
 }

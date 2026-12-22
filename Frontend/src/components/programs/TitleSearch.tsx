@@ -8,19 +8,20 @@ import OfflineImage from '../OfflineImage';
 import type { IMediaDocument, SearchResultType } from '../../types';
 import { searchMediaFn } from '../../api/trackerApi';
 import { useUserDataStore } from '../../store/userData';
+import { typeOptions } from '../../utils/logTypes';
 
 export type SearchType = IMediaDocument['type'];
 
-const SEARCH_TYPES: { value: SearchType; label: string }[] = [
-  { value: 'vn', label: 'Visual Novel' },
-  { value: 'game', label: 'Video Game' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'manga', label: 'Manga' },
-  { value: 'light-novel', label: 'Light Novel' },
-  { value: 'book', label: 'Book' },
-  { value: 'movie', label: 'Movie' },
-  { value: 'tv show', label: 'TV Show' },
-];
+const SEARCH_TYPES = typeOptions<SearchType>([
+  'vn',
+  'game',
+  'anime',
+  'manga',
+  'light-novel',
+  'book',
+  'movie',
+  'tv show',
+]);
 
 interface TitleSearchProps {
   /** The first search text, such as the cleaned window title. A new value starts a new search. */

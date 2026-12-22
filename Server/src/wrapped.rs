@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 use crate::day::streaks;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
-use crate::stats::{minutes_with_shows, number};
+use crate::stats::{minutes, number};
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
 use crate::xp::round;
@@ -28,7 +28,7 @@ struct Sum {
 
 impl Sum {
     fn add(&mut self, log: &Log) {
-        self.time += minutes_with_shows(log);
+        self.time += minutes(log);
         self.xp += log.xp;
     }
 }
@@ -131,7 +131,7 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
     let (mut hours, mut weekdays) = ([0.0; 24], [0.0; 7]);
     let mut types: BTreeMap<&str, Vec<&Log>> = BTreeMap::new();
     for log in &logs {
-        let (day, time) = (rule.day_of(log.date), minutes_with_shows(log));
+        let (day, time) = (rule.day_of(log.date), minutes(log));
         total.add(log);
         match category(&log.kind) {
             Some(Category::Reading) => reading += time,
@@ -172,7 +172,7 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         json!({
             "logs": logs.len(),
             "xp": logs.iter().map(|log| log.xp).sum::<i64>(),
-            "time": whole(logs.iter().map(|log| minutes_with_shows(log)).sum()),
+            "time": whole(logs.iter().map(|log| minutes(log)).sum()),
             "chars": sum(|log| log.chars), "episodes": sum(|log| log.episodes), "pages": sum(|log| log.pages),
         })
     };

@@ -6,10 +6,10 @@ import { useUserDataStore } from '../../store/userData';
 import type { IMediaDocument } from '../../types';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import {
-  MENTION_MEDIA_TYPE_LABELS,
   type MentionableMediaType,
 } from '../../utils/markdown';
 import OfflineImage from '../OfflineImage';
+import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
 export type MentionVariant = 'inline' | 'card';
 
@@ -75,7 +75,7 @@ export function MediaMention({
   }
 
   if (variant === 'card') {
-    const nativeTitle = media?.title?.contentTitleNative;
+    const englishTitle = media?.title?.contentTitleEnglish;
     return (
       <Link
         to={mediaPath}
@@ -87,13 +87,13 @@ export function MediaMention({
           <p className="line-clamp-2 font-bold leading-snug text-base-content">
             {title}
           </p>
-          {nativeTitle && nativeTitle !== title && (
+          {englishTitle && englishTitle !== title && (
             <p className="truncate text-sm text-base-content/70">
-              {nativeTitle}
+              {englishTitle}
             </p>
           )}
           <span className="badge badge-ghost badge-sm">
-            {MENTION_MEDIA_TYPE_LABELS[mediaType]}
+            {MEDIA_TYPE_LABELS[mediaType]}
           </span>
         </div>
       </Link>

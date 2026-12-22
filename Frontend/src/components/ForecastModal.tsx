@@ -23,6 +23,8 @@ import Button from './ui/Button';
 import DatePickerInput from './ui/DatePickerInput';
 import RowButton from './ui/RowButton';
 import { FORECAST_UNIT_LABELS } from '../constants/labels';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 type InitialMedia = Pick<
   IMediaDocument,
@@ -33,15 +35,6 @@ function tomorrow(): string {
   const date = new Date();
   date.setDate(date.getDate() + 1);
   return date.toISOString().slice(0, 10);
-}
-
-function displayTitle(media: Pick<IMediaDocument, 'title'>): string {
-  return (
-    media.title.contentTitleNative ||
-    media.title.contentTitleRomaji ||
-    media.title.contentTitleEnglish ||
-    ''
-  );
 }
 
 function metricsForMedia(type: IMediaDocument['type']): ImmersionForecastMetric[] {
@@ -57,18 +50,6 @@ function metricsForMedia(type: IMediaDocument['type']): ImmersionForecastMetric[
 function defaultMetric(type: IMediaDocument['type']): ImmersionForecastMetric {
   return metricsForMedia(type)[0];
 }
-
-const TYPE_LABELS = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-} as const satisfies Record<IMediaDocument['type'], string>;
 
 function formatForecastDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -320,10 +301,10 @@ export default function ForecastModal({
                     )}
                     <span className="min-w-0">
                       <span className="block font-medium truncate">
-                        {displayTitle(media)}
+                        {getMediaDisplayTitle(media)}
                       </span>
                       <span className="block text-xs opacity-60">
-                        {TYPE_LABELS[media.type]}
+                        {MEDIA_TYPE_LABELS[media.type]}
                       </span>
                     </span>
                   </RowButton>
@@ -347,12 +328,12 @@ export default function ForecastModal({
               ) : null}
               <div className="min-w-0 flex-1">
                 <p className="font-semibold truncate">
-                  {selected ? displayTitle(selected) : forecast?.mediaTitle}
+                  {selected ? getMediaDisplayTitle(selected) : forecast?.mediaTitle}
                 </p>
                 <p className="text-xs text-base-content/70">
                   {selected
-                    ? TYPE_LABELS[selected.type]
-                    : forecast && TYPE_LABELS[forecast.mediaType]}
+                    ? MEDIA_TYPE_LABELS[selected.type]
+                    : forecast && MEDIA_TYPE_LABELS[forecast.mediaType]}
                 </p>
               </div>
               {!initialMedia && !forecast && (

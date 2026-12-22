@@ -24,6 +24,7 @@ import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
 import { useProgramStatus } from '../hooks/useProgramStatus';
+import { formatBadgeCount } from '../utils/notifications';
 
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
 
@@ -75,16 +76,7 @@ function Header() {
 
   const equippedFrame = user?.customization?.avatarFrame;
 
-  const MAX_BADGE_COUNT = 99;
   const totalCount = useNotificationCount();
-  const formatBadgeCount = (count: number): string => {
-    if (count > MAX_BADGE_COUNT) {
-      return `${MAX_BADGE_COUNT}+`;
-    }
-
-    return `${count}`;
-  };
-
   useEffect(() => {
     navigationDialogRef.current?.close();
   }, [pathname]);

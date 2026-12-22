@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::day::DayRule;
 use crate::level::continuous_level;
 use crate::log::{category, date_text, positive, Category, Log};
-use crate::stats::{minutes_with_shows, number};
+use crate::stats::{minutes, number};
 use crate::store::Store;
 use crate::user::{day_rule, owner};
 use crate::xp::{
@@ -245,7 +245,7 @@ pub fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
     let sum = |logs: &[&Log], value: fn(&Log) -> f64| number(logs.iter().map(|log| value(log)).sum());
     let time = |logs: &[&Log], wanted: Option<Category>| {
         let logs = logs.iter().filter(|log| wanted.is_none() || category(&log.kind) == wanted);
-        round(logs.map(|log| minutes_with_shows(log)).sum(), 1.0) as i64
+        round(logs.map(|log| minutes(log)).sum(), 1.0) as i64
     };
     let mut types: BTreeMap<&str, Vec<&Log>> = BTreeMap::new();
     for log in &logs {

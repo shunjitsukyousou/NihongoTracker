@@ -1,0 +1,79 @@
+import { FolderOpen } from 'lucide-react';
+import type { IProgramInput } from '../../api/programsApi';
+import { programFileName, type ProgramForm } from '../../hooks/useProgramForm';
+import Button from '../ui/Button';
+import Field from '../ui/Field';
+
+export function ProgramPathField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
+  return (
+    <Field label="Program or link" required>
+      {(id) => (
+        <div className="join w-full">
+          <input
+            id={id}
+            className="input join-item w-full focus:input-primary"
+            value={program.form.path}
+            placeholder={'C:\\Games\\Title\\game.exe'}
+            spellCheck={false}
+            onChange={(event) => program.setPath(event.target.value)}
+          />
+          {canPick && (
+            <Button className="join-item" appearance="outline" loading={program.picking} onClick={() => void program.pick()}>
+              <FolderOpen className="size-4" />
+              Browse
+            </Button>
+          )}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+/** The arguments of a program and, on a computer that can track, how to track it. */
+export function ProgramOptionFields({ program, tracking }: { program: ProgramForm; tracking: boolean }) {
+  const { form, setForm } = program;
+  const change = (values: Partial<IProgramInput>) => setForm({ ...form, ...values });
+
+  return (
+    <>
+      <Field label="Arguments">
+        {(id) => (
+          <input
+            id={id}
+            className="input w-full focus:input-primary"
+            value={form.arguments}
+            spellCheck={false}
+            onChange={(event) => change({ arguments: event.target.value })}
+          />
+        )}
+      </Field>
+      {tracking && (
+        <>
+          <label className="flex items-center gap-3 py-2">
+            <input
+              type="checkbox"
+              className="toggle toggle-primary"
+              checked={form.track}
+              onChange={(event) => change({ track: event.target.checked })}
+            />
+            <span className="text-sm">Track the time when this program has the focus</span>
+          </label>
+          {form.track && (
+            <Field label="Program to track" hint="The file name of the window to track, such as game.exe. A launcher or a link starts another program, so enter that one.">
+              {(id) => (
+                <input
+                  id={id}
+                  className="input w-full focus:input-primary"
+                  value={form.processName}
+                  placeholder={programFileName(form.path) || 'game.exe'}
+                  spellCheck={false}
+                  onChange={(event) => change({ processName: event.target.value })}
+                />
+              )}
+            </Field>
+          )}
+        </>
+      )}
+    </>
+  );
+}

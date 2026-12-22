@@ -11,12 +11,6 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  Play,
-  Book,
-  Gamepad,
-  Video,
-  Clapperboard,
-  MonitorPlay,
   Filter,
   ChevronDown,
   X,
@@ -27,72 +21,15 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
 import { isMobileApp } from '../utils/nativeRuntime';
 import DropdownSelect from './ui/DropdownSelect';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 type MediaTypeFilter = 'all' | string;
 
-const MEDIA_TYPE_CONFIG: Record<
-  string,
-  { icon: typeof Play; color: string; label: string }
-> = {
-  anime: {
-    icon: Play,
-    color: 'text-secondary',
-    label: 'Anime',
-  },
-  manga: {
-    icon: Book,
-    color: 'text-warning',
-    label: 'Manga',
-  },
-  'light-novel': {
-    icon: Book,
-    color: 'text-primary',
-    label: 'Light Novel',
-  },
-  vn: { icon: Gamepad, color: 'text-accent', label: 'Visual Novel' },
-  game: {
-    icon: Gamepad,
-    color: 'text-neutral',
-    label: 'Video Game',
-  },
-  video: {
-    icon: Video,
-    color: 'text-info',
-    label: 'Video',
-  },
-  movie: {
-    icon: Clapperboard,
-    color: 'text-error',
-    label: 'Movie',
-  },
-  'tv show': {
-    icon: MonitorPlay,
-    color: 'text-success',
-    label: 'TV Show',
-  },
-  book: {
-    icon: Book,
-    color: 'text-accent',
-    label: 'Book',
-  },
-};
-
-// Media type filter options for the search bar dropdown (keys map to
-// SearchResultType.type / MEDIA_TYPE_CONFIG).
-const MEDIA_TYPE_FILTERS: {
-  value: MediaTypeFilter;
-  label: string;
-}[] = [
+const MEDIA_TYPE_FILTERS: { value: MediaTypeFilter; label: string }[] = [
   { value: 'all', label: 'All types' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'manga', label: 'Manga' },
-  { value: 'light-novel', label: 'Light Novel' },
-  { value: 'vn', label: 'Visual Novel' },
-  { value: 'game', label: 'Video Game' },
-  { value: 'video', label: 'Video' },
-  { value: 'movie', label: 'Movie' },
-  { value: 'tv show', label: 'TV Show' },
-  { value: 'book', label: 'Book' },
+  ...MEDIA_TYPE_OPTIONS,
 ];
 
 const SCORE_BOOST_CAP = 100;
@@ -196,7 +133,7 @@ function MediaResultRow({
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
-  const config = MEDIA_TYPE_CONFIG[media.type] || MEDIA_TYPE_CONFIG.anime;
+  const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   const shouldBlur =
     (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
@@ -251,9 +188,7 @@ function MediaResultRow({
 
         <div className="flex-1 text-left min-w-0">
           <p className="font-semibold text-sm truncate leading-tight">
-            {media.title.contentTitleNative ||
-              media.title.contentTitleEnglish ||
-              media.title.contentTitleRomaji}
+            {getMediaDisplayTitle(media)}
           </p>
           {media.title.contentTitleEnglish &&
             media.title.contentTitleNative && (

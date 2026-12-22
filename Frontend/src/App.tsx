@@ -8,6 +8,7 @@ import MobileBottomNav from './components/MobileBottomNav';
 import { useUserDataStore } from './store/userData';
 import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { getLogTypeLabel } from './utils/logTypes';
 
 const APP_NAME = 'NihongoTracker';
 
@@ -83,19 +84,6 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
   return null;
 }
 
-const MEDIA_TYPE_TITLES: Record<string, string> = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  audio: 'Audio',
-  book: 'Book',
-};
-
 const USER_SECTION_TITLES: Record<string, string> = {
   stats: 'stats',
   wrapped: 'Wrapped',
@@ -126,9 +114,8 @@ function getTitle(pathname: string): string | null {
 
   if (segments[0] === 'extension') return 'Connect extension';
   if (segments[0] === 'about') return 'About';
-  if (segments[0] === 'shared-log') return 'Shared Log';
 
-  const type = MEDIA_TYPE_TITLES[segments[0]];
+  const type = getLogTypeLabel(segments[0] ?? '');
   if (type) {
     return `${type} Details`;
   }

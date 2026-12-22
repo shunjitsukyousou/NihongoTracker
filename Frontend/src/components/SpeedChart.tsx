@@ -4,10 +4,11 @@ import { getMediaTypeColor } from '../constants/mediaColors';
 import { useTimezone } from '../hooks/useTimezone';
 import LineChart from './LineChart';
 import { getLocale, shiftByDayStart } from '../utils/timezone';
-import { getLogTypeLabel } from '../utils/logTypes';
+import { getLogTypeLabel, READING_TYPES } from '../utils/logTypes';
+import { withAlpha } from '../utils/withAlpha';
 
 type TimeframeType = 'total' | 'today' | 'week' | 'month' | 'year';
-type ReadingType = 'reading' | 'light-novel' | 'vn' | 'game' | 'manga' | 'book';
+type ReadingType = (typeof READING_TYPES)[number];
 
 // Updated to include the readingSpeedData format from IUserStats
 interface SpeedChartProps {
@@ -44,16 +45,6 @@ interface ReadingDataItem {
 type FilteredData = {
   [type in ReadingType]?: ReadingDataItem[];
 };
-
-// Constants for reading types
-const READING_TYPES = [
-  'reading',
-  'light-novel',
-  'vn',
-  'game',
-  'manga',
-  'book',
-] as const satisfies ReadingType[];
 
 function SpeedChart({
   timeframe: externalTimeframe,
@@ -279,42 +270,6 @@ function SpeedChart({
 
     return sortedDates;
   };
-
-  function withAlpha(hexColor: string, alpha: number) {
-    const normalized = hexColor.replace('#', '');
-
-    if (hexColor.startsWith('rgba(')) {
-      return hexColor.replace(/,\s*[\d.]+\)$/, `, ${alpha})`);
-    }
-
-    if (hexColor.startsWith('rgb(')) {
-      return hexColor.replace(/^rgb\(/, 'rgba(').replace(')', `, ${alpha})`);
-    }
-
-    if (hexColor.startsWith('hsla(')) {
-      return hexColor.replace(/,\s*[\d.]+\)$/, `, ${alpha})`);
-    }
-
-    if (hexColor.startsWith('hsl(')) {
-      return hexColor.replace(/^hsl\(/, 'hsla(').replace(')', `, ${alpha})`);
-    }
-
-    if (hexColor.startsWith('oklch(')) {
-      if (hexColor.includes('/')) {
-        return hexColor.replace(/\/\s*[\d.]+\)$/, `/ ${alpha})`);
-      }
-      return hexColor.replace(')', ` / ${alpha})`);
-    }
-
-    if (normalized.length !== 6) {
-      return hexColor;
-    }
-
-    const r = parseInt(normalized.slice(0, 2), 16);
-    const g = parseInt(normalized.slice(2, 4), 16);
-    const b = parseInt(normalized.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
 
   const chartData = {
     labels: getAllDates(),
