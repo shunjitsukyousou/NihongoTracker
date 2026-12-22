@@ -1,6 +1,6 @@
 # Plan: STEM study tracking
 
-Status: phase 1 (the server part) and phase 2 (the screens and the phone without the computer) are built. Phase 3 (reviews and the problem timer) and phase 4 (XP and levels) are built too. The other phases wait for your go-ahead, and [later.md](later.md) lists all open work. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
+Status: phase 1 (the server part) and phase 2 (the screens and the phone without the computer) are built. Phase 3 (reviews and the problem timer), phase 4 (XP and levels), and phase 5 (statistics, streaks, and combined views) are built too. [later.md](later.md) lists all open work. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
 
 ## Goal
 
@@ -488,7 +488,7 @@ Parameters: period and optional `topic`, `resource`, or `kind`.
 
 ### Combined views
 
-- Each side gives a daily summary: `GET /api/users/{name}/days` (languages) and `GET /api/stem/days`, each `[{ "day": "2026-12-21", "minutes": 75 }]`, with the same day rule. The frontend merges them.
+- `GET /api/study` gives the days, totals, and streaks of both sides with the same day rule.
 - **Heatmap:** with Both, a cell is the sum of minutes in one color, and the tooltip splits them.
 - **Home:** with Both, the today and this month cards show the sum and the split.
 - **Profile:** the total level first, then the languages band, then a STEM band with subject levels.

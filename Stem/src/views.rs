@@ -372,3 +372,135 @@ pub struct UpdatedLogs {
 pub struct DeletedLogs {
     pub deleted_count: usize,
 }
+
+/// The study of a period. The routes for topics, resources, and exercises have their names.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StemStats {
+    pub today: String,
+    pub totals: StatsTotals,
+    /// Only the days with study, oldest first.
+    pub days: Vec<StatsDay>,
+    /// The reviews of the next 30 days. Today has the overdue ones too.
+    pub due: Vec<DueDay>,
+    pub topics: Vec<TopicStats>,
+    /// The resource with the most time comes first.
+    pub resources: Vec<ResourceStats>,
+    pub weak_sections: Vec<WeakSection>,
+    pub hardest: Vec<HardExercise>,
+    /// The topics without study in the last 30 days, in no matter which period.
+    pub neglected: Vec<NeglectedTopic>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StatsTotals {
+    /// The time of the logs and of the reviews without a log.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub logs: usize,
+    /// The first tries.
+    pub exercises: usize,
+    pub right: usize,
+    /// All tries of the logs that have a time.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub exercises_per_hour: Option<f64>,
+    /// All later tries, on the review screen or in a log.
+    pub reviews: usize,
+    pub reviews_right: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StatsDay {
+    pub day: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    /// The time of each subject. A log on two subjects gives a half to each.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub subjects: BTreeMap<String, f64>,
+    pub exercises: usize,
+    pub right: usize,
+    pub reviews: usize,
+    pub reviews_right: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct TopicStats {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub exercises: usize,
+    pub right: usize,
+    pub reviews: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct ResourceStats {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub title: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub pages: i64,
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub pages_per_hour: Option<f64>,
+    pub exercises: usize,
+    pub right: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+    pub sections_done: usize,
+    pub sections: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct WeakSection {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub name: String,
+    pub resource_id: String,
+    pub resource_title: String,
+    pub exercises: usize,
+    pub right: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct HardExercise {
+    /// The wrong tries of the period.
+    pub wrong: usize,
+    pub exercise: ExerciseView,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct NeglectedTopic {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub last_day: String,
+}

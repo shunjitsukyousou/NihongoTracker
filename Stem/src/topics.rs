@@ -162,7 +162,11 @@ impl<'a> Tree<'a> {
     }
 
     pub fn subjects(&self, ids: &[String]) -> BTreeSet<&'a str> {
-        self.with_above(ids).into_iter().filter(|id| self.parents(id).is_empty()).collect()
+        self.only_subjects(&self.with_above(ids))
+    }
+
+    pub fn only_subjects(&self, topics: &BTreeSet<&'a str>) -> BTreeSet<&'a str> {
+        topics.iter().copied().filter(|id| self.parents(id).is_empty()).collect()
     }
 
     /// 1 for a subject, 2 for a field, 3 for a topic. With parents of different levels, the longest
@@ -217,7 +221,7 @@ struct Numbers<'a> {
 }
 
 impl<'a> Numbers<'a> {
-    fn new(store: &Store, tree: &Tree<'a>) -> Self {
+    fn new(store: &'a Store, tree: &Tree<'a>) -> Self {
         let tried = exercises::tried(store);
         Self { logs: logs::by_topic(store, tree, &tried), exercises: exercises::by_topic(tree, &tried) }
     }

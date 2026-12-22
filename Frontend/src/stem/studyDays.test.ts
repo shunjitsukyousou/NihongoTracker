@@ -28,9 +28,11 @@ it('adds the numbers of today and of the week', () => {
     log('2026-12-22T06:30:00Z', 25, ['right']),
     log('2026-12-22T08:00:00Z', null, ['wrong']),
   ];
-  const numbers = studyNumbers(logs, new Date('2026-12-22T15:00:00Z'), rule);
-  expect(numbers.today).toEqual({ minutes: 60, exercises: 3, right: 1 });
-  expect(numbers.week).toEqual({ minutes: 85, exercises: 4, right: 2 });
+  const review = (day: string) => ({ day, stem: { minutes: 9, reviewMinutes: 5, reviews: 2, reviewsRight: 1 } });
+  const days = ['2026-12-20', '2026-12-21', '2026-12-22'].map(review);
+  const numbers = studyNumbers(logs, days, new Date('2026-12-22T15:00:00Z'), rule);
+  expect(numbers.today).toEqual({ minutes: 65, exercises: 5, right: 2 });
+  expect(numbers.week).toEqual({ minutes: 95, exercises: 8, right: 4 });
 });
 
 it('includes the whole last day of a range', () => {

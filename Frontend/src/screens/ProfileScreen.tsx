@@ -805,10 +805,9 @@ function ProfileScreen() {
     immersionActivity: (
       <div className="card w-full surface overflow-visible">
         <div className="card-body w-full p-4 sm:p-6 overflow-visible">
-          <h2 className="card-title mb-4">Immersion Activity</h2>
+          <h2 className="card-title mb-4">{scope === 'languages' ? 'Immersion Activity' : 'Study Activity'}</h2>
           {username && (
             <ImmersionHeatmap
-              username={username}
               accent={user?.customization}
             />
           )}
@@ -832,6 +831,7 @@ function ProfileScreen() {
   return (
     <div className="flex flex-col items-center py-4 sm:py-8 px-4 sm:px-6">
       <div className="w-full max-w-7xl">
+        <StudyScopeSwitch className="mb-4" />
         <div
           className={
             hasLeftColumn
@@ -854,7 +854,6 @@ function ProfileScreen() {
               hasLeftColumn ? '' : 'w-full max-w-3xl'
             }`}
           >
-            <StudyScopeSwitch className="self-start" />
             {scope === 'stem' ? (
               <>
                 <div className="flex items-center justify-between gap-3">

@@ -392,6 +392,91 @@ export type StemLogPage = {
   total: number;
 };
 
+export type StatsTotals = {
+  /** The time of the logs and of the reviews without a log. */
+  minutes: number;
+  logs: number;
+  /** The first tries. */
+  exercises: number;
+  right: number;
+  /** All tries of the logs that have a time. */
+  exercisesPerHour: number | null;
+  /** All later tries, on the review screen or in a log. */
+  reviews: number;
+  reviewsRight: number;
+  xp: number;
+};
+
+export type StatsDay = {
+  day: string;
+  minutes: number;
+  /** The time of each subject. A log on two subjects gives a half to each. */
+  subjects: Record<string, number>;
+  exercises: number;
+  right: number;
+  reviews: number;
+  reviewsRight: number;
+};
+
+export type TopicStats = {
+  _id: string;
+  minutes: number;
+  exercises: number;
+  right: number;
+  reviews: number;
+  xp: number;
+};
+
+export type ResourceStats = {
+  _id: string;
+  title: string;
+  minutes: number;
+  pages: number;
+  pagesPerHour: number | null;
+  exercises: number;
+  right: number;
+  xp: number;
+  sectionsDone: number;
+  sections: number;
+};
+
+export type WeakSection = {
+  _id: string;
+  name: string;
+  resourceId: string;
+  resourceTitle: string;
+  exercises: number;
+  right: number;
+};
+
+export type HardExercise = {
+  /** The wrong tries of the period. */
+  wrong: number;
+  exercise: StemExercise;
+};
+
+export type NeglectedTopic = {
+  _id: string;
+  lastDay: string;
+};
+
+/** The study of a period. The routes for topics, resources, and exercises have their names. */
+export type StemStats = {
+  today: string;
+  totals: StatsTotals;
+  /** Only the days with study, oldest first. */
+  days: Array<StatsDay>;
+  /** The reviews of the next 30 days. Today has the overdue ones too. */
+  due: Array<DueDay>;
+  topics: Array<TopicStats>;
+  /** The resource with the most time comes first. */
+  resources: Array<ResourceStats>;
+  weakSections: Array<WeakSection>;
+  hardest: Array<HardExercise>;
+  /** The topics without study in the last 30 days, in no matter which period. */
+  neglected: Array<NeglectedTopic>;
+};
+
 export type UpdatedLogs = {
   updatedCount: number;
 };

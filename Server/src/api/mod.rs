@@ -47,7 +47,7 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, uploads, user};
+use crate::{goals, languages, level, long_term_goals, stats, study, uploads, user};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -286,6 +286,12 @@ async fn level_tree(State(app): State<App>) -> Json<Value> {
     Json(level::tree(&store, app.stem.xp()))
 }
 
+async fn study_report(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    let rule = user::day_rule(&store);
+    Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
+}
+
 async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &params::Params::new(query))?;
     Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
@@ -381,6 +387,7 @@ fn api() -> Router<App> {
         .route("/users/media/status", post(media::set_status))
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/levels", get(level_tree))
+        .route("/study", get(study_report))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))

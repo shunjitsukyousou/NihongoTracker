@@ -26,9 +26,11 @@ interface BarChartProps {
   data: ChartData<'bar', number[]>;
   options?: Partial<ChartOptions<'bar'>>;
   compact?: boolean;
+  /** The text of a value in the tooltip. */
+  valueText?: (value: number) => string;
 }
 
-function BarChart({ data, options, compact = false }: BarChartProps) {
+function BarChart({ data, options, compact = false, valueText }: BarChartProps) {
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
   const { plugins: pluginOptions, ...otherOptions } = options ?? {};
@@ -54,7 +56,7 @@ function BarChart({ data, options, compact = false }: BarChartProps) {
           label: (context: TooltipItem<'bar'>) => {
             const label = context.dataset.label || '';
             const value = context.parsed.y;
-            return `${label}: ${value?.toLocaleString() ?? 0}`;
+            return `${label}: ${valueText ? valueText(value ?? 0) : (value?.toLocaleString() ?? 0)}`;
           },
         },
       },

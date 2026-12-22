@@ -2,7 +2,7 @@
 
 STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
 
-This crate has topics, resources, sections, logs, exercises, attempts, reviews, XP, and what the sync and the backups need. It has no statistics yet. The screens are in `Frontend/src/stem/`.
+This crate has topics, resources, sections, logs, exercises, attempts, reviews, XP, statistics, and what the sync and the backups need. The screens are in `Frontend/src/stem/`.
 
 ```bash
 cargo test
@@ -31,6 +31,7 @@ cargo clippy --all-targets
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
+| `stats.rs` | The statistics of a period, and the days with study |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -81,6 +82,15 @@ cargo clippy --all-targets
 - An exercise whose subject was deleted counts only for STEM as a whole.
 - `Stem::xp` gives the sums to `Server/`, which adds the levels (`GET /api/levels`). This crate knows no level curve.
 
+### Statistics
+
+- Time and exercises do not split between topics, so a log on two topics shows its full time on each. Two parts split: XP, and the time of a day between its subjects, because a chart stacks it.
+- Time is the time of the logs and of the reviews without a log.
+- `exercises` counts first tries, and only they give the accuracy. `reviews` counts all later tries, on the review screen or in a log.
+- `exercisesPerHour` reads only the logs that have a time and an exercise. It counts all their tries.
+- A neglected topic had study before, but none in the last 30 days. The list has only the highest topic of a branch, and no filter or period changes it.
+- `Stem::days` gives the days to `Server/`, which computes the streaks. A log or a review makes a day.
+
 ### Sync
 
 - Each record has a stamp (time and device ID) of its newest change, also before the first sync and after a deletion. The newest stamp wins.
@@ -127,6 +137,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
 | `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 
 `exercises` in a log holds the rows of the form:

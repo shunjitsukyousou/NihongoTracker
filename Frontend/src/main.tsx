@@ -94,7 +94,7 @@ const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
-const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
+const StatsScreen = lazy(() => import('./screens/StudyStatsScreen.tsx'));
 const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
@@ -122,6 +122,7 @@ const ReviewScreen = lazy(() => import('./stem/screens/ReviewScreen.tsx'));
 const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
 const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
 const LogFormScreen = lazy(() => import('./stem/screens/LogFormScreen.tsx'));
+const StemStatsScreen = lazy(() => import('./stem/screens/StemStatsScreen.tsx'));
 const TimerScreen = lazy(() => import('./stem/screens/TimerScreen.tsx'));
 const LogListScreen = lazy(() => import('./stem/screens/LogListScreen.tsx'));
 const ExerciseScreen = lazy(() => import('./stem/screens/ExerciseScreen.tsx'));
@@ -173,6 +174,7 @@ const router = createBrowserRouter(
           <Route path="topics" element={<TopicTreeScreen />} />
           <Route path="topics/:id" element={<TopicScreen />} />
           <Route path="logs" element={<LogListScreen />} />
+          <Route path="stats" element={<StemStatsScreen />} />
           <Route path="exercises/:id" element={<ExerciseScreen />} />
         </Route>
         <Route path="stem/log" element={<LogFormScreen />} />

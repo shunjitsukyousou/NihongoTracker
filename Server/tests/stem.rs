@@ -220,3 +220,34 @@ async fn the_main_level_counts_languages_and_stem() {
     assert_eq!(saved["celebration"]["xp"]["current"], 740, "the animation of a language log shows the same total");
     assert_eq!(saved["celebration"]["levelUp"], json!({ "from": 2, "to": 3 }));
 }
+
+#[tokio::test]
+async fn the_days_and_streaks_join_languages_and_stem() {
+    let app = router(new_app(), None);
+    let ago = |days: i64| (chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    let topic = algebra(&app).await;
+    for days in [0, 1, 2, 5] {
+        add(&app, json!({ "type": "audio", "time": 30, "date": ago(days) })).await;
+    }
+    add(&app, json!({ "type": "reading", "time": 10, "chars": 900, "language": "zh", "date": ago(1) })).await;
+    for days in [0, 1, 3] {
+        let log = json!({ "topics": [topic], "minutes": 45, "date": ago(days) });
+        assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    }
+
+    let study = get(&app, "/study").await;
+    let days = study["days"].as_array().unwrap();
+    assert_eq!(days.len(), 5, "days without study are not in the list");
+    let yesterday = &days[3];
+    assert_eq!((&yesterday["languages"]["minutes"], &yesterday["languages"]["chars"]), (&json!(40), &json!(900)));
+    assert_eq!(yesterday["stem"], json!({ "minutes": 45, "reviewMinutes": 0, "reviews": 0, "reviewsRight": 0 }));
+    assert_eq!((&days[1].get("languages"), &days[4]["day"]), (&None, &study["today"]));
+    assert_eq!((&study["totals"]["languages"]["minutes"], &study["totals"]["stem"]["minutes"]), (&json!(130), &json!(135)));
+
+    let streaks = &study["streaks"];
+    let of = |streak: &Value| (streak["current"].as_i64().unwrap(), streak["longest"].as_i64().unwrap());
+    assert_eq!((of(&streaks["languages"]), of(&streaks["stem"]), of(&streaks["both"])), ((3, 3), (2, 2), (2, 2)));
+    assert_eq!((of(&streaks["byLanguage"]["ja"]), of(&streaks["byLanguage"]["zh"])), ((3, 3), (1, 1)));
+    let math = get(&app, "/stem/topics").await[0]["_id"].as_str().unwrap().to_string();
+    assert_eq!(of(&streaks["bySubject"][&math]), (2, 2));
+}

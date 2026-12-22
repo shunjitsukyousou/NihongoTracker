@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { useDueReviews } from '../useDueReviews';
@@ -8,12 +9,20 @@ const TABS = [
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
   { path: '/stem/logs', label: 'Logs' },
+  { path: '/stem/stats', label: 'Statistics' },
 ];
 
 /** The second bar of the STEM screens, like `ProfileNavbar`. */
 export default function StemNavbar() {
   const { pathname } = useLocation();
   const { count } = useDueReviews();
+  const barRef = useRef<HTMLElement>(null);
+  // The tabs are wider than the phone, so the open one can be outside.
+  useEffect(() => {
+    const bar = barRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-current]');
+    if (bar && tab) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname]);
   const badge = (path: string) =>
     path === '/stem/reviews' &&
     count > 0 && (
@@ -26,7 +35,7 @@ export default function StemNavbar() {
 
   if (isMobileApp())
     return (
-      <nav className="tabs tabs-border flex-nowrap overflow-x-auto bg-base-100 px-1" aria-label="STEM">
+      <nav ref={barRef} className="tabs tabs-border flex-nowrap overflow-x-auto bg-base-100 px-1" aria-label="STEM">
         {TABS.map(({ path, label }) => (
           <Link
             key={path}

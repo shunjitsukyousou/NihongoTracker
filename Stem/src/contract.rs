@@ -264,7 +264,7 @@ fn typescript() -> String {
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
-        LogView, LogPage, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
+        LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
     );
     out

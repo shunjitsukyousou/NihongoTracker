@@ -41,12 +41,18 @@ fn exercise_topics<'a>(tried: &[Tried<'a>]) -> HashMap<&'a str, Vec<&'a String>>
     found
 }
 
-/// The minutes and the number of logs of each topic, with the logs of the topics below it.
-pub fn by_topic<'a>(store: &Store, tree: &Tree<'a>, tried: &[Tried]) -> HashMap<&'a str, (f64, usize)> {
+/// All logs with the topics that they count for.
+pub fn with_topics<'a>(store: &'a Store, tree: &Tree<'a>, tried: &[Tried<'a>]) -> Vec<(&'a Log, BTreeSet<&'a str>)> {
     let topics = exercise_topics(tried);
+    let of = |log: &Log| all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice));
+    store.logs().values().map(|log| (log, of(log))).collect()
+}
+
+/// The minutes and the number of logs of each topic, with the logs of the topics below it.
+pub fn by_topic<'a>(store: &'a Store, tree: &Tree<'a>, tried: &[Tried<'a>]) -> HashMap<&'a str, (f64, usize)> {
     let mut found: HashMap<&str, (f64, usize)> = HashMap::new();
-    for log in store.logs().values() {
-        for topic in all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice)) {
+    for (log, topics) in with_topics(store, tree, tried) {
+        for topic in topics {
             let numbers = found.entry(topic).or_default();
             numbers.0 += log.minutes.unwrap_or(0.0);
             numbers.1 += 1;

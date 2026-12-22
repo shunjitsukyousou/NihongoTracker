@@ -29,7 +29,7 @@ test('switches Home between languages, STEM, and both', async ({ page, request }
   await addStudy(request);
   await page.goto('/');
   const month = page.getByRole('heading', { name: "This Month's Immersion" });
-  const today = page.getByRole('region', { name: 'Today' });
+  const today = page.getByRole('region', { name: 'Today', exact: true });
   await expect(month).toBeVisible();
   await expect(today).toContainText('1 h 25 min');
   await expect(today).toContainText('2 exercises, 1 right');

@@ -60,6 +60,7 @@ import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import { useStudyScope } from '../store/studyScope';
 import StudyScopeSwitch from './StudyScopeSwitch';
+import StudyTotals from './StudyTotals';
 import CreateLogButton from './CreateLogButton';
 import StemHome, { StemBlock } from '../stem/components/StemHome';
 import { plural } from '../utils/plural';
@@ -511,7 +512,7 @@ function Dashboard() {
           {scope !== 'stem' && <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />Start session</Button>}
         </div>
         {scope === 'stem' && <StemHome onHome />}
-        {scope === 'both' && <StemBlock />}
+        {scope === 'both' && <><StudyTotals /><StemBlock /></>}
         {scope !== 'stem' && <>
         <StartSessionModal
           open={startSessionOpen}
@@ -593,7 +594,7 @@ function Dashboard() {
       </div>
 
       {scope === 'stem' && <StemHome onHome />}
-      {scope === 'both' && <StemBlock />}
+      {scope === 'both' && <><StudyTotals /><StemBlock /></>}
       {scope !== 'stem' && <>
       <DetectedGames />
       <PlaySessions />

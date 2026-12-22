@@ -6,6 +6,19 @@ pub use off::Stem;
 #[cfg(feature = "stem")]
 pub use on::Stem;
 
+/// The STEM study of one day.
+#[derive(Default)]
+pub struct StudyDay {
+    pub minutes: f64,
+    pub review_minutes: f64,
+    pub reviews: usize,
+    pub reviews_right: usize,
+    pub subjects: std::collections::BTreeSet<String>,
+}
+
+/// All days with STEM study.
+pub type Study = std::collections::BTreeMap<chrono::NaiveDate, StudyDay>;
+
 /// The XP of all STEM study.
 pub struct Xp {
     pub total: f64,
@@ -33,7 +46,7 @@ mod on {
     use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
-    use super::Xp;
+    use super::{Study, StudyDay, Xp};
     use crate::sync::{receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -97,6 +110,15 @@ mod on {
                 Box::new(move |date| rule.day_of(date))
             });
             Router::new().nest("/stem", router(stem))
+        }
+
+        pub fn study(&self, rule: DayRule) -> Study {
+            let days = self.0.days(Box::new(move |date| rule.day_of(date)));
+            let days = days.into_iter().map(|(date, day)| {
+                let nihongotracker_stem::StudyDay { minutes, review_minutes, reviews, reviews_right, subjects } = day;
+                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, subjects })
+            });
+            days.collect()
         }
 
         pub fn xp(&self) -> Option<Xp> {
@@ -174,7 +196,7 @@ mod off {
 
     use crate::day::DayRule;
     use crate::error::Result;
-    use super::Xp;
+    use super::{Study, Xp};
     use crate::sync::{Remote, Report};
 
     #[derive(Clone)]
@@ -199,6 +221,10 @@ mod off {
 
         pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
             Router::new()
+        }
+
+        pub fn study(&self, _rule: DayRule) -> Study {
+            Study::new()
         }
 
         pub fn xp(&self) -> Option<Xp> {

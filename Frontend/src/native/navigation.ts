@@ -137,9 +137,9 @@ export function nativeRoute(
         tab: "home",
         screen: "stem",
       };
-    const lists: Record<string, string> = { reviews: "Reviews", resources: "Resources", topics: "Topics", logs: "Logs" };
+    const lists: Record<string, string> = { reviews: "Reviews", resources: "Resources", topics: "Topics", logs: "Logs", stats: "Statistics" };
     const title = lists[parts[1]];
-    if (parts[1] && (!title || (parts[1] === "reviews" && parts[2])))
+    if (parts[1] && (!title || (["reviews", "stats"].includes(parts[1]) && parts[2])))
       return { ...base, title: "Page not found", screen: "notFound" };
     return {
       ...base,

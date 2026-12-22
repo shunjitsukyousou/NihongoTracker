@@ -35,6 +35,10 @@ impl Schedule {
         Self { scheduler: Fsrs::default(), retention: read_settings(store).desired_retention, day_of }
     }
 
+    pub fn day_of(&self, date: DateTime<Utc>) -> NaiveDate {
+        (self.day_of)(date)
+    }
+
     /// The day when an exercise comes back. `None` means that it is not in the reviews.
     pub fn due_on(&self, tried: &Tried) -> Option<NaiveDate> {
         let has_wrong = tried.attempts.iter().any(|attempt| attempt.result == Outcome::Wrong);
@@ -48,6 +52,12 @@ impl Schedule {
     }
 }
 
+/// The user is done with a deleted resource, so its exercises do not come back.
+pub fn is_visible(store: &Store, tried: &Tried) -> bool {
+    let resource = tried.exercise.place.resource_id.as_ref().and_then(|id| store.resources().get(id));
+    resource.is_none_or(|resource| !resource.deleted)
+}
+
 /// The exercises that are due today or in the next `days`. The resource with the most overdue
 /// exercise comes first, and its exercises are in the order of the book.
 pub fn list(store: &Store, schedule: &Schedule, days: usize) -> ReviewList {
@@ -55,13 +65,8 @@ pub fn list(store: &Store, schedule: &Schedule, days: usize) -> ReviewList {
     let today = (schedule.day_of)(Utc::now());
     let last = today.checked_add_days(Days::new(days.min(MAX_DAYS) as u64)).unwrap_or(today);
     let tried = exercises::tried(store);
-    // The user is done with a deleted resource.
-    let is_visible = |tried: &&Tried| {
-        let resource = tried.exercise.place.resource_id.as_ref().and_then(|id| store.resources().get(id));
-        resource.is_none_or(|resource| !resource.deleted)
-    };
     let all: Vec<(NaiveDate, &Tried)> =
-        tried.iter().filter(is_visible).filter_map(|tried| Some((schedule.due_on(tried)?, tried))).collect();
+        tried.iter().filter(|tried| is_visible(store, tried)).filter_map(|tried| Some((schedule.due_on(tried)?, tried))).collect();
 
     let next = all.iter().map(|(day, _)| *day).filter(|day| *day > today).min();
     let next = next.map(|day| DueDay { day: day.to_string(), count: all.iter().filter(|(due, _)| *due == day).count() });

@@ -79,7 +79,7 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
 
   // The lists and the numbers have the log, and the next one continues after its exercises.
   await page.goto('/stem');
-  await expect(page.getByRole('region', { name: 'Today' })).toContainText('1 h2 exercises');
+  await expect(page.getByRole('region', { name: 'Today', exact: true })).toContainText('1 h2 exercises');
   await expect(page.getByRole('article', { name: 'Calculus' })).toContainText('Pending');
   await openForm(page, book._id);
   await page.getByRole('textbox', { name: 'Number of exercises of Algebra' }).fill('1');

@@ -73,6 +73,14 @@ fn ordered<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
     of(None).into_iter().flat_map(|chapter| std::iter::once(chapter).chain(of(Some(&chapter.id)))).collect()
 }
 
+/// The number of done sections and of all sections. A chapter with sections does not count.
+pub fn progress(store: &Store, resource: &str) -> (usize, usize) {
+    let sections = ordered(store, resource);
+    let parents: BTreeSet<&str> = sections.iter().filter_map(|section| parent_of(store, section)).collect();
+    let lowest: Vec<_> = sections.iter().filter(|section| !parents.contains(section.id.as_str())).collect();
+    (lowest.iter().filter(|section| section.status == DONE).count(), lowest.len())
+}
+
 /// The place of each section in the order of its book.
 pub fn section_places(store: &Store) -> BTreeMap<&str, usize> {
     let visible = store.resources().values().filter(|resource| !resource.deleted);

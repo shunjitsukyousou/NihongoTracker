@@ -54,37 +54,39 @@ pub struct Xp {
     pub topics: BTreeMap<String, TopicXp>,
 }
 
-/// Splits the XP of each exercise between its topics, so that each topic is the sum of its parts:
-/// between the subjects by the ratio of the exercise, then evenly between its lowest topics of a
-/// subject, then evenly between the parents of a topic.
-pub fn read(store: &Store) -> Xp {
-    let tree = Tree::new(store.topics());
-    let mut found = Xp::default();
-    for tried in exercises::tried(store) {
-        let xp: f64 = tried.xp.iter().sum();
-        if xp == 0.0 {
-            continue;
-        }
-        found.total += xp;
-        let topics = &tried.exercise.topics;
-        let (lowest, subjects) = (tree.lowest(topics), tree.subjects(topics));
-        let share = |subject: &str| {
-            let shares = tried.exercise.shares.as_ref();
-            shares.map_or(1.0, |shares| shares.get(subject).copied().unwrap_or(0.0))
-        };
-        // A change of the tree can leave a ratio between other subjects.
-        let sum: f64 = subjects.iter().map(|subject| share(subject)).sum();
-        for subject in &subjects {
-            let part = if sum > 0.0 { share(subject) / sum } else { 1.0 / subjects.len() as f64 };
-            let below: Vec<&str> = lowest.iter().copied().filter(|id| tree.is_in(id, subject)).collect();
-            for topic in &below {
-                let each = xp * part / below.len() as f64;
-                found.topics.entry((*topic).into()).or_default().own += each;
-                add_up(&tree, &mut found.topics, topic, subject, each);
+impl Xp {
+    /// Splits the XP of each exercise between its topics, so that each topic is the sum of its
+    /// parts: between the subjects by the ratio of the exercise, then evenly between its lowest
+    /// topics of a subject, then evenly between the parents of a topic.
+    pub(crate) fn new<'a>(tree: &Tree, exercises: impl Iterator<Item = (&'a Exercise, f64)>) -> Self {
+        let mut found = Self::default();
+        for (exercise, xp) in exercises.filter(|(_, xp)| *xp != 0.0) {
+            found.total += xp;
+            let (lowest, subjects) = (tree.lowest(&exercise.topics), tree.subjects(&exercise.topics));
+            let share = |subject: &str| {
+                let shares = exercise.shares.as_ref();
+                shares.map_or(1.0, |shares| shares.get(subject).copied().unwrap_or(0.0))
+            };
+            // A change of the tree can leave a ratio between other subjects.
+            let sum: f64 = subjects.iter().map(|subject| share(subject)).sum();
+            for subject in &subjects {
+                let part = if sum > 0.0 { share(subject) / sum } else { 1.0 / subjects.len() as f64 };
+                let below: Vec<&str> = lowest.iter().copied().filter(|id| tree.is_in(id, subject)).collect();
+                for topic in &below {
+                    let each = xp * part / below.len() as f64;
+                    found.topics.entry((*topic).into()).or_default().own += each;
+                    add_up(tree, &mut found.topics, topic, subject, each);
+                }
             }
         }
+        found
     }
-    found
+}
+
+/// The XP of all study.
+pub fn read(store: &Store) -> Xp {
+    let tried = exercises::tried(store);
+    Xp::new(&Tree::new(store.topics()), tried.iter().map(|tried| (tried.exercise, tried.xp.iter().sum())))
 }
 
 /// Adds XP to a topic and to the topics between it and its subject.

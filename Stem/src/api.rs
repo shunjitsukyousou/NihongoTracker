@@ -1,20 +1,23 @@
 //! The routes under `/api/stem`. `Server/` checks who can use them before a request arrives here.
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
+use chrono::NaiveDate;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, ReviewList, SettingsView, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
+use crate::stats::{self, StudyDay};
 use crate::{exercises, input, logs, resources, topics};
 
 const PAGE: usize = 50;
@@ -57,6 +60,11 @@ impl Stem {
         xp::read(&self.store())
     }
 
+    /// The days with study, for the views of the host that join both sides.
+    pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
+        stats::days(&self.store(), &day_of)
+    }
+
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
     pub fn shared(&self) -> &Mutex<Store> {
         &self.store
@@ -89,6 +97,10 @@ impl Params {
 
     fn date(&self, name: &str) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
         self.one(name).map(|text| input::date(&json!(text))).transpose()
+    }
+
+    fn day(&self, name: &str) -> Result<Option<NaiveDate>> {
+        self.one(name).map(|text| text.parse().map_err(|_| Error::invalid(name))).transpose()
     }
 
     fn count(&self, name: &str, default: usize) -> usize {
@@ -293,6 +305,19 @@ async fn review_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Jso
     Json(reviews::list(&store, &schedule, Params::new(query).count("days", 0)))
 }
 
+async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemStats> {
+    let params = Params::new(query);
+    let query = stats::Query {
+        topic: params.one("topic"),
+        resource: params.one("resource"),
+        kind: params.one("kind"),
+        from: params.day("from")?,
+        to: params.day("to")?,
+    };
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(stats::report(&store, &schedule, &query)))
+}
+
 async fn settings(State(stem): State<Stem>) -> Json<SettingsView> {
     Json(reviews::read_settings(&stem.store()))
 }
@@ -323,6 +348,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/exercises/{id}/attempts", post(add_attempt))
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
+        .route("/stats", get(statistics))
         .route("/settings", get(settings).patch(change_settings))
         .with_state(stem)
 }

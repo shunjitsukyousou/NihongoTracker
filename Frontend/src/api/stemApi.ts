@@ -18,6 +18,7 @@ import type {
   StemResourceDetail,
   StemReviews,
   StemSettings,
+  StemStats,
   StemTopic,
   StemTopicDetail,
   TopicChange,
@@ -223,6 +224,19 @@ export async function deleteStemExerciseFn(id: string) {
 export async function getStemReviewsFn() {
   const { data } = await api.get<StemReviews>('stem/reviews', { params: { days: 7 } });
   return isNativeApp() ? withoutWaiting(data) : data;
+}
+
+export interface StemStatsFilter {
+  /** The first and the last day, such as `2026-12-31`. */
+  from?: string;
+  to?: string;
+  topic?: string;
+  resource?: string;
+  kind?: string;
+}
+
+export async function getStemStatsFn(params: StemStatsFilter) {
+  return (await api.get<StemStats>('stem/stats', { params })).data;
 }
 
 export async function getStemSettingsFn() {

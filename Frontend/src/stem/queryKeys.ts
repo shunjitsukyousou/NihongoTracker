@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { StemExerciseFilter, StemLogFilter } from '../api/stemApi';
+import type { StemExerciseFilter, StemLogFilter, StemStatsFilter } from '../api/stemApi';
 
 /**
  * The query keys of all STEM data. `offline/queryPersistence.ts` does not save a query whose key
@@ -21,13 +21,15 @@ export const stemKeys = {
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
   reviews: ['stem', 'reviews'],
   settings: ['stem', 'settings'],
+  stats: (filter: StemStatsFilter) => ['stem', 'stats', filter],
   exercise: (id: string) => ['stem', 'exercise', id],
 } as const;
 
 /**
  * Call this after each STEM change. The numbers of topics, sections, and resources come from the
- * logs, so a narrower rule misses some of them. The levels and the main level of the user count STEM too.
+ * logs, so a narrower rule misses some of them. The levels, the main level of the user, and the days
+ * of both sides count STEM too.
  */
 export function invalidateStem(queryClient: QueryClient) {
-  return Promise.all([stemKeys.all, ['levels'], ['user']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  return Promise.all([stemKeys.all, ['levels'], ['study'], ['user']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
