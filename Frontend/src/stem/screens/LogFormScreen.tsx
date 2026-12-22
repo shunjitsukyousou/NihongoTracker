@@ -94,6 +94,9 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
   const isGone = isAxiosError(timed.error) && timed.error.response?.status === 404;
   const failed = [resources, topics, log, ...(isGone ? [] : [timed])].find((query) => query.isError && !query.data);
 
+  // The form starts with the last sections of the resource, and an old copy does not have the newest log.
+  const isOld = Boolean(params.get('resource')) && !id && !timer && resources.isFetching && !resources.isFetchedAfterMount;
+
   const formOf = (state: ProblemTimer) =>
     formOfTimer(state, emptyForm(getDayKeyInTimezone(new Date(), timezone)), isGone ? null : (timed.data ?? null));
 
@@ -106,7 +109,7 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
+  else if (!resources.data || isOld || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
     content = <PageLoader />;
   else {
     let start: LogForm;

@@ -4,7 +4,9 @@ import { getOfflineOperations, type OfflineOperation } from '../offline/offlineS
 import type { StemLogFilter } from '../api/stemApi';
 import type { FormData, LogForm, RowView } from './logForm';
 import { foldName, type TopicTree } from './topicTree';
-import type { LogChange, SectionStatus, StemExercise, StemLog, StemLogPage, StemResourceDetail, StemSection } from './types';
+import type {
+  ExerciseCounts, LogChange, SectionStatus, StemExercise, StemLog, StemLogPage, StemResource, StemResourceDetail, StemSection,
+} from './types';
 
 /**
  * STEM logs that wait on the phone for the computer. The outbox keeps the request, the log as the
@@ -36,6 +38,7 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
   ];
   const allTopics = withAbove(tree, own);
   const now = new Date().toISOString();
+  const xp = views.map((view) => xpOfRow(view, resource, log.date ?? now));
   const view: StemLog = {
     _id: `${PREFIX}${id}`,
     date: log.date ?? now,
@@ -54,15 +57,15 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
       _id: resource._id, title: resource.title, kind: resource.kind, image: resource.image, deleted: false,
     },
     sectionNames: chosen.map((section) => section.name),
-    // The computer gives the XP when it has the log.
-    xp: 0,
+    // Without the XP of each row, the log waits for the sum of the computer.
+    xp: xp.includes(null) ? 0 : xp.reduce<number>((sum, value) => sum + value!, 0),
     exercises: views.map((row, index) => ({
       attemptId: `${PREFIX}${id}-${index}`,
       exerciseId: `${PREFIX}${id}-${index}`,
       result: row.row.result ?? 'wrong',
       source: row.before || row.isRepeat ? 'redo' : 'first',
       seconds: log.exercises?.[index]?.seconds ?? null,
-      xp: 0,
+      xp: xp[index] ?? 0,
       where: {
         resourceId: form.resourceId,
         sectionId: row.group.sectionId,
@@ -82,6 +85,18 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
   const names = allTopics.map((topic) => tree.get(topic)?.name ?? '');
   const words = foldName([view.note, resource?.title ?? '', ...view.sectionNames, ...names].join(' '));
   return { log, view, words, form };
+}
+
+/**
+ * The XP that the computer gives to a row, see `of_tries` in `Stem/src/xp.rs`. Null when it depends
+ * on tries that the computer does not have, or on tries with a later date.
+ */
+function xpOfRow({ row, before, isRepeat, difficulty }: RowView, resource: StemResourceDetail | null, date: string): number | null {
+  if (row.result !== 'right') return 0;
+  if (isRepeat || (before && before.lastDate > date)) return null;
+  if (before) return before.nextXp || null;
+  const multiplier = resource ? resource.xpMultiplier : 1;
+  return multiplier && difficulty ? 2 * difficulty * multiplier : null;
 }
 
 function withAbove(tree: TopicTree, topics: string[]): string[] {
@@ -147,6 +162,8 @@ export function withWaitingExercises(exercises: StemExercise[], logs: Pick<Waiti
         where: row.where, resourceTitle: row.resourceTitle, sectionName: row.sectionName, topics: row.topics,
         difficulty: row.difficulty, shares: row.shares, unsure: row.unsure, retired: false, note: row.note,
         dueOn: null,
+        // The computer computes it from the tries, and it does not have all of them.
+        nextXp: 0,
       });
     }
   return [...known.values()];
@@ -183,8 +200,57 @@ export function applyStatuses(resource: StemResourceDetail, logs: LogChange[]): 
   return own.length ? { ...resource, sections: own.reduce(sectionsAfter, resource.sections) } : resource;
 }
 
-export async function withWaitingStatuses(resource: StemResourceDetail): Promise<StemResourceDetail> {
-  // The computer does not take a rejected log, so that one changes nothing.
-  const waiting = (await getWaitingLogs()).filter(({ status }) => status === 'pending');
-  return applyStatuses(resource, waiting.map(({ log }) => log));
+function addCounts(counts: ExerciseCounts, rows: StemLog['exercises'], numbered = rows, setCount?: number | null): ExerciseCounts {
+  const first = rows.filter((row) => row.source === 'first');
+  const lastNumber = Math.max(counts.lastNumber ?? 0, ...numbered.map((row) => row.where.number ?? 0)) || null;
+  return {
+    tried: counts.tried + first.length,
+    right: counts.right + first.filter((row) => row.result === 'right').length,
+    // Only a section has a count.
+    count: setCount === undefined ? counts.count : (setCount ?? lastNumber),
+    lastNumber,
+  };
+}
+
+const minutesOf = (views: StemLog[]) => views.reduce((sum, view) => sum + (view.minutes ?? 0), 0);
+
+/** Adds the time and the exercises of waiting logs to a resource and to its sections. */
+export function applyNumbers<T extends StemResource & { sections?: StemSection[] }>(resource: T, views: StemLog[]): T {
+  const own = views.filter((view) => view.resourceId === resource._id);
+  if (!own.length) return resource;
+  const rows = own.flatMap((view) => view.exercises);
+  const newest = own.reduce((one, other) => (other.date >= one.date ? other : one));
+  const isNewest = newest.date >= (resource.lastLogAt ?? '');
+  return {
+    ...resource,
+    minutes: resource.minutes + minutesOf(own),
+    logs: resource.logs + own.length,
+    exercises: addCounts(resource.exercises, rows, rows.filter((row) => row.where.sectionId === null)),
+    ...(isNewest ? { lastLogAt: newest.date, lastSections: newest.sections } : {}),
+    ...(resource.sections && {
+      sections: resource.sections.map((section) => ({
+        ...section,
+        minutes: section.minutes + minutesOf(own.filter((view) => view.sections.includes(section._id))),
+        exercises: addCounts(
+          section.exercises, rows.filter((row) => row.where.sectionId === section._id), undefined, section.exerciseCount,
+        ),
+      })),
+    }),
+  };
+}
+
+/** The computer does not take a rejected log, so that one changes no resource. */
+const acceptedLogs = async () => (await getWaitingLogs()).filter(({ status }) => status === 'pending');
+
+export async function withWaitingStudy(resource: StemResourceDetail): Promise<StemResourceDetail> {
+  const waiting = await acceptedLogs();
+  return applyNumbers(applyStatuses(resource, waiting.map(({ log }) => log)), waiting.map(({ view }) => view));
+}
+
+/** The same for the list, which has the resource with the newest log first. */
+export async function withWaitingNumbers(resources: StemResource[]): Promise<StemResource[]> {
+  const views = (await acceptedLogs()).map(({ view }) => view);
+  if (!views.length) return resources;
+  const newest = ({ lastLogAt, createdAt }: StemResource) => (lastLogAt && lastLogAt > createdAt ? lastLogAt : createdAt);
+  return resources.map((resource) => applyNumbers(resource, views)).sort((a, b) => newest(b).localeCompare(newest(a)));
 }

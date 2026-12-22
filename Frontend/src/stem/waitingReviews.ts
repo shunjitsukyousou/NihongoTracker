@@ -6,7 +6,7 @@ import {
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import { withWaitingChanges } from './waitingExercises';
-import type { NewAttempt, StemReviews } from './types';
+import type { NewAttempt, StemExercise, StemReviews } from './types';
 
 /** An answer on the review screen that waits on the phone for the computer. */
 export interface WaitingReview {
@@ -24,9 +24,19 @@ async function waitingOperations(): Promise<OfflineOperation[]> {
   return (await getOfflineOperations(userId)).filter((operation) => operation.type === 'stemAttempt');
 }
 
+const answeredIds = async () =>
+  new Set((await waitingOperations()).filter(({ payload }) => !payload.isUndone).map(({ payload }) => payload.exerciseId));
+
+/** The next XP of an exercise is not known while an answer waits. Zero means that. */
+export async function withoutNextXp(exercises: StemExercise[]): Promise<StemExercise[]> {
+  const answered = await answeredIds();
+  if (!answered.size) return exercises;
+  return exercises.map((exercise) => (answered.has(exercise._id) ? { ...exercise, nextXp: 0 } : exercise));
+}
+
 /** Leaves out the exercises that the user answered or retired on the phone, and shows waiting notes. */
 export async function withoutWaiting(reviews: StemReviews): Promise<StemReviews> {
-  const done = new Set((await waitingOperations()).filter(({ payload }) => !payload.isUndone).map(({ payload }) => payload.exerciseId));
+  const done = await answeredIds();
   const exercises = await withWaitingChanges(reviews.exercises);
   return { ...reviews, exercises: exercises.filter((exercise) => !done.has(exercise._id) && !exercise.retired) };
 }
