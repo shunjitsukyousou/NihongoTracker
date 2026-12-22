@@ -12,6 +12,7 @@
     "lint:ui": "node scripts/lint-ui.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "npm run build && tsc -p e2e --noEmit && playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -54,6 +55,7 @@
     "zustand": "^4.5.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@stylistic/eslint-plugin-js": "^3.0.1",
     "@types/lodash": "^4.17.6",
     "@types/node": "^24.8.1",
