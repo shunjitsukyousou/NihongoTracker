@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useUserDataStore } from '../store/userData';
+import type { Levels } from '../api/levelsApi';
 import type { ILoginResponse } from '../types';
 import { isNativeApp } from '../utils/nativeRuntime';
 import axiosInstance from '../api/axiosConfig';
@@ -16,6 +17,9 @@ import {
 
 let syncInFlight: Promise<Map<string, unknown>> | null = null;
 
+/** The changes whose screen still waits for the answer. That screen shows the animation itself. */
+const awaited = new Set<string>();
+
 function isNetworkFailure(error: unknown) {
   return axios.isAxiosError(error) && !error.response && !axios.isCancel(error);
 }
@@ -31,8 +35,20 @@ export async function queueOfflineMutation<T>(
   const userId = useUserDataStore.getState().user?._id;
   if (!userId) throw new Error('Sign in before saving offline changes.');
 
-  const id = operationId;
-  await enqueueOfflineOperation({ id, userId, type, payload });
+  awaited.add(operationId);
+  try {
+    return await sendQueued({ id: operationId, userId, type, payload }, fallback);
+  } finally {
+    awaited.delete(operationId);
+  }
+}
+
+async function sendQueued<T>(
+  operation: Pick<OfflineOperation, 'id' | 'userId' | 'type' | 'payload'>,
+  fallback: (operationId: string) => T | Promise<T>,
+): Promise<T> {
+  const { id, userId } = operation;
+  await enqueueOfflineOperation(operation);
   const activeResults = await syncInFlight;
   if (useUserDataStore.getState().user?._id !== userId)
     throw new axios.CanceledError('Account changed');
@@ -115,6 +131,8 @@ export async function syncOfflineQueue() {
     const results = new Map<string, unknown>();
     const blocked = new Set<string>();
     let changed = false;
+    // The XP of the STEM logs that waited, with the levels before the first one.
+    let late: { xp: number; before: Levels | null } | null = null;
     for (const operation of operations) {
       if (useUserDataStore.getState().user?._id !== userId) break;
       const target = operationTarget(operation);
@@ -126,7 +144,13 @@ export async function syncOfflineQueue() {
       try {
         await updateOfflineOperation({ ...operation, attempted: true });
         if (useUserDataStore.getState().user?._id !== userId) break;
+        const isLate = operation.type === 'stemLog' && !awaited.has(operation.id);
+        if (isLate && !late) {
+          const { levelsBefore } = await import('../stem/lateCelebration');
+          late = { xp: 0, before: await levelsBefore() };
+        }
         const response = await sendOperation(operation);
+        if (isLate && late) late.xp += Number(response.data.xp) || 0;
         results.set(operation.id, response.data);
         await removeOfflineOperation(operation);
         changed = true;
@@ -156,6 +180,10 @@ export async function syncOfflineQueue() {
       await refreshOfflineAccount();
       const { default: queryClient } = await import('../queryClient');
       await queryClient.invalidateQueries();
+    }
+    if (late?.xp) {
+      const { celebrateLate } = await import('../stem/lateCelebration');
+      void celebrateLate(late.xp, late.before);
     }
     return results;
   })().finally(() => {

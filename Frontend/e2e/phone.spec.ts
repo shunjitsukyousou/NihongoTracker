@@ -113,6 +113,8 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await page.getByRole('button', { name: /pending/i }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
   await expect.poll(async () => (await serverLogs()).length).toBe(2);
+  // The logs of a phone that was away give one animation when they arrive.
+  await expect(page.getByText(/^\+\d+ XP$/)).toBeVisible();
   const minutes = (await serverLogs()).map((log: { minutes: number | null }) => log.minutes).sort();
   expect(minutes).toEqual([120, null]);
   const { sections } = await (await request.get(`/api/stem/resources/${book._id}`)).json();
