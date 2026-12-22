@@ -90,3 +90,8 @@ export function exerciseName({ number, text }: ExercisePlace): string {
 export function exercisePlace(exercise: { resourceTitle: string | null; sectionName: string | null }): string {
   return [exercise.resourceTitle, exercise.sectionName].filter(Boolean).join(' › ');
 }
+
+/** The full place of an exercise with its name. */
+export function exercisePath(exercise: { resourceTitle: string | null; sectionName: string | null; where: ExercisePlace }): string {
+  return [exercisePlace(exercise), exerciseName(exercise.where)].filter(Boolean).join(' › ');
+}

@@ -26,6 +26,7 @@ export type OfflineOperationType =
   | 'log'
   | 'stemLog'
   | 'stemAttempt'
+  | 'stemExercise'
   | 'profile'
   | 'settings';
 

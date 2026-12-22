@@ -6,6 +6,7 @@ import {
 } from '../offline/offlineStore';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
+import { withWaitingChanges } from './waitingExercises';
 import type { NewAttempt, StemReviews } from './types';
 
 /** An answer on the review screen that waits on the phone for the computer. */
@@ -24,10 +25,11 @@ async function waitingOperations(): Promise<OfflineOperation[]> {
   return (await getOfflineOperations(userId)).filter((operation) => operation.type === 'stemAttempt');
 }
 
-/** Leaves out the exercises with an answer that waits, because the user is done with them today. */
+/** Leaves out the exercises that the user answered or retired on the phone, and shows waiting notes. */
 export async function withoutWaiting(reviews: StemReviews): Promise<StemReviews> {
   const done = new Set((await waitingOperations()).filter(({ payload }) => !payload.isUndone).map(({ payload }) => payload.exerciseId));
-  return { ...reviews, exercises: reviews.exercises.filter((exercise) => !done.has(exercise._id)) };
+  const exercises = await withWaitingChanges(reviews.exercises);
+  return { ...reviews, exercises: exercises.filter((exercise) => !done.has(exercise._id) && !exercise.retired) };
 }
 
 /** Takes a waiting answer back. False means that it does not wait any more. */

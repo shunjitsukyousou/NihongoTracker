@@ -9,7 +9,7 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] A book search with Open Library, and one with Google Books and a key. The tests use answers that follow the documentation.
 - [ ] The Windows build of `stem-screens`.
 - [ ] The Android app on a real phone: the switch in the header, a STEM log away from the computer, and its arrival later.
-- [ ] A review on the phone away from the computer, with an undo.
+- [ ] A review on the phone away from the computer, with an undo, a note, and a retired exercise.
 - [ ] The problem timer on a real phone: the buttons of its notification with the app open and closed, Stop, and a restart of the phone. Also one immersion session, because both share the code. The tests use a copy of the phone parts, not Android.
 - [ ] A sync of STEM data between two computers through GitHub.
 - [ ] One pass with real data: a book with a pasted table of contents, exercises 1 to 8 with two wrong, number 3 again, an edit of the log, and the numbers on the resource, topic, and exercise pages.
@@ -27,9 +27,8 @@ Nobody has tried these outside the automatic tests yet.
 ## Smaller things
 
 - [ ] **Statistics without the computer:** the phone shows only the pages that it opened before.
-- [ ] **Notes and Retire on the phone:** they need the computer. Only the answers of a review wait on the phone.
 - [ ] **XP of a waiting log:** the lists on the phone show it only when the computer has the log, because the computer computes it. The animation comes then.
-- [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, and change the ones that wait.
+- [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, change the ones that wait, and note or retire an exercise.
 - [ ] **Statuses without the computer:** a waiting log changes the status of its sections only when the computer has it.
 - [ ] **Statuses with two computers:** when both finish different sections of a chapter before a sync, the chapter follows only with the next change of one of its sections.
 
