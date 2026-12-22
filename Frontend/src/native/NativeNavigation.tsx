@@ -5,10 +5,11 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { useBlocker, useLocation, useNavigate } from "react-router-dom";
+import { useBlocker, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { App } from "@capacitor/app";
 import { useUserDataStore } from "../store/userData";
 import { isNativeApp } from "../utils/nativeRuntime";
+import { keepsScroll } from "../utils/keepScroll";
 import { nativeRoute } from "./navigation";
 import { useNativeTitleStore } from "./nativeTitle";
 import Modal from "../components/ui/Modal";
@@ -38,6 +39,7 @@ export default function NativeNavigation({
 }) {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const user = useUserDataStore((store) => store.user);
   const dirty = useRef(false);
   const setDirty = useCallback((value: boolean) => {
@@ -104,7 +106,7 @@ export default function NativeNavigation({
 
   useLayoutEffect(() => {
     const key = `${user?._id ?? "guest"}:${pathname}${search}`;
-    const target = positions.get(key) ?? 0;
+    const target = keepsScroll(state, navigationType) ? window.scrollY : (positions.get(key) ?? 0);
     let restoring = true;
     const restore = () => {
       window.scrollTo(0, target);
@@ -131,7 +133,7 @@ export default function NativeNavigation({
       window.removeEventListener("scroll", save);
       window.removeEventListener("touchstart", stop);
     };
-  }, [pathname, search, user?._id]);
+  }, [pathname, search, state, navigationType, user?._id]);
 
   return (
     <NativeDirtyContext.Provider value={{ setDirty, clearDirty }}>

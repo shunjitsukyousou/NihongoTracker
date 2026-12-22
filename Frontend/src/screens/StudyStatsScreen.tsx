@@ -6,6 +6,7 @@ import { BTN } from '../components/ui/buttons';
 import { PageLoader } from '../components/ui/Spinner';
 import StemStats from '../stem/components/StemStats';
 import { useStudyScope } from '../store/studyScope';
+import { KEEP_SCROLL } from '../utils/keepScroll';
 
 const StatsScreen = lazy(() => import('./StatsScreen'));
 
@@ -22,7 +23,7 @@ export default function StudyStatsScreen() {
         else changed.delete('side');
         return changed;
       },
-      { replace: true },
+      KEEP_SCROLL,
     );
   return (
     <>

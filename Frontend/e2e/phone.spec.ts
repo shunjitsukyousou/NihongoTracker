@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { choose, expect, test } from './test';
+import { addLog, choose, expect, test } from './test';
 
 /**
  * Runs the page as the Android app, connected to the server. SecureStorage is in localStorage, and
@@ -225,4 +225,99 @@ test('goes back from an exercise to its resource without history', async ({ page
   await expect(page.getByText('Calculus').first()).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('nihongo:native-back', { cancelable: true })));
   await expect(page).toHaveURL(new RegExp(`/stem/resources/${book._id}\\?tab=exercises$`));
+});
+
+test('selects logs of both kinds on the phone', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 30, note: 'Lecture' } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await asPhone(page, request, baseURL!);
+  await page.goto('/records');
+  const row = (text: string) => page.getByRole('checkbox', { name: 'Select log' }).filter({ hasText: text });
+  await expect(row('Lecture')).toBeVisible();
+
+  // Hold the language log, then a tap selects the STEM log too.
+  await row('Podcast').hover();
+  await page.mouse.down();
+  await expect(row('Podcast')).toBeChecked();
+  await page.mouse.up();
+  await row('Lecture').getByText('Lecture').click();
+  await expect(row('Lecture')).toBeChecked();
+  await expect(page.getByRole('toolbar', { name: 'Selected STEM logs' })).toContainText('1 STEM log selected');
+  await expect(page.getByText('Language logs')).toBeVisible();
+  await expect(page).toHaveURL(/\/records$/);
+});
+
+test('keeps notes and retired exercises on the phone until the computer answers', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const date = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const exercises = ['One', 'Two', 'Three'].map((text) => ({
+    where: { text }, topics: [topics[0]._id], difficulty: 3, result: 'wrong',
+  }));
+  expect((await request.post('/api/stem/logs', { data: { date, exercises } })).ok()).toBe(true);
+  type Exercise = { note: string; retired: boolean; where: { text: string } };
+  const saved = async () =>
+    ((await (await request.get('/api/stem/exercises')).json()) as Exercise[])
+      .map(({ where, note, retired }) => `${where.text}, ${note || 'none'}, ${retired}`).sort();
+
+  await asPhone(page, request, baseURL!);
+  await page.goto('/stem/reviews');
+  await page.getByRole('button', { name: 'Start Without a resource' }).click();
+  await disconnect(page);
+  const title = page.getByRole('article', { name: 'Review' }).getByRole('heading');
+  const first = (await title.textContent())!;
+  for (const [button, note] of [['Add note', 'Draw it'], ['Edit note', 'Draw it first']]) {
+    await page.getByRole('button', { name: button }).click();
+    await page.getByRole('textbox', { name: 'Note' }).fill(note);
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(note, { exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(title).not.toHaveText(first);
+  const second = (await title.textContent())!;
+  await page.getByRole('button', { name: 'Retire' }).click();
+  await expect(page.getByText('1 of 2')).toBeVisible();
+
+  // The list and a new session show the changes that wait.
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  await expect(page.getByText('2 due today')).toBeVisible();
+  await page.getByRole('button', { name: 'Start Without a resource' }).click();
+  await expect(title).toHaveText(first);
+  await expect(page.getByText('Draw it first', { exact: true })).toBeVisible();
+  expect((await saved()).every((text) => text.endsWith('none, false'))).toBe(true);
+
+  await page.getByRole('button', { name: /pending/i }).click();
+  await expect(page.getByRole('dialog').getByText(`${second} · retire`)).toBeVisible();
+  await page.unroute('**/api/**');
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(saved).toContain(`${first}, Draw it first, false`);
+  await expect.poll(saved).toContain(`${second}, none, true`);
+});
+
+test('shows a rejected note at once, and saves the next one', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const date = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const exercises = [{ where: { text: 'One' }, topics: [topics[0]._id], difficulty: 3, result: 'wrong' }];
+  await request.post('/api/stem/logs', { data: { date, exercises } });
+  await asPhone(page, request, baseURL!);
+  await page.goto('/stem/reviews');
+  await page.getByRole('button', { name: 'Start Without a resource' }).click();
+  await page.route('**/api/stem/exercises/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 400, json: { message: 'The note is too long' } })
+      : route.continue(),
+  );
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.getByRole('textbox', { name: 'Note' }).fill('Too long');
+  const save = page.getByRole('dialog').getByRole('button', { name: 'Save' });
+  await save.click();
+  await expect(page.getByRole('dialog')).toContainText('The note is too long');
+  await page.unroute('**/api/stem/exercises/*');
+  await page.getByRole('textbox', { name: 'Note' }).fill('Short');
+  await save.click();
+  // The dialog closes only after the answer of the computer.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Short', { exact: true })).toBeVisible();
+  const [exercise] = await (await request.get('/api/stem/exercises')).json();
+  expect(exercise.note).toBe('Short');
 });

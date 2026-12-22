@@ -9,6 +9,7 @@ import StemSessionBar from './stem/components/StemSessionBar';
 import { useUserDataStore } from './store/userData';
 import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { keepsScroll } from './utils/keepScroll';
 import { getLogTypeLabel } from './utils/logTypes';
 
 const APP_NAME = 'NihongoTracker';
@@ -160,7 +161,7 @@ const scrollPositions = new Map<string, number>();
 const RESTORE_SCROLL_TIMEOUT_MS = 3000;
 
 function ScrollToTop() {
-  const { pathname, search, hash, key } = useLocation();
+  const { pathname, search, hash, key, state } = useLocation();
   const navigationType = useNavigationType();
   const previousPathnameRef = useRef(pathname);
 
@@ -192,6 +193,11 @@ function ScrollToTop() {
     if (isSwitchingBetweenMediaTabs) return;
 
     const save = () => scrollPositions.set(key, window.scrollY);
+    if (keepsScroll(state, navigationType)) {
+      save();
+      window.addEventListener('scroll', save, { passive: true });
+      return () => window.removeEventListener('scroll', save);
+    }
     const target =
       navigationType === 'POP' ? (scrollPositions.get(key) ?? 0) : 0;
 
@@ -242,7 +248,7 @@ function ScrollToTop() {
       window.removeEventListener('touchstart', stop);
       window.removeEventListener('keydown', stop);
     };
-  }, [pathname, search, hash, key, navigationType]);
+  }, [pathname, search, hash, key, navigationType, state]);
 
   return null;
 }

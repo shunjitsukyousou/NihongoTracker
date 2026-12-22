@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
-import { answerReviewFn, undoReviewFn, updateStemExerciseFn } from '../../api/stemApi';
+import { answerReviewFn, changeExerciseFn, undoReviewFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
@@ -8,7 +8,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
-import { exerciseName, secondsText, xpText } from '../labels';
+import { exerciseName, exercisePath, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import {
   answered, changed, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
@@ -50,8 +50,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
   const save = useStemChange(
     async (answer: Omit<Answer, 'attemptId' | 'xp'>): Promise<Answer> => {
       const { exercise: of, result, seconds: time, date } = answer;
-      const name = [of.resourceTitle, of.sectionName, exerciseName(of.where)].filter(Boolean).join(' › ');
-      const saved = await answerReviewFn({ exerciseId: of._id, attempt: { result, seconds: time, date }, name });
+      const saved = await answerReviewFn({ exerciseId: of._id, attempt: { result, seconds: time, date }, name: exercisePath(of) });
       return { ...answer, ...saved };
     },
     { onSuccess: (answer) => next((current) => answered(current, answer)) },
@@ -67,9 +66,10 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
       },
     },
   );
-  const retire = useStemChange((id: string) => updateStemExerciseFn(id, { retired: true }), {
-    onSuccess: (_, id) => next((current) => removed(current, id)),
-  });
+  const retire = useStemChange(
+    (of: StemExercise) => changeExerciseFn({ exerciseId: of._id, change: { retired: true }, name: exercisePath(of) }),
+    { onSuccess: (_, of) => next((current) => removed(current, of._id)) },
+  );
   const isBusy = save.isPending || undo.isPending || retire.isPending;
 
   const press = {
@@ -160,7 +160,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
             <SkipForward className="h-4 w-4" />
             Skip
           </Button>
-          <Button size="sm" appearance="ghost" disabled={isBusy} onClick={() => retire.mutate(exercise._id)}>
+          <Button size="sm" appearance="ghost" disabled={isBusy} onClick={() => retire.mutate(exercise)}>
             Retire
           </Button>
         </div>
@@ -226,10 +226,10 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBu
 
 function NoteModal({ exercise, onClose, onSaved }: { exercise: StemExercise; onClose: () => void; onSaved: (note: string) => void }) {
   const [note, setNote] = useState(exercise.note);
-  const save = useStemChange(() => updateStemExerciseFn(exercise._id, { note: note.trim() }), {
-    showsError: true,
-    onSuccess: () => onSaved(note.trim()),
-  });
+  const save = useStemChange(
+    () => changeExerciseFn({ exerciseId: exercise._id, change: { note: note.trim() }, name: exercisePath(exercise) }),
+    { showsError: true, onSuccess: () => onSaved(note.trim()) },
+  );
   return (
     <Modal
       open

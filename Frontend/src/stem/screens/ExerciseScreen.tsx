@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Archive, ArrowLeft, MoveRight, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn, updateStemExerciseFn } from '../../api/stemApi';
+import { changeExerciseFn, deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
@@ -17,7 +17,7 @@ import ExerciseMoveModal from '../components/ExerciseMoveModal';
 import ResultMark from '../components/ResultMark';
 import TopicChips from '../components/TopicChips';
 import TryEditModal from '../components/TryEditModal';
-import { exerciseName, exercisePlace, secondsText, SOURCE_LABELS, xpText } from '../labels';
+import { exerciseName, exercisePath, exercisePlace, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResources, useStemTopics } from '../queries';
 import type { StemAttempt, StemExerciseDetail } from '../types';
@@ -43,7 +43,9 @@ type Dialog = { kind: 'edit' | 'move' } | { kind: 'try'; attempt: StemAttempt };
 function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const navigate = useNavigate();
   const { formatDateOnly, timezone } = useDateFormatting();
-  const retire = useStemChange((retired: boolean) => updateStemExerciseFn(exercise._id, { retired }));
+  const retire = useStemChange((retired: boolean) =>
+    changeExerciseFn({ exerciseId: exercise._id, change: { retired }, name: exercisePath(exercise) }),
+  );
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
   const [dialog, setDialog] = useState<Dialog | null>(null);

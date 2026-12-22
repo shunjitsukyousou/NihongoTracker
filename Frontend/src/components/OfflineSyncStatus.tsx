@@ -23,6 +23,7 @@ import Modal from './ui/Modal';
 import Button from './ui/Button';
 import Field from './ui/Field';
 import { minutesText } from '../stem/labels';
+import type { WaitingExercise } from '../stem/waitingExercises';
 import type { WaitingLog } from '../stem/waitingLogs';
 import { plural } from '../utils/plural';
 import type { ICreateLog } from '../types';
@@ -34,6 +35,7 @@ const OFFLINE_TYPE_LABELS = {
   log: 'Log',
   stemLog: 'STEM log',
   stemAttempt: 'STEM review',
+  stemExercise: 'STEM exercise',
 };
 
 function stemLogText(operation: OfflineOperation) {
@@ -44,6 +46,15 @@ function stemLogText(operation: OfflineOperation) {
     view.minutes && minutesText(view.minutes),
     view.exercises.length && `${view.exercises.length} ${plural(view.exercises.length, 'exercise', 'exercises')}`,
   ].filter(Boolean).join(' · ');
+}
+
+function stemExerciseText(operation: OfflineOperation) {
+  const { name, change } = operation.payload as unknown as WaitingExercise;
+  const texts = [
+    change.retired !== undefined && (change.retired ? 'retire' : 'return to reviews'),
+    change.note !== undefined && (change.note ? `note: ${change.note}` : 'delete the note'),
+  ];
+  return `${name} · ${texts.filter(Boolean).join(', ')}`;
 }
 
 const OFFLINE_UNIT_LABELS = {
@@ -187,6 +198,8 @@ export default function OfflineSyncStatus() {
                   ? stemLogText(operation)
                   : operation.type === 'stemAttempt'
                   ? `${operation.payload.name}${operation.payload.isUndone ? ' (undone)' : ''}`
+                  : operation.type === 'stemExercise'
+                  ? stemExerciseText(operation)
                   : String(
                       operation.payload.username ??
                         operation.payload.key ??

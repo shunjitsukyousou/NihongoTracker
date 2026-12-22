@@ -60,9 +60,12 @@ import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import QueryError from '../components/ui/QueryError';
 import { useStudyScope } from '../store/studyScope';
 import StemLogCard from '../stem/components/StemLogCard';
-import StemLogList from '../stem/components/StemLogList';
+import SelectableStemLog from '../stem/components/SelectableStemLog';
+import StemLogBrowser from '../stem/components/StemLogBrowser';
+import StemSelectionBar from '../stem/components/StemSelectionBar';
 import { useStemLogPages, useStemTopics } from '../stem/queries';
 import type { StemLog } from '../stem/types';
+import { useStemSelection } from '../stem/useStemSelection';
 import { mixLogs } from '../utils/mixLogs';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import AchievementGlyph from '../components/achievements/AchievementGlyph';
@@ -725,6 +728,11 @@ function ProfileScreen() {
     { items: groupedLogs, dateOf: (group) => group.logs[0].date ?? 0, hasMore: Boolean(hasNextPage) },
     { items: stemLogs, dateOf: (log) => log.date, hasMore: hasMoreStem }
   );
+  const stemSelection = useStemSelection(
+    mixedLogs.items.flatMap((mixed) => (mixed.side === 'second' ? [mixed.item] : [])),
+    JSON.stringify([stemFilter, withStem])
+  );
+  const isSelecting = selectedLogIds.size > 0 || stemSelection.chosen.length > 0;
   const loadMoreLogs = () => {
     if (!withStem || mixedLogs.loadFirst) void fetchNextPage();
     if (mixedLogs.loadSecond) void stem.query.fetchNextPage();
@@ -871,13 +879,8 @@ function ProfileScreen() {
           >
             {scope === 'stem' ? (
               <>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="card-title">STEM logs</h2>
-                  <Link to="/stem/logs" className="btn btn-sm">
-                    Search and filter
-                  </Link>
-                </div>
-                <StemLogList selectable />
+                <h2 className="card-title">STEM logs</h2>
+                <StemLogBrowser />
               </>
             ) : (
             <>
@@ -1440,7 +1443,10 @@ function ProfileScreen() {
             ) : feedKind === 'logs' ? (
               // Show ONLY logs (original log card rendering)
               <>
+                {stemSelection.chosen.length > 0 && <StemSelectionBar selection={stemSelection} isMixed />}
                 <BulkLogToolbar
+                  title={scope === 'both' ? 'Language logs' : undefined}
+                  isSelecting={isSelecting}
                   shownIds={displayedLogs.map((log) => log._id)}
                   loadAllIds={async () => {
                     const all = await getUserLogsFn(username as string, {
@@ -1468,7 +1474,15 @@ function ProfileScreen() {
                 {logs?.pages ? (
                   mixedLogs.items.map((mixed) => {
                     if (mixed.side === 'second') {
-                      return <StemLogCard key={mixed.item._id} log={mixed.item} tree={tree} />;
+                      return (
+                        <SelectableStemLog
+                          key={mixed.item._id}
+                          log={mixed.item}
+                          tree={tree}
+                          selection={stemSelection}
+                          isSelecting={isSelecting}
+                        />
+                      );
                     }
                     const entry = mixed.item;
                     if (!entry.isPlaylistGroup && entry.logs[0]._id === pinnedLogId) {
@@ -1485,7 +1499,7 @@ function ProfileScreen() {
                         key={entry.logs[0]._id}
                         log={entry.logs[0]}
                         user={username}
-                        selectionMode={isMobileApp() && selectedLogIds.size > 0}
+                        selectionMode={isMobileApp() && isSelecting}
                       />
                     );
                     return (
@@ -1494,6 +1508,7 @@ function ProfileScreen() {
                         ids={entry.logs.map((log) => log._id)}
                         selectedIds={selectedLogIds}
                         setSelectedIds={setSelectedLogIds}
+                        isSelecting={isSelecting}
                       >
                         {card}
                       </SelectableLogRow>

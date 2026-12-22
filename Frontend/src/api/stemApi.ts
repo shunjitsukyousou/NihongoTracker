@@ -26,6 +26,7 @@ import type {
 } from '../stem/types';
 import { isOfflineMutationError, queueOfflineMutation } from '../offline/offlineQueue';
 import { discardWaiting, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
+import { discardRejected, withWaitingChanges, type WaitingExercise } from '../stem/waitingExercises';
 import { newOperationId } from '../utils/operationId';
 import { withWaitingLogs, type WaitingLog } from '../stem/waitingLogs';
 import { isNativeApp } from '../utils/nativeRuntime';
@@ -206,17 +207,34 @@ export async function deleteStemLogsFn(ids: string[]) {
 // Exercises and attempts
 
 export async function getStemExercisesFn(params: StemExerciseFilter = {}) {
-  return (await api.get<StemExercise[]>('stem/exercises', { params })).data;
+  return withWaitingChanges((await api.get<StemExercise[]>('stem/exercises', { params })).data);
 }
 
 export async function getStemExerciseFn(id: string) {
-  return (await api.get<StemExerciseDetail>(`stem/exercises/${id}`)).data;
+  const { data } = await api.get<StemExerciseDetail>(`stem/exercises/${id}`);
+  return (await withWaitingChanges([data]))[0];
 }
 
 /** Another place gives the exercise another ID, so read `_id` of the answer. */
 export async function updateStemExerciseFn(id: string, change: ExerciseChange) {
   return (await api.patch<StemExerciseDetail>(`stem/exercises/${id}`, change))
     .data;
+}
+
+/** Changes the note, or retires the exercise. On the phone, it also works without the computer. */
+export async function changeExerciseFn(waiting: WaitingExercise): Promise<void> {
+  const { exerciseId, change } = waiting;
+  if (!isNativeApp()) {
+    await updateStemExerciseFn(exerciseId, change);
+    return;
+  }
+  const id = newOperationId();
+  try {
+    await queueOfflineMutation<unknown>('stemExercise', { ...waiting }, () => undefined, id);
+  } catch (error) {
+    await discardRejected(id);
+    throw error;
+  }
 }
 
 export async function deleteStemExerciseFn(id: string) {

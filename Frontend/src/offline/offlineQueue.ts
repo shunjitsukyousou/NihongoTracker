@@ -98,6 +98,8 @@ async function sendOperation(operation: OfflineOperation) {
       headers: { 'Idempotency-Key': operation.id },
     });
   }
+  if (type === 'stemExercise')
+    return axiosInstance.patch(`stem/exercises/${payload.exerciseId}`, payload.change);
   const form = new FormData();
   Object.entries(payload.fields as Record<string, string>).forEach(
     ([key, value]) => form.append(key, value),
@@ -115,6 +117,7 @@ function operationTarget(operation: OfflineOperation): string | null {
   const { type, payload } = operation;
   if (type === 'settings') return `settings:${String(payload.key)}`;
   if (type === 'profile') return 'profile';
+  if (type === 'stemExercise') return `stemExercise:${String(payload.exerciseId)}`;
   return null;
 }
 

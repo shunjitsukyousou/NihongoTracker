@@ -74,3 +74,57 @@ test('mixes the logs of the profile by date', async ({ page, request }) => {
   await choose(page, 'Languages');
   await expect(logs).toHaveText([/Newest/, /Podcast/]);
 });
+
+test('selects logs of both kinds in the mixed list', async ({ page, request }) => {
+  await addStudy(request);
+  await page.goto('/user/learner');
+  await page.getByRole('button', { name: 'All activity' }).click();
+  await page.locator('.dropdown-content').getByText('Logs', { exact: true }).click();
+  const box = (text: string) =>
+    page.locator('div').filter({ has: page.getByRole('checkbox', { name: 'Select log' }), hasText: text }).last().getByRole('checkbox', { name: 'Select log' });
+  await box('Calculus').check();
+  const bar = page.getByRole('toolbar', { name: 'Selected STEM logs' });
+  await expect(bar).toContainText('1 STEM log selected');
+  await box('Podcast').check();
+  await expect(page.getByText('Language logs')).toBeVisible();
+  await expect(page.getByText('1 log selected', { exact: true })).toBeVisible();
+
+  // The bar of STEM changes only the STEM log.
+  await bar.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('dialog')).toContainText('This also deletes 2 tries of exercises.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole('article').filter({ hasText: 'Calculus' })).toHaveCount(0);
+  await expect(box('Podcast')).toBeChecked();
+  expect((await (await request.get('/api/stem/logs')).json()).total).toBe(0);
+});
+
+test('filters the STEM logs of the profile without a jump of the page', async ({ page, request }) => {
+  await addStudy(request);
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = topics.find((other: { name: string }) => other.name === 'Dynamics')._id;
+  for (let day = 1; day <= 12; day += 1)
+    await request.post('/api/stem/logs', { data: { topics: [topic], minutes: 20, note: `Lecture ${day}`, date: minutesAgo(day * 1440) } });
+  await page.goto('/user/learner');
+  await choose(page, 'STEM');
+  const logs = page.getByRole('article');
+  await expect(logs).toHaveCount(13);
+  const search = page.getByRole('searchbox', { name: 'Search logs' });
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await search.fill('Lecture');
+  await expect(logs).toHaveCount(12);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  await page.getByRole('button', { name: 'Topic', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Math', exact: true }).click();
+  await expect(page.getByText('No log matches these filters.')).toBeVisible();
+
+  // Back from another page returns to the same filters.
+  await page.getByRole('button', { name: 'Clear the topic' }).click();
+  await expect(logs).toHaveCount(12);
+  await page.goto('/stem/topics');
+  await page.goBack();
+  await expect(search).toHaveValue('Lecture');
+  await expect(logs).toHaveCount(12);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(logs).toHaveCount(13);
+});
