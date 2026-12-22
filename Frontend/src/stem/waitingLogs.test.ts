@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyForm, logOfForm, readRows, setCount, withNewKeys, withResource, type FormData } from './logForm';
 import { buildTopicTree } from './topicTree';
-import type { StemExercise, StemResourceDetail, StemTopic } from './types';
-import { isWaitingId, matchesFilter, waitingLog, withWaitingExercises } from './waitingLogs';
+import type { LogChange, SectionStatus, StemExercise, StemResourceDetail, StemTopic } from './types';
+import { applyStatuses, isWaitingId, matchesFilter, waitingLog, withWaitingExercises } from './waitingLogs';
 
 const topic = (id: string, name: string, parents: string[] = []) => ({ _id: id, name, parents, order: 1 }) as StemTopic;
 const tree = buildTopicTree([topic('math', 'Math'), topic('sums', 'Sums', ['math'])]);
@@ -48,5 +48,29 @@ describe('a log that waits on the phone', () => {
     const keys = [...opened.rows, ...setCount(opened, opened.groups[0], 4).rows.slice(2)].map((row) => row.key);
     expect(new Set(keys).size).toBe(4);
     expect(opened.rows[0]).toMatchObject({ difficulty: 3, timeMinutes: '2' });
+  });
+});
+
+describe('the sections of waiting logs', () => {
+  const section = (id: string, parent: string | null, status: SectionStatus) => ({ _id: id, parent, status });
+  const book = (...statuses: SectionStatus[]) =>
+    ({ _id: 'book', sections: ['chapter', 'one', 'two', 'alone'].map((id, index) =>
+      section(id, ['one', 'two'].includes(id) ? 'chapter' : null, statuses[index] ?? 'not-started')) }) as unknown as StemResourceDetail;
+  const of = (resource: StemResourceDetail, ...logs: LogChange[]) =>
+    applyStatuses(resource, logs.map((log) => ({ resourceId: 'book', ...log }))).sections.map(({ status }) => status);
+
+  it('starts and finishes sections, and the chapter follows', () => {
+    const [first, second] = [{ sections: ['one'], doneSections: ['one'] }, { sections: ['two'], doneSections: ['two'] }];
+    expect(of(book(), { sections: ['one', 'alone'] })).toEqual(['in-progress', 'in-progress', 'not-started', 'in-progress']);
+    expect(of(book(), first)).toEqual(['in-progress', 'done', 'not-started', 'not-started']);
+    expect(of(book(), first, second)).toEqual(['done', 'done', 'done', 'not-started']);
+    expect(of(book('done', 'done', 'done'), { sections: ['two'], doneSections: [] })).toEqual(['in-progress', 'done', 'in-progress', 'not-started']);
+  });
+
+  it('keeps a done section, a chapter that the user set, and other resources', () => {
+    expect(of(book('done', 'done'), { sections: ['one'] })).toEqual(['done', 'done', 'not-started', 'not-started']);
+    expect(of(book('done'), { sections: ['alone'] })).toEqual(['done', 'not-started', 'not-started', 'in-progress']);
+    const same = book();
+    expect(applyStatuses(same, [{ resourceId: 'other', sections: ['one'] }])).toBe(same);
   });
 });
