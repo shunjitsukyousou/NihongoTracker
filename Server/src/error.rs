@@ -41,7 +41,7 @@ impl std::error::Error for ApiError {}
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         if self.status >= 500 {
-            eprintln!("Server error: {}", self.message);
+            crate::problems::report(format!("Server error: {}", self.message));
         }
         let mut body = json!({ "message": self.message, "code": self.code });
         if let Some(params) = self.params {

@@ -37,7 +37,7 @@ impl App {
         let mut media = match timeout(LOG_TIMEOUT, self.title(kind, id)).await {
             Ok(Ok(media)) => media?,
             Ok(Err(error)) => {
-                eprintln!("Could not read the title of a log: {error}");
+                crate::problems::report(format!("Could not read the title of a log: {error}"));
                 return None;
             }
             Err(_) => return None,

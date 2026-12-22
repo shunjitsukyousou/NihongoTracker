@@ -11,7 +11,7 @@ use crate::catalogue::Catalogue;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{backup, paths, user};
+use crate::{backup, paths, problems, user};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -67,6 +67,7 @@ impl Running {
 pub async fn start(options: Options) -> Result<Running, String> {
     let folder = paths::data_folder();
     fs::create_dir_all(&folder).map_err(|error| format!("Cannot create {}: {error}", folder.display()))?;
+    problems::keep_in(&folder);
     let database = folder.join("nihongotracker.db");
     backup::before_update(&folder)
         .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
@@ -101,7 +102,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
             })
             .await;
         if let Err(error) = result {
-            eprintln!("The server stopped: {error}");
+            crate::problems::report(format!("The server stopped: {error}"));
         }
         app.close().await;
     });

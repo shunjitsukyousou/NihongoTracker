@@ -14,19 +14,27 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use base64::Engine;
-use chrono::Utc;
+use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id};
+use crate::log::{date_text, new_id, parse_date};
+use crate::notifications::{self, New};
 use crate::stem::Stem;
-use crate::store::Store;
+use crate::store::{Change, Kind, Store, LAST_SENT};
 use crate::uploads;
 
 const ROOT: &str = "nihongotracker";
 /// The file with the owner ID. All computers use the same owner ID, because records contain it.
 const OWNER_FILE: &str = "nihongotracker/owner.json";
+const NOT_FOUND: &str = "GitHub has no repository with this name, or the token cannot read it";
+/// The time that a sync can fail before the owner gets a notification, for example without internet.
+const PATIENCE: TimeDelta = TimeDelta::days(1);
+/// The keys in `sync_info` of the first failure since the last good sync, and of its notification.
+const FAILING_SINCE: &str = "failingSince";
+const FAILURE_SHOWN: &str = "failureShown";
+const FAILURE: &str = "sync_failure";
 /// The most entries in one file.
 const CHUNK: usize = 2000;
 
@@ -81,7 +89,13 @@ impl GitHub {
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<(StatusCode, Value)> {
         let response = request.send().await.map_err(|error| failed(format!("GitHub did not answer: {error}")))?;
         let status = response.status();
-        let body = response.json::<Value>().await.unwrap_or(Value::Null);
+        let bytes = response.bytes().await.map_err(|error| failed(format!("The answer of GitHub stopped: {error}")))?;
+        let body = match serde_json::from_slice(&bytes) {
+            Ok(body) => body,
+            // Without this error, a damaged answer looks like an empty file or an empty repository.
+            Err(_) if status.is_success() => return Err(failed("GitHub sent an answer that is not valid")),
+            Err(_) => Value::Null,
+        };
         if status == StatusCode::UNAUTHORIZED {
             return Err(ApiError::new("sync.badToken", 400, "GitHub refused the token"));
         }
@@ -96,8 +110,7 @@ impl GitHub {
     pub async fn check(&self) -> Result<String> {
         let (status, body) = self.send(self.request(Method::GET, "")).await?;
         if status == StatusCode::NOT_FOUND {
-            let message = "GitHub has no repository with this name, or the token cannot read it";
-            return Err(ApiError::new("sync.repositoryNotFound", 400, message));
+            return Err(ApiError::new("sync.repositoryNotFound", 400, NOT_FOUND));
         }
         if !status.is_success() {
             return Err(failed(format!("GitHub answered {status}")));
@@ -124,7 +137,8 @@ impl Remote for GitHub {
         if !status.is_success() {
             return Err(failed(format!("GitHub answered {status} for the branch")));
         }
-        Ok(body["object"]["sha"].as_str().map(String::from))
+        let head = body["object"]["sha"].as_str().ok_or_else(|| failed("GitHub sent a branch without a version"))?;
+        Ok(Some(head.into()))
     }
 
     async fn files(&self, head: &str) -> Result<HashMap<String, String>> {
@@ -135,7 +149,7 @@ impl Remote for GitHub {
         if body["truncated"] == true {
             return Err(failed("The repository has too many files. Use a new repository for the sync."));
         }
-        let items = body["tree"].as_array().cloned().unwrap_or_default();
+        let items = body["tree"].as_array().ok_or_else(|| failed("GitHub sent no file list"))?;
         Ok(items
             .iter()
             .filter(|item| item["type"] == "blob")
@@ -148,7 +162,8 @@ impl Remote for GitHub {
         if !status.is_success() {
             return Err(failed(format!("GitHub answered {status} for a file")));
         }
-        let text: String = body["content"].as_str().unwrap_or_default().chars().filter(|char| !char.is_whitespace()).collect();
+        let content = body["content"].as_str().ok_or_else(|| failed("GitHub sent a file without content"))?;
+        let text: String = content.chars().filter(|char| !char.is_whitespace()).collect();
         base64::engine::general_purpose::STANDARD.decode(text).map_err(|_| failed("GitHub sent a file that is not base64"))
     }
 
@@ -173,6 +188,9 @@ impl Remote for GitHub {
                 tries += 1;
                 tokio::time::sleep(Duration::from_secs(tries)).await;
                 continue;
+            }
+            if status == StatusCode::NOT_FOUND {
+                return Err(ApiError::new("sync.repositoryNotFound", 400, NOT_FOUND));
             }
             let message = answer["message"].as_str().unwrap_or_default();
             return Err(failed(format!("GitHub answered {status} for {path}: {message}")));
@@ -200,8 +218,24 @@ pub(crate) trait Records: Send {
     /// Applies the entries of a file of another computer, and remembers the file.
     fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize>;
     fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>>;
-    /// Forgets the entries up to `seq`, because the remote has them.
-    fn sent(&mut self, seq: i64) -> Result<()>;
+    /// Forgets the entries up to `seq`, because the file at `path` of the remote has them.
+    fn sent(&mut self, seq: i64, path: &str) -> Result<()>;
+    /// The path of the last file that this computer sent.
+    fn last_sent(&self) -> Option<String>;
+}
+
+/// Tells that the remote lost the files that it had, for example because the owner deleted the
+/// repository and made it again. Files never go away otherwise.
+pub(crate) fn is_new_remote<S: Records>(store: &S, files: &HashMap<String, String>, device: &str) -> Result<bool> {
+    let mut known = store.applied()?;
+    known.extend(store.last_sent());
+    if known.is_empty() {
+        // Older versions did not keep the path of the last file. A computer with a finished sync has a
+        // folder in the remote.
+        let own = format!("{}{device}/", S::FOLDER);
+        return Ok(store.pending(1)?.is_empty() && !files.keys().any(|path| path.starts_with(&own)));
+    }
+    Ok(!known.iter().any(|path| files.contains_key(path)))
 }
 
 impl Records for Store {
@@ -220,8 +254,12 @@ impl Records for Store {
         self.sync_pending(limit)
     }
 
-    fn sent(&mut self, seq: i64) -> Result<()> {
-        self.sync_sent(seq)
+    fn sent(&mut self, seq: i64, path: &str) -> Result<()> {
+        self.sync_sent(seq, path)
+    }
+
+    fn last_sent(&self) -> Option<String> {
+        self.sync_info(LAST_SENT)
     }
 }
 
@@ -258,7 +296,18 @@ async fn run_languages<R: Remote>(
             }
         }
     };
+    let is_new = {
+        let mut store = lock(store);
+        let is_new = store.sync_info("seeded").is_some() && is_new_remote(&*store, files, &device)?;
+        if is_new {
+            store.set_sync_info(&[("owner", None)])?;
+        }
+        is_new
+    };
     join_owner(store, remote, files).await?;
+    if is_new {
+        lock(store).resend_all()?;
+    }
     {
         let mut store = lock(store);
         if store.sync_info("seeded").is_none() {
@@ -323,7 +372,9 @@ pub(crate) async fn receive<S: Records, R: Remote>(
         let bytes = remote.read(&files[path]).await?;
         let entries: Vec<Value> = String::from_utf8_lossy(&bytes)
             .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
+            .filter(|line| !line.trim().is_empty())
+            // A null counts as a record that this version cannot read, so the file is read again later.
+            .map(|line| serde_json::from_str(line).unwrap_or(Value::Null))
             .collect();
         received += lock(store).apply_file(path, &entries)?;
     }
@@ -340,7 +391,7 @@ pub(crate) async fn send<S: Records, R: Remote>(store: &Mutex<S>, remote: &R, de
         let path = format!("{}{device}/{first:012}-{last:012}.jsonl", S::FOLDER);
         let text: Vec<&str> = entries.iter().map(|(_, entry)| entry.as_str()).collect();
         remote.write(&path, (text.join("\n") + "\n").into_bytes()).await?;
-        lock(store).sent(last)?;
+        lock(store).sent(last, &path)?;
         sent += entries.len();
     }
     Ok(sent)
@@ -381,6 +432,43 @@ async fn sync_images<R: Remote>(
     Ok(())
 }
 
+/// Remembers that a sync failed. A notification comes at once when only the owner can solve the
+/// problem, such as a token that ended. Other problems can pass, so they first get `PATIENCE`.
+pub fn note_failure(store: &mut Store, error: &ApiError, now: DateTime<Utc>) -> Result<()> {
+    let since = store.sync_info(FAILING_SINCE).and_then(|since| parse_date(&since)).unwrap_or(now);
+    store.set_sync_info(&[("lastError", Some(&error.message)), (FAILING_SINCE, Some(&date_text(&since)))])?;
+    let is_due = error.status < 500 || now - since >= PATIENCE;
+    if !is_due || store.sync_info(FAILURE_SHOWN).is_some() {
+        return Ok(());
+    }
+    let new = New {
+        kind: "system",
+        title: "The sync between computers stopped".into(),
+        title_key: None,
+        body: Some(error.message.clone()),
+        body_key: None,
+        link: Some("/settings?tab=advanced".into()),
+        entity_type: Some(FAILURE),
+        entity_id: None,
+        meta: serde_json::Map::new(),
+        expire_at: None,
+    };
+    store.apply(vec![notifications::create(new, now)])?;
+    store.set_sync_info(&[(FAILURE_SHOWN, Some("yes"))])
+}
+
+/// Removes the notification of a failure, because the sync works again or is off.
+pub fn forget_failure(store: &mut Store) -> Result<()> {
+    if store.sync_info(FAILING_SINCE).is_none() {
+        return Ok(());
+    }
+    let shown = store.documents(Kind::Notification).filter(|item| item["entityType"] == FAILURE);
+    let ids = shown.filter_map(|item| item["_id"].as_str());
+    let changes: Vec<Change> = ids.map(|id| Change::Delete(Kind::Notification, id.into())).collect();
+    store.apply(changes)?;
+    store.set_sync_info(&[(FAILING_SINCE, None), (FAILURE_SHOWN, None)])
+}
+
 /// Accepts `owner/name`, a GitHub address, or a clone address.
 pub fn parse_repository(text: &str) -> Option<String> {
     let text = text.trim().trim_end_matches('/');
@@ -400,7 +488,6 @@ pub fn parse_repository(text: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::log::Log;
-    use crate::store::{Change, Kind};
     use crate::user::{ensure_owner, owner_id};
     use std::sync::Mutex as StdMutex;
 
@@ -531,6 +618,13 @@ mod tests {
         let (store, stem) = &sides[0];
         assert_eq!(super::run(store, stem, &folder(), &remote).await.unwrap(), Report::default(), "nothing is new");
 
+        // A repository that the owner made again gets the STEM data too.
+        remote.files.lock().unwrap().clear();
+        super::run(store, stem, &folder(), &remote).await.unwrap();
+        let new = Stem::in_memory();
+        super::run(&computer(), &new, &folder(), &remote).await.unwrap();
+        assert_eq!(call(&new, "GET", "/stem/logs", json!({})).await["total"], 2);
+
         // A version without STEM reads only the language files.
         let old = computer();
         run(&old, &folder(), &remote).await.unwrap();
@@ -659,6 +753,136 @@ mod tests {
         run(&one, &from, &remote).await.unwrap();
         run(&two, &to, &remote).await.unwrap();
         assert_eq!(std::fs::read(to.join("avatars/a.png")).unwrap(), b"image");
+    }
+
+    /// A GitHub that closes the connection in the middle of each answer.
+    async fn cut_github() -> GitHub {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let _ = socket.read(&mut [0; 4096]).await;
+                let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n{\"content\": \"eyJ0").await;
+            }
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        GitHub { client, base, repository: "me/data".into(), token: "t".into(), branch: "main".into() }
+    }
+
+    #[tokio::test]
+    async fn a_cut_download_is_read_again() {
+        let (store, github) = (computer(), cut_github().await);
+        let files = HashMap::from([(format!("{}other/1.jsonl", Store::FOLDER), "id".to_string())]);
+        assert!(receive(&store, &github, &files, "me").await.is_err());
+        assert!(lock(&store).applied().unwrap().is_empty(), "the file does not count as read");
+        assert!(github.head().await.is_err(), "the repository does not look empty");
+        assert!(github.files("head").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_file_with_a_damaged_line_is_not_complete() {
+        let (remote, store) = (Memory::default(), computer());
+        let path = format!("{}other/1.jsonl", Store::FOLDER);
+        let tag = r#"{"t":"doc","kind":"tag","id":"t","s":"0000000000000001-other","b":{"_id":"t"}}"#;
+        remote.write(&path, format!("{{\"t\":\"log\",\n{tag}\n").into_bytes()).await.unwrap();
+        run(&store, &folder(), &remote).await.unwrap();
+        assert!(lock(&store).document(Kind::Tag, "t").is_some(), "the other lines count");
+        assert_eq!(lock(&store).sync_info(&format!("applied:{path}")).as_deref(), Some("skipped"));
+    }
+
+    #[tokio::test]
+    async fn a_repository_made_again_gets_all_data() {
+        let remote = Memory::default();
+        let (one, two, three) = (computer(), computer(), computer());
+        add(&one, |store| vec![log(store, "a", 10.0, None), log(store, "gone", 10.0, None)]);
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        // The second computer has newer data when the repository goes away.
+        add(&two, |store| vec![log(store, "a", 30.0, None), log(store, "b", 5.0, None), Change::DeleteLog("gone".into())]);
+        remote.files.lock().unwrap().clear();
+        for store in [&one, &two, &one, &three] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two, &three] {
+            let store = lock(store);
+            assert_eq!(store.log("a").unwrap().time, Some(30.0), "old data does not replace newer data");
+            assert!(store.log("b").is_some());
+            assert!(store.log("gone").is_none());
+        }
+        assert!([&two, &three].iter().all(|store| owner_id(&lock(store)) == owner_id(&lock(&one))));
+        assert_eq!(run(&one, &folder(), &remote).await.unwrap(), Report::default(), "it sends all data only once");
+    }
+
+    #[tokio::test]
+    async fn changes_of_different_settings_all_stay() {
+        let remote = Memory::default();
+        let (one, two, three) = (computer(), computer(), computer());
+        let edit = |edit: fn(&mut Value)| move |store: &Store| vec![crate::user::change(store, edit)];
+        add(&one, edit(|user| user["settings"]["insightsDigest"]["weekly"] = json!(true)));
+        for store in [&one, &two, &three] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        add(&one, edit(|user| user["about"] = json!("new")));
+        add(&two, edit(|user| user["settings"]["dayStartHour"] = json!(4)));
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        // The digest of a computer that was off changes the owner before the first sync.
+        let noon = Utc::now().date_naive().and_hms_opt(12, 0, 0).unwrap().and_utc();
+        crate::digest::run(&mut lock(&three), noon).unwrap();
+        for store in [&three, &two, &one, &two, &three] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two, &three] {
+            let store = lock(store);
+            let owner = crate::user::owner(&store);
+            assert_eq!((&owner["about"], &owner["settings"]["dayStartHour"]), (&json!("new"), &json!(4)));
+            assert_eq!(owner["settings"]["insightsDigest"]["weekly"], true);
+            assert!(owner["settings"]["insightsDigest"]["lastWeeklyKey"].is_string());
+        }
+        // The same field follows the newest change, also when it goes away.
+        add(&one, edit(|user| user["about"] = json!("old")));
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        add(&two, edit(|user| drop(user.as_object_mut().unwrap().remove("about"))));
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        assert!([&one, &two].iter().all(|store| crate::user::owner(&lock(store))["about"].is_null()));
+    }
+
+    #[tokio::test]
+    async fn an_owner_of_an_older_version_still_syncs() {
+        let remote = Memory::default();
+        let store = computer();
+        run(&store, &folder(), &remote).await.unwrap();
+        let mut owner = crate::user::owner(&lock(&store)).clone();
+        owner["about"] = json!("from the old version");
+        let entry = |time: i64, owner: &Value| {
+            json!({ "t": "doc", "kind": "user", "id": owner["_id"], "s": format!("{time:016}-old"), "b": owner })
+        };
+        let now = Utc::now().timestamp_millis();
+        lock(&store).apply_remote(&[entry(now + 1000, &owner)]).unwrap();
+        owner["about"] = json!("too old");
+        lock(&store).apply_remote(&[entry(1, &owner)]).unwrap();
+        assert_eq!(crate::user::owner(&lock(&store))["about"], "from the old version");
+    }
+
+    #[test]
+    fn a_failure_makes_one_notification() {
+        let store = computer();
+        let mut store = lock(&store);
+        let (now, offline) = (Utc::now(), failed("GitHub did not answer"));
+        let count = |store: &Store| store.documents(Kind::Notification).count();
+        note_failure(&mut store, &offline, now).unwrap();
+        note_failure(&mut store, &offline, now + TimeDelta::hours(23)).unwrap();
+        assert_eq!(count(&store), 0, "a short time without internet is normal");
+        note_failure(&mut store, &offline, now + TimeDelta::hours(25)).unwrap();
+        note_failure(&mut store, &offline, now + TimeDelta::hours(26)).unwrap();
+        assert_eq!(count(&store), 1);
+        forget_failure(&mut store).unwrap();
+        assert_eq!(count(&store), 0, "it goes away when the sync works");
+        note_failure(&mut store, &ApiError::new("sync.badToken", 400, "GitHub refused the token"), now).unwrap();
+        assert_eq!(count(&store), 1, "only the owner can solve this, so it does not wait");
     }
 
     #[test]

@@ -159,7 +159,7 @@ impl App {
 
     fn send_digests(&self) {
         if let Err(error) = crate::digest::run(&mut self.store(), Utc::now()) {
-            eprintln!("Insights digests failed: {error}");
+            crate::problems::report(format!("Insights digests failed: {error}"));
         }
     }
 

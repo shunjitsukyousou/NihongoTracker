@@ -1,6 +1,6 @@
 //! The database. SQLite keeps the data, and memory holds a copy for fast statistics. Each change
 //! goes to SQLite first, so a failed write leaves the copy as it was.
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use rusqlite::{params, Connection};
@@ -66,6 +66,12 @@ CREATE TABLE IF NOT EXISTS sync_info (
 
 /// The value of `applied:<file>` in `sync_info` when the file has records that this version skipped.
 const SKIPPED: &str = "skipped";
+
+/// The key in `sync_info` of the path of the last file that this computer sent.
+pub const LAST_SENT: &str = "lastSent";
+
+/// The parts of the owner that the sync joins field by field. The other fields are at the top.
+const OWNER_PARTS: [&str; 2] = ["/settings", "/settings/insightsDigest"];
 
 /// Kinds of documents that older versions kept. `anilist` held the AniList link with its access
 /// token. The others held likes, comments, ignored programs, and reviews.
@@ -397,7 +403,7 @@ impl Store {
 
     /// Saves all changes or none of them.
     pub fn apply(&mut self, changes: Vec<Change>) -> Result<()> {
-        let stamps = self.journal_entries(&changes);
+        let stamps = self.journal_entries(&changes, false);
         self.save(changes, stamps)
     }
 
@@ -588,6 +594,40 @@ fn document_key(kind: Kind, id: &str) -> String {
     format!("doc/{}/{id}", kind.name())
 }
 
+/// The key of the stamp of one field of the owner. The database has only one owner.
+fn field_key(path: &str) -> String {
+    format!("field{path}")
+}
+
+/// The paths of the fields of the owner that sync on their own.
+fn owner_fields(owner: &Value) -> Vec<String> {
+    let mut found = Vec::new();
+    for part in std::iter::once("").chain(OWNER_PARTS) {
+        let fields = owner.pointer(part).and_then(Value::as_object).into_iter().flat_map(|fields| fields.keys());
+        // The ID is the same on all computers.
+        let paths = fields.map(|name| format!("{part}/{name}")).filter(|path| path != "/_id");
+        found.extend(paths.filter(|path| !(OWNER_PARTS.contains(&path.as_str()) && owner.pointer(path).is_some_and(Value::is_object))));
+    }
+    found
+}
+
+/// Sets a field of the owner, or removes it.
+fn set_field(owner: &mut Value, path: &str, value: Option<&Value>) {
+    let Some((part, name)) = path.rsplit_once('/') else { return };
+    let mut parent = owner;
+    for step in part.split('/').filter(|step| !step.is_empty()) {
+        if !parent[step].is_object() {
+            parent[step] = serde_json::json!({});
+        }
+        parent = &mut parent[step];
+    }
+    match (value, parent.as_object_mut()) {
+        (Some(value), _) => parent[name] = value.clone(),
+        (None, Some(fields)) => drop(fields.shift_remove(name)),
+        (None, None) => {}
+    }
+}
+
 /// The sync. `sync.rs` sends and reads the entries, and this part keeps them.
 impl Store {
     pub fn sync_info(&self, key: &str) -> Option<String> {
@@ -631,21 +671,63 @@ impl Store {
         Ok(())
     }
 
-    /// The entries of the changes that the other computers must get, with new stamps.
-    fn journal_entries(&mut self, changes: &[Change]) -> Vec<Stamp> {
+    /// The entries of the changes that the other computers must get, with new stamps. With
+    /// `whole_owner`, all fields of the owner get a new stamp, not only the changed ones.
+    fn journal_entries(&mut self, changes: &[Change], whole_owner: bool) -> Vec<Stamp> {
         if self.journal.is_none() {
             return Vec::new();
         }
         let found: Vec<(String, Value)> = changes.iter().filter_map(|change| self.entry(change, changes)).collect();
-        let journal = self.journal.as_mut().expect("the journal is on");
-        found
-            .into_iter()
-            .map(|(key, mut entry)| {
-                let stamp = journal.next();
-                entry["s"] = Value::String(stamp.clone());
-                Stamp { key, stamp, entry: Some(entry.to_string()) }
+        let mut stamps = Vec::new();
+        for (key, mut entry) in found {
+            let stamp = self.journal.as_mut().expect("the journal is on").next();
+            entry["s"] = Value::String(stamp.clone());
+            if entry["kind"] == Kind::User.name() && entry["b"].is_object() {
+                let fields = self.changed_fields(&key, &entry, &stamp, whole_owner);
+                entry["f"] = serde_json::json!(fields);
+                stamps.extend(fields.into_iter().map(|(path, stamp)| Stamp { key: field_key(&path), stamp, entry: None }));
+            }
+            stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
+        }
+        stamps
+    }
+
+    /// The stamps of all fields of a changed owner. A field that did not change keeps its stamp, so it
+    /// does not replace a change of another computer.
+    fn changed_fields(&self, key: &str, entry: &Value, stamp: &str, whole: bool) -> BTreeMap<String, String> {
+        let old = entry["id"].as_str().and_then(|id| self.document(Kind::User, id));
+        let before = self.stamp_of(key);
+        let paths = owner_fields(&entry["b"]).into_iter().chain(old.into_iter().flat_map(owner_fields));
+        paths
+            .map(|path| {
+                let is_same = !whole && old.is_some_and(|old| old.pointer(&path) == entry["b"].pointer(&path));
+                let kept = is_same.then(|| self.stamp_of(&field_key(&path)).or_else(|| before.clone())).flatten();
+                (path, kept.unwrap_or_else(|| stamp.to_string()))
             })
             .collect()
+    }
+
+    /// Joins the owner of another computer with the one of this computer. For each field, the newest
+    /// change wins. Gives the joined owner and the new stamps of its fields.
+    fn join_owner(&self, key: &str, id: &str, entry: &Value) -> (Value, Vec<Stamp>) {
+        let (stamp, theirs) = (entry["s"].as_str().unwrap_or_default(), &entry["b"]);
+        let before = self.stamp_of(key);
+        let mut joined = self.document(Kind::User, id).cloned().unwrap_or_else(|| serde_json::json!({}));
+        let mut stamps = Vec::new();
+        let paths: BTreeSet<String> = owner_fields(theirs).into_iter().chain(owner_fields(&joined)).collect();
+        for path in paths {
+            // An older version sends no stamps of fields, so all fields have the stamp of the entry.
+            let new = entry["f"][&path].as_str().or_else(|| entry["f"].is_null().then_some(stamp));
+            let own = self.stamp_of(&field_key(&path)).or_else(|| before.clone());
+            if let Some(new) = new.filter(|new| own.as_deref().is_none_or(|own| own < *new)) {
+                set_field(&mut joined, &path, theirs.pointer(&path));
+                stamps.push(Stamp { key: field_key(&path), stamp: new.into(), entry: None });
+            } else if let Some(own) = own {
+                // The stamp of the whole owner can change now, so the field needs its own.
+                stamps.push(Stamp { key: field_key(&path), stamp: own, entry: None });
+            }
+        }
+        (joined, stamps)
     }
 
     /// The key and the entry of a change, without the stamp. Deleted titles have no entry, because
@@ -687,6 +769,36 @@ impl Store {
     /// and does not have now are recorded as deleted. Without `with_owner`, the owner is not
     /// recorded, so the owner of the other computers stays.
     pub fn journal_all(&mut self, with_owner: bool) -> Result<usize> {
+        let changes = self.all_changes(with_owner)?;
+        let stamps = self.journal_entries(&changes, true);
+        let count = stamps.iter().filter(|stamp| stamp.entry.is_some()).count();
+        // Deletions of records that the store does not have change nothing in the tables.
+        let changes = changes.into_iter().filter(|change| !matches!(change, Change::DeleteLog(_) | Change::Delete(..))).collect();
+        self.save(changes, stamps)?;
+        Ok(count)
+    }
+
+    /// Prepares all records for a remote that lost its files. Each record keeps its stamp, so old data
+    /// of this computer does not replace newer data of another one.
+    pub fn resend_all(&mut self) -> Result<()> {
+        let changes = self.all_changes(true)?;
+        let mut stamps = Vec::new();
+        for (key, mut entry) in changes.iter().filter_map(|change| self.entry(change, &changes)) {
+            // Only a record that this computer never sent and never received has no stamp.
+            let Some(stamp) = self.stamp_of(&key) else { continue };
+            entry["s"] = Value::String(stamp.clone());
+            if entry["kind"] == Kind::User.name() && entry["b"].is_object() {
+                entry["f"] = serde_json::json!(self.changed_fields(&key, &entry, &stamp, false));
+            }
+            stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
+        }
+        self.clear_sync_pending()?;
+        self.clear_sync_info("applied:")?;
+        self.save(Vec::new(), stamps)
+    }
+
+    /// All records that the sync sends, with the deletions of records that the store knew before.
+    fn all_changes(&self, with_owner: bool) -> Result<Vec<Change>> {
         let mut changes: Vec<Change> = self.logs.values().map(|log| Change::PutLog(Box::new(log.clone()))).collect();
         changes.extend(self.all_media().cloned().map(Change::PutMedia));
         changes.extend(
@@ -710,12 +822,7 @@ impl Store {
                 }
             }
         }
-        let stamps = self.journal_entries(&changes);
-        let count = stamps.len();
-        // Deletions of records that the store does not have change nothing in the tables.
-        let changes = changes.into_iter().filter(|change| !matches!(change, Change::DeleteLog(_) | Change::Delete(..))).collect();
-        self.save(changes, stamps)?;
-        Ok(count)
+        Ok(changes)
     }
 
     /// The entries that this computer did not send yet, oldest first.
@@ -729,9 +836,12 @@ impl Store {
         self.db.query_row("SELECT count(*) FROM sync_out", [], |row| row.get(0)).unwrap_or_default()
     }
 
-    /// Forgets the entries up to `seq`, because the remote has them.
-    pub fn sync_sent(&mut self, seq: i64) -> Result<()> {
-        self.db.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+    /// Forgets the entries up to `seq`, because the file at `path` of the remote has them.
+    pub fn sync_sent(&mut self, seq: i64, path: &str) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+        tx.execute("INSERT OR REPLACE INTO sync_info (key, value) VALUES (?1, ?2)", [LAST_SENT, path])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -769,6 +879,10 @@ impl Store {
         let fresh: Vec<(String, &Value)> = newest
             .into_iter()
             .filter(|(key, entry)| {
+                // An older change of the owner can still have the newest change of one field.
+                if entry["kind"] == Kind::User.name() && entry["f"].is_object() {
+                    return true;
+                }
                 let stamp = entry["s"].as_str().unwrap_or_default();
                 !self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp)
             })
@@ -780,6 +894,7 @@ impl Store {
             .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
         let mut duplicates = Vec::new();
+        let (mut owner_stamps, mut applied_fields) = (Vec::new(), 0);
         for (key, entry) in fresh {
             let stamp = entry["s"].as_str().unwrap_or_default().to_string();
             let id = entry["id"].as_str().unwrap_or_default();
@@ -840,6 +955,17 @@ impl Store {
                         if self.document(kind, id).is_some() {
                             changes.push(Change::Delete(kind, id.into()));
                         }
+                    } else if kind == Kind::User && body.is_object() {
+                        let (joined, fields) = self.join_owner(&key, id, entry);
+                        let is_same = self.document(kind, id) == Some(&joined);
+                        if !is_same {
+                            changes.push(Change::Put(kind, id.into(), joined));
+                        }
+                        owner_stamps.extend(fields);
+                        if self.stamp_of(&key).is_some_and(|known| known >= stamp) {
+                            applied_fields += usize::from(!is_same);
+                            continue;
+                        }
                     } else if body.is_object() {
                         changes.push(Change::Put(kind, id.into(), body.clone()));
                     }
@@ -851,9 +977,10 @@ impl Store {
             }
             stamps.push(Stamp { key, stamp, entry: None });
         }
-        let applied = stamps.len();
+        let applied = stamps.len() + applied_fields;
+        stamps.extend(owner_stamps);
         // The other computers must also lose the duplicates, so these deletions go to the journal.
-        stamps.extend(self.journal_entries(&duplicates));
+        stamps.extend(self.journal_entries(&duplicates, false));
         // A deleted log can have the same operation ID as a new log. Delete first, because the
         // operation ID is unique.
         let (mut ordered, others): (Vec<Change>, Vec<Change>) =
