@@ -11,7 +11,7 @@ import {
 /**
  * Global mount point for the post-log celebration overlay. Fed by
  * `celebrateLog` from `createLogFn`, so every log entry point (log screen,
- * quick log, shared log, playlist batches) triggers it without
+ * quick log, playlist batches) triggers it without
  * wiring anything itself.
  *
  * While a celebration is showing, the achievement reveal modal is suspended

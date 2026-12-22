@@ -92,7 +92,6 @@ export function nativeRoute(
     lists: "Lists",
     anki: "Anki",
     achievements: "Achievements",
-    "shared-log": "Shared log",
   };
   if (parts[0] === "log")
     return {

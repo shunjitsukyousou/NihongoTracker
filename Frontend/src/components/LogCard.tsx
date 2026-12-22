@@ -29,7 +29,6 @@ import {
   Calendar,
   Timer,
   Pencil,
-  Share2,
   Tag,
   X,
   Pin,
@@ -547,45 +546,6 @@ function LogCard({
       ? `Experience gained: ${xp} points (${xpBreakdown!.baseXp} base + ${difficultyBonus} difficulty bonus, ${bonusMultiplier})`
       : `Experience gained: ${xp} points`;
 
-  function handleShare() {
-    const shareUrl = `${window.location.origin}/shared-log/${log._id}`;
-
-    if (navigator.share) {
-      // Use native sharing if available
-      navigator
-        .share({
-          title: `Check out this ${typeLabel} log: ${logTitle}`,
-          text: `I logged "${logTitle}" and thought you might want to create a similar log!`,
-          url: shareUrl,
-        })
-        .catch(() => {
-          // Fallback to clipboard
-          copyToClipboard(shareUrl);
-        });
-    } else {
-      // Fallback to clipboard
-      copyToClipboard(shareUrl);
-    }
-  }
-
-  function copyToClipboard(text: string) {
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        toast.success('Share link copied to clipboard!');
-      })
-      .catch(() => {
-        // Fallback for older browsers
-        const textArea = document.createElement('textarea');
-        textArea.value = text;
-        document.body.appendChild(textArea);
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        toast.success('Share link copied to clipboard!');
-      });
-  }
-
   // One learned language needs no label, unless the log has another one.
   const languages = useImmersionLanguages();
   const shownLanguage = logLanguage(log);
@@ -733,15 +693,6 @@ function LogCard({
                     <Ellipsis className="w-4 h-4" />
                   </button>
                   <ul className="dropdown-content menu p-2 surface-raised w-48 z-50">
-                    <li>
-                      <button
-                        onClick={handleShare}
-                        className="text-success hover:bg-success/10 gap-2"
-                      >
-                        <Share2 className="w-4 h-4" />
-                        Share
-                      </button>
-                    </li>
                     {canPin && (
                       <li>
                         <button

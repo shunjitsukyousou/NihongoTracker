@@ -114,7 +114,6 @@ function getTitle(pathname: string): string | null {
 
   if (segments[0] === 'extension') return 'Connect extension';
   if (segments[0] === 'about') return 'About';
-  if (segments[0] === 'shared-log') return 'Shared Log';
 
   const type = getLogTypeLabel(segments[0] ?? '');
   if (type) {
