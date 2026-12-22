@@ -73,6 +73,10 @@ pub async fn start(options: Options) -> Result<Running, String> {
         .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
+    match iana_time_zone::get_timezone() {
+        Ok(zone) => user::take_time_zone(&mut store, &zone, chrono::Utc::now()).map_err(|error| error.to_string())?,
+        Err(error) => problems::report(format!("Could not read the time zone of the computer: {error}")),
+    }
     let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
 
     let host = options.host.as_str();

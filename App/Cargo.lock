@@ -2678,6 +2678,7 @@ dependencies = [
  "form_urlencoded",
  "futures-util",
  "gif 0.13.3",
+ "iana-time-zone",
  "if-addrs",
  "image",
  "nihongotracker-stem",

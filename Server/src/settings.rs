@@ -127,6 +127,7 @@ fn edit(user: &mut Value, form: &Form) -> Result<()> {
             return fail("user.invalidTimezone", "Invalid timezone");
         }
         user["settings"]["timezone"] = json!(zone);
+        user["settings"]["timezoneChosen"] = json!(true);
     }
     for (field, max, message) in [
         ("weekStartsOn", 1, "Invalid week start day"),
