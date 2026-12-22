@@ -1,0 +1,25 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { StemExerciseFilter, StemLogFilter } from '../api/stemApi';
+
+/**
+ * The query keys of all STEM data. `offline/queryPersistence.ts` does not save a query whose key
+ * has the word "search" or "suggest", so do not use these words here.
+ */
+export const stemKeys = {
+  all: ['stem'],
+  topics: ['stem', 'topics'],
+  resources: ['stem', 'resources'],
+  resource: (id: string) => ['stem', 'resource', id],
+  logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],
+  log: (id: string) => ['stem', 'log', id],
+  exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
+  exercise: (id: string) => ['stem', 'exercise', id],
+} as const;
+
+/**
+ * Call this after each STEM change. The numbers of topics, sections, and resources come from the
+ * logs, so a narrower rule misses some of them.
+ */
+export function invalidateStem(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: stemKeys.all });
+}

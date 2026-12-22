@@ -5,14 +5,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::input;
-use crate::model::{id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
+use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
 use crate::resources;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source};
 
 pub const MAX_NUMBER: i64 = 10_000;
 const MAX_PLACE: usize = 300;
@@ -37,13 +38,13 @@ impl Tried<'_> {
     /// What an attempt is: the first try, a try on the review screen, or a later try in a log. The
     /// place in the list decides the first try, because a log can get an earlier date later, and
     /// two computers can both record a first try.
-    pub fn source(&self, attempt: &Attempt) -> &'static str {
+    pub fn source(&self, attempt: &Attempt) -> Source {
         if self.attempts.first().is_some_and(|first| first.id == attempt.id) {
-            "first"
+            Source::First
         } else if attempt.origin == Origin::Review {
-            "review"
+            Source::Review
         } else {
-            "redo"
+            Source::Redo
         }
     }
 }
@@ -68,53 +69,50 @@ fn find<'a>(store: &'a Store, id: &str) -> Result<Tried<'a>> {
 
 /// The numbers of a group of exercises. `right` counts the exercises that were right on the first
 /// try, so a redo does not raise the accuracy.
-pub fn counts<'a>(group: Vec<&Tried<'a>>, count: Option<i64>, last_number: Option<i64>) -> Value {
+pub fn counts<'a>(group: Vec<&Tried<'a>>, count: Option<i64>, last_number: Option<i64>) -> ExerciseCounts {
     let right = group.iter().filter(|tried| tried.attempts[0].result == Outcome::Right).count();
-    json!({ "tried": group.len(), "right": right, "count": count, "lastNumber": last_number })
+    ExerciseCounts { tried: group.len(), right, count, last_number }
 }
 
-fn fields(tree: &Tree, exercise: &Exercise) -> Map<String, Value> {
-    let view = json!({
-        "where": exercise.place,
-        "topics": tree.of_record(&exercise.topics),
-        "difficulty": exercise.difficulty,
-        "shares": exercise.shares,
-        "unsure": exercise.unsure,
-        "retired": exercise.retired,
-        "note": exercise.note,
-    });
-    if let Value::Object(fields) = view { fields } else { Map::new() }
-}
-
-fn view(tree: &Tree, tried: &Tried) -> Value {
-    let mut view = json!({ "_id": tried.exercise.id });
-    if let (Some(view), Some(last)) = (view.as_object_mut(), tried.attempts.last()) {
-        view.extend(fields(tree, tried.exercise));
-        view.insert("tries".into(), json!(tried.attempts.len()));
-        view.insert("firstResult".into(), json!(tried.attempts[0].result));
-        view.insert("lastResult".into(), json!(last.result));
-        view.insert("lastDate".into(), json!(last)["date"].take());
+fn fields(tree: &Tree, exercise: &Exercise) -> ExerciseFields {
+    ExerciseFields {
+        place: exercise.place.clone(),
+        topics: tree.ids_of_record(&exercise.topics),
+        difficulty: exercise.difficulty,
+        shares: exercise.shares.clone(),
+        unsure: exercise.unsure,
+        retired: exercise.retired,
+        note: exercise.note.clone(),
     }
-    view
+}
+
+fn view(tree: &Tree, tried: &Tried) -> ExerciseView {
+    // `tried` gives only exercises with an attempt.
+    let (first, last) = (tried.attempts[0], tried.attempts[tried.attempts.len() - 1]);
+    ExerciseView {
+        id: tried.exercise.id.clone(),
+        fields: fields(tree, tried.exercise),
+        tries: tried.attempts.len(),
+        first_result: first.result,
+        last_result: last.result,
+        last_date: date_text(&last.date),
+    }
 }
 
 /// The row of an attempt in a log.
-fn row(tree: &Tree, tried: &Tried, attempt: &Attempt) -> Value {
-    let mut view = json!({
-        "attemptId": attempt.id,
-        "exerciseId": tried.exercise.id,
-        "result": attempt.result,
-        "source": tried.source(attempt),
-        "seconds": attempt.seconds,
-    });
-    if let Some(view) = view.as_object_mut() {
-        view.extend(fields(tree, tried.exercise));
+fn row(tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
+    LogRow {
+        attempt_id: attempt.id.clone(),
+        exercise_id: tried.exercise.id.clone(),
+        result: attempt.result,
+        source: tried.source(attempt),
+        seconds: attempt.seconds,
+        fields: fields(tree, tried.exercise),
     }
-    view
 }
 
 /// The rows of a log in the order of the form.
-pub fn rows(tree: &Tree, tried: &[Tried], log: &str) -> Vec<Value> {
+pub fn rows(tree: &Tree, tried: &[Tried], log: &str) -> Vec<LogRow> {
     let mut rows: Vec<(&Tried, &Attempt)> = tried
         .iter()
         .flat_map(|tried| tried.attempts.iter().map(move |attempt| (tried, *attempt)))
@@ -134,7 +132,7 @@ pub struct Filter<'a> {
 }
 
 /// The exercises in the order of their places. The log form reads the last result of a number here.
-pub fn list(store: &Store, filter: &Filter) -> Value {
+pub fn list(store: &Store, filter: &Filter) -> Vec<ExerciseView> {
     let tree = Tree::new(store.topics());
     let mut found = tried(store);
     found.retain(|tried| {
@@ -152,19 +150,24 @@ pub fn list(store: &Store, filter: &Filter) -> Value {
         let place = &tried.exercise.place;
         (&place.resource_id, &place.section_id, place.number, &place.text, &tried.exercise.id)
     });
-    json!(found.iter().map(|tried| view(&tree, tried)).collect::<Vec<_>>())
+    found.iter().map(|tried| view(&tree, tried)).collect()
 }
 
-pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+pub fn read_one(store: &Store, id: &str) -> Result<ExerciseDetail> {
     let tried = find(store, id)?;
-    let mut view = view(&Tree::new(store.topics()), &tried);
-    let attempts = tried.attempts.iter().map(|attempt| {
-        let mut body = json!(attempt);
-        body["source"] = json!(tried.source(attempt));
-        body
+    let exercise = view(&Tree::new(store.topics()), &tried);
+    let attempts = tried.attempts.iter().map(|attempt| AttemptView {
+        id: attempt.id.clone(),
+        exercise_id: attempt.exercise_id.clone(),
+        log_id: attempt.log_id.clone(),
+        date: date_text(&attempt.date),
+        order: attempt.order,
+        result: attempt.result,
+        origin: attempt.origin,
+        source: tried.source(attempt),
+        seconds: attempt.seconds,
     });
-    view["attempts"] = json!(attempts.collect::<Vec<_>>());
-    Ok(view)
+    Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
 }
 
 /// Reads where an exercise is. `resource` is the resource of the log.

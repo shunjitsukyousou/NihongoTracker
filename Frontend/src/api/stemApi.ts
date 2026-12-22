@@ -1,0 +1,199 @@
+import type {
+  AddedSection,
+  AttemptChange,
+  ExerciseChange,
+  LogChange,
+  NewAttempt,
+  ResourceChange,
+  SectionChange,
+  StemExercise,
+  StemExerciseDetail,
+  StemLog,
+  StemLogPage,
+  StemResource,
+  StemResourceDetail,
+  StemTopic,
+  TopicChange,
+} from '../stem/types';
+import api from './axiosConfig';
+
+/** The fields of a change, with the ones that a new record needs. */
+type New<Change, Needed extends keyof Change> = Change &
+  Required<Pick<Change, Needed>>;
+
+export interface StemLogFilter {
+  resource?: string;
+  section?: string;
+  topic?: string;
+  /** The first moment of the range. */
+  from?: string;
+  /** The first moment after the range. */
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface StemExerciseFilter {
+  resource?: string;
+  /** A section, or `none` for the exercises of a resource that are in no section. */
+  section?: string;
+  topic?: string;
+}
+
+/** The same key for a repeated save gives the same record. */
+const saveOnce = (key?: string) =>
+  key ? { headers: { 'Idempotency-Key': key } } : undefined;
+
+// Topics
+
+export async function getStemTopicsFn() {
+  return (await api.get<StemTopic[]>('stem/topics')).data;
+}
+
+export async function addStemTopicFn(topic: New<TopicChange, 'name'>) {
+  return (await api.post<StemTopic>('stem/topics', topic)).data;
+}
+
+export async function updateStemTopicFn(id: string, change: TopicChange) {
+  return (await api.patch<StemTopic>(`stem/topics/${id}`, change)).data;
+}
+
+export async function deleteStemTopicFn(id: string) {
+  await api.delete(`stem/topics/${id}`);
+}
+
+/** Joins a topic with another one, and returns the one that stays. */
+export async function mergeStemTopicFn(id: string, into: string) {
+  return (await api.post<StemTopic>(`stem/topics/${id}/merge`, { into })).data;
+}
+
+// Resources and sections
+
+export async function getStemResourcesFn() {
+  return (await api.get<StemResource[]>('stem/resources')).data;
+}
+
+export async function getStemResourceFn(id: string) {
+  return (await api.get<StemResourceDetail>(`stem/resources/${id}`)).data;
+}
+
+export async function addStemResourceFn(
+  resource: New<ResourceChange, 'kind' | 'title' | 'level'>
+) {
+  return (await api.post<StemResourceDetail>('stem/resources', resource)).data;
+}
+
+export async function updateStemResourceFn(id: string, change: ResourceChange) {
+  return (await api.patch<StemResourceDetail>(`stem/resources/${id}`, change))
+    .data;
+}
+
+export async function deleteStemResourceFn(id: string) {
+  await api.delete(`stem/resources/${id}`);
+}
+
+export async function addStemSectionFn(
+  resourceId: string,
+  section: New<SectionChange, 'name'>
+) {
+  return (
+    await api.post<AddedSection>(`stem/resources/${resourceId}/sections`, section)
+  ).data;
+}
+
+/** Adds one section for each line. An indented line is a section of the chapter above it. */
+export async function addStemSectionsFn(resourceId: string, text: string) {
+  return (
+    await api.post<StemResourceDetail>(
+      `stem/resources/${resourceId}/sections/bulk`,
+      { text }
+    )
+  ).data;
+}
+
+/** Puts the sections in a new order. `sections` must have the IDs of all of them. */
+export async function orderStemSectionsFn(
+  resourceId: string,
+  sections: string[]
+) {
+  return (
+    await api.put<StemResourceDetail>(
+      `stem/resources/${resourceId}/sections/order`,
+      { sections }
+    )
+  ).data;
+}
+
+export async function updateStemSectionFn(id: string, change: SectionChange) {
+  return (await api.patch<StemResourceDetail>(`stem/sections/${id}`, change))
+    .data;
+}
+
+export async function deleteStemSectionFn(id: string) {
+  return (await api.delete<StemResourceDetail>(`stem/sections/${id}`)).data;
+}
+
+// Logs
+
+export async function getStemLogsFn(params: StemLogFilter = {}) {
+  return (await api.get<StemLogPage>('stem/logs', { params })).data;
+}
+
+export async function getStemLogFn(id: string) {
+  return (await api.get<StemLog>(`stem/logs/${id}`)).data;
+}
+
+export async function addStemLogFn(log: LogChange, key?: string) {
+  return (await api.post<StemLog>('stem/logs', log, saveOnce(key))).data;
+}
+
+export async function updateStemLogFn(id: string, change: LogChange) {
+  return (await api.patch<StemLog>(`stem/logs/${id}`, change)).data;
+}
+
+export async function deleteStemLogFn(id: string) {
+  await api.delete(`stem/logs/${id}`);
+}
+
+// Exercises and attempts
+
+export async function getStemExercisesFn(params: StemExerciseFilter = {}) {
+  return (await api.get<StemExercise[]>('stem/exercises', { params })).data;
+}
+
+export async function getStemExerciseFn(id: string) {
+  return (await api.get<StemExerciseDetail>(`stem/exercises/${id}`)).data;
+}
+
+/** Another place gives the exercise another ID, so read `_id` of the answer. */
+export async function updateStemExerciseFn(id: string, change: ExerciseChange) {
+  return (await api.patch<StemExerciseDetail>(`stem/exercises/${id}`, change))
+    .data;
+}
+
+export async function deleteStemExerciseFn(id: string) {
+  await api.delete(`stem/exercises/${id}`);
+}
+
+export async function addStemAttemptFn(
+  exerciseId: string,
+  attempt: NewAttempt,
+  key?: string
+) {
+  return (
+    await api.post<StemExerciseDetail>(
+      `stem/exercises/${exerciseId}/attempts`,
+      attempt,
+      saveOnce(key)
+    )
+  ).data;
+}
+
+export async function updateStemAttemptFn(id: string, change: AttemptChange) {
+  return (await api.patch<StemExerciseDetail>(`stem/attempts/${id}`, change))
+    .data;
+}
+
+export async function deleteStemAttemptFn(id: string) {
+  await api.delete(`stem/attempts/${id}`);
+}

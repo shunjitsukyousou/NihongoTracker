@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::input;
 use crate::model::{new_id, Topic};
 use crate::store::{Change, Store};
+use crate::views::TopicView;
 
 type Topics = BTreeMap<String, Topic>;
 
@@ -111,6 +112,11 @@ impl<'a> Tree<'a> {
         found
     }
 
+    /// `of_record`, as texts for an answer.
+    pub fn ids_of_record(&self, ids: &[String]) -> Vec<String> {
+        self.of_record(ids).into_iter().map(String::from).collect()
+    }
+
     /// The topics of a record, for the client. When a deleted topic became its parent, the record
     /// does not show the parent beside a topic below it.
     pub fn of_record(&self, ids: &[String]) -> Vec<&'a str> {
@@ -190,30 +196,30 @@ pub fn read(store: &Store, value: &Value) -> Result<Vec<String>> {
     if ids.iter().any(|id| !store.topics().contains_key(id)) {
         return Err(not_found());
     }
-    Ok(Tree::new(store.topics()).of_record(&ids).into_iter().map(String::from).collect())
+    Ok(Tree::new(store.topics()).ids_of_record(&ids))
 }
 
-fn view(tree: &Tree, topic: &Topic) -> Value {
-    json!({
-        "_id": topic.id,
-        "name": topic.name,
-        "parents": tree.parents(&topic.id),
-        "color": topic.color,
-        "order": topic.order,
-        "archived": topic.archived,
-        "level": tree.level(&topic.id),
-    })
+fn view(tree: &Tree, topic: &Topic) -> TopicView {
+    TopicView {
+        id: topic.id.clone(),
+        name: topic.name.clone(),
+        parents: tree.parents(&topic.id).iter().copied().map(String::from).collect(),
+        color: topic.color.clone(),
+        order: topic.order,
+        archived: topic.archived,
+        level: tree.level(&topic.id),
+    }
 }
 
 /// All topics: subjects first, then fields, then topics.
-pub fn list(store: &Store) -> Value {
+pub fn list(store: &Store) -> Vec<TopicView> {
     let tree = Tree::new(store.topics());
     let mut topics: Vec<&Topic> = store.topics().values().filter(|topic| tree.has(&topic.id)).collect();
     topics.sort_by_cached_key(|topic| (tree.level(&topic.id), topic.order, topic.name.clone(), topic.id.clone()));
-    json!(topics.into_iter().map(|topic| view(&tree, topic)).collect::<Vec<_>>())
+    topics.into_iter().map(|topic| view(&tree, topic)).collect()
 }
 
-pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+pub fn read_one(store: &Store, id: &str) -> Result<TopicView> {
     Ok(view(&Tree::new(store.topics()), find(store, id)?))
 }
 

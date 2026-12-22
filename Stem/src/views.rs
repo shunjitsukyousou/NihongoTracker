@@ -1,0 +1,257 @@
+//! The answers of the routes. `contract.rs` writes their TypeScript types for the frontend, so a
+//! change here must also change `Frontend/src/stem/types.ts`.
+use std::collections::BTreeMap;
+
+use serde::{Serialize, Serializer};
+#[cfg(test)]
+use ts_rs::TS;
+
+use crate::model::{self, Origin, Outcome, Pages, Place};
+
+/// The names that a field can have. The records keep a text, because a newer version on another
+/// computer can use a name that this version does not know.
+pub const RESOURCE_KINDS: [&str; 8] =
+    ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
+pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
+pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
+pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
+
+fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
+    model::number(*value).serialize(out)
+}
+
+fn optional_number<S: Serializer>(value: &Option<f64>, out: S) -> Result<S::Ok, S::Error> {
+    value.map(model::number).serialize(out)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemTopic"))]
+pub struct TopicView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub name: String,
+    pub parents: Vec<String>,
+    pub color: Option<String>,
+    pub order: i64,
+    pub archived: bool,
+    /// 1 for a subject, 2 for a field, 3 for a topic.
+    pub level: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct ExerciseCounts {
+    pub tried: usize,
+    /// Right on the first try.
+    pub right: usize,
+    /// The set count of a section, or its highest number. Null for a resource.
+    pub count: Option<i64>,
+    /// The highest number. For a resource, only of the exercises without a section.
+    pub last_number: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "ResourceLength"))]
+pub struct LengthView {
+    #[cfg_attr(test, ts(type = "LengthUnit"))]
+    pub unit: String,
+    pub total: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemResource"))]
+pub struct ResourceView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[cfg_attr(test, ts(type = "ResourceKind"))]
+    pub kind: String,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub link: Option<String>,
+    pub image: Option<String>,
+    pub length: Option<LengthView>,
+    pub topics: Vec<String>,
+    #[cfg_attr(test, ts(type = "Rating"))]
+    pub level: i64,
+    #[cfg_attr(test, ts(type = "ResourceStatus"))]
+    pub status: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub logs: usize,
+    pub exercises: ExerciseCounts,
+    pub last_log_at: Option<String>,
+    /// The sections of the newest log. A deleted section can still be here.
+    pub last_sections: Option<Vec<String>>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// A resource with its sections in book order: each chapter, then its sections.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemResourceDetail"))]
+pub struct ResourceDetail {
+    #[serde(flatten)]
+    pub resource: ResourceView,
+    pub sections: Vec<SectionView>,
+}
+
+/// The answer to a new section: its resource, and the ID of the section.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct AddedSection {
+    #[serde(flatten)]
+    pub resource: ResourceDetail,
+    pub section_id: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemSection"))]
+pub struct SectionView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub resource_id: String,
+    pub parent: Option<String>,
+    pub name: String,
+    pub order: i64,
+    pub topics: Vec<String>,
+    pub pages: Option<Pages>,
+    /// The count that the user set.
+    pub exercise_count: Option<i64>,
+    #[cfg_attr(test, ts(type = "SectionStatus"))]
+    pub status: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub exercises: ExerciseCounts,
+}
+
+/// What a try is: the first one, one on the review screen, or a later one in a log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(TS), ts(rename = "AttemptSource"))]
+pub enum Source {
+    First,
+    Review,
+    Redo,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct ExerciseFields {
+    #[serde(rename = "where")]
+    pub place: Place,
+    pub topics: Vec<String>,
+    #[cfg_attr(test, ts(type = "Rating"))]
+    pub difficulty: i64,
+    /// The weight of each subject. Null means even parts.
+    #[cfg_attr(test, ts(type = "Record<string, number> | null"))]
+    pub shares: Option<BTreeMap<String, f64>>,
+    pub unsure: bool,
+    pub retired: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemExercise"))]
+pub struct ExerciseView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(flatten)]
+    pub fields: ExerciseFields,
+    pub tries: usize,
+    pub first_result: Outcome,
+    pub last_result: Outcome,
+    pub last_date: String,
+}
+
+/// An exercise with its attempts, oldest first.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemExerciseDetail"))]
+pub struct ExerciseDetail {
+    #[serde(flatten)]
+    pub exercise: ExerciseView,
+    pub attempts: Vec<AttemptView>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemAttempt"))]
+pub struct AttemptView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub exercise_id: String,
+    pub log_id: Option<String>,
+    pub date: String,
+    /// The row in the log.
+    pub order: i64,
+    pub result: Outcome,
+    pub origin: Origin,
+    pub source: Source,
+    pub seconds: Option<i64>,
+}
+
+/// The row of an attempt in a log, with the exercise as it is now.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemLogRow"))]
+pub struct LogRow {
+    pub attempt_id: String,
+    pub exercise_id: String,
+    pub result: Outcome,
+    pub source: Source,
+    pub seconds: Option<i64>,
+    #[serde(flatten)]
+    pub fields: ExerciseFields,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct LogResource {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub title: String,
+    #[cfg_attr(test, ts(type = "ResourceKind"))]
+    pub kind: String,
+    pub image: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemLog"))]
+pub struct LogView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub date: String,
+    pub resource_id: Option<String>,
+    pub sections: Vec<String>,
+    pub topics: Vec<String>,
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub minutes: Option<f64>,
+    pub pages: Option<Pages>,
+    pub page_count: Option<i64>,
+    pub units: i64,
+    pub note: String,
+    pub created_at: String,
+    pub updated_at: String,
+    /// The topics of the log, its sections, its resource, and its exercises, and all topics above.
+    pub all_topics: Vec<String>,
+    pub resource: Option<LogResource>,
+    pub section_names: Vec<String>,
+    pub exercises: Vec<LogRow>,
+}
+
+/// A page of logs, with the number of all logs that match.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemLogPage"))]
+pub struct LogPage {
+    pub logs: Vec<LogView>,
+    pub total: usize,
+}

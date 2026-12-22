@@ -6,11 +6,13 @@ on:
     paths:
       - 'Stem/**'
       - 'Frontend/src/text/errors.json'
+      - 'Frontend/src/stem/types.ts'
       - '.github/workflows/stem-tests.yml'
   pull_request:
     paths:
       - 'Stem/**'
       - 'Frontend/src/text/errors.json'
+      - 'Frontend/src/stem/types.ts'
       - '.github/workflows/stem-tests.yml'
 
 permissions:

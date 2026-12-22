@@ -9,6 +9,9 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::store::Store;
+use crate::views::{
+    AddedSection, ExerciseDetail, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicView,
+};
 use crate::{exercises, input, logs, resources, topics};
 
 const PAGE: usize = 50;
@@ -76,20 +79,20 @@ fn operation(headers: &HeaderMap) -> Result<Option<&str>> {
     key.to_str().ok().filter(valid).map(Some).ok_or_else(|| Error::invalid("idempotency key"))
 }
 
-type Answer = Result<Json<Value>>;
-type Created = Result<(StatusCode, Json<Value>)>;
+type Answer<T> = Result<Json<T>>;
+type Created<T> = Result<(StatusCode, Json<T>)>;
 
-async fn topic_list(State(stem): State<Stem>) -> Json<Value> {
+async fn topic_list(State(stem): State<Stem>) -> Json<Vec<TopicView>> {
     Json(topics::list(&stem.store()))
 }
 
-async fn add_topic(State(stem): State<Stem>, Body(body): Body) -> Created {
+async fn add_topic(State(stem): State<Stem>, Body(body): Body) -> Created<TopicView> {
     let mut store = stem.store();
     let id = topics::create(&mut store, &body)?;
     Ok((StatusCode::CREATED, Json(topics::read_one(&store, &id)?)))
 }
 
-async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<TopicView> {
     let mut store = stem.store();
     topics::update(&mut store, &id, &body)?;
     Ok(Json(topics::read_one(&store, &id)?))
@@ -100,27 +103,27 @@ async fn delete_topic(State(stem): State<Stem>, Path(id): Path<String>) -> Resul
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<TopicView> {
     let mut store = stem.store();
     let target = topics::merge(&mut store, &id, &body)?;
     Ok(Json(topics::read_one(&store, &target)?))
 }
 
-async fn resource_list(State(stem): State<Stem>) -> Json<Value> {
+async fn resource_list(State(stem): State<Stem>) -> Json<Vec<ResourceView>> {
     Json(resources::list(&stem.store()))
 }
 
-async fn add_resource(State(stem): State<Stem>, Body(body): Body) -> Created {
+async fn add_resource(State(stem): State<Stem>, Body(body): Body) -> Created<ResourceDetail> {
     let mut store = stem.store();
     let id = resources::create(&mut store, &body)?;
     Ok((StatusCode::CREATED, Json(resources::read_one(&store, &id)?)))
 }
 
-async fn resource(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+async fn resource(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<ResourceDetail> {
     Ok(Json(resources::read_one(&stem.store(), &id)?))
 }
 
-async fn change_resource(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_resource(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
     resources::update(&mut store, &id, &body)?;
     Ok(Json(resources::read_one(&store, &id)?))
@@ -131,39 +134,37 @@ async fn delete_resource(State(stem): State<Stem>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn add_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created {
+async fn add_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created<AddedSection> {
     let mut store = stem.store();
-    let section = resources::add_section(&mut store, &id, &body)?;
-    let mut view = resources::read_one(&store, &id)?;
-    view["sectionId"] = json!(section);
-    Ok((StatusCode::CREATED, Json(view)))
+    let section_id = resources::add_section(&mut store, &id, &body)?;
+    Ok((StatusCode::CREATED, Json(AddedSection { resource: resources::read_one(&store, &id)?, section_id })))
 }
 
-async fn add_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created {
+async fn add_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created<ResourceDetail> {
     let mut store = stem.store();
     resources::add_sections(&mut store, &id, &body)?;
     Ok((StatusCode::CREATED, Json(resources::read_one(&store, &id)?)))
 }
 
-async fn order_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn order_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
     resources::order_sections(&mut store, &id, &body)?;
     Ok(Json(resources::read_one(&store, &id)?))
 }
 
-async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
     let resource = resources::update_section(&mut store, &id, &body)?;
     Ok(Json(resources::read_one(&store, &resource)?))
 }
 
-async fn delete_section(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+async fn delete_section(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<ResourceDetail> {
     let mut store = stem.store();
     let resource = resources::delete_section(&mut store, &id)?;
     Ok(Json(resources::read_one(&store, &resource)?))
 }
 
-async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer {
+async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<LogPage> {
     let params = Params::new(query);
     let filter = logs::Filter {
         resource: params.one("resource"),
@@ -177,17 +178,17 @@ async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer
     Ok(Json(logs::list(&stem.store(), &filter)))
 }
 
-async fn add_log(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created {
+async fn add_log(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created<LogView> {
     let mut store = stem.store();
     let id = logs::create(&mut store, &body, operation(&headers)?)?;
     Ok((StatusCode::CREATED, Json(logs::read_one(&store, &id)?)))
 }
 
-async fn log(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+async fn log(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<LogView> {
     Ok(Json(logs::read_one(&stem.store(), &id)?))
 }
 
-async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<LogView> {
     let mut store = stem.store();
     logs::update(&mut store, &id, &body)?;
     Ok(Json(logs::read_one(&store, &id)?))
@@ -198,7 +199,7 @@ async fn delete_log(State(stem): State<Stem>, Path(id): Path<String>) -> Result<
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Value> {
+async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<ExerciseView>> {
     let params = Params::new(query);
     let filter = exercises::Filter {
         resource: params.one("resource"),
@@ -208,11 +209,11 @@ async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> J
     Json(exercises::list(&stem.store(), &filter))
 }
 
-async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer {
+async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<ExerciseDetail> {
     Ok(Json(exercises::read_one(&stem.store(), &id)?))
 }
 
-async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ExerciseDetail> {
     let mut store = stem.store();
     let id = exercises::update(&mut store, &id, &body)?;
     Ok(Json(exercises::read_one(&store, &id)?))
@@ -223,13 +224,13 @@ async fn delete_exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created {
+async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created<ExerciseDetail> {
     let mut store = stem.store();
     exercises::add_attempt(&mut store, &id, &body, operation(&headers)?)?;
     Ok((StatusCode::CREATED, Json(exercises::read_one(&store, &id)?)))
 }
 
-async fn change_attempt(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer {
+async fn change_attempt(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ExerciseDetail> {
     let mut store = stem.store();
     let exercise = exercises::update_attempt(&mut store, &id, &body)?;
     Ok(Json(exercises::read_one(&store, &exercise)?))

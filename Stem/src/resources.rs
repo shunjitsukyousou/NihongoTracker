@@ -7,15 +7,13 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::exercises::{self, Tried};
 use crate::input;
-use crate::model::{new_id, number, Length, Log, Resource, Section};
+use crate::model::{date_text, new_id, Length, Log, Resource, Section};
 use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
+use crate::views::{
+    LengthView, ResourceDetail, ResourceView, SectionView, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
+};
 
-const KINDS: [&str; 8] =
-    ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
-const UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
-const STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
-const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 const MAX_TITLE: usize = 300;
 const MAX_LINK: usize = 2000;
 const MAX_AUTHORS: usize = 50;
@@ -86,31 +84,31 @@ pub fn section_topics<'a>(store: &'a Store, id: &str) -> Vec<&'a String> {
     section.topics.iter().chain(chapter.into_iter().flat_map(|chapter| &chapter.topics)).collect()
 }
 
-fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> Value {
-    number(logs.filter_map(|log| log.minutes).sum())
+fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> f64 {
+    logs.filter_map(|log| log.minutes).sum()
 }
 
-fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> Value {
+fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> SectionView {
     let logs = store.logs().values().filter(|log| log.sections.contains(&section.id));
     let own: Vec<&Tried> =
         tried.iter().filter(|tried| tried.exercise.place.section_id.as_deref() == Some(&section.id)).collect();
     let highest = own.iter().filter_map(|tried| tried.exercise.place.number).max();
-    json!({
-        "_id": section.id,
-        "resourceId": section.resource_id,
-        "parent": parent_of(store, section),
-        "name": section.name,
-        "order": section.order,
-        "topics": tree.of_record(&section.topics),
-        "pages": section.pages,
-        "exerciseCount": section.exercise_count,
-        "status": section.status,
-        "minutes": minutes(logs),
-        "exercises": exercises::counts(own, section.exercise_count.or(highest), highest),
-    })
+    SectionView {
+        id: section.id.clone(),
+        resource_id: section.resource_id.clone(),
+        parent: parent_of(store, section).map(String::from),
+        name: section.name.clone(),
+        order: section.order,
+        topics: tree.ids_of_record(&section.topics),
+        pages: section.pages,
+        exercise_count: section.exercise_count,
+        status: section.status.clone(),
+        minutes: minutes(logs),
+        exercises: exercises::counts(own, section.exercise_count.or(highest), highest),
+    }
 }
 
-fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resource) -> Value {
+fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resource) -> ResourceView {
     let logs: Vec<&Log> = store.logs().values().filter(|log| log.resource_id.as_deref() == Some(&resource.id)).collect();
     let newest = logs.iter().max_by_key(|log| (log.date, log.created_at));
     let own: Vec<&Tried> =
@@ -118,36 +116,43 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
     // The numbers of a resource without sections. A section has numbers of its own.
     let whole = own.iter().filter(|tried| tried.exercise.place.section_id.is_none());
     let highest = whole.filter_map(|tried| tried.exercise.place.number).max();
-    let mut view = json!(resource);
-    view["topics"] = json!(tree.of_record(&resource.topics));
-    view["minutes"] = minutes(logs.iter().copied());
-    view["logs"] = json!(logs.len());
-    view["exercises"] = exercises::counts(own, None, highest);
-    view["lastLogAt"] = newest.map_or(Value::Null, |log| json!(log)["date"].take());
-    // The log form selects these sections first.
-    view["lastSections"] = json!(newest.map(|log| &log.sections));
-    view
+    ResourceView {
+        id: resource.id.clone(),
+        kind: resource.kind.clone(),
+        title: resource.title.clone(),
+        authors: resource.authors.clone(),
+        link: resource.link.clone(),
+        image: resource.image.clone(),
+        length: resource.length.as_ref().map(|length| LengthView { unit: length.unit.clone(), total: length.total }),
+        topics: tree.ids_of_record(&resource.topics),
+        level: resource.level,
+        status: resource.status.clone(),
+        minutes: minutes(logs.iter().copied()),
+        logs: logs.len(),
+        exercises: exercises::counts(own, None, highest),
+        last_log_at: newest.map(|log| date_text(&log.date)),
+        // The log form selects these sections first.
+        last_sections: newest.map(|log| log.sections.clone()),
+        created_at: date_text(&resource.created_at),
+        updated_at: date_text(&resource.updated_at),
+    }
 }
 
 /// The resources, the one with the newest log or change first.
-pub fn list(store: &Store) -> Value {
+pub fn list(store: &Store) -> Vec<ResourceView> {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
     let visible = store.resources().values().filter(|resource| !resource.deleted);
-    let mut views: Vec<Value> = visible.map(|resource| resource_view(store, &tree, &tried, resource)).collect();
-    let newest = |view: &Value| {
-        let dates = [&view["lastLogAt"], &view["createdAt"]].map(|date| date.as_str().unwrap_or_default().to_string());
-        dates.into_iter().max()
-    };
+    let mut views: Vec<ResourceView> = visible.map(|resource| resource_view(store, &tree, &tried, resource)).collect();
+    let newest = |view: &ResourceView| view.last_log_at.clone().max(Some(view.created_at.clone()));
     views.sort_by_cached_key(|view| std::cmp::Reverse(newest(view)));
-    json!(views)
+    views
 }
 
-pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+pub fn read_one(store: &Store, id: &str) -> Result<ResourceDetail> {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
-    let mut view = resource_view(store, &tree, &tried, find(store, id)?);
+    let resource = resource_view(store, &tree, &tried, find(store, id)?);
     let sections = ordered(store, id).into_iter().map(|section| section_view(store, &tree, &tried, section));
-    view["sections"] = json!(sections.collect::<Vec<_>>());
-    Ok(view)
+    Ok(ResourceDetail { resource, sections: sections.collect() })
 }
 
 fn read_link(value: &Value, field: &str) -> Result<Option<String>> {
@@ -162,7 +167,7 @@ fn read_length(value: &Value) -> Result<Option<Length>> {
     if value.is_null() {
         return Ok(None);
     }
-    let unit = input::choice(&value["unit"], "length", &UNITS)?;
+    let unit = input::choice(&value["unit"], "length", &LENGTH_UNITS)?;
     let total = input::whole(&value["total"], "length", 1, MAX_COUNT)?.ok_or_else(|| Error::invalid("length"))?;
     Ok(Some(Length { unit, total }))
 }
@@ -178,7 +183,7 @@ fn read_level(value: &Value) -> Result<i64> {
 
 fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
     if let Some(value) = body.get("kind") {
-        resource.kind = input::choice(value, "kind", &KINDS)?;
+        resource.kind = input::choice(value, "kind", &RESOURCE_KINDS)?;
     }
     if let Some(value) = body.get("title") {
         resource.title = read_title(value)?;
@@ -206,7 +211,7 @@ fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
         resource.level = read_level(value)?;
     }
     if let Some(value) = body.get("status") {
-        resource.status = input::choice(value, "status", &STATUSES)?;
+        resource.status = input::choice(value, "status", &RESOURCE_STATUSES)?;
     }
     resource.updated_at = Utc::now();
     Ok(())
@@ -216,7 +221,7 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
     let now = Utc::now();
     let mut resource = Resource {
         id: new_id(),
-        kind: input::choice(&body["kind"], "kind", &KINDS)?,
+        kind: input::choice(&body["kind"], "kind", &RESOURCE_KINDS)?,
         title: read_title(&body["title"])?,
         authors: Vec::new(),
         link: None,

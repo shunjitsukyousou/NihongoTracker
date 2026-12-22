@@ -31,11 +31,16 @@ pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     Some(Utc.from_utc_datetime(&day.and_hms_opt(0, 0, 0)?))
 }
 
+/// The text of a date in the answers and the database.
+pub fn date_text(date: &DateTime<Utc>) -> String {
+    date.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
 mod date {
     use super::*;
 
     pub fn serialize<S: Serializer>(date: &DateTime<Utc>, out: S) -> Result<S::Ok, S::Error> {
-        out.serialize_str(&date.to_rfc3339_opts(SecondsFormat::Millis, true))
+        out.serialize_str(&date_text(date))
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<DateTime<Utc>, D::Error> {
@@ -119,6 +124,7 @@ pub struct Resource {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Pages {
     pub from: i64,
     pub to: i64,
@@ -186,6 +192,7 @@ pub struct Log {
 /// Where an exercise is: a number in a section or a resource, or a text.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ExercisePlace"))]
 pub struct Place {
     #[serde(default)]
     pub resource_id: Option<String>,
@@ -231,6 +238,7 @@ pub struct Exercise {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AttemptResult"))]
 pub enum Outcome {
     Right,
     Wrong,
@@ -238,6 +246,7 @@ pub enum Outcome {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AttemptOrigin"))]
 pub enum Origin {
     Log,
     Review,

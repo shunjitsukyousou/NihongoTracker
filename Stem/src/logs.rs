@@ -2,15 +2,16 @@
 use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::exercises::{self, Rows, RowsOf, Tried};
 use crate::input;
-use crate::model::{id_of, new_id, Attempt, Log};
+use crate::model::{date_text, id_of, new_id, Attempt, Log};
 use crate::resources;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
+use crate::views::{LogPage, LogResource, LogView};
 
 /// One day, as for the time of an exercise.
 const MAX_MINUTES: f64 = 24.0 * 60.0;
@@ -40,21 +41,36 @@ fn exercise_topics<'a>(tried: &[Tried<'a>]) -> HashMap<&'a str, Vec<&'a String>>
     found
 }
 
-fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<&String>>, log: &Log) -> Value {
-    let mut view = json!(log);
+fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<&String>>, log: &Log) -> LogView {
     let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let sections = log.sections.iter().filter_map(|id| store.sections().get(id));
-    view["topics"] = json!(tree.of_record(&log.topics));
-    view["allTopics"] = json!(all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice)));
-    view["resource"] = resource.map_or(Value::Null, |resource| {
-        json!({ "_id": resource.id, "title": resource.title, "kind": resource.kind, "image": resource.image })
-    });
-    view["sectionNames"] = json!(sections.map(|section| &section.name).collect::<Vec<_>>());
-    view["exercises"] = json!(exercises::rows(tree, tried, &log.id));
-    view
+    let all_topics = all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice));
+    LogView {
+        id: log.id.clone(),
+        date: date_text(&log.date),
+        resource_id: log.resource_id.clone(),
+        sections: log.sections.clone(),
+        topics: tree.ids_of_record(&log.topics),
+        minutes: log.minutes,
+        pages: log.pages,
+        page_count: log.page_count,
+        units: log.units,
+        note: log.note.clone(),
+        created_at: date_text(&log.created_at),
+        updated_at: date_text(&log.updated_at),
+        all_topics: all_topics.into_iter().map(String::from).collect(),
+        resource: resource.map(|resource| LogResource {
+            id: resource.id.clone(),
+            title: resource.title.clone(),
+            kind: resource.kind.clone(),
+            image: resource.image.clone(),
+        }),
+        section_names: sections.map(|section| section.name.clone()).collect(),
+        exercises: exercises::rows(tree, tried, &log.id),
+    }
 }
 
-pub fn read_one(store: &Store, id: &str) -> Result<Value> {
+pub fn read_one(store: &Store, id: &str) -> Result<LogView> {
     let tried = exercises::tried(store);
     Ok(view(store, &Tree::new(store.topics()), &tried, &exercise_topics(&tried), find(store, id)?))
 }
@@ -72,7 +88,7 @@ pub struct Filter<'a> {
 }
 
 /// The logs, newest first, with the number of all logs that match.
-pub fn list(store: &Store, filter: &Filter) -> Value {
+pub fn list(store: &Store, filter: &Filter) -> LogPage {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
     let topics = exercise_topics(&tried);
     let mut logs: Vec<&Log> = store
@@ -90,7 +106,7 @@ pub fn list(store: &Store, filter: &Filter) -> Value {
     let total = logs.len();
     let skip = filter.page.saturating_sub(1).saturating_mul(filter.limit);
     let page = logs.into_iter().skip(skip).take(filter.limit).map(|log| view(store, &tree, &tried, &topics, log));
-    json!({ "logs": page.collect::<Vec<_>>(), "total": total })
+    LogPage { logs: page.collect(), total }
 }
 
 fn read_minutes(value: &Value) -> Result<Option<f64>> {

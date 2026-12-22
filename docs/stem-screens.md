@@ -538,7 +538,7 @@ Each phase is one pull request. A merge into `main` also builds desktop and Andr
 **Phase 2, in this order.** Each step can be checked before the next.
 
 1. Server additions A1 to A7 with tests.
-2. Types and `stemApi.ts`, query keys, routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
+2. Types, `stemApi.ts`, and query keys (done, for the routes of phase 1). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
 3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first.
 4. Resource list, new resource, resource page, and section editor.
 5. Log form, first without exercises, then with rows, then edit.
@@ -554,8 +554,8 @@ Each phase is one pull request. A merge into `main` also builds desktop and Andr
 
 **Checks for each phase**
 
-- `cargo test` and `cargo clippy --all-targets` in `Stem/` and `Server/`, and `npm run lint` and `npm run build` in `Frontend/`.
-- By hand, on a desktop window, a narrow browser, and `?mobilePreview=1`, in a light and a dark theme. There is no frontend test runner.
+- `cargo test` and `cargo clippy --all-targets` in `Stem/` and `Server/`, and `npm test`, `npm run lint`, and `npm run build` in `Frontend/`.
+- By hand, on a desktop window, a narrow browser, and `?mobilePreview=1`, in a light and a dark theme.
 - With the switch on Languages, every existing screen looks and works as before.
 - On a real phone for phase 3: the notification buttons from the lock screen, and a review away from the computer.
 - One full pass with real data: add a book with a pasted table of contents, log exercises 1 to 8 with two wrong, log number 3 again, edit the log, and check the numbers on the resource, topic, and exercise pages.
@@ -585,7 +585,7 @@ Defaults that I chose. Say so if you want one of them different.
 
 ## Appendix: data shapes
 
-What the server sends now, from `Stem/src/` at `b52fd0b`. Dates are ISO texts in UTC, and IDs are texts. Put these types in `Frontend/src/stem/types.ts`.
+What the server sends now, from `Stem/src/` at `b52fd0b`. Dates are ISO texts in UTC, and IDs are texts. The types are now in `Frontend/src/stem/types.ts`, which `Stem/` generates. Do not edit that file. `Stem/README.md` says how to write it again. When this list and the file differ, the file is right.
 
 ```ts
 type Level = 1 | 2 | 3 | 4 | 5;

@@ -29,6 +29,8 @@ cargo clippy --all-targets
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
 | `api.rs` | The routes |
+| `views.rs` | The answers of the routes |
+| `contract.rs` | Tests that write and check the TypeScript types of the frontend |
 | `input.rs`, `error.rs` | Reading of request fields, and errors |
 
 ## Rules
@@ -66,6 +68,18 @@ cargo clippy --all-targets
 - Each entry is `{ "kind", "id", "s", "b" }`: the kind, the ID, the stamp, and the record, or null for a deletion.
 - A record keeps the fields that this version does not know.
 - For a new kind of record, raise `SCHEMA_VERSION` and remove the `applied:` values of `sync_info` in that migration. Then the app reads the files of the other computers again and finds the records that the old version skipped.
+
+## Types of the frontend
+
+`Frontend/src/stem/types.ts` comes from `views.rs` (answers) and `contract.rs` (requests). A test fails when the file is old. To write it again:
+
+```bash
+UPDATE_TYPES=1 cargo test contract
+```
+
+In PowerShell: `$env:UPDATE_TYPES=1; cargo test contract; Remove-Item Env:UPDATE_TYPES`.
+
+The routes read requests field by field, so a request type is only a description. A test sends each field of each request type through the routes and looks for it in the answer. Add new request fields there.
 
 ## Routes
 

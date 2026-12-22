@@ -74,7 +74,9 @@ The app tracks more than one language. A log without `language` is Japanese. Rea
 
 ### STEM
 
-STEM code and language code stay apart. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
+STEM code and language code stay apart. The frontend part is in `Frontend/src/stem/` and `Frontend/src/api/stemApi.ts`, and a lint rule blocks imports of language screens there. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
+
+`Frontend/src/stem/types.ts` is generated from the answers in `Stem/src/views.rs` and the request types in `Stem/src/contract.rs`. Do not edit it. After a change of a route, run `UPDATE_TYPES=1 cargo test contract` in `Stem/`. Without this, a test of `Stem/` fails. STEM query keys are in `Frontend/src/stem/queryKeys.ts`. Call `invalidateStem` after each STEM change.
 
 ### Tauri app
 
