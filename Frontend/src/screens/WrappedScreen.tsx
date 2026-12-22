@@ -13,7 +13,6 @@ import {
 } from '../types';
 import { useUserDataStore } from '../store/userData';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { getMediaTypeColor } from '../constants/mediaColors';
 import { downloadStatsImage, shareStatsImage } from '../native/shareStatsImage';
 import { isNativeApp } from '../utils/nativeRuntime';
@@ -721,9 +720,6 @@ export default function WrappedScreen() {
   });
 
   const blurAdult = loggedUser?.settings?.blurAdultContent ?? false;
-  const featureFlags = useFeatureFlags();
-  const isAdminPreview =
-    !featureFlags.wrapped && Boolean(loggedUser?.roles?.includes('admin'));
   const fileName = useMemo(
     () => `nihongo-wrapped-${username}-${stats?.year ?? ''}.png`,
     [username, stats?.year]
@@ -792,11 +788,6 @@ export default function WrappedScreen() {
   return (
     <div className="flex justify-center px-4 py-4 sm:px-6 sm:py-8">
       <div className="flex w-full max-w-7xl flex-col gap-4">
-        {isAdminPreview && (
-          <div role="status" className="alert alert-info alert-soft">
-            Only admins can see Wrapped until it is turned on in the admin panel.
-          </div>
-        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <DropdownSelect
             className="select select-sm w-32"

@@ -461,7 +461,7 @@ export default function CustomizationSettings() {
             Avatar frame
           </h2>
           <p className="text-sm text-base-content/70">
-            Metal frames are earned by leveling up. Animated ones come with a Patreon tier.
+            Metal frames are earned by leveling up.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.avatarFrames.map((option) =>

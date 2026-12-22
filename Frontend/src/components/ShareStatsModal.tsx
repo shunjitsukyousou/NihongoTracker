@@ -9,7 +9,6 @@ import { useOfflineImage } from '../hooks/useOfflineImage';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import {
-  canCustomizeStatsCard,
   DEFAULT_STATS_CARD_DESIGN,
   generateStatsCard,
   maxTopMedia,
@@ -135,7 +134,6 @@ export default function ShareStatsModal({
 }: ShareStatsModalProps) {
   const colors = useThemeColors();
   const viewer = useUserDataStore((state) => state.user);
-  const supporter = canCustomizeStatsCard(viewer);
   const { timezone, formatDate } = useDateFormatting();
   const weekStartsOn = viewer?.settings?.weekStartsOn ?? 1;
   const [mode, setMode] = useState<RangeMode>('month');
@@ -157,8 +155,8 @@ export default function ShareStatsModal({
   }, [viewer?._id]);
 
   const effectiveDesign = useMemo(
-    () => normalizeStatsCardDesign(design, supporter),
-    [design, supporter]
+    () => normalizeStatsCardDesign(design),
+    [design]
   );
   const accentInputColor = useMemo(() => {
     if (effectiveDesign.accent) return effectiveDesign.accent;

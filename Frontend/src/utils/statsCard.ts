@@ -60,13 +60,8 @@ export function maxTopMedia(format: StatsCardFormat) {
   return MAX_TOP_MEDIA[format];
 }
 
-export function canCustomizeStatsCard(user?: Pick<IUser, 'roles'> | null) {
-  return Boolean(user);
-}
-
 export function normalizeStatsCardDesign(
-  design: Partial<StatsCardDesign>,
-  supporter: boolean
+  design: Partial<StatsCardDesign>
 ): StatsCardDesign {
   const format: StatsCardFormat =
     design.format === 'square' || design.format === 'story'
@@ -76,20 +71,19 @@ export function normalizeStatsCardDesign(
   return {
     format,
     style:
-      supporter && STATS_CARD_STYLES.includes(design.style as StatsCardStyle)
+      STATS_CARD_STYLES.includes(design.style as StatsCardStyle)
         ? design.style!
         : 'classic',
     palette:
-      supporter &&
       STATS_CARD_PALETTES.includes(design.palette as StatsCardPalette)
         ? design.palette!
         : 'theme',
     accent:
-      supporter && /^#[\da-f]{6}$/i.test(design.accent ?? '')
+      /^#[\da-f]{6}$/i.test(design.accent ?? '')
         ? design.accent!
         : '',
-    caption: supporter ? (design.caption ?? '').trim().slice(0, 60) : '',
-    showBanner: supporter && Boolean(design.showBanner),
+    caption: (design.caption ?? '').trim().slice(0, 60),
+    showBanner: Boolean(design.showBanner),
     showTopMedia: design.showTopMedia !== false,
     topMediaCount: Math.min(MAX_TOP_MEDIA[format], Math.max(1, count || 3)),
     titleLanguage:

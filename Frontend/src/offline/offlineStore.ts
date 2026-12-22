@@ -25,12 +25,7 @@ function isCacheableRequest(requestKey: string) {
 export type OfflineOperationType =
   | 'log'
   | 'profile'
-  | 'settings'
-  /** Kept so that changes queued by older app versions still type-check. */
-  | 'follow'
-  | 'unfollow'
-  | 'joinClub'
-  | 'leaveClub';
+  | 'settings';
 
 export interface OfflineOperation {
   id: string;

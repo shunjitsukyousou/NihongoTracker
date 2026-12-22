@@ -806,7 +806,7 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
           Summary notifications
         </h2>
         <p className="text-sm text-base-content/70">
-          Get a summary of your immersion, achievements, and trends as a notification. The Android app shows it as a push notification.
+          Get a summary of your immersion, achievements, and trends as a notification.
         </p>
         <ul className="flex flex-col gap-3">
           {options.map((option) => (
