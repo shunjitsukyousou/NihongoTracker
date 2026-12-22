@@ -45,6 +45,8 @@ import QuickLog from '../components/QuickLog';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import Spinner from '../components/ui/Spinner';
+import ProgressBar from '../components/ProgressBar';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { getLogTypeLabel } from '../utils/logTypes';
 import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
@@ -1088,6 +1090,31 @@ function ListScreen() {
   );
 }
 
+const EPISODE_TYPES = new Set(['anime', 'tv show']);
+
+function EpisodeProgress({
+  media,
+  className = '',
+}: {
+  media: IMediaDocument;
+  className?: string;
+}) {
+  const { formatNumber } = useDateFormatting();
+  const total = media.episodes ?? 0;
+  const current = media.totalEpisodes ?? 0;
+  if (!EPISODE_TYPES.has(media.type) || total <= 0 || current <= 0) {
+    return null;
+  }
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      <ProgressBar progress={Math.min(current, total)} maxProgress={total} />
+      <span className="text-xs text-base-content/70 whitespace-nowrap">
+        {`${formatNumber(current)} / ${formatNumber(total)} episodes`}
+      </span>
+    </div>
+  );
+}
+
 function MediaGroup({
   type,
   mediaList,
@@ -1495,6 +1522,8 @@ function MediaCard({
           )}
         </div>
 
+        <EpisodeProgress media={media} />
+
         <div className="pt-2 mt-auto">
           <span
             className={`badge ${config.bg} ${config.color} badge-ghost badge-xs border-0`}
@@ -1703,7 +1732,7 @@ function MediaListItem({
                   <TypeIcon className="h-3 w-3" />
                   {mediaTypeLabel(media.type)}
                 </span>
-                {media.episodes ? (
+                {media.episodes && !media.totalEpisodes ? (
                   <span className="badge badge-ghost badge-sm">
                     {media.episodes} episodes
                   </span>
@@ -1731,6 +1760,8 @@ function MediaListItem({
                   {media.title.contentTitleRomaji}
                 </p>
               )}
+
+              <EpisodeProgress media={media} className="mb-2 max-w-md" />
 
               {descriptionText && (
                 <p
