@@ -1,0 +1,474 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
+import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
+import Button from '../../components/ui/Button';
+import DatePickerInput from '../../components/ui/DatePickerInput';
+import DropdownSelect from '../../components/ui/DropdownSelect';
+import Field from '../../components/ui/Field';
+import QueryError from '../../components/ui/QueryError';
+import { PageLoader } from '../../components/ui/Spinner';
+import { useTimezone } from '../../hooks/useTimezone';
+import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
+import { getApiErrorMessage } from '../../utils/apiError';
+import { parseDateValue } from '../../utils/dateInput';
+import { isMobileApp } from '../../utils/nativeRuntime';
+import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
+import ExerciseEditor from '../components/ExerciseEditor';
+import ResourceFormModal from '../components/ResourceFormModal';
+import SectionSelectModal from '../components/SectionSelectModal';
+import TopicChips from '../components/TopicChips';
+import TopicPicker from '../components/TopicPicker';
+import {
+  checkForm,
+  deletedSections,
+  emptyForm,
+  formOfLog,
+  hasErrors,
+  inheritedTopics,
+  logOfForm,
+  readRows,
+  withResource,
+  withSections,
+  type FormErrors,
+  type LogForm,
+} from '../logForm';
+import { stemKeys } from '../queryKeys';
+import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
+import type { StemLog } from '../types';
+
+const NO_ERRORS: FormErrors = { rows: {} };
+
+/** A new STEM log, or a saved one. `resource`, `section`, and `topic` in the address start a new one. */
+export default function LogFormScreen() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const { timezone } = useTimezone();
+  const resources = useStemResources();
+  const topics = useStemTopics();
+  const log = useQuery({
+    queryKey: stemKeys.log(id ?? ''),
+    queryFn: () => getStemLogFn(id!),
+    enabled: Boolean(id),
+    // The form starts from the saved log, so an old copy could undo a change.
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const failed = [resources, topics, log].find((query) => query.isError && !query.data);
+
+  let content;
+  if (failed)
+    content = (
+      <QueryError
+        error={failed.error}
+        onRetry={() => void failed.refetch()}
+        retrying={failed.isFetching}
+      />
+    );
+  else if (!resources.data || !topics.data || (id && !log.isFetchedAfterMount))
+    content = <PageLoader />;
+  else {
+    let start: LogForm;
+    if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
+    else {
+      const resource = resources.data.find((other) => other._id === params.get('resource')) ?? null;
+      const section = params.get('section');
+      const topic = params.get('topic');
+      start = withResource(emptyForm(getDayKeyInTimezone(new Date(), timezone)), resource);
+      if (resource && section) start.sections = [section];
+      if (topic && topics.tree.get(topic)) start.topics = [topic];
+    }
+    content = <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} />;
+  }
+  return (
+    <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
+      <div
+        className={
+          isMobileApp() ? 'container mx-auto px-4' : 'container mx-auto max-w-4xl px-4 py-8'
+        }
+      >
+        {content}
+      </div>
+    </div>
+  );
+}
+
+function newOperationId() {
+  // A browser has `randomUUID` only on a secure page.
+  return (
+    crypto.randomUUID?.() ??
+    Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join('-')
+  );
+}
+
+function LogFormFields({
+  start: firstStart,
+  log: savedLog,
+}: {
+  start: LogForm;
+  log: StemLog | null;
+}) {
+  const navigate = useNavigate();
+  const { timezone } = useTimezone();
+  // A later answer of the server must not change the form.
+  const [start] = useState(firstStart);
+  const [log] = useState(savedLog);
+  const [form, setForm] = useState(start);
+  const [errors, setErrors] = useState(NO_ERRORS);
+  const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
+  const [operationId] = useState(newOperationId);
+  const formRef = useRef<HTMLFormElement>(null);
+  const savedRef = useRef(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(start);
+  const clearNativeDirty = useNativeUnsavedChanges(dirty);
+
+  const { tree } = useStemTopics();
+  const { data: resources = [] } = useStemResources();
+  const { resourceId } = form;
+  const resourceQuery = useStemResource(resourceId ?? '', Boolean(resourceId));
+  const exerciseQuery = useQuery({
+    queryKey: stemKeys.exercises({ resource: resourceId ?? '' }),
+    queryFn: () => getStemExercisesFn({ resource: resourceId! }),
+    enabled: Boolean(resourceId),
+  });
+  // The page of a deleted resource is gone, but its logs stay.
+  const isDeleted = Boolean(log?.resource?.deleted) && resourceId === log?.resourceId;
+  const resource = (resourceId && resourceQuery.data) || null;
+  const isReady = !resourceId || isDeleted || Boolean(resource && exerciseQuery.data);
+  const loadError = !isReady && (resourceQuery.error ?? exerciseQuery.error);
+  const data = { resource, exercises: (resourceId && exerciseQuery.data) || [], tree, log };
+  const views = readRows(form, data);
+
+  const change = (update: (current: LogForm) => LogForm) => {
+    setForm(update);
+    setErrors(NO_ERRORS);
+  };
+  const set = (fields: Partial<LogForm>) => change((current) => ({ ...current, ...fields }));
+
+  const save = useStemChange(
+    async () => {
+      const day =
+        form.date === start.date && log
+          ? undefined
+          : pickedDayToUtc(parseDateValue(form.date)!, timezone);
+      const fields = logOfForm(form, views, data, day);
+      if (log) await updateStemLogFn(log._id, fields);
+      else await addStemLogFn(fields, operationId);
+    },
+    {
+      showsError: true,
+      onSuccess: () => {
+        savedRef.current = true;
+        clearNativeDirty();
+        toast.success(log ? 'Log saved' : 'STEM log added');
+        if (window.history.state?.idx > 0) navigate(-1);
+        else navigate(resource ? `/stem/resources/${resource._id}` : '/stem', { replace: true });
+      },
+    },
+  );
+
+  // Show the first error after React renders all of them.
+  useEffect(() => {
+    if (!hasErrors(errors)) return;
+    const alert = formRef.current?.querySelector('[role="alert"]');
+    const box = alert?.closest('li, fieldset, section');
+    box?.scrollIntoView({ block: 'center' });
+    box
+      ?.querySelector<HTMLElement>('input:not([type="checkbox"]), textarea, button')
+      ?.focus({ preventScroll: true });
+  }, [errors]);
+
+  const submit = () => {
+    if (!isReady || save.isPending) return;
+    const found = checkForm(form, views, data);
+    setErrors(found);
+    if (!hasErrors(found)) save.mutate(undefined);
+  };
+
+  const inherited = isDeleted
+    ? (log?.allTopics ?? []).filter(
+        (id) =>
+          !tree.below(id).some((below) => log?.allTopics.includes(below._id)) &&
+          !form.topics.includes(id),
+      )
+    : inheritedTopics(form, resource).filter((id) => !form.topics.includes(id));
+  const sections = resource?.sections ?? [];
+  const chosenSections = sections.filter((section) => form.sections.includes(section._id));
+  const lost = (isReady ? deletedSections(form, data) : []).map((id) => ({
+    _id: id,
+    name: `${log?.sectionNames[log.sections.indexOf(id)] ?? 'Section'} (deleted)`,
+  }));
+  const unit = resource?.length?.unit;
+  const hasUnits = unit === 'lectures' || unit === 'videos' || Boolean(start.units);
+  const hasPages = !hasUnits || Boolean(start.pageFrom || start.pageCount);
+
+  return (
+    <>
+      <form
+        ref={formRef}
+        noValidate
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+        onKeyDown={(event) => {
+          // Enter in a field must not save a log that is not complete.
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement)
+            event.preventDefault();
+        }}
+      >
+        {!isMobileApp() && (
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/stem'))}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+        )}
+        <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>
+          {log ? 'Edit STEM log' : 'New STEM log'}
+        </h1>
+
+        <div className="surface p-4 sm:p-6">
+          <Field label="Resource">
+            <div className="flex min-w-0 gap-2">
+              {isDeleted ? (
+                <p className="flex-1 py-2 text-base">{log?.resource?.title} (deleted)</p>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <DropdownSelect
+                    aria-label="Resource"
+                    className="w-full"
+                    value={resourceId ?? ''}
+                    onChange={(event) => {
+                      const next =
+                        resources.find((other) => other._id === event.target.value) ?? null;
+                      if ((next?._id ?? null) !== resourceId)
+                        change((current) => withResource(current, next, log ? start : undefined));
+                    }}
+                  >
+                    <option value="">None</option>
+                    {resources.map((other) => (
+                      <option key={other._id} value={other._id}>
+                        {other.title}
+                      </option>
+                    ))}
+                  </DropdownSelect>
+                </div>
+              )}
+              <Button onClick={() => setDialog('resource')}>
+                <Plus className="h-4 w-4" />
+                New
+              </Button>
+            </div>
+          </Field>
+          {loadError && (
+            <QueryError
+              error={loadError}
+              onRetry={() => {
+                void resourceQuery.refetch();
+                void exerciseQuery.refetch();
+              }}
+            />
+          )}
+          {(sections.length > 0 || lost.length > 0) && (
+            <Field label="Sections">
+              <div className="flex flex-wrap items-center gap-2">
+                {[...chosenSections, ...lost].map((section) => (
+                  <span
+                    key={section._id}
+                    className="badge badge-soft h-auto max-w-full py-1 break-words whitespace-normal"
+                  >
+                    {section.name}
+                  </span>
+                ))}
+                <Button size="sm" onClick={() => setDialog('sections')}>
+                  {chosenSections.length ? 'Change' : 'Select sections'}
+                </Button>
+              </div>
+            </Field>
+          )}
+          <Field label="Topics" error={errors.topics}>
+            <div className="space-y-2">
+              {inherited.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-base-content/70">From the resource:</span>
+                  <TopicChips tree={tree} topics={inherited} />
+                </div>
+              )}
+              <TopicPicker topics={form.topics} onChange={(topics) => set({ topics })} />
+            </div>
+          </Field>
+          <div className="grid gap-x-6 sm:grid-cols-2">
+            <Field label="Time" error={errors.time}>
+              <div className="flex items-center gap-2 text-sm">
+                <input
+                  inputMode="numeric"
+                  aria-label="Hours"
+                  className="input w-20 focus:input-primary"
+                  value={form.hours}
+                  onChange={(event) => set({ hours: event.target.value })}
+                />
+                h
+                <input
+                  inputMode="numeric"
+                  aria-label="Minutes"
+                  className="input w-20 focus:input-primary"
+                  value={form.minutes}
+                  onChange={(event) => set({ minutes: event.target.value })}
+                />
+                min
+              </div>
+            </Field>
+            <Field label="Date" error={errors.date}>
+              {(fieldId) => (
+                <DatePickerInput
+                  id={fieldId}
+                  ariaLabel="Date"
+                  required
+                  value={form.date}
+                  onChange={(date) => set({ date })}
+                />
+              )}
+            </Field>
+            {hasPages && (
+              <Field label="Pages" error={errors.pages}>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <DropdownSelect
+                    aria-label="Kind of pages"
+                    value={form.pageKind}
+                    onChange={(event) =>
+                      set({ pageKind: event.target.value as LogForm['pageKind'] })
+                    }
+                  >
+                    <option value="range">Range</option>
+                    <option value="count">Count</option>
+                  </DropdownSelect>
+                  {form.pageKind === 'range' ? (
+                    <>
+                      <input
+                        inputMode="numeric"
+                        aria-label="First page"
+                        className="input w-20 focus:input-primary"
+                        value={form.pageFrom}
+                        onChange={(event) => set({ pageFrom: event.target.value })}
+                      />
+                      to
+                      <input
+                        inputMode="numeric"
+                        aria-label="Last page"
+                        className="input w-20 focus:input-primary"
+                        value={form.pageTo}
+                        onChange={(event) => set({ pageTo: event.target.value })}
+                      />
+                    </>
+                  ) : (
+                    <input
+                      inputMode="numeric"
+                      aria-label="Number of pages"
+                      className="input w-24 focus:input-primary"
+                      value={form.pageCount}
+                      onChange={(event) => set({ pageCount: event.target.value })}
+                    />
+                  )}
+                </div>
+              </Field>
+            )}
+            {hasUnits && (
+              <Field label={unit === 'videos' ? 'Videos' : 'Lectures'} error={errors.units}>
+                {(fieldId) => (
+                  <input
+                    id={fieldId}
+                    inputMode="numeric"
+                    className="input w-24 focus:input-primary"
+                    value={form.units}
+                    onChange={(event) => set({ units: event.target.value })}
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        </div>
+
+        <section className="surface space-y-3 p-4 sm:p-6" aria-labelledby="stem-log-exercises">
+          <h2 id="stem-log-exercises" className="text-lg font-semibold">
+            Exercises
+          </h2>
+          {errors.exercises && <p className="text-sm text-error">{errors.exercises}</p>}
+          {isReady ? (
+            <ExerciseEditor
+              form={form}
+              views={views}
+              data={data}
+              errors={errors}
+              onChange={change}
+            />
+          ) : (
+            !loadError && <PageLoader />
+          )}
+        </section>
+
+        <div className="surface p-4 sm:p-6">
+          <Field label="Note">
+            {(fieldId) => (
+              <textarea
+                id={fieldId}
+                rows={3}
+                className="textarea w-full focus:textarea-primary"
+                value={form.note}
+                onChange={(event) => set({ note: event.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+
+        <div className="native-log-submit">
+          <div className={isMobileApp() ? 'space-y-2 px-4 py-3' : 'flex flex-col items-end gap-2'}>
+            {save.error && (
+              <div role="alert" className="text-sm text-error">
+                {getApiErrorMessage(save.error)}
+              </div>
+            )}
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className={isMobileApp() ? 'w-full' : ''}
+              loading={save.isPending}
+            >
+              Save log
+            </Button>
+          </div>
+        </div>
+      </form>
+      {/* The dialogs are outside the form, because a form cannot contain another form. */}
+      <UnsavedChangesGuard dirty={dirty} bypassRef={savedRef} />
+      {dialog === 'sections' && (
+        <SectionSelectModal
+          sections={sections}
+          selected={form.sections}
+          onSelect={(ids) => {
+            change((current) => withSections(current, ids, resource));
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'resource' && (
+        <ResourceFormModal
+          onClose={() => setDialog(null)}
+          onSaved={(newId) => {
+            change((current) => withResource(current, { _id: newId, lastSections: null }));
+            setDialog(null);
+          }}
+        />
+      )}
+    </>
+  );
+}

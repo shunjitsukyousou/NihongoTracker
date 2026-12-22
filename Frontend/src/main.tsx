@@ -119,6 +119,7 @@ const RecommendationsScreen = lazy(
 const StemLayout = lazy(() => import('./stem/StemLayout.tsx'));
 const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
 const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
+const LogFormScreen = lazy(() => import('./stem/screens/LogFormScreen.tsx'));
 const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
 
 const router = createBrowserRouter(
@@ -165,6 +166,8 @@ const router = createBrowserRouter(
           <Route path="resources/:id" element={<ResourceScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />
         </Route>
+        <Route path="stem/log" element={<LogFormScreen />} />
+        <Route path="stem/logs/:id" element={<LogFormScreen />} />
         {/* Without this route, an unknown STEM path opens an empty media page. */}
         <Route path="stem/*" element={<NotFound />} />
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>

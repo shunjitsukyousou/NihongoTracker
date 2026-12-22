@@ -9,7 +9,7 @@ import Button from "../components/ui/Button";
 import { useNativeTitleStore } from "./nativeTitle";
 
 /** Form screens keep the header free for the back action and the title. */
-const NO_SEARCH_SCREENS = new Set(["auth", "log", "settings", "session"]);
+const NO_SEARCH_SCREENS = new Set(["auth", "log", "settings", "session", "stemForm"]);
 
 function profileUsername(pathname: string) {
   const parts = pathname.split("/").filter(Boolean);

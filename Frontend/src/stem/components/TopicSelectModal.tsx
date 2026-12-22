@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Check, Plus, Search } from 'lucide-react';
+import { ArrowLeft, Plus, Search } from 'lucide-react';
 import { addStemTopicFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { useStemChange, useStemTopics } from '../queries';
 import { foldName, MAX_LEVEL, pathText, type TopicTree } from '../topicTree';
 import type { StemTopic } from '../types';
+import SelectRow from './SelectRow';
 import TopicDot from './TopicDot';
 
 interface TopicSelectModalProps {
@@ -47,8 +48,6 @@ function treeRows(tree: TopicTree, isShown: (topic: StemTopic) => boolean): Row[
       });
   return visit(null, 0, '');
 }
-
-const INDENT = ['pl-3', 'pl-9', 'pl-15'];
 
 /**
  * Selects topics from the tree. It renders in the page body, because a form can open it and a form
@@ -168,9 +167,9 @@ export default function TopicSelectModal({
         {newName !== null ? (
           <ul className="space-y-0.5">
             <li>
-              <TopicRow
+              <SelectRow
                 name="No parent: a new subject"
-                color={null}
+                leading={<TopicDot color={null} />}
                 depth={0}
                 disabled={add.isPending}
                 onPress={() => add.mutate({ name: newName, parents: [] })}
@@ -178,9 +177,9 @@ export default function TopicSelectModal({
             </li>
             {parents.map(({ topic, depth, key }) => (
               <li key={key}>
-                <TopicRow
+                <SelectRow
                   name={topic.name}
-                  color={tree.color(topic._id)}
+                  leading={<TopicDot color={tree.color(topic._id)} />}
                   depth={depth}
                   disabled={add.isPending}
                   onPress={() => add.mutate({ name: newName, parents: [topic._id] })}
@@ -192,19 +191,19 @@ export default function TopicSelectModal({
           <ul className="space-y-0.5">
             {noneLabel && !words && (
               <li>
-                <TopicRow name={noneLabel} color={null} depth={0} onPress={() => onSelect([])} />
+                <SelectRow name={noneLabel} leading={<TopicDot color={null} />} depth={0} onPress={() => onSelect([])} />
               </li>
             )}
             {rows.map(({ topic, depth, key }) => (
               <li key={key}>
-                <TopicRow
+                <SelectRow
                   name={topic.name}
                   path={
                     words && topic.parents.length
                       ? tree.paths(topic._id).map((path) => pathText(path.slice(0, -1))).join(', ')
                       : undefined
                   }
-                  color={tree.color(topic._id)}
+                  leading={<TopicDot color={tree.color(topic._id)} />}
                   depth={depth}
                   checked={single ? selected.includes(topic._id) : checked.includes(topic._id)}
                   disabled={disabled(topic)}
@@ -228,40 +227,5 @@ export default function TopicSelectModal({
       </div>
     </Modal>,
     document.body,
-  );
-}
-
-function TopicRow({
-  name,
-  path,
-  color,
-  depth,
-  checked,
-  disabled = false,
-  onPress,
-}: {
-  name: string;
-  path?: string;
-  color: string | null;
-  depth: number;
-  checked?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={checked}
-      disabled={disabled}
-      onClick={onPress}
-      className={`flex min-h-10 w-full items-center gap-2.5 rounded-field py-1.5 pr-3 text-left text-sm transition-colors enabled:cursor-pointer enabled:hover:bg-base-200 focus-visible:bg-base-200 disabled:opacity-40 ${INDENT[depth] ?? INDENT[2]} ${checked ? 'bg-primary/10 font-medium' : ''}`}
-    >
-      <TopicDot color={color} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate">{name}</span>
-        {path && <span className="block truncate text-xs font-normal text-base-content/70">{path}</span>}
-      </span>
-      {checked && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
-    </button>
   );
 }

@@ -327,7 +327,7 @@ html[data-native-app="true"] .native-log-form :is(.label, .alert) svg {
 html[data-native-app="true"] .native-log-form .alert {
   grid-template-columns: auto minmax(0, 1fr);
 }
-html[data-native-app="true"] [data-native-screen="log"] {
+html[data-native-app="true"] :is([data-native-screen="log"], [data-native-screen="stemForm"]) {
   padding-bottom: calc(7rem + var(--native-safe-bottom));
 }
 html[data-native-app="true"] .native-log-submit {

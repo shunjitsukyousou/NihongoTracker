@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowUpDown, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowUpDown, ListPlus, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { addStemSectionsFn, deleteStemSectionFn, updateStemSectionFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
@@ -30,6 +31,7 @@ export default function SectionList({
   unsavedOutline?: string;
 }) {
   const [dialog, setDialog] = useState<Dialog | null>(unsavedOutline && !resource.sections.length ? { kind: 'bulk', outline: unsavedOutline } : null);
+  const navigate = useNavigate();
   const [ordering, setOrdering] = useState(false);
   const setStatus = useStemChange((input: { id: string; status: SectionStatus }) =>
     updateStemSectionFn(input.id, { status: input.status }),
@@ -81,6 +83,7 @@ export default function SectionList({
               section={section}
               tree={tree}
               onStatus={(status) => setStatus.mutate({ id: section._id, status })}
+              onLog={() => navigate(`/stem/log?resource=${resource._id}&section=${section._id}`)}
               onEdit={() => setDialog({ kind: 'section', section })}
               onAddBelow={section.parent ? undefined : () => setDialog({ kind: 'section', chapter: section._id })}
               onDelete={() => void askDelete(section)}
@@ -122,6 +125,7 @@ function SectionRow({
   section,
   tree,
   onStatus,
+  onLog,
   onEdit,
   onAddBelow,
   onDelete,
@@ -129,6 +133,7 @@ function SectionRow({
   section: StemSection;
   tree: TopicTree;
   onStatus: (status: SectionStatus) => void;
+  onLog: () => void;
   onEdit: () => void;
   onAddBelow?: () => void;
   onDelete: () => void;
@@ -165,6 +170,7 @@ function SectionRow({
           label={`Options for ${section.name}`}
           title={section.name}
           actions={[
+            { label: 'Log', icon: NotebookPen, onSelect: onLog },
             { label: 'Edit', icon: Pencil, onSelect: onEdit },
             ...(onAddBelow ? [{ label: 'Add section below', icon: Plus, onSelect: onAddBelow }] : []),
             { label: 'Delete', icon: Trash2, destructive: true, onSelect: onDelete },

@@ -20,10 +20,11 @@ export function useStemResources() {
   return useQuery({ queryKey: stemKeys.resources, queryFn: getStemResourcesFn });
 }
 
-export function useStemResource(id: string) {
+export function useStemResource(id: string, enabled = true) {
   return useQuery({
     queryKey: stemKeys.resource(id),
     queryFn: () => getStemResourceFn(id),
+    enabled,
   });
 }
 

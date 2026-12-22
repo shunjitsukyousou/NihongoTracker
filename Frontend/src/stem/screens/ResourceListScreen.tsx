@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ListFilter, Plus, Search, X } from 'lucide-react';
+import { ListFilter, Pencil, Plus, Search, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
@@ -67,10 +68,16 @@ export default function ResourceListScreen() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={phone ? 'sr-only' : 'text-3xl font-bold'}>Resources</h1>
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          <Plus className="h-4 w-4" />
-          New resource
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/stem/log" className={BTN.action}>
+            <Pencil className="h-4 w-4" />
+            New log
+          </Link>
+          <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4" />
+            New resource
+          </Button>
+        </div>
       </div>
 
       {Boolean(data?.length) && (
@@ -261,14 +268,16 @@ function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicT
     resource.lastLogAt ? `last log: ${formatRelativeDate(resource.lastLogAt)}` : null,
   ].filter(Boolean);
   return (
-    <Link
-      to={`/stem/resources/${resource._id}`}
-      className="surface flex gap-4 p-4 transition-colors hover:border-primary/50"
-    >
+    <div className="surface relative flex gap-4 p-4 transition-colors hover:border-primary/50">
       <ResourceCover kind={resource.kind} image={resource.image} className="h-24 w-16" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-start justify-between gap-x-3">
-          <h2 className="min-w-0 font-semibold break-words">{resource.title}</h2>
+          <h2 className="min-w-0 font-semibold break-words">
+            {/* The link covers the card, so the whole card opens the resource. */}
+            <Link to={`/stem/resources/${resource._id}`} className="after:absolute after:inset-0">
+              {resource.title}
+            </Link>
+          </h2>
           <span className="text-sm text-base-content/70">
             {KIND_LABELS[resource.kind]} · {LEVEL_LABELS[resource.level]}
             {resource.status !== 'active' && ` · ${STATUS_LABELS[resource.status]}`}
@@ -280,6 +289,13 @@ function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicT
         <TopicChips tree={tree} topics={resource.topics} />
         {numbers.length > 0 && <p className="text-sm text-base-content/80">{numbers.join(' · ')}</p>}
       </div>
-    </Link>
+      <Link
+        to={`/stem/log?resource=${resource._id}`}
+        className="btn btn-sm relative z-10 self-end"
+        aria-label={`Log ${resource.title}`}
+      >
+        Log
+      </Link>
+    </div>
   );
 }

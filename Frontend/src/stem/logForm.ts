@@ -1,0 +1,550 @@
+import type { TopicTree } from './topicTree';
+import type {
+  AttemptResult,
+  LogChange,
+  LogRowInput,
+  Rating,
+  StemExercise,
+  StemLog,
+  StemLogRow,
+  StemResourceDetail,
+} from './types';
+
+export const MAX_NUMBER = 10_000;
+export const MAX_ROWS = 200;
+const MAX_MINUTES = 24 * 60;
+
+/**
+ * One exercise of the form. A null field means that the user did not change it, so the form shows
+ * the value of the saved exercise and does not send it.
+ */
+export interface FormRow {
+  key: string;
+  group: string;
+  /** The place after the first number of the group. A removed row does not change the others. */
+  offset: number;
+  /** A number that belongs to the row. Null follows the first number of the group. */
+  number: string | null;
+  text: string;
+  result: AttemptResult;
+  difficulty: Rating | null;
+  topics: string[] | null;
+  shares: Record<string, number> | null;
+  unsure: boolean | null;
+  note: string | null;
+  timeMinutes: string;
+  timeSeconds: string;
+  /** The row in the saved log. */
+  saved?: StemLogRow;
+}
+
+/** The exercises of one topic in one section. */
+export interface FormGroup {
+  id: string;
+  topic: string;
+  sectionId: string | null;
+  /** The first number that the user entered. Empty means the next free number. */
+  from: string;
+}
+
+export interface LogForm {
+  resourceId: string | null;
+  sections: string[];
+  topics: string[];
+  hours: string;
+  minutes: string;
+  pageKind: 'range' | 'count';
+  pageFrom: string;
+  pageTo: string;
+  pageCount: string;
+  units: string;
+  /** YYYY-MM-DD */
+  date: string;
+  note: string;
+  groups: FormGroup[];
+  rows: FormRow[];
+}
+
+/** The saved data that the form reads. */
+export interface FormData {
+  resource: StemResourceDetail | null;
+  /** The exercises of the resource that have a try. */
+  exercises: StemExercise[];
+  tree: TopicTree;
+  /** The log to change. */
+  log: StemLog | null;
+}
+
+let lastKey = 0;
+const newKey = () => `row-${(lastKey += 1)}`;
+
+export function emptyForm(date: string): LogForm {
+  return {
+    resourceId: null,
+    sections: [],
+    topics: [],
+    hours: '',
+    minutes: '',
+    pageKind: 'range',
+    pageFrom: '',
+    pageTo: '',
+    pageCount: '',
+    units: '',
+    date,
+    note: '',
+    groups: [],
+    rows: [],
+  };
+}
+
+const text = (value: number | null | undefined) => (value ? String(value) : '');
+
+/** Fills the form with a saved log. */
+export function formOfLog(log: StemLog, date: string): LogForm {
+  const groups: FormGroup[] = [];
+  const rows = log.exercises.map((saved): FormRow => {
+    const topic = saved.topics[0] ?? '';
+    const { sectionId, number } = saved.where;
+    let group = groups.find((other) => other.topic === topic && other.sectionId === sectionId);
+    if (!group) {
+      group = { id: `${topic}/${sectionId ?? ''}`, topic, sectionId, from: '' };
+      groups.push(group);
+    }
+    return {
+      // The place of a saved row does not count, so a new row gets the next free number.
+      ...newRow(group.id, -1),
+      number: number === null ? null : String(number),
+      text: saved.where.text ?? '',
+      result: saved.result,
+      timeMinutes: text(Math.floor((saved.seconds ?? 0) / 60)),
+      timeSeconds: text((saved.seconds ?? 0) % 60),
+      saved,
+    };
+  });
+  const minutes = log.minutes ?? 0;
+  return {
+    resourceId: log.resourceId,
+    sections: log.sections,
+    topics: log.topics,
+    hours: text(Math.floor(minutes / 60)),
+    minutes: text(Math.round((minutes % 60) * 100) / 100),
+    pageKind: log.pageCount ? 'count' : 'range',
+    pageFrom: text(log.pages?.from),
+    pageTo: text(log.pages?.to),
+    pageCount: text(log.pageCount),
+    units: text(log.units),
+    date,
+    note: log.note,
+    groups,
+    rows,
+  };
+}
+
+function newRow(group: string, offset: number): FormRow {
+  return {
+    key: newKey(),
+    group,
+    offset,
+    number: null,
+    text: '',
+    result: 'right',
+    difficulty: null,
+    topics: null,
+    shares: null,
+    unsure: null,
+    note: null,
+    timeMinutes: '',
+    timeSeconds: '',
+  };
+}
+
+/** The section for the exercises of a topic: a selected one that has the topic, or the first one. */
+export function defaultSection(
+  topic: string,
+  sections: string[],
+  resource: StemResourceDetail | null,
+) {
+  const selected = (resource?.sections ?? []).filter((section) => sections.includes(section._id));
+  return (selected.find((section) => section.topics.includes(topic)) ?? selected[0])?._id ?? null;
+}
+
+/**
+ * Selects another resource. The rows stay, and their sections and numbers start again. The resource
+ * of the saved log (`start`) gives the saved rows their own places back.
+ */
+export function withResource(
+  form: LogForm,
+  resource: { _id: string; lastSections: string[] | null } | null,
+  start?: LogForm,
+): LogForm {
+  if (start && (resource?._id ?? null) === start.resourceId) {
+    const saved = new Map(start.rows.map((row) => [row.key, row]));
+    const others = form.groups.filter(
+      (group) => !start.groups.some((other) => other.id === group.id),
+    );
+    return {
+      ...form,
+      resourceId: start.resourceId,
+      sections: start.sections,
+      groups: [
+        ...start.groups,
+        ...others.map((group) => ({ ...group, sectionId: null, from: '' })),
+      ],
+      rows: form.rows.map((row) => {
+        const old = saved.get(row.key);
+        return old
+          ? { ...row, group: old.group, offset: old.offset, number: old.number, text: old.text }
+          : { ...row, number: null };
+      }),
+    };
+  }
+  return {
+    ...form,
+    resourceId: resource?._id ?? null,
+    // A deleted section can still be in the last log. The form leaves it out when it has the sections.
+    sections: resource?.lastSections ?? [],
+    groups: form.groups.map((group) => ({ ...group, sectionId: null, from: '' })),
+    rows: form.rows.map((row) => ({ ...row, number: null })).map(restartOffsets(form)),
+  };
+}
+
+/** Gives the rows of each group the offsets 0, 1, 2, and so on. */
+function restartOffsets(form: LogForm) {
+  const next = new Map<string, number>();
+  const known = new Set(form.groups.map((group) => group.id));
+  return (row: FormRow): FormRow => {
+    const offset = known.has(row.group) ? (next.get(row.group) ?? 0) : 0;
+    next.set(row.group, offset + 1);
+    return { ...row, offset };
+  };
+}
+
+/** Selects the sections. Exercises without a section go to one of them. */
+export function withSections(
+  form: LogForm,
+  sections: string[],
+  resource: StemResourceDetail | null,
+): LogForm {
+  const moved = new Set<string>();
+  const groups = form.groups.map((group) => {
+    const hasSaved = form.rows.some((row) => row.group === group.id && row.saved);
+    if (group.sectionId || hasSaved) return group;
+    moved.add(group.id);
+    return { ...group, sectionId: defaultSection(group.topic, sections, resource) };
+  });
+  return {
+    ...form,
+    sections,
+    groups,
+    rows: form.rows.map((row) => (moved.has(row.group) ? { ...row, number: null } : row)),
+  };
+}
+
+export function changeRow(form: LogForm, key: string, change: Partial<FormRow>): LogForm {
+  return { ...form, rows: form.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) };
+}
+
+/** Changes the section or the first number of a group. All its rows get new numbers. */
+export function changeGroup(form: LogForm, group: FormGroup, change: Partial<FormGroup>): LogForm {
+  const inGroup = form.rows.filter((row) => row.group === group.id).map((row) => row.key);
+  return {
+    ...form,
+    groups: form.groups.map((other) => (other.id === group.id ? { ...other, ...change } : other)),
+    rows: form.rows.map((row) =>
+      row.group === group.id ? { ...row, number: null, offset: inGroup.indexOf(row.key) } : row,
+    ),
+  };
+}
+
+/** Adds rows at the end of a group, or removes them from its end. */
+export function setCount(form: LogForm, group: FormGroup, count: number): LogForm {
+  const own = form.rows.filter((row) => row.group === group.id);
+  const others = form.rows.filter((row) => row.group !== group.id);
+  const wanted = Math.min(Math.max(0, count), Math.max(own.length, MAX_ROWS - others.length));
+  const next = Math.max(-1, ...own.map((row) => row.offset)) + 1;
+  const added = Array.from({ length: Math.max(0, wanted - own.length) }, (_, index) =>
+    newRow(group.id, next + index),
+  );
+  const rows = [...own.slice(0, wanted), ...added];
+  const groups = form.groups.filter((other) => other.id !== group.id || rows.length);
+  if (rows.length && !groups.some((other) => other.id === group.id)) groups.push(group);
+  return { ...form, groups, rows: [...others, ...rows] };
+}
+
+export function removeRow(form: LogForm, key: string): LogForm {
+  const rows = form.rows.filter((row) => row.key !== key);
+  return {
+    ...form,
+    rows,
+    groups: form.groups.filter((group) => rows.some((row) => row.group === group.id)),
+  };
+}
+
+/** A row with the values that the form shows. */
+export interface RowView {
+  row: FormRow;
+  group: FormGroup;
+  /** The number, the text, or the place in the form. */
+  label: string;
+  /** Null when the row has no valid number, or when it has a text. */
+  number: number | null;
+  /** The saved values of the exercise. Null for a new one. */
+  exercise: Pick<StemLogRow, 'topics' | 'difficulty' | 'shares' | 'unsure' | 'note'> | null;
+  /** The last try of the exercise, when the row has a new try of it. */
+  before: StemExercise | null;
+  /** The exercise has a try outside this row, so a change of its fields changes that one too. */
+  hasOtherTries: boolean;
+  /** The place is the one of the saved row. */
+  samePlace: boolean;
+  difficulty: Rating | null;
+  topics: string[];
+  subjects: string[];
+  /** The part of each subject. Null for even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  note: string;
+}
+
+export function subjectsOf(tree: TopicTree, topics: string[]): string[] {
+  const found = new Set<string>();
+  const visit = (id: string) => {
+    const topic = tree.get(id);
+    if (!topic) return;
+    if (topic.parents.length) topic.parents.forEach(visit);
+    else found.add(id);
+  };
+  topics.forEach(visit);
+  return [...found].sort();
+}
+
+function whole(value: string, max: number): number | null {
+  const number = /^\d{1,6}$/.test(value.trim()) ? Number(value) : 0;
+  return number >= 1 && number <= max ? number : null;
+}
+
+const placeKey = (section: string | null, number: number) => `${section ?? ''}/${number}`;
+
+/** The rows by group, with their numbers and the values of the exercises that already exist. */
+export function readRows(form: LogForm, { exercises, tree, log }: FormData): RowView[] {
+  const tried = new Map(
+    exercises.flatMap((exercise) =>
+      exercise.where.number === null
+        ? []
+        : [[placeKey(exercise.where.sectionId, exercise.where.number), exercise]],
+    ),
+  );
+  const highest = new Map<string, number>();
+  for (const { where } of exercises) {
+    const place = where.sectionId ?? '';
+    highest.set(place, Math.max(highest.get(place) ?? 0, where.number ?? 0));
+  }
+  const views: RowView[] = [];
+  for (const group of form.groups) {
+    const place = group.sectionId ?? '';
+    const start = whole(group.from, MAX_NUMBER) ?? (highest.get(place) ?? 0) + 1;
+    for (const row of form.rows.filter((other) => other.group === group.id)) {
+      const wanted = row.number === null ? start + row.offset : whole(row.number, MAX_NUMBER);
+      const number = form.resourceId && wanted && wanted <= MAX_NUMBER ? wanted : null;
+      if (number) highest.set(place, Math.max(highest.get(place) ?? 0, number));
+      const { saved } = row;
+      const samePlace =
+        Boolean(saved) &&
+        form.resourceId === (log?.resourceId ?? null) &&
+        saved!.where.sectionId === group.sectionId &&
+        saved!.where.number === number &&
+        (saved!.where.text ?? '') === row.text.trim();
+      const known =
+        number && !samePlace ? (tried.get(placeKey(group.sectionId, number)) ?? null) : null;
+      // A saved row with a new number starts with the values that it had. The server does the same.
+      const exercise = known ?? saved ?? null;
+      const topics =
+        row.topics ??
+        (exercise?.topics.length ? exercise.topics : group.topic ? [group.topic] : []);
+      const subjects = subjectsOf(tree, topics);
+      const shares = row.shares ?? exercise?.shares ?? null;
+      const fits = shares && Object.keys(shares).sort().join() === subjects.join();
+      views.push({
+        row,
+        group,
+        label:
+          (form.resourceId
+            ? (row.number ?? (row.text || String(start + row.offset)))
+            : row.text.trim()) || String(views.length + 1),
+        number,
+        exercise,
+        before: known,
+        hasOtherTries: Boolean(known) || (samePlace && saved!.source !== 'first'),
+        samePlace,
+        difficulty: row.difficulty ?? exercise?.difficulty ?? null,
+        topics,
+        subjects,
+        shares: fits ? shares : null,
+        unsure: row.unsure ?? exercise?.unsure ?? false,
+        note: row.note ?? exercise?.note ?? '',
+      });
+    }
+  }
+  return views;
+}
+
+/** The topics that the log gets from its resource and sections. */
+export function inheritedTopics(form: LogForm, resource: StemResourceDetail | null): string[] {
+  const sections = (resource?.sections ?? []).filter((section) =>
+    form.sections.includes(section._id),
+  );
+  // A section also counts for the topics of its chapter.
+  const chapters = (resource?.sections ?? []).filter((chapter) =>
+    sections.some((section) => section.parent === chapter._id),
+  );
+  return [
+    ...new Set(
+      [...sections, ...chapters]
+        .flatMap((section) => section.topics)
+        .concat(resource?.topics ?? []),
+    ),
+  ];
+}
+
+/** The deleted sections that a saved log still has. A save keeps them. */
+export function deletedSections(form: LogForm, { resource, log }: FormData): string[] {
+  if (!log || form.resourceId !== log.resourceId) return [];
+  return form.sections.filter(
+    (id) => log.sections.includes(id) && !resource?.sections.some((section) => section._id === id),
+  );
+}
+
+export interface FormErrors {
+  time?: string;
+  pages?: string;
+  units?: string;
+  date?: string;
+  topics?: string;
+  exercises?: string;
+  rows: Record<string, string>;
+}
+
+function readTime(form: LogForm): number | null {
+  const isNumber = (value: string) => /^\d{0,4}([.,]\d{1,2})?$/.test(value.trim());
+  if (!isNumber(form.hours) || !isNumber(form.minutes)) return null;
+  const read = (value: string) => Number(value.trim().replace(',', '.') || 0);
+  const minutes = Math.round((read(form.hours) * 60 + read(form.minutes)) * 100) / 100;
+  return minutes <= MAX_MINUTES ? minutes : null;
+}
+
+function readSeconds(row: FormRow): number | null | undefined {
+  const isWhole = (value: string) => /^\d{0,5}$/.test(value.trim());
+  if (!isWhole(row.timeMinutes) || !isWhole(row.timeSeconds)) return undefined;
+  const seconds = Number(row.timeMinutes) * 60 + Number(row.timeSeconds);
+  if (seconds > MAX_MINUTES * 60) return undefined;
+  return row.timeMinutes.trim() || row.timeSeconds.trim() ? seconds : null;
+}
+
+/** The same rules as the server, so the user sees all errors at once and beside their fields. */
+export function checkForm(form: LogForm, views: RowView[], data: FormData): FormErrors {
+  const errors: FormErrors = { rows: {} };
+  const minutes = readTime(form);
+  if (minutes === null) errors.time = 'Enter a time of at most one day.';
+  else if (!minutes && !views.length) errors.time = 'Enter the time or at least one exercise.';
+
+  if (form.pageKind === 'range' && (form.pageFrom.trim() || form.pageTo.trim())) {
+    const first = whole(form.pageFrom || form.pageTo, 100_000);
+    const last = whole(form.pageTo || form.pageFrom, 100_000);
+    if (!first || !last || first > last)
+      errors.pages = 'Enter a page range from the first to the last page.';
+  }
+  if (form.pageKind === 'count' && form.pageCount.trim() && !whole(form.pageCount, 100_000))
+    errors.pages = 'Enter a whole number of pages.';
+  if (form.units.trim() && form.units.trim() !== '0' && !whole(form.units, 100_000))
+    errors.units = 'Enter a whole number.';
+  const day = new Date(`${form.date}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(form.date) ||
+    Number.isNaN(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== form.date
+  )
+    errors.date = 'Enter a date such as 2026-12-31.';
+  // The form does not know the topics of deleted records, so the server checks those logs.
+  const isKnown = !deletedSections(form, data).length && !(form.resourceId && !data.resource);
+  if (
+    isKnown &&
+    !form.topics.length &&
+    !inheritedTopics(form, data.resource).length &&
+    !views.some((view) => view.topics.length)
+  )
+    errors.topics = 'Select at least one topic.';
+
+  const places = new Map<string, number>();
+  for (const { number, group } of views) {
+    if (!number) continue;
+    const key = placeKey(group.sectionId, number);
+    places.set(key, (places.get(key) ?? 0) + 1);
+  }
+  for (const view of views) {
+    const { row, number, group } = view;
+    let error: string | undefined;
+    if (form.resourceId && !number && !view.samePlace)
+      error = `Enter a number from 1 to ${MAX_NUMBER}.`;
+    else if (number && places.get(placeKey(group.sectionId, number))! > 1)
+      error = 'This number is twice in the log.';
+    else if (!form.resourceId && !row.text.trim() && (row.result === 'wrong' || view.unsure))
+      error = 'Write where this exercise is, so you can find it for a review.';
+    else if (!view.topics.length) error = 'Select a topic for this exercise.';
+    else if (!view.difficulty) error = 'Rate the difficulty.';
+    else if (view.shares && !Object.values(view.shares).some((part) => part > 0))
+      error = 'One subject needs a part above 0.';
+    else if (readSeconds(row) === undefined) error = 'Enter a time of at most one day.';
+    if (error) errors.rows[row.key] = error;
+  }
+  const unrated = views.filter((view) => !view.difficulty).map((view) => view.label);
+  if (unrated.length > 1)
+    errors.exercises = `${unrated.length} exercises need a difficulty: ${unrated.join(', ')}.`;
+  return errors;
+}
+
+export function hasErrors({ rows, ...fields }: FormErrors) {
+  return Object.keys(rows).length > 0 || Object.values(fields).some(Boolean);
+}
+
+/** The request of a form without errors. `date` is the moment of the log, or nothing to keep it. */
+export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?: Date): LogChange {
+  const sections = [
+    ...(data.resource?.sections.map((section) => section._id) ?? []),
+    ...deletedSections(form, data),
+  ];
+  const range = form.pageKind === 'range' && (form.pageFrom.trim() || form.pageTo.trim());
+  return {
+    ...(date ? { date: date.toISOString() } : {}),
+    resourceId: form.resourceId,
+    sections: form.sections.filter((id) => sections.includes(id)),
+    topics: form.topics,
+    minutes: readTime(form) || null,
+    pages: range
+      ? { from: Number(form.pageFrom || form.pageTo), to: Number(form.pageTo || form.pageFrom) }
+      : null,
+    pageCount: form.pageKind === 'count' && form.pageCount.trim() ? Number(form.pageCount) : null,
+    units: Number(form.units || 0),
+    note: form.note.trim(),
+    exercises: views.map((view): LogRowInput => {
+      const { row, exercise } = view;
+      const seconds = readSeconds(row) ?? null;
+      const isNew = !exercise;
+      return {
+        ...(row.saved ? { attemptId: row.saved.attemptId } : {}),
+        ...(view.samePlace
+          ? {}
+          : {
+              where: form.resourceId
+                ? { sectionId: view.group.sectionId, number: view.number }
+                : { text: row.text.trim() || null },
+            }),
+        result: row.result,
+        ...(isNew || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
+        ...(isNew || row.difficulty ? { difficulty: view.difficulty! } : {}),
+        ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
+        ...(row.unsure === null ? {} : { unsure: row.unsure }),
+        ...(row.note === null ? {} : { note: row.note.trim() }),
+        ...(seconds === (row.saved?.seconds ?? null) ? {} : { seconds }),
+      };
+    }),
+  };
+}
