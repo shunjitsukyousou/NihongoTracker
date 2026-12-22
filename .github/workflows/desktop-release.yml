@@ -80,7 +80,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: App -> target
+          # The key must include the features of Server and Stem. Without them, the run keeps an old cache
+          # and compiles many libraries again each time.
+          workspaces: |
+            App -> target
+            Server -> target
+            Stem -> target
 
       - name: Install the frontend packages
         working-directory: Frontend
@@ -95,10 +100,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # App/Cargo.toml has settings for a fast build. A release takes longer and is smaller.
-          CARGO_PROFILE_RELEASE_LTO: 'true'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-          CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
           NT_UPDATE_URL: https://github.com/${{ github.repository }}/releases/download/desktop-latest/latest.json
         with:
           projectPath: App

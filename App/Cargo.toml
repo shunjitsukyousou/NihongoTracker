@@ -25,7 +25,7 @@ url = "2"
 [profile.dev]
 debug = "line-tables-only"
 
-# A fast build after a change. The release workflow makes the smaller program with full LTO.
+# A fast build after a change. Full LTO makes a slightly smaller program, but takes minutes longer.
 [profile.release]
 lto = false
 codegen-units = 16

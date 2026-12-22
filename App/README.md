@@ -8,8 +8,6 @@ The desktop app is a Tauri window around the Rust server in `../Server`. The ser
 2. Run the app from `App/`: `cargo run`. It uses `../Frontend/dist`.
 3. Build the Windows installer: double-click `build-app.bat` in the repository folder, or run `npm ci` and `npx tauri build` in `App/`. The installer is in `App/target/release/bundle/nsis/`.
 
-The release profile of `App/Cargo.toml` makes a fast build after a change. The release workflow uses full LTO instead, which takes minutes longer and makes a smaller program.
-
 A local build has no updates. Only builds from the release workflow update themselves.
 
 The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also needs the Visual Studio C++ build tools. The Rust installer offers them.
