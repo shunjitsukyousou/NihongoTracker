@@ -263,6 +263,17 @@ pub fn for_new_log(store: &Store, amounts: &Amounts, language: &str, difficulty:
     )
 }
 
+/// Adds a difficulty that came after the save. The rest of the XP stays as it was.
+pub fn add_difficulty(log: &mut Log, difficulty: Option<f64>) {
+    let difficulty = difficulty_for(languages::of_log(log), difficulty);
+    let Some(saved) = log.xp_breakdown.as_mut().filter(|saved| saved.version == FORMULA_VERSION) else { return };
+    let Some(comfort) = saved.comfort_at else { return };
+    let bonus = multiplier(difficulty, comfort);
+    saved.difficulty = difficulty;
+    saved.multiplier = round(bonus, 1000.0);
+    log.xp = (saved.base_xp as f64 * bonus).floor() as i64;
+}
+
 /// XP of an edited log. It keeps the level and difficulty from the creation of the log.
 pub fn for_edited_log(store: &Store, before: &Log, after: &Log) -> (i64, XpBreakdown) {
     let saved = before.xp_breakdown.as_ref().filter(|saved| saved.version == FORMULA_VERSION);

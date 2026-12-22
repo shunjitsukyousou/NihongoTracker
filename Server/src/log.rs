@@ -103,6 +103,9 @@ pub struct XpBreakdown {
     pub extra: Map<String, Value>,
 }
 
+/// Set in `Log::extra` while Jiten did not answer for a new log. `api/repairs.rs` adds the difficulty later.
+pub const DIFFICULTY_PENDING: &str = "difficultyPending";
+
 /// Fields that older versions kept on a log.
 const RETIRED_FIELDS: [&str; 2] = ["private", "matchDismissed"];
 
