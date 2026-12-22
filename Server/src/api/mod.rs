@@ -9,6 +9,7 @@ mod media;
 mod notifications;
 mod params;
 mod programs;
+mod repairs;
 mod settings;
 mod statistics;
 mod sync;
@@ -74,14 +75,20 @@ pub struct App {
     images: Arc<Images>,
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
+    /// Ends the last sync early, because the user opened the app again.
+    pub(crate) skip_last_sync: Arc<tokio::sync::Notify>,
     rooms: Arc<Rooms>,
     presence: Arc<Presence>,
     pairing: Arc<PairingCode>,
     phone_port: u16,
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
+    /// Why the phone port is closed although phones may connect. The server tries again until it works.
+    phone_problem: Arc<Mutex<Option<String>>>,
     tracker: Arc<Mutex<Tracker>>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Only one repair of logs runs at a time.
+    repairing: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
 }
@@ -102,13 +109,16 @@ impl App {
             images: Arc::default(),
             sockets,
             socket_layer,
+            skip_last_sync: Arc::default(),
             rooms: Arc::default(),
             presence: Arc::default(),
             pairing: Arc::default(),
             phone_port: DEFAULT_PHONE_PORT,
             phone_server: Arc::default(),
+            phone_problem: Arc::default(),
             tracker: Arc::default(),
             sync_lock: Arc::default(),
+            repairing: Arc::default(),
             anki: Arc::new(anki),
             stem: Stem::in_memory(),
         };
@@ -138,6 +148,7 @@ impl App {
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
         self.start_sync();
+        self.start_repairs();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -159,7 +170,7 @@ impl App {
 
     fn send_digests(&self) {
         if let Err(error) = crate::digest::run(&mut self.store(), Utc::now()) {
-            eprintln!("Insights digests failed: {error}");
+            crate::problems::report(format!("Insights digests failed: {error}"));
         }
     }
 

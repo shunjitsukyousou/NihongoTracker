@@ -32,6 +32,7 @@ csv = "1"
 form_urlencoded = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await"] }
 gif = "0.13"
+iana-time-zone = "0.1"
 if-addrs = "0.16"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 nihongotracker-stem = { path = "../Stem", optional = true }

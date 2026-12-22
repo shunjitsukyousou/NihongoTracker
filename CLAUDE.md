@@ -37,6 +37,7 @@ The repository had a TypeScript server in `Backend/` and an Electron app in `Des
 - Keep the release profiles of `App/` and `Server/` fast to build, without full LTO. Commit `App/Cargo.lock` when a change of `Server/` or `Stem/` changes it.
 - Frontend tests run with Vitest (`npm test` in `Frontend/`). They cover functions, in `*.test.ts` files beside the code.
 - Browser tests run with Playwright (`npm run test:browser` in `Frontend/`, after `npx playwright install chromium` once). They are in `Frontend/e2e/`. Each test starts the real server with an empty database and without the internet, and fails when the page throws. Run them after a change of a main flow, and add a flow when a new screen has one. Verify UI behavior manually when appropriate.
+- Report a problem that no answer shows with `problems::report` in `Server/`, not `eprintln!`, because the desktop app has no console.
 - When adding a setting of the server, add it to the settings table of `Server/README.md`.
 - Each server error code needs a text in `Frontend/src/text/errors.json`. A test of the server checks this, and a test of `Stem/` checks the `stem.` codes.
 

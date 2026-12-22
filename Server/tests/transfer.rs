@@ -3,8 +3,14 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use crate::common::{add, call, get, new_server};
+use crate::common::sources::Sources;
+use crate::common::{add, app_with, call, get, new_server};
 use http_body_util::BodyExt;
+use nihongotracker::api::router;
+use nihongotracker::catalogue::Catalogue;
+use nihongotracker::log::new_id;
+use nihongotracker::sources::Config;
+use nihongotracker::store::Store;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
@@ -146,4 +152,37 @@ async fn sync_starts_off_and_checks_the_repository() {
     assert_eq!((code, body["code"].as_str()), (400, Some("sync.tokenRequired")));
     let (code, _) = call(&app, "POST", "/sync/run", json!({})).await;
     assert_eq!(code, 200, "a sync without settings does nothing");
+}
+
+#[tokio::test]
+async fn adds_titles_and_difficulties_when_the_sources_answer_again() {
+    let file = std::env::temp_dir().join(new_id()).join("test.db");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let open = |config: Config| app_with(Store::open(&file).unwrap(), config, Catalogue::in_memory());
+    let logs = "/users/learner/logs?limit=0&sortDirection=asc";
+
+    let app = open(Config::default());
+    let offline = router(app.clone(), None);
+    let text = "date,type,mediaId,episodes\n2026-01-02,anime,2,2\n2026-01-03,podcast,,1\n";
+    let (_, answer) = import(&offline, None, text).await;
+    let message = answer["message"].as_str().unwrap();
+    assert!(message.contains("1 log imported") && message.contains("1 row left out") && message.contains("1 title did not load"), "{message}");
+    let log = add(&offline, json!({ "type": "anime", "mediaId": "1", "episodes": 2, "mediaData": { "contentTitleNative": "猫" } })).await;
+    assert_eq!((&log["difficultyPending"], &log["xpBreakdown"]["multiplier"]), (&json!(true), &json!(1)));
+    app.repair().await;
+    assert!(get(&offline, logs).await[0]["media"].is_null(), "the sources still fail");
+    drop((offline, app));
+
+    let (_sources, config) = Sources::start().await;
+    let app = open(config);
+    let online = router(app.clone(), None);
+    app.repair().await;
+    let found = get(&online, logs).await;
+    assert!(found[0]["media"]["title"]["contentTitleNative"].is_string(), "{found}");
+    let after = get(&online, &format!("/logs/{}", log["_id"].as_str().unwrap())).await;
+    assert!(after["difficultyPending"].is_null());
+    let (xp, multiplier) = (after["xp"].as_f64().unwrap(), after["xpBreakdown"]["multiplier"].as_f64().unwrap());
+    assert!(multiplier > 1.0 && xp > log["xp"].as_f64().unwrap(), "{after}");
+    app.repair().await;
+    assert_eq!(get(&online, logs).await, found, "a second repair changes nothing");
 }

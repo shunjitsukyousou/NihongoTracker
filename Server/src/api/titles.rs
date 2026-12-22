@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use tokio::time::timeout;
 
 use super::App;
-use crate::error::Result;
+use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::new_id;
 use crate::media;
@@ -37,7 +37,7 @@ impl App {
         let mut media = match timeout(LOG_TIMEOUT, self.title(kind, id)).await {
             Ok(Ok(media)) => media?,
             Ok(Err(error)) => {
-                eprintln!("Could not read the title of a log: {error}");
+                crate::problems::report(format!("Could not read the title of a log: {error}"));
                 return None;
             }
             Err(_) => return None,
@@ -46,18 +46,20 @@ impl App {
         Some(media)
     }
 
-    /// The Jiten difficulty for the XP of a new log. `data` is the title that the form sends.
-    pub async fn difficulty_for_log(&self, kind: &str, id: &str, data: &Value) -> Option<f64> {
+    /// The Jiten difficulty for the XP of a log. `data` is the title that the form sends. An error
+    /// means that Jiten did not answer in time.
+    pub async fn difficulty_for_log(&self, kind: &str, id: &str, data: &Value) -> Result<Option<f64>> {
         let (media, difficulty) = {
             let store = self.store();
             (store.known(id, kind).cloned(), store.difficulty(id))
         };
         if difficulty.is_some() || !LISTED.contains(&kind) {
-            return difficulty;
+            return Ok(difficulty);
         }
         let media = media.unwrap_or_else(|| json!({ "title": data }));
-        let detail = timeout(LOG_TIMEOUT, self.library.jiten(kind, id, &media)).await.ok().flatten()?;
-        jiten::difficulty(&detail["mainDeck"])
+        let answer = timeout(LOG_TIMEOUT, self.library.jiten_answer(kind, id, &media)).await;
+        let detail = answer.map_err(|_| ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer"))??;
+        Ok(detail.and_then(|detail| jiten::difficulty(&detail["mainDeck"])))
     }
 
     /// Puts titles without a log in the cache. A source that fails must not stop the change that

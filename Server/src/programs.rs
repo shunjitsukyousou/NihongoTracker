@@ -23,8 +23,9 @@ const MIN_SESSION_SECONDS: f64 = 60.0;
 const SAVE_EVERY_SECONDS: i64 = 30;
 /// A detected game shows after this much focus, so a short look at a window shows nothing.
 const DETECT_AFTER_SECONDS: f64 = 60.0;
-/// A detection that nobody confirms goes away after this time without focus.
-const DETECTION_HOURS: i64 = 12;
+/// A detection that nobody confirms goes away after this time without focus. The user can link a game
+/// some days after the first play.
+const DETECTION_DAYS: i64 = 3;
 const MAX_TEXT: usize = 2048;
 /// The most characters that one request can add. A reader needs hours for them.
 const MAX_CHARACTERS: u64 = 100_000;
@@ -301,6 +302,39 @@ impl Detection {
             "lastSeenAt": date_text(&self.last_seen),
         })
     }
+
+    /// The saved form, so a restart of the app keeps the time.
+    fn saved(&self) -> Value {
+        json!({
+            "process": self.focus.process,
+            "path": self.focus.path,
+            "title": self.focus.title,
+            "class": self.focus.class,
+            "seconds": self.seconds,
+            "characters": self.characters,
+            "firstSeenAt": date_text(&self.first_seen),
+            "lastSeenAt": date_text(&self.last_seen),
+        })
+    }
+
+    fn read(saved: &Value) -> Option<Self> {
+        let date = |field: &str| saved[field].as_str().and_then(parse_date);
+        let focus = Focus {
+            process: text(&saved["process"]),
+            path: text(&saved["path"]),
+            title: text(&saved["title"]),
+            class: text(&saved["class"]),
+            idle_seconds: 0,
+        };
+        Some(Self {
+            engine: detection::engine(&focus),
+            focus,
+            seconds: seconds(saved),
+            characters: saved["characters"].as_u64().unwrap_or(0),
+            first_seen: date("firstSeenAt")?,
+            last_seen: date("lastSeenAt")?,
+        })
+    }
 }
 
 /// Counts the time of the focused program. One step comes about every second.
@@ -310,7 +344,8 @@ pub struct Tracker {
     open: HashMap<String, Value>,
     saved_at: Option<DateTime<Utc>>,
     loaded: bool,
-    /// Games without a program, by `program_id`. They stay only in memory.
+    /// Games without a program, by `program_id`. The store has the ones that the user can see, older
+    /// by at most `SAVE_EVERY_SECONDS`.
     detected: HashMap<String, Detection>,
 }
 
@@ -337,6 +372,10 @@ impl Tracker {
             self.loaded = true;
             for session in store.documents(Kind::PlaySession).filter(|session| session["open"] == true) {
                 self.open.insert(text(&session["program"]), session.clone());
+            }
+            for id in store.document_ids(Kind::DetectedGame) {
+                let found = store.document(Kind::DetectedGame, id).and_then(Detection::read);
+                self.detected.extend(found.map(|found| (id.to_string(), found)));
             }
         }
         // A discarded or logged session is gone from the store. Its time must not come back.
@@ -387,7 +426,9 @@ impl Tracker {
             }
         }
 
-        self.detected.retain(|_, found| now - found.last_seen < Duration::hours(DETECTION_HOURS));
+        self.detected.retain(|_, found| now - found.last_seen < Duration::days(DETECTION_DAYS));
+        let gone = store.document_ids(Kind::DetectedGame).filter(|id| !self.detected.contains_key(*id));
+        changes.extend(gone.map(|id| Change::Delete(Kind::DetectedGame, id.to_string())));
 
         let due = self.saved_at.is_none_or(|saved| now - saved >= Duration::seconds(SAVE_EVERY_SECONDS));
         if due {
@@ -395,6 +436,7 @@ impl Tracker {
             changes.extend(self.open.values().map(|session| {
                 Change::Put(Kind::PlaySession, text(&session["_id"]), shown(session))
             }));
+            changes.extend(self.changed_detections(store));
         }
         if changes.is_empty() {
             return Ok(());
@@ -404,13 +446,23 @@ impl Tracker {
 
     /// Saves the open sessions, for example before the server stops.
     pub fn save(&mut self, store: &mut Store) -> Result<()> {
-        let changes = self
+        let mut changes: Vec<Change> = self
             .open
             .values()
             .filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some())
             .map(|session| Change::Put(Kind::PlaySession, text(&session["_id"]), shown(session)))
             .collect();
+        changes.extend(self.changed_detections(store));
         store.apply(changes)
+    }
+
+    /// The detections that the user can see and that changed since the last save.
+    fn changed_detections(&self, store: &Store) -> Vec<Change> {
+        let shown = self.detected.iter().filter(|(_, found)| found.seconds >= DETECT_AFTER_SECONDS);
+        let all = shown.map(|(id, found)| (id, found.saved()));
+        all.filter(|(id, saved)| store.document(Kind::DetectedGame, id) != Some(saved))
+            .map(|(id, saved)| Change::Put(Kind::DetectedGame, id.clone(), saved))
+            .collect()
     }
 
     /// The sessions, newest first, with the current time of the open ones.
@@ -479,10 +531,12 @@ impl Tracker {
 
     /// Moves the time of a detection to a play session of the program that the user linked to it.
     pub fn adopt(&mut self, store: &mut Store, id: &str, program: &Value, now: DateTime<Utc>) -> Result<()> {
-        let Some(found) = self.detected.remove(&normal_id(id)) else {
+        let id = normal_id(id);
+        let Some(found) = self.detected.get(&id).cloned() else {
             return Ok(());
         };
         if found.seconds < MIN_SESSION_SECONDS {
+            self.detected.remove(&id);
             return Ok(());
         }
         let program_key = text(&program["_id"]);
@@ -500,7 +554,12 @@ impl Tracker {
             "characters": found.characters,
             "open": open,
         });
-        store.apply(vec![Change::Put(Kind::PlaySession, text(&session["_id"]), shown(&session))])?;
+        store.apply(vec![
+            Change::Put(Kind::PlaySession, text(&session["_id"]), shown(&session)),
+            Change::Delete(Kind::DetectedGame, id.clone()),
+        ])?;
+        // After the save, so a failure does not lose the time.
+        self.detected.remove(&id);
         if open {
             self.open.insert(program_key, session);
         }
@@ -659,6 +718,37 @@ mod tests {
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["mediaId"], &sessions[0]["seconds"]), (1, &json!("v2"), &json!(61)));
         assert!(tracker.detected().is_empty());
+    }
+
+    #[test]
+    fn keeps_detected_games_after_a_restart() {
+        let mut store = Store::in_memory().unwrap();
+        let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
+        let short = Focus { title: "別の詩".into(), ..window("short.exe") };
+        let now = Utc::now();
+        let mut first = Tracker::default();
+        first.step(&mut store, Some(&short), now, 5.0).unwrap();
+        first.step(&mut store, Some(&focus), now, 90.0).unwrap();
+        first.add_characters(&store, &json!({ "path": "/games/sakura.exe", "characters": 50 })).unwrap();
+        first.save(&mut store).unwrap();
+        assert_eq!(store.documents(Kind::DetectedGame).count(), 1, "a short look is not saved");
+
+        let mut second = Tracker::default();
+        let later = now + Duration::days(1);
+        second.step(&mut store, Some(&focus), later, 10.0).unwrap();
+        assert_eq!(second.detected()[0]["seconds"], 100);
+        let program = link(&mut store, "vn", "v1", &json!({ "path": "/games/sakura.exe" })).unwrap();
+        second.adopt(&mut store, "/games/sakura.exe", &program, later).unwrap();
+        let session = &second.sessions(&store)[0];
+        assert_eq!((&session["seconds"], &session["characters"]), (&json!(100), &json!(50)));
+        assert_eq!(store.documents(Kind::DetectedGame).count(), 0);
+
+        let mut store = Store::in_memory().unwrap();
+        first.saved_at = None;
+        first.step(&mut store, None, now, 1.0).unwrap();
+        let old = now + Duration::days(DETECTION_DAYS + 1);
+        Tracker::default().step(&mut store, None, old, 1.0).unwrap();
+        assert_eq!(store.documents(Kind::DetectedGame).count(), 0, "a game that nobody links goes away");
     }
 
     #[test]

@@ -2,7 +2,10 @@
 
 use std::fs;
 
+use axum::body::Body;
+use axum::http::Request;
 use axum::Router;
+use tower::ServiceExt;
 use chrono::{Duration, Utc};
 use crate::common::sources::Sources;
 use crate::common::{add, call, get, new_server, server_with};
@@ -48,6 +51,26 @@ async fn searches_own_titles_and_live_sources() {
     assert_eq!(types, ["anime", "book", "light-novel", "manga", "movie", "tv show", "vn"]);
     assert_eq!(error(&app, "GET", "/media/search?type=audio&search=a", json!({})).await.0, 400);
     assert_eq!(error(&app, "GET", "/media/multi-search?search=a", json!({})).await.0, 400);
+}
+
+#[tokio::test]
+async fn names_the_sources_that_do_not_answer() {
+    async fn failed(app: &Router, path: &str) -> (u16, Option<String>) {
+        let request = Request::get(format!("/api{path}")).body(Body::empty()).unwrap();
+        let answer = app.clone().oneshot(request).await.unwrap();
+        let names = answer.headers().get("x-failed-sources").map(|names| names.to_str().unwrap().to_string());
+        (answer.status().as_u16(), names)
+    }
+    let (sources, app) = online().await;
+    assert_eq!(failed(&app, "/media/search?type=tv%20show&search=%E7%8C%AB%E3%81%AE").await, (200, None));
+    sources.refuse("/tvmaze", 503);
+    let all = "/media/multi-search?search=%E7%8C%AB%E5%A7%AB";
+    let shows = "/media/search?type=tv%20show&search=%E7%8C%AB%E5%A7%AB";
+    assert_eq!(failed(&app, shows).await, (200, Some("TVmaze".into())), "Jiten still answers");
+    assert_eq!(failed(&app, all).await, (200, Some("TVmaze".into())));
+
+    let offline = new_server();
+    assert_eq!(error(&offline, "GET", all, json!({})).await, (502, "media.sourceUnavailable".into()));
 }
 
 #[tokio::test]

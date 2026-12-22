@@ -98,7 +98,7 @@ cargo clippy --all-targets
 - `stem.db` has a device ID of its own. A new `stem.db` must not write to the files of the one before it.
 - Each entry is `{ "kind", "id", "s", "b" }`: the kind, the ID, the stamp, and the record, or null for a deletion.
 - A record keeps the fields that this version does not know.
-- For a new kind of record, raise `SCHEMA_VERSION` and remove the `applied:` values of `sync_info` in that migration. Then the app reads the files of the other computers again and finds the records that the old version skipped.
+- For a new kind of record, raise `SCHEMA_VERSION`, so an update makes a backup first. A file with records that this version cannot read gets the value `skipped`, and each start of the program reads it again. So the new version finds the records that the old one skipped.
 
 ## Types of the frontend
 

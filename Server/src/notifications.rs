@@ -125,6 +125,17 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::Notification, id.into())])
 }
 
+/// Deletes the notifications about a problem that is over.
+pub fn delete_of(store: &mut Store, entity_type: &str) -> Result<()> {
+    let found = store.documents(Kind::Notification).filter(|item| item["entityType"] == entity_type);
+    let ids = found.filter_map(|item| item["_id"].as_str());
+    let changes: Vec<Change> = ids.map(|id| Change::Delete(Kind::Notification, id.into())).collect();
+    if changes.is_empty() {
+        return Ok(());
+    }
+    store.apply(changes)
+}
+
 /// Deletes the notifications that expired.
 pub fn delete_expired(store: &mut Store, now: DateTime<Utc>) -> Result<()> {
     let expired = store.documents(Kind::Notification).filter(|item| !is_live(item, now));

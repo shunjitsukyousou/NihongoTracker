@@ -163,7 +163,7 @@ pub fn save(folder: &Path, slot: Slot, file: &File) -> Result<String> {
         fs::File::create_new(folder.join(&key))?.write_all(&file.bytes)
     };
     write().map_err(|error: std::io::Error| {
-        eprintln!("Could not save an upload: {error}");
+        crate::problems::report(format!("Could not save an upload: {error}"));
         ApiError::new("upload.storageFailed", 500, "Error uploading file to storage")
     })?;
     Ok(format!("{URL}/{key}"))
@@ -181,7 +181,7 @@ pub fn delete(folder: &Path, url: &str) {
     let Some(path) = path_of(folder, url) else { return };
     match fs::remove_file(&path) {
         Err(error) if error.kind() != ErrorKind::NotFound => {
-            eprintln!("Could not delete {}: {error}", path.display());
+            crate::problems::report(format!("Could not delete {}: {error}", path.display()));
         }
         _ => {}
     }

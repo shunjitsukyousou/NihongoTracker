@@ -1,9 +1,10 @@
 //! Starts the whole server. The command-line program and the desktop app share this code.
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::{env, fs};
 
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Notify};
 use tokio::task::JoinHandle;
 
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
@@ -11,7 +12,7 @@ use crate::catalogue::Catalogue;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{backup, paths, user};
+use crate::{backup, paths, problems, user};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -43,6 +44,8 @@ pub struct Running {
     pub address: SocketAddr,
     pub folder: PathBuf,
     pub database: PathBuf,
+    /// A notification ends the last sync of `stop` early.
+    pub skip_last_sync: Arc<Notify>,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -67,11 +70,16 @@ impl Running {
 pub async fn start(options: Options) -> Result<Running, String> {
     let folder = paths::data_folder();
     fs::create_dir_all(&folder).map_err(|error| format!("Cannot create {}: {error}", folder.display()))?;
+    problems::keep_in(&folder);
     let database = folder.join("nihongotracker.db");
     backup::before_update(&folder)
         .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
+    match iana_time_zone::get_timezone() {
+        Ok(zone) => user::take_time_zone(&mut store, &zone, chrono::Utc::now()).map_err(|error| error.to_string())?,
+        Err(error) => problems::report(format!("Could not read the time zone of the computer: {error}")),
+    }
     let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
 
     let host = options.host.as_str();
@@ -92,6 +100,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
 
+    let skip_last_sync = app.skip_last_sync.clone();
     let (stop, stopped) = oneshot::channel::<()>();
     let routes = router(app.clone(), options.frontend);
     let task = tokio::spawn(async move {
@@ -101,9 +110,9 @@ pub async fn start(options: Options) -> Result<Running, String> {
             })
             .await;
         if let Err(error) = result {
-            eprintln!("The server stopped: {error}");
+            crate::problems::report(format!("The server stopped: {error}"));
         }
         app.close().await;
     });
-    Ok(Running { address, folder, database, stop, task })
+    Ok(Running { address, folder, database, skip_last_sync, stop, task })
 }

@@ -10,7 +10,7 @@ use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::log::{is_id, new_id, parse_date, Log, LOG_TYPES};
+use crate::log::{is_id, new_id, parse_date, Log, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
@@ -264,7 +264,7 @@ pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Va
         kind, time: value("time")?, chars: value("chars")?, pages: value("pages")?, episodes: value("episodes")?,
     };
     let difficulty = match body["mediaId"].as_str() {
-        Some(id) => xp::normalize_jiten(app.difficulty_for_log(kind, id, &body["mediaData"]).await),
+        Some(id) => xp::normalize_jiten(app.difficulty_for_log(kind, id, &body["mediaData"]).await.unwrap_or(None)),
         None => None,
     };
     let store = app.store();
@@ -313,8 +313,9 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
             let found = app.title_for_log(&kind, &id).await;
             (found, app.difficulty_for_log(&kind, &id, &body["mediaData"]).await)
         }
-        None => (None, None),
+        None => (None, Ok(None)),
     };
+    let (new_difficulty, no_answer) = (new_difficulty.as_ref().ok().copied().flatten(), new_difficulty.is_err());
     let mut store = app.store();
     // The same request can arrive twice while the source answers.
     if let Some(saved) = saved(&store) {
@@ -361,6 +362,9 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let media = media.as_ref();
     log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
     let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
+    if difficulty.is_none() && no_answer {
+        log.extra.insert(DIFFICULTY_PENDING.into(), json!(true));
+    }
     let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), difficulty);
     log.xp = xp;
     log.xp_breakdown = Some(breakdown);

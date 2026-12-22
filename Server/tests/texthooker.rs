@@ -11,7 +11,7 @@ use nihongotracker::attention::analyze;
 use nihongotracker::catalogue::Catalogue;
 use nihongotracker::log::{new_id, parse_date};
 use nihongotracker::sources::Config;
-use nihongotracker::store::Store;
+use nihongotracker::store::{Change, Kind, Store};
 use serde_json::{json, Value};
 
 #[test]
@@ -292,7 +292,7 @@ async fn connects_a_phone_with_a_code() {
 async fn opens_the_phone_port_only_while_allowed() {
     let app = new_app().with_phone_port(0);
     let computer = router(app.clone(), None);
-    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "addresses": [], "phones": [] }));
+    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "problem": null, "addresses": [], "phones": [] }));
     assert_eq!(call(&computer, "PUT", "/phone", json!({ "enabled": true })).await.1["enabled"], true);
     // A second app with the same port shows the error.
     let taken = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
@@ -302,6 +302,25 @@ async fn opens_the_phone_port_only_while_allowed() {
     assert_eq!(get(&busy, "/phone").await["enabled"], false);
     assert_eq!(call(&computer, "PUT", "/phone", json!({ "enabled": false })).await.1["enabled"], false);
     tokio::time::timeout(Duration::from_secs(5), app.close()).await.unwrap();
+}
+
+#[tokio::test]
+async fn shows_why_phones_cannot_connect_after_a_start() {
+    let taken = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let app = new_app().with_phone_port(port);
+    let computer = router(app.clone(), None);
+    app.store().apply(vec![Change::Put(Kind::PhoneAccess, "access".into(), json!({}))]).unwrap();
+    app.resume_phone_access().await;
+    let access = get(&computer, "/phone").await;
+    assert_eq!((&access["enabled"], &access["addresses"]), (&json!(true), &json!([])), "the switch stays on");
+    assert!(access["problem"].as_str().unwrap().contains(&port.to_string()));
+
+    drop(taken);
+    app.resume_phone_access().await;
+    let access = get(&computer, "/phone").await;
+    assert_eq!((&access["enabled"], &access["problem"]), (&json!(true), &json!(null)));
+    app.close().await;
 }
 
 #[tokio::test]
