@@ -123,18 +123,6 @@ export const useUserDataStore = create(
         set({ user: null });
         resetThemesForLoggedOutUser();
         useUserDataStore.persist.clearStorage();
-
-        if (typeof window !== 'undefined') {
-          const protectedRoutes = ['/log', '/settings'];
-          const currentPath = window.location.pathname;
-
-          const isProtectedRoute = protectedRoutes.some(
-            (route) =>
-              currentPath === route || currentPath.startsWith(route + '/'),
-          );
-
-          if (isProtectedRoute) window.location.href = '/';
-        }
       },
     }),
     {

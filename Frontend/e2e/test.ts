@@ -52,12 +52,6 @@ export const test = base.extend<{ pageErrors: void }>({
       await rm(data, { recursive: true, force: true, maxRetries: 5 });
     }
   },
-  /** Starts on Home, as the app does. Home loads the account, and a profile page does not. */
-  page: async ({ page }, run) => {
-    await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Create log' }).or(page.getByRole('button', { name: 'Create log' })).first()).toBeVisible();
-    await run(page);
-  },
   pageErrors: [
     async ({ page }, run) => {
       const errors: string[] = [];

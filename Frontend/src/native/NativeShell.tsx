@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import { useUserDataStore } from "../store/userData";
+import LocalOwnerGate from "../contexts/LocalOwnerGate";
 import { useSessionTimerStore } from "../store/sessionTimer";
 import { nativeRoute } from "./navigation";
 import NativeNavigation from "./NativeNavigation";
@@ -40,7 +41,11 @@ export default function NativeShell() {
           data-native-main
         >
           {route.screen === "home" && <NativePushPrompt />}
-          <Outlet key={route.screen === "settings" ? search : undefined} />
+          {user ? (
+            <Outlet key={route.screen === "settings" ? search : undefined} />
+          ) : (
+            <LocalOwnerGate />
+          )}
         </main>
         {user && <NativeSessionBar />}
         <ToastContainer autoClose={2500} position="top-center" />

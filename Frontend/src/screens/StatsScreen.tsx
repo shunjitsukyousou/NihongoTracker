@@ -76,7 +76,6 @@ import {
   StatsGroupLayout,
 } from '../types';
 import { numberWithCommas } from '../utils/utils';
-import { useUserDataStore } from '../store/userData';
 import Button from '../components/ui/Button';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
@@ -97,7 +96,6 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 /** Insights are private: only the owner sees the tab. */
-const OWNER_ONLY_CATEGORIES: ReadonlySet<string> = new Set(['insights']);
 
 function isCategoryId(value: string | null): value is CategoryId {
   return CATEGORY_OPTIONS.some((option) => option.id === value);
@@ -490,8 +488,6 @@ function StatsScreen() {
     return TYPE_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
   };
   const { username } = useOutletContext<OutletProfileContextType>();
-  const { user: loggedInUser } = useUserDataStore();
-  const isOwner = username === loggedInUser?.username;
   const [timeRange, setTimeRange] = useState<TimeRange>('total');
   const [selectedTypes, setSelectedTypes] = useState<string[]>(LOG_TYPES);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -511,10 +507,7 @@ function StatsScreen() {
       { replace: true }
     );
   };
-  const visibleCategory: CategoryId =
-    OWNER_ONLY_CATEGORIES.has(activeCategory) && !isOwner
-      ? 'overview'
-      : activeCategory;
+  const visibleCategory: CategoryId = activeCategory;
   /** Insights and list stats ignore the log period, type, and tag filters. */
   const showLogFilters =
     visibleCategory !== 'insights' && visibleCategory !== 'list';
@@ -666,46 +659,44 @@ function StatsScreen() {
 
     return (
       <div className="space-y-8">
-        {isOwner && (
-          <div className="flex items-center justify-between">
-            {!editMode ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm gap-2 text-base-content/70 hover:text-base-content"
-                onClick={handleEnterEditMode}
-              >
-                <Pencil className="w-4 h-4" /> Edit Layout
-              </button>
-            ) : (
-              <div className="flex items-center gap-2 flex-wrap w-full">
-                <span className="text-sm text-base-content/70">
-                  Drag groups or cards · click 👁 to hide/show
-                </span>
-                <div className="flex gap-2 ml-auto">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={handleCancelEdit}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={handleSaveLayout}
-                    disabled={layoutMutation.isPending}
-                  >
-                    {layoutMutation.isPending ? (
-                      <Spinner size="xs" />
-                    ) : (
-                      'Save'
-                    )}
-                  </button>
-                </div>
+        <div className="flex items-center justify-between">
+          {!editMode ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm gap-2 text-base-content/70 hover:text-base-content"
+              onClick={handleEnterEditMode}
+            >
+              <Pencil className="w-4 h-4" /> Edit Layout
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap w-full">
+              <span className="text-sm text-base-content/70">
+                Drag groups or cards · click 👁 to hide/show
+              </span>
+              <div className="flex gap-2 ml-auto">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleCancelEdit}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleSaveLayout}
+                  disabled={layoutMutation.isPending}
+                >
+                  {layoutMutation.isPending ? (
+                    <Spinner size="xs" />
+                  ) : (
+                    'Save'
+                  )}
+                </button>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
         <DndContext
           sensors={sensors}
@@ -1141,9 +1132,7 @@ function StatsScreen() {
             <h1 className="text-3xl font-bold text-base-content">
               {username}'s Statistics
             </h1>
-            {username === loggedInUser?.username ? (
-              <p className="text-base-content/70">Track your immersion progress with detailed breakdowns</p>
-            ) : null}
+            <p className="text-base-content/70">Track your immersion progress with detailed breakdowns</p>
           </div>
           <StatsLanguageSwitcher />
           {showLogFilters && (
@@ -1163,9 +1152,7 @@ function StatsScreen() {
             <div className="space-y-4 w-full">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
                 <div className="join w-full overflow-x-auto sm:w-auto">
-                  {CATEGORY_OPTIONS.filter(
-                    ({ id }) => isOwner || !OWNER_ONLY_CATEGORIES.has(id)
-                  ).map(({ id, label, Icon }) => (
+                  {CATEGORY_OPTIONS.map(({ id, label, Icon }) => (
                     <button
                       key={id}
                       className={`join-item btn btn-sm flex-1 shrink-0 sm:flex-none ${visibleCategory === id ? 'btn-primary' : 'btn-outline'}`}

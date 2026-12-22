@@ -78,7 +78,7 @@ if (typeof window !== 'undefined') {
 const App = lazy(() => import('./App.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
-const HomeScreen = lazy(() => import('./screens/HomeScreen.tsx'));
+const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
@@ -92,7 +92,6 @@ const NotificationsScreen = lazy(
 );
 const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
-const ProtectedRoutes = lazy(() => import('./contexts/protectedRoute.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen.tsx'));
@@ -125,7 +124,7 @@ const router = createBrowserRouter(
       errorElement={<RouteErrorBoundary />}
     >
       <Route path="/" element={<App />}>
-        <Route index={true} path="/" element={<HomeScreen />} />
+        <Route index={true} path="/" element={<Dashboard />} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="browse" element={<BrowseScreen />} />
@@ -144,18 +143,16 @@ const router = createBrowserRouter(
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
         </Route>
-        <Route element={<ProtectedRoutes />}>
-          {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
-          {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
-          {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
-          <Route index path="log" element={<LogScreen />} />
-          <Route path="notifications" element={<NotificationsScreen />} />
-          <Route path="recommendations" element={<RecommendationsScreen />} />
-          {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
-          <Route path="anki" element={<AnkiScreen />} />
-          <Route path="settings" element={<SettingsScreen />} />
-          <Route path="achievements" element={<AchievementsScreen />} />
-        </Route>
+        {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
+        {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
+        {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
+        <Route index path="log" element={<LogScreen />} />
+        <Route path="notifications" element={<NotificationsScreen />} />
+        <Route path="recommendations" element={<RecommendationsScreen />} />
+        {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
+        <Route path="anki" element={<AnkiScreen />} />
+        <Route path="settings" element={<SettingsScreen />} />
+        <Route path="achievements" element={<AchievementsScreen />} />
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
           <Route path="characters" element={<MediaCharacters />} />

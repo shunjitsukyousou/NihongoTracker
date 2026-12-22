@@ -407,12 +407,10 @@ function NoteModal({
 
 function FavoriteMedia({
   favorites,
-  isOwner,
   username,
   blurAdult,
 }: {
   favorites: IFavoriteEntry[];
-  isOwner: boolean;
   username: string;
   blurAdult: boolean;
 }) {
@@ -504,7 +502,6 @@ function FavoriteMedia({
   }
 
   // Hide entirely when there is nothing to show and viewer cannot add.
-  if (!isOwner && favorites.length === 0) return null;
 
   const draftKeys = new Set(draft.map((f) => favoriteKey(f)));
   const noteEditFav = draft.find((f) => favoriteKey(f) === noteEditKey) ?? null;
@@ -514,34 +511,33 @@ function FavoriteMedia({
       <div className="card-body w-full p-4 sm:p-6 overflow-visible">
         <div className="flex items-center justify-between gap-3 mb-2">
           <h2 className="card-title">Favorites</h2>
-          {isOwner &&
-            (isEditing ? (
-              <div className="flex items-center gap-1">
-                <button
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => {
-                    setDraft(favorites);
-                    setIsEditing(false);
-                  }}
-                >
-                  <X className="w-4 h-4" /> Cancel
-                </button>
-                <button
-                  className="btn btn-primary btn-xs"
-                  onClick={handleSave}
-                  disabled={save.isPending}
-                >
-                  <Save className="w-4 h-4" /> Save
-                </button>
-              </div>
-            ) : (
+          {isEditing ? (
+            <div className="flex items-center gap-1">
               <button
-                className="btn btn-ghost btn-xs text-primary"
-                onClick={() => setIsEditing(true)}
+                className="btn btn-ghost btn-xs"
+                onClick={() => {
+                  setDraft(favorites);
+                  setIsEditing(false);
+                }}
               >
-                <Pencil className="w-4 h-4" /> Edit
+                <X className="w-4 h-4" /> Cancel
               </button>
-            ))}
+              <button
+                className="btn btn-primary btn-xs"
+                onClick={handleSave}
+                disabled={save.isPending}
+              >
+                <Save className="w-4 h-4" /> Save
+              </button>
+            </div>
+          ) : (
+            <button
+              className="btn btn-ghost btn-xs text-primary"
+              onClick={() => setIsEditing(true)}
+            >
+              <Pencil className="w-4 h-4" /> Edit
+            </button>
+          )}
         </div>
 
         {isEditing ? (
@@ -593,9 +589,7 @@ function FavoriteMedia({
           </>
         ) : favorites.length === 0 ? (
           <p className="text-base-content/70 text-sm">
-            {isOwner
-              ? 'Add your favorite media to feature them here.'
-              : 'No favorites yet.'}
+            Add your favorite media to feature them here.
           </p>
         ) : (
           <div className="flex flex-col gap-4">

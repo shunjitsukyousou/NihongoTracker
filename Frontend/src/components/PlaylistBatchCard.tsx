@@ -21,7 +21,6 @@ import { toast } from 'react-toastify';
 import queryClient from '../queryClient';
 import { AxiosError } from 'axios';
 import { deleteLogsBulkFn } from '../api/trackerApi';
-import { useUserDataStore } from '../store/userData';
 import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
@@ -39,7 +38,6 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const { formatRelativeDate, formatDateTime } = useDateFormatting();
-  const { user: currentUser } = useUserDataStore();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [contentReady, setContentReady] = useState(false);
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -47,8 +45,6 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
 
   // How many logs are currently rendered in the modal list
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  const isAdmin = currentUser?.roles?.includes('admin');
 
   // ── Bulk delete mutation ────────────────────────────────────────────────────
   // onSuccess receives (data, variables): variables is the logIds array,
@@ -213,7 +209,6 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   };
 
   const skeletonCount = Math.min(videoCount, 5);
-  const canModerate = user === currentUser?.username || isAdmin;
   const allSelected = selectedLogIds.size === logs.length && logs.length > 0;
   const someSelected =
     selectedLogIds.size > 0 && selectedLogIds.size < logs.length;
@@ -377,48 +372,46 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
             </div>
 
             {/* Selection toolbar (owner/admin only) */}
-            {canModerate && (
-              <div className="flex items-center justify-between mt-3 pt-3 border-t border-base-content/10">
-                <button
-                  type="button"
-                  className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors duration-150"
-                  onClick={handleSelectAll}
-                >
-                  {allSelected ? (
-                    <CheckSquare className="w-4 h-4 text-primary" />
-                  ) : someSelected ? (
-                    <CheckSquare className="w-4 h-4 text-primary/50" />
-                  ) : (
-                    <Square className="w-4 h-4 text-base-content/70" />
-                  )}
-                  <span>
-                    {allSelected
-                      ? 'Deselect all'
-                      : someSelected
-                        ? `${selectedLogIds.size} selected`
-                        : 'Select all'}
-                  </span>
-                </button>
-
-                {selectedLogIds.size > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setBulkEditOpen(true)}>
-                      <Pencil className="w-4 h-4" />Edit selection
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-error btn-sm gap-1.5"
-                      onClick={handleBulkDelete}
-                      disabled={loadingBulkDelete}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete {selectedLogIds.size}{' '}
-                      {selectedLogIds.size === 1 ? 'log' : 'logs'}
-                    </button>
-                  </div>
+            <div className="flex items-center justify-between mt-3 pt-3 border-t border-base-content/10">
+              <button
+                type="button"
+                className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors duration-150"
+                onClick={handleSelectAll}
+              >
+                {allSelected ? (
+                  <CheckSquare className="w-4 h-4 text-primary" />
+                ) : someSelected ? (
+                  <CheckSquare className="w-4 h-4 text-primary/50" />
+                ) : (
+                  <Square className="w-4 h-4 text-base-content/70" />
                 )}
-              </div>
-            )}
+                <span>
+                  {allSelected
+                    ? 'Deselect all'
+                    : someSelected
+                      ? `${selectedLogIds.size} selected`
+                      : 'Select all'}
+                </span>
+              </button>
+
+              {selectedLogIds.size > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => setBulkEditOpen(true)}>
+                    <Pencil className="w-4 h-4" />Edit selection
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-error btn-sm gap-1.5"
+                    onClick={handleBulkDelete}
+                    disabled={loadingBulkDelete}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete {selectedLogIds.size}{' '}
+                    {selectedLogIds.size === 1 ? 'log' : 'logs'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div
@@ -442,9 +435,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                       key={log._id}
                       className={[
                         'group/row flex gap-3 items-start rounded-xl p-2 transition-all duration-150',
-                        canModerate
-                          ? 'cursor-pointer hover:bg-base-200/70'
-                          : '',
+                        'cursor-pointer hover:bg-base-200/70',
                         isSelected
                           ? 'bg-primary/8 ring-1 ring-primary/40 shadow-sm'
                           : '',
@@ -452,37 +443,35 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                         .filter(Boolean)
                         .join(' ')}
                       onClick={() => {
-                        if (canModerate) handleSelectLog(log._id);
+                        handleSelectLog(log._id);
                       }}
                     >
-                      {canModerate && (
-                        <div className="flex-shrink-0 pt-3.5 pl-1">
-                          <div
-                            className={[
-                              'w-4 h-4 rounded border-2 flex items-center justify-center transition-all duration-150',
-                              isSelected
-                                ? 'bg-primary border-primary'
-                                : 'border-base-content/30 group-hover/row:border-primary/60',
-                            ].join(' ')}
-                          >
-                            {isSelected && (
-                              <svg
-                                className="w-2.5 h-2.5 text-primary-content"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={3}
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M5 13l4 4L19 7"
-                                />
-                              </svg>
-                            )}
-                          </div>
+                      <div className="flex-shrink-0 pt-3.5 pl-1">
+                        <div
+                          className={[
+                            'w-4 h-4 rounded border-2 flex items-center justify-center transition-all duration-150',
+                            isSelected
+                              ? 'bg-primary border-primary'
+                              : 'border-base-content/30 group-hover/row:border-primary/60',
+                          ].join(' ')}
+                        >
+                          {isSelected && (
+                            <svg
+                              className="w-2.5 h-2.5 text-primary-content"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                          )}
                         </div>
-                      )}
+                      </div>
 
                       {/* LogCard: stopPropagation so internal buttons
                           don't bubble up and accidentally toggle selection */}
@@ -493,7 +482,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                         <LogCard
                           log={log}
                           user={user}
-                          selectionMode={canModerate}
+                          selectionMode
                         />
                       </div>
                     </div>

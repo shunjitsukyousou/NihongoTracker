@@ -1,12 +1,10 @@
 import { useOutletContext } from 'react-router-dom';
 import { OutletProfileContextType } from '../types';
 import ImmersionGoals from '../components/ImmersionGoals';
-import { useUserDataStore } from '../store/userData';
 import ImmersionPlanner from '../components/ImmersionPlanner';
 
 function GoalsScreen() {
   const { username } = useOutletContext<OutletProfileContextType>();
-  const { user: loggedInUser } = useUserDataStore();
 
   return (
     <div className="min-h-screen bg-base-200">
@@ -17,16 +15,14 @@ function GoalsScreen() {
               <h1 className="text-3xl font-bold text-base-content mb-2">
                 {username}'s Goals
               </h1>
-              {username === loggedInUser?.username ? (
-                <p className="text-base-content/70">Set and track your daily and custom period immersion goals</p>
-              ) : null}
+              <p className="text-base-content/70">Set and track your daily and custom period immersion goals</p>
             </div>
           </div>
         </div>
 
         <div className="mb-8">
           <ImmersionGoals username={username} />
-          {username === loggedInUser?.username && <ImmersionPlanner />}
+          <ImmersionPlanner />
         </div>
 
       </div>

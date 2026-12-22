@@ -9,7 +9,6 @@ import {
   BellRing,
   Gauge,
   Info,
-  Lock,
   Mountain,
   Scale,
 } from "lucide-react";
@@ -855,10 +854,6 @@ export default function InsightsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-sm text-base-content/70">
-        <Lock className="h-4 w-4" />
-        Only you can see your insights.
-      </div>
       {query.isLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-72 w-full" />

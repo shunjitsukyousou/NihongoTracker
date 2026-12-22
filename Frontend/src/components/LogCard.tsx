@@ -260,7 +260,6 @@ function LogCard({
     else editModalRef.current?.close();
   };
   const detailsModalRef = useRef<HTMLDialogElement>(null);
-  const isOwner = logUser === user?.username;
 
   const buildEditState = (): EditLogFormState => ({
     // Logs without a comment store the custom title as the description.
@@ -682,8 +681,8 @@ function LogCard({
     return result.activityId;
   }
 
-  const canPin = isOwner && Boolean(social) && (pinned || hasEnthusiastAccess(user));
-  const pinLocked = isOwner && Boolean(social) && !pinned && !hasEnthusiastAccess(user);
+  const canPin = Boolean(social) && (pinned || hasEnthusiastAccess(user));
+  const pinLocked = Boolean(social) && !pinned && !hasEnthusiastAccess(user);
   const { mutate: togglePin, isPending: pinPending } = useMutation({
     mutationFn: async () => {
       if (pinned) return unpinActivityFn();
@@ -793,7 +792,7 @@ function LogCard({
                   {relativeDate}
                 </time>
               </div>
-              {isOwner && !selectionMode && !log.offlineStatus && (
+              {!selectionMode && !log.offlineStatus && (
                 <div className="dropdown dropdown-end">
                   <button
                     tabIndex={0}

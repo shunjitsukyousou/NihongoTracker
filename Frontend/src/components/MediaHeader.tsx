@@ -101,8 +101,6 @@ export default function MediaHeader() {
   const { formatDateOnly } = useDateFormatting();
   const queryClient = useQueryClient();
   const targetUsername = username || user?.username;
-  const isOwnProfile =
-    !!user?.username && !!targetUsername && user.username === targetUsername;
 
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -272,7 +270,7 @@ export default function MediaHeader() {
     useQuery<IMediaStats>({
       queryKey: ['mediaStats', mediaId, mediaType],
       queryFn: () => getUserMediaStatsFn(mediaId!, mediaType!),
-      enabled: removeModalOpen && !!mediaId && !!mediaType && isOwnProfile,
+      enabled: removeModalOpen && !!mediaId && !!mediaType,
       staleTime: 5 * 60 * 1000,
     });
 
@@ -648,8 +646,8 @@ export default function MediaHeader() {
                       Start session
                     </button>
                   )}
-                  {user && isOwnProfile && media && <ProgramActions media={media} />}
-                  {user && isOwnProfile && media && (
+                  {user && media && <ProgramActions media={media} />}
+                  {user && media && (
                     <button
                       className="btn btn-outline w-full"
                       onClick={() => setForecastModalOpen(true)}
@@ -667,7 +665,7 @@ export default function MediaHeader() {
                     </button>
                   )}
                   {/* YouTube channels have no status */}
-                  {isOwnProfile && media?.type === 'video' && (
+                  {media?.type === 'video' && (
                     <button
                       type="button"
                       className="btn btn-error btn-outline w-full"
@@ -680,8 +678,7 @@ export default function MediaHeader() {
                       Remove from list
                     </button>
                   )}
-                  {isOwnProfile &&
-                    media?.contentId &&
+                  {media?.contentId &&
                     media?.type &&
                     media.type !== 'video' && (
                     <div className="flex flex-col gap-1">

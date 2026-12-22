@@ -12,7 +12,6 @@ import { toast } from 'react-toastify';
 import { Plus, Search } from 'lucide-react';
 import { browseMediaListsFn, createMediaListFn } from '../api/listsApi';
 import { MediaListMediaType } from '../types';
-import { useUserDataStore } from '../store/userData';
 import MediaListCard from '../components/MediaListCard';
 import MediaListFormModal, {
   MediaListFormValues,
@@ -37,7 +36,6 @@ const MEDIA_TYPE_FILTERS: Array<{
 function ListsDiscoverScreen() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useUserDataStore();
 
   const [search, setSearch] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
@@ -76,15 +74,13 @@ function ListsDiscoverScreen() {
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
           <h1 className="text-3xl font-bold">Lists</h1>
-          {currentUser && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus className="w-4 h-4" /> New list
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="w-4 h-4" /> New list
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-3 mb-6">

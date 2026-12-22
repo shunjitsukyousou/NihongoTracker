@@ -36,7 +36,6 @@ import {
 } from '../types';
 import {
   resolveProfileLayout,
-  PROFILE_WIDGET_META,
 } from '../utils/profileWidgets';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
@@ -144,11 +143,8 @@ function ProfileScreen() {
   const aboutPreviewHeight = 224;
   const [feedKind, setFeedKind] = useState<UnifiedFeedFilter>('all');
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
-  const canBulkEditLogs = Boolean(loggedUser?.username && username && loggedUser.username === username) ||
-    Boolean(loggedUser?.roles?.includes('admin'));
   const [visibleActivityCount, setVisibleActivityCount] = useState(limit);
   // The activity API needs a session, so anonymous visitors see only logs and achievements.
-  const canSeeActivities = Boolean(loggedUser);
 
   const feedKindOptions: Array<{
     label: string;
@@ -557,13 +553,13 @@ function ProfileScreen() {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(username && canSeeActivities),
+    enabled: Boolean(username),
     staleTime: 60_000,
   });
 
   // Other activities use the same search and date filters as achievements, on the client.
   const { pinnedActivity, filteredPosts } = useMemo(() => {
-    if (!canSeeActivities || !postPages) {
+    if (!postPages) {
       return { pinnedActivity: null, filteredPosts: [] as ISocialActivity[] };
     }
     const term = searchTerm.trim().toLowerCase();
@@ -610,7 +606,7 @@ function ProfileScreen() {
           return sortDirection === 'asc' ? -diff : diff;
         }),
     };
-  }, [canSeeActivities, postPages, searchTerm, dateRange, sortDirection, feedKind, filterType]);
+  }, [postPages, searchTerm, dateRange, sortDirection, feedKind, filterType]);
   // A pinned log shows above the feed, so it is not repeated in its place.
   const pinnedLogId = pinnedActivity?.log?._id ?? null;
 
@@ -703,7 +699,6 @@ function ProfileScreen() {
     setVisibleActivityCount((count) => count + limit);
   };
 
-  const isOwner = username === loggedUser?.username;
   const profileLayout = resolveProfileLayout(user?.profileLayout);
 
   // Left-column widgets keyed by id: rendered in the order/visibility the
@@ -718,14 +713,12 @@ function ProfileScreen() {
         <div className="card-body w-full p-4 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-2">
             <h2 className="card-title">About</h2>
-            {isOwner && (
-              <Link
-                to="/settings"
-                className="btn btn-ghost btn-xs text-primary"
-              >
-                Edit profile
-              </Link>
-            )}
+            <Link
+              to="/settings"
+              className="btn btn-ghost btn-xs text-primary"
+            >
+              Edit profile
+            </Link>
           </div>
           {aboutHtml ? (
             <div className="space-y-3">
@@ -763,7 +756,7 @@ function ProfileScreen() {
             </div>
           ) : (
             <p className="text-base-content/70 text-sm">
-              {isOwner ? 'Add a short introduction from Settings → Profile Information.' : 'This user has not added an about section yet.'}
+              Add a short introduction from Settings → Profile Information.
             </p>
           )}
         </div>
@@ -772,7 +765,6 @@ function ProfileScreen() {
     favorites: username ? (
       <FavoriteMedia
         favorites={user?.favorites ?? []}
-        isOwner={isOwner}
         username={username}
         blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
       />
@@ -859,7 +851,6 @@ function ProfileScreen() {
   // When none remain, collapse to a single centered column of just the activity.
   const leftWidgets = profileLayout.filter(({ id, visible }) => {
     if (!visible) return false;
-    if (PROFILE_WIDGET_META[id]?.ownerOnly && !isOwner) return false;
     return Boolean(widgetNodes[id]);
   });
   const hasLeftColumn = leftWidgets.length > 0;
@@ -1477,30 +1468,28 @@ function ProfileScreen() {
             ) : feedKind === 'logs' ? (
               // Show ONLY logs (original log card rendering)
               <>
-                {canBulkEditLogs && (
-                  <BulkLogToolbar
-                    shownIds={displayedLogs.map((log) => log._id)}
-                    loadAllIds={async () => {
-                      const all = await getUserLogsFn(username as string, {
-                        limit: 0,
-                        page: 1,
-                        search: searchTerm,
-                        type: filterType !== 'all' ? filterType : undefined,
-                        start: dateRange?.startDate?.toISOString(),
-                        end: dateRange?.endDate?.toISOString(),
-                        sortBy: backendSortBy,
-                        sortDirection: backendSortDirection,
-                      });
-                      return all.filter((log) => showUnknownDates || !log.unknownDate)
-                        .map((log) => log._id);
-                    }}
-                    selectedIds={selectedLogIds}
-                    setSelectedIds={setSelectedLogIds}
-                    scopeKey={JSON.stringify([username, searchTerm, filterType, dateFilter,
-                      customStartDate?.toISOString(), customEndDate?.toISOString(),
-                      showUnknownDates, backendSortBy, backendSortDirection])}
-                  />
-                )}
+                <BulkLogToolbar
+                  shownIds={displayedLogs.map((log) => log._id)}
+                  loadAllIds={async () => {
+                    const all = await getUserLogsFn(username as string, {
+                      limit: 0,
+                      page: 1,
+                      search: searchTerm,
+                      type: filterType !== 'all' ? filterType : undefined,
+                      start: dateRange?.startDate?.toISOString(),
+                      end: dateRange?.endDate?.toISOString(),
+                      sortBy: backendSortBy,
+                      sortDirection: backendSortDirection,
+                    });
+                    return all.filter((log) => showUnknownDates || !log.unknownDate)
+                      .map((log) => log._id);
+                  }}
+                  selectedIds={selectedLogIds}
+                  setSelectedIds={setSelectedLogIds}
+                  scopeKey={JSON.stringify([username, searchTerm, filterType, dateFilter,
+                    customStartDate?.toISOString(), customEndDate?.toISOString(),
+                    showUnknownDates, backendSortBy, backendSortDirection])}
+                />
                 {pinnedActivity && (
                   <ActivityCard activity={pinnedActivity} surface="default" pinned />
                 )}
@@ -1523,7 +1512,7 @@ function ProfileScreen() {
                         selectionMode={isMobileApp() && selectedLogIds.size > 0}
                       />
                     );
-                    return canBulkEditLogs ? (
+                    return (
                       <SelectableLogRow
                         key={entry.key}
                         ids={entry.logs.map((log) => log._id)}
@@ -1532,7 +1521,7 @@ function ProfileScreen() {
                       >
                         {card}
                       </SelectableLogRow>
-                    ) : card;
+                    );
                   })
                 ) : (
                   <div className="card w-full surface p-4">

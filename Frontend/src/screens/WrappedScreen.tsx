@@ -810,32 +810,30 @@ export default function WrappedScreen() {
               </option>
             ))}
           </DropdownSelect>
-          {loggedUser && (
-            <div className="flex gap-2">
-              {!isNativeApp() && (
-                <Button
-                  size="sm"
-                  appearance="outline"
-                  onClick={() => setExporting('download')}
-                  disabled={exporting !== null}
-                  loading={exporting === 'download'}
-                >
-                  <Download className="h-4 w-4" />
-                  Download
-                </Button>
-              )}
+          <div className="flex gap-2">
+            {!isNativeApp() && (
               <Button
                 size="sm"
-                variant="primary"
-                onClick={() => setExporting('share')}
+                appearance="outline"
+                onClick={() => setExporting('download')}
                 disabled={exporting !== null}
-                loading={exporting === 'share'}
+                loading={exporting === 'download'}
               >
-                <Share2 className="h-4 w-4" />
-                Share
+                <Download className="h-4 w-4" />
+                Download
               </Button>
-            </div>
-          )}
+            )}
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => setExporting('share')}
+              disabled={exporting !== null}
+              loading={exporting === 'share'}
+            >
+              <Share2 className="h-4 w-4" />
+              Share
+            </Button>
+          </div>
         </div>
         {card}
       </div>

@@ -6,6 +6,7 @@ import NativeShell from './native/NativeShell';
 import { isMobileApp } from './utils/nativeRuntime';
 import MobileBottomNav from './components/MobileBottomNav';
 import { useUserDataStore } from './store/userData';
+import LocalOwnerGate from './contexts/LocalOwnerGate';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const APP_NAME = 'NihongoTracker';
@@ -252,13 +253,13 @@ function App() {
   if (isMobileApp()) return <><TitleManager /><NativeShell /></>;
 
   return (
-    <div className={user ? 'app-shell mobile-nav-shell' : 'app-shell'}>
+    <div className="app-shell mobile-nav-shell">
       <TitleManager />
       <ScrollToTop />
-      <Header />
+      {user && <Header />}
       <ToastContainer autoClose={2000} position="bottom-right" />
       <main className="min-w-0 flex-1 bg-base-200">
-        <Outlet />
+        {user ? <Outlet /> : <LocalOwnerGate />}
       </main>
       <MobileBottomNav />
     </div>

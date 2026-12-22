@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Plus } from 'lucide-react';
 import { createMediaListFn, getUserMediaListsFn } from '../api/listsApi';
-import { useUserDataStore } from '../store/userData';
 import MediaListCard from '../components/MediaListCard';
 import MediaListFormModal, {
   MediaListFormValues,
@@ -15,10 +14,8 @@ function UserListsScreen() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useUserDataStore();
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const isOwnProfile = currentUser?.username === username;
 
   const { data, isLoading } = useQuery({
     queryKey: ['userMediaLists', username],
@@ -44,15 +41,13 @@ function UserListsScreen() {
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-6">
           <h2 className="text-2xl font-bold">Lists</h2>
-          {isOwnProfile && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus className="w-4 h-4" /> New list
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="w-4 h-4" /> New list
+          </button>
         </div>
 
         {isLoading ? (
@@ -61,7 +56,7 @@ function UserListsScreen() {
           </div>
         ) : lists.length === 0 ? (
           <p className="text-base-content/70 py-12 text-center">
-            {isOwnProfile ? 'You have not created any lists yet.' : 'This user has no public lists.'}
+            You have not created any lists yet.
           </p>
         ) : (
           <div className="border-t border-base-content/10">

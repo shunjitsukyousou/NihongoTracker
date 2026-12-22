@@ -544,8 +544,6 @@ function MediaDetails() {
           : { label: 'Not started', className: 'badge-ghost' };
     }
   })();
-  const isOwnProfile =
-    !!currentUser?.username && (!username || currentUser.username === username);
   const useCurrentVolumeProgress =
     isVolumeBasedMedia && currentVolumeCharCount > 0;
   const progressCharsRead = isVolumeBasedMedia
@@ -569,7 +567,6 @@ function MediaDetails() {
 
   useEffect(() => {
     if (
-      !isOwnProfile ||
       !shouldAutoCompleteMedia ||
       !mediaDocument?.contentId ||
       !mediaDocument?.type
@@ -591,7 +588,6 @@ function MediaDetails() {
     });
   }, [
     autoCompleteMedia,
-    isOwnProfile,
     mediaDocument?.contentId,
     mediaDocument?.type,
     shouldAutoCompleteMedia,
@@ -608,7 +604,6 @@ function MediaDetails() {
 
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
-  const canBulkEditLogs = isOwnProfile || Boolean(currentUser?.roles?.includes('admin'));
   const canManageJitenLink =
     currentUser?.roles === 'admin' || currentUser?.roles === 'mod';
   const supportsJitenLink = Boolean(
@@ -2025,20 +2020,18 @@ function MediaDetails() {
                 {logsArray.length > 0 ? (
                   filteredLogs.length > 0 ? (
                     <div className="space-y-3">
-                      {canBulkEditLogs && (
-                        <BulkLogToolbar
-                          shownIds={visibleLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
-                          loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
-                          selectedIds={selectedLogIds}
-                          setSelectedIds={setSelectedLogIds}
-                          scopeKey={JSON.stringify([username, mediaDocument?.contentId,
-                            mediaDocument?.type, searchTerm, dateFilter,
-                            customStartDate?.toISOString(), customEndDate?.toISOString(),
-                            sortBy, sortDirection])}
-                        />
-                      )}
+                      <BulkLogToolbar
+                        shownIds={visibleLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
+                        loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
+                        selectedIds={selectedLogIds}
+                        setSelectedIds={setSelectedLogIds}
+                        scopeKey={JSON.stringify([username, mediaDocument?.contentId,
+                          mediaDocument?.type, searchTerm, dateFilter,
+                          customStartDate?.toISOString(), customEndDate?.toISOString(),
+                          sortBy, sortDirection])}
+                      />
                       {visibleLogs.map((log) => (
-                        canBulkEditLogs && !log.offlineStatus ? (
+                        !log.offlineStatus ? (
                           <SelectableLogRow
                             key={log._id}
                             ids={[log._id]}

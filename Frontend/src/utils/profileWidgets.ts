@@ -5,8 +5,6 @@ interface ProfileWidgetMeta {
   label: string;
   /** Set only when the label does not explain what the widget shows. */
   description?: string;
-  /** Only shown on the owner's own profile (never rendered for other visitors). */
-  ownerOnly?: boolean;
 }
 
 // Order here is the canonical default order of the left column on the profile.
@@ -45,7 +43,6 @@ export const PROFILE_WIDGETS: ProfileWidgetMeta[] = [
     id: 'immersionGoals',
     label: 'Immersion Goals',
 
-    ownerOnly: true,
   },
   {
     id: 'achievements',

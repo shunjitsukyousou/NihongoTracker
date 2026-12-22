@@ -2742,7 +2742,6 @@ type SortableWidgetRowProps = {
   label: string;
   description?: string;
   visible: boolean;
-  ownerOnly?: boolean;
   onToggle: () => void;
 };
 
@@ -2751,7 +2750,6 @@ function SortableWidgetRow({
   label,
   description,
   visible,
-  ownerOnly,
   onToggle,
 }: SortableWidgetRowProps) {
   const {
@@ -2787,14 +2785,7 @@ function SortableWidgetRow({
         <GripVertical className="h-4 w-4" />
       </button>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate font-medium">{label}</span>
-          {ownerOnly && (
-            <span className="badge badge-ghost badge-xs shrink-0">
-              Only you
-            </span>
-          )}
-        </div>
+        <span className="block truncate font-medium">{label}</span>
         {description && (
           <p className="truncate text-xs text-base-content/70">{description}</p>
         )}
@@ -2930,7 +2921,6 @@ function ProfileLayoutEditor() {
                       meta.description
                     }
                     visible={w.visible}
-                    ownerOnly={meta.ownerOnly}
                     onToggle={() => toggleVisibility(w.id)}
                   />
                 );

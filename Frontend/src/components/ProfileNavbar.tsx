@@ -21,12 +21,6 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
   const location = useLocation();
   const loggedUser = useUserDataStore((state) => state.user);
   const isAdmin = loggedUser?.roles?.includes('admin');
-  const viewedUsername = username?.toLowerCase();
-  const loggedUsername = loggedUser?.username?.toLowerCase();
-  const isOwnProfile =
-    Boolean(viewedUsername) &&
-    Boolean(loggedUsername) &&
-    viewedUsername === loggedUsername;
   const featureFlags = useFeatureFlags();
   // Admins see Wrapped before it is turned on, so they can check it.
   const showWrappedTab = featureFlags.wrapped || Boolean(isAdmin);
@@ -58,7 +52,7 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
     <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
       <nav className="flex flex-col gap-2">
         {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).filter((tab) => tab !== 'wrapped' || showWrappedTab).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{tab === 'list' ? 'Immersion List' : TAB_LABELS[tab]}</Link>)}
-        {isOwnProfile && <Link to="/settings" className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}><Settings className="h-5 w-5" />Settings</Link>}
+        <Link to="/settings" className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}><Settings className="h-5 w-5" />Settings</Link>
       </nav>
     </Modal>
   </>;

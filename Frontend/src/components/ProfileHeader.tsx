@@ -60,11 +60,11 @@ export default function ProfileHeader() {
 
     return () => {
       window.removeEventListener('themeChange', applyProfileTheme);
-      const visitor = useUserDataStore.getState().user;
+      const owner = useUserDataStore.getState().user;
       applyAppTheme(
         localStorage.getItem('theme') || 'system',
-        canManageCustomThemes(visitor)
-          ? getSelectedCustomTheme(visitor?.settings)
+        canManageCustomThemes(owner)
+          ? getSelectedCustomTheme(owner?.settings)
           : undefined,
       );
     };
@@ -90,7 +90,6 @@ export default function ProfileHeader() {
     user?.signature?.stat,
     user?.signature?.value
   );
-  const isOwnProfile = currentUser?.username === user?.username;
 
   return (
     // The owner's profile accent stays scoped here when no full profile theme
@@ -119,11 +118,7 @@ export default function ProfileHeader() {
             avatar and name stay above the ambient effect. */}
         <div className="relative z-[1] flex flex-col justify-end size-full bg-linear-to-t from-shadow/[0.6] to-40% bg-cover">
           <div
-            className={`native-profile-identity flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2 ${
-              currentUser && user && !isOwnProfile
-                ? 'native-profile-identity-other'
-                : ''
-            }`}
+            className="native-profile-identity flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
           >
             <div className="native-profile-avatar">
               {isLoadingUser ? (
@@ -177,26 +172,22 @@ export default function ProfileHeader() {
               )}
             </div>
             <div className="native-profile-actions flex items-center gap-2 sm:ml-auto">
-              {currentUser && isOwnProfile && (
-                <Link
-                  to="/recommendations"
-                  className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
-                >
-                  <Inbox className="h-4 w-4" />
-                  Recommendations
-                </Link>
-              )}
-              {currentUser && isOwnProfile && (
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
-                  title="Share stats as an image"
-                >
-                  <Share2 className="h-4 w-4" />
-                  Share stats
-                </button>
-              )}
+              <Link
+                to="/recommendations"
+                className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
+              >
+                <Inbox className="h-4 w-4" />
+                Recommendations
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
+                title="Share stats as an image"
+              >
+                <Share2 className="h-4 w-4" />
+                Share stats
+              </button>
             </div>
           </div>
         </div>

@@ -33,7 +33,6 @@ import {
   updateMediaListFn,
 } from '../api/listsApi';
 import { IMediaListEntry } from '../types';
-import { useUserDataStore } from '../store/userData';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
@@ -172,7 +171,6 @@ function MediaListDetailScreen() {
   const { listId } = useParams<{ listId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useUserDataStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [draftEntries, setDraftEntries] = useState<IMediaListEntry[]>([]);
@@ -185,7 +183,6 @@ function MediaListDetailScreen() {
   });
 
   const list = data?.list;
-  const isOwner = !!currentUser && list?.user?._id === currentUser._id;
 
   useEffect(() => {
     if (list?.entries) setDraftEntries(list.entries);
@@ -328,7 +325,7 @@ function MediaListDetailScreen() {
           )}
 
           <div className="flex flex-wrap items-center gap-2 mt-5">
-            {isOwner && !isEditing && (
+            {!isEditing && (
               <>
                 <button
                   type="button"
@@ -365,7 +362,7 @@ function MediaListDetailScreen() {
               </>
             )}
 
-            {isOwner && isEditing && (
+            {isEditing && (
               <>
                 <button
                   type="button"

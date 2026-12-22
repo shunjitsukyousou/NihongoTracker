@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLog, expect, test } from './test';
 
-/** Opens the edit form of the only log on the profile. */
+/** Opens the edit form of the only log on the profile. The first page of a new browser can be the profile. */
 async function openEdit(page: Page) {
   await page.goto('/user/learner');
   const log = page.getByRole('article', { name: 'Log entry: Podcast' });

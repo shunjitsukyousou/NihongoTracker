@@ -3,7 +3,7 @@ import React, { useEffect, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
-import { getMyAchievementsFn, getUserAchievementsFn } from '../api/trackerApi';
+import { getMyAchievementsFn } from '../api/trackerApi';
 import AchievementCard from '../components/achievements/AchievementCard';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import {
@@ -96,7 +96,6 @@ export default function AchievementsScreen() {
   const { username: routeUsername } = useParams<{ username?: string }>();
   const { user: loggedUser } = useUserDataStore();
   const username = routeUsername ?? loggedUser?.username;
-  const isOwner = !routeUsername || routeUsername === loggedUser?.username;
 
   const [filterCategory, setFilterCategory] = useState<
     AchievementCategory | 'all'
@@ -119,12 +118,8 @@ export default function AchievementsScreen() {
     };
   }, [username]);
 
-  const queryFn = isOwner
-    ? getMyAchievementsFn
-    : () => getUserAchievementsFn(username!);
-  const queryKey = isOwner
-    ? ['myAchievements']
-    : ['userAchievements', username];
+  const queryFn = getMyAchievementsFn;
+  const queryKey = ['myAchievements'];
 
   const {
     data: achievements,

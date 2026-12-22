@@ -89,9 +89,6 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
   const timeZone =
     loggedInUser?.settings?.timezone ||
     Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const canManageGoals = Boolean(
-    username && loggedInUser?.username === username
-  );
 
   const queryClient = useQueryClient();
 
@@ -256,11 +253,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     );
   }
 
-  if (!hasAnyActiveGoals && !canManageGoals) {
-    return null;
-  }
 
-  if (!hasAnyActiveGoals && canManageGoals) {
+  if (!hasAnyActiveGoals) {
     return (
       <>
         <div className="card surface">
@@ -299,15 +293,13 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
           <div className="card-body">
             <div className="flex justify-between items-center mb-6">
               <h2 className="card-title text-2xl">Immersion Goals</h2>
-              {canManageGoals && (
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  className="btn btn-ghost btn-sm"
-                  title="Manage Goals"
-                >
-                  <Settings className="w-5 h-5" />
-                </button>
-              )}
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="btn btn-ghost btn-sm"
+                title="Manage Goals"
+              >
+                <Settings className="w-5 h-5" />
+              </button>
             </div>
 
             {[
@@ -396,14 +388,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 {activeLongTermGoals.length}
               </span>
             </div>
-            {canManageGoals && (
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="btn btn-ghost btn-xs sm:btn-sm"
-              >
-                Manage Goals
-              </button>
-            )}
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="btn btn-ghost btn-xs sm:btn-sm"
+            >
+              Manage Goals
+            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
@@ -539,40 +529,38 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                         </div>
                       </div>
 
-                      {canManageGoals && (
-                        <div className="dropdown dropdown-end">
-                          <div
-                            tabIndex={0}
-                            role="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                          >
-                            <EllipsisVertical className="w-4 h-4" />
-                          </div>
-                          <ul
-                            tabIndex={0}
-                            className="dropdown-content menu surface-raised z-[1] w-36 p-1"
-                          >
-                            <li>
-                              <button
-                                onClick={() => handleEditGoal(goal)}
-                                className="flex items-center gap-2 text-sm"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                Edit
-                              </button>
-                            </li>
-                            <li>
-                              <button
-                                onClick={() => handleDeleteGoal(goal._id)}
-                                className="flex items-center gap-2 text-sm text-error"
-                              >
-                                <Trash className="w-3.5 h-3.5" />
-                                Delete
-                              </button>
-                            </li>
-                          </ul>
+                      <div className="dropdown dropdown-end">
+                        <div
+                          tabIndex={0}
+                          role="button"
+                          className="btn btn-ghost btn-xs btn-square"
+                        >
+                          <EllipsisVertical className="w-4 h-4" />
                         </div>
-                      )}
+                        <ul
+                          tabIndex={0}
+                          className="dropdown-content menu surface-raised z-[1] w-36 p-1"
+                        >
+                          <li>
+                            <button
+                              onClick={() => handleEditGoal(goal)}
+                              className="flex items-center gap-2 text-sm"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              Edit
+                            </button>
+                          </li>
+                          <li>
+                            <button
+                              onClick={() => handleDeleteGoal(goal._id)}
+                              className="flex items-center gap-2 text-sm text-error"
+                            >
+                              <Trash className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          </li>
+                        </ul>
+                      </div>
                     </div>
 
                     {progress && (
@@ -736,7 +724,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
             })}
           </div>
 
-          {activeLongTermGoals.length > 3 && canManageGoals && (
+          {activeLongTermGoals.length > 3 && (
             <div className="text-center pt-2">
               <button
                 onClick={() => setIsModalOpen(true)}
@@ -749,14 +737,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
         </div>
       )}
 
-      {canManageGoals && (
-        <GoalsModal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          goals={goalsData?.goals || []}
-          username={username}
-        />
-      )}
+      <GoalsModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        goals={goalsData?.goals || []}
+        username={username}
+      />
 
       {isEditModalOpen && editingGoal && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">

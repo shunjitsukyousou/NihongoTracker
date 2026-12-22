@@ -6,13 +6,9 @@ import {
   Settings,
   ChartLine,
   List,
-  House,
   Menu,
   X,
   Search,
-  Sun,
-  Moon,
-  SunMoon,
   Bell,
   Layers,
   Compass,
@@ -26,20 +22,10 @@ import SearchModal from './SearchModal';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
-import { applyAppTheme } from '../utils/appTheme';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 
-const THEME_MODE_LABELS = {
-  dark: 'dark',
-  light: 'light',
-  system: 'system',
-  custom: 'custom',
-};
-
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
-
-const THEME_CYCLE: ThemeMode[] = ['dark', 'light', 'system'];
 
 const normalizeThemeMode = (theme: string | null | undefined): ThemeMode => {
   if (
@@ -138,23 +124,6 @@ function Header() {
     };
   }, [themeMode]);
 
-  function toggleTheme() {
-    const currentIndex = THEME_CYCLE.indexOf(themeMode);
-    const nextTheme = THEME_CYCLE[(currentIndex + 1) % THEME_CYCLE.length];
-    setThemeMode(nextTheme);
-    applyAppTheme(nextTheme);
-    localStorage.setItem('theme', nextTheme);
-    window.dispatchEvent(new CustomEvent('themeChange', { detail: nextTheme }));
-  }
-
-  const themeIcon =
-    themeMode === 'system' ? (
-      <SunMoon className="w-5 h-5" />
-    ) : themeMode === 'dark' ? (
-      <Moon className="w-5 h-5" />
-    ) : (
-      <Sun className="w-5 h-5" />
-    );
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -165,6 +134,8 @@ function Header() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  if (!user) return null;
 
   return (
     <div className="relative">
@@ -183,9 +154,7 @@ function Header() {
               aria-label="Primary navigation"
               aria-haspopup="dialog"
               onClick={() => navigationDialogRef.current?.showModal()}
-              className={`btn btn-ghost ${
-                user ? 'min-[1450px]:hidden' : 'xl:hidden'
-              }`}
+              className="btn btn-ghost min-[1450px]:hidden"
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -208,7 +177,6 @@ function Header() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-            {user ? (
               <ul
                 className="menu min-h-0 w-full flex-1 overflow-y-auto p-4"
                 onClick={closeNavigationOnLinkClick}
@@ -311,31 +279,6 @@ function Header() {
                   </Link>
                 </li>
               </ul>
-            ) : (
-              <ul
-                className="menu min-h-0 w-full flex-1 overflow-y-auto p-4"
-                onClick={closeNavigationOnLinkClick}
-              >
-                <li>
-                  <Link
-                    to="/"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <House className="text-lg" />
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/browse"
-                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
-                  >
-                    <Compass className="w-4 h-4" />
-                    Browse
-                  </Link>
-                </li>
-              </ul>
-            )}
               </div>
               <form method="dialog" className="modal-backdrop">
                 <button aria-label="Close">
@@ -351,7 +294,6 @@ function Header() {
             NT
           </Link>
         </div>
-        {user ? (
           <div className="hidden xl:inline-flex flex-none justify-center">
             <ul className="inline-flex flex-row gap-1 min-[1450px]:gap-3 min-[1600px]:gap-6">
               <li>
@@ -406,28 +348,6 @@ function Header() {
               </li>
             </ul>
           </div>
-        ) : (
-          <div className="navbar-center hidden xl:flex flex-none justify-center">
-            <ul className="inline-flex flex-row gap-6">
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/"
-                >
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link
-                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                  to="/browse"
-                >
-                  Browse
-                </Link>
-              </li>
-            </ul>
-          </div>
-        )}
 
         <div className="navbar-end flex-1 w-auto gap-1 sm:gap-3 mx-1 sm:mx-3">
           <button
@@ -446,8 +366,6 @@ function Header() {
             </span>
           </button>
 
-          {user && (
-            <>
               <Link
                 to="/notifications"
                 className="btn btn-ghost btn-sm sm:btn-md btn-circle md:hidden relative"
@@ -464,11 +382,7 @@ function Header() {
               <div className="hidden md:block">
                 <NotificationBell />
               </div>
-            </>
-          )}
 
-          {user ? (
-            <>
               <Link
                 className="btn btn-primary btn-sm sm:btn-md hidden md:inline-flex"
                 to="/log"
@@ -505,18 +419,6 @@ function Header() {
                   containerClassName="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
                 />
               </Link>
-            </>
-          ) : (
-            <>
-              <button
-                className="btn btn-ghost btn-sm sm:btn-md btn-circle"
-                onClick={toggleTheme}
-                aria-label={`Theme: ${THEME_MODE_LABELS[themeMode]}. Click to cycle dark, light, system.`}
-              >
-                {themeIcon}
-              </button>
-            </>
-          )}
         </div>
       </div>
 

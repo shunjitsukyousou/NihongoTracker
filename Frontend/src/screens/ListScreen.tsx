@@ -242,7 +242,6 @@ function ListScreen() {
     MEDIA_TYPES.length,
   ]);
 
-  const isOwnProfile = user?.username === username;
 
   useEffect(() => {
     setSelectedKeys(new Set());
@@ -250,7 +249,7 @@ function ListScreen() {
   }, [username, user?._id]);
 
   const onToggleSelection = (media: IMediaDocument) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     const key = mediaSelectionKey(media);
     setSelectedKeys((previous) => {
       const next = new Set(previous);
@@ -300,7 +299,7 @@ function ListScreen() {
     media: IMediaDocument,
     newStatus: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
   ) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     updateStatusMutation.mutate({
       mediaId: media.contentId,
       type: media.type,
@@ -348,7 +347,7 @@ function ListScreen() {
   });
 
   const handleRemoveMedia = (media: IMediaDocument) => {
-    if (!isOwnProfile || batchBusy) return;
+    if (batchBusy) return;
     setRemoveWithLogs(false);
     setMediaToRemove(media);
   };
@@ -902,77 +901,75 @@ function ListScreen() {
                   {searchQuery && ` for "${searchQuery}"`}
                 </p>
               </div>
-              {isOwnProfile && (
-                <div className="mt-4 space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      appearance="outline"
-                      size="sm"
-                      disabled={
-                        batchBusy ||
-                        updateStatusMutation.isPending ||
-                        removeMediaMutation.isPending
-                      }
-                      onClick={() => {
-                        setSelectionMode((previous) => !previous);
-                        setSelectedKeys(new Set());
-                      }}
-                    >
-                      {selectionMode
-                        ? 'Exit selection'
-                        : 'Select items'}
-                    </Button>
-                    {selectionMode && (
-                      <>
-                        <Button
-                          appearance="outline"
-                          size="sm"
-                          disabled={
-                            batchBusy || filteredAndSortedMedia.length === 0
-                          }
-                          onClick={() =>
-                            setSelectedKeys(
-                              (previous) =>
-                                new Set([
-                                  ...previous,
-                                  ...filteredAndSortedMedia.map(
-                                    mediaSelectionKey,
-                                  ),
-                                ]),
-                            )
-                          }
-                        >
-                          Select visible
-                        </Button>
-                      </>
-                    )}
-                  </div>
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    appearance="outline"
+                    size="sm"
+                    disabled={
+                      batchBusy ||
+                      updateStatusMutation.isPending ||
+                      removeMediaMutation.isPending
+                    }
+                    onClick={() => {
+                      setSelectionMode((previous) => !previous);
+                      setSelectedKeys(new Set());
+                    }}
+                  >
+                    {selectionMode
+                      ? 'Exit selection'
+                      : 'Select items'}
+                  </Button>
                   {selectionMode && (
-                    <ImmersionListBatchActions
-                      username={username!}
-                      selectedMedia={selectedMedia}
-                      hiddenCount={selectedMedia.length - visibleSelectedCount}
-                      statusOptions={Object.entries(STATUS_CONFIG).map(
-                        ([value, config]) => ({
-                          value: value as MediaStatusPayload['status'],
-                          label: config.label,
-                        }),
-                      )}
-                      onComplete={(keys) =>
-                        setSelectedKeys(
-                          (previous) =>
-                            new Set(
-                              [...previous].filter(
-                                (key) => !keys.includes(key),
-                              ),
-                            ),
-                        )
-                      }
-                      onBusyChange={setBatchBusy}
-                    />
+                    <>
+                      <Button
+                        appearance="outline"
+                        size="sm"
+                        disabled={
+                          batchBusy || filteredAndSortedMedia.length === 0
+                        }
+                        onClick={() =>
+                          setSelectedKeys(
+                            (previous) =>
+                              new Set([
+                                ...previous,
+                                ...filteredAndSortedMedia.map(
+                                  mediaSelectionKey,
+                                ),
+                              ]),
+                          )
+                        }
+                      >
+                        Select visible
+                      </Button>
+                    </>
                   )}
                 </div>
-              )}
+                {selectionMode && (
+                  <ImmersionListBatchActions
+                    username={username!}
+                    selectedMedia={selectedMedia}
+                    hiddenCount={selectedMedia.length - visibleSelectedCount}
+                    statusOptions={Object.entries(STATUS_CONFIG).map(
+                      ([value, config]) => ({
+                        value: value as MediaStatusPayload['status'],
+                        label: config.label,
+                      }),
+                    )}
+                    onComplete={(keys) =>
+                      setSelectedKeys(
+                        (previous) =>
+                          new Set(
+                            [...previous].filter(
+                              (key) => !keys.includes(key),
+                            ),
+                          ),
+                      )
+                    }
+                    onBusyChange={setBatchBusy}
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1021,7 +1018,6 @@ function ListScreen() {
                       key={mediaSelectionKey(item)}
                       media={item}
                       {...selectionProps}
-                      isOwnProfile={!!isOwnProfile}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
                       onLogMedia={handleOpenQuickLog}
@@ -1036,7 +1032,6 @@ function ListScreen() {
                       key={mediaSelectionKey(item)}
                       media={item}
                       {...selectionProps}
-                      isOwnProfile={!!isOwnProfile}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
                       onLogMedia={handleOpenQuickLog}
@@ -1077,7 +1072,6 @@ function ListScreen() {
                     mediaList={mediaList}
                     viewMode={viewMode}
                     count={mediaList.length}
-                    isOwnProfile={!!isOwnProfile}
                     onSetStatus={handleSetStatus}
                     pendingToggleId={pendingToggleId}
                     onLogMedia={handleOpenQuickLog}
@@ -1099,7 +1093,6 @@ function MediaGroup({
   mediaList,
   viewMode,
   count,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1110,7 +1103,6 @@ function MediaGroup({
   mediaList: (IMediaDocument & { category: string })[];
   viewMode: ViewMode;
   count: number;
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1195,7 +1187,6 @@ function MediaGroup({
               key={mediaSelectionKey(item)}
               media={item}
               {...selectionProps}
-              isOwnProfile={isOwnProfile}
               onSetStatus={onSetStatus}
               pendingToggleId={pendingToggleId}
               onLogMedia={onLogMedia}
@@ -1210,7 +1201,6 @@ function MediaGroup({
               key={mediaSelectionKey(item)}
               media={item}
               {...selectionProps}
-              isOwnProfile={isOwnProfile}
               onSetStatus={onSetStatus}
               pendingToggleId={pendingToggleId}
               onLogMedia={onLogMedia}
@@ -1225,7 +1215,6 @@ function MediaGroup({
 
 function MediaCard({
   media,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1236,7 +1225,6 @@ function MediaCard({
   batchBusy,
 }: MediaSelectionProps & {
   media: IMediaDocument & { category: string };
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1253,7 +1241,7 @@ function MediaCard({
   const navigate = useNavigate();
 
   const handleCardClick = () => {
-    if (isOwnProfile && selectionMode) {
+    if (selectionMode) {
       onToggleSelection(media);
       return;
     }
@@ -1336,7 +1324,7 @@ function MediaCard({
       className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg'} ${config.border} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
     >
-      {isOwnProfile && selectionMode && (
+      {selectionMode && (
         <label
           className="absolute top-2 left-2 z-40 surface p-2 cursor-pointer"
           onClick={(event) => event.stopPropagation()}
@@ -1351,7 +1339,7 @@ function MediaCard({
           />
         </label>
       )}
-      {isOwnProfile && !selectionMode && !hasStatus && (
+      {!selectionMode && !hasStatus && (
         <button
           type="button"
           className="btn btn-ghost btn-xs btn-circle native-compact-touch absolute top-2 right-2 z-40 bg-base-100/80 border-base-300 text-error"
@@ -1367,7 +1355,7 @@ function MediaCard({
         </button>
       )}
       {/* Status dropdown button at the top right */}
-      {isOwnProfile && !selectionMode && hasStatus && (
+      {!selectionMode && hasStatus && (
         <div
           className="dropdown dropdown-end absolute top-2 right-2 z-40"
           onClick={(e) => e.stopPropagation()}
@@ -1472,7 +1460,7 @@ function MediaCard({
           </div>
         </div>
 
-        {isOwnProfile && !selectionMode && (
+        {!selectionMode && (
           <button
             type="button"
             className={`btn btn-primary btn-sm btn-circle native-compact-touch absolute bottom-2 right-2 z-20 shadow-sm transition-opacity duration-300 ${isStatusMenuOpen ? 'pointer-events-none opacity-0' : 'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100'}`}
@@ -1522,7 +1510,6 @@ function MediaCard({
 
 function MediaListItem({
   media,
-  isOwnProfile,
   onSetStatus,
   pendingToggleId,
   onLogMedia,
@@ -1533,7 +1520,6 @@ function MediaListItem({
   batchBusy,
 }: MediaSelectionProps & {
   media: IMediaDocument & { category: string };
-  isOwnProfile: boolean;
   onSetStatus: (
     media: IMediaDocument,
     status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
@@ -1611,7 +1597,7 @@ function MediaListItem({
   })();
 
   const handleCardClick = () => {
-    if (isOwnProfile && selectionMode) {
+    if (selectionMode) {
       onToggleSelection(media);
       return;
     }
@@ -1662,7 +1648,7 @@ function MediaListItem({
     >
       <div className="card-body p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">
-          {isOwnProfile && selectionMode && (
+          {selectionMode && (
             <label
               className="self-start p-2 cursor-pointer"
               onClick={(event) => event.stopPropagation()}
@@ -1757,7 +1743,7 @@ function MediaListItem({
             </div>
           </div>
 
-          {isOwnProfile && !selectionMode && (
+          {!selectionMode && (
             <div
               className={
                 hasStatus

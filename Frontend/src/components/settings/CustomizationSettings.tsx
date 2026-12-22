@@ -617,7 +617,7 @@ export default function CustomizationSettings() {
             Profile accent
           </h2>
           <p className="text-sm text-base-content/70">
-            Recolors your whole profile page for visitors: heatmap, progress bars, buttons and highlights.
+            Recolors your whole profile page: heatmap, progress bars, buttons and highlights.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.profileAccents.map((option) =>
