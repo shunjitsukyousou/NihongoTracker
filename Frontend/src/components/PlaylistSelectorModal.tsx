@@ -16,6 +16,7 @@ import {
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { plural } from '../utils/plural';
+import { remainingRows } from '../utils/playlistRows';
 
 // ─── Per-video overrides ──────────────────────────────────────────────────────
 
@@ -190,8 +191,10 @@ interface PlaylistSelectorModalProps {
   isFetching?: boolean;
   playlistResult: IPlaylistResult | null;
   onClose: () => void;
-  /** Called with the list of selected videos plus their per-video overrides */
-  onConfirm: (selected: PlaylistVideoWithOverride[]) => void;
+  /** Logs the selected videos with their changes. Returns the videos that failed, which stay in the list. */
+  onConfirm: (
+    selected: PlaylistVideoWithOverride[]
+  ) => Promise<PlaylistVideoWithOverride[]>;
   isSubmitting?: boolean;
 }
 
@@ -297,6 +300,14 @@ export default function PlaylistSelectorModal({
     []
   );
 
+  const confirm = async () => {
+    const selected = rows.filter((row) => row.selected);
+    const failed = await onConfirm(selected);
+    if (!failed.length) return;
+    setRows((prev) => remainingRows(prev, selected, failed));
+    setEditingIndex(null);
+  };
+
   const selectedCount = rows.filter((r) => r.selected).length;
   const allSelected = rows.length > 0 && rows.every((r) => r.selected);
 
@@ -319,8 +330,7 @@ export default function PlaylistSelectorModal({
             </h2>
             {!isFetching && playlistResult && (
               <p className="text-sm text-base-content/70 mt-0.5">
-                {playlistResult.videos.length} video
-                {playlistResult.videos.length !== 1 ? 's' : ''} •{' '}
+                {rows.length} {plural(rows.length, 'video', 'videos')} •{' '}
                 {selectedCount} selected
               </p>
             )}
@@ -503,7 +513,7 @@ export default function PlaylistSelectorModal({
                 type="button"
                 className="btn btn-primary btn-sm gap-2"
                 disabled={selectedCount === 0 || isSubmitting}
-                onClick={() => onConfirm(rows.filter((r) => r.selected))}
+                onClick={() => void confirm()}
               >
                 {isSubmitting ? (
                   <>
