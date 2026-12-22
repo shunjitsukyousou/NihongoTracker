@@ -59,11 +59,11 @@ async fn fills_the_catalogue_once_a_week() {
     assert_eq!(sources.take(""), 0, "the file keeps the titles and the time");
     assert_eq!(get(&router(again, None), "/media/browse").await, found);
 
-    fs::write(&file, "damaged").unwrap();
-    for end in ["-wal", "-shm"] {
-        let _ = fs::remove_file(format!("{}{end}", file.display()));
-    }
-    assert_eq!(get(&router(open(), None), "/media/browse").await["items"], json!([]));
+    // The server still has the first file open, and Windows does not let the test delete its log.
+    let damaged = file.with_file_name("damaged.db");
+    fs::write(&damaged, "damaged").unwrap();
+    let empty = app_with(Store::in_memory().unwrap(), config.clone(), Catalogue::open(&damaged));
+    assert_eq!(get(&router(empty, None), "/media/browse").await["items"], json!([]));
     let _ = fs::remove_dir_all(file.parent().unwrap());
 }
 
