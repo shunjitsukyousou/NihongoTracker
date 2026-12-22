@@ -1,11 +1,10 @@
 //! The catalogue of popular titles.
-mod common;
 
 use std::fs;
 
 use axum::Router;
-use common::sources::Sources;
-use common::{add, app_with, call, get, server_with};
+use crate::common::sources::Sources;
+use crate::common::{add, app_with, call, get, server_with};
 use nihongotracker::api::{router, App};
 use nihongotracker::catalogue::Catalogue;
 use nihongotracker::log::new_id;

@@ -1,12 +1,11 @@
 //! Search, title pages, lists, and the feed.
-mod common;
 
 use std::fs;
 
 use axum::Router;
 use chrono::{Duration, Utc};
-use common::sources::Sources;
-use common::{add, call, get, new_server, server_with};
+use crate::common::sources::Sources;
+use crate::common::{add, call, get, new_server, server_with};
 use nihongotracker::log::{date_text, new_id};
 use nihongotracker::store::Store;
 use serde_json::{json, Value};

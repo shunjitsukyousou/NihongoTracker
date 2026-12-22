@@ -1,10 +1,8 @@
-mod common;
-
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
 use chrono::{Days, Duration, Utc};
-use common::{add, call, get, new_server, send, server};
+use crate::common::{add, call, get, new_server, send, server};
 use nihongotracker::log::date_text;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
