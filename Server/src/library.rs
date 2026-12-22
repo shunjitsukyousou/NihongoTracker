@@ -37,9 +37,12 @@ const FEATURES_AT_ONCE: usize = 25;
 #[derive(Clone, Default)]
 struct Found {
     media: Arc<Vec<Value>>,
-    /// The source did not answer, so `media` says nothing.
-    failed: bool,
+    /// The names of the sources that did not answer, so titles can be missing.
+    failed: Vec<&'static str>,
 }
+
+/// The titles of one type, and the names of the sources that did not answer.
+type Answer = (Vec<Value>, Vec<&'static str>);
 
 /// A source of books that the owner chose for a search.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,6 +67,8 @@ pub struct Results {
     pub titles: Vec<(f64, Value)>,
     /// A source did not answer, so titles can be missing.
     pub incomplete: bool,
+    /// The names of these sources.
+    pub failed: Vec<&'static str>,
 }
 
 /// The type and the ID of a title.
@@ -121,16 +126,19 @@ impl Twins {
     }
 }
 
-/// Joins two sources. One source can fail, but not both.
-fn either(a: Result<Vec<Value>>, b: Result<Vec<Value>>) -> Result<Vec<Value>> {
-    match (a, b) {
-        (Ok(mut a), Ok(b)) => {
-            a.extend(b);
-            Ok(a)
+/// Joins sources. A source that fails does not hide the titles of the others.
+fn joined(answers: impl IntoIterator<Item = (&'static str, Result<Vec<Value>>)>) -> Answer {
+    let (mut media, mut failed) = (Vec::new(), Vec::new());
+    for (name, answer) in answers {
+        match answer {
+            Ok(found) => media.extend(found),
+            Err(error) => {
+                crate::problems::report(format!("The search of {name} failed: {error}"));
+                failed.push(name);
+            }
         }
-        (Ok(found), Err(_)) | (Err(_), Ok(found)) => Ok(found),
-        (Err(error), Err(_)) => Err(error),
     }
+    (media, failed)
 }
 
 impl Library {
@@ -175,68 +183,72 @@ impl Library {
 
     /// Asks a second source when the first one fails or has no book. Without a key, Google Books
     /// refuses most requests, so it comes last then. A chosen source answers alone.
-    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
+    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
+        const OPEN_LIBRARY: &str = "Open Library";
+        const GOOGLE_BOOKS: &str = "Google Books";
         match source {
-            Some(BookSource::OpenLibrary) => return self.sources.search_open_library(query, wanted).await,
-            Some(BookSource::GoogleBooks) => return self.google_books(query, wanted).await,
+            Some(BookSource::OpenLibrary) => {
+                return joined([(OPEN_LIBRARY, self.sources.search_open_library(query, wanted).await)]);
+            }
+            Some(BookSource::GoogleBooks) => return joined([(GOOGLE_BOOKS, self.google_books(query, wanted).await)]),
             None => {}
         }
         let has_key = self.sources.has_google_books_key();
         let google = self.google_books(query, wanted);
         let open_library = self.sources.search_open_library(query, wanted);
-        let (first, second) = if has_key {
+        if has_key {
             let first = google.await;
             if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-                return first;
+                return joined([(GOOGLE_BOOKS, first)]);
             }
-            (first, open_library.await)
-        } else {
-            let first = open_library.await;
-            if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-                return first;
-            }
-            (first, google.await)
-        };
-        either(first, second)
+            return joined([(GOOGLE_BOOKS, first), (OPEN_LIBRARY, open_library.await)]);
+        }
+        let first = open_library.await;
+        if first.as_ref().is_ok_and(|found| !found.is_empty()) {
+            return joined([(OPEN_LIBRARY, first)]);
+        }
+        let is_missing = first.is_err();
+        let (media, mut failed) = joined([(OPEN_LIBRARY, first), (GOOGLE_BOOKS, google.await)]);
+        if !is_missing {
+            // Google Books often refuses a search without a key, and Open Library answered.
+            failed.clear();
+        }
+        (media, failed)
     }
 
-    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
         let sources = &self.sources;
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
-            "anime" | "manga" | "light-novel" => sources.search_anilist(kind, query).await,
-            "vn" => sources.search_vndb(query, wanted).await,
+            "anime" | "manga" | "light-novel" => joined([("AniList", sources.search_anilist(kind, query).await)]),
+            "vn" => joined([("VNDB", sources.search_vndb(query, wanted).await)]),
             "book" => self.books(query, wanted, source).await,
             "movie" => {
                 let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
-                either(a, b)
+                joined([("AniList", a), ("Jiten", b)])
             }
             "tv show" => {
                 let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_tvmaze(query, wanted)).await;
-                either(a, b)
+                joined([("Jiten", a), ("TVmaze", b)])
             }
             "game" if sources.config.igdb_keys.is_some() => {
                 let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_igdb(query, wanted)).await;
-                either(a, b)
+                joined([("Jiten", a), ("IGDB", b)])
             }
-            "game" => self.jiten_search(kind, query, wanted).await,
-            _ => Ok(Vec::new()),
+            "game" => joined([("Jiten", self.jiten_search(kind, query, wanted).await)]),
+            _ => Answer::default(),
         }
     }
 
-    /// Searches the source of one type. A source that fails gives no results.
+    /// Searches the sources of one type.
     async fn search_type(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Found {
         let key = key(kind, &format!("{source:?}:{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (found, keep) = match self.ask(kind, query, wanted, source).await {
-            Ok(found) => (Found { media: Arc::new(found), failed: false }, KEEP),
-            Err(error) => {
-                crate::problems::report(format!("The {kind} search failed: {error}"));
-                (Found { failed: true, ..Found::default() }, RETRY)
-            }
-        };
+        let (media, failed) = self.ask(kind, query, wanted, source).await;
+        let keep = if failed.is_empty() { KEEP } else { RETRY };
+        let found = Found { media: Arc::new(media), failed };
         // A search on TVmaze gives no episodes, so the page of a show reads them.
         for media in found.media.iter().filter(|media| media_type(media) != "tv show") {
             self.remember(media);
@@ -295,7 +307,10 @@ impl Library {
             results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        Results { titles: results, incomplete: live.iter().any(|found| found.failed) }
+        let mut failed: Vec<&str> = live.iter().flat_map(|found| found.failed.iter().copied()).collect();
+        failed.sort_unstable();
+        failed.dedup();
+        Results { titles: results, incomplete: !failed.is_empty(), failed }
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {

@@ -124,7 +124,8 @@ export default function useSearch(
 
             return [videoItem];
           } catch (error) {
-            console.error('YouTube search error:', error);
+            // Another failure does not mean that the address is wrong.
+            if (!isAxiosError(error) || error.response?.status !== 404) throw error;
             return [];
           }
         } else {

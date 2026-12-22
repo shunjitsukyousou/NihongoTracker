@@ -1,3 +1,4 @@
+import FailedSources from '../components/FailedSources';
 import Spinner from '../components/ui/Spinner';
 import OfflineImage from '../components/OfflineImage';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -1402,6 +1403,7 @@ function LogScreen() {
                                 })}
                               </ul>
                             )}
+                          {isSuggestionsOpen && !isSearching && <FailedSources search={logData.mediaName} />}
                           {isSuggestionsOpen && isSearching && (
                             <div className="alert mt-1">
                               <Spinner size="sm" />
