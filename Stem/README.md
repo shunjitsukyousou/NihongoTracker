@@ -2,7 +2,7 @@
 
 STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
 
-This crate has phase 1 of the plan: topics, resources, sections, logs, exercises, attempts, and what the sync and the backups need. It has no screens, reviews, XP, or statistics yet.
+This crate has topics, resources, sections, logs, exercises, attempts, reviews, XP, statistics, and what the sync and the backups need. The screens are in `Frontend/src/stem/`.
 
 ```bash
 cargo test
@@ -14,7 +14,6 @@ cargo clippy --all-targets
 - The data is in `stem.db`, in the data folder beside `nihongotracker.db`. This crate never opens `nihongotracker.db`, and `Server/` opens no table of `stem.db`.
 - `Server/src/stem.rs` is the only place that connects both. The feature `stem` of `Server/` turns it on, and it is on by default.
 - `Server/` checks who can send a request. The main port and the phone port both have the routes under `/api/stem`.
-- "Clear All Data" in the settings does not delete STEM data.
 - The desktop app is built with `panic = "abort"`, so a panic in this crate closes the whole app. Return an `Error` instead of a panic.
 
 ## Modules
@@ -28,6 +27,10 @@ cargo clippy --all-targets
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
+| `reviews.rs` | The exercises that are due, and the settings |
+| `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
+| `xp.rs` | The XP of each try, and its parts in the topic tree |
+| `stats.rs` | The statistics of a period, and the days with study |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -47,6 +50,10 @@ cargo clippy --all-targets
 
 - A deleted resource or section is hidden. Its logs and exercises keep it.
 - A log gets the topics of its resource, of its sections, and of the chapters of its sections.
+- A log sets its new sections from `not-started` to `in-progress`. With `doneSections`, the named sections of the log are `done` and its other sections are `in-progress`. The log keeps the sections that it finished in `doneSections` of its record.
+- A section goes back when a log is deleted, or when an edit takes the section out of the log. Without a log, a section in progress is `not-started`. A section that the log finished is `in-progress`, or `not-started` when it has no other log. It stays `done` when a later log finished it again, or when the user set it by hand.
+- When a section in a chapter changes its status, comes, or goes, the chapter follows. It is `done` when all its sections are done, and `in-progress` when one of them is started, or when it was done and a new section is not. When a section goes back to `not-started`, its chapter goes back too if it has no started section and no log. Otherwise it keeps its status, so the user can also set it by hand.
+- Two computers can finish different sections of a chapter before a sync. The chapter then follows with the next change of one of its sections.
 - The exercise count of a section is the highest number in it, unless the user sets a count.
 
 ### Logs, exercises, and attempts
@@ -57,7 +64,31 @@ cargo clippy --all-targets
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
-- An attempt has no XP yet. The records have all values that the XP formula needs.
+
+### Reviews
+
+- An exercise is in the reviews when it has a wrong try, or when the user marked it as unsure. It stays until the user retires it. The exercises of a deleted resource do not come back.
+- The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
+- A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
+- The desired retention is one record (`settings`), which all computers share.
+
+### XP
+
+- Only a right try gives XP. The first try of an exercise gives 2 XP for each point of its difficulty. A later one gives the difficulty of FSRS before that try, from 1 to 10, as a whole number.
+- The level of the resource multiplies both: ×0.5, ×0.75, ×1, ×1.5, or ×2. An exercise without a resource has ×1. A deleted resource keeps its multiplier.
+- XP is not in the database. `exercises::tried` computes it from the tries on each request. So an edit, another resource level, or the sync changes past XP at once.
+- The XP of an exercise goes to its lowest topics. It splits between the subjects by `shares`, then evenly between the topics of a subject, then evenly between the parents of a topic. So a topic is the sum of the topics below it and of its own part.
+- An exercise whose subject was deleted counts only for STEM as a whole.
+- `Stem::xp` gives the sums to `Server/`, which adds the levels (`GET /api/levels`). This crate knows no level curve.
+
+### Statistics
+
+- Time and exercises do not split between topics, so a log on two topics shows its full time on each. Two parts split: XP, and the time of a day between its subjects, because a chart stacks it.
+- Time is the time of the logs and of the reviews without a log.
+- `exercises` counts first tries, and only they give the accuracy. `reviews` counts all later tries, on the review screen or in a log.
+- `exercisesPerHour` reads only the logs that have a time and an exercise. It counts all their tries.
+- A neglected topic had study before, but none in the last 30 days. The list has only the highest topic of a branch, and no filter or period changes it.
+- `Stem::days` gives the days to `Server/`, which computes the streaks. A log or a review makes a day.
 
 ### Sync
 
@@ -102,8 +133,11 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |
-| `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key` |
+| `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
+| `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
+| `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 
 `exercises` in a log holds the rows of the form:
 

@@ -4,6 +4,7 @@ import { useUserDataStore } from "../store/userData";
 import LocalOwnerGate from "../contexts/LocalOwnerGate";
 import { useSessionTimerStore } from "../store/sessionTimer";
 import { nativeRoute } from "./navigation";
+import { sessionRoute } from "./sessionTimer";
 import NativeNavigation from "./NativeNavigation";
 import NativeHeader from "./NativeHeader";
 import MobileBottomNav from "../components/MobileBottomNav";
@@ -17,7 +18,7 @@ import { useNativeOnboardingStore } from "./onboardingStore";
 export default function NativeShell() {
   const { pathname, search } = useLocation();
   const user = useUserDataStore((store) => store.user);
-  const hasSession = useSessionTimerStore((store) => Boolean(store.state));
+  const session = useSessionTimerStore((store) => store.state);
   const onboardingStep = useNativeOnboardingStore((store) =>
     user ? store.steps[user._id] : undefined,
   );
@@ -32,7 +33,7 @@ export default function NativeShell() {
       <div
         className={dock ? "native-shell native-shell-dock" : "native-shell"}
         data-native-screen={route.screen}
-        data-native-session={user && hasSession && pathname !== "/session" ? "true" : undefined}
+        data-native-session={user && session && pathname !== sessionRoute(session) ? "true" : undefined}
       >
         <NativeHeader />
         <main

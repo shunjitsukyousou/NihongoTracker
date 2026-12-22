@@ -72,7 +72,7 @@ When an update of the app changes the database, the app first makes a backup in 
 
 The database holds only the titles that you logged. When you delete the last log of a title, the app also removes the title. Titles of your lists, favorites, statuses, reviews, and plans stay in the cache.
 
-Everything else comes live from AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, and YouTube. The app also downloads popular titles once a week for Browse and the recommendations. Your logs and statistics need no internet.
+Everything else comes live from AniList, VNDB, Jiten, TVmaze, IGDB, Open Library, Google Books, and YouTube. The app also downloads popular titles once a week for Browse and the recommendations. Your logs and statistics need no internet.
 
 Without IGDB keys, game search finds only the games that Jiten has. The TVmaze and Jiten data are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
@@ -202,7 +202,7 @@ All screenshots below are in the dark theme.
 - **Desktop app:** Tauri
 - **Frontend:** React 19, TypeScript, Vite, React Router, TanStack Query, Zustand, Tailwind CSS v4, daisyUI v5, Chart.js and Recharts
 - **Android app:** Capacitor
-- **Sources:** AniList (GraphQL), VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube
+- **Sources:** AniList (GraphQL), VNDB, Jiten, TVmaze, IGDB, Open Library, Google Books, YouTube
 
 ## Acknowledgements
 

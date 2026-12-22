@@ -36,7 +36,8 @@ const SETTINGS_TEMPLATE: &str = "# NihongoTracker settings. Remove the # at the 
 # https://console.cloud.google.com/apis/library/youtube.googleapis.com
 # YOUTUBE_API_KEY=
 
-# A higher limit for book search
+# Adds Google Books to the book search. Without a key, the search uses Open Library.
+# https://console.cloud.google.com/apis/library/books.googleapis.com
 # GOOGLE_BOOKS_API_KEY=
 ";
 

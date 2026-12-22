@@ -1,18 +1,23 @@
 //! The routes under `/api/stem`. `Server/` checks who can use them before a request arrives here.
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
+use chrono::NaiveDate;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
-    AddedSection, DeletedLogs, ExerciseDetail, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
+use crate::reviews::{self, DayOf, Schedule};
+use crate::xp::{self, Xp};
+use crate::stats::{self, StudyDay};
 use crate::{exercises, input, logs, resources, topics};
 
 const PAGE: usize = 50;
@@ -20,21 +25,49 @@ const MAX_PAGE: usize = 500;
 
 /// The store of the server. All copies share the same data.
 #[derive(Clone)]
-pub struct Stem(Arc<Mutex<Store>>);
+pub struct Stem {
+    store: Arc<Mutex<Store>>,
+    days: Arc<dyn Fn() -> DayOf + Send + Sync>,
+}
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self(Arc::new(Mutex::new(store)))
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())) }
+    }
+
+    /// Sets the day rule of the host. Without it, a day is a day in UTC.
+    pub fn with_days(mut self, days: impl Fn() -> DayOf + Send + Sync + 'static) -> Self {
+        self.days = Arc::new(days);
+        self
+    }
+
+    /// The store with the schedule of its reviews. The day rule comes first, because the host can
+    /// lock its own store for it, and a backup locks that store before this one.
+    fn with_schedule(&self) -> (MutexGuard<'_, Store>, Schedule) {
+        let day_of = (self.days)();
+        let store = self.store();
+        let schedule = Schedule::new(&store, day_of);
+        (store, schedule)
     }
 
     /// A panic in another request does not break the store, because SQLite saves before memory.
     pub fn store(&self) -> MutexGuard<'_, Store> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.store.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The XP of all STEM study, for the levels of the host.
+    pub fn xp(&self) -> Xp {
+        xp::read(&self.store())
+    }
+
+    /// The days with study, for the views of the host that join both sides.
+    pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
+        stats::days(&self.store(), &day_of)
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
     pub fn shared(&self) -> &Mutex<Store> {
-        &self.0
+        &self.store
     }
 }
 
@@ -64,6 +97,10 @@ impl Params {
 
     fn date(&self, name: &str) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
         self.one(name).map(|text| input::date(&json!(text))).transpose()
+    }
+
+    fn day(&self, name: &str) -> Result<Option<NaiveDate>> {
+        self.one(name).map(|text| text.parse().map_err(|_| Error::invalid(name))).transpose()
     }
 
     fn count(&self, name: &str, default: usize) -> usize {
@@ -226,17 +263,19 @@ async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> J
         section: params.one("section"),
         topic: params.one("topic"),
     };
-    Json(exercises::list(&stem.store(), &filter))
+    let (store, schedule) = stem.with_schedule();
+    Json(exercises::list(&store, &schedule, &filter))
 }
 
 async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<ExerciseDetail> {
-    Ok(Json(exercises::read_one(&stem.store(), &id)?))
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(exercises::read_one(&store, &schedule, &id)?))
 }
 
 async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ExerciseDetail> {
-    let mut store = stem.store();
+    let (mut store, schedule) = stem.with_schedule();
     let id = exercises::update(&mut store, &id, &body)?;
-    Ok(Json(exercises::read_one(&store, &id)?))
+    Ok(Json(exercises::read_one(&store, &schedule, &id)?))
 }
 
 async fn delete_exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
@@ -244,21 +283,49 @@ async fn delete_exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created<ExerciseDetail> {
-    let mut store = stem.store();
-    exercises::add_attempt(&mut store, &id, &body, operation(&headers)?)?;
-    Ok((StatusCode::CREATED, Json(exercises::read_one(&store, &id)?)))
+async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created<AddedAttempt> {
+    let (mut store, schedule) = stem.with_schedule();
+    let attempt_id = exercises::add_attempt(&mut store, &id, &body, operation(&headers)?)?;
+    Ok((StatusCode::CREATED, Json(AddedAttempt { exercise: exercises::read_one(&store, &schedule, &id)?, attempt_id })))
 }
 
 async fn change_attempt(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ExerciseDetail> {
-    let mut store = stem.store();
+    let (mut store, schedule) = stem.with_schedule();
     let exercise = exercises::update_attempt(&mut store, &id, &body)?;
-    Ok(Json(exercises::read_one(&store, &exercise)?))
+    Ok(Json(exercises::read_one(&store, &schedule, &exercise)?))
 }
 
 async fn delete_attempt(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
     exercises::delete_attempt(&mut stem.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn review_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<ReviewList> {
+    let (store, schedule) = stem.with_schedule();
+    Json(reviews::list(&store, &schedule, Params::new(query).count("days", 0)))
+}
+
+async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemStats> {
+    let params = Params::new(query);
+    let query = stats::Query {
+        topic: params.one("topic"),
+        resource: params.one("resource"),
+        kind: params.one("kind"),
+        from: params.day("from")?,
+        to: params.day("to")?,
+    };
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(stats::report(&store, &schedule, &query)))
+}
+
+async fn settings(State(stem): State<Stem>) -> Json<SettingsView> {
+    Json(reviews::read_settings(&stem.store()))
+}
+
+async fn change_settings(State(stem): State<Stem>, Body(body): Body) -> Answer<SettingsView> {
+    let mut store = stem.store();
+    reviews::update_settings(&mut store, &body)?;
+    Ok(Json(reviews::read_settings(&store)))
 }
 
 pub fn router<S>(stem: Stem) -> Router<S> {
@@ -280,5 +347,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))
         .route("/exercises/{id}/attempts", post(add_attempt))
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
+        .route("/reviews", get(review_list))
+        .route("/stats", get(statistics))
+        .route("/settings", get(settings).patch(change_settings))
         .with_state(stem)
 }

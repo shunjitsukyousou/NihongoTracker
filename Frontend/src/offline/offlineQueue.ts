@@ -24,7 +24,7 @@ export async function queueOfflineMutation<T>(
   type: OfflineOperationType,
   payload: Record<string, unknown>,
   fallback: (operationId: string) => T | Promise<T>,
-  operationId = crypto.randomUUID(),
+  operationId: string = crypto.randomUUID(),
 ): Promise<T> {
   if (!isNativeApp())
     throw new Error('Offline actions require the mobile app.');
@@ -70,6 +70,18 @@ async function sendOperation(operation: OfflineOperation) {
     return axiosInstance.post('logs', payload.log, {
       headers: { 'Idempotency-Key': operation.id },
     });
+  }
+  if (type === 'stemLog') {
+    return axiosInstance.post('stem/logs', payload.log, {
+      headers: { 'Idempotency-Key': operation.id },
+    });
+  }
+  if (type === 'stemAttempt') {
+    const answer = await axiosInstance.post(`stem/exercises/${payload.exerciseId}/attempts`, payload.attempt, {
+      headers: { 'Idempotency-Key': operation.id },
+    });
+    if (payload.isUndone) await axiosInstance.delete(`stem/attempts/${answer.data.attemptId}`);
+    return answer;
   }
   const form = new FormData();
   Object.entries(payload.fields as Record<string, string>).forEach(
@@ -124,9 +136,11 @@ export async function syncOfflineQueue() {
           : null;
         const isRetryable =
           !status || status >= 500 || status === 408 || status === 429;
+        // `Offline` comes from the check before the request, so the server cannot have the change.
+        const wasSent = !axios.isAxiosError(error) || error.message !== 'Offline';
         await updateOfflineOperation({
           ...operation,
-          attempted: true,
+          attempted: operation.attempted || wasSent,
           status: isRetryable ? 'pending' : 'failed',
           error: axios.isAxiosError(error)
             ? String(error.response?.data?.message || error.message)

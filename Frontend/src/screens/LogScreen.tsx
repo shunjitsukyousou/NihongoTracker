@@ -23,6 +23,8 @@ import {
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import BookSourceSelect from '../components/BookSourceSelect';
+import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import { useLogLanguage } from '../hooks/useLogLanguage';
 import VnRoutePicker from '../components/vn/VnRoutePicker';
@@ -33,6 +35,7 @@ import {
   type VnRouteChoice,
 } from '../utils/vnRoutes';
 import { getApiErrorMessage } from '../utils/apiError';
+import { bookDetails } from '../utils/bookDetails';
 import useSearch from '../hooks/useSearch';
 import { useUserDataStore } from '../store/userData';
 import { validateLogData } from '../utils/validation';
@@ -592,6 +595,7 @@ function LogScreen() {
   };
   // ── End video queue helpers ─────────────────────────────────────────────────
 
+  const [bookSource, setBookSource] = useBookSource();
   const {
     data: searchResult,
     error: searchError,
@@ -601,7 +605,8 @@ function LogScreen() {
     logData.mediaName, // Always pass the search term
     undefined,
     1,
-    5
+    logData.type === 'book' ? 20 : 5,
+    { source: bookSource }
   );
   const { mutate: createLog, isPending: isLogCreating } = useMutation({
     mutationFn: createLogFn,
@@ -824,7 +829,7 @@ function LogScreen() {
         handleInputChange('logVolume', undefined);
       }
 
-      // For books, store Google Books metadata (page count, authors, date)
+      // For books, store the details of the source (page count, authors, date)
       if (logData.type === 'book') {
         handleInputChange('pageCount', group.pageCount);
         handleInputChange('authors', group.authors);
@@ -978,8 +983,7 @@ function LogScreen() {
   };
 
   useEffect(() => {
-    if (searchError)
-      toast.error(`Search error: ${searchError.message}`);
+    if (searchError) toast.error(getApiErrorMessage(searchError));
   }, [searchError]);
 
   const logTypeOptions = LOG_TYPE_OPTIONS.map(({ value, label }) => ({
@@ -1225,6 +1229,18 @@ function LogScreen() {
                           )}
                         </div>
                       )}
+                      {logData.type === 'book' && (
+                        <Field label="Book source">
+                          <BookSourceSelect
+                            className="w-full"
+                            value={bookSource}
+                            onChange={(source) => {
+                              setBookSource(source);
+                              mediaInputRef.current?.focus();
+                            }}
+                          />
+                        </Field>
+                      )}
                       <Field
                         label={
                           logData.type === 'video'
@@ -1252,10 +1268,11 @@ function LogScreen() {
                             }`}
                             onFocus={() => setIsSuggestionsOpen(true)}
                             onBlur={() => {
-                              setTimeout(
-                                () => setIsSuggestionsOpen(false),
-                                200
-                              );
+                              setTimeout(() => {
+                                // A choice of the book source can put the focus back.
+                                if (document.activeElement !== mediaInputRef.current)
+                                  setIsSuggestionsOpen(false);
+                              }, 200);
                             }}
                             onChange={(e) => {
                               const value = e.target.value;
@@ -1353,8 +1370,10 @@ function LogScreen() {
                                             </>
                                           ) : (
                                             <div className="text-xs opacity-70 truncate">
-                                              {group.title.contentTitleRomaji ||
-                                                group.title.contentTitleEnglish}
+                                              {logData.type === 'book'
+                                                ? bookDetails(group)
+                                                : group.title.contentTitleRomaji ||
+                                                  group.title.contentTitleEnglish}
                                             </div>
                                           )}
                                         </div>

@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarCheck, Settings } from 'lucide-react';
+import Button from '../../components/ui/Button';
+import QueryError from '../../components/ui/QueryError';
+import { PageLoader } from '../../components/ui/Spinner';
+import { isMobileApp } from '../../utils/nativeRuntime';
+import { plural } from '../../utils/plural';
+import NextReviews from '../components/NextReviews';
+import ReviewRun from '../components/ReviewRun';
+import ReviewSettingsModal from '../components/ReviewSettingsModal';
+import type { ReviewGroup } from '../reviewSession';
+import type { StemExercise } from '../types';
+import { useDueReviews } from '../useDueReviews';
+
+/** The reviews that are due, and the screen of one review after another. */
+export default function ReviewScreen() {
+  const [params, setParams] = useSearchParams();
+  const { query, today, groups, count } = useDueReviews();
+  const [chosen, setChosen] = useState<StemExercise[] | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  if (chosen) return <ReviewRun exercises={chosen} onEnd={() => setChosen(null)} />;
+  if (!query.data)
+    return query.isError ? (
+      <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+    ) : (
+      <PageLoader />
+    );
+
+  // A resource page opens only its own reviews.
+  const only = params.get('resource');
+  const shown = only ? groups.filter((group) => group.resourceId === only) : groups;
+  const start = (parts: ReviewGroup[]) => setChosen(parts.flatMap((group) => group.exercises));
+  const total = shown.reduce((sum, group) => sum + group.exercises.length, 0);
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className={isMobileApp() ? 'text-lg font-semibold' : 'text-3xl font-bold'}>
+          {isMobileApp() ? `${total} due today` : 'Reviews'}
+        </h1>
+        <Button appearance="ghost" shape="square" aria-label="Review settings" onClick={() => setSettingsOpen(true)}>
+          <Settings className="h-5 w-5" />
+        </Button>
+      </div>
+      {!isMobileApp() && total > 0 && <p className="text-lg">{total} due today</p>}
+      {only && groups.length > shown.length && (
+        <Button size="sm" onClick={() => setParams({}, { replace: true })}>
+          Show all {count} reviews
+        </Button>
+      )}
+      {total ? (
+        <>
+          <ul className="surface divide-y divide-base-300/60">
+            {shown.map((group) => (
+              <li key={group.resourceId ?? 'none'} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-medium break-words">{group.title}</h2>
+                  <p className="text-sm text-base-content/70">
+                    {group.exercises.length} due
+                    {group.late > 0 && ` · oldest: ${group.late} ${plural(group.late, 'day', 'days')} late`}
+                  </p>
+                </div>
+                <Button size="sm" aria-label={`Start ${group.title}`} onClick={() => start([group])}>
+                  Start
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {shown.length > 1 && (
+            <Button variant="primary" block={isMobileApp()} onClick={() => start(shown)}>
+              Start all
+            </Button>
+          )}
+        </>
+      ) : (
+        <div className="surface flex flex-col items-center gap-3 px-4 py-12 text-center">
+          <CalendarCheck className="h-8 w-8 text-base-content/60" aria-hidden="true" />
+          <p>No reviews due today</p>
+          {!query.data.inReviews && (
+            <p className="max-w-md text-sm text-base-content/70">
+              Exercises that you got wrong or marked as unsure come back here.
+            </p>
+          )}
+        </div>
+      )}
+      <NextReviews next={query.data.next} today={today} />
+      {settingsOpen && <ReviewSettingsModal onClose={() => setSettingsOpen(false)} />}
+    </div>
+  );
+}

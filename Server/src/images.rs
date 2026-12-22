@@ -13,12 +13,14 @@ use crate::error::{ApiError, Result};
 use crate::uploads;
 
 /// The server reads only from these addresses, so a page cannot use it to reach other ones.
-const HOSTS: [&str; 14] = [
+const HOSTS: [&str; 16] = [
     "s4.anilist.co", "t.vndb.org", "static.tvmaze.com", "cdn.jiten.moe", "images.igdb.com", "books.google.com",
     "books.googleusercontent.com", "m.media-amazon.com", "images-na.ssl-images-amazon.com",
     "images-fe.ssl-images-amazon.com", "image.tmdb.org", "i.ytimg.com", "yt3.ggpht.com",
-    "yt3.googleusercontent.com",
+    "yt3.googleusercontent.com", "covers.openlibrary.org", "archive.org",
 ];
+/// Open Library sends its covers from the many servers of the Internet Archive.
+const ARCHIVE_SERVERS: &str = ".us.archive.org";
 const MAX_BYTES: usize = 5 * 1024 * 1024;
 const MAX_SIDE: u32 = 5000;
 const MAX_REDIRECTS: usize = 3;
@@ -29,7 +31,7 @@ fn failed(message: &str) -> ApiError {
 
 fn check(url: Url) -> Result<Url> {
     let is_plain = url.scheme() == "https" && url.username().is_empty() && url.password().is_none() && url.port().is_none();
-    let is_known = url.host_str().is_some_and(|host| HOSTS.contains(&host));
+    let is_known = url.host_str().is_some_and(|host| HOSTS.contains(&host) || host.ends_with(ARCHIVE_SERVERS));
     if is_plain && is_known { Ok(url) } else { Err(failed("Unsupported image URL")) }
 }
 

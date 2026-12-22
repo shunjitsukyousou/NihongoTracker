@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import CreateLogButton from "../components/CreateLogButton";
 import { useUserDataStore } from "../store/userData";
 import { nativeRoute } from "./navigation";
 
@@ -14,13 +15,12 @@ export default function NativeFab() {
   if (!user || route.tab !== "records" || !route.primary)
     return null;
   return (
-    <Link
-      to="/log"
-      state={{ nativeFrom: `${pathname}${search}` }}
+    <CreateLogButton
+      nativeFrom={`${pathname}${search}`}
       className="native-floating-action btn btn-primary btn-circle shadow-lg"
-      aria-label="Create log"
+      label="Create log"
     >
       <Plus className="h-6 w-6" />
-    </Link>
+    </CreateLogButton>
   );
 }

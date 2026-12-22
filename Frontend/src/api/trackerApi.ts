@@ -1,3 +1,4 @@
+import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { isNativeApp } from '../utils/nativeRuntime';
 import {
@@ -100,11 +101,6 @@ export async function updateUserFn(updateValues: FormData): Promise<ILoginRespon
   }
 }
 
-export async function clearUserDataFn(username: string) {
-  const { data } = await api.post(`users/cleardata`, { username });
-  return data;
-}
-
 export const updateLogFn = async (id: string, data: IUpdateLogRequest) => {
   const response = await api.patch(`/logs/${id}`, data);
   return response.data;
@@ -118,6 +114,10 @@ export async function updateLogsBulkFn(ids: string[], updates: IUpdateLogRequest
 export async function searchMediaFn(params: {
   type: string;
   search: string;
+  /** Languages of a book search, separated by commas. The default is the languages of the user. */
+  language?: string;
+  /** The source of a book search. */
+  source?: BookSource;
   ids?: number[];
   page?: number;
   perPage?: number;

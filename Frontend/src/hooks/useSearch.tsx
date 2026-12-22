@@ -1,6 +1,8 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { useDebounce } from './useDebounce';
 import { isNativeApp } from '../utils/nativeRuntime';
+import type { BookSource } from './useBookSource';
 import { rememberMedia, searchCachedMedia } from '../offline/mediaCache';
 import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
@@ -64,8 +66,11 @@ export default function useSearch(
   perPage: number = 10,
   options?: {
     enabled?: boolean;
+    /** Only a book search uses it. */
+    source?: BookSource;
   }
 ) {
+  const source = type === 'book' ? options?.source : undefined;
   const debouncedSearch = useDebounce(search, 500);
 
   const getDescription = (
@@ -131,6 +136,7 @@ export default function useSearch(
       return searchMediaFn({
         type,
         search: debouncedSearch,
+        source,
         ids,
         page,
         perPage,
@@ -138,7 +144,7 @@ export default function useSearch(
   };
 
   return useQuery<SearchResultType[] | undefined, Error>({
-    queryKey: ['searchMedia', debouncedSearch, type, page, perPage, ids],
+    queryKey: ['searchMedia', debouncedSearch, type, page, perPage, ids, source],
     queryFn: async () => {
       if (isNativeApp() && !navigator.onLine) return searchCachedMedia(type, debouncedSearch, page, perPage);
       try {
@@ -147,14 +153,17 @@ export default function useSearch(
         await rememberMedia(results).catch(() => undefined);
         return results;
       } catch (error) {
-        if (isNativeApp()) return searchCachedMedia(type, debouncedSearch, page, perPage);
-        throw error;
+        if (!isNativeApp()) throw error;
+        const saved = await searchCachedMedia(type, debouncedSearch, page, perPage);
+        // An answer means that the phone reaches the computer, but the computer cannot reach the source.
+        if (!saved.length && isAxiosError(error) && error.response) throw error;
+        return saved;
       }
     },
     enabled: isEnabled,
     // Keep the last results visible while a new query is in flight so the
-    // dropdown does not flash empty between keystrokes (smooths Google Books,
-    // which can lag on rate-limited bursts).
+    // dropdown does not flash empty between keystrokes (book sources
+    // can be slow).
     placeholderData: keepPreviousData,
     retry: 1,
     staleTime: type === 'video' ? 5 * 60 * 1000 : 0, // Cache YouTube results for 5 minutes

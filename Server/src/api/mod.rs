@@ -47,7 +47,7 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, long_term_goals, stats, uploads, user};
+use crate::{goals, languages, level, long_term_goals, stats, study, uploads, user};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -120,6 +120,11 @@ impl App {
     pub fn with_stem(mut self, stem: Stem) -> Self {
         self.stem = stem;
         self
+    }
+
+    /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
+    fn stem_xp(&self) -> i64 {
+        self.stem.xp().map_or(0, |xp| xp.whole())
     }
 
     /// Sets the port that phones connect to. With 0, the system selects one.
@@ -268,12 +273,23 @@ fn is_from_app(headers: &HeaderMap) -> bool {
 }
 
 async fn me(State(app): State<App>) -> Json<Value> {
-    Json(user::authenticated(&app.store()))
+    Json(user::authenticated(&app.store(), app.stem_xp()))
 }
 
 async fn profile(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     app.restore().await;
-    Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?)))
+    Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?, app.stem_xp())))
+}
+
+async fn level_tree(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(level::tree(&store, app.stem.xp()))
+}
+
+async fn study_report(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    let rule = user::day_rule(&store);
+    Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
 }
 
 async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
@@ -354,7 +370,6 @@ fn api() -> Router<App> {
         .route("/users/settings/profile-layout", patch(settings::profile_layout))
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
-        .route("/users/cleardata", post(settings::clear_data))
         .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/{name}/immersion-presence", get(devices::presence))
@@ -370,6 +385,8 @@ fn api() -> Router<App> {
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
         .route("/users/media/status", post(media::set_status))
         .route("/users/media/{type}/{id}", delete(media::unlist))
+        .route("/levels", get(level_tree))
+        .route("/study", get(study_report))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
@@ -483,7 +500,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     } else {
         api()
     };
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes()))
+    let store = app.store.clone();
+    let days = move || user::day_rule(&store.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(days)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

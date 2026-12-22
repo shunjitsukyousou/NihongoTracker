@@ -1,0 +1,17 @@
+# Cases of the problem timer, for problemTimer.test.ts and ProblemTimerTest.java.
+# The timer starts at second 0 with problem 5. An event is second:type, and :n after it is a number.
+# events | now | number | mode | paused | seconds on the screen | seconds in all | finished problems
+| 30 | 5 | problem | no | 30 | 30 |
+60:right | 90 | 6 | problem | no | 30 | 90 | 5 right 60
+60:right 100:wrong | 100 | 7 | problem | no | 0 | 100 | 5 right 60, 6 wrong 40
+20:pause | 90 | 5 | problem | yes | 20 | 20 |
+20:pause 50:resume | 60 | 5 | problem | no | 30 | 30 |
+20:pause 50:right 70:resume | 75 | 6 | problem | no | 5 | 25 | 5 right 20
+40:reading | 100 | 5 | reading | no | 60 | 100 |
+40:reading 100:problem | 110 | 5 | problem | no | 50 | 110 |
+40:reading 60:pause 90:resume | 100 | 5 | reading | no | 30 | 70 |
+10:reading 40:problem 50:reading | 65 | 5 | reading | no | 15 | 65 |
+15:skip | 25 | 6 | problem | no | 10 | 25 |
+10:number:12 30:right | 30 | 13 | problem | no | 0 | 30 | 12 right 30
+10:right 20:section:1 50:wrong | 60 | 2 | problem | no | 10 | 60 | 5 right 10, 1 wrong 40
+30:right 20:wrong | 40 | 7 | problem | no | 10 | 40 | 5 right 30, 6 wrong 0

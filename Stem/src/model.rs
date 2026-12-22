@@ -166,6 +166,9 @@ pub struct Log {
     pub resource_id: Option<String>,
     #[serde(default)]
     pub sections: Vec<String>,
+    /// The sections that this log changed to done. Without the log, they are not done.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done_sections: Vec<String>,
     #[serde(default)]
     pub topics: Vec<String>,
     #[serde(default, serialize_with = "optional_number")]
@@ -210,6 +213,21 @@ impl Place {
     pub fn exercise_id(resource: &str, section: Option<&str>, number: i64) -> String {
         id_of(&format!("exercise/{resource}/{}/{number}", section.unwrap_or("-")))
     }
+}
+
+/// The ID of the only record with settings.
+pub const SETTINGS_ID: &str = "settings";
+
+/// The STEM settings of the user. All computers share them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// The chance to solve an exercise on the day when it comes back, from 0 to 1.
+    pub desired_retention: f64,
+    #[serde(flatten)]
+    pub other: Other,
 }
 
 /// A problem that the user tried. It exists for the user only while it has an attempt.

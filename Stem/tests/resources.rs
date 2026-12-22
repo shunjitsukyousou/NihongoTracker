@@ -2,7 +2,7 @@
 mod common;
 
 use common::{computer, id, names};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[tokio::test]
 async fn keeps_a_resource() {
@@ -118,4 +118,124 @@ async fn shows_the_numbers_of_sections_and_resources() {
         "a redo does not raise the accuracy, and the highest number is the count"
     );
     assert_eq!((&view["sections"][1]["minutes"], &view["sections"][1]["exercises"]["tried"]), (&json!(60), &json!(0)));
+}
+
+#[tokio::test]
+async fn logs_and_sections_change_the_status() {
+    let app = computer();
+    let book = app.add_book(&[&app.topic("Math").await]).await;
+    let text = "1\n  1.1\n  1.2\n2";
+    let answer = app.call("POST", &format!("/resources/{book}/sections/bulk"), json!({ "text": text })).await;
+    let ids = names(&answer["sections"], "_id");
+    let (chapter, one, two, other) = (&ids[0], &ids[1], &ids[2], &ids[3]);
+    let path = |id: &str| format!("/sections/{id}");
+    let statuses = || async { names(&app.get(&format!("/resources/{book}")).await["sections"], "status").join(" ") };
+    let log = |fields: Value| {
+        let mut log = json!({ "resourceId": book, "minutes": 5 });
+        log.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        log
+    };
+
+    // A log starts its section, and the section starts its chapter.
+    let first = app.call("POST", "/logs", log(json!({ "sections": [one] }))).await;
+    assert_eq!(statuses().await, "in-progress in-progress not-started not-started");
+    app.call("POST", "/logs", log(json!({ "sections": [one], "doneSections": [one] }))).await;
+    assert_eq!(statuses().await, "in-progress done not-started not-started");
+    // The last section finishes the chapter. The other section of the log is in progress.
+    app.call("POST", "/logs", log(json!({ "sections": [two, other], "doneSections": [two] }))).await;
+    assert_eq!(statuses().await, "done done done in-progress");
+    // A later log or an edit without the list keeps a section that is done.
+    app.call("POST", "/logs", log(json!({ "sections": [one] }))).await;
+    let first = format!("/logs/{}", id(&first));
+    app.call("PATCH", &first, json!({ "minutes": 9 })).await;
+    assert_eq!(statuses().await, "done done done in-progress");
+    app.call("PATCH", &first, json!({ "doneSections": [] })).await;
+    assert_eq!(statuses().await, "in-progress in-progress done in-progress");
+    app.call("PATCH", &path(one), json!({ "status": "done" })).await;
+    assert_eq!(statuses().await, "done done done in-progress");
+
+    // A new section opens the chapter again, and the chapter is done when that section goes.
+    let new = json!({ "name": "1.3", "parent": chapter });
+    let new = app.call("POST", &format!("/resources/{book}/sections"), new).await["sectionId"].as_str().unwrap().to_string();
+    assert_eq!(statuses().await, "in-progress done done not-started in-progress");
+    app.call("DELETE", &path(&new), json!({})).await;
+    assert_eq!(statuses().await, "done done done in-progress");
+    // The same for a section that moves in and out.
+    app.call("PATCH", &path(other), json!({ "parent": chapter })).await;
+    assert_eq!(statuses().await, "in-progress done done in-progress");
+    app.call("PATCH", &path(other), json!({ "parent": null })).await;
+    assert_eq!(statuses().await, "done done done in-progress");
+
+    // The user can set a chapter by hand. A change of only the name keeps it.
+    app.call("PATCH", &path(chapter), json!({ "status": "not-started" })).await;
+    app.call("PATCH", &path(one), json!({ "name": "1.1 Sums" })).await;
+    assert_eq!(statuses().await, "not-started done done in-progress");
+
+    let wrong = log(json!({ "sections": [one], "doneSections": [two] }));
+    assert_eq!(app.fails("POST", "/logs", wrong).await.0, 400, "only sections of the log");
+}
+
+#[tokio::test]
+async fn a_deleted_log_takes_its_status_back() {
+    let app = computer();
+    let book = app.add_book(&[&app.topic("Math").await]).await;
+    let answer = app.call("POST", &format!("/resources/{book}/sections/bulk"), json!({ "text": "1\n  1.1\n  1.2" })).await;
+    let ids = names(&answer["sections"], "_id");
+    let (chapter, one, two) = (&ids[0], &ids[1], &ids[2]);
+    let statuses = || async { names(&app.get(&format!("/resources/{book}")).await["sections"], "status").join(" ") };
+    let add = |day: u8, sections: Value, done: Value| {
+        let date = format!("2026-12-{day:02}T10:00:00Z");
+        let log = json!({ "resourceId": book, "minutes": 5, "date": date, "sections": sections, "doneSections": done });
+        let app = &app;
+        async move { id(&app.call("POST", "/logs", log).await) }
+    };
+    let delete = |log: String| {
+        let app = &app;
+        async move { app.call("DELETE", &format!("/logs/{log}"), json!({})).await }
+    };
+    let none = "not-started not-started not-started";
+
+    // The only log.
+    delete(add(1, json!([one]), json!([])).await).await;
+    assert_eq!(statuses().await, none);
+    delete(add(1, json!([one]), json!([one])).await).await;
+    assert_eq!(statuses().await, none);
+
+    // The log that finished the section, with an older log.
+    let first = add(1, json!([one]), json!([])).await;
+    let last = add(2, json!([one, two]), json!([one, two])).await;
+    assert_eq!(statuses().await, "done done done");
+    delete(last).await;
+    assert_eq!(statuses().await, "in-progress in-progress not-started");
+    // A log that did not finish the section keeps it done.
+    let last = add(2, json!([one]), json!([one])).await;
+    delete(first).await;
+    assert_eq!(statuses().await, "in-progress done not-started");
+    // The section was opened and finished again, so the older log does not count.
+    add(3, json!([one]), json!([])).await;
+    add(4, json!([one]), json!([one])).await;
+    delete(last).await;
+    assert_eq!(statuses().await, "in-progress done not-started");
+    // All logs together.
+    let logs = names(&app.get("/logs").await["logs"], "_id");
+    app.call("DELETE", "/logs/bulk", json!({ "ids": logs })).await;
+    assert_eq!(statuses().await, none);
+
+    // A chapter keeps the status that its own log or another section gives.
+    let whole = add(1, json!([chapter]), json!([chapter])).await;
+    let part = add(2, json!([one]), json!([])).await;
+    assert_eq!(statuses().await, "in-progress in-progress not-started");
+    delete(part).await;
+    assert_eq!(statuses().await, "in-progress not-started not-started");
+    let part = add(2, json!([one]), json!([])).await;
+    delete(whole).await;
+    assert_eq!(statuses().await, "in-progress in-progress not-started");
+
+    // An edit that moves the log to another section.
+    app.call("PATCH", &format!("/logs/{part}"), json!({ "sections": [two] })).await;
+    assert_eq!(statuses().await, "in-progress not-started in-progress");
+    // A status that the user set by hand stays.
+    app.call("PATCH", &format!("/sections/{two}"), json!({ "status": "done" })).await;
+    delete(part).await;
+    assert_eq!(statuses().await, "in-progress not-started done");
 }

@@ -1,0 +1,84 @@
+import { useMemo } from 'react';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { toast } from 'react-toastify';
+import {
+  getStemLogsFn,
+  getStemResourceFn,
+  getStemResourcesFn,
+  getStemTopicsFn,
+  type StemLogFilter,
+} from '../api/stemApi';
+import { getApiErrorMessage } from '../utils/apiError';
+import { LOG_PAGE } from './filters';
+import { invalidateStem, stemKeys } from './queryKeys';
+import { buildTopicTree } from './topicTree';
+
+export function useStemTopics(enabled = true) {
+  const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
+  const tree = useMemo(() => buildTopicTree(query.data ?? []), [query.data]);
+  return { ...query, tree };
+}
+
+export function useStemResources() {
+  return useQuery({ queryKey: stemKeys.resources, queryFn: getStemResourcesFn });
+}
+
+export function useStemResource(id: string, enabled = true) {
+  return useQuery({
+    queryKey: stemKeys.resource(id),
+    queryFn: () => getStemResourceFn(id),
+    enabled,
+  });
+}
+
+/** The logs of a filter in pages, newest first. */
+export function useStemLogPages(filter: StemLogFilter, enabled = true) {
+  const query = useInfiniteQuery({
+    queryKey: stemKeys.logPages(filter),
+    queryFn: ({ pageParam }) => getStemLogsFn({ ...filter, page: pageParam, limit: LOG_PAGE }),
+    initialPageParam: 1,
+    getNextPageParam: (page, pages) =>
+      pages.length * LOG_PAGE < page.total ? pages.length + 1 : undefined,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+  const logs = useMemo(
+    // A new log between two requests moves the others, so one log can be in two pages.
+    () => [
+      ...new Map(
+        (query.data?.pages ?? []).flatMap((page) => page.logs).map((log) => [log._id, log]),
+      ).values(),
+    ],
+    [query.data],
+  );
+  return { query, logs };
+}
+
+interface StemChangeOptions<Input, Answer> {
+  onSuccess?: (answer: Answer, input: Input) => void;
+  /** The form shows the error itself. */
+  showsError?: boolean;
+}
+
+/** Saves a STEM change, then loads all STEM data again. An error shows in a toast. */
+export function useStemChange<Input, Answer>(
+  change: (input: Input) => Promise<Answer>,
+  { onSuccess, showsError = false }: StemChangeOptions<Input, Answer> = {},
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess,
+    onError: (error) => {
+      if (!showsError) toast.error(getApiErrorMessage(error));
+    },
+    // An error can mean that the data changed on another computer, so load it again too.
+    onSettled: () => void invalidateStem(queryClient),
+  });
+}

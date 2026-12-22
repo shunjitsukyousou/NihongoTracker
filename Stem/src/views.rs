@@ -126,6 +126,9 @@ pub struct ResourceView {
     pub minutes: f64,
     pub logs: usize,
     pub exercises: ExerciseCounts,
+    /// The XP of its exercises at each level from 1 to 5, for a preview of another level.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
+    pub xp_at_levels: [f64; 5],
     pub last_log_at: Option<String>,
     /// The sections of the newest log. A deleted section can still be here.
     pub last_sections: Option<Vec<String>>,
@@ -215,6 +218,8 @@ pub struct ExerciseView {
     pub first_result: Outcome,
     pub last_result: Outcome,
     pub last_date: String,
+    /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
+    pub due_on: Option<String>,
 }
 
 /// An exercise with its attempts, oldest first.
@@ -224,6 +229,46 @@ pub struct ExerciseDetail {
     #[serde(flatten)]
     pub exercise: ExerciseView,
     pub attempts: Vec<AttemptView>,
+}
+
+/// The answer to a new attempt: its exercise, and the ID of the attempt for an undo.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct AddedAttempt {
+    #[serde(flatten)]
+    pub exercise: ExerciseDetail,
+    pub attempt_id: String,
+}
+
+/// A day with the number of its reviews.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DueDay {
+    pub day: String,
+    pub count: usize,
+}
+
+/// The reviews of today and of the days that the request asks for.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemReviews"))]
+pub struct ReviewList {
+    pub today: String,
+    /// The resource with the most overdue exercise comes first, in the order of the book.
+    pub exercises: Vec<ExerciseView>,
+    /// The first day after today that has reviews.
+    pub next: Option<DueDay>,
+    /// All exercises that come back, also later.
+    pub in_reviews: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemSettings"))]
+pub struct SettingsView {
+    /// The chance to solve an exercise on the day when it comes back, from 0.8 to 0.95.
+    pub desired_retention: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -241,6 +286,9 @@ pub struct AttemptView {
     pub origin: Origin,
     pub source: Source,
     pub seconds: Option<i64>,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
 }
 
 /// The row of an attempt in a log, with the exercise as it is now.
@@ -253,6 +301,9 @@ pub struct LogRow {
     pub result: Outcome,
     pub source: Source,
     pub seconds: Option<i64>,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
     #[serde(flatten)]
     pub fields: ExerciseFields,
 }
@@ -294,6 +345,10 @@ pub struct LogView {
     pub resource: Option<LogResource>,
     pub section_names: Vec<String>,
     pub exercises: Vec<LogRow>,
+    /// The XP of its exercises.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
 }
 
 /// A page of logs, with the number of all logs that match.
@@ -316,4 +371,136 @@ pub struct UpdatedLogs {
 #[cfg_attr(test, derive(TS))]
 pub struct DeletedLogs {
     pub deleted_count: usize,
+}
+
+/// The study of a period. The routes for topics, resources, and exercises have their names.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StemStats {
+    pub today: String,
+    pub totals: StatsTotals,
+    /// Only the days with study, oldest first.
+    pub days: Vec<StatsDay>,
+    /// The reviews of the next 30 days. Today has the overdue ones too.
+    pub due: Vec<DueDay>,
+    pub topics: Vec<TopicStats>,
+    /// The resource with the most time comes first.
+    pub resources: Vec<ResourceStats>,
+    pub weak_sections: Vec<WeakSection>,
+    pub hardest: Vec<HardExercise>,
+    /// The topics without study in the last 30 days, in no matter which period.
+    pub neglected: Vec<NeglectedTopic>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StatsTotals {
+    /// The time of the logs and of the reviews without a log.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub logs: usize,
+    /// The first tries.
+    pub exercises: usize,
+    pub right: usize,
+    /// All tries of the logs that have a time.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub exercises_per_hour: Option<f64>,
+    /// All later tries, on the review screen or in a log.
+    pub reviews: usize,
+    pub reviews_right: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StatsDay {
+    pub day: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    /// The time of each subject. A log on two subjects gives a half to each.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub subjects: BTreeMap<String, f64>,
+    pub exercises: usize,
+    pub right: usize,
+    pub reviews: usize,
+    pub reviews_right: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct TopicStats {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub exercises: usize,
+    pub right: usize,
+    pub reviews: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct ResourceStats {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub title: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub pages: i64,
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub pages_per_hour: Option<f64>,
+    pub exercises: usize,
+    pub right: usize,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub xp: f64,
+    pub sections_done: usize,
+    pub sections: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct WeakSection {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub name: String,
+    pub resource_id: String,
+    pub resource_title: String,
+    pub exercises: usize,
+    pub right: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct HardExercise {
+    /// The wrong tries of the period.
+    pub wrong: usize,
+    pub exercise: ExerciseView,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct NeglectedTopic {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub last_day: String,
 }

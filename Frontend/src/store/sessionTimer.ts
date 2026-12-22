@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import {
+  changeProblemTimer,
   getSessionState,
+  isProblemTimer,
   pauseSession,
   refreshSession,
   resumeSession,
+  startProblemTimer,
   startSession,
   stopSession,
   type SessionStartInput,
@@ -16,7 +19,7 @@ interface SessionTimerStore {
 }
 
 /**
- * Mirror of the native session timer. The native state is the source of truth,
+ * Mirror of the session timer. The state of the phone or of localStorage is the source of truth,
  * so this store is not persisted.
  */
 export const useSessionTimerStore = create<SessionTimerStore>(() => ({
@@ -24,12 +27,20 @@ export const useSessionTimerStore = create<SessionTimerStore>(() => ({
   ready: false,
 }));
 
+/** The active immersion session. */
+export const useImmersionSession = () =>
+  useSessionTimerStore(({ state }) => (isProblemTimer(state) ? null : state));
+
+/** The active STEM problem timer. */
+export const useProblemTimer = () =>
+  useSessionTimerStore(({ state }) => (isProblemTimer(state) ? state : null));
+
 function apply(state: SessionTimerState | null) {
   useSessionTimerStore.setState({ state, ready: true });
   return state;
 }
 
-/** Read the native state. Stop a session that belongs to another account. */
+/** Read the state. Stop a session that belongs to another account. */
 export async function syncSessionTimer(userId: string | undefined) {
   const state = await getSessionState();
   if (state && userId && state.userId !== userId) {
@@ -40,6 +51,14 @@ export async function syncSessionTimer(userId: string | undefined) {
 
 export async function startSessionTimer(input: SessionStartInput) {
   return apply(await startSession(input));
+}
+
+export async function startStemTimer(input: Parameters<typeof startProblemTimer>[0]) {
+  return apply(await startProblemTimer(input));
+}
+
+export async function changeStemTimer(update: Parameters<typeof changeProblemTimer>[0]) {
+  return apply(await changeProblemTimer(update));
 }
 
 export async function pauseSessionTimer() {
@@ -54,6 +73,6 @@ export async function stopSessionTimer() {
   return apply(await stopSession());
 }
 
-export async function refreshSessionTimer(labels?: Record<string, string>) {
-  return apply(await refreshSession(labels));
+export async function refreshSessionTimer() {
+  return apply(await refreshSession());
 }

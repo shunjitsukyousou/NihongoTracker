@@ -59,7 +59,7 @@ export async function cacheResponseImages(userId: string, data: unknown) {
     if (!value || typeof value !== 'object') return;
     for (const [name, child] of Object.entries(value)) {
       if (
-        ['avatar', 'banner', 'contentImage', 'coverImage'].includes(name) &&
+        ['avatar', 'banner', 'contentImage', 'coverImage', 'image'].includes(name) &&
         typeof child === 'string'
       )
         urls.add(child);

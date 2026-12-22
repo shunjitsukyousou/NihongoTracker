@@ -16,7 +16,6 @@ import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { useSearchParams } from 'react-router-dom';
 import {
-  clearUserDataFn,
   importLogFileFn,
   exportLogsCSVFn,
   updateUserFn,
@@ -96,10 +95,8 @@ import {
   Settings2,
   ShieldCheck,
   Tag,
-  TriangleAlert,
   Type,
   UserRound,
-  XCircle,
   EyeOff,
   HelpCircle,
   Download,
@@ -418,8 +415,6 @@ function SettingsScreen() {
   >(null);
   const [avatarMarkedForRemoval, setAvatarMarkedForRemoval] = useState(false);
   const [bannerMarkedForRemoval, setBannerMarkedForRemoval] = useState(false);
-  const confirmUsernameRef = useRef<HTMLInputElement>(null);
-  const [isUsernameMatch, setIsUsernameMatch] = useState(false);
   const avatarPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const bannerPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -782,24 +777,6 @@ function SettingsScreen() {
     },
   });
 
-  const { mutate: clearData, isPending: isClearDataPending } = useMutation({
-    mutationFn: clearUserDataFn,
-    onSuccess: (data) => {
-      toast.success(data.message);
-      if (data.user) {
-        setUser(data.user);
-      }
-      void queryClient.invalidateQueries();
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(getApiErrorMessage(error));
-      } else {
-        toast.error(error.message ? error.message : 'An error occurred');
-      }
-    },
-  });
-
   const { mutate: fetchApiKeys, isPending: isLoadingApiKeys } = useMutation({
     mutationFn: listApiKeysFn,
     onSuccess: (data) => {
@@ -861,21 +838,6 @@ function SettingsScreen() {
     const formData = new FormData();
     formData.append('logFileImport', file);
     importFileLogs(formData);
-  }
-
-  async function handleClearData() {
-    if (!user) return;
-    const inputValue = confirmUsernameRef.current?.value || '';
-    if (inputValue !== user.username) {
-      toast.error('Username does not match. Data was not deleted.');
-      return;
-    }
-    (document.getElementById('clear_data_modal') as HTMLDialogElement).close();
-    if (confirmUsernameRef.current) {
-      confirmUsernameRef.current.value = '';
-    }
-    setIsUsernameMatch(false);
-    clearData(inputValue);
   }
 
   const insertHeading = useCallback(
@@ -1557,78 +1519,6 @@ function SettingsScreen() {
             bannerMarkedForRemoval)
         }
       />
-      <dialog
-        id="clear_data_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box">
-          <h3 className="font-bold text-lg text-error mb-2">
-            Clear All Data
-          </h3>
-          <p className="text-base-content/70 mb-4">
-            This will permanently delete all your logs and statistics. This action{' '}
-            <span className="font-bold text-error">
-              cannot be undone
-            </span>
-            .
-          </p>
-          <p className="text-base-content/70 mb-4">
-            To confirm, type your username:{' '}
-            <span className="font-bold">{user?.username}</span>
-          </p>
-          <input
-            type="text"
-            className="input w-full mb-4"
-            placeholder="Enter your username"
-            ref={confirmUsernameRef}
-            onChange={(e) => {
-              setIsUsernameMatch(e.target.value === user?.username);
-            }}
-          />
-          <div className="modal-action">
-            <form method="dialog">
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  if (confirmUsernameRef.current) {
-                    confirmUsernameRef.current.value = '';
-                  }
-                  setIsUsernameMatch(false);
-                }}
-              >
-                Cancel
-              </button>
-            </form>
-            <button
-              className="btn btn-error"
-              onClick={handleClearData}
-              disabled={!isUsernameMatch || isClearDataPending}
-            >
-              {isClearDataPending ? (
-                <Spinner size="sm" />
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4" />
-                  Clear All Data
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button
-            onClick={() => {
-              if (confirmUsernameRef.current) {
-                confirmUsernameRef.current.value = '';
-              }
-              setIsUsernameMatch(false);
-            }}
-          >
-            close
-          </button>
-        </form>
-      </dialog>
-
       <ImageCropDialog
         title="Crop Avatar"
         imageSrc={avatarSrc}
@@ -2053,47 +1943,6 @@ function SettingsScreen() {
                   </div>
                 </div>
 
-                <div className="card bg-error/5 border border-error/20 shadow-sm">
-                  <div className="card-body">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="p-3 bg-error/10 rounded-lg">
-                        <TriangleAlert className="h-6 w-6 text-error" />
-                      </div>
-                      <div>
-                        <h2 className="text-xl font-bold text-error">
-                          Danger Zone
-                        </h2>
-                        <p className="text-error/70 text-sm">
-                          Irreversible actions
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="alert alert-error alert-soft mb-4">
-                      <XCircle className="stroke-current shrink-0 h-6 w-6" />
-                      <div>
-                        <h3 className="font-bold">Warning!</h3>
-                        <div className="text-xs">
-                          This action cannot be undone and will permanently delete all your data.
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      className="btn btn-error w-full"
-                      onClick={() =>
-                        (
-                          document.getElementById(
-                            'clear_data_modal',
-                          ) as HTMLDialogElement
-                        )?.showModal()
-                      }
-                    >
-                      <Trash2 className="h-5 w-5" />
-                      Clear All Data
-                    </button>
-                  </div>
-                </div>
               </div>
             )}
 

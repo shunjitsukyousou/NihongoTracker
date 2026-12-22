@@ -1,0 +1,245 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CircleHelp, Pencil } from 'lucide-react';
+import { getStemExercisesFn, getStemTopicFn } from '../../api/stemApi';
+import ActionMenu from '../../components/ui/ActionMenu';
+import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
+import QueryError from '../../components/ui/QueryError';
+import { PageLoader } from '../../components/ui/Spinner';
+import LevelProgress from '../../components/LevelProgress';
+import { useLevels } from '../../hooks/useLevels';
+import { useNativeTitle } from '../../native/nativeTitle';
+import { isMobileApp } from '../../utils/nativeRuntime';
+import NumberList from '../components/NumberList';
+import ResourceCover from '../components/ResourceCover';
+import ResultMark from '../components/ResultMark';
+import StemLogList from '../components/StemLogList';
+import TopicDot from '../components/TopicDot';
+import { accuracyText, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
+import { stemKeys } from '../queryKeys';
+import { useStemTopics } from '../queries';
+import { pathText, type TopicTree } from '../topicTree';
+import type { StemExercise, StemTopicDetail } from '../types';
+import { useTopicActions } from '../useTopicActions';
+
+/** The exercises that show before a press on "Show all". */
+const SHOWN_EXERCISES = 10;
+
+export default function TopicScreen() {
+  const { id = '' } = useParams();
+  const topics = useStemTopics();
+  const detail = useQuery({ queryKey: stemKeys.topic(id), queryFn: () => getStemTopicFn(id) });
+  useNativeTitle(detail.data?.name);
+  const failed = [detail, topics].find((query) => query.isError && !query.data);
+  if (failed)
+    return (
+      <QueryError
+        error={failed.error}
+        onRetry={() => void failed.refetch()}
+        retrying={failed.isFetching}
+      />
+    );
+  if (!detail.data || !topics.data) return <PageLoader />;
+  return <Topic key={id} topic={detail.data} tree={topics.tree} />;
+}
+
+function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
+  const navigate = useNavigate();
+  const { actionsOf, dialogs } = useTopicActions({
+    onMerged: (into) => navigate(`/stem/topics/${into}`, { replace: true }),
+    onDeleted: ({ parents }) =>
+      navigate(parents[0] ? `/stem/topics/${parents[0]}` : '/stem/topics', { replace: true }),
+  });
+  const below = tree.below(topic._id).filter((other) => !other.archived);
+  const { _id: id, exercises } = topic;
+  const { data: levels } = useLevels();
+  const level = levels?.stem.topics[id];
+  return (
+    <div className="space-y-6">
+      {!isMobileApp() && (
+        <Link
+          to="/stem/topics"
+          className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Topics
+        </Link>
+      )}
+      <header className="surface space-y-4 p-4 sm:p-6">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {topic.parents.length > 0 &&
+              tree.paths(id).map((path) => (
+                <p key={path.join('/')} className="text-sm break-words text-base-content/70">
+                  {pathText(path.slice(0, -1))}
+                </p>
+              ))}
+            <h1 className="flex items-center gap-2.5 text-xl font-bold sm:text-2xl">
+              <TopicDot color={tree.color(id)} />
+              <span className="min-w-0 break-words">{topic.name}</span>
+              {topic.archived && <span className="badge badge-sm shrink-0">Archived</span>}
+            </h1>
+          </div>
+          <Link to={`/stem/log?topic=${id}`} className={BTN.actionPrimary}>
+            <Pencil className="h-4 w-4" />
+            Log
+          </Link>
+          <ActionMenu label="Options for the topic" title={topic.name} actions={actionsOf(topic)} />
+        </div>
+        {level && <LevelProgress title="Progress" node={level} />}
+        <NumberList
+          numbers={[
+            { label: 'Time', value: minutesText(topic.minutes) },
+            { label: 'Exercises', value: String(exercises.tried) },
+            { label: 'Right first try', value: accuracyText(exercises) ?? '-' },
+            { label: 'Logs', value: String(topic.logs) },
+          ]}
+        />
+      </header>
+
+      {below.length > 0 && (
+        <section className="space-y-3" aria-labelledby="stem-below">
+          <h2 id="stem-below" className="text-xl font-semibold">
+            Topics below
+          </h2>
+          <ul className="surface divide-y divide-base-300">
+            {below.map((other) => (
+              <li
+                key={other._id}
+                className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-base-200/60 sm:flex-nowrap"
+              >
+                <TopicDot color={tree.color(other._id)} />
+                <Link
+                  to={`/stem/topics/${other._id}`}
+                  className="min-w-0 flex-1 text-sm font-medium break-words after:absolute after:inset-0"
+                >
+                  {other.name}
+                </Link>
+                <span className="w-full text-xs text-base-content/70 tabular-nums empty:hidden sm:w-auto sm:text-right">
+                  {[
+                    other.minutes ? minutesText(other.minutes) : null,
+                    other.exercises.tried ? `${other.exercises.tried} exercises` : null,
+                    other.exercises.tried ? `${accuracyText(other.exercises)} right` : null,
+                    levels?.stem.topics[other._id] && `level ${levels.stem.topics[other._id].level}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {topic.resources.length > 0 && (
+        <section className="space-y-3" aria-labelledby="stem-topic-resources">
+          <h2 id="stem-topic-resources" className="text-xl font-semibold">
+            Resources
+          </h2>
+          <ul className="surface divide-y divide-base-300">
+            {topic.resources.map(({ resource, whole, sections }) => (
+              <li
+                key={resource._id}
+                className="relative flex items-center gap-3 px-4 py-2.5 hover:bg-base-200/60"
+              >
+                <ResourceCover kind={resource.kind} image={resource.image} className="h-14 w-10" />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/stem/resources/${resource._id}`}
+                    className="text-sm font-medium break-words after:absolute after:inset-0"
+                  >
+                    {resource.title}
+                  </Link>
+                  <p className="text-xs break-words text-base-content/70">
+                    {sections.length && !whole
+                      ? sections.map((section) => section.name).join(', ')
+                      : KIND_LABELS[resource.kind]}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {exercises.tried > 0 && <TopicExercises id={id} />}
+
+      <section className="space-y-3" aria-labelledby="stem-topic-logs">
+        <h2 id="stem-topic-logs" className="text-xl font-semibold">
+          Logs
+        </h2>
+        <StemLogList filter={{ topic: id }} />
+      </section>
+      {dialogs}
+    </div>
+  );
+}
+
+/** Wrong exercises first, then unsure ones, each with the newest try first. */
+function sortByNeed(exercises: StemExercise[]) {
+  const need = (exercise: StemExercise) =>
+    exercise.lastResult === 'wrong' ? 0 : exercise.unsure ? 1 : 2;
+  return [...exercises].sort((a, b) => need(a) - need(b) || b.lastDate.localeCompare(a.lastDate));
+}
+
+function TopicExercises({ id }: { id: string }) {
+  const [showAll, setShowAll] = useState(false);
+  const filter = { topic: id };
+  const { data, isError, error, isFetching, refetch } = useQuery({
+    queryKey: stemKeys.exercises(filter),
+    queryFn: () => getStemExercisesFn(filter),
+  });
+  const sorted = sortByNeed(data ?? []);
+  const shown = showAll ? sorted : sorted.slice(0, SHOWN_EXERCISES);
+  return (
+    <section className="space-y-3" aria-labelledby="stem-topic-exercises">
+      <h2 id="stem-topic-exercises" className="text-xl font-semibold">
+        Exercises
+      </h2>
+      {!data &&
+        (isError ? (
+          <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
+        ) : (
+          <PageLoader />
+        ))}
+      {data && (
+        <ul className="surface divide-y divide-base-300">
+          {shown.map((exercise) => (
+            <li
+              key={exercise._id}
+              className="relative flex items-center gap-3 px-4 py-2.5 hover:bg-base-200/60"
+            >
+              <ResultMark result={exercise.lastResult} />
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/stem/exercises/${exercise._id}`}
+                  className="text-sm font-medium break-words after:absolute after:inset-0"
+                >
+                  {exerciseName(exercise.where)}
+                </Link>
+                <p className="truncate text-xs text-base-content/70">{exercisePlace(exercise)}</p>
+              </div>
+              {exercise.unsure && (
+                <CircleHelp
+                  className="h-4 w-4 shrink-0 text-warning"
+                  role="img"
+                  aria-label="Unsure"
+                />
+              )}
+              <span className="shrink-0 text-xs text-base-content/70">
+                Difficulty {exercise.difficulty}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown.length < sorted.length && (
+        <Button size="sm" onClick={() => setShowAll(true)}>
+          Show all ({sorted.length})
+        </Button>
+      )}
+    </section>
+  );
+}

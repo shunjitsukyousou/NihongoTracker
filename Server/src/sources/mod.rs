@@ -4,6 +4,7 @@ pub mod anilist;
 pub mod google_books;
 pub mod igdb;
 pub mod jiten;
+pub mod open_library;
 pub mod tvmaze;
 pub mod vndb;
 pub mod youtube;
@@ -33,6 +34,7 @@ pub struct Config {
     pub igdb: String,
     pub twitch: String,
     pub google_books: String,
+    pub open_library: String,
     pub youtube: String,
     /// The YouTube web site, for InnerTube, oEmbed, and the client version.
     pub youtube_web: String,
@@ -60,6 +62,7 @@ impl Config {
             igdb: "https://api.igdb.com/v4".into(),
             twitch: "https://id.twitch.tv/oauth2/token".into(),
             google_books: "https://www.googleapis.com/books/v1/volumes".into(),
+            open_library: "https://openlibrary.org/search.json".into(),
             youtube: "https://www.googleapis.com/youtube/v3".into(),
             youtube_web: "https://www.youtube.com".into(),
             google_books_key: setting("GOOGLE_BOOKS_API_KEY"),

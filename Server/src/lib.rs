@@ -45,6 +45,7 @@ pub mod stats;
 pub mod status;
 pub mod stem;
 pub mod store;
+pub mod study;
 pub mod sync;
 pub mod taste;
 pub mod texthooker;

@@ -89,7 +89,7 @@ impl<'a> Tree<'a> {
         self.parents.contains_key(id)
     }
 
-    fn parents(&self, id: &str) -> &[&'a str] {
+    pub fn parents(&self, id: &str) -> &[&'a str] {
         self.parents.get(id).map_or(&[], Vec::as_slice)
     }
 
@@ -132,6 +132,16 @@ impl<'a> Tree<'a> {
         ids.iter().copied().filter(|id| !above.contains(id)).collect()
     }
 
+    /// The topics of a record that have no other topic of the record below them.
+    pub fn lowest(&self, ids: &[String]) -> Vec<&'a str> {
+        self.without_ancestors(&self.resolve(ids))
+    }
+
+    /// Whether a topic is the other one, or below it.
+    pub fn is_in(&self, id: &str, other: &str) -> bool {
+        id == other || self.above(id).contains(other)
+    }
+
     /// All topics above a topic, without the topic.
     fn above(&self, id: &str) -> BTreeSet<&'a str> {
         let mut found = BTreeSet::new();
@@ -152,7 +162,11 @@ impl<'a> Tree<'a> {
     }
 
     pub fn subjects(&self, ids: &[String]) -> BTreeSet<&'a str> {
-        self.with_above(ids).into_iter().filter(|id| self.parents(id).is_empty()).collect()
+        self.only_subjects(&self.with_above(ids))
+    }
+
+    pub fn only_subjects(&self, topics: &BTreeSet<&'a str>) -> BTreeSet<&'a str> {
+        topics.iter().copied().filter(|id| self.parents(id).is_empty()).collect()
     }
 
     /// 1 for a subject, 2 for a field, 3 for a topic. With parents of different levels, the longest
@@ -207,7 +221,7 @@ struct Numbers<'a> {
 }
 
 impl<'a> Numbers<'a> {
-    fn new(store: &Store, tree: &Tree<'a>) -> Self {
+    fn new(store: &'a Store, tree: &Tree<'a>) -> Self {
         let tried = exercises::tried(store);
         Self { logs: logs::by_topic(store, tree, &tried), exercises: exercises::by_topic(tree, &tried) }
     }

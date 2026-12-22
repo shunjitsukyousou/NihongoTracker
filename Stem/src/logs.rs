@@ -41,12 +41,18 @@ fn exercise_topics<'a>(tried: &[Tried<'a>]) -> HashMap<&'a str, Vec<&'a String>>
     found
 }
 
-/// The minutes and the number of logs of each topic, with the logs of the topics below it.
-pub fn by_topic<'a>(store: &Store, tree: &Tree<'a>, tried: &[Tried]) -> HashMap<&'a str, (f64, usize)> {
+/// All logs with the topics that they count for.
+pub fn with_topics<'a>(store: &'a Store, tree: &Tree<'a>, tried: &[Tried<'a>]) -> Vec<(&'a Log, BTreeSet<&'a str>)> {
     let topics = exercise_topics(tried);
+    let of = |log: &Log| all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice));
+    store.logs().values().map(|log| (log, of(log))).collect()
+}
+
+/// The minutes and the number of logs of each topic, with the logs of the topics below it.
+pub fn by_topic<'a>(store: &'a Store, tree: &Tree<'a>, tried: &[Tried<'a>]) -> HashMap<&'a str, (f64, usize)> {
     let mut found: HashMap<&str, (f64, usize)> = HashMap::new();
-    for log in store.logs().values() {
-        for topic in all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice)) {
+    for (log, topics) in with_topics(store, tree, tried) {
+        for topic in topics {
             let numbers = found.entry(topic).or_default();
             numbers.0 += log.minutes.unwrap_or(0.0);
             numbers.1 += 1;
@@ -69,7 +75,9 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<
     let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let sections = log.sections.iter().filter_map(|id| store.sections().get(id));
     let all_topics = all_topics(store, tree, log, topics.get(log.id.as_str()).map_or(&[], Vec::as_slice));
+    let exercises = exercises::rows(store, tree, tried, &log.id);
     LogView {
+        xp: exercises.iter().map(|row| row.xp).sum(),
         id: log.id.clone(),
         date: date_text(&log.date),
         resource_id: log.resource_id.clone(),
@@ -91,7 +99,7 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<
             deleted: resource.deleted,
         }),
         section_names: sections.map(|section| section.name.clone()).collect(),
-        exercises: exercises::rows(store, tree, tried, &log.id),
+        exercises,
     }
 }
 
@@ -208,7 +216,13 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) 
     if all_topics(store, &Tree::new(store.topics()), &log, &rows.topics.iter().collect::<Vec<_>>()).is_empty() {
         return Err(Error::new("stem.logTopicRequired", 400, "Select at least one topic"));
     }
-    let mut changes = vec![Change::put(log)];
+    let done = body.get("doneSections").filter(|done| !done.is_null());
+    let done = done.map(|done| input::texts(done, "doneSections")).transpose()?;
+    if done.iter().flatten().any(|section| !log.sections.contains(section)) {
+        return Err(Error::invalid("doneSections"));
+    }
+    let mut changes = resources::save_log(store, &mut log, done.as_deref());
+    changes.push(Change::put(log));
     changes.extend(rows.changes);
     store.apply(changes)
 }
@@ -240,6 +254,7 @@ pub fn create(store: &mut Store, body: &Value, operation: Option<&str>) -> Resul
         date: now,
         resource_id: None,
         sections: Vec::new(),
+        done_sections: Vec::new(),
         topics: Vec::new(),
         minutes: None,
         pages: None,
@@ -295,20 +310,22 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
 /// Deletes logs with their attempts. Returns the number of logs.
 pub fn delete_many(store: &mut Store, body: &Value) -> Result<usize> {
     let logs = read_many(store, body)?;
-    let changes = logs.iter().flat_map(|log| removal(store, &log.id)).collect();
-    store.apply(changes)?;
-    Ok(logs.len())
+    let count = logs.len();
+    store.apply(removal(store, &logs))?;
+    Ok(count)
 }
 
-fn removal(store: &Store, id: &str) -> Vec<Change> {
-    let own = store.attempts().values().filter(|attempt| attempt.log_id.as_deref() == Some(id));
+fn removal(store: &Store, logs: &[Log]) -> Vec<Change> {
+    let is_gone = |attempt: &&Attempt| logs.iter().any(|log| attempt.log_id.as_ref() == Some(&log.id));
+    let own = store.attempts().values().filter(is_gone);
     let mut changes: Vec<Change> = own.map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
-    changes.push(Change::Delete(Kind::Log, id.into()));
+    changes.extend(logs.iter().map(|log| Change::Delete(Kind::Log, log.id.clone())));
+    changes.extend(resources::delete_logs(store, logs));
     changes
 }
 
 /// Deletes a log with its attempts. An exercise that another log or a review tried stays.
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {
-    find(store, id)?;
-    store.apply(removal(store, id))
+    let log = find(store, id)?.clone();
+    store.apply(removal(store, &[log]))
 }

@@ -29,6 +29,7 @@ import {
   Zap,
   LineChart,
   BarChart3,
+  BookOpen,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
@@ -1009,6 +1010,21 @@ function MediaDetails() {
                               />
                             </svg>
                             Google Books
+                          </a>
+                        )}
+                      {mediaDocument?.type === 'book' &&
+                        mediaDocument?.contentId?.startsWith('olib-') && (
+                          <a
+                            className="btn btn-outline btn-sm gap-2"
+                            href={`https://openlibrary.org/works/${mediaDocument.contentId.replace(
+                              /^olib-/,
+                              ''
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <BookOpen className="size-4" />
+                            Open Library
                           </a>
                         )}
                       {mediaDocument?.type === 'game' && igdbGameUrl && (

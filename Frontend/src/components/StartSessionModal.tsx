@@ -2,6 +2,10 @@ import { useState } from 'react';
 import type { ILog, IMediaDocument } from '../types';
 import useSearch from '../hooks/useSearch';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { getApiErrorMessage } from '../utils/apiError';
+import { bookDetails } from '../utils/bookDetails';
+import { useBookSource } from '../hooks/useBookSource';
+import BookSourceSelect from './BookSourceSelect';
 import DropdownSelect from './ui/DropdownSelect';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
@@ -56,8 +60,8 @@ function MediaRow({
           {media.title.contentTitleNative}
         </span>
         {typeLabel && (
-          <span className="block text-xs text-base-content/70">
-            {typeLabel}
+          <span className="block truncate text-xs text-base-content/70">
+            {(media.type === 'book' && bookDetails(media)) || typeLabel}
           </span>
         )}
       </span>
@@ -74,8 +78,10 @@ export default function StartSessionModal({
 }: StartSessionModalProps) {
   const [type, setType] = useState<ILog['type']>('anime');
   const [query, setQuery] = useState('');
-  const { data: results, isFetching } = useSearch(type ?? '', query, undefined, 1, 10, {
+  const [bookSource, setBookSource] = useBookSource();
+  const { data: results, error, isFetching } = useSearch(type ?? '', query, undefined, 1, 10, {
     enabled: open,
+    source: bookSource,
   });
   const searching = query.trim().length > 0;
 
@@ -108,6 +114,9 @@ export default function StartSessionModal({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          {type === 'book' && (
+            <BookSourceSelect className="w-full" value={bookSource} onChange={setBookSource} />
+          )}
         </Field>
 
         {searching ? (
@@ -124,6 +133,10 @@ export default function StartSessionModal({
                   onPick={pick}
                 />
               ))
+            ) : error ? (
+              <p className="p-2 text-sm text-error" role="alert">
+                {getApiErrorMessage(error)}
+              </p>
             ) : (
               <p className="p-2 text-sm text-base-content/70">
                 No results

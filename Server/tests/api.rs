@@ -1,7 +1,7 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use chrono::{Days, Duration, Utc};
+use chrono::{Duration, Utc};
 use crate::common::{add, call, get, new_server, send, server};
 use nihongotracker::log::date_text;
 use nihongotracker::store::Store;
@@ -409,7 +409,7 @@ async fn saves_layouts_themes_and_customization() {
 }
 
 #[tokio::test]
-async fn hides_titles_and_clears_the_data() {
+async fn hides_titles_and_keeps_favorites() {
     let app = new_server();
     let media = json!({ "contentTitleNative": "猫" });
     add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "7", "mediaData": media })).await;
@@ -421,20 +421,6 @@ async fn hides_titles_and_clears_the_data() {
     let favorite = json!({ "favorites": [{ "mediaId": "7", "mediaType": "anime", "note": " good " }] });
     let (_, favorites) = call(&app, "PATCH", "/users/favorites", favorite).await;
     assert_eq!((&favorites["favorites"][0]["note"], &favorites["favorites"][0]["media"]["contentId"]), (&json!("good"), &json!("7")));
-    call(&app, "POST", "/goals/daily", json!({ "type": "time", "target": 30 })).await;
-    let today = Utc::now().date_naive();
-    let goal = json!({ "type": "time", "totalTarget": 9, "startDate": today.to_string(), "targetDate": (today + Days::new(1)).to_string() });
-    call(&app, "POST", "/goals/long-term", goal).await;
-    send_fields(&app, &[("displayName", "Neko"), ("about", "x")]).await;
-
-    assert_eq!(call(&app, "POST", "/users/cleardata", json!({ "username": "Learner" })).await.0, 400);
-    assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 1);
-    let (status, cleared) = call(&app, "POST", "/users/cleardata", json!({ "username": "learner" })).await;
-    assert_eq!((status, &cleared["user"]["about"], &cleared["user"]["displayName"]), (200, &json!(""), &json!("Neko")));
-    assert_eq!(cleared["user"]["stats"]["userXp"], 0);
-    assert_eq!(get(&app, "/users/learner/logs").await, json!([]));
-    assert_eq!(get(&app, "/goals/daily/learner").await["goals"], json!([]));
-    assert_eq!(get(&app, "/goals/long-term/learner").await["goals"], json!([]));
 }
 
 #[tokio::test]
