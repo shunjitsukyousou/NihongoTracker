@@ -10,6 +10,8 @@
     "build:capacitor": "tsc && vite build --mode capacitor --outDir dist-capacitor",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0 && npm run lint:ui",
     "lint:ui": "node scripts/lint-ui.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "preview": "vite preview",
     "i18n:extract": "i18next-cli extract",
     "i18n:status": "i18next-cli status",
@@ -74,6 +76,7 @@
     "prettier": "^3.5.3",
     "tailwindcss": "^4.1.5",
     "typescript": "^5.2.2",
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "vitest": "^4.1.12"
   }
 }

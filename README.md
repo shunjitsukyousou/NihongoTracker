@@ -90,7 +90,7 @@ cp .env.local.example .env.local   # tells the dev server where the API is
 npm run dev            # the app on http://localhost:5173
 ```
 
-Run `cargo test` and `cargo clippy --all-targets` in `Server/` and `Stem/`, and `npm run lint` and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
+Run `cargo test` and `cargo clippy --all-targets` in `Server/` and `Stem/`, and `npm test`, `npm run lint`, and `npm run build` in `Frontend/`. `CLAUDE.md` holds the rules of the repository.
 
 ## Set Up From a Copy of the Files
 

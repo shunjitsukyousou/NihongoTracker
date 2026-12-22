@@ -1,6 +1,5 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
-import { pickRandomMedia } from './immersionList.ts';
+import { describe, expect, it } from 'vitest';
+import { pickRandomMedia } from './immersionList';
 
 type Status = 'planning' | 'in_progress' | 'paused' | 'dropped' | 'completed' | null;
 const item = (contentId: string, mediaStatus: Status = null, extra: { type?: 'vn' | 'video'; isCompleted?: boolean } = {}) => ({
@@ -16,22 +15,22 @@ describe('pickRandomMedia', () => {
   const channel = item('g', null, { type: 'video' });
 
   it('draws only from the scope', () => {
-    assert.equal(pickRandomMedia(list, 'planning', null, () => 0.99)?.contentId, 'a');
+    expect(pickRandomMedia(list, 'planning', null, () => 0.99)?.contentId).toBe('a');
     const backlog = new Set([0, 0.3, 0.6, 0.99].map((r) => pickRandomMedia([...list, done, channel], 'backlog', null, () => r)?.contentId));
-    assert.deepEqual(backlog, new Set(['a', 'b', 'd', 'e']));
+    expect(backlog).toEqual(new Set(['a', 'b', 'd', 'e']));
   });
 
   it('counts logged titles without a status as backlog', () => {
-    assert.equal(pickRandomMedia([item('e'), done], 'backlog', null, () => 0.99)?.contentId, 'e');
-    assert.equal(pickRandomMedia([item('e')], 'planning'), null);
+    expect(pickRandomMedia([item('e'), done], 'backlog', null, () => 0.99)?.contentId).toBe('e');
+    expect(pickRandomMedia([item('e')], 'planning')).toBe(null);
   });
 
   it('changes the title on a new pick when it can', () => {
-    assert.equal(pickRandomMedia(list, 'backlog', 'vn:a', () => 0)?.contentId, 'b');
-    assert.equal(pickRandomMedia(list, 'planning', 'vn:a', () => 0)?.contentId, 'a');
+    expect(pickRandomMedia(list, 'backlog', 'vn:a', () => 0)?.contentId).toBe('b');
+    expect(pickRandomMedia(list, 'planning', 'vn:a', () => 0)?.contentId).toBe('a');
   });
 
   it('returns null for an empty scope', () => {
-    assert.equal(pickRandomMedia([item('c', 'dropped'), done, channel], 'backlog'), null);
+    expect(pickRandomMedia([item('c', 'dropped'), done, channel], 'backlog')).toBe(null);
   });
 });
