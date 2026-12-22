@@ -141,6 +141,7 @@ pub fn compute(amounts: &Amounts, context: &Context) -> (i64, XpBreakdown) {
         target_difficulty: Some(round(target_difficulty(comfort), 10000.0)),
         multiplier: round(bonus, 1000.0),
         version: FORMULA_VERSION,
+        extra: Default::default(),
     };
     ((base * bonus).floor() as i64, breakdown)
 }

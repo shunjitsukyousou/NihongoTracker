@@ -16,7 +16,7 @@ mod on {
     use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
     use serde_json::Value;
 
-    use crate::backup::{internal, invalid, too_new, TempFile};
+    use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
     use crate::sync::{receive, send, Records, Remote, Report};
 
@@ -52,6 +52,22 @@ mod on {
     impl Stem {
         pub fn open(folder: &Path) -> Result<Self> {
             Ok(Self(nihongotracker_stem::Stem::new(Store::open(&folder.join("stem.db"))?)))
+        }
+
+        /// Tells whether this version will change `stem.db` when it opens it.
+        pub(crate) fn is_older(folder: &Path) -> Result<bool> {
+            Ok(version_of(&folder.join("stem.db"))?.is_some_and(|version| version < SCHEMA_VERSION))
+        }
+
+        /// A copy of `stem.db` for a backup, before a store opens it.
+        pub(crate) fn closed_backup(folder: &Path) -> Result<Option<Vec<u8>>> {
+            let database = folder.join("stem.db");
+            if version_of(&database)?.is_none() {
+                return Ok(None);
+            }
+            let file = TempFile::new();
+            copy_closed(&database, &file.0)?;
+            fs::read(&file.0).map(Some).map_err(internal)
         }
 
         pub fn in_memory() -> Self {
@@ -138,6 +154,14 @@ mod off {
     impl Stem {
         pub fn open(_folder: &Path) -> Result<Self> {
             Ok(Self)
+        }
+
+        pub(crate) fn is_older(_folder: &Path) -> Result<bool> {
+            Ok(false)
+        }
+
+        pub(crate) fn closed_backup(_folder: &Path) -> Result<Option<Vec<u8>>> {
+            Ok(None)
         }
 
         pub fn in_memory() -> Self {

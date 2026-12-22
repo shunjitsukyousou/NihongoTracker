@@ -213,9 +213,7 @@ impl Records for Store {
     }
 
     fn apply_file(&mut self, path: &str, entries: &[Value]) -> Result<usize> {
-        let applied = self.apply_remote(entries)?;
-        self.set_sync_info(&[(&format!("applied:{path}"), Some("yes"))])?;
-        Ok(applied)
+        Store::apply_file(self, path, entries)
     }
 
     fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {

@@ -64,6 +64,8 @@ The setting `DATA_PATH` moves it, for example to a synced drive. The folder hold
 
 **Settings > Data Management > Backup** downloads one `.ntbackup` file with all data and images. **Restore from backup** replaces all data with a backup file. Before it changes anything, it keeps the current data in `nihongotracker-before-restore.db` in the data folder.
 
+When an update of the app changes the database, the app first makes a backup in the folder `backups` of the data folder. It keeps the newest five. They hold no images, and **Restore from backup** reads them.
+
 **Export as CSV** writes all logs to a CSV file, and the import in the same tab reads such a file back. An import of the same file again skips the logs that it already added.
 
 ### Stored Media

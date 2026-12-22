@@ -22,6 +22,11 @@ pub const BEFORE_RESTORE: &str = "nihongotracker-before-restore.db";
 /// The same copy of the STEM data.
 pub const STEM_BEFORE_RESTORE: &str = "stem-before-restore.db";
 const STEM_KEY: &str = "stem.db";
+/// The folder in the data folder with the backups that the server makes before an update.
+pub const UPDATE_FOLDER: &str = "backups";
+const UPDATE_PREFIX: &str = "before-update-";
+/// The number of these backups that stay.
+const UPDATE_BACKUPS: usize = 5;
 
 pub(crate) fn invalid() -> ApiError {
     ApiError::new("backup.invalidFile", 400, "This file is not a NihongoTracker backup")
@@ -77,12 +82,7 @@ pub fn create(store: &Store, stem: &Stem, uploads: &Path) -> Result<Vec<u8>> {
     let db = Connection::open(&file.0)?;
     // The sync values contain the GitHub token, and they belong to this computer.
     db.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps;")?;
-    db.execute_batch(
-        "CREATE TABLE backup_info (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-         CREATE TABLE backup_files (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;
-         CREATE TABLE backup_databases (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;",
-    )?;
-    db.execute("INSERT INTO backup_info VALUES ('format', ?1), ('createdAt', ?2)", params![FORMAT.to_string(), date_text(&Utc::now())])?;
+    add_tables(&db)?;
     for (key, path) in upload_files(uploads) {
         let bytes = fs::read(&path).map_err(internal)?;
         db.execute("INSERT INTO backup_files VALUES (?1, ?2)", params![key, bytes])?;
@@ -92,6 +92,93 @@ pub fn create(store: &Store, stem: &Stem, uploads: &Path) -> Result<Vec<u8>> {
     }
     drop(db);
     fs::read(&file.0).map_err(internal)
+}
+
+/// Adds the tables that make a copy of the database a backup.
+fn add_tables(db: &Connection) -> Result<()> {
+    db.execute_batch(
+        "CREATE TABLE backup_info (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+         CREATE TABLE backup_files (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;
+         CREATE TABLE backup_databases (key TEXT PRIMARY KEY, bytes BLOB NOT NULL) STRICT;",
+    )?;
+    db.execute("INSERT INTO backup_info VALUES ('format', ?1), ('createdAt', ?2)", params![FORMAT.to_string(), date_text(&Utc::now())])?;
+    Ok(())
+}
+
+/// The version of a database file. `None` means that no database with data exists.
+pub(crate) fn version_of(path: &Path) -> Result<Option<i64>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let version: i64 = Connection::open(path)?.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    Ok((version > 0).then_some(version))
+}
+
+/// Writes a compact copy of a database that no store has open, without the values of the sync.
+/// Old versions have no tables for the sync.
+pub(crate) fn copy_closed(from: &Path, to: &Path) -> Result<()> {
+    Connection::open(from)?.execute("VACUUM INTO ?1", [to.to_string_lossy()])?;
+    let copy = Connection::open(to)?;
+    for table in ["sync_info", "sync_out", "sync_stamps"] {
+        let sql = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1";
+        if copy.query_row(sql, [table], |row| row.get::<_, i64>(0))? > 0 {
+            copy.execute(&format!("DELETE FROM {table}"), [])?;
+        }
+    }
+    // Without this step, the free pages of the file still contain the GitHub token.
+    copy.execute_batch("VACUUM")?;
+    Ok(())
+}
+
+/// Makes a backup when this version will change one of the databases. Call it before the stores open.
+/// The backup has both databases. It has no images, because an update does not change them.
+pub fn before_update(folder: &Path) -> Result<Option<PathBuf>> {
+    let database = folder.join("nihongotracker.db");
+    let Some(version) = version_of(&database)? else { return Ok(None) };
+    // The store refuses a database of a newer version, so nothing changes it.
+    if version > SCHEMA_VERSION || (version == SCHEMA_VERSION && !Stem::is_older(folder)?) {
+        return Ok(None);
+    }
+    let stem_version = version_of(&folder.join(STEM_KEY))?.unwrap_or_default();
+    let backups = folder.join(UPDATE_FOLDER);
+    fs::create_dir_all(&backups).map_err(internal)?;
+    // A backup that stops before its end keeps this name, so it never counts as a backup.
+    let part = backups.join("before-update.part");
+    let _ = fs::remove_file(&part);
+    copy_closed(&database, &part)?;
+    let db = Connection::open(&part)?;
+    add_tables(&db)?;
+    if let Some(bytes) = Stem::closed_backup(folder)? {
+        db.execute("INSERT INTO backup_databases VALUES (?1, ?2)", params![STEM_KEY, bytes])?;
+    }
+    db.close().map_err(|(_, error)| internal(error))?;
+    let versions = format!("-v{version}-{stem_version}.ntbackup");
+    let done = backups.join(format!("{UPDATE_PREFIX}{}{versions}", Utc::now().format("%Y-%m-%d-%H%M%S-%3f")));
+    fs::rename(&part, &done).map_err(internal)?;
+    remove_old(&backups, &versions);
+    Ok(Some(done))
+}
+
+/// Keeps the newest backups of `before_update`. Their names sort by date. Of the backups with the same
+/// `versions`, only the newest stays, so an update that fails on each start does not remove the others.
+fn remove_old(backups: &Path, versions: &str) {
+    let Ok(entries) = fs::read_dir(backups) else { return };
+    let is_ours = |path: &PathBuf| {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        name.starts_with(UPDATE_PREFIX) && name.ends_with(".ntbackup")
+    };
+    let mut found: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).filter(is_ours).collect();
+    found.sort();
+    let (mut kept, mut repeated) = (0, false);
+    for path in found.iter().rev() {
+        let same = path.to_string_lossy().ends_with(versions);
+        if kept == UPDATE_BACKUPS || (same && repeated) {
+            let _ = fs::remove_file(path);
+        } else {
+            kept += 1;
+            repeated |= same;
+        }
+    }
 }
 
 /// Checks that a file is a backup that this version can read.
@@ -212,6 +299,67 @@ mod tests {
         restore(&mut synced, &Stem::in_memory(), &backup, &to, &to.join("uploads")).unwrap();
         assert_eq!(crate::user::owner_id(&synced), shared);
         assert_eq!(synced.documents(Kind::User).count(), 1);
+    }
+
+    /// Writes the databases of an older version.
+    fn old_data(folder: &Path) {
+        let mut store = Store::open(&folder.join("nihongotracker.db")).unwrap();
+        store.apply(vec![Change::Put(Kind::Tag, "t1".into(), json!({ "_id": "t1" }))]).unwrap();
+        store.set_sync_info(&[("token", Some("secret-token"))]).unwrap();
+        drop(store);
+        let _ = Stem::open(folder).unwrap();
+        let db = Connection::open(folder.join("nihongotracker.db")).unwrap();
+        db.execute("INSERT INTO documents VALUES ('review', 'r', '{}')", []).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
+    }
+
+    #[test]
+    fn makes_a_backup_before_an_update() {
+        let data = folder();
+        assert!(before_update(&data).unwrap().is_none(), "a new folder has no data");
+        old_data(&data);
+        let path = before_update(&data).unwrap().expect("the database is older");
+        let bytes = fs::read(&path).unwrap();
+        assert!(!bytes.windows(12).any(|part| part == b"secret-token"), "the token stays out");
+        let copy = Connection::open(&path).unwrap();
+        let reviews: i64 = copy.query_row("SELECT count(*) FROM documents WHERE kind = 'review'", [], |row| row.get(0)).unwrap();
+        assert_eq!(reviews, 1, "the backup has the data that the update removes");
+        drop(copy);
+        #[cfg(feature = "stem")]
+        assert!(stem_bytes(&path).unwrap().is_some());
+
+        let store = Store::open(&data.join("nihongotracker.db")).unwrap();
+        assert_eq!(store.sync_info("token").as_deref(), Some("secret-token"));
+        drop(store);
+        assert!(before_update(&data).unwrap().is_none(), "an update makes one backup");
+
+        let mut other = Store::in_memory().unwrap();
+        let to = folder();
+        restore(&mut other, &Stem::in_memory(), &bytes, &to, &to.join("uploads")).unwrap();
+        assert!(other.document(Kind::Tag, "t1").is_some(), "the settings can restore it");
+    }
+
+    #[test]
+    fn keeps_the_newest_update_backups() {
+        let data = folder();
+        let backups = data.join(UPDATE_FOLDER);
+        fs::create_dir_all(&backups).unwrap();
+        for year in 2001..=2007 {
+            fs::write(backups.join(format!("{UPDATE_PREFIX}{year}.ntbackup")), b"").unwrap();
+        }
+        fs::write(backups.join("mine.ntbackup"), b"").unwrap();
+        old_data(&data);
+        let newest = before_update(&data).unwrap().unwrap();
+        let mut names: Vec<String> =
+            fs::read_dir(&backups).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().to_string()).collect();
+        names.sort();
+        assert_eq!(names.len(), UPDATE_BACKUPS + 1);
+        assert!(names.contains(&"mine.ntbackup".into()), "other files stay");
+        assert!(!names.contains(&format!("{UPDATE_PREFIX}2003.ntbackup")));
+        assert!(newest.exists());
+        let again = before_update(&data).unwrap().unwrap();
+        assert!(again.exists() && !newest.exists(), "an update that starts again replaces its backup");
+        assert!(backups.join(format!("{UPDATE_PREFIX}2004.ntbackup")).exists(), "the older backups stay");
     }
 
     #[test]

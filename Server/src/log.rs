@@ -1,6 +1,7 @@
 use chrono::{DateTime, NaiveDate, SecondsFormat, TimeZone, Utc};
 use rand::RngCore;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
 
 use crate::error::{ApiError, Result};
 
@@ -97,10 +98,20 @@ pub struct XpBreakdown {
     #[serde(serialize_with = "number")]
     pub multiplier: f64,
     pub version: i64,
+    /// Fields of a newer version. See `Log::extra`.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
-/// Serde skips fields that this struct does not have, such as `private` and `matchDismissed` of
-/// older versions.
+/// Fields that older versions kept on a log.
+const RETIRED_FIELDS: [&str; 2] = ["private", "matchDismissed"];
+
+fn read_extra<'de, D: Deserializer<'de>>(input: D) -> std::result::Result<Map<String, Value>, D::Error> {
+    let mut extra = Map::deserialize(input)?;
+    extra.retain(|field, _| !RETIRED_FIELDS.contains(&field.as_str()));
+    Ok(extra)
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Log {
@@ -153,6 +164,10 @@ pub struct Log {
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
     pub updated_at: DateTime<Utc>,
+    /// Fields that this version does not know. A newer version on another computer can send them.
+    /// This version keeps them, so an edit here does not remove them on all computers.
+    #[serde(flatten, deserialize_with = "read_extra")]
+    pub extra: Map<String, Value>,
 }
 
 pub fn positive(value: Option<f64>) -> Option<f64> {

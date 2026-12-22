@@ -11,7 +11,7 @@ use crate::catalogue::Catalogue;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{paths, user};
+use crate::{backup, paths, user};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -68,6 +68,8 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let folder = paths::data_folder();
     fs::create_dir_all(&folder).map_err(|error| format!("Cannot create {}: {error}", folder.display()))?;
     let database = folder.join("nihongotracker.db");
+    backup::before_update(&folder)
+        .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
     let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
