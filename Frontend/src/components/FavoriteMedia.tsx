@@ -33,6 +33,8 @@ import {
 import { updateFavoritesFn, IFavoriteInput } from '../api/trackerApi';
 import { IFavoriteEntry, MediaListMediaType, SearchResultType } from '../types';
 import FavoritePickerModal from './FavoritePickerModal';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 const MAX_FAVORITES = 50;
 
@@ -50,18 +52,6 @@ const TYPE_ORDER: MediaListMediaType[] = [
 ];
 
 /** Module scope: key names, never text. */
-const TYPE_LABELS: Record<MediaListMediaType, string> = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-};
-
 function favoriteKey(fav: { mediaType: string; mediaId: string }) {
   return `${fav.mediaType}:${fav.mediaId}`;
 }
@@ -69,16 +59,6 @@ function favoriteKey(fav: { mediaType: string; mediaId: string }) {
 function shouldBlurCover(media: IFavoriteEntry['media'], blurAdult: boolean) {
   if (!media || !blurAdult) return false;
   return media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult;
-}
-
-function mediaTitle(media: IFavoriteEntry['media']) {
-  if (!media) return 'Unknown';
-  return (
-    media.title.contentTitleNative ||
-    media.title.contentTitleEnglish ||
-    media.title.contentTitleRomaji ||
-    'Unknown'
-  );
 }
 
 // ─── Read-only cover ─────────────────────────────────────────────────────────
@@ -109,13 +89,13 @@ function FavoriteCover({
       {cover ? (
         <OfflineImage
           src={cover}
-          alt={mediaTitle(media)}
+          alt={getMediaDisplayTitle(media)}
           loading="lazy"
           className={`w-full h-full object-cover ${blur ? 'blur-md' : ''}`}
         />
       ) : (
         <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center">
-          {mediaTitle(media)}
+          {getMediaDisplayTitle(media)}
         </div>
       )}
 
@@ -226,18 +206,18 @@ function FavoritePopover({
     <div data-fav-popover className="fixed z-50" style={style}>
       <div className="surface p-3 text-left">
         <p className="font-semibold text-sm leading-tight">
-          {mediaTitle(media)}
+          {getMediaDisplayTitle(media)}
         </p>
         {media?.title.contentTitleEnglish &&
-          media.title.contentTitleEnglish !== mediaTitle(media) && (
+          media.title.contentTitleEnglish !== getMediaDisplayTitle(media) && (
             <p className="text-xs text-base-content/70 mt-0.5">
               {media.title.contentTitleEnglish}
             </p>
           )}
         {media && (
           <span className="badge badge-ghost badge-sm mt-2">
-            {TYPE_LABELS[media.type as MediaListMediaType]
-              ? TYPE_LABELS[media.type as MediaListMediaType]
+            {MEDIA_TYPE_LABELS[media.type]
+              ? MEDIA_TYPE_LABELS[media.type]
               : media.type}
           </span>
         )}
@@ -305,13 +285,13 @@ function SortableFavorite({
           {cover ? (
             <OfflineImage
               src={cover}
-              alt={mediaTitle(media)}
+              alt={getMediaDisplayTitle(media)}
               loading="lazy"
               className={`w-full h-full object-cover ${blur ? 'blur-md' : ''}`}
             />
           ) : (
             <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center">
-              {mediaTitle(media)}
+              {getMediaDisplayTitle(media)}
             </div>
           )}
         </div>
@@ -341,8 +321,8 @@ function SortableFavorite({
         </button>
       </div>
 
-      <p className="mt-1 text-xs truncate" title={mediaTitle(media)}>
-        {mediaTitle(media)}
+      <p className="mt-1 text-xs truncate" title={getMediaDisplayTitle(media)}>
+        {getMediaDisplayTitle(media)}
       </p>
     </div>
   );
@@ -369,7 +349,7 @@ function NoteModal({
           Note
         </h3>
         <p className="text-sm text-base-content/70 mt-1 truncate">
-          {mediaTitle(fav.media)}
+          {getMediaDisplayTitle(fav.media)}
         </p>
         <textarea
           className="textarea w-full mt-3"
@@ -596,7 +576,7 @@ function FavoriteMedia({
             {groups.map((group) => (
               <div key={group.type}>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/70 mb-2">
-                  {TYPE_LABELS[group.type]}
+                  {MEDIA_TYPE_LABELS[group.type]}
                 </h3>
                 <div className="flex flex-wrap gap-3">
                   {group.items.map((fav) => (

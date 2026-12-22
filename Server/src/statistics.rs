@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::day::DayRule;
 use crate::log::{category, date_text, positive, Category, Log};
 use crate::media;
-use crate::stats::{minutes, number, user_stats};
+use crate::stats::{has_episode_time, minutes, number, user_stats};
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
 
@@ -136,7 +136,7 @@ impl Sums {
         self.pages += log.pages.unwrap_or(0.0);
         self.episodes += log.episodes.unwrap_or(0.0);
         self.minutes += minutes(log);
-        self.untracked += i64::from(log.time.is_none() && (log.kind != "anime" || log.episodes.is_none()));
+        self.untracked += i64::from(log.time.is_none() && (!has_episode_time(log) || log.episodes.is_none()));
     }
 }
 

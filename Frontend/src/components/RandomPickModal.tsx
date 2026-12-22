@@ -9,6 +9,7 @@ import {
   type RandomPickScope,
 } from '../utils/immersionList';
 import Modal from './ui/Modal';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const SCOPE_LABELS = {
   backlog: 'Whole backlog',
@@ -47,9 +48,7 @@ function RandomPickModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const title = pick
-    ? pick.title.contentTitleEnglish || pick.title.contentTitleRomaji || pick.title.contentTitleNative
-    : '';
+  const title = pick ? getMediaDisplayTitle(pick) : '';
   const image = pick ? pick.contentImage || pick.coverImage : null;
 
   return (

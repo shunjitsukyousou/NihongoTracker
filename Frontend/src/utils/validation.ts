@@ -233,38 +233,3 @@ export const validateUpdateLogData = (logData: {
     errors,
   };
 };
-
-export const validateSharedLogData = (logData: {
-  description: string;
-  episodes: number;
-  time: number;
-  chars: number;
-  pages: number;
-}): ValidationResult => {
-  const errors: Record<string, string> = {};
-
-  if (!logData.description.trim()) {
-    errors.description = 'Description is required';
-  }
-
-  if (logData.episodes < 0) {
-    errors.episodes = 'Episodes cannot be negative';
-  }
-
-  if (logData.time < 0) {
-    errors.time = 'Time cannot be negative';
-  }
-
-  if (logData.chars < 0) {
-    errors.chars = 'Characters cannot be negative';
-  }
-
-  if (logData.pages < 0) {
-    errors.pages = 'Pages cannot be negative';
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-};

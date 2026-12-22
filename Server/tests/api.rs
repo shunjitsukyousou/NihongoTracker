@@ -259,6 +259,19 @@ async fn reports_statistics() {
 }
 
 #[tokio::test]
+async fn counts_24_minutes_for_each_episode_without_a_time() {
+    let app = new_server();
+    let goal = call(&app, "POST", "/goals/daily", json!({ "type": "time", "target": 100 })).await;
+    assert!(goal.0 < 300, "{goal:?}");
+    for kind in ["anime", "tv show"] {
+        add(&app, json!({ "type": kind, "episodes": 2 })).await;
+    }
+    let stats = get(&app, "/users/learner/stats?timeRange=total").await;
+    assert_eq!((&stats["totals"]["totalTimeHours"], &stats["totals"]["untrackedCount"]), (&json!(1.6), &json!(0)));
+    assert_eq!(get(&app, "/goals/daily/learner").await["todayProgress"]["time"], 96);
+}
+
+#[tokio::test]
 async fn reports_insights_and_the_year() {
     let app = new_server();
     for _ in 0..2 {

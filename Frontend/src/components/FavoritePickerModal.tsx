@@ -3,64 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   X,
-  Play,
-  Book,
-  Gamepad,
-  Video,
-  Clapperboard,
-  MonitorPlay,
 } from 'lucide-react';
 import { multiSearchMediaFn } from '../api/trackerApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
-
-const MEDIA_TYPE_CONFIG: Record<
-  string,
-  { icon: typeof Play; color: string; label: string }
-> = {
-  anime: {
-    icon: Play,
-    color: 'text-secondary',
-    label: 'Anime',
-  },
-  manga: {
-    icon: Book,
-    color: 'text-warning',
-    label: 'Manga',
-  },
-  'light-novel': {
-    icon: Book,
-    color: 'text-primary',
-    label: 'Light Novel',
-  },
-  vn: { icon: Gamepad, color: 'text-accent', label: 'Visual Novel' },
-  game: {
-    icon: Gamepad,
-    color: 'text-neutral',
-    label: 'Video Game',
-  },
-  video: {
-    icon: Video,
-    color: 'text-info',
-    label: 'Video',
-  },
-  movie: {
-    icon: Clapperboard,
-    color: 'text-error',
-    label: 'Movie',
-  },
-  'tv show': {
-    icon: MonitorPlay,
-    color: 'text-success',
-    label: 'TV Show',
-  },
-  book: {
-    icon: Book,
-    color: 'text-accent',
-    label: 'Book',
-  },
-};
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 function FavoritePickerModal({
   isOpen,
@@ -190,7 +139,7 @@ function FavoritePickerModal({
             <div className="divide-y divide-base-content/5">
               {visibleResults.map((media) => {
                 const config =
-                  MEDIA_TYPE_CONFIG[media.type] || MEDIA_TYPE_CONFIG.anime;
+                  mediaTypeConfig(media.type);
                 const TypeIcon = config.icon;
                 const shouldBlur =
                   (media.type === 'vn'
@@ -223,9 +172,7 @@ function FavoritePickerModal({
                     </div>
                     <div className="flex-1 text-left min-w-0">
                       <p className="font-semibold text-sm truncate leading-tight">
-                        {media.title.contentTitleNative ||
-                          media.title.contentTitleEnglish ||
-                          media.title.contentTitleRomaji}
+                        {getMediaDisplayTitle(media)}
                       </p>
                       {media.title.contentTitleEnglish &&
                         media.title.contentTitleNative && (

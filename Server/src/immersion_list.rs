@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::insights::has_speed;
 use crate::log::{category, date_text, Category, Log};
 use crate::media;
-use crate::stats::{minutes_with_shows, number};
+use crate::stats::{minutes, number};
 use crate::status::LISTED;
 use crate::store::{Kind, Store};
 use crate::xp::round;
@@ -114,7 +114,7 @@ pub fn stats(store: &Store, lengths: Value, now: DateTime<Utc>) -> Value {
         if category(&log.kind) == Some(Category::Reading) {
             read += log.chars.unwrap_or(0.0);
         } else if WATCHED.contains(&log.kind.as_str()) {
-            watched += minutes_with_shows(log);
+            watched += minutes(log);
         } else {
             continue;
         }

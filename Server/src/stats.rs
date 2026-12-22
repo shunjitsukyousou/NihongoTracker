@@ -19,19 +19,16 @@ pub fn number(value: f64) -> Value {
     }
 }
 
-/// Minutes of a log. An anime log without time counts 24 minutes for each episode.
-pub fn minutes(log: &Log) -> f64 {
-    match (positive(log.time), log.kind.as_str()) {
-        (None, "anime") => positive(log.episodes).unwrap_or(0.0) * EPISODE_MINUTES,
-        (time, _) => time.unwrap_or(0.0),
-    }
+/// Whether the episodes of a log give its time when it has none.
+pub fn has_episode_time(log: &Log) -> bool {
+    matches!(log.kind.as_str(), "anime" | "tv show")
 }
 
-/// Minutes of a log for Insights and Wrapped. A TV show without time also counts its episodes.
-pub fn minutes_with_shows(log: &Log) -> f64 {
-    match (positive(log.time), log.kind.as_str()) {
-        (None, "tv show") => positive(log.episodes).unwrap_or(0.0) * EPISODE_MINUTES,
-        _ => minutes(log),
+/// Minutes of a log. An anime or TV show log without time counts 24 minutes for each episode.
+pub fn minutes(log: &Log) -> f64 {
+    match positive(log.time) {
+        None if has_episode_time(log) => positive(log.episodes).unwrap_or(0.0) * EPISODE_MINUTES,
+        time => time.unwrap_or(0.0),
     }
 }
 

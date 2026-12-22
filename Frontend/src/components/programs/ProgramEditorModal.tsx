@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { AppWindow, FolderOpen, RefreshCw } from 'lucide-react';
+import { AppWindow, RefreshCw } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Field from '../ui/Field';
 import Button from '../ui/Button';
@@ -12,18 +12,18 @@ import type { ILog, SearchResultType } from '../../types';
 import {
   CUSTOM_PROGRAM,
   getOpenWindowsFn,
-  pickProgramFn,
   removeProgramFn,
   saveCustomProgramFn,
   saveProgramFn,
   type IOpenWindow,
   type IProgram,
-  type IProgramInput,
   type IProgramStatus,
 } from '../../api/programsApi';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { LOG_TYPE_OPTIONS } from '../../utils/logTypes';
+import { useProgramForm } from '../../hooks/useProgramForm';
+import { ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
 type Mode = 'title' | 'custom';
 type Target = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
@@ -36,31 +36,20 @@ interface ProgramEditorModalProps {
   status: IProgramStatus;
 }
 
-const EMPTY: IProgramInput = { path: '', arguments: '', processName: '', track: true };
-
-function fileName(path: string) {
-  return path.split(/[\\/]/).pop() ?? '';
-}
-
 /** Adds or edits any program: a title from the media sources, or a name of the user. */
 export default function ProgramEditorModal({ open, onClose, program, status }: ProgramEditorModalProps) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<IProgramInput>(EMPTY);
+  const values = useProgramForm(open, program);
+  const { form, setPath } = values;
   const [mode, setMode] = useState<Mode>('title');
   const [target, setTarget] = useState<Target | null>(null);
   const [name, setName] = useState('');
   const [logType, setLogType] = useState<NonNullable<ILog['type']>>('other');
   const [query, setQuery] = useState('');
-  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const isCustom = program?.type === CUSTOM_PROGRAM;
-    setForm(
-      program
-        ? { path: program.path, arguments: program.arguments, processName: program.processName, track: program.track }
-        : EMPTY
-    );
     setMode(isCustom ? 'custom' : 'title');
     setTarget(program && !isCustom ? (program.media as Target) : null);
     setName(isCustom ? program.media.title.contentTitleNative : '');
@@ -76,35 +65,10 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
     meta: { persist: false },
   });
 
-  const setPath = (path: string, processName?: string) => {
-    setForm((current) => ({
-      ...current,
-      path,
-      // A new file usually means a new process name, unless the user typed another one.
-      processName:
-        processName ??
-        (!current.processName || current.processName === fileName(current.path).toLowerCase()
-          ? fileName(path).toLowerCase()
-          : current.processName),
-    }));
-  };
-
   const chooseWindow = (item: IOpenWindow) => {
     setPath(item.path, item.process.toLowerCase());
     setQuery(item.query);
     if (!name) setName(item.query || item.title);
-  };
-
-  const pick = async () => {
-    setPicking(true);
-    try {
-      const path = await pickProgramFn();
-      if (path) setPath(path);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    } finally {
-      setPicking(false);
-    }
   };
 
   const save = useMutation({
@@ -231,26 +195,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
           </div>
         )}
 
-        <Field label="Program or link" required>
-          {(id) => (
-            <div className="join w-full">
-              <input
-                id={id}
-                className="input join-item w-full focus:input-primary"
-                value={form.path}
-                placeholder={'C:\\Games\\Title\\game.exe'}
-                spellCheck={false}
-                onChange={(event) => setPath(event.target.value)}
-              />
-              {status.canPick && (
-                <Button className="join-item" appearance="outline" loading={picking} onClick={() => void pick()}>
-                  <FolderOpen className="size-4" />
-                  Browse
-                </Button>
-              )}
-            </div>
-          )}
-        </Field>
+        <ProgramPathField program={values} canPick={status.canPick} />
 
         <div className="space-y-2">
           <h3 className="text-sm font-semibold">What is it?</h3>
@@ -305,44 +250,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
           )}
         </div>
 
-        <Field label="Arguments">
-          {(id) => (
-            <input
-              id={id}
-              className="input w-full focus:input-primary"
-              value={form.arguments}
-              spellCheck={false}
-              onChange={(event) => setForm({ ...form, arguments: event.target.value })}
-            />
-          )}
-        </Field>
-        {status.tracking && (
-          <>
-            <label className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                className="toggle toggle-primary"
-                checked={form.track}
-                onChange={(event) => setForm({ ...form, track: event.target.checked })}
-              />
-              <span className="text-sm">Track the time when this program has the focus</span>
-            </label>
-            {form.track && (
-              <Field label="Program to track" hint="The file name of the window to track, such as game.exe. A launcher or a link starts another program, so enter that one.">
-                {(id) => (
-                  <input
-                    id={id}
-                    className="input w-full focus:input-primary"
-                    value={form.processName}
-                    placeholder={fileName(form.path).toLowerCase() || 'game.exe'}
-                    spellCheck={false}
-                    onChange={(event) => setForm({ ...form, processName: event.target.value })}
-                  />
-                )}
-              </Field>
-            )}
-          </>
-        )}
+        <ProgramOptionFields program={values} tracking={status.tracking} />
       </div>
     </Modal>
   );

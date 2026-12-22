@@ -18,6 +18,7 @@ import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const REASON_LABELS = {
   tag: 'Tag',
@@ -32,10 +33,6 @@ const SORT_LABELS = {
   rating: 'Highest score',
   popularity: 'Most popular',
 };
-
-function itemTitle(item: ITasteRecommendationItem): string {
-  return item.title.contentTitleEnglish || item.title.contentTitleRomaji || item.title.contentTitleNative;
-}
 
 const TYPES: TasteRecommendationType[] = ['vn', 'anime', 'manga', 'light-novel'];
 const SORTS: TasteRecommendationSort[] = ['match', 'rating', 'popularity'];
@@ -233,7 +230,7 @@ function TasteGrid({
                   {`${item.match}% match`}
                 </span>
               </div>
-              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">{itemTitle(item)}</p>
+              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">{getMediaDisplayTitle(item)}</p>
               {item.rating ? (
                 <p className="inline-flex items-center gap-1 text-xs text-base-content/70">
                   <Star className="h-3 w-3" />

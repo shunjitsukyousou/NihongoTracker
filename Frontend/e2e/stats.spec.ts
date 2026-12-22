@@ -61,3 +61,11 @@ test('shows the study of both sides', async ({ page, request }) => {
   await scope(page, 'Both');
   await expect(today).toHaveAttribute('data-tip', /: 2 h 40 min: languages 1 h 30 min, STEM 1 h 10 min, 0 characters$/);
 });
+
+test('counts the episodes of TV shows', async ({ page, request }) => {
+  await addLog(request, { type: 'anime', episodes: 2, description: 'Anime' });
+  await addLog(request, { type: 'tv show', episodes: 3, time: 90, description: 'Drama' });
+  await page.goto('/user/learner/stats');
+  const card = page.getByRole('heading', { name: 'Episodes', exact: true }).locator('xpath=ancestor::*[contains(., "Total episodes watched")][1]');
+  await expect(card).toContainText('5');
+});

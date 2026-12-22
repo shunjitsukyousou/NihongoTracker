@@ -1,5 +1,5 @@
 import Spinner from '../components/ui/Spinner';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
@@ -15,7 +15,6 @@ import {
 import { useUserDataStore } from '../store/userData';
 import UserAvatar from '../components/UserAvatar';
 import {
-  deleteNotificationFn,
   getNotificationListFn,
   markNotificationsAsReadFn,
   markNotificationsAsUnreadFn,
@@ -23,6 +22,7 @@ import {
 import { INotificationListItem } from '../types';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import {
+  formatBadgeCount,
   getNotificationAccent,
   getNotificationAvatar,
   getNotificationBadgeAccent,
@@ -30,40 +30,15 @@ import {
   getNotificationLink,
 } from '../utils/notifications';
 import { plural } from '../utils/plural';
+import { useDeleteNotification } from '../hooks/useDeleteNotification';
 
 const PAGE_SIZE = 15;
-const MAX_BADGE_COUNT = 99;
-const DELETE_CONFIRM_STORAGE_KEY = 'notificationsDeleteConfirmDisabled';
-
-const formatBadgeCount = (count: number): string => {
-  if (count > MAX_BADGE_COUNT) {
-    return `${MAX_BADGE_COUNT}+`;
-  }
-
-  return `${count}`;
-};
-
 function NotificationsScreen() {
   const { formatRelativeDate } = useDateFormatting();
   const { user } = useUserDataStore();
   const queryClient = useQueryClient();
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deleteConfirmItem, setDeleteConfirmItem] =
-    useState<INotificationListItem | null>(null);
-  const [skipDeleteConfirm, setSkipDeleteConfirm] = useState(false);
-  const [deleteConfirmDontShowAgain, setDeleteConfirmDontShowAgain] =
-    useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    setSkipDeleteConfirm(
-      window.localStorage.getItem(DELETE_CONFIRM_STORAGE_KEY) === 'true'
-    );
-  }, []);
+  const { requestDelete, modal: deleteModal } = useDeleteNotification();
 
   const markNotificationsAsReadMutation = useMutation({
     mutationFn: markNotificationsAsReadFn,
@@ -80,43 +55,6 @@ function NotificationsScreen() {
       queryClient.refetchQueries({ queryKey: ['notifications', 'list'] });
     },
   });
-
-  const deleteNotificationMutation = useMutation({
-    mutationFn: deleteNotificationFn,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.refetchQueries({ queryKey: ['notifications', 'summary'] }),
-        queryClient.refetchQueries({ queryKey: ['notifications', 'list'] }),
-      ]);
-    },
-  });
-
-  const handleDeleteRequest = (item: INotificationListItem) => {
-    if (skipDeleteConfirm) {
-      deleteNotificationMutation.mutate(item.id);
-      return;
-    }
-
-    setDeleteConfirmItem(item);
-    setDeleteConfirmDontShowAgain(false);
-    setDeleteConfirmOpen(true);
-  };
-
-  const handleConfirmDelete = () => {
-    if (!deleteConfirmItem) {
-      return;
-    }
-
-    if (deleteConfirmDontShowAgain && typeof window !== 'undefined') {
-      window.localStorage.setItem(DELETE_CONFIRM_STORAGE_KEY, 'true');
-      setSkipDeleteConfirm(true);
-    }
-
-    deleteNotificationMutation.mutate(deleteConfirmItem.id);
-    setDeleteConfirmOpen(false);
-    setDeleteConfirmItem(null);
-    setDeleteConfirmDontShowAgain(false);
-  };
 
   const {
     data,
@@ -181,7 +119,7 @@ function NotificationsScreen() {
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            handleDeleteRequest(item);
+            requestDelete(item);
           }}
         >
           <Trash2 className="w-4 h-4" />
@@ -424,77 +362,7 @@ function NotificationsScreen() {
         </div>
       </div>
 
-      <dialog
-        className={`modal modal-bottom sm:modal-middle ${deleteConfirmOpen ? 'modal-open' : ''}`}
-      >
-        <div className="modal-box max-w-sm border border-base-300 bg-base-100 text-base-content shadow-lg">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-11 h-11 rounded-full bg-error/10 flex items-center justify-center">
-              <Trash2 className="w-5 h-5 text-error" />
-            </div>
-            <div>
-              <h3 className="font-bold text-lg text-base-content">
-                Delete notification?
-              </h3>
-              <p className="text-sm text-base-content/70">
-                This removes it from your notifications.
-              </p>
-            </div>
-          </div>
-
-          <p className="text-sm text-base-content/80 mb-4">
-            {deleteConfirmItem ? getNotificationLabel(deleteConfirmItem) : ''}
-          </p>
-
-          <label className="label cursor-pointer justify-start gap-3 py-2 text-base-content">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-primary checkbox-sm"
-              checked={deleteConfirmDontShowAgain}
-              onChange={(event) =>
-                setDeleteConfirmDontShowAgain(event.target.checked)
-              }
-            />
-            <span className="flex items-center gap-2 text-base-content/90">
-              Don't show again
-            </span>
-          </label>
-
-          <div className="modal-action mt-5 gap-2">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                setDeleteConfirmOpen(false);
-                setDeleteConfirmItem(null);
-                setDeleteConfirmDontShowAgain(false);
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-error gap-2"
-              onClick={handleConfirmDelete}
-            >
-              <Check className="w-4 h-4" />
-              Delete
-            </button>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button
-            aria-label="Close delete confirmation"
-            onClick={() => {
-              setDeleteConfirmOpen(false);
-              setDeleteConfirmItem(null);
-              setDeleteConfirmDontShowAgain(false);
-            }}
-          >
-            close
-          </button>
-        </form>
-      </dialog>
+      {deleteModal}
     </div>
   );
 }

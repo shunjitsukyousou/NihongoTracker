@@ -6,7 +6,7 @@ import { getUserTagsByUsernameFn, createTagFn } from '../api/trackerApi';
 import { ITag } from '../types';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
-import Wheel from '@uiw/react-color-wheel';
+import TagModal from './TagModal';
 import { useUserDataStore } from '../store/userData';
 
 interface TagSelectorProps {
@@ -21,19 +21,9 @@ export default function TagSelector({
   label,
 }: TagSelectorProps) {
   const fieldLabel = label ?? 'Tags';
-  const [newTagName, setNewTagName] = useState('');
-  const [newTagColor, setNewTagColor] = useState('#3b82f6');
+  const [creating, setCreating] = useState(false);
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
-
-  const getQuickCreateModal = () =>
-    document.getElementById(
-      'quick_create_tag_modal'
-    ) as HTMLDialogElement | null;
-
-  const closeQuickCreateModal = () => {
-    getQuickCreateModal()?.close();
-  };
 
   const { data: tags = [], isLoading } = useQuery({
     queryKey: ['tags', user?.username],
@@ -48,9 +38,7 @@ export default function TagSelector({
       toast.success('Tag created successfully');
       // Auto-select the newly created tag
       onChange([...selectedTags, newTag._id]);
-      closeQuickCreateModal();
-      setNewTagName('');
-      setNewTagColor('#3b82f6');
+      setCreating(false);
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
@@ -65,20 +53,6 @@ export default function TagSelector({
     } else {
       onChange([...selectedTags, tagId]);
     }
-  };
-
-  const handleQuickCreate = () => {
-    if (!newTagName.trim()) {
-      toast.error('Tag name is required');
-      return;
-    }
-    createMutation.mutate({ name: newTagName.trim(), color: newTagColor });
-  };
-
-  const openQuickCreateModal = () => {
-    setNewTagName('');
-    setNewTagColor('#3b82f6');
-    getQuickCreateModal()?.showModal();
   };
 
   if (isLoading) {
@@ -145,7 +119,7 @@ export default function TagSelector({
             <button
               type="button"
               className="btn btn-primary btn-outline btn-sm btn-square"
-              onClick={openQuickCreateModal}
+              onClick={() => setCreating(true)}
               title="Create new tag"
             >
               <svg
@@ -173,89 +147,14 @@ export default function TagSelector({
         )}
       </Field>
 
-      <dialog
-        id="quick_create_tag_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box max-w-md">
-          <h3 className="font-bold text-lg mb-4">
-            Create New Tag
-          </h3>
-          <div>
-            <Field label="Tag Name" className="mb-4">
-              <input
-                type="text"
-                className="input"
-                placeholder="e.g., Study, Fun, Practice"
-                value={newTagName}
-                onChange={(e) => setNewTagName(e.target.value)}
-                maxLength={30}
-                autoFocus
-              />
-            </Field>
-
-            <Field label="Tag Color" className="mb-4">
-              <div className="flex flex-col items-center gap-3">
-                <div
-                  className="badge badge-lg"
-                  style={{
-                    backgroundColor: `${newTagColor}20`,
-                    border: `2px solid ${newTagColor}`,
-                    color: newTagColor,
-                  }}
-                >
-                  {newTagName || 'Preview'}
-                </div>
-                <div style={{ width: '200px', height: '200px' }}>
-                  <Wheel
-                    color={newTagColor}
-                    onChange={(color: { hex: string }) =>
-                      setNewTagColor(color.hex)
-                    }
-                  />
-                </div>
-                <input
-                  type="text"
-                  className="input input-sm w-full text-center"
-                  value={newTagColor}
-                  onChange={(e) => setNewTagColor(e.target.value)}
-                  placeholder="#3b82f6"
-                />
-              </div>
-            </Field>
-
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={closeQuickCreateModal}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleQuickCreate}
-                disabled={createMutation.isPending}
-              >
-                {createMutation.isPending ? (
-                  <Spinner size="sm" />
-                ) : (
-                  'Create & Add'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="modal-backdrop"
-          onClick={closeQuickCreateModal}
-          aria-label="Close"
-        >
-          close
-        </button>
-      </dialog>
+      {creating && (
+        <TagModal
+          submitLabel="Create & Add"
+          pending={createMutation.isPending}
+          onSubmit={(tag) => createMutation.mutate(tag)}
+          onClose={() => setCreating(false)}
+        />
+      )}
     </>
   );
 }

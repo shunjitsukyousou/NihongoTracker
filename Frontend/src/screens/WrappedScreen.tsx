@@ -22,26 +22,14 @@ import { PageLoader } from '../components/ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { getLocale } from '../utils/timezone';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { EPISODE_TYPES, getLogTypeLabel } from '../utils/logTypes';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
 const TRANSPARENT_PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-const TYPE_LABELS: Record<string, string> = {
-  anime: 'Anime',
-  audio: 'Audio',
-  book: 'Book',
-  game: 'Video Game',
-  manga: 'Manga',
-  movie: 'Movie',
-  other: 'Other',
-  'light-novel': 'Light Novel',
-  reading: 'Reading',
-  'tv show': 'TV Show',
-  video: 'Video',
-  vn: 'Visual Novel',
-};
 
 const GENRE_CLASSES = [
   'text-primary',
@@ -73,15 +61,6 @@ async function inlineExportImages(node: HTMLElement) {
     })
   );
   return () => objectUrls.forEach((url) => URL.revokeObjectURL(url));
-}
-
-function mediaTitle(media: IWrappedMedia) {
-  return (
-    media.title?.contentTitleNative ||
-    media.title?.contentTitleEnglish ||
-    media.title?.contentTitleRomaji ||
-    media.mediaId
-  );
 }
 
 function hours(minutes: number) {
@@ -150,7 +129,7 @@ function Cover({
   const src = media.contentImage;
   const blur =
     blurAdult && (media.type === 'vn' ? media.isAdultImage : media.isAdult);
-  const title = mediaTitle(media);
+  const title = getMediaDisplayTitle(media, media.mediaId);
   return (
     <Link
       to={`/${media.type}/${media.mediaId}`}
@@ -199,7 +178,7 @@ function TopMedia({
             />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-3 font-semibold leading-tight">
-                {mediaTitle(first)}
+                {getMediaDisplayTitle(first, first.mediaId)}
               </p>
               <p className="mt-1 text-xs text-base-content/70">
                 {formatNumber(hours(first.time), { maximumFractionDigits: 1 })}h
@@ -289,8 +268,6 @@ function MonthlyChart({
 }
 
 const CHAR_TYPES = new Set(['vn', 'game', 'light-novel', 'reading', 'book']);
-const EPISODE_TYPES = new Set(['anime', 'tv show']);
-
 /** Return the natural amount for a media type, or null when only time applies. */
 function typeAmount(
   row: IWrappedStats['byType'][number]
@@ -302,7 +279,7 @@ function typeAmount(
   if (CHAR_TYPES.has(row.type) && row.chars > 0) {
     return { key: 'chars', count: row.chars };
   }
-  if (EPISODE_TYPES.has(row.type) && row.episodes > 0) {
+  if (EPISODE_TYPES.includes(row.type) && row.episodes > 0) {
     return { key: 'episodes', count: row.episodes };
   }
   return null;
@@ -342,7 +319,7 @@ function TypeBreakdown({ byType }: { byType: IWrappedStats['byType'] }) {
               />
               <span className="min-w-0">
                 <span className="block truncate">
-                  {TYPE_LABELS[row.type] ?? row.type}
+                  {getLogTypeLabel(row.type) ?? row.type}
                 </span>
                 {amount && (
                   <span className="block text-xs text-base-content/70">
@@ -400,7 +377,7 @@ function FirstLastMedia({
         <>
           <Cover media={media} blurAdult={blurAdult} />
           <span className="line-clamp-2 text-xs font-medium">
-            {mediaTitle(media)}
+            {getMediaDisplayTitle(media, media.mediaId)}
           </span>
         </>
       ) : (

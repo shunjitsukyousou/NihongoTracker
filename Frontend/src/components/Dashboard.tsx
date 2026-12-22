@@ -37,7 +37,6 @@ import {
   IMediaDocument,
   ILog,
   ILoginResponse,
-  IHiddenRecentMediaItem,
 } from '../types';
 import Modal from './ui/Modal';
 import InfiniteScrollSentinel from './ui/InfiniteScrollSentinel';
@@ -64,6 +63,7 @@ import StudyTotals from './StudyTotals';
 import CreateLogButton from './CreateLogButton';
 import StemHome, { StemBlock } from '../stem/components/StemHome';
 import { plural } from '../utils/plural';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 const DASHBOARD_STATS_LABELS = {
   reading: 'Reading',
@@ -1257,21 +1257,6 @@ function RecentMediaTile({
   );
 }
 
-const hiddenMediaTypeLabel: Record<
-  IHiddenRecentMediaItem['type'],
-  string
-> = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-};
-
 type ManageHiddenMediaProps = {
   open: boolean;
   onClose: () => void;
@@ -1379,7 +1364,7 @@ function ManageHiddenMedia({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold truncate">{title}</p>
                   <p className="text-xs text-base-content/70">
-                    {hiddenMediaTypeLabel[media.type]}
+                    {MEDIA_TYPE_LABELS[media.type]}
                   </p>
                 </div>
                 <Button

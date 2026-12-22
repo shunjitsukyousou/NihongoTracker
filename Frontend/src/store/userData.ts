@@ -8,10 +8,9 @@ import { stopSessionTimer } from './sessionTimer';
 import { ILoginResponse } from '../types';
 import {
   applyAppTheme,
+  FREE_THEMES,
   getSelectedCustomTheme,
 } from '../utils/appTheme';
-
-const FREE_THEMES = new Set(['light', 'dark', 'system']);
 
 function clearAccountState() {
   queryClient.clear();
@@ -42,7 +41,7 @@ const resetThemesForLoggedOutUser = () => {
 
   const currentTheme = localStorage.getItem('theme');
   const nextTheme =
-    currentTheme && FREE_THEMES.has(currentTheme) ? currentTheme : 'system';
+    currentTheme && FREE_THEMES.includes(currentTheme) ? currentTheme : 'system';
 
   localStorage.setItem('theme', nextTheme);
   localStorage.removeItem('customThemeId');

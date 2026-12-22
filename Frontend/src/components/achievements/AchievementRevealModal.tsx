@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import '../../utils/gsapReducedMotion';
 import { confetti } from '@tsparticles/confetti';
 import { IPendingAchievement } from '../../types';
-import { Icon } from '@iconify/react';
 import { RARITY_COLOR, rarityTint } from './rarity';
 import { playAchievement } from '../../utils/sfx';
 import {
@@ -14,6 +13,7 @@ import { getAchievementIconSlug } from '../../utils/achievementIcon';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { plural } from '../../utils/plural';
 import { RARITY_LABELS } from '../../constants/labels';
+import AchievementGlyph from './AchievementGlyph';
 
 /** Per-rarity particle intensity for the flip-reveal burst. */
 const RARITY_BURST: Record<string, number> = {
@@ -254,12 +254,7 @@ export default function AchievementRevealModal({
               }
             >
               {a.iconSlug ? (
-                <Icon
-                  icon={`game-icons:${getAchievementIconSlug(a.iconSlug, a.key)}`}
-                  width={96}
-                  height={96}
-                  color={rarityColor}
-                />
+                <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={96} color={rarityColor} />
               ) : (
                 <span className="text-6xl">🏆</span>
               )}

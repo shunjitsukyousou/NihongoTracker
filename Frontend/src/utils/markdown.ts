@@ -22,19 +22,6 @@ export const MENTIONABLE_MEDIA_TYPES = [
 
 export type MentionableMediaType = (typeof MENTIONABLE_MEDIA_TYPES)[number];
 
-/** `common` namespace keys for the media type badge. */
-export const MENTION_MEDIA_TYPE_LABELS = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-} as const satisfies Record<MentionableMediaType, string>;
-
 const MEDIA_MENTION_REGEX = new RegExp(
   `^\\[\\[(${MENTIONABLE_MEDIA_TYPES.join('|')}):([^\\]|\\s]+)(?:\\|([^\\]\\n]{0,200}))?\\]\\]`
 );

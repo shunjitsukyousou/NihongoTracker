@@ -7,12 +7,12 @@ import { useUserDataStore } from '../../store/userData';
 import {
   buildMediaMention,
   isMentionableMediaType,
-  MENTION_MEDIA_TYPE_LABELS,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Modal from '../ui/Modal';
 import RowButton from '../ui/RowButton';
 import Spinner from '../ui/Spinner';
+import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -127,16 +127,16 @@ export default function MentionPickerModal({
                     <span className="block truncate font-semibold">
                       {title}
                     </span>
-                    {media.title.contentTitleNative &&
-                      media.title.contentTitleNative !== title && (
+                    {media.title.contentTitleEnglish &&
+                      media.title.contentTitleEnglish !== title && (
                         <span className="block truncate text-xs text-base-content/70">
-                          {media.title.contentTitleNative}
+                          {media.title.contentTitleEnglish}
                         </span>
                       )}
                   </span>
                   <span className="badge badge-ghost badge-sm shrink-0">
                     {isMentionableMediaType(media.type) &&
-                      MENTION_MEDIA_TYPE_LABELS[media.type]}
+                      MEDIA_TYPE_LABELS[media.type]}
                   </span>
                 </RowButton>
               );

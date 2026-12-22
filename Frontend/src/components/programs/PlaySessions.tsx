@@ -13,6 +13,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { plural } from '../../utils/plural';
+import { formatPlayTime } from '../../utils/playTime';
 
 /** Logs at least one minute, like the session timer. */
 function logValues(session: IPlaySession): QuickLogInitialValues {
@@ -26,12 +27,6 @@ function logValues(session: IPlaySession): QuickLogInitialValues {
   return session.type === CUSTOM_PROGRAM
     ? { ...time, type: session.logType ?? 'other', description: session.media.title.contentTitleNative }
     : time;
-}
-
-function duration(seconds: number) {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
 /** The play time that the focus tracker counted and the user did not log yet. */
@@ -56,7 +51,7 @@ export default function PlaySessions() {
   });
 
   const confirmDiscard = async (session: IPlaySession) => {
-    const message = `Discard ${duration(session.seconds)} of tracked time? It is not logged.`;
+    const message = `Discard ${formatPlayTime(session.seconds)} of tracked time? It is not logged.`;
     if (await confirmDialog(message, { destructive: true, confirmLabel: 'Discard' })) {
       discard.mutate(session._id);
     }
@@ -90,7 +85,7 @@ export default function PlaySessions() {
                   {session.media.title.contentTitleNative}
                 </Link>
                 <p className="text-xs text-base-content/70">
-                  {duration(session.seconds)} ·{' '}
+                  {formatPlayTime(session.seconds)} ·{' '}
                   {session.characters ? (
                     <>
                       {`${session.characters.toLocaleString()} ${plural(session.characters, 'character', 'characters')} read`}{' '}

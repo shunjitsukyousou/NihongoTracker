@@ -90,7 +90,6 @@ const NotificationsScreen = lazy(
 const ProfileHeader = lazy(() => import('./components/ProfileHeader.tsx'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
-const SharedLogScreen = lazy(() => import('./screens/SharedLogScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StudyStatsScreen.tsx'));
 const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
@@ -141,7 +140,6 @@ const router = createBrowserRouter(
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
-        <Route path="/shared-log/:logId" element={<SharedLogScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
           {/* The Overview shows all activity. Keep old links working. */}

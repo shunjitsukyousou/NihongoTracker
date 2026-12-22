@@ -20,12 +20,12 @@ import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
   buildMediaMention,
   isMentionableMediaType,
-  MENTION_MEDIA_TYPE_LABELS,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Spinner from '../ui/Spinner';
 import MentionPickerModal from './MentionPickerModal';
 import { useNativeDismiss } from '../../native/useNativeDismiss';
+import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
 /**
  * Match an @ trigger that ends at the caret.
@@ -141,7 +141,7 @@ export default function MentionAutocomplete({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{title}</span>
                 <span className="block truncate text-xs text-base-content/70">
-                  {MENTION_MEDIA_TYPE_LABELS[media.type]}
+                  {MEDIA_TYPE_LABELS[media.type]}
                 </span>
               </span>
             </>
