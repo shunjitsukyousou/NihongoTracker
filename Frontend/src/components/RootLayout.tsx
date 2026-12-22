@@ -18,11 +18,12 @@ export default function RootLayout() {
       <LogCelebrationHost />
       <AchievementRevealHost />
       <OfflineSyncStatus />
-      <ConfirmDialogHost />
       <NativeAppLifecycle />
       {isNativeApp() && <NativeWidgetSync />}
       {isMobileApp() && <NativeSessionTimerSync />}
       <Outlet />
+      {/* The Back button of the phone closes the last open dialog of the page, so the question is last. */}
+      <ConfirmDialogHost />
     </>
   );
 }

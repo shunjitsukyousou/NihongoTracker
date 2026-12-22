@@ -4,6 +4,7 @@ import { isMobileApp } from '../../utils/nativeRuntime';
 const TABS = [
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
+  { path: '/stem/logs', label: 'Logs' },
 ];
 
 /** The second bar of the STEM screens, like `ProfileNavbar`. */

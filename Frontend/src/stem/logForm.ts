@@ -317,7 +317,7 @@ export function subjectsOf(tree: TopicTree, topics: string[]): string[] {
   return [...found].sort();
 }
 
-function whole(value: string, max: number): number | null {
+export function whole(value: string, max: number): number | null {
   const number = /^\d{1,6}$/.test(value.trim()) ? Number(value) : 0;
   return number >= 1 && number <= max ? number : null;
 }
@@ -431,7 +431,8 @@ function readTime(form: LogForm): number | null {
   return minutes <= MAX_MINUTES ? minutes : null;
 }
 
-function readSeconds(row: FormRow): number | null | undefined {
+/** The seconds of two fields, null when both are empty, and undefined for a wrong value. */
+export function readSeconds(row: Pick<FormRow, 'timeMinutes' | 'timeSeconds'>): number | null | undefined {
   const isWhole = (value: string) => /^\d{0,5}$/.test(value.trim());
   if (!isWhole(row.timeMinutes) || !isWhole(row.timeSeconds)) return undefined;
   const seconds = Number(row.timeMinutes) * 60 + Number(row.timeSeconds);

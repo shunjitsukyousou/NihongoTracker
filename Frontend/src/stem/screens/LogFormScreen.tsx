@@ -165,7 +165,7 @@ function LogFormFields({
         clearNativeDirty();
         toast.success(log ? 'Log saved' : 'STEM log added');
         if (window.history.state?.idx > 0) navigate(-1);
-        else navigate(resource ? `/stem/resources/${resource._id}` : '/stem', { replace: true });
+        else navigate('/stem/logs', { replace: true });
       },
     },
   );
@@ -225,7 +225,7 @@ function LogFormFields({
           <button
             type="button"
             className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/stem'))}
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/stem/logs'))}
           >
             <ArrowLeft className="h-4 w-4" />
             Back

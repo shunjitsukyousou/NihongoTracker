@@ -1,4 +1,6 @@
 import type {
+  AttemptSource,
+  ExercisePlace,
   LengthUnit,
   Rating,
   ResourceKind,
@@ -61,4 +63,27 @@ export function minutesText(minutes: number): string {
 /** The part of the exercises that were right on the first try. Null without exercises. */
 export function accuracyText(counts: { tried: number; right: number }): string | null {
   return counts.tried ? `${Math.round((counts.right / counts.tried) * 100)}%` : null;
+}
+
+/** Such as "4 min" or "1 min 15 s". */
+export function secondsText(seconds: number): string {
+  const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
+  if (!minutes) return `${rest} s`;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+}
+
+export const SOURCE_LABELS: Record<AttemptSource, string> = {
+  first: 'First try',
+  redo: 'Done again',
+  review: 'Review',
+};
+
+/** The number of an exercise, or its text. */
+export function exerciseName({ number, text }: ExercisePlace): string {
+  return number === null ? text || 'Exercise without a place' : `Exercise ${number}`;
+}
+
+/** The resource and the section of an exercise. Empty for an exercise without a resource. */
+export function exercisePlace(exercise: { resourceTitle: string | null; sectionName: string | null }): string {
+  return [exercise.resourceTitle, exercise.sectionName].filter(Boolean).join(' › ');
 }

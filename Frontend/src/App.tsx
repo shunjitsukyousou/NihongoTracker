@@ -106,7 +106,8 @@ const USER_SECTION_TITLES: Record<string, string> = {
 
 const STEM_TITLES: Record<string, string> = {
   log: 'New STEM log',
-  logs: 'STEM log',
+  logs: 'STEM logs',
+  exercises: 'STEM exercise',
   resources: 'STEM resources',
   topics: 'STEM topics',
 };

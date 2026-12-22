@@ -205,7 +205,7 @@ export default function ResourceFormModal({ resource, onClose, onSaved }: Resour
             {(id) => (
               <DropdownSelect
                 id={id}
-                className="w-full"
+                className="w-full min-w-0"
                 value={values.kind}
                 onChange={(event) => set({ kind: event.target.value as ResourceKind })}
               >
@@ -221,7 +221,7 @@ export default function ResourceFormModal({ resource, onClose, onSaved }: Resour
             {(id) => (
               <DropdownSelect
                 id={id}
-                className="w-full"
+                className="w-full min-w-0"
                 value={values.status}
                 onChange={(event) => set({ status: event.target.value as ResourceStatus })}
               >

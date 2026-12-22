@@ -11,9 +11,12 @@ import { useNativeTitle } from '../../native/nativeTitle';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
+import ExerciseGrid from '../components/ExerciseGrid';
+import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import ResourceFormModal from '../components/ResourceFormModal';
 import SectionList from '../components/SectionList';
+import StemLogList from '../components/StemLogList';
 import TopicChips from '../components/TopicChips';
 import {
   accuracyText,
@@ -25,6 +28,13 @@ import {
 } from '../labels';
 import { useStemChange, useStemResource, useStemTopics } from '../queries';
 import { RESOURCE_STATUSES, type ResourceStatus, type StemResourceDetail } from '../types';
+import { useAddressFilters } from '../useAddressFilters';
+
+const TABS = [
+  { id: 'sections', label: 'Sections' },
+  { id: 'exercises', label: 'Exercises' },
+  { id: 'logs', label: 'Logs' },
+];
 
 export default function ResourceScreen() {
   const { id = '' } = useParams();
@@ -43,6 +53,8 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
   const navigate = useNavigate();
   const { state } = useLocation() as { state: { outline?: string } | null };
   const { tree } = useStemTopics();
+  const { params, set } = useAddressFilters();
+  const tab = TABS.find(({ id }) => id === params.get('tab'))?.id ?? 'sections';
   const [editing, setEditing] = useState(false);
   const setStatus = useStemChange((status: ResourceStatus) =>
     updateStemResourceFn(resource._id, { status }),
@@ -154,18 +166,30 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
           </div>
         </div>
         {resource.logs > 0 && (
-          <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-base-300 pt-4 sm:grid-cols-4">
-            {numbers.map(({ label, value }) => (
-              <div key={label}>
-                <dt className="text-xs text-base-content/70">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-5">
+            <NumberList numbers={numbers} />
+          </div>
         )}
       </header>
 
-      <SectionList resource={resource} tree={tree} unsavedOutline={state?.outline} />
+      <div className="join" role="group" aria-label="Parts of the resource">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            className={tab === id ? BTN.segmentActive : BTN.segment}
+            onClick={() => set('tab', id === 'sections' ? null : id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'sections' && (
+        <SectionList resource={resource} tree={tree} unsavedOutline={state?.outline} />
+      )}
+      {tab === 'exercises' && <ExerciseGrid resource={resource} />}
+      {tab === 'logs' && <StemLogList filter={{ resource: resource._id }} />}
 
       {editing && (
         <ResourceFormModal

@@ -1,41 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Archive,
-  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   ChevronRight,
-  FolderTree,
   Link2,
-  Merge,
-  Pencil,
+  NotebookPen,
   Plus,
   Search,
-  Trash2,
   X,
 } from 'lucide-react';
-import {
-  addStemTopicFn,
-  deleteStemTopicFn,
-  mergeStemTopicFn,
-  orderStemTopicsFn,
-  updateStemTopicFn,
-} from '../../api/stemApi';
+import { addStemTopicFn, orderStemTopicsFn } from '../../api/stemApi';
 import ActionMenu, { type MenuAction } from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { confirmDialog } from '../../utils/confirmDialog';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import TopicDot from '../components/TopicDot';
-import TopicEditModal from '../components/TopicEditModal';
-import TopicSelectModal from '../components/TopicSelectModal';
 import { accuracyText, minutesText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
-import { canHold, foldName, MAX_LEVEL, moveSibling } from '../topicTree';
-import type { StemTopic, TopicChange } from '../types';
+import { foldName, MAX_LEVEL, moveSibling } from '../topicTree';
+import type { StemTopic } from '../types';
+import { useTopicActions } from '../useTopicActions';
 
 const OPEN_KEY = 'nihongo:stem:open-topics';
 
@@ -61,9 +49,16 @@ function useOpenBranches() {
   return [open, setOpen] as const;
 }
 
-type Dialog = { kind: 'edit' | 'move' | 'merge'; topic: StemTopic };
 type Row =
-  | { kind: 'topic'; key: string; topic: StemTopic; parent: string | null; depth: number; open: boolean; hasBelow: boolean }
+  | {
+      kind: 'topic';
+      key: string;
+      topic: StemTopic;
+      parent: string | null;
+      depth: number;
+      open: boolean;
+      hasBelow: boolean;
+    }
   | { kind: 'new'; key: string; parent: string | null; depth: number };
 
 const INDENT = ['pl-0', 'pl-6', 'pl-12', 'pl-18'];
@@ -75,27 +70,25 @@ export default function TopicTreeScreen() {
   const [text, setText] = useState('');
   /** The parent that gets a new topic. `root` is for a subject. */
   const [adding, setAdding] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const closeDialog = () => setDialog(null);
+  const navigate = useNavigate();
 
-  const change = useStemChange((input: { id: string; change: TopicChange }) => updateStemTopicFn(input.id, input.change));
-  const move = useStemChange((input: { id: string; parents: string[] }) => updateStemTopicFn(input.id, { parents: input.parents }), {
-    showsError: true,
-    onSuccess: (_, { parents }) => {
-      setOpen((ids) => [...new Set([...ids, ...parents])]);
-      closeDialog();
-    },
+  const { actionsOf: topicActions, dialogs } = useTopicActions({
+    onMoved: (parents) => setOpen((ids) => [...new Set([...ids, ...parents])]),
   });
-  const merge = useStemChange((input: { id: string; into: string }) => mergeStemTopicFn(input.id, input.into));
-  const remove = useStemChange(deleteStemTopicFn);
   const order = useStemChange(orderStemTopicsFn);
 
-  if (!data) return isError ? <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} /> : <PageLoader />;
+  if (!data)
+    return isError ? (
+      <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
+    ) : (
+      <PageLoader />
+    );
 
   const isVisible = (topic: StemTopic) => showArchived || !topic.archived;
   const words = foldName(text);
   const matches = (topic: StemTopic): boolean =>
-    foldName(topic.name).includes(words) || tree.below(topic._id).some((below) => isVisible(below) && matches(below));
+    foldName(topic.name).includes(words) ||
+    tree.below(topic._id).some((below) => isVisible(below) && matches(below));
 
   const rowsBelow = (parent: string | null, depth: number, path: string): Row[] => {
     const rows = tree
@@ -108,7 +101,8 @@ export default function TopicTreeScreen() {
         const row: Row = { kind: 'topic', key, topic, parent, depth, open: isOpen, hasBelow };
         return isOpen ? [row, ...rowsBelow(topic._id, depth + 1, key)] : [row];
       });
-    if (adding === (parent ?? 'root')) rows.push({ kind: 'new', key: `${path}/new`, parent, depth });
+    if (adding === (parent ?? 'root'))
+      rows.push({ kind: 'new', key: `${path}/new`, parent, depth });
     return rows;
   };
   const rows = rowsBelow(null, 0, '');
@@ -116,55 +110,32 @@ export default function TopicTreeScreen() {
 
   const toggle = (id: string) =>
     setOpen((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
-  const parentNames = (topic: StemTopic) =>
-    topic.parents.map((id) => tree.get(id)?.name).filter(Boolean).join(' and ');
-
-  const askDelete = async (topic: StemTopic) => {
-    const where = parentNames(topic);
-    const message = where
-      ? `Its logs, exercises, and lower topics move to ${where}.`
-      : 'Its logs and exercises stay, but they lose this subject.';
-    if (await confirmDialog(message, { title: `Delete “${topic.name}”?`, destructive: true })) remove.mutate(topic._id);
-  };
-  const askMerge = async (topic: StemTopic, into: string) => {
-    closeDialog();
-    const target = tree.get(into)?.name;
-    const confirmed = await confirmDialog(
-      `Its logs, exercises, and lower topics move to ${target}. You cannot undo this.`,
-      { title: `Merge “${topic.name}” into “${target}”?`, confirmLabel: 'Merge' },
-    );
-    if (confirmed) merge.mutate({ id: topic._id, into });
-  };
 
   const actionsOf = (topic: StemTopic, parent: string | null): MenuAction[] => {
     const step = (by: -1 | 1) => moveSibling(tree.below(parent), topic._id, by, isVisible);
     const [up, down] = [step(-1), step(1)];
     return [
+      { label: 'Log', icon: NotebookPen, onSelect: () => navigate(`/stem/log?topic=${topic._id}`) },
       ...(topic.level < MAX_LEVEL
         ? [{ label: 'Add below', icon: Plus, onSelect: () => setAdding(topic._id) }]
         : []),
-      { label: 'Edit', icon: Pencil, onSelect: () => setDialog({ kind: 'edit', topic }) },
-      {
-        label: 'Change parents',
-        icon: FolderTree,
-        onSelect: () => {
-          move.reset();
-          setDialog({ kind: 'move', topic });
-        },
-      },
       ...(words
         ? []
         : [
-            { label: 'Move up', icon: ArrowUp, disabled: !up || order.isPending, onSelect: () => up && order.mutate(up) },
-            { label: 'Move down', icon: ArrowDown, disabled: !down || order.isPending, onSelect: () => down && order.mutate(down) },
+            {
+              label: 'Move up',
+              icon: ArrowUp,
+              disabled: !up || order.isPending,
+              onSelect: () => up && order.mutate(up),
+            },
+            {
+              label: 'Move down',
+              icon: ArrowDown,
+              disabled: !down || order.isPending,
+              onSelect: () => down && order.mutate(down),
+            },
           ]),
-      { label: 'Merge into', icon: Merge, onSelect: () => setDialog({ kind: 'merge', topic }) },
-      {
-        label: topic.archived ? 'Restore from archive' : 'Archive',
-        icon: topic.archived ? ArchiveRestore : Archive,
-        onSelect: () => change.mutate({ id: topic._id, change: { archived: !topic.archived } }),
-      },
-      { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void askDelete(topic) },
+      ...topicActions(topic),
     ];
   };
 
@@ -228,7 +199,9 @@ export default function TopicTreeScreen() {
                   <NewTopic
                     key={row.parent ?? 'root'}
                     parent={row.parent}
-                    label={row.parent ? `New topic below ${tree.get(row.parent)?.name}` : 'New subject'}
+                    label={
+                      row.parent ? `New topic below ${tree.get(row.parent)?.name}` : 'New subject'
+                    }
                     onClose={() => {
                       if (row.parent) setOpen((ids) => [...new Set([...ids, row.parent!])]);
                       setAdding(null);
@@ -241,7 +214,9 @@ export default function TopicTreeScreen() {
                 key={row.key}
                 row={row}
                 color={tree.color(row.topic._id)}
-                otherParents={row.topic.parents.filter((id) => id !== row.parent).map((id) => tree.get(id)?.name ?? '')}
+                otherParents={row.topic.parents
+                  .filter((id) => id !== row.parent)
+                  .map((id) => tree.get(id)?.name ?? '')}
                 actions={actionsOf(row.topic, row.parent)}
                 canToggle={!words}
                 onToggle={() => toggle(row.topic._id)}
@@ -256,33 +231,7 @@ export default function TopicTreeScreen() {
         )}
       </div>
 
-      {dialog?.kind === 'edit' && <TopicEditModal topic={dialog.topic} onClose={closeDialog} />}
-      {dialog?.kind === 'move' && (
-        <TopicSelectModal
-          title={`Parents of “${dialog.topic.name}”`}
-          hint="Without a parent, it becomes a subject."
-          selected={dialog.topic.parents}
-          isDisabled={(parent, current) => !canHold(current, parent, dialog.topic._id)}
-          saveLabel="Save"
-          saving={move.isPending}
-          error={move.error ? getApiErrorMessage(move.error) : undefined}
-          onSelect={(parents) => move.mutate({ id: dialog.topic._id, parents })}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.kind === 'merge' && (
-        <TopicSelectModal
-          title={`Merge “${dialog.topic.name}” into`}
-          single
-          isDisabled={(target, current) =>
-            target._id === dialog.topic._id ||
-            current.isBelow(target._id, dialog.topic._id) ||
-            target.level + current.height(dialog.topic._id) - 1 > MAX_LEVEL
-          }
-          onSelect={([into]) => void askMerge(dialog.topic, into)}
-          onClose={closeDialog}
-        />
-      )}
+      {dialogs}
     </div>
   );
 }
@@ -304,57 +253,90 @@ function TopicRow({
 }) {
   const time = topic.minutes ? minutesText(topic.minutes) : null;
   const accuracy = accuracyText(topic.exercises);
-  const summary = [time, topic.exercises.tried ? `${topic.exercises.tried} exercises` : null, accuracy && `${accuracy} right`];
-  const name = (
-    <>
-      <span className="flex h-8 w-6 shrink-0 items-center justify-center">
-        {hasBelow && (
-          <ChevronRight
-            aria-hidden="true"
-            className={open ? 'h-4 w-4 rotate-90 transition-transform motion-reduce:transition-none' : 'h-4 w-4 transition-transform motion-reduce:transition-none'}
-          />
-        )}
-      </span>
-      <TopicDot color={color} />
-      <span className={depth === 0 ? 'min-w-0 truncate font-semibold' : 'min-w-0 truncate'}>{topic.name}</span>
-      {otherParents.length > 0 && (
-        <span className="flex shrink-0 text-base-content/70" title={`Also below ${otherParents.join(' and ')}`}>
-          <Link2 className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only">Also below {otherParents.join(' and ')}</span>
-        </span>
-      )}
-      {topic.archived && <span className="badge badge-sm shrink-0">Archived</span>}
-    </>
+  const summary = [
+    time,
+    topic.exercises.tried ? `${topic.exercises.tried} exercises` : null,
+    accuracy && `${accuracy} right`,
+  ];
+  const chevron = (
+    <ChevronRight
+      aria-hidden="true"
+      className={
+        open
+          ? 'h-4 w-4 rotate-90 transition-transform motion-reduce:transition-none'
+          : 'h-4 w-4 transition-transform motion-reduce:transition-none'
+      }
+    />
   );
   return (
     <li className="flex items-center gap-3 px-3 py-1.5 hover:bg-base-200/60">
       <div className={`min-w-0 flex-1 ${INDENT[depth]}`}>
-        {hasBelow && canToggle ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={onToggle}
-            className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-field text-left"
+        <div className="flex min-w-0 items-center gap-2">
+          {hasBelow && canToggle ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`Topics below ${topic.name}`}
+              onClick={onToggle}
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-field hover:bg-base-300"
+            >
+              {chevron}
+            </button>
+          ) : (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center">
+              {hasBelow && chevron}
+            </span>
+          )}
+          <TopicDot color={color} />
+          <Link
+            to={`/stem/topics/${topic._id}`}
+            className={
+              depth === 0
+                ? 'min-w-0 truncate font-semibold hover:underline'
+                : 'min-w-0 truncate hover:underline'
+            }
           >
-            {name}
-          </button>
-        ) : (
-          <div className="flex min-w-0 items-center gap-2.5">{name}</div>
-        )}
+            {topic.name}
+          </Link>
+          {otherParents.length > 0 && (
+            <span
+              className="flex shrink-0 text-base-content/70"
+              title={`Also below ${otherParents.join(' and ')}`}
+            >
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">Also below {otherParents.join(' and ')}</span>
+            </span>
+          )}
+          {topic.archived && <span className="badge badge-sm shrink-0">Archived</span>}
+        </div>
         {summary.some(Boolean) && (
-          <p className="pl-8.5 text-xs text-base-content/70 sm:hidden">{summary.filter(Boolean).join(' · ')}</p>
+          <p className="pl-10 text-xs text-base-content/70 sm:hidden">
+            {summary.filter(Boolean).join(' · ')}
+          </p>
         )}
       </div>
       <span className="hidden w-24 text-right text-sm tabular-nums sm:block">{time ?? '-'}</span>
-      <span className="hidden w-24 text-right text-sm tabular-nums sm:block">{topic.exercises.tried || '-'}</span>
-      <span className="hidden w-24 text-right text-sm tabular-nums sm:block">{accuracy ?? '-'}</span>
+      <span className="hidden w-24 text-right text-sm tabular-nums sm:block">
+        {topic.exercises.tried || '-'}
+      </span>
+      <span className="hidden w-24 text-right text-sm tabular-nums sm:block">
+        {accuracy ?? '-'}
+      </span>
       <ActionMenu label={`Options for ${topic.name}`} title={topic.name} actions={actions} />
     </li>
   );
 }
 
 /** A name field in the tree. Enter saves the topic and starts the next one. */
-function NewTopic({ parent, label, onClose }: { parent: string | null; label: string; onClose: () => void }) {
+function NewTopic({
+  parent,
+  label,
+  onClose,
+}: {
+  parent: string | null;
+  label: string;
+  onClose: () => void;
+}) {
   const [name, setName] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const add = useStemChange(addStemTopicFn, {

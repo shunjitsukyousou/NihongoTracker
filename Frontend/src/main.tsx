@@ -120,6 +120,9 @@ const StemLayout = lazy(() => import('./stem/StemLayout.tsx'));
 const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
 const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
 const LogFormScreen = lazy(() => import('./stem/screens/LogFormScreen.tsx'));
+const LogListScreen = lazy(() => import('./stem/screens/LogListScreen.tsx'));
+const ExerciseScreen = lazy(() => import('./stem/screens/ExerciseScreen.tsx'));
+const TopicScreen = lazy(() => import('./stem/screens/TopicScreen.tsx'));
 const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
 
 const router = createBrowserRouter(
@@ -165,6 +168,9 @@ const router = createBrowserRouter(
           <Route path="resources" element={<ResourceListScreen />} />
           <Route path="resources/:id" element={<ResourceScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />
+          <Route path="topics/:id" element={<TopicScreen />} />
+          <Route path="logs" element={<LogListScreen />} />
+          <Route path="exercises/:id" element={<ExerciseScreen />} />
         </Route>
         <Route path="stem/log" element={<LogFormScreen />} />
         <Route path="stem/logs/:id" element={<LogFormScreen />} />

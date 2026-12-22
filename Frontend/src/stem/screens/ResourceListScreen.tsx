@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ListFilter, Pencil, Plus, Search, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ListFilter, Pencil, Plus, Search } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
@@ -14,25 +14,15 @@ import { plural } from '../../utils/plural';
 import ResourceCover from '../components/ResourceCover';
 import ResourceFormModal from '../components/ResourceFormModal';
 import TopicChips from '../components/TopicChips';
-import TopicSelectModal from '../components/TopicSelectModal';
+import TopicFilter from '../components/TopicFilter';
 import { accuracyText, KIND_LABELS, LEVEL_LABELS, minutesText, STATUS_LABELS } from '../labels';
 import { useStemResources, useStemTopics } from '../queries';
+import { useAddressFilters } from '../useAddressFilters';
 import { foldName, type TopicTree } from '../topicTree';
 import { RESOURCE_KINDS, RESOURCE_STATUSES, type StemResource } from '../types';
 
-/** The filters are in the address, so Back returns to the same list. */
 function useFilters() {
-  const [params, setParams] = useSearchParams();
-  const set = (name: string, value: string | null) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(name, value);
-        else next.delete(name);
-        return next;
-      },
-      { replace: true },
-    );
+  const { params, set, setParams } = useAddressFilters();
   return {
     status: params.get('status') ?? 'active',
     kind: params.get('kind') ?? 'all',
@@ -107,7 +97,11 @@ export default function ResourceListScreen() {
             <>
               <StatusFilter filters={filters} />
               <KindFilter filters={filters} />
-              <TopicFilter filters={filters} tree={tree} />
+              <TopicFilter
+                topic={filters.topic}
+                tree={tree}
+                onChange={(topic) => filters.set('topic', topic)}
+              />
             </>
           )}
         </div>
@@ -119,7 +113,9 @@ export default function ResourceListScreen() {
           <SkeletonCard />
         </div>
       )}
-      {!found && isError && <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />}
+      {!found && isError && (
+        <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
+      )}
       {found && (
         <ul className="space-y-3">
           {found.map((resource) => (
@@ -168,14 +164,20 @@ export default function ResourceListScreen() {
             <KindFilter filters={filters} className="w-full" />
           </Field>
           <Field label="Topic">
-            <TopicFilter filters={filters} tree={tree} />
+            <TopicFilter
+              topic={filters.topic}
+              tree={tree}
+              onChange={(topic) => filters.set('topic', topic)}
+            />
           </Field>
         </Modal>
       )}
       {adding && (
         <ResourceFormModal
           onClose={() => setAdding(false)}
-          onSaved={(id, outline) => navigate(`/stem/resources/${id}`, { state: outline ? { outline } : undefined })}
+          onSaved={(id, outline) =>
+            navigate(`/stem/resources/${id}`, { state: outline ? { outline } : undefined })
+          }
         />
       )}
     </div>
@@ -188,7 +190,9 @@ function StatusFilter({ filters, className = '' }: { filters: Filters; className
       aria-label="Status"
       className={className}
       value={filters.status}
-      onChange={(event) => filters.set('status', event.target.value === 'active' ? null : event.target.value)}
+      onChange={(event) =>
+        filters.set('status', event.target.value === 'active' ? null : event.target.value)
+      }
     >
       <option value="all">All statuses</option>
       {RESOURCE_STATUSES.map((status) => (
@@ -206,7 +210,9 @@ function KindFilter({ filters, className = '' }: { filters: Filters; className?:
       aria-label="Kind"
       className={className}
       value={filters.kind}
-      onChange={(event) => filters.set('kind', event.target.value === 'all' ? null : event.target.value)}
+      onChange={(event) =>
+        filters.set('kind', event.target.value === 'all' ? null : event.target.value)
+      }
     >
       <option value="all">All kinds</option>
       {RESOURCE_KINDS.map((kind) => (
@@ -218,53 +224,15 @@ function KindFilter({ filters, className = '' }: { filters: Filters; className?:
   );
 }
 
-function TopicFilter({ filters, tree }: { filters: Filters; tree: TopicTree }) {
-  const [open, setOpen] = useState(false);
-  const name = filters.topic ? tree.get(filters.topic)?.name : undefined;
-  return (
-    <div className="join max-w-full">
-      <button
-        type="button"
-        className="join-item btn btn-outline min-w-0 flex-1"
-        aria-label={name ? `Topic: ${name}` : 'Topic'}
-        onClick={() => setOpen(true)}
-      >
-        <span className="max-w-48 truncate">{name ?? 'All topics'}</span>
-      </button>
-      {filters.topic && (
-        <button
-          type="button"
-          className="join-item btn btn-outline btn-square"
-          aria-label="Clear the topic"
-          onClick={() => filters.set('topic', null)}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      )}
-      {open && (
-        <TopicSelectModal
-          title="Topic"
-          single
-          selected={filters.topic ? [filters.topic] : []}
-          noneLabel="All topics"
-          onSelect={([topic]) => {
-            filters.set('topic', topic ?? null);
-            setOpen(false);
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
-  );
-}
-
 function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicTree }) {
   const { formatRelativeDate } = useDateFormatting();
   const accuracy = accuracyText(resource.exercises);
   const { tried } = resource.exercises;
   const numbers = [
     resource.minutes ? minutesText(resource.minutes) : null,
-    tried ? `${tried} ${plural(tried, 'exercise', 'exercises')}, ${accuracy} right first try` : null,
+    tried
+      ? `${tried} ${plural(tried, 'exercise', 'exercises')}, ${accuracy} right first try`
+      : null,
     resource.lastLogAt ? `last log: ${formatRelativeDate(resource.lastLogAt)}` : null,
   ].filter(Boolean);
   return (
@@ -287,7 +255,9 @@ function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicT
           <p className="truncate text-sm text-base-content/70">{resource.authors.join(', ')}</p>
         )}
         <TopicChips tree={tree} topics={resource.topics} />
-        {numbers.length > 0 && <p className="text-sm text-base-content/80">{numbers.join(' · ')}</p>}
+        {numbers.length > 0 && (
+          <p className="text-sm text-base-content/80">{numbers.join(' · ')}</p>
+        )}
       </div>
       <Link
         to={`/stem/log?resource=${resource._id}`}

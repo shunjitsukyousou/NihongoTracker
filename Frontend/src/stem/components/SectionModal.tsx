@@ -103,7 +103,7 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
         {chapters.length > 0 && !hasSections && (
           <Field label="Chapter">
             {(id) => (
-              <DropdownSelect id={id} className="w-full" value={parent} onChange={(event) => setParent(event.target.value)}>
+              <DropdownSelect id={id} className="w-full min-w-0" value={parent} onChange={(event) => setParent(event.target.value)}>
                 <option value="">None: it is a chapter itself</option>
                 {chapters.map((other) => (
                   <option key={other._id} value={other._id}>
@@ -153,7 +153,7 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
           {(id) => (
             <DropdownSelect
               id={id}
-              className="w-full"
+              className="w-full min-w-0"
               value={status}
               onChange={(event) => setStatus(event.target.value as SectionStatus)}
             >

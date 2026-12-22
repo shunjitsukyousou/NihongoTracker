@@ -90,3 +90,8 @@ export function moveSibling(
   ids.splice(ids.indexOf(target._id) + (step === 1 ? 1 : 0), 0, id);
   return ids;
 }
+
+/** The topics of a list that have no topic of the list below them. */
+export function lowestTopics(tree: TopicTree, topics: string[]): string[] {
+  return topics.filter((id) => !tree.below(id).some((below) => topics.includes(below._id)));
+}

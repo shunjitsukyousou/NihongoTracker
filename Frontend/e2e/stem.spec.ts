@@ -2,7 +2,7 @@ import { expect, test } from './test';
 
 test('edits the topic tree', async ({ page }) => {
   await page.goto('/stem/topics');
-  await page.getByRole('button', { name: 'Math', exact: true }).click();
+  await page.getByRole('button', { name: 'Topics below Math' }).click();
   await expect(page.getByText('Combinatorics')).toBeVisible();
 
   await page.getByRole('button', { name: 'Options for Combinatorics' }).click();
@@ -136,6 +136,8 @@ test('drags a chapter with its sections', async ({ page, request }) => {
   await request.post(`/api/stem/resources/${id}/sections/bulk`, { data: { text: 'One\n  1.1\n  1.2\nTwo' } });
   await page.goto(`/stem/resources/${id}`);
   await page.getByRole('button', { name: 'Reorder' }).click();
+  // The mouse reaches only what is in the window.
+  await page.getByRole('button', { name: 'Save order' }).scrollIntoViewIfNeeded();
   const [from, to] = await Promise.all(
     ['Move Two', 'Move One'].map((name) => page.getByRole('button', { name, exact: true }).boundingBox()),
   );
