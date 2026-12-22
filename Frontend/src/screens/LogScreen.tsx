@@ -884,7 +884,7 @@ function LogScreen() {
         handleInputChange('logVolume', undefined);
       }
 
-      // For books, store Google Books metadata (page count, authors, date)
+      // For books, store the details of the source (page count, authors, date)
       if (logData.type === 'book') {
         handleInputChange('pageCount', group.pageCount);
         handleInputChange('authors', group.authors);
@@ -1038,8 +1038,7 @@ function LogScreen() {
   };
 
   useEffect(() => {
-    if (searchError)
-      toast.error(`Search error: ${searchError.message}`);
+    if (searchError) toast.error(getApiErrorMessage(searchError));
   }, [searchError]);
 
   const logTypeOptions = LOG_TYPE_OPTIONS.map(({ value, label }) => ({

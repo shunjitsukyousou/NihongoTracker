@@ -32,6 +32,7 @@ import {
   LineChart,
   BarChart3,
   Link2,
+  BookOpen,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import Modal from '../components/ui/Modal';
@@ -1088,6 +1089,21 @@ function MediaDetails() {
                               />
                             </svg>
                             Google Books
+                          </a>
+                        )}
+                      {mediaDocument?.type === 'book' &&
+                        mediaDocument?.contentId?.startsWith('olib-') && (
+                          <a
+                            className="btn btn-outline btn-sm gap-2"
+                            href={`https://openlibrary.org/works/${mediaDocument.contentId.replace(
+                              /^olib-/,
+                              ''
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <BookOpen className="size-4" />
+                            Open Library
                           </a>
                         )}
                       {mediaDocument?.type === 'game' && igdbGameUrl && (

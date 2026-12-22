@@ -184,7 +184,9 @@ test('keeps the logs of a deleted resource', async ({ page, request }) => {
   await expect(page.getByRole('article', { name: 'Book' })).toBeVisible();
   await page.getByRole('button', { name: 'Options for the resource' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const deleted = page.waitForResponse((answer) => answer.request().method() === 'DELETE');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  expect((await deleted).ok()).toBe(true);
   await page.goto('/stem/logs');
   const card = page.getByRole('article', { name: 'Book' });
   await expect(card).toContainText('One');

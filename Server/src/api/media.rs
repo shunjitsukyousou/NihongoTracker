@@ -9,7 +9,7 @@ use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::library::{match_score, SEARCHABLE};
+use crate::library::{match_score, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{parse_type, pick};
 use crate::sources::{jiten, youtube};
@@ -17,8 +17,8 @@ use crate::store::{media_type, Change, Kind};
 use crate::{status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
-const FOUND: [&str; 18] = [
-    "_id", "contentId", "type", "title", "contentImage", "coverImage", "episodes", "episodeDuration", "chapters",
+const FOUND: [&str; 19] = [
+    "_id", "contentId", "type", "title", "authors", "contentImage", "coverImage", "episodes", "episodeDuration", "chapters",
     "volumes", "runtime", "pageCount", "isAdult", "isAdultImage", "synonyms", "releaseYear", "jitenDeckId",
     "jitenDifficulty",
 ];
@@ -32,7 +32,7 @@ fn not_found() -> ApiError {
 /// The titles that match a text, with their score. The best match comes first.
 /// Searches the titles of the user and the sources. A search without a language looks for
 /// titles in all languages of the user.
-pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>) -> Vec<(f64, Value)> {
+pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>) -> Results {
     let (own, wanted) = {
         let store = app.store();
         let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(query, media) > 0.0);
@@ -64,7 +64,11 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     let limit = params.count("perPage", 10);
     let skip = params.count("page", 1).saturating_sub(1).saturating_mul(limit);
     let found = find(&app, &[kind], text, read_language(&params)?).await;
-    Ok(Json(found.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect()))
+    // Without this error, a source that does not answer looks like a title that does not exist.
+    if found.titles.is_empty() && found.incomplete {
+        return Err(ApiError::new("media.sourceUnavailable", 502, "A media source did not answer"));
+    }
+    Ok(Json(found.titles.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect()))
 }
 
 /// Searches all types. The limit applies to each type.
@@ -74,7 +78,7 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     let text = text.ok_or_else(|| ApiError::invalid("Search query too short"))?;
     let limit = params.count("perPage", 3);
     let mut counts = [0; SEARCHABLE.len()];
-    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?).await;
+    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?).await.titles;
     found.retain(|(_, media)| {
         let Some(index) = SEARCHABLE.iter().position(|kind| *kind == media_type(media)) else { return false };
         counts[index] += 1;

@@ -189,8 +189,7 @@ mod search {
         assert_eq!(sources.take("/jiten"), 0, "Jiten has only Japanese titles");
 
         get(&app, "/media/search?type=book&search=%E6%9C%AC").await;
-        let requests = sources.take("/books");
-        assert_eq!(requests, 2, "one request for each language");
+        assert_eq!(sources.take("language%3Ajpn+OR+language%3Achi"), 1, "one request for all languages");
         get(&app, "/media/search?type=vn&search=%E7%89%A9%E8%AA%9E2").await;
         assert_eq!(sources.take("zh-Hans"), 1, "VNDB looks for Chinese releases too");
         let (status, _) = call(&app, "GET", "/media/search?type=vn&search=x&language=chinese", json!({})).await;

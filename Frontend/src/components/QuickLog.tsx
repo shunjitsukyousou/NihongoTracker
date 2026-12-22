@@ -366,7 +366,7 @@ function QuickLog({
     }
   }, [logType, defaultDuration, episodes, seededTimeType]);
 
-  const { data: searchResult, isLoading: isSearching } = useSearch(
+  const { data: searchResult, error: searchError, isLoading: isSearching } = useSearch(
     logType ?? '',
     logDescription,
     undefined,
@@ -763,7 +763,7 @@ function QuickLog({
                           <div
                             ref={suggestionRef}
                             className={`dropdown dropdown-open ${
-                              isSuggestionsOpen && searchResult
+                              isSuggestionsOpen && (searchResult || searchError)
                                 ? 'block'
                                 : 'hidden'
                             }`}
@@ -772,6 +772,10 @@ function QuickLog({
                               {isSearching ? (
                                 <li>
                                   <a>Loading...</a>
+                                </li>
+                              ) : searchError ? (
+                                <li className="p-2 text-error" role="alert">
+                                  {getApiErrorMessage(searchError)}
                                 </li>
                               ) : searchResult?.length === 0 ? (
                                 <li>

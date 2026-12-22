@@ -106,7 +106,7 @@ test('shows no media page for an unknown STEM address', async ({ page }) => {
 
 test('fills a new resource from the book search', async ({ page }) => {
   let asked = '';
-  // The tests have no internet, so the answer of Google Books comes from here.
+  // The tests have no internet, so the answer of the source comes from here.
   await page.route('**/api/media/search?*', (route) => {
     asked = new URL(route.request().url()).search;
     return route.fulfill({
@@ -128,6 +128,23 @@ test('fills a new resource from the book search', async ({ page }) => {
   await form.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByText('No resources yet')).toBeVisible();
+});
+
+test('says when no source of books answers', async ({ page }) => {
+  // The server has no internet here, so this is its real answer.
+  await page.goto('/stem/resources');
+  await page.getByRole('button', { name: 'New resource' }).first().click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('searchbox', { name: 'Find a book' }).fill('spivak');
+  await form.getByRole('searchbox', { name: 'Find a book' }).press('Enter');
+  await expect(form.getByText('A media source did not answer. Try again later.')).toBeVisible();
+  await expect(form.getByText('No books found.')).toBeHidden();
+
+  // The form for language logs has the same search.
+  await page.goto('/log');
+  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.getByPlaceholder('Search for media...').fill('spivak');
+  await expect(page.getByRole('alert').filter({ hasText: 'A media source did not answer.' })).toBeVisible();
 });
 
 test('drags a chapter with its sections', async ({ page, request }) => {

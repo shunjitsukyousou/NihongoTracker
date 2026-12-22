@@ -1,4 +1,5 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import debounce from 'lodash/debounce';
 import { useState, useEffect } from 'react';
 import { isNativeApp } from '../utils/nativeRuntime';
@@ -160,14 +161,17 @@ export default function useSearch(
         await rememberMedia(results).catch(() => undefined);
         return results;
       } catch (error) {
-        if (isNativeApp()) return searchCachedMedia(type, debouncedSearch, page, perPage);
-        throw error;
+        if (!isNativeApp()) throw error;
+        const saved = await searchCachedMedia(type, debouncedSearch, page, perPage);
+        // An answer means that the phone reaches the computer, but the computer cannot reach the source.
+        if (!saved.length && isAxiosError(error) && error.response) throw error;
+        return saved;
       }
     },
     enabled: isEnabled,
     // Keep the last results visible while a new query is in flight so the
-    // dropdown does not flash empty between keystrokes (smooths Google Books,
-    // which can lag on rate-limited bursts).
+    // dropdown does not flash empty between keystrokes (book sources
+    // can be slow).
     placeholderData: keepPreviousData,
     retry: 1,
     staleTime: type === 'video' ? 5 * 60 * 1000 : 0, // Cache YouTube results for 5 minutes

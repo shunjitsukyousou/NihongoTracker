@@ -12,7 +12,7 @@ use crate::catalogue::Catalogue;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::media::names;
-use crate::sources::{anilist, jiten, vndb, Config, Sources};
+use crate::sources::{anilist, jiten, open_library, vndb, Config, Sources};
 use crate::store::media_type;
 use crate::taste::{self, Features};
 use crate::title_match::{normalize, score};
@@ -33,13 +33,29 @@ const PARALLEL: usize = 4;
 /// VNDB refuses large answers, and the features of a VN are large.
 const FEATURES_AT_ONCE: usize = 25;
 
+/// The answer of the source of one type.
+#[derive(Clone, Default)]
+struct Found {
+    media: Arc<Vec<Value>>,
+    /// The source did not answer, so `media` says nothing.
+    failed: bool,
+}
+
+/// The titles of a search.
+pub struct Results {
+    /// Each title with its score. The best match comes first.
+    pub titles: Vec<(f64, Value)>,
+    /// A source did not answer, so titles can be missing.
+    pub incomplete: bool,
+}
+
 /// The type and the ID of a title.
 pub type Ref = (String, String);
 
 pub struct Library {
     pub sources: Sources,
     pub catalogue: Catalogue,
-    searches: Expiring<Arc<Vec<Value>>>,
+    searches: Expiring<Found>,
     titles: Expiring<Value>,
     /// Titles that no source has, or that failed a moment ago.
     missing: Expiring<()>,
@@ -124,7 +140,7 @@ impl Library {
     }
 
     /// Google Books takes one language in each request.
-    async fn books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
+    async fn google_books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
         let found = join_all(wanted.iter().map(|code| self.sources.search_google_books(query, code))).await;
         let mut books = Vec::new();
         let mut failure = None;
@@ -138,6 +154,28 @@ impl Library {
             Some(error) if books.is_empty() => Err(error),
             _ => Ok(books),
         }
+    }
+
+    /// Asks a second source when the first one fails or has no book. Without a key, Google Books
+    /// refuses most requests, so it comes last then.
+    async fn books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
+        let has_key = self.sources.config.google_books_key.is_some();
+        let google = self.google_books(query, wanted);
+        let open_library = self.sources.search_open_library(query, wanted);
+        let (first, second) = if has_key {
+            let first = google.await;
+            if first.as_ref().is_ok_and(|found| !found.is_empty()) {
+                return first;
+            }
+            (first, open_library.await)
+        } else {
+            let first = open_library.await;
+            if first.as_ref().is_ok_and(|found| !found.is_empty()) {
+                return first;
+            }
+            (first, google.await)
+        };
+        either(first, second)
     }
 
     async fn ask(&self, kind: &str, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
@@ -165,20 +203,20 @@ impl Library {
     }
 
     /// Searches the source of one type. A source that fails gives no results.
-    async fn search_type(&self, kind: &str, query: &str, wanted: &[String]) -> Arc<Vec<Value>> {
+    async fn search_type(&self, kind: &str, query: &str, wanted: &[String]) -> Found {
         let key = key(kind, &format!("{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
         let (found, keep) = match self.ask(kind, query, wanted).await {
-            Ok(found) => (Arc::new(found), KEEP),
+            Ok(found) => (Found { media: Arc::new(found), failed: false }, KEEP),
             Err(error) => {
                 eprintln!("The {kind} search failed: {error}");
-                (Arc::default(), RETRY)
+                (Found { failed: true, ..Found::default() }, RETRY)
             }
         };
         // A search on TVmaze gives no episodes, so the page of a show reads them.
-        for media in found.iter().filter(|media| media_type(media) != "tv show") {
+        for media in found.media.iter().filter(|media| media_type(media) != "tv show") {
             self.remember(media);
         }
         self.searches.set(key, found.clone(), keep);
@@ -194,7 +232,7 @@ impl Library {
     /// The catalogue also finds popular titles while a source does not answer.
     /// `wanted` are the languages of the search. Sources that know languages keep only titles in
     /// them.
-    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str, wanted: &[String]) -> Vec<(f64, Value)> {
+    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str, wanted: &[String]) -> Results {
         let query = query.trim();
         let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted))).await;
         let mut seen = HashSet::new();
@@ -218,7 +256,7 @@ impl Library {
         let is_jiten = |media: &&&Value| jiten::deck_id(media["contentId"].as_str().unwrap_or_default()).is_some();
         // Browse shows the titles of the catalogue, so a search prefers their IDs.
         let jiten_titles = popular.iter().filter(is_jiten).copied();
-        for media in jiten_titles.chain(live.iter().flat_map(|found| found.iter())).chain(popular.iter().copied()) {
+        for media in jiten_titles.chain(live.iter().flat_map(|found| found.media.iter())).chain(popular.iter().copied()) {
             let key = key(media_type(media), media["contentId"].as_str().unwrap_or_default());
             if seen.contains(&key) || twins.contains(media) {
                 continue;
@@ -228,7 +266,7 @@ impl Library {
             results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        results
+        Results { titles: results, incomplete: live.iter().any(|found| found.failed) }
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {
@@ -243,6 +281,7 @@ impl Library {
             "vn" => Ok(sources.vndb_titles(&[id]).await?.into_iter().next()),
             "game" => sources.igdb_game(id).await,
             "tv show" => sources.tvmaze_show(id).await,
+            "book" if open_library::work_id(id).is_some() => sources.open_library_book(id).await,
             "book" => sources.google_book(id).await,
             "video" => sources.youtube_channel(id).await,
             _ => Ok(None),

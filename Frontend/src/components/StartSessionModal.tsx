@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ILog, IMediaDocument } from '../types';
 import useSearch from '../hooks/useSearch';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { getApiErrorMessage } from '../utils/apiError';
 import DropdownSelect from './ui/DropdownSelect';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
@@ -74,7 +75,7 @@ export default function StartSessionModal({
 }: StartSessionModalProps) {
   const [type, setType] = useState<ILog['type']>('anime');
   const [query, setQuery] = useState('');
-  const { data: results, isFetching } = useSearch(type ?? '', query, undefined, 1, 10, {
+  const { data: results, error, isFetching } = useSearch(type ?? '', query, undefined, 1, 10, {
     enabled: open,
   });
   const searching = query.trim().length > 0;
@@ -124,6 +125,10 @@ export default function StartSessionModal({
                   onPick={pick}
                 />
               ))
+            ) : error ? (
+              <p className="p-2 text-sm text-error" role="alert">
+                {getApiErrorMessage(error)}
+              </p>
             ) : (
               <p className="p-2 text-sm text-base-content/70">
                 No results

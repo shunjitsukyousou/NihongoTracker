@@ -17,7 +17,7 @@ cargo run --release
 | `PHONE_PORT` | Port for the Android app. The server opens it only while the user lets phones connect | `3001` |
 | `LOCAL_USERNAME` | Name of the account on the first start | `learner` |
 | `JITEN_API_URL` | Jiten API for difficulty, lengths, books, TV shows, games, and movies | `https://api.jiten.moe/api` |
-| `GOOGLE_BOOKS_API_KEY` | Raises the limit of book searches | None |
+| `GOOGLE_BOOKS_API_KEY` | Adds Google Books to the book search. Without a key, Google refuses most requests, so the search uses Open Library | None |
 | `YOUTUBE_API_KEY` | Optional. The last way to read YouTube links, after InnerTube and oEmbed | None |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Add IGDB to the game search | None |
 | `MEDIA_CACHE_ENABLED` | `false` stops the download of popular titles, so Browse shows only logged titles | `true` |
@@ -105,7 +105,9 @@ cargo run --release
 - A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.
 - Daily and long-term goals can have a `language`. Null counts all languages.
 - Pages without characters use the same characters per page in all languages.
-- A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
+- A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, Open Library, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
+- A book search asks Google Books first when `GOOGLE_BOOKS_API_KEY` is set, and else Open Library. The other one answers when the first one fails or has no book. A work of Open Library has the ID `olib-OL…W`.
+- `GET /api/media/search` fails with `media.sourceUnavailable` when a source does not answer and no other title fits.
 - Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 

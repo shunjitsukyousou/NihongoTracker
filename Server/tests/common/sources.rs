@@ -147,6 +147,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "id": 2, "name": "猫の国", "language": "Japanese", "_embedded": { "episodes": [{ "season": 1 }, { "season": 1 }] } })
         }
         "/books" => json!({ "items": [{ "id": "abc", "volumeInfo": { "title": "猫", "language": "ja" } }] }),
+        "/open/search.json" if query.contains("nothing") => json!({ "docs": [] }),
+        "/open/search.json" => json!({ "docs": [{
+            "key": "/works/OL5W", "title": "猫の本", "author_name": ["猫田"], "number_of_pages_median": 120,
+        }] }),
         "/youtube/videos" => json!({ "items": [{
             "id": "dQw4w9WgXcQ", "contentDetails": { "duration": "PT1H2M40S" },
             "snippet": { "title": "動画", "channelId": "UC1", "channelTitle": "猫", "thumbnails": {} },
@@ -228,6 +232,7 @@ impl Sources {
             jiten: format!("{base}/jiten"),
             tvmaze: format!("{base}/tvmaze"),
             google_books: format!("{base}/books"),
+            open_library: format!("{base}/open/search.json"),
             youtube: format!("{base}/youtube"),
             youtube_web: format!("{base}/yt"),
             youtube_key: Some("secret".into()),

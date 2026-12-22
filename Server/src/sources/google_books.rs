@@ -1,4 +1,5 @@
-//! Books from Google Books, in the language of the search. It works without a key, with a lower limit of requests.
+//! Books from Google Books, in the language of the search. Without a key, Google refuses
+//! most requests, so the search asks Open Library first then.
 use std::time::Duration;
 
 use serde_json::{json, Value};

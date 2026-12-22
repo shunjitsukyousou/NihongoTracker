@@ -52,6 +52,40 @@ async fn searches_own_titles_and_live_sources() {
 }
 
 #[tokio::test]
+async fn searches_books_in_two_sources() {
+    let books = |query: &str| format!("/media/search?type=book&search={query}&language=en");
+    let (sources, app) = online().await;
+    // Without a key, Open Library answers first. Google Books helps when it has nothing or fails.
+    let found = get(&app, &books("cat")).await;
+    assert_eq!((&found[0]["contentId"], &found[0]["authors"]), (&json!("olib-OL5W"), &json!(["猫田"])));
+    assert_eq!(sources.take("/books"), 0);
+    assert_eq!(ids(&get(&app, &books("nothing")).await, "contentId"), ["gbooks-abc"]);
+    sources.refuse("/open/", 503);
+    assert_eq!(ids(&get(&app, &books("dog")).await, "contentId"), ["gbooks-abc"]);
+    // The page of a title reads its own source.
+    let (_, other) = online().await;
+    assert_eq!(get(&other, "/media/book/olib-OL5W").await["pageCount"], 120);
+    assert_eq!(error(&other, "GET", "/media/book/olib-nothing", json!({})).await.0, 404);
+
+    // With a key, Google Books answers first. It gets a second request before Open Library.
+    let (sources, mut config) = Sources::start().await;
+    config.google_books_key = Some("secret".into());
+    let app = server_with(Store::in_memory().unwrap(), config);
+    assert_eq!(ids(&get(&app, &books("cat")).await, "contentId"), ["gbooks-abc"]);
+    assert_eq!(sources.take("/open/"), 0);
+    sources.refuse("/books", 429);
+    sources.refuse("/books", 429);
+    assert_eq!(ids(&get(&app, &books("dog")).await, "contentId"), ["olib-OL5W"]);
+
+    // No answer is not the same as no book.
+    sources.set_down(true);
+    assert_eq!(error(&app, "GET", &books("bird"), json!({})).await, (502, "media.sourceUnavailable".into()));
+    let body = json!({ "type": "book", "pages": 1, "mediaId": "b1", "mediaData": { "contentTitleNative": "bird" } });
+    add(&app, body).await;
+    assert_eq!(ids(&get(&app, &books("bird")).await, "contentId"), ["b1"], "a title of the user is enough");
+}
+
+#[tokio::test]
 async fn searches_own_titles_without_a_connection() {
     let (sources, app) = online().await;
     add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "1" })).await;
