@@ -75,6 +75,8 @@ pub struct App {
     images: Arc<Images>,
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
+    /// Ends the last sync early, because the user opened the app again.
+    pub(crate) skip_last_sync: Arc<tokio::sync::Notify>,
     rooms: Arc<Rooms>,
     presence: Arc<Presence>,
     pairing: Arc<PairingCode>,
@@ -107,6 +109,7 @@ impl App {
             images: Arc::default(),
             sockets,
             socket_layer,
+            skip_last_sync: Arc::default(),
             rooms: Arc::default(),
             presence: Arc::default(),
             pairing: Arc::default(),
