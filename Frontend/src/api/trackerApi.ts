@@ -48,6 +48,8 @@ import {
   IImmersionPresence,
 } from '../types';
 
+import { rememberFailedSources } from '../store/failedSources';
+
 const api = axiosInstance;
 
 /**
@@ -122,20 +124,22 @@ export async function searchMediaFn(params: {
   page?: number;
   perPage?: number;
 }): Promise<SearchResultType[]> {
-  const { data } = await api.get<SearchResultType[]>(`media/search`, {
+  const answer = await api.get<SearchResultType[]>(`media/search`, {
     params,
   });
-  return data || [];
+  rememberFailedSources(params.search, answer.headers);
+  return answer.data || [];
 }
 
 export async function multiSearchMediaFn(params: {
   search: string;
   perPage?: number;
 }): Promise<SearchResultType[]> {
-  const { data } = await api.get<SearchResultType[]>(`media/multi-search`, {
+  const answer = await api.get<SearchResultType[]>(`media/multi-search`, {
     params,
   });
-  return data || [];
+  rememberFailedSources(params.search, answer.headers);
+  return answer.data || [];
 }
 
 export async function getMediaFn(

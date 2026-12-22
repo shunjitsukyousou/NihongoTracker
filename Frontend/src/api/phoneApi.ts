@@ -3,6 +3,8 @@ import api from './axiosConfig';
 
 export interface IPhoneAccess {
   enabled: boolean;
+  /** Why phones cannot connect although `enabled` is true. The server tries again by itself. */
+  problem: string | null;
   /** The address that the phone most likely reaches comes first. */
   addresses: string[];
   phones: { _id: string; name: string; createdAt: string; lastUsedAt: string }[];

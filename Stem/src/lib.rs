@@ -20,7 +20,7 @@ mod views;
 mod xp;
 
 pub use api::{router, Stem};
-pub use error::{Error, Result};
+pub use error::{report_errors_to, Error, Result};
 pub use reviews::DayOf;
 pub use stats::StudyDay;
 pub use store::{Store, SCHEMA_VERSION};

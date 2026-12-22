@@ -1,4 +1,6 @@
 import Spinner from './ui/Spinner';
+import FailedSources from './FailedSources';
+import { getApiErrorMessage } from '../utils/apiError';
 import {
   useState,
   useEffect,
@@ -223,6 +225,7 @@ function SearchModal({
     useState<MediaTypeFilter>('all');
   const [mediaResults, setMediaResults] = useState<SearchResultType[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [keyboardSelectionVisible, setKeyboardSelectionVisible] =
@@ -260,6 +263,7 @@ function SearchModal({
 
     async function performSearch() {
       setIsSearching(true);
+      setSearchError('');
       try {
         const allMedia = await multiSearchMediaFn({
           search: debouncedQuery,
@@ -273,8 +277,10 @@ function SearchModal({
           // crowded out of the top slice by anime & manga.
           setMediaResults(interleaveByType(visibleMedia).slice(0, 15));
         }
-      } catch {
-        // Silently ignore search errors
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setMediaResults([]);
+        setSearchError(getApiErrorMessage(error));
       } finally {
         if (!controller.signal.aborted) setIsSearching(false);
       }
@@ -561,11 +567,17 @@ function SearchModal({
             </div>
           )}
 
+          {hasQuery && !isSearching && <FailedSources search={debouncedQuery} />}
+
           {hasQuery && !isSearching && !hasResults && (
             <div className="px-4 py-16 text-center text-base-content/70">
-              <p className="text-sm">
-                {`No results found for “${debouncedQuery}”`}
-              </p>
+              {searchError ? (
+                <p className="text-sm text-error" role="alert">{searchError}</p>
+              ) : (
+                <p className="text-sm">
+                  {`No results found for “${debouncedQuery}”`}
+                </p>
+              )}
             </div>
           )}
 

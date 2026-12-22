@@ -1,3 +1,4 @@
+import FailedSources from '../FailedSources';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -82,6 +83,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
         </label>
         <Button type="submit" size="sm">Search</Button>
       </form>
+      {!results.isFetching && <FailedSources search={search} />}
       {results.isFetching ? (
         <div className="flex justify-center py-3"><Spinner /></div>
       ) : results.data && results.data.length > 0 ? (

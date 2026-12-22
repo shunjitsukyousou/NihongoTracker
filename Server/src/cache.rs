@@ -42,7 +42,7 @@ impl Cache {
             let _ = fs::create_dir_all(folder);
         }
         let opened = read(path).or_else(|error| {
-            eprintln!("The title cache is damaged, so it starts empty: {error}");
+            crate::problems::report(format!("The title cache is damaged, so it starts empty: {error}"));
             let _ = fs::remove_file(path);
             read(path)
         });
@@ -70,7 +70,7 @@ impl Cache {
         if let Some(db) = &self.db {
             let query = "INSERT OR REPLACE INTO titles (type, content_id, body) VALUES (?1, ?2, ?3)";
             if let Err(error) = db.execute(query, params![key.0, key.1, title.to_string()]) {
-                eprintln!("Could not write the title cache: {error}");
+                crate::problems::report(format!("Could not write the title cache: {error}"));
             }
         }
         self.titles.insert(key, title);

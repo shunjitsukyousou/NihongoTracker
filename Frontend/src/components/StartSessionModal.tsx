@@ -1,3 +1,4 @@
+import FailedSources from './FailedSources';
 import { useState } from 'react';
 import type { ILog, IMediaDocument } from '../types';
 import useSearch from '../hooks/useSearch';
@@ -121,6 +122,7 @@ export default function StartSessionModal({
 
         {searching ? (
           <div className="space-y-1">
+            {!isFetching && <FailedSources search={query} />}
             {isFetching && !results?.length ? (
               <div className="flex justify-center p-4">
                 <Spinner />

@@ -37,9 +37,12 @@ const FEATURES_AT_ONCE: usize = 25;
 #[derive(Clone, Default)]
 struct Found {
     media: Arc<Vec<Value>>,
-    /// The source did not answer, so `media` says nothing.
-    failed: bool,
+    /// The names of the sources that did not answer, so titles can be missing.
+    failed: Vec<&'static str>,
 }
+
+/// The titles of one type, and the names of the sources that did not answer.
+type Answer = (Vec<Value>, Vec<&'static str>);
 
 /// A source of books that the owner chose for a search.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,6 +67,8 @@ pub struct Results {
     pub titles: Vec<(f64, Value)>,
     /// A source did not answer, so titles can be missing.
     pub incomplete: bool,
+    /// The names of these sources.
+    pub failed: Vec<&'static str>,
 }
 
 /// The type and the ID of a title.
@@ -77,6 +82,8 @@ pub struct Library {
     /// Titles that no source has, or that failed a moment ago.
     missing: Expiring<()>,
     details: Expiring<Option<Arc<Value>>>,
+    /// The keys of `details` for which Jiten did not answer.
+    unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
@@ -121,16 +128,19 @@ impl Twins {
     }
 }
 
-/// Joins two sources. One source can fail, but not both.
-fn either(a: Result<Vec<Value>>, b: Result<Vec<Value>>) -> Result<Vec<Value>> {
-    match (a, b) {
-        (Ok(mut a), Ok(b)) => {
-            a.extend(b);
-            Ok(a)
+/// Joins sources. A source that fails does not hide the titles of the others.
+fn joined(answers: impl IntoIterator<Item = (&'static str, Result<Vec<Value>>)>) -> Answer {
+    let (mut media, mut failed) = (Vec::new(), Vec::new());
+    for (name, answer) in answers {
+        match answer {
+            Ok(found) => media.extend(found),
+            Err(error) => {
+                crate::problems::report(format!("The search of {name} failed: {error}"));
+                failed.push(name);
+            }
         }
-        (Ok(found), Err(_)) | (Err(_), Ok(found)) => Ok(found),
-        (Err(error), Err(_)) => Err(error),
     }
+    (media, failed)
 }
 
 impl Library {
@@ -142,6 +152,7 @@ impl Library {
             titles: Expiring::new(MAX_ENTRIES),
             missing: Expiring::new(MAX_ENTRIES),
             details: Expiring::new(MAX_ENTRIES),
+            unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
@@ -175,68 +186,72 @@ impl Library {
 
     /// Asks a second source when the first one fails or has no book. Without a key, Google Books
     /// refuses most requests, so it comes last then. A chosen source answers alone.
-    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
+    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
+        const OPEN_LIBRARY: &str = "Open Library";
+        const GOOGLE_BOOKS: &str = "Google Books";
         match source {
-            Some(BookSource::OpenLibrary) => return self.sources.search_open_library(query, wanted).await,
-            Some(BookSource::GoogleBooks) => return self.google_books(query, wanted).await,
+            Some(BookSource::OpenLibrary) => {
+                return joined([(OPEN_LIBRARY, self.sources.search_open_library(query, wanted).await)]);
+            }
+            Some(BookSource::GoogleBooks) => return joined([(GOOGLE_BOOKS, self.google_books(query, wanted).await)]),
             None => {}
         }
         let has_key = self.sources.has_google_books_key();
         let google = self.google_books(query, wanted);
         let open_library = self.sources.search_open_library(query, wanted);
-        let (first, second) = if has_key {
+        if has_key {
             let first = google.await;
             if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-                return first;
+                return joined([(GOOGLE_BOOKS, first)]);
             }
-            (first, open_library.await)
-        } else {
-            let first = open_library.await;
-            if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-                return first;
-            }
-            (first, google.await)
-        };
-        either(first, second)
+            return joined([(GOOGLE_BOOKS, first), (OPEN_LIBRARY, open_library.await)]);
+        }
+        let first = open_library.await;
+        if first.as_ref().is_ok_and(|found| !found.is_empty()) {
+            return joined([(OPEN_LIBRARY, first)]);
+        }
+        let is_missing = first.is_err();
+        let (media, mut failed) = joined([(OPEN_LIBRARY, first), (GOOGLE_BOOKS, google.await)]);
+        if !is_missing {
+            // Google Books often refuses a search without a key, and Open Library answered.
+            failed.clear();
+        }
+        (media, failed)
     }
 
-    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
         let sources = &self.sources;
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
-            "anime" | "manga" | "light-novel" => sources.search_anilist(kind, query).await,
-            "vn" => sources.search_vndb(query, wanted).await,
+            "anime" | "manga" | "light-novel" => joined([("AniList", sources.search_anilist(kind, query).await)]),
+            "vn" => joined([("VNDB", sources.search_vndb(query, wanted).await)]),
             "book" => self.books(query, wanted, source).await,
             "movie" => {
                 let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
-                either(a, b)
+                joined([("AniList", a), ("Jiten", b)])
             }
             "tv show" => {
                 let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_tvmaze(query, wanted)).await;
-                either(a, b)
+                joined([("Jiten", a), ("TVmaze", b)])
             }
             "game" if sources.config.igdb_keys.is_some() => {
                 let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_igdb(query, wanted)).await;
-                either(a, b)
+                joined([("Jiten", a), ("IGDB", b)])
             }
-            "game" => self.jiten_search(kind, query, wanted).await,
-            _ => Ok(Vec::new()),
+            "game" => joined([("Jiten", self.jiten_search(kind, query, wanted).await)]),
+            _ => Answer::default(),
         }
     }
 
-    /// Searches the source of one type. A source that fails gives no results.
+    /// Searches the sources of one type.
     async fn search_type(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Found {
         let key = key(kind, &format!("{source:?}:{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (found, keep) = match self.ask(kind, query, wanted, source).await {
-            Ok(found) => (Found { media: Arc::new(found), failed: false }, KEEP),
-            Err(error) => {
-                eprintln!("The {kind} search failed: {error}");
-                (Found { failed: true, ..Found::default() }, RETRY)
-            }
-        };
+        let (media, failed) = self.ask(kind, query, wanted, source).await;
+        let keep = if failed.is_empty() { KEEP } else { RETRY };
+        let found = Found { media: Arc::new(media), failed };
         // A search on TVmaze gives no episodes, so the page of a show reads them.
         for media in found.media.iter().filter(|media| media_type(media) != "tv show") {
             self.remember(media);
@@ -295,7 +310,10 @@ impl Library {
             results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        Results { titles: results, incomplete: live.iter().any(|found| found.failed) }
+        let mut failed: Vec<&str> = live.iter().flat_map(|found| found.failed.iter().copied()).collect();
+        failed.sort_unstable();
+        failed.dedup();
+        Results { titles: results, incomplete: !failed.is_empty(), failed }
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {
@@ -369,7 +387,7 @@ impl Library {
                 };
                 let keep = if answer.is_ok() { KEEP } else { RETRY };
                 let titles = answer.unwrap_or_else(|error| {
-                    eprintln!("Could not read saved titles: {error}");
+                    crate::problems::report(format!("Could not read saved titles: {error}"));
                     Vec::new()
                 });
                 for id in ids.iter().filter(|id| !titles.iter().any(|media| media["contentId"] == **id)) {
@@ -385,7 +403,7 @@ impl Library {
                 match answer {
                     Ok(media) => found.extend(media),
                     Err(error) => {
-                        eprintln!("Could not read a saved title: {error}");
+                        crate::problems::report(format!("Could not read a saved title: {error}"));
                         self.missing.set(key(kind, id), (), RETRY);
                     }
                 }
@@ -396,20 +414,28 @@ impl Library {
 
     /// The Jiten details of a title. A failure only hides them.
     pub async fn jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Arc<Value>> {
+        self.jiten_answer(kind, id, media).await.unwrap_or_default()
+    }
+
+    /// The same details, or an error when Jiten did not answer.
+    pub async fn jiten_answer(&self, kind: &str, id: &str, media: &Value) -> Result<Option<Arc<Value>>> {
+        let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
         let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
         if let Some(detail) = self.details.get(&key) {
-            return detail;
+            return if detail.is_none() && self.unanswered.get(&key).is_some() { Err(no_answer()) } else { Ok(detail) };
         }
         let (detail, keep) = match self.sources.jiten_detail(kind, id, media).await {
             Ok(Some(detail)) => (Some(Arc::new(detail)), KEEP_DETAILS),
             Ok(None) => (None, KEEP),
             Err(error) => {
-                eprintln!("Jiten failed: {error}");
-                (None, RETRY)
+                crate::problems::report(format!("Jiten failed: {error}"));
+                self.unanswered.set(key.clone(), (), RETRY);
+                self.details.set(key, None, RETRY);
+                return Err(no_answer());
             }
         };
         self.details.set(key, detail.clone(), keep);
-        detail
+        Ok(detail)
     }
 
     /// The features of logged titles by ID. Titles that no source answers for are not in the result.
@@ -440,7 +466,7 @@ impl Library {
             let answer: HashMap<String, Features> = match answer {
                 Ok(answer) => answer.into_iter().collect(),
                 Err(error) => {
-                    eprintln!("Could not read the features of logged titles: {error}");
+                    crate::problems::report(format!("Could not read the features of logged titles: {error}"));
                     HashMap::new()
                 }
             };

@@ -141,7 +141,7 @@ mod gamepads {
         static POLLER: Once = Once::new();
         POLLER.call_once(|| {
             if let Err(error) = std::thread::Builder::new().name("gamepads".into()).spawn(poll) {
-                eprintln!("The controllers are not read: {error}");
+                crate::problems::report(format!("The controllers are not read: {error}"));
             }
         });
         LAST_INPUT.lock().unwrap_or_else(PoisonError::into_inner).map(|time| time.elapsed().as_secs())

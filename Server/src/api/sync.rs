@@ -7,11 +7,12 @@ use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use chrono::Utc;
 use serde_json::{json, Value};
 
 use super::{is_from_app, App, Body};
 use crate::error::{ApiError, Result};
-use crate::store::Store;
+use crate::store::{Store, LAST_SENT};
 use crate::sync::{self, GitHub};
 
 /// The time between two syncs in the background.
@@ -44,8 +45,12 @@ impl App {
         let Some((repository, token, branch)) = settings(&self.store()) else { return Ok(None) };
         let remote = GitHub::new(&repository, &token, &branch);
         let result = sync::run(&self.store, &self.stem, &self.uploads, &remote).await;
-        if let Err(error) = &result {
-            let _ = self.store().set_sync_info(&[("lastError", Some(&error.message))]);
+        let noted = match &result {
+            Ok(_) => sync::forget_failure(&mut self.store()),
+            Err(error) => sync::note_failure(&mut self.store(), error, Utc::now()),
+        };
+        if let Err(error) = noted {
+            crate::problems::report(format!("Could not save the state of the sync: {error}"));
         }
         result.map(Some)
     }
@@ -55,7 +60,7 @@ impl App {
         tokio::spawn(async move {
             loop {
                 if let Err(error) = app.sync_now().await {
-                    eprintln!("Sync failed: {error}");
+                    crate::problems::report(format!("Sync failed: {error}"));
                 }
                 tokio::time::sleep(INTERVAL).await;
             }
@@ -68,8 +73,14 @@ impl App {
         if settings(&self.store()).is_none() || pending == 0 {
             return;
         }
-        if let Ok(Err(error)) = tokio::time::timeout(LAST_SYNC, self.sync_now()).await {
-            eprintln!("Sync failed: {error}");
+        tokio::select! {
+            result = tokio::time::timeout(LAST_SYNC, self.sync_now()) => {
+                if let Ok(Err(error)) = result {
+                    crate::problems::report(format!("Sync failed: {error}"));
+                }
+            }
+            // The next start sends the changes.
+            () = self.skip_last_sync.notified() => {}
         }
     }
 }
@@ -100,7 +111,7 @@ async fn connect(State(app): State<App>, Body(body): Body) -> Result<Json<Value>
         if saved.as_deref() != Some(repository.as_str()) {
             store.clear_sync_info("applied:")?;
             app.stem.forget_repository()?;
-            store.set_sync_info(&[("owner", None), ("joined", None), ("seeded", None), ("lastSyncAt", None)])?;
+            store.set_sync_info(&[("owner", None), ("joined", None), ("seeded", None), ("lastSyncAt", None), (LAST_SENT, None)])?;
         }
         store.set_sync_info(&[
             ("repository", Some(&repository)),
@@ -123,7 +134,9 @@ async fn run(State(app): State<App>) -> Result<Json<Value>> {
 async fn disconnect(State(app): State<App>) -> Result<Json<Value>> {
     {
         let _one = app.sync_lock.lock().await;
-        app.store().set_sync_info(&[("token", None), ("lastError", None)])?;
+        let mut store = app.store();
+        store.set_sync_info(&[("token", None), ("lastError", None)])?;
+        sync::forget_failure(&mut store)?;
     }
     Ok(Json(app.sync_status()))
 }

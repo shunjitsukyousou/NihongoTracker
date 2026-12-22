@@ -117,7 +117,7 @@ fn touch(store: &mut Store, kind: Kind, id: &str) {
     if last.is_none_or(|last| now - last >= TimeDelta::hours(1)) {
         item["lastUsedAt"] = json!(date_text(&now));
         if let Err(error) = store.apply(vec![Change::Put(kind, id.into(), item)]) {
-            eprintln!("Could not save the last use: {error}");
+            crate::problems::report(format!("Could not save the last use: {error}"));
         }
     }
 }

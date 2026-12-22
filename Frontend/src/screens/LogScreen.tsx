@@ -1,3 +1,4 @@
+import FailedSources from '../components/FailedSources';
 import Spinner from '../components/ui/Spinner';
 import OfflineImage from '../components/OfflineImage';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -211,6 +212,7 @@ function LogScreen() {
   const [playlistResult, setPlaylistResult] = useState<IPlaylistResult | null>(
     null
   );
+  const playlistBatchIdRef = useRef<string | null>(null);
   const [isBatchLogging, setIsBatchLogging] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{
     current: number;
@@ -293,6 +295,7 @@ function LogScreen() {
   const handlePlaylistPaste = useCallback(
     async (url: string) => {
       setPlaylistResult(null);
+      playlistBatchIdRef.current = null;
       setPlaylistModalOpen(true);
       setIsFetchingPlaylist(true);
       try {
@@ -314,18 +317,21 @@ function LogScreen() {
 
   const handlePlaylistConfirm = useCallback(
     async (selected: PlaylistVideoWithOverride[]) => {
-      if (!selected.length) return;
+      if (!selected.length) return [];
       setIsBatchLogging(true);
       setBatchProgress({ current: 0, total: selected.length });
-      const playlistBatchId =
+      // Another try of the failed videos belongs to the same playlist entry.
+      playlistBatchIdRef.current ??=
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? crypto.randomUUID()
           : `playlist-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const playlistBatchId = playlistBatchIdRef.current;
       const playlistBatchTitle =
         playlistResult?.playlistTitle ?? 'YouTube playlist';
 
-      let loggedCount = 0;
-      for (const { playlistVideo, override } of selected) {
+      const failed: PlaylistVideoWithOverride[] = [];
+      for (const row of selected) {
+        const { playlistVideo, override } = row;
         const { video, channel } = playlistVideo;
         const totalMinutes = override.durationMinutes;
         const hours = Math.floor(totalMinutes / 60);
@@ -358,13 +364,13 @@ function LogScreen() {
             unknownDate: override.unknownDate,
             isAdult: false,
           } as ICreateLog);
-          loggedCount++;
         } catch (err) {
           console.error(
             'Playlist batch log error for video',
             video.contentId,
             err
           );
+          failed.push(row);
         }
 
         setBatchProgress((prev) =>
@@ -374,8 +380,14 @@ function LogScreen() {
 
       setIsBatchLogging(false);
       setBatchProgress(null);
-      setPlaylistModalOpen(false);
-      setPlaylistResult(null);
+      if (!failed.length) {
+        setPlaylistModalOpen(false);
+        setPlaylistResult(null);
+      }
+      if (failed.length === selected.length) {
+        toast.error('No videos were logged. Try again.');
+        return failed;
+      }
 
       void queryClient.invalidateQueries({
         predicate: (q) =>
@@ -386,9 +398,10 @@ function LogScreen() {
       invalidateProgressQueries(queryClient);
       invalidateLogScreenQueries(queryClient, 'video', user?.username);
 
-      toast.success(
-        `Logged ${loggedCount} of ${selected.length} playlist ${plural(selected.length, 'video', 'videos')}`
-      );
+      const message = `Logged ${selected.length - failed.length} of ${selected.length} playlist ${plural(selected.length, 'video', 'videos')}`;
+      if (failed.length) toast.warning(`${message}. The others stay in the list.`);
+      else toast.success(message);
+      return failed;
     },
     [
       queryClient,
@@ -1390,6 +1403,7 @@ function LogScreen() {
                                 })}
                               </ul>
                             )}
+                          {isSuggestionsOpen && !isSearching && <FailedSources search={logData.mediaName} />}
                           {isSuggestionsOpen && isSearching && (
                             <div className="alert mt-1">
                               <Spinner size="sm" />

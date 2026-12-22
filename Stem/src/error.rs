@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -43,10 +45,25 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+static REPORT: OnceLock<fn(&str)> = OnceLock::new();
+
+/// Sends the errors of the server to `to`, which can write them to a file. Without this, they go
+/// only to the console.
+pub fn report_errors_to(to: fn(&str)) {
+    let _ = REPORT.set(to);
+}
+
+fn report(message: &str) {
+    match REPORT.get() {
+        Some(to) => to(message),
+        None => eprintln!("{message}"),
+    }
+}
+
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
         if self.status >= 500 {
-            eprintln!("STEM error: {}", self.message);
+            report(&format!("STEM error: {}", self.message));
         }
         let mut body = json!({ "message": self.message, "code": self.code });
         if let Some(params) = self.params {
