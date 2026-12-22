@@ -77,3 +77,47 @@ test('discards a timer on its own screen', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('heading', { name: 'No active timer' })).toBeVisible();
 });
+
+test('adds the presses of another window to an open form, and logs an exercise twice', async ({ page, request, context }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = topics.find((other: { name: string }) => other.name === 'Algebra')._id;
+  const data = { title: 'Calculus', kind: 'textbook', level: 3, topics: [topic] };
+  const book = await (await request.post('/api/stem/resources', { data })).json();
+  await page.clock.install();
+  await page.goto(`/stem/resources/${book._id}`);
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  await page.clock.fastForward(60_000);
+  await page.getByRole('button', { name: 'Wrong', exact: true }).click();
+  await page.getByRole('button', { name: 'Stop and log' }).click();
+  await page.getByRole('textbox', { name: 'Note' }).fill('Written here');
+  await page.getByRole('group', { name: 'Difficulty of exercise 1' }).getByRole('button', { name: 'Difficulty 3' }).click();
+
+  const other = await context.newPage();
+  await other.goto('/stem/session');
+  await other.getByRole('button', { name: 'Change the number' }).click();
+  await other.getByRole('textbox', { name: 'Exercise number' }).fill('1');
+  await other.getByRole('button', { name: 'Set' }).click();
+  await other.getByRole('button', { name: 'Right', exact: true }).click();
+  await expect(other.getByText('1 of 2 right')).toBeVisible();
+  // The open form stops the timer again, and keeps what the user wrote.
+  await other.getByRole('button', { name: 'Resume' }).click();
+  await expect(other.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await other.close();
+
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Written here');
+  await expect(page.getByRole('button', { name: /^Result of exercise 1/ })).toHaveCount(2);
+  await expect(page.getByText('Another try of the same exercise. Counts as a review.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page).toHaveURL(/\/stem\/logs$/);
+  const [log] = (await (await request.get('/api/stem/logs')).json()).logs;
+  expect(log.note).toBe('Written here');
+  const rows = log.exercises.map(({ result, source, difficulty }: Record<string, unknown>) => [result, source, difficulty]);
+  expect(rows).toEqual([['wrong', 'first', 3], ['right', 'redo', 3]]);
+
+  // The saved log still opens and saves with both tries.
+  await page.goto(`/stem/logs/${log._id}`);
+  await page.getByRole('textbox', { name: 'Note' }).fill('Changed');
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect.poll(async () => (await (await request.get(`/api/stem/logs/${log._id}`)).json()).note).toBe('Changed');
+});

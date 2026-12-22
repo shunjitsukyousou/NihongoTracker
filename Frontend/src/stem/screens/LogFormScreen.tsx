@@ -41,6 +41,7 @@ import {
   inheritedTopics,
   isDone,
   logOfForm,
+  mergeTimed,
   readRows,
   withNewKeys,
   withResource,
@@ -93,6 +94,9 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
   const isGone = isAxiosError(timed.error) && timed.error.response?.status === 404;
   const failed = [resources, topics, log, ...(isGone ? [] : [timed])].find((query) => query.isError && !query.data);
 
+  const formOf = (state: ProblemTimer) =>
+    formOfTimer(state, emptyForm(getDayKeyInTimezone(new Date(), timezone)), isGone ? null : (timed.data ?? null));
+
   let content;
   if (failed)
     content = (
@@ -107,7 +111,7 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
   else {
     let start: LogForm;
     const saved = waiting.data?.find((other) => other.id === waitingId) ?? null;
-    if (timer) start = formOfTimer(timer, emptyForm(getDayKeyInTimezone(new Date(), timezone)), isGone ? null : (timed.data ?? null));
+    if (timer) start = formOf(timer);
     else if (saved) start = withNewKeys(saved.form);
     else if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
     else {
@@ -119,7 +123,7 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
       if (topic && topics.tree.get(topic)) start.topics = [topic];
     }
     content = (
-      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} isTimed={timer !== null} />
+      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} timer={timer} formOf={formOf} />
     );
   }
   return (
@@ -139,22 +143,36 @@ function LogFormFields({
   start: firstStart,
   log: savedLog,
   waiting: savedWaiting,
-  isTimed,
+  timer,
+  formOf,
 }: {
   start: LogForm;
   log: StemLog | null;
   /** A log that waits on the phone. A save replaces it. */
   waiting: (WaitingLog & { id: string }) | null;
-  /** The form of the problem timer. A save ends the timer. */
-  isTimed: boolean;
+  /** The problem timer of this form. A save ends it. */
+  timer: ProblemTimer | null;
+  formOf: (timer: ProblemTimer) => LogForm;
 }) {
   const navigate = useNavigate();
   const { timezone } = useTimezone();
   // A later answer of the server must not change the form.
-  const [start] = useState(firstStart);
+  const [start, setStart] = useState(firstStart);
   const [log] = useState(savedLog);
   const [ownForm, setForm] = useState(start);
   const [errors, setErrors] = useState(NO_ERRORS);
+  const isTimed = timer !== null;
+  const [seenTimer, setSeenTimer] = useState(timer);
+  if (timer && seenTimer && timer !== seenTimer) {
+    setSeenTimer(timer);
+    // Another window, the bar, or the notification can press while this form is open.
+    if (JSON.stringify(timer.events) !== JSON.stringify(seenTimer.events)) {
+      const [before, after] = [formOf(seenTimer), formOf(timer)];
+      setStart((current) => mergeTimed(current, before, after));
+      setForm((current) => mergeTimed(current, before, after));
+      setErrors(NO_ERRORS);
+    }
+  }
   const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
   const [waiting] = useState(savedWaiting);
   const [operationId] = useState(() => waiting?.id ?? newOperationId());

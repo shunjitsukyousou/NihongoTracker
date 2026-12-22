@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { adoptTopic, changeRow, checkForm, emptyForm, followTime, readRows } from './logForm';
+import { adoptTopic, changeRow, checkForm, emptyForm, followTime, mergeTimed, readRows } from './logForm';
 import {
   canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, undoPress,
   type ProblemTimer, type TimerEvent, type TimerPress,
@@ -142,5 +142,36 @@ describe('the log form', () => {
     const own = followTime(longer, { ...longer, minutes: '30' });
     expect(own.extraSeconds).toBeNull();
     expect(followTime(own, changeRow(own, own.rows[0].key, { timeMinutes: '1' })).minutes).toBe('30');
+  });
+
+  it('takes the same exercise twice as two tries of it', () => {
+    const twice = setNumber(presses('90:right 150:wrong'), 5, at(151));
+    const again = formOfTimer(press(press(twice, 'right', at(200)), 'pause', at(201)), emptyForm('2026-12-22'), resource);
+    let own = changeRow(again, 'timer-2', { difficulty: 4, note: 'Hard' });
+    own = changeRow(own, 'timer-1', { difficulty: 2 });
+    const views = readRows(own, data);
+    expect(views.map((view) => [view.number, view.difficulty, view.note, view.isRepeat])).toEqual([
+      [5, 4, 'Hard', false], [6, 2, '', false], [5, 4, 'Hard', true],
+    ]);
+    expect(checkForm(own, views, data).rows).toEqual({});
+    // A number that the user types is a mistake, as in a log without the timer.
+    const typed = changeRow(own, 'timer-1', { number: '5' });
+    expect(Object.keys(checkForm(typed, readRows(typed, data), data).rows)).toEqual(['timer-0', 'timer-1', 'timer-2']);
+  });
+
+  it('adds the presses of another window, and keeps the changes of the user', () => {
+    const at630 = press(state, 'pause', at(630));
+    const open = changeRow({ ...form, note: 'Mine' }, 'timer-0', { difficulty: 5, result: 'wrong' });
+    const later = press(at630, 'right', at(640));
+    const merged = mergeTimed(open, form, formOfTimer(later, emptyForm('2026-12-22'), resource));
+    expect(merged).toMatchObject({ note: 'Mine', minutes: '11', extraSeconds: 300 });
+    expect(merged.rows.map((row) => [row.result, row.difficulty])).toEqual([['wrong', 5], ['wrong', null], ['right', null]]);
+
+    const more = press(press(later, 'resume', at(700)), 'right', at(820));
+    const longer = mergeTimed(merged, formOfTimer(later, emptyForm('2026-12-22'), resource), formOfTimer(more, emptyForm('2026-12-22'), resource));
+    expect([longer.rows.length, longer.minutes]).toEqual([4, '13']);
+    // An undo in the other window takes the row away, and an own time stays.
+    const less = mergeTimed({ ...longer, minutes: '30', extraSeconds: null }, formOfTimer(more, emptyForm('2026-12-22'), resource), formOfTimer(later, emptyForm('2026-12-22'), resource));
+    expect([less.rows.length, less.minutes, less.note]).toEqual([3, '30', 'Mine']);
   });
 });

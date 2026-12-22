@@ -331,7 +331,7 @@ Note       [                                                    ]
 
 - Each topic of the log has one count field, as decided. "8" makes eight rows under that topic, all Right. Show the fields of your own topics and the section topics first. More than four fold under "More topics".
 - With more than one section, each group has a section choice, because a number belongs to one section.
-- **Number:** starts after `exercises.lastNumber` of the section, or of the resource when it has no sections. Each number is editable. A number twice in one form is an error.
+- **Number:** starts after `exercises.lastNumber` of the section, or of the resource when it has no sections. Each number is editable. A number twice in one form is an error, unless the timer measured the exercise twice. Then the rows are two tries, and they share the fields of the exercise.
 - **Result:** one press switches Right and Wrong.
 - **Difficulty:** required for a new exercise, and never filled in for you (decided). For a range: select rows by their number (Shift+click, or hold on the phone), then choose one rating for all.
 - **Row menu:** unsure, note, time, more topics, subject ratio, and remove.
@@ -572,7 +572,7 @@ Defaults that I chose. Say so if you want one of them different.
 | New topics and resources | You can add them from inside the log form |
 | Fixed topic chips | Topics from the book or section show in the log, but you change them on the book or section |
 | Changing the resource in a started log | The rows stay, and sections and numbers start again |
-| Same number twice in one log | An error, because it is probably a typing mistake |
+| Same number twice in one log | An error, because it is probably a typing mistake. The timer can measure an exercise twice, and that is no mistake |
 | Exercises of a resource | A grid of numbers with color and mark, not a table |
 | Archived topics | Hidden in pickers, and in the tree until you press Show archived |
 | Wrong exercise | Comes back the next day at the earliest, because you have just seen the solution |

@@ -32,13 +32,18 @@ export default function TimerScreen() {
   const isPaused = Boolean(timer && readTimer(timer, timer.startedAt).isPaused);
   const wantsLog = params.get('log') === '1' && timer !== null;
 
+  // An open form stays while the timer runs for a moment, because the user can have changed it.
+  const [isOpen, setOpen] = useState(false);
+  const showsLog = wantsLog && (isOpen || isPaused);
+  if (isOpen !== showsLog) setOpen(showsLog);
+
   // The form reads a timer that stands still.
   useEffect(() => {
     if (wantsLog && !isPaused) void pressTimer('pause');
   }, [wantsLog, isPaused]);
 
-  if (!ready || (wantsLog && !isPaused)) return <PageLoader />;
-  if (wantsLog) return <LogFormScreen timer={timer} />;
+  if (!ready || (wantsLog && !showsLog)) return <PageLoader />;
+  if (wantsLog) return <LogFormScreen key={timer.startedAt} timer={timer} />;
   return (
     <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
       <div className={isMobileApp() ? 'container mx-auto px-4' : 'container mx-auto max-w-2xl px-4 py-8'}>

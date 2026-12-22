@@ -60,7 +60,7 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
       attemptId: `${PREFIX}${id}-${index}`,
       exerciseId: `${PREFIX}${id}-${index}`,
       result: row.row.result ?? 'wrong',
-      source: row.before ? 'redo' : 'first',
+      source: row.before || row.isRepeat ? 'redo' : 'first',
       seconds: log.exercises?.[index]?.seconds ?? null,
       xp: 0,
       where: {
@@ -136,11 +136,14 @@ export async function withWaitingLogs(page: StemLogPage, filter: StemLogFilter):
 export function withWaitingExercises(exercises: StemExercise[], logs: Pick<WaitingLog, 'view'>[]): StemExercise[] {
   const key = ({ where }: Pick<StemExercise, 'where'>) => `${where.sectionId ?? ''}/${where.number}`;
   const known = new Map(exercises.map((exercise) => [key(exercise), exercise]));
+  const own = new Set<string>();
   for (const { view } of logs)
     for (const row of view.exercises) {
-      if (row.where.number === null || known.has(key(row))) continue;
+      const saved = known.get(key(row));
+      if (row.where.number === null || (saved && !own.has(key(row)))) continue;
+      own.add(key(row));
       known.set(key(row), {
-        _id: row.exerciseId, tries: 1, firstResult: row.result, lastResult: row.result, lastDate: view.date,
+        _id: row.exerciseId, tries: (saved?.tries ?? 0) + 1, firstResult: saved?.firstResult ?? row.result, lastResult: row.result, lastDate: view.date,
         where: row.where, resourceTitle: row.resourceTitle, sectionName: row.sectionName, topics: row.topics,
         difficulty: row.difficulty, shares: row.shares, unsure: row.unsure, retired: false, note: row.note,
         dueOn: null,
