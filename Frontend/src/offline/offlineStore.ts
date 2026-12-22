@@ -1,4 +1,4 @@
-import { del, delMany, entries, get, keys, set } from 'idb-keyval';
+import { delMany, entries, get, keys, set } from 'idb-keyval';
 import { cacheResponseImages } from './imageCache';
 import { apiCacheStore, migrateLegacyEntries, outboxStore } from './idbStores';
 
@@ -48,7 +48,7 @@ interface CachedApiResponse {
 
 const cacheKey = (userId: string, requestKey: string) =>
   `nihongo:api:${userId}:${requestKey}`;
-const operationKey = (operation: OfflineOperation) =>
+const operationKey = (operation: Pick<OfflineOperation, 'id' | 'userId'>) =>
   `nihongo:outbox:${operation.userId}:${operation.id}`;
 
 export function notifyOfflineQueueChanged() {
@@ -106,8 +106,61 @@ export async function pruneApiCache(userId: string) {
   if (stale.length) await delMany(stale, apiCacheStore);
 }
 
+/**
+ * Changes the stored operation in one transaction, so a sync and a change of the user cannot
+ * overwrite each other. `change` gets undefined for an operation that is gone.
+ * Its answer replaces the operation, and undefined deletes it.
+ */
+export async function changeOfflineOperation(
+  operation: Pick<OfflineOperation, 'id' | 'userId'>,
+  change: (current: OfflineOperation | undefined) => OfflineOperation | undefined,
+) {
+  const key = operationKey(operation);
+  const { current, next } = await outboxStore(
+    'readwrite',
+    (store) =>
+      new Promise<{ current?: OfflineOperation; next?: OfflineOperation }>((resolve, reject) => {
+        const { transaction } = store;
+        const request = store.get(key);
+        let result = {};
+        request.onsuccess = () => {
+          const current = request.result as OfflineOperation | undefined;
+          try {
+            const next = change(current);
+            result = { current, next };
+            if (next === current) return;
+            if (next) store.put(next, key);
+            else store.delete(key);
+          } catch (error) {
+            reject(error);
+            transaction.abort();
+          }
+        };
+        transaction.oncomplete = () => resolve(result);
+        transaction.onabort = transaction.onerror = () => reject(transaction.error);
+      }),
+  );
+  if (next !== current) notifyOfflineQueueChanged();
+  return next;
+}
+
+/** After the first attempt the computer can have the change, so only a rejected change stays open. */
+export function canChangeOperation(operation: OfflineOperation) {
+  return !operation.attempted || operation.status === 'failed';
+}
+
+/** Returns the operation when the user can still change it. If not, throws an error for the user. */
+export function changeableOperation(current: OfflineOperation | undefined) {
+  if (!current) throw new Error('Your computer already has this change.');
+  if (!canChangeOperation(current))
+    throw new Error('This change is on its way to your computer. Try again when it has arrived.');
+  return current;
+}
+
+/** With `isEdit`, the operation must still wait, and the new one takes its place. */
 export async function enqueueOfflineOperation(
   operation: Omit<OfflineOperation, 'createdAt' | 'status'>,
+  isEdit = false,
 ) {
   const entry: OfflineOperation = {
     ...operation,
@@ -115,8 +168,10 @@ export async function enqueueOfflineOperation(
     status: 'pending',
   };
   await migrateLegacyEntries();
-  await set(operationKey(entry), entry, outboxStore);
-  notifyOfflineQueueChanged();
+  await changeOfflineOperation(entry, (current) => {
+    if (isEdit) changeableOperation(current);
+    return entry;
+  });
   return entry;
 }
 
@@ -132,14 +187,4 @@ export async function getOfflineOperations(userId: string) {
   return operations
     .filter((operation): operation is OfflineOperation => Boolean(operation))
     .sort((left, right) => left.createdAt - right.createdAt);
-}
-
-export async function updateOfflineOperation(operation: OfflineOperation) {
-  await set(operationKey(operation), operation, outboxStore);
-  notifyOfflineQueueChanged();
-}
-
-export async function removeOfflineOperation(operation: OfflineOperation) {
-  await del(operationKey(operation), outboxStore);
-  notifyOfflineQueueChanged();
 }

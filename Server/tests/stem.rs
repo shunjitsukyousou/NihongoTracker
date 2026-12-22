@@ -157,6 +157,9 @@ async fn an_install_without_stem_starts_and_its_language_data_stays() {
     let database = folder.join("nihongotracker.db");
     let mut store = Store::open(&database).unwrap();
     ensure_owner(&mut store, None).unwrap();
+    // Without a choice of the owner, the start takes the time zone of the computer.
+    let change = nihongotracker::user::change(&store, |user| user["settings"]["timezoneChosen"] = json!(true));
+    store.apply(vec![change]).unwrap();
     let app = common::server(store);
     add(&app, json!({ "type": "audio", "time": 30, "language": "zh" })).await;
     drop(app);

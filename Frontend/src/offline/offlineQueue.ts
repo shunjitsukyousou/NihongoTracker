@@ -6,11 +6,10 @@ import { isNativeApp } from '../utils/nativeRuntime';
 import axiosInstance from '../api/axiosConfig';
 import { forgetConnection } from './connection';
 import {
+  changeOfflineOperation,
   getOfflineOperations,
   enqueueOfflineOperation,
   notifyOfflineQueueChanged,
-  removeOfflineOperation,
-  updateOfflineOperation,
   type OfflineOperation,
   type OfflineOperationType,
 } from './offlineStore';
@@ -29,6 +28,7 @@ export async function queueOfflineMutation<T>(
   payload: Record<string, unknown>,
   fallback: (operationId: string) => T | Promise<T>,
   operationId: string = crypto.randomUUID(),
+  isEdit = false,
 ): Promise<T> {
   if (!isNativeApp())
     throw new Error('Offline actions require the mobile app.');
@@ -37,7 +37,7 @@ export async function queueOfflineMutation<T>(
 
   awaited.add(operationId);
   try {
-    return await sendQueued({ id: operationId, userId, type, payload }, fallback);
+    return await sendQueued({ id: operationId, userId, type, payload }, fallback, isEdit);
   } finally {
     awaited.delete(operationId);
   }
@@ -46,9 +46,10 @@ export async function queueOfflineMutation<T>(
 async function sendQueued<T>(
   operation: Pick<OfflineOperation, 'id' | 'userId' | 'type' | 'payload'>,
   fallback: (operationId: string) => T | Promise<T>,
+  isEdit: boolean,
 ): Promise<T> {
   const { id, userId } = operation;
-  await enqueueOfflineOperation(operation);
+  await enqueueOfflineOperation(operation, isEdit);
   const activeResults = await syncInFlight;
   if (useUserDataStore.getState().user?._id !== userId)
     throw new axios.CanceledError('Account changed');
@@ -93,11 +94,9 @@ async function sendOperation(operation: OfflineOperation) {
     });
   }
   if (type === 'stemAttempt') {
-    const answer = await axiosInstance.post(`stem/exercises/${payload.exerciseId}/attempts`, payload.attempt, {
+    return axiosInstance.post(`stem/exercises/${payload.exerciseId}/attempts`, payload.attempt, {
       headers: { 'Idempotency-Key': operation.id },
     });
-    if (payload.isUndone) await axiosInstance.delete(`stem/attempts/${answer.data.attemptId}`);
-    return answer;
   }
   if (type === 'stemExercise')
     return axiosInstance.patch(`stem/exercises/${payload.exerciseId}`, payload.change);
@@ -136,8 +135,18 @@ export async function syncOfflineQueue() {
     let changed = false;
     // The XP of the STEM logs that waited, with the levels before the first one.
     let late: { xp: number; before: Levels | null } | null = null;
-    for (const operation of operations) {
+    for (const { id } of operations) {
       if (useUserDataStore.getState().user?._id !== userId) break;
+      // The user can change or discard an operation while the earlier ones go out, so read it again.
+      let wasAttempted = false;
+      const operation = await changeOfflineOperation({ id, userId }, (current) => {
+        if (!current || current.status === 'failed') return current;
+        const target = operationTarget(current);
+        if (target && blocked.has(target)) return current;
+        wasAttempted = Boolean(current.attempted);
+        return { ...current, attempted: true };
+      });
+      if (!operation) continue;
       const target = operationTarget(operation);
       if (target && blocked.has(target)) continue;
       if (operation.status === 'failed') {
@@ -145,7 +154,6 @@ export async function syncOfflineQueue() {
         continue;
       }
       try {
-        await updateOfflineOperation({ ...operation, attempted: true });
         if (useUserDataStore.getState().user?._id !== userId) break;
         const isLate = operation.type === 'stemLog' && !awaited.has(operation.id);
         if (isLate && !late) {
@@ -155,7 +163,14 @@ export async function syncOfflineQueue() {
         const response = await sendOperation(operation);
         if (isLate && late) late.xp += Number(response.data.xp) || 0;
         results.set(operation.id, response.data);
-        await removeOfflineOperation(operation);
+        // The user can take a review back while it goes out.
+        const undone = await changeOfflineOperation(operation, (current) =>
+          current?.payload.isUndone ? current : undefined,
+        );
+        if (undone) {
+          await axiosInstance.delete(`stem/attempts/${response.data.attemptId}`);
+          await changeOfflineOperation(operation, () => undefined);
+        }
         changed = true;
       } catch (error) {
         const status = axios.isAxiosError(error)
@@ -165,9 +180,9 @@ export async function syncOfflineQueue() {
           !status || status >= 500 || status === 408 || status === 429;
         // `Offline` comes from the check before the request, so the server cannot have the change.
         const wasSent = !axios.isAxiosError(error) || error.message !== 'Offline';
-        await updateOfflineOperation({
-          ...operation,
-          attempted: operation.attempted || wasSent,
+        await changeOfflineOperation(operation, (current) => current && {
+          ...current,
+          attempted: wasAttempted || wasSent,
           status: isRetryable ? 'pending' : 'failed',
           error: axios.isAxiosError(error)
             ? String(error.response?.data?.message || error.message)
@@ -206,11 +221,9 @@ export async function retryOfflineQueue() {
     operations
       .filter((operation) => operation.status === 'failed')
       .map((operation) =>
-        updateOfflineOperation({
-          ...operation,
-          status: 'pending',
-          error: undefined,
-        }),
+        changeOfflineOperation(operation, (current) =>
+          current?.status === 'failed' ? { ...current, status: 'pending', error: undefined } : current,
+        ),
       ),
   );
   return syncOfflineQueue();

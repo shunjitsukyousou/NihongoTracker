@@ -1,7 +1,6 @@
 import {
+  changeOfflineOperation,
   getOfflineOperations,
-  removeOfflineOperation,
-  updateOfflineOperation,
   type OfflineOperation,
 } from '../offline/offlineStore';
 import { useUserDataStore } from '../store/userData';
@@ -36,8 +35,10 @@ export async function withoutWaiting(reviews: StemReviews): Promise<StemReviews>
 export async function discardWaiting(id: string): Promise<boolean> {
   const operation = (await waitingOperations()).find((other) => other.id === id);
   if (!operation) return false;
-  if (operation.attempted)
-    await updateOfflineOperation({ ...operation, payload: { ...operation.payload, isUndone: true } });
-  else await removeOfflineOperation(operation);
-  return true;
+  let wasWaiting = false;
+  await changeOfflineOperation(operation, (current) => {
+    wasWaiting = Boolean(current);
+    return current?.attempted ? { ...current, payload: { ...current.payload, isUndone: true } } : undefined;
+  });
+  return wasWaiting;
 }

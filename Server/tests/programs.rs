@@ -23,7 +23,8 @@ async fn links_launches_and_unlinks_a_program() {
     assert_eq!(status, 200, "{launched}");
     assert!(launched["launchedAt"].is_string());
 
-    let (status, _) = call(&page, "PUT", "/programs/vn/v2", json!({ "path": "/missing/game.exe" })).await;
+    let missing = if cfg!(windows) { "C:\\missing\\game.exe" } else { "/missing/game.exe" };
+    let (status, _) = call(&page, "PUT", "/programs/vn/v2", json!({ "path": missing })).await;
     assert_eq!(status, 200);
     let (status, error) = call(&page, "POST", "/programs/vn/v2/launch", json!({})).await;
     assert_eq!((status, &error["code"]), (404, &json!("programs.missing")));
