@@ -4,19 +4,19 @@ use serde_json::{json, Map, Value};
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
-use crate::stats::number;
+use crate::stats::{has_episode_time, number};
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner, owner_id};
 use crate::xp::EPISODE_MINUTES;
 
 pub const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
 
-/// The amounts of a log in the order of `METRICS`. An anime log without time uses the episode
-/// length of its title.
+/// The amounts of a log in the order of `METRICS`. An anime or TV show log without time uses the
+/// episode length of its title.
 pub fn amounts(store: &Store, log: &Log) -> [f64; 4] {
     let time = match positive(log.time) {
         Some(time) => time,
-        None if log.kind == "anime" => {
+        None if has_episode_time(log) => {
             let media = log.media_id.as_deref().and_then(|id| store.media(id, &log.kind));
             let length = media.and_then(|media| positive(media["episodeDuration"].as_f64()));
             log.episodes.unwrap_or(0.0) * length.unwrap_or(EPISODE_MINUTES)
