@@ -1,4 +1,3 @@
-import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import { IAchievement, AchievementRarity } from '../../types';
 import { createPortal } from 'react-dom';
@@ -13,6 +12,8 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getAchievementIconSlug } from '../../utils/achievementIcon';
 import { plural } from '../../utils/plural';
 import { RARITY_LABELS } from '../../constants/labels';
+import AchievementGlyph from './AchievementGlyph';
+import { Check, CircleCheck, X } from 'lucide-react';
 
 /**
  * Secrets keep their vague public line on someone else's profile. The user who
@@ -67,13 +68,7 @@ function AchievementIcon({
 
   return (
     <span className={isEarned ? '' : 'text-base-content/70'}>
-      <Icon
-        icon={`game-icons:${getAchievementIconSlug(iconSlug, achievementKey)}`}
-        width={size}
-        height={size}
-        color={isEarned ? RARITY_COLOR[rarity] : 'currentColor'}
-        style={{ display: 'block' }}
-      />
+      <AchievementGlyph slug={getAchievementIconSlug(iconSlug, achievementKey)} pixels={size} color={isEarned ? RARITY_COLOR[rarity] : 'currentColor'} />
     </span>
   );
 }
@@ -177,7 +172,7 @@ export function AchievementDetailModal({
           className="btn btn-ghost btn-sm btn-circle absolute right-2 top-2"
           aria-label="Close"
         >
-          <Icon icon="mdi:close" width={18} height={18} />
+          <X className="h-4.5 w-4.5" />
         </button>
 
         <div className="flex flex-col items-center text-center gap-4 py-2">
@@ -204,7 +199,7 @@ export function AchievementDetailModal({
 
             {isEarned && (
               <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-success text-success-content flex items-center justify-center">
-                <Icon icon="mdi:check" width={14} height={14} />
+                <Check className="h-3.5 w-3.5" />
               </div>
             )}
           </div>
@@ -374,12 +369,7 @@ export default function AchievementCard({
               <RarityBadge rarity={rarity} />
 
               {isEarned && (
-                <Icon
-                  icon="mdi:check-circle"
-                  className="shrink-0 text-success"
-                  width={14}
-                  height={14}
-                />
+                <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" />
               )}
             </div>
 

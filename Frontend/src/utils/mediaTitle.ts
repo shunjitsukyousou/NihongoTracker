@@ -1,12 +1,20 @@
-import { IMediaDocument } from '../types';
+interface Titled {
+  title?: {
+    contentTitleNative?: string | null;
+    contentTitleRomaji?: string | null;
+    contentTitleEnglish?: string | null;
+  } | null;
+}
 
-/** Preferred display title for a media document: English > Romaji > Native. */
-export function getMediaDisplayTitle(media?: IMediaDocument | null): string {
-  if (!media) return 'Unknown media';
+/** The title that every screen shows first: the original one, then romaji, then English. */
+export function getMediaDisplayTitle(
+  media?: Titled | null,
+  fallback = 'Unknown media'
+): string {
   return (
-    media.title?.contentTitleEnglish ||
-    media.title?.contentTitleRomaji ||
-    media.title?.contentTitleNative ||
-    'Unknown media'
+    media?.title?.contentTitleNative ||
+    media?.title?.contentTitleRomaji ||
+    media?.title?.contentTitleEnglish ||
+    fallback
   );
 }

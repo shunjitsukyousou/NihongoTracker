@@ -14,14 +14,9 @@ import {
 } from '../../api/programsApi';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { formatPlayTime } from '../../utils/playTime';
 
 type Mode = 'title' | 'custom';
-
-function duration(seconds: number) {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
 
 function DetectedGame({ game }: { game: IDetectedGame }) {
   const queryClient = useQueryClient();
@@ -60,7 +55,7 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
           {game.process}
           {game.engine ? ` · ${game.engine}` : ''}
           {' · '}
-          {`${duration(game.seconds)} played`}
+          {`${formatPlayTime(game.seconds)} played`}
         </p>
       </div>
       <div className="join" role="group">

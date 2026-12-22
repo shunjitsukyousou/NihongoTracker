@@ -10,105 +10,13 @@ import { useUserDataStore } from '../store/userData';
 import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation.js';
 import {
   Book,
-  BookOpen,
   Play,
-  GamepadDirectional,
-  Video,
-  Volume2,
-  Ellipsis,
   Share2,
   Plus,
-  Clapperboard,
-  MonitorPlay,
 } from 'lucide-react';
 import { validateSharedLogData } from '../utils/validation';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
-const logTypeConfig = {
-  'light-novel': {
-    label: 'Light Novel',
-    icon: Book,
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-    borderColor: 'border-primary/20',
-  },
-  reading: {
-    label: 'Reading',
-    icon: Book,
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-    borderColor: 'border-primary/20',
-  },
-  anime: {
-    label: 'Anime',
-    icon: Play,
-    color: 'text-secondary',
-    bgColor: 'bg-secondary/10',
-    borderColor: 'border-secondary/20',
-  },
-  vn: {
-    label: 'Visual Novel',
-    icon: GamepadDirectional,
-    color: 'text-accent',
-    bgColor: 'bg-accent/10',
-    borderColor: 'border-accent/20',
-  },
-  game: {
-    label: 'Video Game',
-    icon: GamepadDirectional,
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-    borderColor: 'border-primary/20',
-  },
-  video: {
-    label: 'Video',
-    icon: Video,
-    color: 'text-info',
-    bgColor: 'bg-info/10',
-    borderColor: 'border-info/20',
-  },
-  manga: {
-    label: 'Manga',
-    icon: Book,
-    color: 'text-warning',
-    bgColor: 'bg-warning/10',
-    borderColor: 'border-warning/20',
-  },
-  audio: {
-    label: 'Audio',
-    icon: Volume2,
-    color: 'text-success',
-    bgColor: 'bg-success/10',
-    borderColor: 'border-success/20',
-  },
-  movie: {
-    label: 'Movie',
-    icon: Clapperboard,
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-    borderColor: 'border-primary/30',
-  },
-  'tv show': {
-    label: 'TV Show',
-    icon: MonitorPlay,
-    color: 'text-success',
-    bgColor: 'bg-success/10',
-    borderColor: 'border-success/30',
-  },
-  book: {
-    label: 'Book',
-    icon: BookOpen,
-    color: 'text-warning',
-    bgColor: 'bg-warning/10',
-    borderColor: 'border-warning/30',
-  },
-  other: {
-    label: 'Other',
-    icon: Ellipsis,
-    color: 'text-neutral',
-    bgColor: 'bg-neutral/10',
-    borderColor: 'border-neutral/20',
-  },
-} as const;
 
 function SharedLogScreen() {
   const { logId } = useParams<{ logId: string }>();
@@ -330,7 +238,7 @@ function SharedLogScreen() {
     );
   }
 
-  const typeConfig = logTypeConfig[sharedLog.type];
+  const typeConfig = mediaTypeConfig(sharedLog.type);
   const TypeIcon = typeConfig.icon;
 
   const logTitle =

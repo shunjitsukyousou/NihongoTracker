@@ -93,3 +93,9 @@ export function getNotificationAvatar(
 
   return { username, avatar: item.meta?.avatar };
 }
+
+const MAX_BADGE_COUNT = 99;
+
+export function formatBadgeCount(count: number): string {
+  return count > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : `${count}`;
+}

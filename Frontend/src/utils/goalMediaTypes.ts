@@ -13,6 +13,3 @@ export const goalMediaTypes: GoalMediaType[] = [
   'game',
   'book'
 ];
-
-export const goalMediaTypeKey = (mediaType: GoalMediaType) =>
-  mediaType === 'tv show' ? 'tvShow' : mediaType;

@@ -9,7 +9,7 @@ import {
   deleteLongTermGoalFn
 } from '../api/trackerApi';
 import { ILongTermGoal } from '../types';
-import { goalMediaTypes, goalMediaTypeKey } from '../utils/goalMediaTypes';
+import { goalMediaTypes } from '../utils/goalMediaTypes';
 
 import {
   Trash,
@@ -343,7 +343,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                             </div>
                             <div className="text-xs text-base-content/70">
                               {goal.mediaType
-                                ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                                ? MEDIA_TYPE_LABELS[goal.mediaType]
                                 : 'All Media Types'}
                               {goal.language &&
                                 ` · ${languageName(goal.language)}`}
@@ -498,7 +498,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                           </h4>
                           <div className="text-xs text-base-content/70">
                             {goal.mediaType
-                              ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                              ? MEDIA_TYPE_LABELS[goal.mediaType]
                               : 'All Media Types'}
                             {goal.language &&
                               ` · ${languageName(goal.language)}`}
@@ -839,7 +839,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   <option value="">All Media Types</option>
                   {goalMediaTypes.map((mediaType) => (
                     <option key={mediaType} value={mediaType}>
-                      {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
+                      {MEDIA_TYPE_LABELS[mediaType]}
                     </option>
                   ))}
                 </DropdownSelect>

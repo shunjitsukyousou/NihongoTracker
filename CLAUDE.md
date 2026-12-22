@@ -145,7 +145,9 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - `Frontend/src/main.tsx` defines a `createBrowserRouter` tree with route-level lazy imports.
 - The owner is the only user, so there is no visitor mode. `App` and `NativeShell` show `contexts/LocalOwnerGate.tsx` in place of each page until the owner is known. Do not add checks for another profile or a missing user in a page.
 - Nested layouts render children through `<Outlet>`.
-- The app is in English only, with no translation library. Write UI text in the component. Use `plural` from `utils/plural.ts` for a count. Labels that several files use are in `constants/labels.ts`.
+- The app is in English only, with no translation library. Write UI text in the component. Use `plural` from `utils/plural.ts` for a count. Labels that several files use are in `constants/labels.ts`. Read the label, the icon, and the colors of a media type with `mediaTypeConfig` from `constants/mediaTypeConfig.ts`, and make type filters with `typeOptions` from `utils/logTypes.ts`.
+- Show the title of a work with `getMediaDisplayTitle` from `utils/mediaTitle.ts`: the original title first, then romaji, then English. A shared stats card can select another order.
+- Achievement icons come from `assets/achievement-icons.json` through `AchievementGlyph`, so they need no internet. A new slug in `utils/achievementIcon.ts` needs its path there, or it shows a trophy.
 - Only texts that the server selects by a key are in `src/text/`: `errors.json`, `notifications.json`, and `achievements.json`. `catalogText` reads them.
 - TanStack Query owns server state; API calls belong in `src/api/*.ts`.
 - `axiosConfig.ts` enables credentials and sends 401 handling to the Zustand user store.

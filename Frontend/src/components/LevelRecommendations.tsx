@@ -31,6 +31,7 @@ import { BTN } from './ui/buttons';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const SORT_LABELS = {
   popular: 'Most popular',
@@ -88,17 +89,6 @@ const SORTS: LevelRecommendationSort[] = [
   'hardest',
 ];
 
-function itemTitle(item: ILevelRecommendationItem): string {
-  return (
-    item.title.contentTitleEnglish ||
-    item.title.contentTitleRomaji ||
-    item.title.contentTitleNative
-  );
-}
-
-function mediaTypeKey(type: ILevelRecommendationItem['type']) {
-  return type === 'tv show' ? 'tvShow' : type;
-}
 
 interface LevelRecommendationsProps {
   limit: number;
@@ -197,7 +187,7 @@ function LevelRecommendations({
 
   const typeOptions = CATEGORY_TYPES[category].map((type) => ({
     value: type,
-    label: MEDIA_TYPE_LABELS[mediaTypeKey(type)],
+    label: MEDIA_TYPE_LABELS[type],
   }));
   const genreOptions = (data?.availableGenres ?? []).map((genre) => ({
     value: genre,
@@ -391,7 +381,7 @@ function LevelRecommendations({
                 </span>
               </div>
               <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">
-                {itemTitle(item)}
+                {getMediaDisplayTitle(item)}
               </p>
               {!compact && (
                 <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-base-content/65">
@@ -404,7 +394,7 @@ function LevelRecommendations({
                     </span>
                   )}
                   <span>
-                    {MEDIA_TYPE_LABELS[mediaTypeKey(item.type)]}
+                    {MEDIA_TYPE_LABELS[item.type]}
                   </span>
                   {item.readers > 0 && (
                     <span className="inline-flex items-center gap-1">

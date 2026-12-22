@@ -22,13 +22,8 @@ import {
   Clock,
   TrendingUp,
   Book,
-  BookOpen,
   Play,
-  GamepadDirectional,
   Video,
-  Volume2,
-  Clapperboard,
-  MonitorPlay,
   Ellipsis,
   Gauge,
   Calendar,
@@ -72,10 +67,11 @@ import {
   resolveVnRouteChoice,
   type VnRouteChoice,
 } from '../utils/vnRoutes';
-import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { displayNameOf } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { OFFLINE_STATUS_LABELS } from '../constants/labels';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -83,68 +79,6 @@ import { OFFLINE_STATUS_LABELS } from '../constants/labels';
  * from `constants/mediaColors`, which is also what the charts read, so a log
  * card and a chart segment can never disagree about what "anime" looks like.
  */
-const logTypeConfig = {
-  'light-novel': {
-    label: 'Light Novel',
-    icon: Book,
-    ...MEDIA_TYPE_CLASSES['light-novel'],
-  },
-  reading: {
-    label: 'Reading',
-    icon: Book,
-    ...MEDIA_TYPE_CLASSES.reading,
-  },
-  anime: {
-    label: 'Anime',
-    icon: Play,
-    ...MEDIA_TYPE_CLASSES.anime,
-  },
-  vn: {
-    label: 'Visual Novel',
-    icon: GamepadDirectional,
-    ...MEDIA_TYPE_CLASSES.vn,
-  },
-  game: {
-    label: 'Video Game',
-    icon: GamepadDirectional,
-    ...MEDIA_TYPE_CLASSES.game,
-  },
-  video: {
-    label: 'Video',
-    icon: Video,
-    ...MEDIA_TYPE_CLASSES.video,
-  },
-  manga: {
-    label: 'Manga',
-    icon: Book,
-    ...MEDIA_TYPE_CLASSES.manga,
-  },
-  audio: {
-    label: 'Audio',
-    icon: Volume2,
-    ...MEDIA_TYPE_CLASSES.audio,
-  },
-  movie: {
-    label: 'Movie',
-    icon: Clapperboard,
-    ...MEDIA_TYPE_CLASSES.movie,
-  },
-  'tv show': {
-    label: 'TV Show',
-    icon: MonitorPlay,
-    ...MEDIA_TYPE_CLASSES['tv show'],
-  },
-  book: {
-    label: 'Book',
-    icon: BookOpen,
-    ...MEDIA_TYPE_CLASSES.book,
-  },
-  other: {
-    label: 'Other',
-    icon: Ellipsis,
-    ...MEDIA_TYPE_CLASSES.other,
-  },
-} as const;
 
 type EditLogFormState = {
   description: string;
@@ -289,7 +223,7 @@ function LogCard({
     {}
   );
 
-  const typeConfig = logTypeConfig[type];
+  const typeConfig = mediaTypeConfig(type);
   const TypeIcon = typeConfig.icon;
   const typeLabel = typeConfig.label;
 
@@ -1034,13 +968,7 @@ function LogCard({
                         Media Type:
                       </span>
                       <span className="badge badge-outline ml-2 capitalize">
-                        {media.type === 'vn'
-                          ? 'Visual Novel'
-                          : media.type === 'game'
-                            ? 'Video Game'
-                            : media.type === 'light-novel'
-                              ? 'Light Novel'
-                              : media.type}
+                        {MEDIA_TYPE_LABELS[media.type]}
                       </span>
                     </div>
                   )}
@@ -1244,13 +1172,7 @@ function LogCard({
                         Media Type:
                       </span>
                       <span className="badge badge-outline ml-2 capitalize">
-                        {media.type === 'vn'
-                          ? 'Visual Novel'
-                          : media.type === 'game'
-                            ? 'Video Game'
-                            : media.type === 'light-novel'
-                              ? 'Light Novel'
-                              : media.type}
+                        {MEDIA_TYPE_LABELS[media.type]}
                       </span>
                     </div>
 

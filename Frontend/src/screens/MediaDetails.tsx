@@ -33,6 +33,7 @@ import {
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { isMobileApp } from '../utils/nativeRuntime';
+import { getDeckForVolume } from '../utils/volumes';
 
 const difficultyLevels = [
   ['Beginner', '#4caf50'],
@@ -42,43 +43,6 @@ const difficultyLevels = [
   ['Very Hard', '#f44336'],
   ['Expert', '#e91e63'],
 ];
-
-const parseVolumeNumberFromTitle = (
-  title: string | null | undefined
-): number | null => {
-  if (!title) return null;
-  const match = title.match(/(\d+)/);
-  if (!match) return null;
-  const parsed = Number.parseInt(match[1], 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-};
-
-const getDeckForVolume = (
-  subDecks:
-    | Array<{
-        originalTitle: string;
-        romajiTitle: string | null;
-        englishTitle: string | null;
-        characterCount: number;
-      }>
-    | undefined,
-  volume: number
-) => {
-  const decks = subDecks ?? [];
-  const byTitle = decks.find((deck) => {
-    const candidates = [
-      deck.originalTitle,
-      deck.romajiTitle,
-      deck.englishTitle,
-    ];
-    return candidates.some(
-      (candidate) => parseVolumeNumberFromTitle(candidate) === volume
-    );
-  });
-
-  if (byTitle) return byTitle;
-  return decks[volume - 1];
-};
 
 function MediaDetails() {
   const { mediaDocument, mediaType, username } =

@@ -80,6 +80,7 @@ import Button from '../components/ui/Button';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import { plural } from '../utils/plural';
+import { EPISODE_TYPES, getLogTypeLabel, READING_TYPES } from '../utils/logTypes';
 
 const EPISODE_LABELS = {
   episodes: 'Episodes',
@@ -114,24 +115,8 @@ type GanttSortOption =
   | 'time-desc'
   | 'xp-desc';
 
-type ReadingType =
-  | 'reading'
-  | 'light-novel'
-  | 'manga'
-  | 'vn'
-  | 'game'
-  | 'book';
-type EpisodeType = 'anime' | 'video' | 'movie';
-
-const READING_TYPES: ReadonlyArray<ReadingType> = [
-  'reading',
-  'light-novel',
-  'manga',
-  'vn',
-  'game',
-  'book',
-];
-const EPISODE_TYPES: ReadonlyArray<EpisodeType> = ['anime', 'video', 'movie'];
+/** The types that the Episodes total counts. Videos and movies count as one each. */
+const COUNTED_TYPES: readonly string[] = [...EPISODE_TYPES, 'video', 'movie'];
 const LOG_TYPES = [
   'light-novel',
   'reading',
@@ -162,22 +147,6 @@ const PERIOD_LABELS: Record<TimeRange, string> = {
   month: "This month's",
   year: "This year's",
   custom: 'Custom',
-};
-
-// Log types are stored raw (`tv show`), but the keys of MEDIA_TYPE_LABELS are camelCase.
-const TYPE_LABELS: Record<string, string> = {
-  'light-novel': 'Light Novel',
-  reading: 'Reading',
-  anime: 'Anime',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  video: 'Video',
-  manga: 'Manga',
-  audio: 'Audio',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-  other: 'Other',
 };
 
 function formatDateForQuery(date?: Date) {
@@ -485,7 +454,7 @@ function SortableGroup({
 function StatsScreen() {
   const capitalizeType = (value: string) => {
     if (value === 'all') return 'All Types';
-    return TYPE_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+    return getLogTypeLabel(value) ?? value.charAt(0).toUpperCase() + value.slice(1);
   };
   const { username } = useOutletContext<OutletProfileContextType>();
   const [timeRange, setTimeRange] = useState<TimeRange>('total');
@@ -776,8 +745,7 @@ function StatsScreen() {
     );
   };
 
-  const readingTypeSet = new Set<ReadingType>(READING_TYPES);
-  const episodeTypeSet = new Set<EpisodeType>(EPISODE_TYPES);
+  const readingTypes: readonly string[] = READING_TYPES;
 
   const includedTagsParam = includedTags.join(',');
   const excludedTagsParam = excludedTags.join(',');
@@ -826,12 +794,12 @@ function StatsScreen() {
     : statsByType.filter((stat) => selectedTypes.includes(stat.type));
   const selectedReadingStats = statsByType.filter(
     (stat) =>
-      readingTypeSet.has(stat.type as ReadingType) &&
+      readingTypes.includes(stat.type) &&
       (isAllTypesSelected || selectedTypes.includes(stat.type))
   );
   const selectedEpisodeStats = statsByType.filter(
     (stat) =>
-      episodeTypeSet.has(stat.type as EpisodeType) &&
+      COUNTED_TYPES.includes(stat.type) &&
       (isAllTypesSelected || selectedTypes.includes(stat.type))
   );
 
@@ -873,14 +841,14 @@ function StatsScreen() {
 
   const showReadingMetrics =
     isAllTypesSelected ||
-    selectedTypes.some((type) => readingTypeSet.has(type as ReadingType));
+    selectedTypes.some((type) => readingTypes.includes(type));
   const showPageMetric =
     isAllTypesSelected ||
     selectedTypes.includes('manga') ||
     selectedTypes.includes('book');
   const showEpisodeMetrics =
     isAllTypesSelected ||
-    selectedTypes.some((type) => episodeTypeSet.has(type as EpisodeType));
+    selectedTypes.some((type) => COUNTED_TYPES.includes(type));
   const episodeTotals = selectedEpisodeStats.reduce(
     (sum, stat) => sum + (stat.totalEpisodes || 0),
     0

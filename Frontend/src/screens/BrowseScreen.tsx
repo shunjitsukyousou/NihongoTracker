@@ -22,6 +22,7 @@ import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const BROWSE_SECTIONS_LABELS = {
   trending: 'Trending now',
@@ -84,18 +85,6 @@ const SECTIONS: Section[] = [
 const GRID_CLASS =
   'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6';
 
-function mediaTypeKey(type: BrowseMediaType) {
-  return type === 'tv show' ? 'tvShow' : type;
-}
-
-function itemTitle(item: IBrowseItem): string {
-  return (
-    item.title.contentTitleRomaji ||
-    item.title.contentTitleEnglish ||
-    item.title.contentTitleNative
-  );
-}
-
 function parseList<T extends string>(value: string | null, allowed?: readonly T[]): T[] {
   if (!value) return [];
   const parts = value.split(',').filter(Boolean) as T[];
@@ -113,9 +102,9 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
   const image = item.contentImage || item.coverImage;
   const shouldBlur = blurAdult && (item.isAdultImage || item.isAdult);
   const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
-  const title = itemTitle(item);
+  const title = getMediaDisplayTitle(item);
   const meta = [
-    MEDIA_TYPE_LABELS[mediaTypeKey(item.type)],
+    MEDIA_TYPE_LABELS[item.type],
     item.year ? String(item.year) : null,
   ]
     .filter(Boolean)
@@ -355,7 +344,7 @@ export default function BrowseScreen() {
 
   const typeOptions = BROWSE_MEDIA_TYPES.map((type) => ({
     value: type,
-    label: MEDIA_TYPE_LABELS[mediaTypeKey(type)],
+    label: MEDIA_TYPE_LABELS[type],
   }));
   const genreOptions = [...new Set([...(genresQuery.data ?? []), ...genres])].map(
     (genre) => ({ value: genre, label: genre })
@@ -397,7 +386,7 @@ export default function BrowseScreen() {
               types.length === 0
                 ? 'Any'
                 : types.length === 1
-                  ? MEDIA_TYPE_LABELS[mediaTypeKey(types[0])]
+                  ? MEDIA_TYPE_LABELS[types[0]]
                   : `${types.length} ${plural(types.length, 'type', 'types')}`
             }
             options={typeOptions}

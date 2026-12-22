@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@iconify/react';
 import type { IPendingAchievement } from '../../types';
 import { RARITY_COLOR, rarityTint } from './rarity';
 import { AchievementDetailModal } from './AchievementCard';
@@ -9,6 +8,7 @@ import { getAchievementName } from '../../utils/achievementText';
 import { getAchievementIconSlug } from '../../utils/achievementIcon';
 import { displayNameOf } from '../../utils/displayName';
 import { RARITY_LABELS } from '../../constants/labels';
+import AchievementGlyph from './AchievementGlyph';
 
 interface AchievementFeedItemProps {
   item: IPendingAchievement;
@@ -75,12 +75,7 @@ export default function AchievementFeedItem({
 
       <div className="shrink-0">
         {a.iconSlug ? (
-          <Icon
-            icon={`game-icons:${getAchievementIconSlug(a.iconSlug, a.key)}`}
-            width={26}
-            height={26}
-            color={color}
-          />
+          <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={26} color={color} />
         ) : (
           <span className="text-xl">🏆</span>
         )}

@@ -1,4 +1,7 @@
-export const MEDIA_TYPE_LABELS = {
+import type { ILog } from '../types';
+
+/** The keys are the log types that the server stores. */
+export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
   anime: 'Anime',
   audio: 'Audio',
   book: 'Book',
@@ -8,7 +11,7 @@ export const MEDIA_TYPE_LABELS = {
   other: 'Other',
   'light-novel': 'Light Novel',
   reading: 'Reading',
-  tvShow: 'TV Show',
+  'tv show': 'TV Show',
   video: 'Video',
   vn: 'Visual Novel',
 };

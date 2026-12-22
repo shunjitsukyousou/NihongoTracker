@@ -1,6 +1,5 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import debounce from 'lodash/debounce';
-import { useState, useEffect } from 'react';
+import { useDebounce } from './useDebounce';
 import { isNativeApp } from '../utils/nativeRuntime';
 import { rememberMedia, searchCachedMedia } from '../offline/mediaCache';
 import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
@@ -67,19 +66,7 @@ export default function useSearch(
     enabled?: boolean;
   }
 ) {
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
-
-  useEffect(() => {
-    const debouncer = debounce(
-      (nextValue: string) => setDebouncedSearch(nextValue),
-      500
-    );
-    debouncer(search);
-
-    return () => {
-      debouncer.cancel();
-    };
-  }, [search]);
+  const debouncedSearch = useDebounce(search, 500);
 
   const getDescription = (
     descriptions: IMediaDescription[] | undefined

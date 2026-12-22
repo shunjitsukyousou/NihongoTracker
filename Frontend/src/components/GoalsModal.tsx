@@ -17,7 +17,7 @@ import {
   createLongTermGoalFn
 } from '../api/trackerApi';
 import { IDailyGoal, ILongTermGoal } from '../types';
-import { goalMediaTypes, goalMediaTypeKey } from '../utils/goalMediaTypes';
+import { goalMediaTypes } from '../utils/goalMediaTypes';
 
 import {
   Plus,
@@ -460,7 +460,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       <option value="">All Media Types</option>
                       {goalMediaTypes.map((mediaType) => (
                         <option key={mediaType} value={mediaType}>
-                          {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
+                          {MEDIA_TYPE_LABELS[mediaType]}
                         </option>
                       ))}
                     </DropdownSelect>
@@ -723,7 +723,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                             </option>
                             {goalMediaTypes.map((mediaType) => (
                               <option key={mediaType} value={mediaType}>
-                                {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
+                                {MEDIA_TYPE_LABELS[mediaType]}
                               </option>
                             ))}
                           </DropdownSelect>
@@ -823,7 +823,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               </h4>
                               <p className="text-xs text-base-content/70">
                                 {goal.mediaType
-                                  ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                                  ? MEDIA_TYPE_LABELS[goal.mediaType]
                                   : 'All Media Types'}
                                 {goal.language &&
                                   ` · ${languageName(goal.language)}`}

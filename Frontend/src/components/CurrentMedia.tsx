@@ -6,17 +6,8 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import OfflineImage from './OfflineImage';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
-
-const TYPE_LABELS: Record<ICurrentMediaItem['type'], string> = {
-  anime: 'Anime',
-  manga: 'Manga',
-  'light-novel': 'Light Novel',
-  vn: 'Visual Novel',
-  game: 'Video Game',
-  movie: 'Movie',
-  'tv show': 'TV Show',
-  book: 'Book',
-};
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const PROGRESS_UNITS: Record<
   NonNullable<ICurrentMediaItem['progress']>['unit'],
@@ -27,15 +18,6 @@ const PROGRESS_UNITS: Record<
   pages: 'pages',
   minutes: 'min',
 };
-
-function mediaTitle(item: ICurrentMediaItem) {
-  return (
-    item.title?.contentTitleNative ||
-    item.title?.contentTitleEnglish ||
-    item.title?.contentTitleRomaji ||
-    item.mediaId
-  );
-}
 
 function CurrentMediaRow({
   item,
@@ -48,7 +30,7 @@ function CurrentMediaRow({
   const cover = item.contentImage || item.coverImage;
   const blur =
     blurAdult && (item.type === 'vn' ? item.isAdultImage : item.isAdult);
-  const title = mediaTitle(item);
+  const title = getMediaDisplayTitle(item, item.mediaId);
   const { progress } = item;
 
   return (
@@ -71,7 +53,7 @@ function CurrentMediaRow({
           {title}
         </p>
         <p className="text-xs text-base-content/70 truncate">
-          {TYPE_LABELS[item.type]} ·{' '}
+          {MEDIA_TYPE_LABELS[item.type]} ·{' '}
           {`Last logged ${formatRelativeDate(item.lastLogDate)}`}
         </p>
         {progress && (

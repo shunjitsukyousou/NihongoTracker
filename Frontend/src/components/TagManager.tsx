@@ -1,6 +1,5 @@
 import Spinner from './ui/Spinner';
 import { useState } from 'react';
-import Field from './ui/Field';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getUserTagsByUsernameFn,
@@ -11,14 +10,13 @@ import {
 import { ITag } from '../types';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
-import Wheel from '@uiw/react-color-wheel';
+import TagModal from './TagModal';
 import { useUserDataStore } from '../store/userData';
 
 export default function TagManager() {
   const [editingTag, setEditingTag] = useState<ITag | null>(null);
+  const [creating, setCreating] = useState(false);
   const [tagToDelete, setTagToDelete] = useState<ITag | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editColor, setEditColor] = useState('#3b82f6');
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
 
@@ -33,11 +31,7 @@ export default function TagManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       toast.success('Tag created successfully');
-      (
-        document.getElementById('create_tag_modal') as HTMLDialogElement
-      )?.close();
-      setEditName('');
-      setEditColor('#3b82f6');
+      setCreating(false);
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
@@ -57,7 +51,6 @@ export default function TagManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       toast.success('Tag updated successfully');
-      (document.getElementById('edit_tag_modal') as HTMLDialogElement)?.close();
       setEditingTag(null);
     },
     onError: (error: AxiosError<{ message: string }>) => {
@@ -82,26 +75,6 @@ export default function TagManager() {
     },
   });
 
-  const handleCreateTag = () => {
-    if (!editName.trim()) {
-      toast.error('Tag name is required');
-      return;
-    }
-    createMutation.mutate({ name: editName.trim(), color: editColor });
-  };
-
-  const handleUpdateTag = () => {
-    if (!editingTag) return;
-    if (!editName.trim()) {
-      toast.error('Tag name is required');
-      return;
-    }
-    updateMutation.mutate({
-      id: editingTag._id,
-      data: { name: editName.trim(), color: editColor },
-    });
-  };
-
   const handleDeleteTag = (tag: ITag) => {
     setTagToDelete(tag);
   };
@@ -109,23 +82,6 @@ export default function TagManager() {
   const handleConfirmDeleteTag = () => {
     if (!tagToDelete?._id) return;
     deleteMutation.mutate(tagToDelete._id);
-  };
-
-  const openCreateModal = () => {
-    setEditName('');
-    setEditColor('#3b82f6');
-    (
-      document.getElementById('create_tag_modal') as HTMLDialogElement
-    )?.showModal();
-  };
-
-  const openEditModal = (tag: ITag) => {
-    setEditingTag(tag);
-    setEditName(tag.name);
-    setEditColor(tag.color);
-    (
-      document.getElementById('edit_tag_modal') as HTMLDialogElement
-    )?.showModal();
   };
 
   if (isLoading) {
@@ -143,7 +99,7 @@ export default function TagManager() {
           <h3 className="text-lg font-semibold">Manage Tags</h3>
           <button
             className="btn btn-primary btn-sm"
-            onClick={openCreateModal}
+            onClick={() => setCreating(true)}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -188,7 +144,7 @@ export default function TagManager() {
                     <div className="flex gap-2">
                       <button
                         className="btn btn-ghost btn-sm btn-square"
-                        onClick={() => openEditModal(tag)}
+                        onClick={() => setEditingTag(tag)}
                         title="Edit tag"
                       >
                         <svg
@@ -236,175 +192,23 @@ export default function TagManager() {
         </div>
       </div>
 
-      <dialog
-        id="create_tag_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box max-w-md">
-          <h3 className="font-bold text-lg mb-4">
-            Create New Tag
-          </h3>
-          <div>
-            <Field label="Tag Name" className="mb-4">
-              <input
-                type="text"
-                className="input"
-                placeholder="e.g., Study, Fun, Practice"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                maxLength={30}
-                autoFocus
-              />
-            </Field>
-
-            <Field label="Tag Color" className="mb-4">
-              <div className="flex flex-col items-center gap-3">
-                <div
-                  className="badge badge-lg"
-                  style={{
-                    backgroundColor: `${editColor}20`,
-                    border: `2px solid ${editColor}`,
-                    color: editColor,
-                  }}
-                >
-                  {editName || 'Preview'}
-                </div>
-                <div style={{ width: '200px', height: '200px' }}>
-                  <Wheel
-                    color={editColor}
-                    onChange={(color: { hex: string }) =>
-                      setEditColor(color.hex)
-                    }
-                  />
-                </div>
-                <input
-                  type="text"
-                  className="input input-sm w-full text-center"
-                  value={editColor}
-                  onChange={(e) => setEditColor(e.target.value)}
-                  placeholder="#3b82f6"
-                />
-              </div>
-            </Field>
-
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() =>
-                  (
-                    document.getElementById(
-                      'create_tag_modal'
-                    ) as HTMLDialogElement
-                  )?.close()
-                }
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleCreateTag}
-                disabled={createMutation.isPending}
-              >
-                {createMutation.isPending ? (
-                  <Spinner size="sm" />
-                ) : (
-                  'Create'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
-
-      <dialog
-        id="edit_tag_modal"
-        className="modal modal-bottom sm:modal-middle"
-      >
-        <div className="modal-box max-w-md">
-          <h3 className="font-bold text-lg mb-4">
-            Edit Tag
-          </h3>
-          <div>
-            <Field label="Tag Name" className="mb-4">
-              <input
-                type="text"
-                className="input"
-                placeholder="e.g., Study, Fun, Practice"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                maxLength={30}
-                autoFocus
-              />
-            </Field>
-
-            <Field label="Tag Color" className="mb-4">
-              <div className="flex flex-col items-center gap-3">
-                <div
-                  className="badge badge-lg"
-                  style={{
-                    backgroundColor: `${editColor}20`,
-                    border: `2px solid ${editColor}`,
-                    color: editColor,
-                  }}
-                >
-                  {editName || 'Preview'}
-                </div>
-                <div style={{ width: '200px', height: '200px' }}>
-                  <Wheel
-                    color={editColor}
-                    onChange={(color: { hex: string }) =>
-                      setEditColor(color.hex)
-                    }
-                  />
-                </div>
-                <input
-                  type="text"
-                  className="input input-sm w-full text-center"
-                  value={editColor}
-                  onChange={(e) => setEditColor(e.target.value)}
-                  placeholder="#3b82f6"
-                />
-              </div>
-            </Field>
-
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() =>
-                  (
-                    document.getElementById(
-                      'edit_tag_modal'
-                    ) as HTMLDialogElement
-                  )?.close()
-                }
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleUpdateTag}
-                disabled={updateMutation.isPending}
-              >
-                {updateMutation.isPending ? (
-                  <Spinner size="sm" />
-                ) : (
-                  'Save'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
+      {creating && (
+        <TagModal
+          submitLabel="Create"
+          pending={createMutation.isPending}
+          onSubmit={(tag) => createMutation.mutate(tag)}
+          onClose={() => setCreating(false)}
+        />
+      )}
+      {editingTag && (
+        <TagModal
+          tag={editingTag}
+          submitLabel="Save"
+          pending={updateMutation.isPending}
+          onSubmit={(data) => updateMutation.mutate({ id: editingTag._id, data })}
+          onClose={() => setEditingTag(null)}
+        />
+      )}
 
       {tagToDelete && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">

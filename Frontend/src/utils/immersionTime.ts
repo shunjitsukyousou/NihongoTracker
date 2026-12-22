@@ -2,14 +2,10 @@
  * Minutes a log actually contributes to immersion totals.
  *
  * Anime is routinely logged as "3 episodes" with no duration, so summing `time`
- * alone silently drops those logs. Every server-side total (profile stats,
- * duels, achievement thresholds) converts them at 24 minutes per
- * episode instead.
+ * alone silently drops those logs. The server counts 24 minutes for each episode instead.
  *
- * This is the browser-side mirror of `EFFECTIVE_MINUTES_EXPR` /
- * `effectiveMinutes` in
- * `Backend/src/services/achievements/conditions/effectiveMinutes.ts`. Change
- * the rule in both places or the profile will disagree with the stats screen.
+ * This is the browser copy of `minutes` in `Server/src/stats.rs`. Change the rule in both
+ * places, or the profile disagrees with the stats screen.
  */
 const MINUTES_PER_ANIME_EPISODE = 24;
 

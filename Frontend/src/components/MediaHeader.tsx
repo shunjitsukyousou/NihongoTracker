@@ -44,6 +44,7 @@ import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 const getMediaTypeIcon = (type: string) => {
   switch (type.toLowerCase()) {
@@ -182,29 +183,15 @@ export default function MediaHeader() {
   useEffect(() => {
     if (!media) return;
 
-    const mediaTitle =
-      media.title.contentTitleEnglish ||
-      media.title.contentTitleRomaji ||
-      media.title.contentTitleNative;
+    const mediaTitle = getMediaDisplayTitle(media);
 
     const section = pathname.endsWith('/characters')
       ? 'Characters'
       : 'Overview';
 
     document.title = `${mediaTitle} • ${section} • NihongoTracker`;
-  }, [
-    media,
-    pathname,
-    media?.title.contentTitleEnglish,
-    media?.title.contentTitleRomaji,
-    media?.title.contentTitleNative,
-  ]);
-  useNativeTitle(
-    media &&
-      (media.title.contentTitleEnglish ||
-        media.title.contentTitleRomaji ||
-        media.title.contentTitleNative),
-  );
+  }, [media, pathname]);
+  useNativeTitle(media && getMediaDisplayTitle(media));
 
   const { mutate: setMediaStatus, isPending: isUpdatingCompletion } =
     useMutation({

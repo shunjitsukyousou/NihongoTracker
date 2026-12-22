@@ -18,7 +18,6 @@ import {
   getUserAchievementsFn,
   getUserAchievementActivityFn,
 } from '../api/trackerApi';
-import { Icon } from '@iconify/react';
 import { getAchievementIconSlug } from '../utils/achievementIcon';
 import AchievementFeedItem from '../components/achievements/AchievementFeedItem';
 import { AchievementDetailModal } from '../components/achievements/AchievementCard';
@@ -58,6 +57,8 @@ import {
 } from 'lucide-react';
 import Spinner from '../components/ui/Spinner';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+import AchievementGlyph from '../components/achievements/AchievementGlyph';
+import { getLogTypeLabel, typeOptions } from '../utils/logTypes';
 
 /** The shared date formatter adds time and zone unless opted out. */
 const DATE_ONLY: Intl.DateTimeFormatOptions = {
@@ -87,6 +88,20 @@ const achievementCategoryOptions: Array<{
   { value: 'milestone', label: 'Milestone' },
   { value: 'secret', label: 'Secret' },
 ];
+
+const FILTER_TYPES = typeOptions([
+  'anime',
+  'manga',
+  'light-novel',
+  'reading',
+  'vn',
+  'game',
+  'video',
+  'movie',
+  'tv show',
+  'book',
+  'audio',
+]);
 
 function ProfileScreen() {
   const limit = 10;
@@ -949,8 +964,7 @@ function ProfileScreen() {
                           <Funnel className="w-4 h-4" />
                           {filterType === 'all'
                             ? 'All Types'
-                            : filterType.charAt(0).toUpperCase() +
-                              filterType.slice(1)}
+                            : getLogTypeLabel(filterType)}
                           <ChevronDown className="w-4 h-4 ml-auto" />
                         </div>
                         <ul
@@ -959,47 +973,7 @@ function ProfileScreen() {
                         >
                           {[
                             { value: 'all', label: 'All Types' },
-                            {
-                              value: 'anime',
-                              label: 'Anime',
-                            },
-                            {
-                              value: 'manga',
-                              label: 'Manga',
-                            },
-                            {
-                              value: 'light-novel',
-                              label: 'Light Novel',
-                            },
-                            {
-                              value: 'reading',
-                              label: 'Reading',
-                            },
-                            { value: 'vn', label: 'Visual Novel' },
-                            {
-                              value: 'game',
-                              label: 'Video Game',
-                            },
-                            {
-                              value: 'video',
-                              label: 'Video',
-                            },
-                            {
-                              value: 'movie',
-                              label: 'Movie',
-                            },
-                            {
-                              value: 'tv show',
-                              label: 'TV Show',
-                            },
-                            {
-                              value: 'book',
-                              label: 'Book',
-                            },
-                            {
-                              value: 'audio',
-                              label: 'Audio',
-                            },
+                            ...FILTER_TYPES,
                           ].map((option) => (
                             <li key={option.value}>
                               <a
@@ -1709,12 +1683,7 @@ function AchievementShowcaseWidget({ username }: { username: string }) {
                     }}
                   >
                     {a.iconSlug ? (
-                      <Icon
-                        icon={`game-icons:${getAchievementIconSlug(a.iconSlug, a.key)}`}
-                        width={32}
-                        height={32}
-                        color={color}
-                      />
+                      <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={32} color={color} />
                     ) : (
                       <span className="text-2xl">🏆</span>
                     )}

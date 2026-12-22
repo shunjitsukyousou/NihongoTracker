@@ -13,7 +13,7 @@ import {
 import zoomPlugin from 'chartjs-plugin-zoom';
 import { getMediaTypeColor } from '../constants/mediaColors';
 import { useThemeColors } from '../hooks/useThemeColors';
-import { getLogTypeLabel } from '../utils/logTypes';
+import { getLogTypeLabel, READING_TYPES } from '../utils/logTypes';
 import { numberWithCommas } from '../utils/utils';
 
 ChartJS.register(LinearScale, PointElement, Title, Tooltip, Legend, zoomPlugin);
@@ -40,15 +40,6 @@ interface ScatterPoint {
 }
 
 type ViewMode = 'log' | 'media';
-
-const READING_TYPES = [
-  'light-novel',
-  'reading',
-  'manga',
-  'vn',
-  'game',
-  'book',
-];
 
 export default function DifficultySpeedChart({
   data = [],

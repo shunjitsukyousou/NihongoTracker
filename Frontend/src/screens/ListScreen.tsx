@@ -48,7 +48,7 @@ import Spinner from '../components/ui/Spinner';
 import ProgressBar from '../components/ProgressBar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
-import { getLogTypeLabel } from '../utils/logTypes';
+import { EPISODE_TYPES, getLogTypeLabel } from '../utils/logTypes';
 import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import {
@@ -60,6 +60,7 @@ import {
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { plural } from '../utils/plural';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'title' | 'type' | 'recent';
@@ -1090,8 +1091,6 @@ function ListScreen() {
   );
 }
 
-const EPISODE_TYPES = new Set(['anime', 'tv show']);
-
 function EpisodeProgress({
   media,
   className = '',
@@ -1102,7 +1101,7 @@ function EpisodeProgress({
   const { formatNumber } = useDateFormatting();
   const total = media.episodes ?? 0;
   const current = media.totalEpisodes ?? 0;
-  if (!EPISODE_TYPES.has(media.type) || total <= 0 || current <= 0) {
+  if (!EPISODE_TYPES.includes(media.type) || total <= 0 || current <= 0) {
     return null;
   }
   return (
@@ -1138,60 +1137,8 @@ function MediaGroup({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  // Colours come from constants/mediaColors so this heading matches the log
-  // cards and the charts for the same media type.
-  const typeConfig = {
-    anime: {
-      icon: Play,
-      color: MEDIA_TYPE_CLASSES.anime.color,
-      label: 'Anime',
-    },
-    manga: {
-      icon: Book,
-      color: MEDIA_TYPE_CLASSES.manga.color,
-      label: 'Manga',
-    },
-    'light-novel': {
-      icon: Book,
-      color: MEDIA_TYPE_CLASSES['light-novel'].color,
-      label: 'Light Novel',
-    },
-    vn: {
-      icon: Gamepad,
-      color: MEDIA_TYPE_CLASSES.vn.color,
-      label: 'Visual Novel',
-    },
-    game: {
-      icon: Gamepad,
-      color: MEDIA_TYPE_CLASSES.game.color,
-      label: 'Video Game',
-    },
-    video: {
-      icon: Video,
-      color: MEDIA_TYPE_CLASSES.video.color,
-      label: 'Video',
-    },
-    movie: {
-      icon: Clapperboard,
-      color: MEDIA_TYPE_CLASSES.movie.color,
-      label: 'Movie',
-    },
-    'tv show': {
-      icon: MonitorPlay,
-      color: MEDIA_TYPE_CLASSES['tv show'].color,
-      label: 'TV Show',
-    },
-    book: {
-      icon: Book,
-      color: MEDIA_TYPE_CLASSES.book.color,
-      label: 'Books',
-    },
-  };
-
-  const config = typeConfig[type as keyof typeof typeConfig];
-  const TypeIcon = config?.icon || Bookmark;
-
-  if (!config) return null;
+  const config = mediaTypeConfig(type as IMediaDocument['type']);
+  const TypeIcon = config.icon;
 
   return (
     <div className="space-y-4">
