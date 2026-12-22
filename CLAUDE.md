@@ -79,7 +79,9 @@ The app tracks more than one language. A log without `language` is Japanese. Rea
 
 STEM code and language code stay apart. The frontend part is in `Frontend/src/stem/` and `Frontend/src/api/stemApi.ts`, and a lint rule blocks imports of language screens there. `Stem/` never reads `nihongotracker.db`, `Server/` never reads the tables of `stem.db`, and only `Server/src/stem.rs` connects both. Do not change `Place::exercise_id` or the IDs in `seeds.rs`, because all computers must make the same IDs. Read the tree through `topics::Tree`, because a deleted topic stays as a record.
 
-`Frontend/src/stem/types.ts` is generated from the answers in `Stem/src/views.rs` and the request types in `Stem/src/contract.rs`. Do not edit it. After a change of a route, run `UPDATE_TYPES=1 cargo test contract` in `Stem/`. Without this, a test of `Stem/` fails. STEM query keys are in `Frontend/src/stem/queryKeys.ts`. Call `invalidateStem` after each STEM change.
+`Frontend/src/stem/types.ts` is generated from the answers in `Stem/src/views.rs` and the request types in `Stem/src/contract.rs`. Do not edit it. After a change of a route, run `UPDATE_TYPES=1 cargo test contract` in `Stem/`. Without this, a test of `Stem/` fails. STEM query keys are in `Frontend/src/stem/queryKeys.ts`. Save STEM changes with `useStemChange` from `stem/queries.ts`, which calls `invalidateStem`.
+
+STEM screens are in `Frontend/src/stem/screens/` and share `StemLayout`. A new route also needs a title in `App.tsx` and a title and parent in `native/navigation.ts`. Read the topic tree with `buildTopicTree` from `stem/topicTree.ts`, and select topics with `TopicPicker` or `TopicSelectModal`. `readOutline` in `stem/outline.ts` previews a table of contents, so keep it equal to `add_sections` in `Stem/src/resources.rs`.
 
 ### Tauri app
 
@@ -204,6 +206,7 @@ Do not use removed v4 classes: `input-bordered`, `select-bordered`, `textarea-bo
 - Modals use `<dialog className="modal modal-bottom sm:modal-middle">`. Do not tint `modal-backdrop`.
 - New form controls use `<Field>`. Use `focus:input-primary`; set textarea height with `rows`.
 - For choice menus, prefer the shared `DropdownSelect` component, which uses the daisyUI dropdown pattern. Do not replace a requested dropdown with a native `<select>`.
+- Use `components/ui/ActionMenu.tsx` for a new menu of a row or a page. It is a sheet on the phone.
 - Render dropdown menus in a portal with fixed viewport positioning. Menus inside cards must overflow beyond the card without clipping or making the card scrollable.
 - The navbar is fixed and 80 px high. Use `pt-20` when a child container supplies normal vertical padding (`PageContainer` does this), and `pt-28` when content begins directly below the offset.
 - `hooks/useAutoHideHeader.ts` hides the navbar while the page scrolls down and shows it after a short scroll up, near the top, or when it gets the focus. It sets `data-site-header` on the root element, and `--site-header-offset` is 5rem while the navbar shows and 0 while it hides. The native app sets the offset to its header height. Sticky bars use `top-(--site-header-offset)` (add spacing with `calc`) and `follow-site-header` so they move with the navbar.

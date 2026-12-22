@@ -104,6 +104,11 @@ const USER_SECTION_TITLES: Record<string, string> = {
   goals: 'goals',
 };
 
+const STEM_TITLES: Record<string, string> = {
+  resources: 'STEM resources',
+  topics: 'STEM topics',
+};
+
 /** The document title of a path, or null for the bare app name. */
 function getTitle(pathname: string): string | null {
   const segments = pathname.split('/').filter(Boolean);
@@ -119,6 +124,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'browse') return 'Browse';
   if (segments[0] === 'programs') return 'Programs';
   if (segments[0] === 'anki') return 'Anki';
+  if (segments[0] === 'stem') return STEM_TITLES[segments[1]] ?? 'STEM';
 
   if (segments[0] === 'lists') {
     return segments.length > 1 ? 'List' : 'Lists';

@@ -116,6 +116,11 @@ const RecommendationsScreen = lazy(
   () => import('./screens/RecommendationsScreen.tsx'),
 );
 
+const StemLayout = lazy(() => import('./stem/StemLayout.tsx'));
+const ResourceListScreen = lazy(() => import('./stem/screens/ResourceListScreen.tsx'));
+const ResourceScreen = lazy(() => import('./stem/screens/ResourceScreen.tsx'));
+const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
+
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route
@@ -153,6 +158,15 @@ const router = createBrowserRouter(
         <Route path="anki" element={<AnkiScreen />} />
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="achievements" element={<AchievementsScreen />} />
+        <Route path="stem" element={<StemLayout />}>
+          {/* The STEM home does not exist yet. */}
+          <Route index element={<Navigate to="resources" replace />} />
+          <Route path="resources" element={<ResourceListScreen />} />
+          <Route path="resources/:id" element={<ResourceScreen />} />
+          <Route path="topics" element={<TopicTreeScreen />} />
+        </Route>
+        {/* Without this route, an unknown STEM path opens an empty media page. */}
+        <Route path="stem/*" element={<NotFound />} />
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
           <Route path="characters" element={<MediaCharacters />} />

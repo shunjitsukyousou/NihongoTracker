@@ -1,6 +1,6 @@
 # Plan: STEM screens
 
-Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. No screen here is built yet. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
+Status: the owner has answered all questions. Phase 2 has started: the server additions A1 to A7, the types, the requests, and the query keys are done. The topic tree, the resource list, the resource page with its sections, and their forms are built (steps 1 to 4 of [part 8](#8-build-order)). The log form is next. [stem-plan.md](stem-plan.md) has the data model and all decisions. This document says what each screen shows, what you can do there, which routes of the server it uses, and what the server does not have yet.
 
 Checked against `main` at `b52fd0b` (2026-12-21), which has the server part of STEM (phase 1) and no STEM screen.
 
@@ -538,9 +538,9 @@ Each phase is one pull request. A merge into `main` makes no release. You start 
 **Phase 2, in this order.** Each step can be checked before the next.
 
 1. Server additions A1 to A7 with tests (done).
-2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes), with empty screens.
-3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first.
-4. Resource list, new resource, resource page, and section editor.
+2. Types, `stemApi.ts`, and query keys (done). Then routes, and the places of [part 1.5](#15-places-that-need-a-change-for-the-new-routes) (done for the screens that exist).
+3. Topic tree and `TopicPicker`. The database already has topics, so this shows real data first (done).
+4. Resource list, new resource, resource page, and section editor (done). These parts wait for the steps that they need: the Log buttons (step 5), the Exercises and Logs tabs of the resource page, and links from the tree to the topic page (step 6). Until the STEM home exists (step 7), `/stem` opens the resource list, and Back on the phone goes from the lists to Home.
 5. Log form, first without exercises, then with rows, then edit.
 6. Log card, log list, exercise page, and topic page.
 7. STEM home, the switch, the create button, and Both on Home, the Logs tab of the phone, and the profile activity.

@@ -16,7 +16,7 @@ const UNCACHED_REQUESTS =
 
 /** Image URLs are cached only from responses that the app shows offline. */
 const IMAGE_SOURCE_REQUESTS =
-  /\/api\/(?:users\/[^/?]+(?:\/(?:logs|recentlogs|dashboard))?|users\/me(?:\/customization)?|media\/[^/?]+\/[^/?]+)(?:\?|$)/;
+  /\/api\/(?:users\/[^/?]+(?:\/(?:logs|recentlogs|dashboard))?|users\/me(?:\/customization)?|media\/[^/?]+\/[^/?]+|stem\/(?:resources|logs)(?:\/[^/?]+)?)(?:\?|$)/;
 
 function isCacheableRequest(requestKey: string) {
   return !UNCACHED_REQUESTS.test(requestKey);

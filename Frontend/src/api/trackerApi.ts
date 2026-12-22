@@ -123,6 +123,8 @@ export async function updateLogsBulkFn(ids: string[], updates: IUpdateLogRequest
 export async function searchMediaFn(params: {
   type: string;
   search: string;
+  /** Languages of a book search, separated by commas. The default is the languages of the user. */
+  language?: string;
   ids?: number[];
   page?: number;
   perPage?: number;

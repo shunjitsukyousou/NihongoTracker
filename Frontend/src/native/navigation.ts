@@ -110,6 +110,20 @@ export function nativeRoute(
       tab: "home",
       screen: "session",
     };
+  if (parts[0] === "stem") {
+    // The STEM home does not exist yet, so its lists go back to Home.
+    const lists: Record<string, string> = { resources: "Resources", topics: "Topics" };
+    const title = lists[parts[1]];
+    if (parts[1] && !title)
+      return { ...base, title: "Page not found", screen: "notFound" };
+    return {
+      ...base,
+      title: title ?? "STEM",
+      parent: parts[2] ? `/stem/${parts[1]}` : "/",
+      tab: "home",
+      screen: "stem",
+    };
+  }
   if (titles[parts[0]])
     return {
       ...base,

@@ -1,0 +1,64 @@
+import type {
+  LengthUnit,
+  Rating,
+  ResourceKind,
+  ResourceStatus,
+  SectionStatus,
+} from './types';
+
+export const KIND_LABELS: Record<ResourceKind, string> = {
+  textbook: 'Textbook',
+  course: 'Course',
+  'lecture-series': 'Lecture series',
+  'problem-set': 'Problem set',
+  'past-exam': 'Past exam',
+  video: 'Video',
+  paper: 'Paper',
+  other: 'Other',
+};
+
+export const STATUS_LABELS: Record<ResourceStatus, string> = {
+  planned: 'Planned',
+  active: 'Active',
+  paused: 'Paused',
+  finished: 'Finished',
+  dropped: 'Dropped',
+};
+
+export const SECTION_STATUS_LABELS: Record<SectionStatus, string> = {
+  'not-started': 'Not started',
+  'in-progress': 'In progress',
+  done: 'Done',
+};
+
+export const UNIT_LABELS: Record<LengthUnit, string> = {
+  pages: 'pages',
+  lectures: 'lectures',
+  videos: 'videos',
+  problems: 'problems',
+};
+
+/** The XP multiplier of each level of a resource. */
+export const LEVEL_LABELS: Record<Rating, string> = {
+  1: '×0.5',
+  2: '×0.75',
+  3: '×1',
+  4: '×1.5',
+  5: '×2',
+};
+
+export const LEVELS: Rating[] = [1, 2, 3, 4, 5];
+
+/** Such as "1 h 25 min". */
+export function minutesText(minutes: number): string {
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/** The part of the exercises that were right on the first try. Null without exercises. */
+export function accuracyText(counts: { tried: number; right: number }): string | null {
+  return counts.tried ? `${Math.round((counts.right / counts.tried) * 100)}%` : null;
+}

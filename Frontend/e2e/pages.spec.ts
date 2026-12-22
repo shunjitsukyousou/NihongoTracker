@@ -18,6 +18,8 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/recommendations', 'For your level'],
   ['/programs', 'Programs'],
   ['/anki', 'Anki'],
+  ['/stem/resources', 'Resources'],
+  ['/stem/topics', 'Topics'],
   ['/settings', 'Profile Layout'],
   ['/settings?tab=customization', 'Name effect'],
   ['/settings?tab=account', 'Account'],

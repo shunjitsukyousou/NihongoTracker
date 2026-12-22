@@ -2,7 +2,7 @@
 
 STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
 
-This crate has phase 1 of the plan: topics, resources, sections, logs, exercises, attempts, and what the sync and the backups need. It has no screens, reviews, XP, or statistics yet.
+This crate has phase 1 of the plan: topics, resources, sections, logs, exercises, attempts, and what the sync and the backups need. It has no reviews, XP, or statistics yet. The screens are in `Frontend/src/stem/`.
 
 ```bash
 cargo test
