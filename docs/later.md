@@ -35,13 +35,6 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] **Statuses without the computer:** a waiting log changes the status of its sections only when the computer has it.
 - [ ] **Statuses with two computers:** when both finish different sections of a chapter before a sync, the chapter follows only with the next change of one of its sections.
 
-## Failures without a message
-
-- [ ] **A fast second start:** while the closed app still syncs, up to 20 seconds, a new start opens no window.
-- [ ] **Titles of an import:** when the sources take over 60 seconds or fail, the logs have no title until the next log of it.
-- [ ] **Unknown types in an import:** the message does not count the rows that it leaves out.
-- [ ] **Difficulty bonus:** when Jiten does not answer in 8 seconds, the log has no bonus, and nothing adds it later.
-
 ## Not planned
 
 The plan leaves these out. Do not add them unless the owner asks.

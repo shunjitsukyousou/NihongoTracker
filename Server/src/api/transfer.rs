@@ -66,7 +66,7 @@ pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Jso
     let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
     let format = fields.iter().find(|(name, _)| name == "logImportType").map(|(_, value)| value.as_str());
     let rule = user::day_rule(&app.store());
-    let rows = log_import::read(format, &file, &rule)?;
+    let log_import::File { rows, unknown } = log_import::read(format, &file, &rule)?;
 
     let missing: Vec<Ref> = {
         let store = app.store();
@@ -87,7 +87,10 @@ pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Jso
     let built = log_import::build(&store, rows, &titles);
     let imported = built.logs.len();
     store.apply(built.changes)?;
-    Ok(Json(json!({ "message": log_import::message(imported, built.skipped, built.failed) })))
+    if built.untitled > 0 {
+        app.repair_soon();
+    }
+    Ok(Json(json!({ "message": log_import::message(imported, built.skipped, built.failed, unknown, built.untitled) })))
 }
 
 async fn backup_file(State(app): State<App>) -> Result<Response> {

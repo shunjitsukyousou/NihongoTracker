@@ -73,8 +73,14 @@ impl App {
         if settings(&self.store()).is_none() || pending == 0 {
             return;
         }
-        if let Ok(Err(error)) = tokio::time::timeout(LAST_SYNC, self.sync_now()).await {
-            crate::problems::report(format!("Sync failed: {error}"));
+        tokio::select! {
+            result = tokio::time::timeout(LAST_SYNC, self.sync_now()) => {
+                if let Ok(Err(error)) = result {
+                    crate::problems::report(format!("Sync failed: {error}"));
+                }
+            }
+            // The next start sends the changes.
+            () = self.skip_last_sync.notified() => {}
         }
     }
 }

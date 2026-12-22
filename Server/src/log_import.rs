@@ -9,7 +9,9 @@ use sha2::{Digest, Sha256};
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::log::{date_text, is_id, new_id, Log, LOG_TYPES};
+use crate::log::{date_text, is_id, new_id, Log, DIFFICULTY_PENDING, LOG_TYPES};
+use crate::sources::jiten;
+use crate::status::LISTED;
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
 use crate::xp::{self, Amounts};
@@ -104,8 +106,15 @@ fn cell<'a>(row: &'a HashMap<String, String>, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
 }
 
+/// The logs of a file, and the number of rows with a type that this app does not have.
+#[derive(Debug)]
+pub struct File {
+    pub rows: Vec<Row>,
+    pub unknown: usize,
+}
+
 /// The CSV export of this app, and other files with the same columns.
-fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
+fn own_csv(text: &str, rule: &DayRule) -> Result<File> {
     let rows = table(text, b',')?;
     if rows.is_empty() {
         return Err(fail("import.emptyCsv", "No data found in the CSV file"));
@@ -140,11 +149,12 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<Vec<Row>> {
             kind,
         })
     });
-    Ok(found.collect())
+    let found: Vec<Row> = found.collect();
+    Ok(File { unknown: rows.len() - found.len(), rows: found })
 }
 
 /// Reads a file. A request of an old app can name the format, and only `FORMAT` is valid.
-pub fn read(format: Option<&str>, bytes: &[u8], rule: &DayRule) -> Result<Vec<Row>> {
+pub fn read(format: Option<&str>, bytes: &[u8], rule: &DayRule) -> Result<File> {
     if format.is_some_and(|format| !format.is_empty() && format != FORMAT) {
         return Err(fail("import.invalidType", "Import type is invalid"));
     }
@@ -181,6 +191,8 @@ pub struct Built {
     pub logs: Vec<Log>,
     pub skipped: usize,
     pub failed: usize,
+    /// The titles that no source gave yet.
+    pub untitled: usize,
 }
 
 /// Turns rows into new logs with XP, tags, and title statuses. Rows that an earlier import added
@@ -255,6 +267,9 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
         log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
         let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
         // XP uses the history before the import, as the TypeScript server did.
+        if media.is_none() && log.media_id.as_deref().is_some_and(|id| jiten::deck_id(id).is_some()) {
+            log.extra.insert(DIFFICULTY_PENDING.into(), json!(true));
+        }
         let (xp, breakdown) = xp::for_new_log(store, &Amounts::from(&log), languages::of_log(&log), difficulty);
         log.xp = xp;
         log.xp_breakdown = Some(breakdown);
@@ -266,6 +281,7 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
     for log in logs.iter().filter(|log| log.media_id.is_some()) {
         by_title.entry((log.kind.clone(), log.media_id.clone().unwrap_or_default())).or_default().push(log.clone());
     }
+    let mut untitled = 0;
     for ((kind, id), title_logs) in &by_title {
         let found = titles.iter().find(|title| title["contentId"] == id.as_str() && title["type"] == kind.as_str());
         if store.title(id, kind).is_none() {
@@ -274,15 +290,16 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             }
         }
         let media = store.title(id, kind).or(found);
+        untitled += usize::from(media.is_none() && LISTED.contains(&kind.as_str()));
         changes.extend(crate::status::after_new_logs(store, title_logs, media));
     }
     changes.extend(logs.iter().map(|log| Change::PutLog(Box::new(log.clone()))));
-    Built { changes, logs, skipped, failed }
+    Built { changes, logs, skipped, failed, untitled }
 }
 
 /// The text that the Settings screen shows after an import.
-pub fn message(imported: usize, skipped: usize, failed: usize) -> String {
-    if imported + skipped + failed == 0 {
+pub fn message(imported: usize, skipped: usize, failed: usize, unknown: usize, untitled: usize) -> String {
+    if imported + skipped + failed + unknown == 0 {
         return "No logs to import, your logs are up to date".into();
     }
     let plural = |count: usize| if count == 1 { "" } else { "s" };
@@ -292,6 +309,12 @@ pub fn message(imported: usize, skipped: usize, failed: usize) -> String {
     }
     if failed > 0 {
         text += &format!("\n{failed} log{} failed to import", plural(failed));
+    }
+    if unknown > 0 {
+        text += &format!("\n{unknown} row{} left out, because the type is not known", plural(unknown));
+    }
+    if untitled > 0 {
+        text += &format!("\n{untitled} title{} did not load, and the app looks for them again", plural(untitled));
     }
     text
 }
@@ -318,8 +341,8 @@ mod tests {
         let text = "date,type,mediaId,time,characters,episodes,pages,description,tags,language\n\
             2026-01-02T10:00:00Z,VN,17,30,9000.4,,,\"A, B\",fun; work,zh\n\
             2026-01-02,unknown,,10,,,,,,\n";
-        let rows = own_csv(text, &rule()).unwrap();
-        assert_eq!(rows.len(), 1, "an unknown type is left out");
+        let File { rows, unknown } = own_csv(text, &rule()).unwrap();
+        assert_eq!((rows.len(), unknown), (1, 1), "an unknown type is left out and counted");
         assert_eq!((rows[0].kind.as_str(), rows[0].media_id.as_deref(), rows[0].chars), ("vn", Some("v17"), Some(9000.0)));
         assert_eq!((rows[0].description.as_str(), rows[0].tags.clone(), rows[0].language.as_deref()), ("A, B", vec!["fun".to_string(), "work".into()], Some("zh")));
     }

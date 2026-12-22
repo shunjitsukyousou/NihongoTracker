@@ -82,6 +82,8 @@ pub struct Library {
     /// Titles that no source has, or that failed a moment ago.
     missing: Expiring<()>,
     details: Expiring<Option<Arc<Value>>>,
+    /// The keys of `details` for which Jiten did not answer.
+    unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
@@ -150,6 +152,7 @@ impl Library {
             titles: Expiring::new(MAX_ENTRIES),
             missing: Expiring::new(MAX_ENTRIES),
             details: Expiring::new(MAX_ENTRIES),
+            unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
@@ -411,20 +414,28 @@ impl Library {
 
     /// The Jiten details of a title. A failure only hides them.
     pub async fn jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Arc<Value>> {
+        self.jiten_answer(kind, id, media).await.unwrap_or_default()
+    }
+
+    /// The same details, or an error when Jiten did not answer.
+    pub async fn jiten_answer(&self, kind: &str, id: &str, media: &Value) -> Result<Option<Arc<Value>>> {
+        let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
         let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
         if let Some(detail) = self.details.get(&key) {
-            return detail;
+            return if detail.is_none() && self.unanswered.get(&key).is_some() { Err(no_answer()) } else { Ok(detail) };
         }
         let (detail, keep) = match self.sources.jiten_detail(kind, id, media).await {
             Ok(Some(detail)) => (Some(Arc::new(detail)), KEEP_DETAILS),
             Ok(None) => (None, KEEP),
             Err(error) => {
                 crate::problems::report(format!("Jiten failed: {error}"));
-                (None, RETRY)
+                self.unanswered.set(key.clone(), (), RETRY);
+                self.details.set(key, None, RETRY);
+                return Err(no_answer());
             }
         };
         self.details.set(key, detail.clone(), keep);
-        detail
+        Ok(detail)
     }
 
     /// The features of logged titles by ID. Titles that no source answers for are not in the result.
