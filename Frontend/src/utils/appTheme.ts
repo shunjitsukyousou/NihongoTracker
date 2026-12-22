@@ -49,16 +49,6 @@ export function formatThemeName(theme: string): string {
   return theme.charAt(0).toUpperCase() + theme.slice(1);
 }
 
-type ThemeAccessUser = Pick<IUser, 'roles'> | null;
-
-export function canManageCustomThemes(user?: ThemeAccessUser): boolean {
-  return Boolean(user);
-}
-
-export function canShowProfileTheme(user?: ThemeAccessUser): boolean {
-  return Boolean(user);
-}
-
 export function getSavedCustomThemes(
   settings?: IUser['settings'],
 ): ISavedCustomTheme[] {

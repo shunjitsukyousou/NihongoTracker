@@ -332,16 +332,6 @@ export async function removeMediaFromImmersionListFn(payload: {
   };
 }
 
-interface IFeatureFlags {
-  wrapped: boolean;
-  posts: boolean;
-}
-
-export async function getFeatureFlagsFn() {
-  const { data } = await api.get<IFeatureFlags>('features');
-  return data;
-}
-
 export async function getWrappedFn(username: string, year?: number, language?: string) {
   const { data } = await api.get<IWrappedStats>(`users/${username}/wrapped`, {
     params: { year, language },

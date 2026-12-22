@@ -1,21 +1,6 @@
 {
   "achievement.unlocked": "Achievement unlocked: {{name}}",
   "achievement.unlockedBody": "{{description}}",
-  "changelog.available": "Version {{version}} is now available",
-  "duel.accepted": "{{username}} accepted your duel",
-  "duel.challenged": "{{username}} challenged you to a duel",
-  "duel.declined": "{{username}} declined your duel",
-  "duel.drew": "Your duel with {{username}} ended in a draw",
-  "duel.lost": "You lost your duel against {{username}}",
-  "duel.won": "You won your duel against {{username}}",
-  "mediaRequest.approved": "Your media request \"{{title}}\" was approved",
-  "mediaRequest.rejected": "Your media request \"{{title}}\" was rejected",
-  "vnEnding.approved": "Your ending \"{{name}}\" for {{mediaTitle}} was approved",
-  "vnEnding.rejected": "Your ending \"{{name}}\" for {{mediaTitle}} was rejected",
-  "mediaRecommendation.received": "{{username}} recommended {{mediaTitle}}",
-  "social.followed": "{{username}} followed you",
-  "social.mentionedInReview": "{{username}} mentioned you in a review",
-  "social.mentionedInPost": "{{username}} mentioned you in a post",
   "insights.weeklyTitle": "Your week: {{hours}} h of immersion and {{xp}} XP",
   "insights.monthlyTitle": "Your month: {{hours}} h of immersion and {{xp}} XP",
   "insights.trendUp_zero": "{{change}}% more immersion than the period before.",
@@ -29,10 +14,5 @@
   "insights.trendFlat_other": "About the same immersion as the period before. You unlocked {{count}} achievements.",
   "insights.trendNew_zero": "A fresh start. Keep it going!",
   "insights.trendNew_one": "A fresh start. Keep it going! You unlocked 1 achievement.",
-  "insights.trendNew_other": "A fresh start. Keep it going! You unlocked {{count}} achievements.",
-  "duel.joined": "{{username}} joined your duel",
-  "duel.started": "Your duel has started",
-  "duel.callOff": "{{username}} wants to call off your duel",
-  "duel.calledOff": "Your duel was called off",
-  "duel.forfeit": "{{username}} gave up your duel"
+  "insights.trendNew_other": "A fresh start. Keep it going! You unlocked {{count}} achievements."
 }

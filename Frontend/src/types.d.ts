@@ -95,7 +95,6 @@ export interface IUser {
   profileBaseTheme?: string;
   /** Resolved server-side from `customization.signatureStat` (profile reads). */
   signature?: { stat: SignatureStat; value: number } | null;
-  matchPassword: (enteredPassword: string) => Promise<boolean>;
 }
 
 /** The current Desktop Companion or extension session, from `GET /users/:username/immersion-presence`. */
@@ -520,7 +519,6 @@ export interface ILog {
   language?: string;
   /** VN only: the route read in this log. */
   vnRoute?: string | null;
-  manabeId?: string;
   media?: Pick<
     IContentMedia,
     | 'contentId'

@@ -20,14 +20,14 @@ export interface IAnkiDeck {
   pending: IAnkiPending | null;
 }
 
-export interface IAnkiOverview {
+interface IAnkiOverview {
   connected: boolean;
   error: string | null;
   ankiDecks: string[];
   decks: IAnkiDeck[];
 }
 
-export interface IAttachAnkiDeck {
+interface IAttachAnkiDeck {
   name: string;
   language: string;
   /** Reviews after this time in milliseconds count. Now when missing. */

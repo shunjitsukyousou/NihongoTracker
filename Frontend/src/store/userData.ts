@@ -8,7 +8,6 @@ import { stopSessionTimer } from './sessionTimer';
 import { ILoginResponse } from '../types';
 import {
   applyAppTheme,
-  canManageCustomThemes,
   getSelectedCustomTheme,
 } from '../utils/appTheme';
 
@@ -92,10 +91,9 @@ export const useUserDataStore = create(
         const currentTheme = localStorage.getItem('theme') || 'system';
         set((state) => ({ user: mergeUserState(state.user, user) }));
         const currentUser = useUserDataStore.getState().user;
-        const hasAccess = canManageCustomThemes(currentUser);
         const nextTheme =
           currentTheme === 'custom' &&
-          (!hasAccess || !getSelectedCustomTheme(currentUser?.settings))
+          !getSelectedCustomTheme(currentUser?.settings)
             ? 'system'
             : currentTheme;
         if (nextTheme !== currentTheme)

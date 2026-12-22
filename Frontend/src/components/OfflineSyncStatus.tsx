@@ -28,10 +28,6 @@ const OFFLINE_TYPE_LABELS = {
   profile: 'Profile',
   settings: 'Customization and settings',
   log: 'Log',
-  follow: 'Follow user',
-  unfollow: 'Unfollow user',
-  joinClub: 'Join club',
-  leaveClub: 'Leave club',
 };
 
 const OFFLINE_UNIT_LABELS = {

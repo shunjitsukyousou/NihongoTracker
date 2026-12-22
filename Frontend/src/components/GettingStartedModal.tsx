@@ -54,7 +54,7 @@ export default function GettingStartedModal({
       }
     >
       <p className="mb-4 text-sm leading-relaxed text-base-content/70 sm:text-base">
-        A few quick tips to help you get started and keep the rankings fair.
+        A few quick tips to help you get started.
       </p>
 
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -128,7 +128,7 @@ export default function GettingStartedModal({
                 Keep dates honest
               </h3>
               <p className="text-sm leading-relaxed text-base-content/70">
-                When adding very old logs, if you do not know the date, open Advanced Options and choose Unknown date instead of guessing. This keeps date-based rankings fair.
+                When adding very old logs, if you do not know the date, open Advanced Options and choose Unknown date instead of guessing. This keeps your streaks and charts correct.
               </p>
             </div>
           </section>
