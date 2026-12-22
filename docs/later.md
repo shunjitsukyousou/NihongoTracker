@@ -26,8 +26,6 @@ Nobody has tried these outside the automatic tests yet.
 
 ## Smaller things
 
-- [ ] **Languages in the statistics of both:** the switch for one language does not change the chart, the heatmap, or the totals of both sides.
-- [ ] **Streaks of each language:** the server has them (`GET /api/study`), and no screen shows them yet. The language switcher still shows the streak of one language.
 - [ ] **Statistics without the computer:** the phone shows only the pages that it opened before.
 - [ ] **Notes and Retire on the phone:** they need the computer. Only the answers of a review wait on the phone.
 - [ ] **XP of reviews:** a right review gives XP, but the end of a review session does not show it.

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
 import { getUserAchievementsFn } from '../api/trackerApi';
 import ShareStatsModal from './ShareStatsModal';
-import { useStudy } from '../hooks/useStudy';
+import { useLanguageStudy } from '../hooks/useStudy';
 import { useStudyScope } from '../store/studyScope';
 
 interface ProfileStatsBandProps {
@@ -28,7 +28,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
   const [shareOpen, setShareOpen] = useState(false);
 
   const scope = useStudyScope();
-  const { data: study } = useStudy();
+  const { data: study, chosenName } = useLanguageStudy();
 
   // Shares the query key with AchievementShowcaseWidget on the profile page
   const { data: achievements } = useQuery({
@@ -51,6 +51,9 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
       <div className="card-body w-full p-4 sm:p-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="card-title whitespace-nowrap">Profile Stats</h2>
+          {chosenName && scope !== 'stem' && (
+            <span className="text-sm text-base-content/70">{chosenName}{scope === 'both' && ' and STEM'}</span>
+          )}
           <button
             type="button"
             onClick={() => setShareOpen(true)}

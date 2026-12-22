@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Flame } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getStemStatsFn } from '../../api/stemApi';
 import BarChart from '../../components/BarChart';
 import LineChart from '../../components/LineChart';
 import PeriodPicker from '../../components/PeriodPicker';
+import StreakList from '../../components/StreakList';
 import TimeChart from '../../components/TimeChart';
 import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
@@ -226,18 +226,7 @@ function Streaks({ tree }: { tree: TopicTree }) {
   ];
   return (
     <Box title="Streaks">
-      <ul className="flex flex-wrap gap-x-8 gap-y-3">
-        {rows.map(({ id, name, streak: { current, longest } }) => (
-          <li key={id}>
-            <p className="text-sm text-base-content/70">{name}</p>
-            <p className="flex items-center gap-1.5 font-semibold tabular-nums">
-              <Flame className={current ? 'h-4 w-4 text-secondary' : 'h-4 w-4 text-base-content/70'} aria-hidden="true" />
-              {current} {plural(current, 'day', 'days')}
-            </p>
-            <p className="text-xs text-base-content/70 tabular-nums">Longest: {longest}</p>
-          </li>
-        ))}
-      </ul>
+      <StreakList rows={rows} />
     </Box>
   );
 }

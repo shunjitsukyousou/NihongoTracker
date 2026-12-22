@@ -78,6 +78,7 @@ import {
 import { numberWithCommas } from '../utils/utils';
 import Button from '../components/ui/Button';
 import { useStatsLanguage } from '../store/statsLanguage';
+import LanguageStreaks from '../components/LanguageStreaks';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import { plural } from '../utils/plural';
 
@@ -482,7 +483,8 @@ function SortableGroup({
   );
 }
 
-function StatsScreen() {
+/** With `hasLanguageChoice` false, the page around it shows the language switcher. */
+function StatsScreen({ hasLanguageChoice = true }: { hasLanguageChoice?: boolean }) {
   const capitalizeType = (value: string) => {
     if (value === 'all') return 'All Types';
     return TYPE_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
@@ -1134,7 +1136,7 @@ function StatsScreen() {
             </h1>
             <p className="text-base-content/70">Track your immersion progress with detailed breakdowns</p>
           </div>
-          <StatsLanguageSwitcher />
+          {hasLanguageChoice && <StatsLanguageSwitcher />}
           {showLogFilters && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="badge badge-outline text-sm">
@@ -1146,6 +1148,8 @@ function StatsScreen() {
             </div>
           )}
         </div>
+
+        <LanguageStreaks />
 
         <div className="card surface">
           <div className="card-body flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

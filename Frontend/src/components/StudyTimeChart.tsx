@@ -1,15 +1,16 @@
 import { usePeriod } from '../hooks/usePeriod';
-import { useStudy } from '../hooks/useStudy';
+import { useLanguageStudy } from '../hooks/useStudy';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { minutesText } from '../stem/labels';
 import { isInRange, sideMinutes } from '../utils/period';
 import PeriodPicker from './PeriodPicker';
+import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import TimeChart from './TimeChart';
 import QueryError from './ui/QueryError';
 
 /** The time of languages and STEM together. */
 export default function StudyTimeChart() {
-  const { data, isError, error, isFetching, refetch } = useStudy();
+  const { data, isError, error, isFetching, refetch, chosenName } = useLanguageStudy();
   const { today, period, range, typed, setPeriod } = usePeriod();
   const { primary, secondary } = useThemeColors(1);
   const days = (data?.days ?? []).filter(({ day }) => isInRange(day, range));
@@ -20,10 +21,11 @@ export default function StudyTimeChart() {
         <div>
           <h2 className="text-lg font-semibold">All study</h2>
           <p className="text-sm text-base-content/80 tabular-nums">
-            {minutesText(sum.both)}: languages {minutesText(sum.languages)}, STEM {minutesText(sum.stem)}
+            {minutesText(sum.both)}: {chosenName ?? 'languages'} {minutesText(sum.languages)}, STEM {minutesText(sum.stem)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <StatsLanguageSwitcher />
           <PeriodPicker period={period} range={typed} onChange={setPeriod} />
         </div>
       </div>
@@ -39,7 +41,7 @@ export default function StudyTimeChart() {
           from={range.from || days[0].day}
           to={range.to || today}
           series={[
-            { label: 'Languages', color: primary, days: days.map(({ day, languages }) => ({ day, minutes: languages?.minutes ?? 0 })) },
+            { label: chosenName ?? 'Languages', color: primary, days: days.map(({ day, languages }) => ({ day, minutes: languages?.minutes ?? 0 })) },
             { label: 'STEM', color: secondary, days: days.map(({ day, stem }) => ({ day, minutes: stem?.minutes ?? 0 })) },
           ]}
         />

@@ -55,7 +55,7 @@ export default function StudyStatsScreen() {
       </div>
       {side === 'languages' && (
         <Suspense fallback={<PageLoader />}>
-          <StatsScreen />
+          <StatsScreen hasLanguageChoice={scope !== 'both'} />
         </Suspense>
       )}
     </>
