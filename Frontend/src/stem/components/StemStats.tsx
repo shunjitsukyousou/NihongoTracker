@@ -34,12 +34,12 @@ const partText = (part: number, all: number) => accuracyText({ tried: all, right
 
 /** The STEM statistics of a period, with filters in the address. */
 export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean }) {
-  const { today, period, range, typed, setPeriod } = usePeriod();
+  const { today, period, range, requested, typed, setPeriod } = usePeriod();
   const { params, set } = useAddressFilters();
   const { data: resources = [] } = useStemResources();
   const { tree } = useStemTopics();
   const filter = {
-    ...range,
+    ...requested,
     topic: params.get('topic') ?? undefined,
     resource: params.get('resource') ?? undefined,
     kind: params.get('kind') ?? undefined,

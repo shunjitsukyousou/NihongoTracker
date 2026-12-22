@@ -4,7 +4,7 @@ import { getOfflineOperations, type OfflineOperation } from '../offline/offlineS
 import type { StemLogFilter } from '../api/stemApi';
 import type { FormData, LogForm, RowView } from './logForm';
 import { foldName, type TopicTree } from './topicTree';
-import type { LogChange, StemExercise, StemLog, StemLogPage } from './types';
+import type { LogChange, SectionStatus, StemExercise, StemLog, StemLogPage, StemResourceDetail, StemSection } from './types';
 
 /**
  * STEM logs that wait on the phone for the computer. The outbox keeps the request, the log as the
@@ -150,4 +150,41 @@ export function withWaitingExercises(exercises: StemExercise[], logs: Pick<Waiti
       });
     }
   return [...known.values()];
+}
+
+/** The same rule as `chapter_status` in `Stem/src/resources.rs`. */
+function chapterStatus(current: SectionStatus, sections: StemSection[]): SectionStatus {
+  if (sections.every((section) => section.status === 'done')) return 'done';
+  const isStarted = current === 'done' || sections.some((section) => section.status !== 'not-started');
+  return isStarted ? 'in-progress' : current;
+}
+
+/** The sections after a new log. Keep it equal to `save_log` in `Stem/src/resources.rs`. */
+function sectionsAfter(sections: StemSection[], { sections: own = [], doneSections }: LogChange): StemSection[] {
+  const statusOf = ({ _id: id, status }: StemSection): SectionStatus => {
+    if (!own.includes(id)) return status;
+    if (doneSections) return doneSections.includes(id) ? 'done' : 'in-progress';
+    return status === 'not-started' ? 'in-progress' : status;
+  };
+  const after = sections.map((section) => ({ ...section, status: statusOf(section) }));
+  const changed = after.filter((section, index) => section.status !== sections[index].status);
+  // A chapter follows only a change, because the user can also set its status.
+  const chapters = new Set(changed.map((section) => section.parent));
+  return after.map((chapter) =>
+    chapters.has(chapter._id)
+      ? { ...chapter, status: chapterStatus(chapter.status, after.filter((section) => section.parent === chapter._id)) }
+      : chapter,
+  );
+}
+
+/** Shows the statuses that the sections get when the waiting logs reach the computer. */
+export function applyStatuses(resource: StemResourceDetail, logs: LogChange[]): StemResourceDetail {
+  const own = logs.filter((log) => log.resourceId === resource._id);
+  return own.length ? { ...resource, sections: own.reduce(sectionsAfter, resource.sections) } : resource;
+}
+
+export async function withWaitingStatuses(resource: StemResourceDetail): Promise<StemResourceDetail> {
+  // The computer does not take a rejected log, so that one changes nothing.
+  const waiting = (await getWaitingLogs()).filter(({ status }) => status === 'pending');
+  return applyStatuses(resource, waiting.map(({ log }) => log));
 }

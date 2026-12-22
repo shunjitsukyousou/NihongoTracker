@@ -17,6 +17,12 @@ export const useStatsLanguageStore = create<{ language: string; setLanguage: (la
  */
 export function useStatsLanguage(): string | undefined {
   const language = useStatsLanguageStore((state) => state.language);
-  const languages = useImmersionLanguages();
+  return chosenLanguage(language, useImmersionLanguages());
+}
+
+/** The same language outside a component. */
+export const statsLanguageOf = (languages: string[]) => chosenLanguage(useStatsLanguageStore.getState().language, languages);
+
+function chosenLanguage(language: string, languages: string[]): string | undefined {
   return languages.length > 1 && languages.includes(language) ? language : undefined;
 }

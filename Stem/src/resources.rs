@@ -388,7 +388,8 @@ fn leave(store: &Store, gone: &[(&Log, &String)], logs: &[&Log]) -> Vec<Section>
 
 /// The sections that a new or changed log changes. A new section of the log starts, and a section
 /// that the log leaves goes back. With `done`, the user says for each section of the log whether it
-/// is done. The log keeps the ones that it finished.
+/// is done. The log keeps the ones that it finished. `sectionsAfter` in `Frontend/src/stem/waitingLogs.ts`
+/// shows the same for a log that waits on the phone.
 pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>) -> Vec<Change> {
     let before = store.logs().get(&log.id);
     let had = |id: &String| before.is_some_and(|before| before.sections.contains(id));

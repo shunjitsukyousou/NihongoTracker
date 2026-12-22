@@ -1,6 +1,6 @@
 import type { StudyDay } from '../api/studyApi';
 import { addDays } from '../stem/studyDays';
-import { parseDateValue } from './dateInput';
+import { formatDateValue, parseDateValue } from './dateInput';
 
 export type PeriodName = 'today' | 'week' | 'month' | 'year' | 'total' | 'custom';
 
@@ -30,6 +30,19 @@ export function periodRange(name: Exclude<PeriodName, 'custom'>, today: string, 
     case 'total':
       return {};
   }
+}
+
+/**
+ * The whole period of today, also the days to come. Its days stay the same for the whole period, so
+ * the phone finds an answer that it saved on an earlier day.
+ */
+export function wholePeriod(name: Exclude<PeriodName, 'custom'>, today: string, weekStartsOn: number): DayRange {
+  const { from, to } = periodRange(name, today, weekStartsOn);
+  if (name === 'week') return { from, to: addDays(from!, 6) };
+  const [year, month] = today.split('-').map(Number);
+  if (name === 'month') return { from, to: formatDateValue(new Date(year, month, 0)) };
+  if (name === 'year') return { from, to: `${today.slice(0, 4)}-12-31` };
+  return { from, to };
 }
 
 export const isInRange = (day: string, { from, to }: DayRange) => (!from || day >= from) && (!to || day <= to);

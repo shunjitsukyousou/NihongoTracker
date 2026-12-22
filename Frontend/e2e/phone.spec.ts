@@ -321,3 +321,80 @@ test('shows a rejected note at once, and saves the next one', async ({ page, req
   const [exercise] = await (await request.get('/api/stem/exercises')).json();
   expect(exercise.note).toBe('Short');
 });
+
+test('shows the statuses of sections before the computer has the logs', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const book = await (
+    await request.post('/api/stem/resources', { data: { title: 'Calculus', kind: 'textbook', level: 3, topics: [topics[0]._id] } })
+  ).json();
+  await request.post(`/api/stem/resources/${book._id}/sections/bulk`, { data: { text: 'Chapter\n  One\n  Two\nAlone' } });
+  type Section = { name: string; status: string };
+  const saved = async () =>
+    ((await (await request.get(`/api/stem/resources/${book._id}`)).json()).sections as Section[]).map(({ name, status }) => `${name}: ${status}`);
+
+  await asPhone(page, request, baseURL!);
+  const loaded = page.waitForResponse((answer) => answer.url().includes(`stem/exercises?resource=${book._id}`));
+  await page.goto('/notifications');
+  await loaded;
+  await page.waitForTimeout(500);
+  await disconnect(page);
+  const addLog = async (sections: string[], done: string[]) => {
+    await openForm(page, book._id);
+    await page.getByRole('button', { name: 'Select sections' }).click();
+    for (const name of sections) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Select', exact: true }).click();
+    for (const name of done) await page.getByRole('checkbox', { name: `${name} is done` }).check();
+    await page.getByRole('textbox', { name: 'Hours' }).fill('1');
+    await page.getByRole('button', { name: 'Save log' }).click();
+    await expect(page.getByText('Saved on this phone.')).toBeVisible();
+  };
+  const shown = async (statuses: Record<string, string>) => {
+    await page.goto(`/stem/resources/${book._id}`);
+    for (const [name, status] of Object.entries(statuses))
+      await expect(page.getByLabel(`Status of ${name}`)).toHaveText(new RegExp(status));
+  };
+
+  await addLog(['One'], ['One']);
+  await shown({ Chapter: 'In progress', One: 'Done', Two: 'Not started', Alone: 'Not started' });
+  // The box of One starts checked, so the second log does not take the first one back.
+  await addLog(['One', 'Two', 'Alone'], ['Two']);
+  await shown({ Chapter: 'Done', One: 'Done', Two: 'Done', Alone: 'In progress' });
+  expect((await saved()).every((text) => text.endsWith('not-started'))).toBe(true);
+
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(saved).toEqual(['Chapter: done', 'One: done', 'Two: done', 'Alone: in-progress']);
+});
+
+test('shows statistics that the phone never opened, also on the next day', async ({ page, request, baseURL }) => {
+  // The day is in the middle of a month and of a week.
+  const date = '2026-06-10T12:00:00Z';
+  await page.clock.setFixedTime(new Date(date));
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 90, date } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', date });
+  await asPhone(page, request, baseURL!);
+  // This request is in the last group.
+  const loaded = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.goto('/notifications');
+  await loaded;
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  await page.clock.setFixedTime(new Date('2026-06-11T12:00:00Z'));
+  const time = page.locator('dl > div').filter({ hasText: 'Time' });
+  for (const period of ['week', 'month', 'year', 'total']) {
+    await page.goto(`/stem/stats?period=${period}`);
+    await expect(time).toContainText('1 h 30 min');
+  }
+  await page.goto('/user/learner/stats');
+  await expect(page.getByRole('region', { name: 'Time of both' })).toContainText('languages 30 min, STEM 1 h 30 min');
+  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await page.getByRole('button', { name: 'All Time' }).click();
+  await page.getByRole('button', { name: 'This Month' }).click();
+  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await page.goto('/user/learner/stats?tab=insights');
+  await expect(page.getByText('Insights could not be loaded')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /reading speed/i }).first()).toBeVisible();
+});

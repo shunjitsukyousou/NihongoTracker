@@ -28,7 +28,7 @@ import { isOfflineMutationError, queueOfflineMutation } from '../offline/offline
 import { discardWaiting, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
 import { discardRejected, withWaitingChanges, type WaitingExercise } from '../stem/waitingExercises';
 import { newOperationId } from '../utils/operationId';
-import { withWaitingLogs, type WaitingLog } from '../stem/waitingLogs';
+import { withWaitingLogs, withWaitingStatuses, type WaitingLog } from '../stem/waitingLogs';
 import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
 
@@ -100,7 +100,7 @@ export async function getStemResourcesFn() {
 }
 
 export async function getStemResourceFn(id: string) {
-  return (await api.get<StemResourceDetail>(`stem/resources/${id}`)).data;
+  return withWaitingStatuses((await api.get<StemResourceDetail>(`stem/resources/${id}`)).data);
 }
 
 export async function addStemResourceFn(
