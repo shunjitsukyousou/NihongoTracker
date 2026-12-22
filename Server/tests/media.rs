@@ -108,21 +108,6 @@ async fn stores_a_title_with_its_difficulty_only_for_a_log() {
 }
 
 #[tokio::test]
-async fn edits_a_stored_title() {
-    let (_sources, app) = online().await;
-    add(&app, json!({ "type": "vn", "chars": 10, "mediaId": "v2" })).await;
-    let path = format!("/admin/media/{}", get(&app, "/media/vn/v2").await["_id"].as_str().unwrap());
-    let (status, body) = call(&app, "PATCH", &path, json!({ "jitenDeckId": 5, "characters": "500", "title": { "contentTitleEnglish": "Cat" } })).await;
-    assert_eq!((status, &body["media"]["characters"]), (200, &json!(500)));
-    let page = get(&app, "/media/vn/v2").await;
-    assert_eq!((&page["title"]["contentTitleEnglish"], &page["title"]["contentTitleRomaji"]), (&json!("Cat"), &json!("Monogatari")));
-    assert_eq!((&page["jitenDifficulty"], &page["jiten"]["mainDeck"]["deckId"]), (&json!(5.0), &json!(5)));
-    assert_eq!(error(&app, "PATCH", &path, json!({ "episodes": "many" })).await.1, "admin.fieldMustBeNumber");
-    call(&app, "PATCH", &path, json!({ "jitenDeckId": null })).await;
-    assert_eq!(get(&app, "/media/vn/v2").await["jitenDifficulty"], Value::Null);
-}
-
-#[tokio::test]
 async fn lists_the_characters_of_a_vn() {
     let (sources, app) = online().await;
     assert_eq!(get(&app, "/media/vn/v1").await["isAdult"], true);

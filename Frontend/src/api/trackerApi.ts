@@ -885,11 +885,3 @@ export async function getUserAchievementActivityFn(
   );
   return data;
 }
-
-export async function adminUpdateMediaFn(
-  id: string,
-  payload: Partial<IMediaDocument>
-): Promise<{ message: string; media: IMediaDocument }> {
-  const { data } = await api.patch(`admin/media/${id}`, payload);
-  return data;
-}

@@ -139,65 +139,6 @@ pub async fn read(
     Ok(Json(media))
 }
 
-/// Changes a title of the database. The page offers this only for logged titles.
-pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
-    let missing = || ApiError::new("admin.mediaNotFound", 404, "Media not found");
-    let deck = match &body["jitenDeckId"] {
-        Value::Null => None,
-        number => {
-            let field = || json!({ "field": "jitenDeckId" });
-            let number = number.as_u64().or_else(|| number.as_str()?.trim().parse().ok()).filter(|number| *number > 0);
-            let invalid = || ApiError::new("admin.fieldMustBeNumber", 400, "jitenDeckId must be a number").params(field());
-            let number = number.ok_or_else(invalid)?;
-            Some((number, app.library.sources.jiten_deck(number).await?.ok_or_else(missing)?))
-        }
-    };
-    let mut store = app.store();
-    let mut media = store.all_media().find(|media| media["_id"] == id).cloned().ok_or_else(missing)?;
-    if let Some((number, detail)) = deck {
-        media["jitenDeckId"] = json!(number);
-        media["jitenDifficulty"] = json!(jiten::difficulty(&detail["mainDeck"]));
-    } else if body.get("jitenDeckId").is_some() {
-        (media["jitenDeckId"], media["jitenDifficulty"]) = (Value::Null, Value::Null);
-    }
-    for field in ["contentTitleNative", "contentTitleRomaji", "contentTitleEnglish"] {
-        let Some(name) = body["title"][field].as_str().map(str::trim) else { continue };
-        if name.is_empty() && field == "contentTitleNative" {
-            return Err(ApiError::new("admin.nativeTitleRequired", 400, "Native title cannot be empty"));
-        }
-        media["title"][field] = json!(Some(name).filter(|name| !name.is_empty()));
-    }
-    for field in ["coverImage", "contentImage"] {
-        if let Some(address) = body[field].as_str().map(str::trim) {
-            media[field] = json!(Some(address).filter(|address| !address.is_empty()));
-        }
-    }
-    if body["isAdult"].is_boolean() {
-        media["isAdult"] = body["isAdult"].clone();
-    }
-    for field in ["genres", "synonyms", "platforms"] {
-        if let Some(names) = body[field].as_array() {
-            let names = names.iter().filter_map(Value::as_str).map(str::trim).filter(|name| !name.is_empty());
-            media[field] = names.collect();
-        }
-    }
-    if body["description"].is_array() {
-        media["description"] = body["description"].clone();
-    }
-    for field in ["episodes", "episodeDuration", "chapters", "volumes", "characters", "seasons", "runtime", "pageCount"] {
-        let Some(value) = body.get(field) else { continue };
-        let number = value.as_f64().or_else(|| value.as_str()?.trim().parse().ok()).filter(|number| number.is_finite());
-        if number.is_none() && !value.is_null() {
-            let error = ApiError::new("admin.fieldMustBeNumber", 400, format!("{field} must be a number"));
-            return Err(error.params(json!({ "field": field })));
-        }
-        media[field] = json!(number.map(crate::stats::number));
-    }
-    store.apply(vec![Change::PutMedia(media.clone())])?;
-    Ok(Json(json!({ "message": "Media updated", "media": media })))
-}
-
-/// The characters of a visual novel. Routes and endings are not part of this server yet.
 fn address(query: Option<String>, name: &str) -> Result<String> {
     let params = Params::new(query);
     params.one(name).map(String::from).ok_or_else(|| ApiError::invalid(format!("{name} is required")))

@@ -418,7 +418,6 @@ fn api() -> Router<App> {
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
         .route("/media-recommendations/taste", get(discover::taste))
-        .route("/admin/media/{id}", patch(media::update))
         .route("/vn-routes/media/{id}", get(vn_routes::routes).post(vn_routes::add_route))
         .route("/vn-routes/media/{id}/endings", get(vn_routes::endings).post(vn_routes::add_ending))
         .route("/vn-routes/endings/{id}", delete(vn_routes::delete_ending))
