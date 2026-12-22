@@ -79,6 +79,8 @@ pub struct App {
     pairing: Arc<PairingCode>,
     phone_port: u16,
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
+    /// Why the phone port is closed although phones may connect. The server tries again until it works.
+    phone_problem: Arc<Mutex<Option<String>>>,
     tracker: Arc<Mutex<Tracker>>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
@@ -107,6 +109,7 @@ impl App {
             pairing: Arc::default(),
             phone_port: DEFAULT_PHONE_PORT,
             phone_server: Arc::default(),
+            phone_problem: Arc::default(),
             tracker: Arc::default(),
             sync_lock: Arc::default(),
             anki: Arc::new(anki),

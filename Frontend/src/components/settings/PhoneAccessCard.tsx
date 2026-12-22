@@ -26,7 +26,7 @@ export default function PhoneAccessCard() {
     queryFn: getPhoneAccessFn,
     enabled: !isNativeApp(),
     // The new phone appears in the list while the user looks at the code.
-    refetchInterval: code ? 2000 : false,
+    refetchInterval: (query) => (code ? 2000 : query.state.data?.problem ? 10_000 : false),
   });
 
   const phoneCount = access?.phones.length ?? 0;
@@ -88,7 +88,12 @@ export default function PhoneAccessCard() {
           />
         </div>
         <p className="text-sm text-base-content/70">Use NihongoTracker on your phone while both devices are on the same network. Logs that you add elsewhere wait on the phone.</p>
-        {access.enabled && (
+        {access.problem && (
+          <div role="alert" className="alert alert-error alert-soft text-sm">
+            {`${access.problem}. Phones cannot connect until this port is free. The app tries again by itself.`}
+          </div>
+        )}
+        {access.enabled && !access.problem && (
           <>
             <dl className="grid gap-4 sm:grid-cols-2">
               <div className="surface-muted p-4">

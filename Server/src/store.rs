@@ -16,7 +16,7 @@ use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -130,6 +130,8 @@ pub enum Kind {
     Program,
     /// The time that a program had the focus, before the user logs it or discards it.
     PlaySession,
+    /// The time of a game that no program links yet. Its ID is the path of the game.
+    DetectedGame,
     /// A plan to finish a title by a date.
     Forecast,
     Notification,
@@ -141,10 +143,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 18] = [
+    const ALL: [Kind; 19] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
-        Kind::PlaySession, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
+        Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
@@ -158,6 +160,7 @@ impl Kind {
                 | Kind::ApiKey
                 | Kind::Program
                 | Kind::PlaySession
+                | Kind::DetectedGame
                 | Kind::Notification
         )
     }
@@ -181,6 +184,7 @@ impl Kind {
             Kind::ApiKey => "apiKey",
             Kind::Program => "program",
             Kind::PlaySession => "playSession",
+            Kind::DetectedGame => "detectedGame",
             Kind::Forecast => "forecast",
             Kind::Notification => "notification",
             Kind::VnRoute => "vnRoute",
