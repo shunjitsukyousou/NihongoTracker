@@ -399,3 +399,55 @@ test('shows statistics that the phone never opened, also on the next day', async
   await expect(page.getByText('Insights could not be loaded')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /reading speed/i }).first()).toBeVisible();
 });
+
+test('shows statistics with a filter that the phone never opened', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const [math, other] = topics.filter((topic: { parents: string[] }) => !topic.parents.length);
+  const book = await (
+    await request.post('/api/stem/resources', { data: { title: 'Calculus', kind: 'textbook', level: 3, topics: [math._id] } })
+  ).json();
+  await request.post('/api/stem/logs', { data: { resourceId: book._id, minutes: 60 } });
+  await request.post('/api/stem/logs', { data: { topics: [other._id], minutes: 30 } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await addLog(request, { type: 'video', time: 90, description: 'Video' });
+
+  const filtered: string[] = [];
+  page.on('request', (sent) => {
+    if (/stats\?.*(kind|resource|topic|type)=/.test(sent.url())) filtered.push(sent.url());
+  });
+  await asPhone(page, request, baseURL!);
+  await page.goto('/notifications');
+  // One kind, one resource, two subjects, and two types, each with five periods.
+  await expect.poll(() => filtered.length).toBe(30);
+  await page.waitForTimeout(500);
+  // Nothing changed, so the next start does not load them again.
+  const again = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.reload();
+  await again;
+  await page.waitForTimeout(1000);
+  expect(filtered).toHaveLength(30);
+  await disconnect(page);
+
+  const time = page.locator('dl > div').filter({ hasText: 'Time' });
+  await page.goto('/stem/stats?period=week');
+  await expect(time).toContainText('1 h 30 min');
+  await choose(page, 'Resource', 'Calculus');
+  await expect(time).toContainText('1 h');
+  await expect(time).not.toContainText('30 min');
+  await page.goto(`/stem/stats?period=year&topic=${other._id}`);
+  await expect(time).toContainText('30 min');
+  await expect(time).not.toContainText('1 h');
+
+  await page.goto('/user/learner/stats');
+  await expect(page.getByText('2 hours').first()).toBeVisible();
+  await page.getByRole('button', { name: 'All Types' }).click();
+  await page.getByRole('button', { name: 'Select none' }).click();
+  await page.getByRole('button', { name: 'Audio', exact: true }).click();
+  await expect(page.getByText('0.5 hours').first()).toBeVisible();
+  await expect(page.getByText('2 hours')).toHaveCount(0);
+  // The phone does not have two types together. The user can go back to the whole statistics.
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('does not answer');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+});
