@@ -107,6 +107,7 @@ cargo run --release
 - Pages without characters use the same characters per page in all languages.
 - A media search looks for titles in all languages of the user, because the log form picks the title before the language. A `language` parameter limits it to one. VNDB, Google Books, Open Library, TVmaze, and IGDB keep titles in these languages. Jiten and the catalogue of popular titles have Japanese titles only, so they join only when the search has Japanese. AniList searches titles of all countries.
 - A book search asks Google Books first when `GOOGLE_BOOKS_API_KEY` is set, and else Open Library. The other one answers when the first one fails or has no book. A work of Open Library has the ID `olib-OL…W`.
+- `GET /api/media/search` takes a `source` for books: `open-library`, `google-books`, or `auto`. A chosen source answers alone, next to the titles of the user, and the search fails when it does not answer. Google Books without a key fails with `media.googleBooksKey`.
 - `GET /api/media/search` fails with `media.sourceUnavailable` when a source does not answer and no other title fits.
 - Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.

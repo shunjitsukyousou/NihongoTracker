@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { searchMediaFn } from '../../api/trackerApi';
+import BookSourceSelect from '../../components/BookSourceSelect';
 import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import RowButton from '../../components/ui/RowButton';
+import { useBookSource, type BookSource } from '../../hooks/useBookSource';
 import type { SearchResultType } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { bookDetails } from '../../utils/bookDetails';
 import { LANGUAGE_CHOICES, languageName } from '../../utils/immersionLanguages';
 import ResourceCover from './ResourceCover';
 
@@ -25,16 +28,17 @@ function savedLanguage() {
 export default function BookSearch({ onSelect }: { onSelect: (book: SearchResultType) => void }) {
   const [text, setText] = useState('');
   const [language, setLanguage] = useState(savedLanguage);
-  const [wanted, setWanted] = useState<{ text: string; language: string } | null>(null);
+  const [wanted, setWanted] = useState<{ text: string; language: string; source: BookSource } | null>(null);
+  const [source, setSource] = useBookSource();
   const { data, error, isFetching } = useQuery({
     queryKey: ['stem', 'book-search', wanted],
-    queryFn: () => searchMediaFn({ type: 'book', search: wanted!.text, language: wanted!.language }),
+    queryFn: () => searchMediaFn({ type: 'book', search: wanted!.text, language: wanted!.language, source: wanted!.source, perPage: 20 }),
     enabled: Boolean(wanted),
     retry: false,
   });
 
-  const start = (code = language) => {
-    if (text.trim()) setWanted({ text: text.trim(), language: code });
+  const start = (code = language, from = source) => {
+    if (text.trim()) setWanted({ text: text.trim(), language: code, source: from });
   };
 
   return (
@@ -76,6 +80,13 @@ export default function BookSearch({ onSelect }: { onSelect: (book: SearchResult
                 </option>
               ))}
             </DropdownSelect>
+            <BookSourceSelect
+              value={source}
+              onChange={(next) => {
+                setSource(next);
+                if (wanted) start(language, next);
+              }}
+            />
             <Button loading={isFetching} onClick={() => start()}>
               <Search className="h-4 w-4" aria-hidden="true" />
               Search
@@ -95,7 +106,7 @@ export default function BookSearch({ onSelect }: { onSelect: (book: SearchResult
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-sm font-medium">{book.title.contentTitleNative}</span>
                       <span className="block truncate text-xs text-base-content/70">
-                        {[book.authors?.join(', '), book.pageCount && `${book.pageCount} pages`].filter(Boolean).join(' · ')}
+                        {bookDetails(book)}
                       </span>
                     </span>
                   </RowButton>

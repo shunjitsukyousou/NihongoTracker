@@ -1,4 +1,5 @@
 import { getApiErrorMessage } from '../utils/apiError';
+import { bookDetails } from '../utils/bookDetails';
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import { useRef, useState, useEffect, useMemo } from 'react';
@@ -23,6 +24,8 @@ import Button from './ui/Button';
 import { Timer } from 'lucide-react';
 import { useStartSession } from '../native/useStartSession';
 import VnRoutePicker from './vn/VnRoutePicker';
+import BookSourceSelect from './BookSourceSelect';
+import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import DatePickerInput from './ui/DatePickerInput';
 import { formatDateValue, parseDateValue } from '../utils/dateInput';
@@ -222,6 +225,7 @@ function QuickLog({
   const timeSeeded = seededTimeType !== null && seededTimeType === logType;
   const timerSession = useStartSession();
   const suggestionRef = useRef<HTMLDivElement>(null);
+  const descriptionRef = useRef<HTMLInputElement>(null);
   const lastSeedRef = useRef<string | null>(null);
   const resetTypeRef = useRef<ILog['type'] | null>(null);
   const pendingVolumeRef = useRef<{
@@ -366,6 +370,7 @@ function QuickLog({
     }
   }, [logType, defaultDuration, episodes, seededTimeType]);
 
+  const [bookSource, setBookSource] = useBookSource();
   const { data: searchResult, error: searchError, isLoading: isSearching } = useSearch(
     logType ?? '',
     logDescription,
@@ -374,6 +379,7 @@ function QuickLog({
     10,
     {
       enabled: open,
+      source: bookSource,
     }
   );
 
@@ -637,6 +643,8 @@ function QuickLog({
     setTimeout(() => {
       if (
         suggestionRef.current &&
+        // A choice of the book source can put the focus back.
+        document.activeElement !== descriptionRef.current &&
         !suggestionRef.current.contains(document.activeElement)
       ) {
         setIsSuggestionsOpen(false);
@@ -750,8 +758,21 @@ function QuickLog({
 
                     {logType && (
                       <>
+                        {logType === 'book' && (
+                          <Field label="Book source">
+                            <BookSourceSelect
+                              className="w-full"
+                              value={bookSource}
+                              onChange={(source) => {
+                                setBookSource(source);
+                                descriptionRef.current?.focus();
+                              }}
+                            />
+                          </Field>
+                        )}
                         <Field label="Title or description">
                           <input
+                            ref={descriptionRef}
                             type="text"
                             placeholder="Description"
                             className="input w-full"
@@ -787,7 +808,14 @@ function QuickLog({
                                   key={i}
                                   onClick={() => handleSuggestionClick(group)}
                                 >
-                                  <a>{group.title.contentTitleNative}</a>
+                                  <a>
+                                    <span className="min-w-0">
+                                      <span className="block">{group.title.contentTitleNative}</span>
+                                      {logType === 'book' && (
+                                        <span className="block text-xs text-base-content/70">{bookDetails(group)}</span>
+                                      )}
+                                    </span>
+                                  </a>
                                 </li>
                               ))}
                             </ul>

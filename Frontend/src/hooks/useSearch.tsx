@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import debounce from 'lodash/debounce';
 import { useState, useEffect } from 'react';
 import { isNativeApp } from '../utils/nativeRuntime';
+import type { BookSource } from './useBookSource';
 import { rememberMedia, searchCachedMedia } from '../offline/mediaCache';
 import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
@@ -66,8 +67,11 @@ export default function useSearch(
   perPage: number = 10,
   options?: {
     enabled?: boolean;
+    /** Only a book search uses it. */
+    source?: BookSource;
   }
 ) {
+  const source = type === 'book' ? options?.source : undefined;
   const [debouncedSearch, setDebouncedSearch] = useState(search);
 
   useEffect(() => {
@@ -145,6 +149,7 @@ export default function useSearch(
       return searchMediaFn({
         type,
         search: debouncedSearch,
+        source,
         ids,
         page,
         perPage,
@@ -152,7 +157,7 @@ export default function useSearch(
   };
 
   return useQuery<SearchResultType[] | undefined, Error>({
-    queryKey: ['searchMedia', debouncedSearch, type, page, perPage, ids],
+    queryKey: ['searchMedia', debouncedSearch, type, page, perPage, ids, source],
     queryFn: async () => {
       if (isNativeApp() && !navigator.onLine) return searchCachedMedia(type, debouncedSearch, page, perPage);
       try {

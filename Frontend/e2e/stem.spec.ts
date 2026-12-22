@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './test';
 
 test('edits the topic tree', async ({ page }) => {
@@ -130,6 +131,39 @@ test('fills a new resource from the book search', async ({ page }) => {
   await expect(page.getByText('No resources yet')).toBeVisible();
 });
 
+test('searches books in a chosen source', async ({ page }) => {
+  const titles: Record<string, string> = { auto: 'Any book', 'open-library': 'Open book', 'google-books': 'Google book' };
+  await page.route('**/api/media/search?*', (route) => {
+    const source = new URL(route.request().url()).searchParams.get('source') ?? '';
+    return route.fulfill({
+      json: [{ contentId: source, type: 'book', title: { contentTitleNative: titles[source] }, authors: ['Michael Spivak'], pageCount: 670 }],
+    });
+  });
+  const choose = async (area: Locator, name: string) => {
+    await area.getByRole('button', { name: 'Book source' }).click();
+    await page.getByRole('option', { name }).click();
+  };
+  await page.goto('/stem/resources');
+  await page.getByRole('button', { name: 'New resource' }).first().click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('searchbox', { name: 'Find a book' }).fill('spivak');
+  await form.getByRole('searchbox', { name: 'Find a book' }).press('Enter');
+  await expect(form.getByRole('button', { name: /Any book/ })).toBeVisible();
+  await choose(form, 'Google Books');
+  await expect(form.getByRole('button', { name: /Google book/ })).toBeVisible();
+
+  // The form for language logs starts with the last choice, and a new choice searches again.
+  await page.goto('/log');
+  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.getByPlaceholder('Search for media...').fill('spivak');
+  await expect(page.getByText('Google book', { exact: true })).toBeVisible();
+  await choose(page.locator('form'), 'Open Library');
+  await expect(page.getByText('Open book', { exact: true })).toBeVisible();
+  await expect(page.getByText('Michael Spivak · 670 pages')).toBeVisible();
+  await page.getByText('Open book', { exact: true }).click();
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('Open book');
+});
+
 test('says when no source of books answers', async ({ page }) => {
   // The server has no internet here, so this is its real answer.
   await page.goto('/stem/resources');
@@ -139,12 +173,15 @@ test('says when no source of books answers', async ({ page }) => {
   await form.getByRole('searchbox', { name: 'Find a book' }).press('Enter');
   await expect(form.getByText('A media source did not answer. Try again later.')).toBeVisible();
   await expect(form.getByText('No books found.')).toBeHidden();
+  await form.getByRole('button', { name: 'Book source' }).click();
+  await page.getByRole('option', { name: 'Google Books' }).click();
+  await expect(form.getByText('Google Books refused the search.')).toBeVisible();
 
   // The form for language logs has the same search.
   await page.goto('/log');
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   await page.getByPlaceholder('Search for media...').fill('spivak');
-  await expect(page.getByRole('alert').filter({ hasText: 'A media source did not answer.' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Google Books refused the search.' })).toBeVisible();
 });
 
 test('drags a chapter with its sections', async ({ page, request }) => {

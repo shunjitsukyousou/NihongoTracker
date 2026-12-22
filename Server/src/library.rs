@@ -41,6 +41,23 @@ struct Found {
     failed: bool,
 }
 
+/// A source of books that the owner chose for a search.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BookSource {
+    OpenLibrary,
+    GoogleBooks,
+}
+
+impl BookSource {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "open-library" => Some(Self::OpenLibrary),
+            "google-books" => Some(Self::GoogleBooks),
+            _ => None,
+        }
+    }
+}
+
 /// The titles of a search.
 pub struct Results {
     /// Each title with its score. The best match comes first.
@@ -157,9 +174,14 @@ impl Library {
     }
 
     /// Asks a second source when the first one fails or has no book. Without a key, Google Books
-    /// refuses most requests, so it comes last then.
-    async fn books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
-        let has_key = self.sources.config.google_books_key.is_some();
+    /// refuses most requests, so it comes last then. A chosen source answers alone.
+    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
+        match source {
+            Some(BookSource::OpenLibrary) => return self.sources.search_open_library(query, wanted).await,
+            Some(BookSource::GoogleBooks) => return self.google_books(query, wanted).await,
+            None => {}
+        }
+        let has_key = self.sources.has_google_books_key();
         let google = self.google_books(query, wanted);
         let open_library = self.sources.search_open_library(query, wanted);
         let (first, second) = if has_key {
@@ -178,13 +200,13 @@ impl Library {
         either(first, second)
     }
 
-    async fn ask(&self, kind: &str, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Result<Vec<Value>> {
         let sources = &self.sources;
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
             "anime" | "manga" | "light-novel" => sources.search_anilist(kind, query).await,
             "vn" => sources.search_vndb(query, wanted).await,
-            "book" => self.books(query, wanted).await,
+            "book" => self.books(query, wanted, source).await,
             "movie" => {
                 let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
                 either(a, b)
@@ -203,12 +225,12 @@ impl Library {
     }
 
     /// Searches the source of one type. A source that fails gives no results.
-    async fn search_type(&self, kind: &str, query: &str, wanted: &[String]) -> Found {
-        let key = key(kind, &format!("{}:{}", wanted.join(","), query.to_lowercase()));
+    async fn search_type(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Found {
+        let key = key(kind, &format!("{source:?}:{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (found, keep) = match self.ask(kind, query, wanted).await {
+        let (found, keep) = match self.ask(kind, query, wanted, source).await {
             Ok(found) => (Found { media: Arc::new(found), failed: false }, KEEP),
             Err(error) => {
                 eprintln!("The {kind} search failed: {error}");
@@ -231,10 +253,17 @@ impl Library {
     /// Adds live results and the catalogue to the titles of the user. The best match comes first.
     /// The catalogue also finds popular titles while a source does not answer.
     /// `wanted` are the languages of the search. Sources that know languages keep only titles in
-    /// them.
-    pub async fn search(&self, own: Vec<Value>, kinds: &[&str], query: &str, wanted: &[String]) -> Results {
+    /// them. `source` limits only a search for books.
+    pub async fn search(
+        &self,
+        own: Vec<Value>,
+        kinds: &[&str],
+        query: &str,
+        wanted: &[String],
+        source: Option<BookSource>,
+    ) -> Results {
         let query = query.trim();
-        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted))).await;
+        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, source))).await;
         let mut seen = HashSet::new();
         let mut twins = Twins::default();
         let mut results: Vec<(f64, Value)> = Vec::new();

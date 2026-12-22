@@ -87,7 +87,7 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         None
     } else {
         let language = (filters.languages.len() == 1).then(|| filters.languages[0].clone());
-        Some(media::find(&app, &filters.types, &text, language).await.titles)
+        Some(media::find(&app, &filters.types, &text, language, None).await.titles)
     };
     let catalogue = app.library.catalogue.snapshot();
     Ok(Json(browse::browse(&app.store(), &catalogue, &filters, found.as_deref(), Utc::now())))

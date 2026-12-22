@@ -1,3 +1,4 @@
+import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { isNativeApp } from '../utils/nativeRuntime';
 import {
@@ -125,6 +126,8 @@ export async function searchMediaFn(params: {
   search: string;
   /** Languages of a book search, separated by commas. The default is the languages of the user. */
   language?: string;
+  /** The source of a book search. */
+  source?: BookSource;
   ids?: number[];
   page?: number;
   perPage?: number;

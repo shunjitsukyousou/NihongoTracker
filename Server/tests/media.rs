@@ -63,7 +63,7 @@ async fn searches_books_in_two_sources() {
     sources.refuse("/open/", 503);
     assert_eq!(ids(&get(&app, &books("dog")).await, "contentId"), ["gbooks-abc"]);
     // The page of a title reads its own source.
-    let (_, other) = online().await;
+    let (other_sources, other) = online().await;
     assert_eq!(get(&other, "/media/book/olib-OL5W").await["pageCount"], 120);
     assert_eq!(error(&other, "GET", "/media/book/olib-nothing", json!({})).await.0, 404);
 
@@ -77,12 +77,26 @@ async fn searches_books_in_two_sources() {
     sources.refuse("/books", 429);
     assert_eq!(ids(&get(&app, &books("dog")).await, "contentId"), ["olib-OL5W"]);
 
+    // A chosen source answers alone, and each source has its own saved answer.
+    let from = |query: &str, source: &str| format!("{}&source={source}", books(query));
+    sources.take("");
+    assert_eq!(ids(&get(&app, &from("cat", "open-library")).await, "contentId"), ["olib-OL5W"]);
+    assert_eq!(sources.take("/books"), 0);
+    assert_eq!(get(&app, &from("nothing", "open-library")).await, json!([]));
+    assert_eq!(ids(&get(&app, &from("cat", "google-books")).await, "contentId"), ["gbooks-abc"]);
+    assert_eq!(error(&app, "GET", &from("cat", "other"), json!({})).await.0, 400);
+
     // No answer is not the same as no book.
     sources.set_down(true);
     assert_eq!(error(&app, "GET", &books("bird"), json!({})).await, (502, "media.sourceUnavailable".into()));
     let body = json!({ "type": "book", "pages": 1, "mediaId": "b1", "mediaData": { "contentTitleNative": "bird" } });
     add(&app, body).await;
     assert_eq!(ids(&get(&app, &books("bird")).await, "contentId"), ["b1"], "a title of the user is enough");
+    let unavailable = (502, "media.sourceUnavailable".to_string());
+    assert_eq!(error(&app, "GET", &from("bird", "google-books"), json!({})).await, unavailable);
+    other_sources.set_down(true);
+    assert_eq!(error(&other, "GET", &from("bird", "google-books"), json!({})).await, (502, "media.googleBooksKey".into()));
+    assert_eq!(error(&other, "GET", &from("bird", "open-library"), json!({})).await, unavailable);
 }
 
 #[tokio::test]

@@ -44,6 +44,10 @@ impl Sources {
         query
     }
 
+    pub fn has_google_books_key(&self) -> bool {
+        self.config.google_books_key.is_some()
+    }
+
     pub async fn search_google_books(&self, query: &str, language: &str) -> Result<Vec<Value>> {
         let query = self.with_key(vec![
             ("q", query), ("langRestrict", language), ("maxResults", "20"), ("printType", "books"), ("orderBy", "relevance"),
