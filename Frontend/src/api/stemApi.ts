@@ -247,19 +247,31 @@ export async function updateStemSettingsFn(change: SettingsChange) {
   return (await api.patch<StemSettings>('stem/settings', change)).data;
 }
 
-/** Saves an answer of the review screen, and returns the ID of the try. */
-export async function answerReviewFn({ exerciseId, attempt, name }: WaitingReview): Promise<string> {
+/** The new try, with its XP. The XP is null while the answer waits on the phone. */
+export interface SavedReview {
+  attemptId: string;
+  xp: number | null;
+}
+
+/** Saves an answer of the review screen. */
+export async function answerReviewFn({ exerciseId, attempt, name }: WaitingReview): Promise<SavedReview> {
   const key = newOperationId();
   if (isNativeApp()) {
-    const saved = await queueOfflineMutation<{ attemptId: string }>(
+    const saved = await queueOfflineMutation<AddedAttempt | { attemptId: string }>(
       'stemAttempt',
       { exerciseId, attempt, name },
       () => ({ attemptId: `offline-${key}` }),
       key,
     );
-    return saved.attemptId;
+    return savedReview(saved);
   }
-  return (await addStemAttemptFn(exerciseId, attempt, key)).attemptId;
+  return savedReview(await addStemAttemptFn(exerciseId, attempt, key));
+}
+
+function savedReview(saved: AddedAttempt | { attemptId: string }): SavedReview {
+  const { attemptId } = saved;
+  const own = 'attempts' in saved && saved.attempts.find((attempt) => attempt._id === attemptId);
+  return { attemptId, xp: own ? own.xp : null };
 }
 
 /** Takes an answer back. The computer can have a waiting answer by now, so it can need its real ID. */

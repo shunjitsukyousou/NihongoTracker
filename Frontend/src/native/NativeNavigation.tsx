@@ -10,6 +10,7 @@ import { App } from "@capacitor/app";
 import { useUserDataStore } from "../store/userData";
 import { isNativeApp } from "../utils/nativeRuntime";
 import { nativeRoute } from "./navigation";
+import { useNativeTitleStore } from "./nativeTitle";
 import Modal from "../components/ui/Modal";
 import Button from "../components/ui/Button";
 import { NativeDirtyContext } from "./NativeDirtyContext";
@@ -95,7 +96,7 @@ export default function NativeNavigation({
         if (isNativeApp()) void App.exitApp();
       } else if (window.history.state?.idx > 0) navigate(-1);
       else if (state?.nativeFrom) navigate(state.nativeFrom, { replace: true });
-      else navigate(route.parent, { replace: true });
+      else navigate(useNativeTitleStore.getState().parents[pathname] ?? route.parent, { replace: true });
     };
     window.addEventListener("nihongo:native-back", onBack);
     return () => window.removeEventListener("nihongo:native-back", onBack);

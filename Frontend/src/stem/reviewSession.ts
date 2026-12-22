@@ -1,4 +1,5 @@
 import { parseDateValue } from '../utils/dateInput';
+import { startWatch, type Stopwatch } from './stopwatch';
 import type { AttemptResult, StemExercise } from './types';
 
 const DAY_MS = 86_400_000;
@@ -38,6 +39,8 @@ export interface Answer {
   seconds: number;
   /** The new try. A try that waits on the phone has an ID that starts with `offline-`. */
   attemptId: string;
+  /** Null for a try that waits on the phone. */
+  xp: number | null;
   date: string;
 }
 
@@ -75,3 +78,34 @@ export const changed = ({ queue, answers }: ReviewSession, id: string, change: P
   queue: queue.map((exercise) => (exercise._id === id ? { ...exercise, ...change } : exercise)),
   answers,
 });
+
+/** The XP of the answers. `waiting` counts the right ones that get their XP from the computer later. */
+export function sessionXp(answers: Answer[]): { xp: number; waiting: number } {
+  return {
+    xp: answers.reduce((sum, answer) => sum + (answer.xp ?? 0), 0),
+    waiting: answers.filter(({ result, xp }) => result === 'right' && xp === null).length,
+  };
+}
+
+/** A session with the time of the exercise on the screen. */
+export interface ReviewRunState {
+  session: ReviewSession;
+  watch: Stopwatch;
+}
+
+export const startRun = (exercises: StemExercise[], now: number): ReviewRunState => ({
+  session: startSession(exercises),
+  watch: startWatch(now),
+});
+
+/**
+ * The saved session after a reload. It leaves out the exercises that are not due any more, such as
+ * the ones that the user answered on another computer. Null means that nothing is left of it.
+ */
+export function restoredRun({ session, watch }: ReviewRunState, due: StemExercise[], now: number): ReviewRunState | null {
+  const byId = new Map(due.map((exercise) => [exercise._id, exercise]));
+  const queue = session.queue.flatMap(({ _id: id }) => byId.get(id) ?? []);
+  if (!queue.length) return null;
+  const isSame = queue[0]?._id === session.queue[0]?._id;
+  return { session: { ...session, queue }, watch: isSame ? watch : startWatch(now) };
+}

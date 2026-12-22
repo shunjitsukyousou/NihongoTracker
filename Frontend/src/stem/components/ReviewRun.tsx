@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { answerReviewFn, undoReviewFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
@@ -8,11 +8,12 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
-import { exerciseName, secondsText } from '../labels';
+import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import {
-  answered, changed, removed, skipped, startSession, undone, type Answer, type ReviewSession,
+  answered, changed, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
 } from '../reviewSession';
+import { forgetReviewRun, saveReviewRun } from '../savedReviewRun';
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
 import type { AttemptResult, StemExercise } from '../types';
 import { useDueReviews } from '../useDueReviews';
@@ -25,9 +26,9 @@ const LONG_SECONDS = 30 * 60;
 const MAX_SECONDS = 24 * 60 * 60;
 
 /** Shows the exercises one after another until all of them have an answer. */
-export default function ReviewRun({ exercises, onEnd }: { exercises: StemExercise[]; onEnd: () => void }) {
-  const [session, setSession] = useState<ReviewSession>(() => startSession(exercises));
-  const [watch, setClock] = useState(() => startWatch(Date.now()));
+export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState; day: string; onEnd: () => void }) {
+  const [session, setSession] = useState(start.session);
+  const [watch, setClock] = useState(start.watch);
   const [noteOpen, setNoteOpen] = useState(false);
   const { formatDateOnly } = useDateFormatting();
   const { tree } = useStemTopics();
@@ -35,16 +36,23 @@ export default function ReviewRun({ exercises, onEnd }: { exercises: StemExercis
   const exercise = session.queue[0];
   const isPaused = watch.since === null;
 
+  // A reload keeps an open session. Another page of the app ends it.
+  useEffect(() => {
+    if (session.queue.length) saveReviewRun(day, { session, watch });
+    else forgetReviewRun();
+  }, [day, session, watch]);
+  useEffect(() => forgetReviewRun, []);
+
   const next = (update: (current: ReviewSession) => ReviewSession) => {
     setSession(update);
     setClock(startWatch(Date.now()));
   };
   const save = useStemChange(
-    async (answer: Omit<Answer, 'attemptId'>): Promise<Answer> => {
+    async (answer: Omit<Answer, 'attemptId' | 'xp'>): Promise<Answer> => {
       const { exercise: of, result, seconds: time, date } = answer;
       const name = [of.resourceTitle, of.sectionName, exerciseName(of.where)].filter(Boolean).join(' › ');
-      const attemptId = await answerReviewFn({ exerciseId: of._id, attempt: { result, seconds: time, date }, name });
-      return { ...answer, attemptId };
+      const saved = await answerReviewFn({ exerciseId: of._id, attempt: { result, seconds: time, date }, name });
+      return { ...answer, ...saved };
     },
     { onSuccess: (answer) => next((current) => answered(current, answer)) },
   );
@@ -183,6 +191,7 @@ export default function ReviewRun({ exercises, onEnd }: { exercises: StemExercis
 function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBusy: boolean; onUndo: () => void; onEnd: () => void }) {
   const { query, today } = useDueReviews();
   const right = answers.filter((answer) => answer.result === 'right').length;
+  const { xp, waiting } = sessionXp(answers);
   const time = answers.reduce((sum, answer) => sum + answer.seconds, 0);
   return (
     <div className="surface mx-auto flex max-w-2xl flex-col items-center gap-3 px-4 py-10 text-center">
@@ -190,6 +199,13 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBu
       {answers.length > 0 && (
         <p>
           {right} right, {answers.length - right} wrong, {secondsText(time)}
+        </p>
+      )}
+      {(xp > 0 || waiting > 0) && (
+        <p className="font-semibold tabular-nums">
+          {[xp > 0 && `+${xpText(xp)}`, waiting > 0 && `XP of ${waiting} ${plural(waiting, 'answer', 'answers')} pending`]
+            .filter(Boolean)
+            .join(', ')}
         </p>
       )}
       <NextReviews next={query.data?.next ?? null} today={today} />
