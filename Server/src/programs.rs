@@ -343,6 +343,25 @@ impl Tracker {
         self.open.retain(|_, session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
 
         let mut changes = Vec::new();
+        // End old sessions first. After a sleep of the computer, the focus must start a new session.
+        let gap = Duration::minutes(SESSION_GAP_MINUTES);
+        let ended: Vec<String> = self
+            .open
+            .iter()
+            .filter(|(_, session)| last_seen(session).is_none_or(|seen| now - seen > gap))
+            .map(|(program, _)| program.clone())
+            .collect();
+        for program in ended {
+            let Some(mut session) = self.open.remove(&program) else { continue };
+            let id = text(&session["_id"]);
+            if seconds(&session) < MIN_SESSION_SECONDS {
+                changes.push(Change::Delete(Kind::PlaySession, id));
+            } else {
+                session["open"] = json!(false);
+                changes.push(Change::Put(Kind::PlaySession, id, shown(&session)));
+            }
+        }
+
         let program = focus.and_then(|focus| program_of(store, focus));
         if let (None, Some(focus)) = (program, focus) {
             self.detect(focus, now, step);
@@ -367,24 +386,6 @@ impl Tracker {
             });
             session["seconds"] = json!(seconds(session) + step.max(0.0));
             session["lastSeenAt"] = json!(date_text(&now));
-        }
-
-        let gap = Duration::minutes(SESSION_GAP_MINUTES);
-        let ended: Vec<String> = self
-            .open
-            .iter()
-            .filter(|(_, session)| last_seen(session).is_none_or(|seen| now - seen > gap))
-            .map(|(program, _)| program.clone())
-            .collect();
-        for program in ended {
-            let Some(mut session) = self.open.remove(&program) else { continue };
-            let id = text(&session["_id"]);
-            if seconds(&session) < MIN_SESSION_SECONDS {
-                changes.push(Change::Delete(Kind::PlaySession, id));
-            } else {
-                session["open"] = json!(false);
-                changes.push(Change::Put(Kind::PlaySession, id, shown(&session)));
-            }
         }
 
         self.detected.retain(|_, found| now - found.last_seen < Duration::hours(DETECTION_HOURS));
@@ -519,13 +520,18 @@ pub fn discard_session(store: &mut Store, id: &str) -> Result<()> {
 mod tests {
     use super::*;
 
+    /// Windows needs a drive in a full path.
+    fn full(path: &str) -> String {
+        if cfg!(windows) { format!("C:{path}") } else { path.into() }
+    }
+
     fn window(process: &str) -> Focus {
-        Focus { process: process.into(), path: format!("/games/{process}"), ..Focus::default() }
+        Focus { process: process.into(), path: full(&format!("/games/{process}")), ..Focus::default() }
     }
 
     fn store_with_program(process: &str) -> Store {
         let mut store = Store::in_memory().unwrap();
-        let body = json!({ "path": format!("/games/{process}"), "media": { "title": { "contentTitleNative": "ゲーム" } } });
+        let body = json!({ "path": full(&format!("/games/{process}")), "media": { "title": { "contentTitleNative": "ゲーム" } } });
         link(&mut store, "vn", "v1", &body).unwrap();
         store
     }
@@ -568,18 +574,36 @@ mod tests {
     }
 
     #[test]
+    fn starts_a_new_session_after_a_sleep() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        tracker.step(&mut store, Some(&window("game.exe")), start, 90.0).unwrap();
+        // The game has the focus in the first step after the sleep.
+        let awake = start + Duration::hours(9);
+        tracker.step(&mut store, Some(&window("game.exe")), awake, 0.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), awake + Duration::seconds(1), 1.0).unwrap();
+        let sessions = tracker.sessions(&store);
+        assert_eq!(sessions.len(), 2);
+        let old = sessions.iter().find(|session| session["open"] == false).unwrap();
+        assert_eq!((&old["seconds"], &old["lastSeenAt"]), (&json!(90), &json!(date_text(&start))));
+        let new = sessions.iter().find(|session| session["open"] == true).unwrap();
+        assert_eq!((&new["seconds"], &new["startedAt"]), (&json!(1), &json!(date_text(&awake))));
+    }
+
+    #[test]
     fn adds_characters_to_the_session_of_the_program() {
         let mut store = store_with_program("game.exe");
         let mut tracker = Tracker::default();
-        let body = json!({ "path": "/games/game.exe", "characters": 120 });
+        let body = json!({ "path": full("/games/game.exe"), "characters": 120 });
         assert!(!tracker.add_characters(&store, &body).unwrap(), "no session is open");
         let start = Utc::now();
         tracker.step(&mut store, Some(&window("game.exe")), start, 90.0).unwrap();
         assert!(tracker.add_characters(&store, &body).unwrap());
         assert!(tracker.add_characters(&store, &body).unwrap());
-        let other = json!({ "path": "/other/game.exe", "characters": 5 });
+        let other = json!({ "path": full("/other/game.exe"), "characters": 5 });
         assert!(!tracker.add_characters(&store, &other).unwrap(), "another game has the same file name");
-        assert!(tracker.add_characters(&store, &json!({ "path": "/games/game.exe", "characters": -1 })).is_err());
+        assert!(tracker.add_characters(&store, &json!({ "path": full("/games/game.exe"), "characters": -1 })).is_err());
 
         tracker.step(&mut store, None, start + Duration::minutes(SESSION_GAP_MINUTES + 1), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
@@ -595,10 +619,10 @@ mod tests {
         let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
         let now = Utc::now();
         tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
-        let body = json!({ "path": "/games/sakura.exe", "characters": 50 });
+        let body = json!({ "path": full("/games/sakura.exe"), "characters": 50 });
         assert!(tracker.add_characters(&store, &body).unwrap());
-        let program = link(&mut store, "vn", "v1", &json!({ "path": "/games/sakura.exe" })).unwrap();
-        tracker.adopt(&mut store, "/games/sakura.exe", &program, now).unwrap();
+        let program = link(&mut store, "vn", "v1", &json!({ "path": full("/games/sakura.exe") })).unwrap();
+        tracker.adopt(&mut store, &full("/games/sakura.exe"), &program, now).unwrap();
         assert_eq!(tracker.sessions(&store)[0]["characters"], 50);
     }
 
@@ -622,13 +646,13 @@ mod tests {
     #[test]
     fn prefers_the_last_launched_program() {
         let mut store = store_with_program("emulator.exe");
-        let body = json!({ "path": "/games/emulator.exe" });
+        let body = json!({ "path": full("/games/emulator.exe") });
         link(&mut store, "game", "g2", &body).unwrap();
         let mut program = read(&store, "game", "g2").unwrap();
         program["launchedAt"] = json!(date_text(&Utc::now()));
         store.apply(vec![Change::Put(Kind::Program, key("game", "g2"), program)]).unwrap();
         assert_eq!(program_of(&store, &window("emulator.exe")).unwrap()["mediaId"], "g2");
-        link(&mut store, "game", "g2", &json!({ "path": "/games/emulator.exe", "track": false })).unwrap();
+        link(&mut store, "game", "g2", &json!({ "path": full("/games/emulator.exe"), "track": false })).unwrap();
         assert_eq!(program_of(&store, &window("emulator.exe")).unwrap()["mediaId"], "v1");
     }
     #[test]
@@ -639,7 +663,7 @@ mod tests {
         // Another game with the same file name in another folder is not the linked one.
         let other = Focus {
             process: "game.exe".into(),
-            path: "/other/game.exe".into(),
+            path: full("/other/game.exe"),
             title: "素晴らしき日々 Ver1.0".into(),
             ..Focus::default()
         };
@@ -652,9 +676,9 @@ mod tests {
         assert_eq!((found.len(), &found[0]["query"], &found[0]["seconds"]), (1, &json!("素晴らしき日々"), &json!(60)));
         assert!(tracker.sessions(&store).is_empty());
 
-        let body = json!({ "path": "/other/game.exe", "media": { "title": { "contentTitleNative": "素晴らしき日々" } } });
+        let body = json!({ "path": full("/other/game.exe"), "media": { "title": { "contentTitleNative": "素晴らしき日々" } } });
         let program = link(&mut store, "vn", "v2", &body).unwrap();
-        tracker.adopt(&mut store, "/other/game.exe", &program, start + Duration::seconds(60)).unwrap();
+        tracker.adopt(&mut store, &full("/other/game.exe"), &program, start + Duration::seconds(60)).unwrap();
         tracker.step(&mut store, Some(&other), start + Duration::seconds(61), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["mediaId"], &sessions[0]["seconds"]), (1, &json!("v2"), &json!(61)));
@@ -664,10 +688,10 @@ mod tests {
     #[test]
     fn tracks_custom_programs() {
         let mut store = Store::in_memory().unwrap();
-        assert!(add_custom(&mut store, &json!({ "path": "/games/anki.exe" })).is_err(), "a custom program needs a name");
-        let bad = add_custom(&mut store, &json!({ "path": "/games/anki.exe", "name": "Anki", "logType": "nope" }));
+        assert!(add_custom(&mut store, &json!({ "path": full("/games/anki.exe") })).is_err(), "a custom program needs a name");
+        let bad = add_custom(&mut store, &json!({ "path": full("/games/anki.exe"), "name": "Anki", "logType": "nope" }));
         assert!(bad.is_err());
-        let program = add_custom(&mut store, &json!({ "path": "/games/anki.exe", "name": "Anki", "logType": "reading" })).unwrap();
+        let program = add_custom(&mut store, &json!({ "path": full("/games/anki.exe"), "name": "Anki", "logType": "reading" })).unwrap();
         assert_eq!((&program["type"], &program["logType"]), (&json!(CUSTOM), &json!("reading")));
         assert_eq!(program["media"]["title"]["contentTitleNative"], "Anki");
 
