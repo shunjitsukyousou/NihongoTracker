@@ -1,5 +1,4 @@
 import { CircleAlert, RefreshCw } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiError';
 import Button from './Button';
 
@@ -19,8 +18,6 @@ function QueryError({
   retrying = false,
   className = '',
 }: QueryErrorProps) {
-  const { t } = useTranslation('common');
-
   return (
     <div
       role="alert"
@@ -28,12 +25,12 @@ function QueryError({
     >
       <CircleAlert className="h-8 w-8 text-error" aria-hidden="true" />
       <p className="text-base-content/80">
-        {error ? getApiErrorMessage(error) : t('errors.loadFailed')}
+        {error ? getApiErrorMessage(error) : 'This content could not be loaded.'}
       </p>
       {onRetry && (
         <Button size="sm" loading={retrying} onClick={onRetry}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          {t('errors.retry')}
+          Try again
         </Button>
       )}
     </div>

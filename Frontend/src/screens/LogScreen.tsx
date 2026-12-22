@@ -53,9 +53,6 @@ import {
 import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from '../components/PlaylistSelectorModal';
-import type { ValidationKey } from '../utils/validation';
-import { useValidationText } from '../hooks/useValidationText';
-import { useTranslation } from 'react-i18next';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { useTimezone } from '../hooks/useTimezone';
 import { pickedDayToUtc } from '../utils/timezone';
@@ -63,6 +60,7 @@ import { useNavigate } from 'react-router-dom';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
+import { plural } from '../utils/plural';
 
 interface logDataType {
   type: ILog['type'] | null;
@@ -227,9 +225,6 @@ const getDeckForVolume = (
 };
 
 function LogScreen() {
-  const { t } = useTranslation(['logs', 'common']);
-  const { t: tCommon } = useTranslation('common');
-  const vt = useValidationText();
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   // Keep the route choice with its VN, so a change of media clears it.
   const [vnRouteState, setVnRouteState] = useState<{
@@ -257,7 +252,7 @@ function LogScreen() {
     videoQueue.length
   );
   const clearNativeDirty = useNativeUnsavedChanges(hasDraft);
-  const [errors, setErrors] = useState<Record<string, ValidationKey>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const parsedDateInput = parseDateValue(dateInput);
   const isDateInputInvalid =
@@ -363,15 +358,15 @@ function LogScreen() {
       } catch (err) {
         toast.error(
           err instanceof AxiosError
-            ? (err.response?.data?.message ?? t('toast.playlistLoadFailed'))
-            : t('toast.playlistLoadFailed')
+            ? (err.response?.data?.message ?? 'Failed to load playlist')
+            : 'Failed to load playlist'
         );
         setPlaylistModalOpen(false);
       } finally {
         setIsFetchingPlaylist(false);
       }
     },
-    [t]
+    []
   );
 
   const handlePlaylistConfirm = useCallback(
@@ -449,10 +444,7 @@ function LogScreen() {
       invalidateLogScreenQueries(queryClient, 'video', user?.username);
 
       toast.success(
-        t('toast.playlistLogged', {
-          count: selected.length,
-          logged: loggedCount,
-        })
+        `Logged ${loggedCount} of ${selected.length} playlist ${plural(selected.length, 'video', 'videos')}`
       );
     },
     [
@@ -460,7 +452,6 @@ function LogScreen() {
       user?.username,
       language.chosen,
       playlistResult?.playlistTitle,
-      t,
       timezone,
     ]
   );
@@ -550,7 +541,7 @@ function LogScreen() {
     }
     const entries = collectVideoEntries();
     if (!entries) {
-      toast.error(t('toast.fixValidation'));
+      toast.error('Please fix validation errors');
       return;
     }
     setVideoQueue(entries);
@@ -562,7 +553,7 @@ function LogScreen() {
   const handleEditVideo = (key: number) => {
     const entries = collectVideoEntries();
     if (!entries) {
-      toast.error(t('toast.fixValidation'));
+      toast.error('Please fix validation errors');
       return;
     }
     const index = entries.findIndex((entry) => entry.key === key);
@@ -628,7 +619,7 @@ function LogScreen() {
 
     const loggedCount = entries.length - failed.length;
     if (loggedCount === 0) {
-      toast.error(tCommon('errors.generic'));
+      toast.error('An error occurred');
       return;
     }
 
@@ -647,10 +638,7 @@ function LogScreen() {
     invalidateProgressQueries(queryClient);
     invalidateLogScreenQueries(queryClient, 'video', user?.username);
 
-    const message = t('toast.videosLogged', {
-      count: entries.length,
-      logged: loggedCount,
-    });
+    const message = `Logged ${loggedCount} of ${entries.length} ${plural(entries.length, 'video', 'videos')}`;
     if (failed.length) {
       toast.warning(message);
     } else {
@@ -761,7 +749,7 @@ function LogScreen() {
       const errorMessage =
         error instanceof AxiosError
           ? error.response?.data.message
-          : tCommon('errors.generic');
+          : 'An error occurred';
       toast.error(errorMessage);
     },
   });
@@ -921,12 +909,12 @@ function LogScreen() {
 
     if (logData.type === 'video' && videoQueue.length > 0) {
       if (isDateInputInvalid) {
-        toast.error(t('create.invalidDate'));
+        toast.error('Enter a valid date on or before today (YYYY-MM-DD)');
         return;
       }
       const entries = collectVideoEntries();
       if (!entries) {
-        toast.error(t('toast.fixValidationAll'));
+        toast.error('Please fix all validation errors before submitting');
         return;
       }
       void submitVideoQueue(entries);
@@ -961,12 +949,12 @@ function LogScreen() {
     setErrors(validation.errors);
 
     if (!validation.isValid) {
-      toast.error(t('toast.fixValidationAll'));
+      toast.error('Please fix all validation errors before submitting');
       return;
     }
 
     if (isDateInputInvalid) {
-      toast.error(t('create.invalidDate'));
+      toast.error('Enter a valid date on or before today (YYYY-MM-DD)');
       return;
     }
 
@@ -1051,12 +1039,12 @@ function LogScreen() {
 
   useEffect(() => {
     if (searchError)
-      toast.error(t('toast.searchError', { message: searchError.message }));
-  }, [searchError, t]);
+      toast.error(`Search error: ${searchError.message}`);
+  }, [searchError]);
 
-  const logTypeOptions = LOG_TYPE_OPTIONS.map(({ value, labelKey }) => ({
+  const logTypeOptions = LOG_TYPE_OPTIONS.map(({ value, label }) => ({
     value,
-    label: tCommon(labelKey),
+    label,
   }));
 
   const isSeriesType = logData.type === 'anime' || logData.type === 'tv show';
@@ -1080,7 +1068,7 @@ function LogScreen() {
           className="flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer"
           onClick={() => handleEditVideo(entry.key)}
           disabled={isBatchLogging}
-          title={t('create.videoEdit')}
+          title="Edit video"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-base-300 text-xs font-semibold">
             {position}
@@ -1102,23 +1090,23 @@ function LogScreen() {
             </span>
             <span className="block truncate text-xs text-base-content/70">
               <span className="sm:hidden">
-                {t('create.videoMinutes', { minutes })} ·{' '}
+                {`${minutes} min`} ·{' '}
               </span>
               {data.youtubeChannelInfo?.channelTitle ??
-                t('create.videoCustomTitle')}
+                'Custom title'}
             </span>
           </span>
         </button>
         <span className="badge badge-ghost hidden sm:inline-flex gap-1 shrink-0">
           <Clock className="w-3 h-3" />
-          {t('create.videoMinutes', { minutes })}
+          {`${minutes} min`}
         </span>
         <div className="flex shrink-0">
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-square"
-            aria-label={t('create.videoEdit')}
-            title={t('create.videoEdit')}
+            aria-label="Edit video"
+            title="Edit video"
             onClick={() => handleEditVideo(entry.key)}
             disabled={isBatchLogging}
           >
@@ -1127,8 +1115,8 @@ function LogScreen() {
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-square"
-            aria-label={t('create.videoQueueRemove')}
-            title={t('create.videoQueueRemove')}
+            aria-label="Remove video"
+            title="Remove video"
             onClick={() => removeQueuedVideo(entry.key)}
             disabled={isBatchLogging}
           >
@@ -1201,13 +1189,13 @@ function LogScreen() {
         <div className="w-full max-w-6xl">
           <form onSubmit={logSubmit} className="native-log-form space-y-8" onChangeCapture={() => { if (isMobileApp()) setNativeDirty(true); }}>
             <div className="text-center">
-              <h1 className="text-4xl font-bold mb-2">{t('create.title')}</h1>
-              <p className="text-base-content/70">{t('create.subtitle')}</p>
+              <h1 className="text-4xl font-bold mb-2">Log Your Immersion</h1>
+              <p className="text-base-content/70">Log what you read, watch, play, or hear</p>
             </div>
 
             <div className="card surface">
               <div className="card-body">
-                <h2 className="card-title">{t('create.stepType')}</h2>
+                <h2 className="card-title">1. What did you immerse in today?</h2>
                 <div
                   className={`grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 md:gap-4 p-2 rounded-lg ${
                     errors.type ? 'border-2 border-error' : ''
@@ -1241,7 +1229,7 @@ function LogScreen() {
                 </div>
                 {errors.type && (
                   <div className="text-error text-sm mt-2 flex items-center gap-1">
-                    <CircleX /> {vt(errors.type)}
+                    <CircleX /> {errors.type}
                   </div>
                 )}
               </div>
@@ -1252,7 +1240,7 @@ function LogScreen() {
                 <div className="lg:col-span-3 space-y-6">
                   <div className="card surface">
                     <div className="card-body">
-                      <h2 className="card-title">{t('create.stepDetails')}</h2>
+                      <h2 className="card-title">2. Fill in the details</h2>
                       {hasVideoQueue && activeVideoIndex > 0 && (
                         <ul className="space-y-2">
                           {videoQueue
@@ -1276,13 +1264,11 @@ function LogScreen() {
                               {activeVideoIndex + 1}
                             </span>
                             <span className="font-semibold">
-                              {t('create.videoNumber', {
-                                number: activeVideoIndex + 1,
-                              })}
+                              {`Video ${activeVideoIndex + 1}`}
                             </span>
                             {hasVideoQueue && (
                               <span className="badge badge-primary badge-soft badge-sm">
-                                {t('create.videoEditing')}
+                                Editing
                               </span>
                             )}
                           </div>
@@ -1294,7 +1280,7 @@ function LogScreen() {
                               disabled={isBatchLogging}
                             >
                               <Trash2 className="w-4 h-4" />
-                              {t('create.videoClear')}
+                              Clear
                             </button>
                           )}
                         </div>
@@ -1302,8 +1288,8 @@ function LogScreen() {
                       <Field
                         label={
                           logData.type === 'video'
-                            ? t('create.videoUrlLabel')
-                            : t('create.mediaName')
+                            ? 'YouTube URL or Video Title'
+                            : 'Media Name'
                         }
                       >
                         <div className="relative">
@@ -1312,8 +1298,8 @@ function LogScreen() {
                             type="text"
                             placeholder={
                               logData.type === 'video'
-                                ? t('create.videoPlaceholder')
-                                : t('create.mediaPlaceholder')
+                                ? 'https://youtube.com/watch?v=... or video title'
+                                : 'Search for media...'
                             }
                             className={`input w-full pr-10 ${
                               errors.mediaName
@@ -1356,7 +1342,7 @@ function LogScreen() {
                         {errors.mediaName && (
                           <label className="label">
                             <span className="text-error flex items-center gap-1">
-                              <CircleX /> {vt(errors.mediaName)}
+                              <CircleX /> {errors.mediaName}
                             </span>
                           </label>
                         )}
@@ -1450,8 +1436,8 @@ function LogScreen() {
                               <Spinner size="sm" />
                               <span>
                                 {logData.type === 'video'
-                                  ? t('create.searchingYoutube')
-                                  : t('create.searching')}
+                                  ? 'Searching YouTube...'
+                                  : 'Searching...'}
                               </span>
                             </div>
                           )}
@@ -1463,8 +1449,8 @@ function LogScreen() {
                                 <Info />
                                 <span>
                                   {logData.type === 'video'
-                                    ? t('create.noYoutubeResults')
-                                    : t('create.noResults')}
+                                    ? 'No YouTube video found. Make sure you entered a valid YouTube URL.'
+                                    : 'No results found. You can still create a log with this name.'}
                                 </span>
                               </div>
                             )}
@@ -1472,10 +1458,10 @@ function LogScreen() {
                       </Field>
 
                       <Field
-                        label={t('create.customDescription')}
+                        label="Custom Description (Optional)"
                         aside={
                           <span className="inline-flex items-center gap-1">
-                            {t('create.markdownSupported')}
+                            Markdown supported
                             <MentionButton
                               className="btn btn-ghost btn-xs btn-square"
                               value={logData.description ?? ''}
@@ -1490,7 +1476,7 @@ function LogScreen() {
                         <textarea
                           ref={descriptionRef}
                           className="textarea w-full"
-                          placeholder={t('create.notesPlaceholder')}
+                          placeholder="Add your own notes about this log"
                           rows={3}
                           onChange={(e) =>
                             handleInputChange('description', e.target.value)
@@ -1502,13 +1488,11 @@ function LogScreen() {
                       <div className="space-y-4">
                         {isSeriesType && (
                           <Field
-                            label={t('create.episodesWatched')}
+                            label="Episodes Watched"
                             aside={
                               logData.customDuration ? (
                                 <span className="text-warning">
-                                  {t('create.episodeDurationBadge', {
-                                    minutes: logData.customDuration,
-                                  })}
+                                  {`Episode Duration: ${logData.customDuration} min`}
                                 </span>
                               ) : null
                             }
@@ -1518,7 +1502,7 @@ function LogScreen() {
                               min="1"
                               max="1000"
                               onInput={preventNegativeValues}
-                              placeholder={t('create.episodesPlaceholder')}
+                              placeholder="Number of episodes"
                               className={`input w-full ${
                                 errors.episodes
                                   ? 'input-error'
@@ -1550,7 +1534,7 @@ function LogScreen() {
                             {errors.episodes && (
                               <label className="label">
                                 <span className="text-error flex items-center gap-1">
-                                  <CircleX /> {vt(errors.episodes)}
+                                  <CircleX /> {errors.episodes}
                                 </span>
                               </label>
                             )}
@@ -1558,14 +1542,7 @@ function LogScreen() {
                               <div className="alert alert-success mt-2">
                                 <CircleCheck />
                                 <span>
-                                  {t('create.autoCalculatedTime', {
-                                    hours: autoCalculatedTime.hours,
-                                    minutes: autoCalculatedTime.minutes,
-                                    episodes: logData.watchedEpisodes,
-                                    duration:
-                                      logData.customDuration ||
-                                      logData.duration,
-                                  })}
+                                  {`Auto-calculated time: ${autoCalculatedTime.hours}h ${autoCalculatedTime.minutes}m (${logData.watchedEpisodes} × ${logData.customDuration || logData.duration} min)`}
                                 </span>
                               </div>
                             ) : null}
@@ -1573,9 +1550,7 @@ function LogScreen() {
                               <div className="alert alert-info mt-2">
                                 <Info />
                                 <span>
-                                  {t('create.totalEpisodes', {
-                                    total: logData.episodes,
-                                  })}
+                                  {`Total episodes: ${logData.episodes}`}
                                 </span>
                               </div>
                             )}
@@ -1584,14 +1559,14 @@ function LogScreen() {
 
                         {logData.type === 'tv show' && !logData.duration && (
                           <Field
-                            label={t('create.episodeDuration')}
-                            aside={t('create.durationHint')}
+                            label="Episode Duration (minutes)"
+                            aside="Needed to calculate time"
                           >
                             <input
                               type="number"
                               min="1"
                               max="300"
-                              placeholder={t('create.durationPlaceholder')}
+                              placeholder="Episode duration in minutes"
                               className="input w-full"
                               onChange={(e) => {
                                 const customDuration = Number(e.target.value);
@@ -1615,13 +1590,13 @@ function LogScreen() {
 
                         {showTimeInMain && (
                           <Field
-                            label={t('create.timeSpent')}
+                            label="Time Spent"
                             aside={
                               ['video', 'audio', 'movie'].includes(
                                 logData.type || ''
                               ) && (
                                 <span className="text-warning">
-                                  {t('create.required')}
+                                  Required
                                 </span>
                               )
                             }
@@ -1632,7 +1607,7 @@ function LogScreen() {
                                   type="number"
                                   min="0"
                                   max="24"
-                                  placeholder={t('create.hoursPlaceholder')}
+                                  placeholder="Hours"
                                   className={`input w-full ${
                                     errors.hours || errors.time
                                       ? 'input-error'
@@ -1653,7 +1628,7 @@ function LogScreen() {
                                   type="number"
                                   min="0"
                                   max="1440"
-                                  placeholder={t('create.minutesPlaceholder')}
+                                  placeholder="Minutes"
                                   className={`input w-full ${
                                     errors.minutes || errors.time
                                       ? 'input-error'
@@ -1676,11 +1651,7 @@ function LogScreen() {
                               <label className="label">
                                 <span className="text-error flex items-center gap-1">
                                   <CircleX />
-                                  {vt(
-                                    errors.time ||
-                                      errors.hours ||
-                                      errors.minutes
-                                  )}
+                                  {errors.time || errors.hours || errors.minutes}
                                 </span>
                               </label>
                             )}
@@ -1688,13 +1659,13 @@ function LogScreen() {
                         )}
 
                         {showCharsInMain && (
-                          <Field label={t('create.charsRead')}>
+                          <Field label="Characters Read">
                             <input
                               type="number"
                               min="0"
                               max="1000000"
                               onInput={preventNegativeValues}
-                              placeholder={t('create.charsPlaceholder')}
+                              placeholder="Number of characters"
                               className={`input w-full ${
                                 errors.chars
                                   ? 'input-error'
@@ -1713,7 +1684,7 @@ function LogScreen() {
                             {errors.chars && (
                               <label className="label">
                                 <span className="text-error flex items-center gap-1">
-                                  <CircleX /> {vt(errors.chars)}
+                                  <CircleX /> {errors.chars}
                                 </span>
                               </label>
                             )}
@@ -1741,7 +1712,7 @@ function LogScreen() {
 
                         {(logData.type === 'manga' ||
                           logData.type === 'light-novel') && (
-                          <Field label={t('create.volume')}>
+                          <Field label="Volume">
                             <div className="flex items-center gap-2">
                               <input
                                 type="number"
@@ -1774,13 +1745,13 @@ function LogScreen() {
                         )}
 
                         {showPagesInMain && (
-                          <Field label={t('create.pagesRead')}>
+                          <Field label="Pages Read">
                             <input
                               type="number"
                               min="0"
                               max="10000"
                               onInput={preventNegativeValues}
-                              placeholder={t('create.pagesPlaceholder')}
+                              placeholder="Number of pages"
                               className={`input w-full ${
                                 errors.pages
                                   ? 'input-error'
@@ -1799,7 +1770,7 @@ function LogScreen() {
                             {errors.pages && (
                               <label className="label">
                                 <span className="text-error flex items-center gap-1">
-                                  <CircleX /> {vt(errors.pages)}
+                                  <CircleX /> {errors.pages}
                                 </span>
                               </label>
                             )}
@@ -1830,14 +1801,12 @@ function LogScreen() {
                         >
                           <span className="flex items-center gap-2">
                             <Plus className="w-5 h-5" />
-                            {t('create.addAnotherVideo')}
+                            Add another video
                           </span>
                           <span className="text-xs font-normal opacity-70">
                             {isCurrentVideoEmpty
-                              ? t('create.addAnotherVideoEmptyHint')
-                              : t('create.addAnotherVideoHint', {
-                                  number: activeVideoIndex + 1,
-                                })}
+                              ? 'Fill in this video first'
+                              : `Save video ${activeVideoIndex + 1} and start the next one`}
                           </span>
                         </button>
                       )}
@@ -1845,7 +1814,7 @@ function LogScreen() {
                       {hasVideoQueue && (
                         <div className="flex items-center gap-2 text-sm text-base-content/70">
                           <Info className="w-4 h-4 shrink-0" />
-                          <span>{t('create.videoQueueSharedHint')}</span>
+                          <span>Date and tags apply to all videos</span>
                         </div>
                       )}
 
@@ -1858,11 +1827,11 @@ function LogScreen() {
                           }
                         />
                         <div className="collapse-title font-medium">
-                          {t('create.advancedOptions')}
+                          Advanced Options
                         </div>
                         <div className="collapse-content space-y-4">
                           {isAdvancedOptions && isSeriesType && (
-                            <Field label={t('create.episodeDuration')}>
+                            <Field label="Episode Duration (minutes)">
                               <input
                                 type="number"
                                 min="1"
@@ -1870,7 +1839,7 @@ function LogScreen() {
                                 placeholder={
                                   logData.duration
                                     ? `${logData.duration}`
-                                    : t('create.episodeDurationPlaceholder')
+                                    : 'Episode duration'
                                 }
                                 className="input"
                                 onChange={(e) => {
@@ -1892,15 +1861,13 @@ function LogScreen() {
                               />
                               {logData.duration ? (
                                 <p className="label flex flex-col items-start gap-1">
-                                  {t('create.defaultDuration', {
-                                    minutes: logData.duration,
-                                  })}
+                                  {`Default: ${logData.duration} min`}
                                 </p>
                               ) : null}
                             </Field>
                           )}
                           {!showEpisodesInMain && (
-                            <Field label={t('create.episodesWatchedOptional')}>
+                            <Field label="Episodes Watched (optional)">
                               <input
                                 type="number"
                                 min="0"
@@ -1917,13 +1884,13 @@ function LogScreen() {
                             </Field>
                           )}
                           {!showTimeInMain && (
-                            <Field label={t('create.timeSpentOptional')}>
+                            <Field label="Time Spent (optional)">
                               <div className="flex gap-2">
                                 <input
                                   type="number"
                                   min="0"
                                   className="input w-1/2"
-                                  placeholder={t('create.hoursPlaceholder')}
+                                  placeholder="Hours"
                                   value={logData.hours || ''}
                                   onInput={preventNegativeValues}
                                   onChange={(e) =>
@@ -1938,7 +1905,7 @@ function LogScreen() {
                                   min="0"
                                   max="59"
                                   className="input w-1/2"
-                                  placeholder={t('create.minutesPlaceholder')}
+                                  placeholder="Minutes"
                                   value={logData.minutes || ''}
                                   onInput={preventNegativeValues}
                                   onChange={(e) =>
@@ -1952,7 +1919,7 @@ function LogScreen() {
                             </Field>
                           )}
                           {!showCharsInMain && (
-                            <Field label={t('create.charsReadOptional')}>
+                            <Field label="Characters Read (optional)">
                               <input
                                 type="number"
                                 min="0"
@@ -1969,7 +1936,7 @@ function LogScreen() {
                             </Field>
                           )}
                           {!showPagesInMain && (
-                            <Field label={t('create.pagesReadOptional')}>
+                            <Field label="Pages Read (optional)">
                               <input
                                 type="number"
                                 min="0"
@@ -2005,13 +1972,13 @@ function LogScreen() {
                               />
                               <div className="flex flex-col">
                                 <span className="font-medium">
-                                  {t('create.unknownDate')}
+                                  Unknown date
                                 </span>
                               </div>
                             </label>
                           </div>
                           {!logData.unknownDate && (
-                            <Field label={t('create.date')}>
+                            <Field label="Date">
                               <DatePickerInput
                                 value={dateInput}
                                 onChange={(nextValue) => {
@@ -2028,13 +1995,13 @@ function LogScreen() {
                                   );
                                 }}
                                 max={formatDateValue(new Date())}
-                                placeholder={t('create.datePlaceholder')}
-                                ariaLabel={t('create.date')}
+                                placeholder="YYYY-MM-DD (defaults to today)"
+                                ariaLabel="Date"
                                 className={isDateInputInvalid ? 'input-error' : ''}
                               />
                               {isDateInputInvalid && (
                                 <p className="mt-1 text-sm text-error">
-                                  {t('create.invalidDate')}
+                                  Enter a valid date on or before today (YYYY-MM-DD)
                                 </p>
                               )}
                             </Field>
@@ -2048,13 +2015,13 @@ function LogScreen() {
                 <div className="lg:col-span-2">
                   <div className="card surface sticky top-[calc(var(--site-header-offset)+1rem)] follow-site-header">
                     <div className="card-body">
-                      <h2 className="card-title">{t('create.preview')}</h2>
+                      <h2 className="card-title">Preview</h2>
                       <div className="flex flex-col items-center justify-center min-h-[300px] surface-muted p-4">
                         {logData.img ? (
                           <div className="w-full text-center">
                             <OfflineImage
                               src={logData.img}
-                              alt={t('create.selectedMediaAlt')}
+                              alt="Selected Media"
                               className={`max-h-64 mx-auto rounded-lg shadow-lg mb-4 ${
                                 (logData.type === 'vn'
                                   ? (logData.isAdultImage ?? false)
@@ -2087,8 +2054,8 @@ function LogScreen() {
                             <Info className="w-12 h-12 mx-auto mb-4" />
                             <p>
                               {logData.type
-                                ? t('create.previewEmpty')
-                                : t('create.previewNoType')}
+                                ? 'Search for media to see a preview'
+                                : 'Select a log type to get started'}
                             </p>
                           </div>
                         )}
@@ -2105,7 +2072,7 @@ function LogScreen() {
                   <TagSelector
                     selectedTags={selectedTags}
                     onChange={setSelectedTags}
-                    label={t('create.tagsLabel')}
+                    label="Tags (Optional)"
                   />
                 </div>
               </div>
@@ -2114,25 +2081,18 @@ function LogScreen() {
             {logData.type && (
               <div className="native-log-submit card surface">
                 <div className="card-body items-center text-center">
-                  <h2 className="card-title">{t('create.stepReady')}</h2>
+                  <h2 className="card-title">3. Ready to log?</h2>
                   {hasVideoQueue ? (
                     <div className="flex flex-wrap justify-center gap-2">
                       <span className="badge badge-primary badge-soft badge-lg gap-1">
                         <Clapperboard className="w-4 h-4" />
-                        {t('create.videoSummaryCount', {
-                          count: videoTotalCount,
-                        })}
+                        {`${videoTotalCount} ${plural(videoTotalCount, 'video', 'videos')}`}
                       </span>
                       <span className="badge badge-primary badge-soft badge-lg gap-1">
                         <Clock className="w-4 h-4" />
                         {videoTotalMinutes < 60
-                          ? t('create.videoSummaryMinutes', {
-                              minutes: videoTotalMinutes,
-                            })
-                          : t('create.videoSummaryTime', {
-                              hours: Math.floor(videoTotalMinutes / 60),
-                              minutes: videoTotalMinutes % 60,
-                            })}
+                          ? `${videoTotalMinutes} min total`
+                          : `${Math.floor(videoTotalMinutes / 60)} h ${videoTotalMinutes % 60} min total`}
                       </span>
                     </div>
                   ) : null}
@@ -2148,12 +2108,10 @@ function LogScreen() {
                         <CircleCheck className="w-6 h-6" />
                       )}
                       {isLogCreating || isBatchLogging
-                        ? t('create.submitting')
+                        ? 'Logging...'
                         : hasVideoQueue
-                          ? t('create.submitVideos', {
-                              count: videoTotalCount,
-                            })
-                          : t('create.submit')}
+                          ? `Log ${videoTotalCount} ${plural(videoTotalCount, 'video', 'videos')}`
+                          : 'Create Log'}
                     </button>
                   </div>
                 </div>
@@ -2184,8 +2142,8 @@ function LogScreen() {
             <div className="flex-1">
               <p className="text-sm font-semibold">
                 {playlistModalOpen
-                  ? t('create.loggingPlaylist')
-                  : t('create.loggingVideos')}
+                  ? 'Logging playlist videos…'
+                  : 'Logging videos…'}
               </p>
               <progress
                 className="progress progress-primary w-full mt-1"

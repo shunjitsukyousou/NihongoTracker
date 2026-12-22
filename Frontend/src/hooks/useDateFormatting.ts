@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next';
 import { useTimezone } from './useTimezone';
 import {
   formatDateInTimezone,
@@ -7,14 +6,11 @@ import {
   isSameDayInTimezone,
   getCurrentTimeInTimezone,
   getDayBoundsInTimezone,
+  getLocale,
 } from '../utils/timezone';
 
 export function useDateFormatting() {
   const { timezone } = useTimezone();
-  // Subscribing to the language matters even though the formatters read the
-  // i18next singleton themselves: without it, a component that formats dates
-  // but never calls `t` would keep rendering stale text after a switch.
-  const { i18n } = useTranslation();
 
   const formatDate = (
     date: Date | string,
@@ -60,7 +56,7 @@ export function useDateFormatting() {
 
   const formatNumber = (value: number, options?: Intl.NumberFormatOptions) => {
     try {
-      return new Intl.NumberFormat(i18n.language || 'en', options).format(
+      return new Intl.NumberFormat(getLocale(), options).format(
         value
       );
     } catch {
@@ -70,7 +66,6 @@ export function useDateFormatting() {
 
   return {
     timezone,
-    language: i18n.language,
     formatNumber,
     formatDate,
     formatRelativeDate,

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { MonitorPlay, Settings2 } from 'lucide-react';
 import Button from '../ui/Button';
@@ -12,7 +11,6 @@ import { useProgramStatus } from '../../hooks/useProgramStatus';
 
 /** The Launch button of a media page. It shows only in the app on the computer. */
 export default function ProgramActions({ media }: { media: IMediaDocument }) {
-  const { t } = useTranslation('desktop');
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const status = useProgramStatus();
@@ -28,7 +26,7 @@ export default function ProgramActions({ media }: { media: IMediaDocument }) {
     mutationFn: () => launchProgramFn(media.type, media.contentId),
     onSuccess: (launched) => {
       queryClient.setQueryData(['programs', media.type, media.contentId], launched);
-      toast.success(t('programs.launched', { name: media.title.contentTitleNative }));
+      toast.success(`${media.title.contentTitleNative} started`);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
@@ -47,15 +45,15 @@ export default function ProgramActions({ media }: { media: IMediaDocument }) {
             onClick={() => launch.mutate()}
           >
             <MonitorPlay className="size-4" />
-            {t('programs.launch')}
+            Launch
           </Button>
           <Button
             className="join-item"
             variant="accent"
             appearance="outline"
             shape="square"
-            aria-label={t('programs.edit')}
-            title={t('programs.edit')}
+            aria-label="Edit program"
+            title="Edit program"
             onClick={() => setEditing(true)}
           >
             <Settings2 className="size-4" />
@@ -64,7 +62,7 @@ export default function ProgramActions({ media }: { media: IMediaDocument }) {
       ) : (
         <Button appearance="outline" block onClick={() => setEditing(true)}>
           <MonitorPlay className="size-4" />
-          {t('programs.link')}
+          Link program
         </Button>
       )}
       <ProgramModal

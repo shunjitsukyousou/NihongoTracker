@@ -1,6 +1,5 @@
 import Spinner from './ui/Spinner';
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
 import { IPlaylistVideo, IPlaylistResult } from '../api/trackerApi';
 import Field from './ui/Field';
 import {
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
+import { plural } from '../utils/plural';
 
 // ─── Per-video overrides ──────────────────────────────────────────────────────
 
@@ -68,7 +68,6 @@ interface VideoEditorProps {
 }
 
 function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
-  const { t } = useTranslation('logs');
   const [local, setLocal] = useState<VideoOverride>({ ...override });
   const [showCal, setShowCal] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -102,7 +101,7 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
 
   return (
     <div className="bg-base-300 rounded-lg p-3 mt-2 space-y-3 border border-base-content/10">
-      <Field label={t('playlist.description')}>
+      <Field label="Description">
         <input
           type="text"
           className="input input-sm w-full"
@@ -113,7 +112,7 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
         />
       </Field>
 
-      <Field label={t('playlist.durationMinutes')}>
+      <Field label="Duration (minutes)">
         <input
           type="number"
           min="0"
@@ -125,7 +124,7 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
         />
       </Field>
 
-      <Field label={t('playlist.date')}>
+      <Field label="Date">
         <div className="flex items-center gap-2 flex-wrap">
           <label className="flex items-center gap-1 cursor-pointer">
             <input
@@ -136,7 +135,7 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
                 setLocal((p) => ({ ...p, unknownDate: e.target.checked }))
               }
             />
-            <span className="text-xs">{t('playlist.unknownDate')}</span>
+            <span className="text-xs">Unknown date</span>
           </label>
           {!local.unknownDate && (
             <button
@@ -174,10 +173,10 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
           className="btn btn-ghost btn-xs"
           onClick={onClose}
         >
-          {t('playlist.cancel')}
+          Cancel
         </button>
         <button type="button" className="btn btn-primary btn-xs" onClick={save}>
-          <Check className="w-3 h-3" /> {t('playlist.save')}
+          <Check className="w-3 h-3" /> Save
         </button>
       </div>
     </div>
@@ -204,7 +203,6 @@ export default function PlaylistSelectorModal({
   onConfirm,
   isSubmitting = false,
 }: PlaylistSelectorModalProps) {
-  const { t } = useTranslation('logs');
   const [rows, setRows] = useState<PlaylistVideoWithOverride[]>([]);
   const [globalDate, setGlobalDate] = useState<Date>(new Date());
   const [showGlobalCal, setShowGlobalCal] = useState(false);
@@ -314,10 +312,10 @@ export default function PlaylistSelectorModal({
           <div className="min-w-0">
             <h2 className="text-lg font-bold truncate">
               {isFetching
-                ? t('playlist.fetching')
+                ? 'Fetching playlist…'
                 : playlistResult
                   ? playlistResult.playlistTitle
-                  : t('playlist.title')}
+                  : 'YouTube Playlist'}
             </h2>
             {!isFetching && playlistResult && (
               <p className="text-sm text-base-content/70 mt-0.5">
@@ -366,8 +364,8 @@ export default function PlaylistSelectorModal({
                 />
                 <span className="text-base font-medium">
                   {allSelected
-                    ? t('playlist.deselectAll')
-                    : t('playlist.selectAll')}
+                    ? 'Deselect all'
+                    : 'Select all'}
                 </span>
               </label>
 
@@ -375,7 +373,7 @@ export default function PlaylistSelectorModal({
 
               <div className="flex items-center gap-2 relative">
                 <span className="text-sm text-base-content/70">
-                  {t('playlist.dateForAll')}
+                  Date for all:
                 </span>
                 <button
                   ref={globalCalendarButtonRef}
@@ -409,7 +407,7 @@ export default function PlaylistSelectorModal({
                 const isEditing = editingIndex === idx;
                 const durationLabel = formatMinutes(override.durationMinutes);
                 const dateLabel = override.unknownDate
-                  ? t('playlist.unknownDate')
+                  ? 'Unknown date'
                   : override.date.toLocaleDateString();
 
                 return (
@@ -438,7 +436,7 @@ export default function PlaylistSelectorModal({
                       ) : (
                         <div className="w-28 h-16 rounded flex-shrink-0 bg-base-300 flex items-center justify-center">
                           <span className="text-base-content/70 text-xs">
-                            {t('playlist.noImage')}
+                            No img
                           </span>
                         </div>
                       )}
@@ -467,7 +465,7 @@ export default function PlaylistSelectorModal({
                         className={`btn btn-ghost btn-sm btn-circle flex-shrink-0 mt-0.5 ${
                           isEditing ? 'btn-active' : ''
                         }`}
-                        title={t('playlist.editEntry')}
+                        title="Edit duration, description, date"
                         onClick={() => setEditingIndex(isEditing ? null : idx)}
                       >
                         {isEditing ? (
@@ -499,7 +497,7 @@ export default function PlaylistSelectorModal({
                 onClick={onClose}
                 disabled={isSubmitting}
               >
-                {t('playlist.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -510,10 +508,10 @@ export default function PlaylistSelectorModal({
                 {isSubmitting ? (
                   <>
                     <Spinner size="xs" />
-                    {t('playlist.logging')}
+                    Logging…
                   </>
                 ) : (
-                  t('playlist.logVideos', { count: selectedCount })
+                  `Log ${selectedCount} ${plural(selectedCount, 'video', 'videos')}`
                 )}
               </button>
             </div>
@@ -522,9 +520,9 @@ export default function PlaylistSelectorModal({
 
         {!isFetching && !playlistResult && (
           <div className="flex flex-col items-center justify-center flex-1 py-16 gap-3 text-base-content/70">
-            <p className="text-sm">{t('playlist.noData')}</p>
+            <p className="text-sm">No playlist data available.</p>
             <button className="btn btn-ghost btn-sm" onClick={onClose}>
-              {t('playlist.close')}
+              Close
             </button>
           </div>
         )}

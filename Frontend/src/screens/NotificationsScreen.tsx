@@ -8,7 +8,6 @@ import {
 import { Link } from 'react-router-dom';
 import { Bell, Check, Clock3, ChevronRight, Inbox, Trash2 } from 'lucide-react';
 import { isMobileApp } from '../utils/nativeRuntime';
-import { useTranslation } from 'react-i18next';
 import {
   getNotificationBody,
   getNotificationLabel,
@@ -30,6 +29,7 @@ import {
   getNotificationIcon,
   getNotificationLink,
 } from '../utils/notifications';
+import { plural } from '../utils/plural';
 
 const PAGE_SIZE = 15;
 const MAX_BADGE_COUNT = 99;
@@ -44,7 +44,6 @@ const formatBadgeCount = (count: number): string => {
 };
 
 function NotificationsScreen() {
-  const { t } = useTranslation('notifications');
   const { formatRelativeDate } = useDateFormatting();
   const { user } = useUserDataStore();
   const queryClient = useQueryClient();
@@ -178,7 +177,7 @@ function NotificationsScreen() {
         <button
           type="button"
           className="absolute inset-y-0 left-0 w-12 rounded-l-lg rounded-r-none bg-error text-error-content border-r-4 border-r-primary -translate-x-full transition-transform duration-300 ease-out cursor-pointer hover:bg-error/90 group-hover:translate-x-0 group-hover:pointer-events-auto pointer-events-none flex items-center justify-center z-10"
-          title={t('item.delete')}
+          title="Delete notification"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -244,7 +243,7 @@ function NotificationsScreen() {
                       isUnread ? 'badge-primary' : 'badge-ghost'
                     }`}
                   >
-                    {isUnread ? t('item.unread') : t('item.read')}
+                    {isUnread ? 'Unread' : 'Read'}
                   </span>
                 </div>
 
@@ -286,11 +285,11 @@ function NotificationsScreen() {
           <div className="flex items-center justify-center gap-3 mb-2">
             <Bell className="w-10 h-10 text-primary" />
             <h1 className="text-4xl font-bold text-base-content">
-              {t('page.title')}
+              Notifications
             </h1>
           </div>
           <p className="text-base-content/70 max-w-lg mx-auto">
-            {t('page.subtitle')}
+            Browse every notification, including the ones you have already read.
           </p>
         </div>}
 
@@ -301,13 +300,13 @@ function NotificationsScreen() {
                 {!isMobileApp() && <div className="grid grid-cols-2 gap-2">
                   <div className="surface-muted p-3">
                     <div className="text-xs uppercase tracking-wider text-base-content/70">
-                      {t('summary.total')}
+                      Total
                     </div>
                     <div className="text-2xl font-semibold">{totalCount}</div>
                   </div>
                   <div className="surface-muted p-3">
                     <div className="text-xs uppercase tracking-wider text-base-content/70">
-                      {t('summary.unread')}
+                      Unread
                     </div>
                     <div className="text-2xl font-semibold">{unreadCount}</div>
                   </div>
@@ -322,21 +321,21 @@ function NotificationsScreen() {
                   }}
                   title={
                     unreadCount === 0
-                      ? t('summary.nothingUnread')
-                      : t('summary.markAsReadTitle')
+                      ? 'No unread notifications'
+                      : 'Mark all notifications as read'
                   }
                 >
                   <Check className="w-4 h-4" />
-                  {t('summary.markAsRead')}
+                  Mark as read
                 </button>
 
                 <button
                   className="btn btn-outline btn-sm gap-2 w-full"
                   onClick={() => markNotificationsAsUnreadMutation.mutate()}
-                  title={t('summary.markAsUnreadTitle')}
+                  title="Mark all notifications as unread"
                 >
                   <Inbox className="w-4 h-4" />
-                  {t('summary.markAsUnread')}
+                  Mark as unread
                 </button>
                 </div>
               </div>
@@ -347,13 +346,10 @@ function NotificationsScreen() {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-xl font-semibold text-base-content">
-                  {t('list.heading')}
+                  All notifications
                 </h2>
                 <p className="text-sm text-base-content/70 mt-0.5">
-                  {t('list.showing', {
-                    shown: notificationItems.length,
-                    count: totalCount,
-                  })}
+                  {`Showing ${notificationItems.length} of ${totalCount} ${plural(totalCount, 'notification', 'notifications')}`}
                 </p>
               </div>
             </div>
@@ -383,10 +379,10 @@ function NotificationsScreen() {
                     <Bell className="w-8 h-8 text-error" />
                   </div>
                   <h3 className="text-lg font-semibold">
-                    {t('list.error.title')}
+                    Unable to load notifications
                   </h3>
                   <p className="text-sm text-base-content/70 max-w-sm mt-1">
-                    {t('list.error.description')}
+                    Something went wrong while fetching your notifications. Please try again later.
                   </p>
                 </div>
               </div>
@@ -397,10 +393,10 @@ function NotificationsScreen() {
                     <Inbox className="w-10 h-10 text-base-content/70" />
                   </div>
                   <h3 className="text-xl font-semibold text-base-content mb-1">
-                    {t('list.empty.title')}
+                    All caught up
                   </h3>
                   <p className="text-sm text-base-content/70 max-w-sm">
-                    {t('list.empty.description')}
+                    You do not have any notifications right now.
                   </p>
                 </div>
               </div>
@@ -413,13 +409,13 @@ function NotificationsScreen() {
                 {isFetchingNextPage && (
                   <div className="flex items-center justify-center gap-2 text-sm text-base-content/70 py-4">
                     <Spinner size="xs" />
-                    {t('list.loadingMore')}
+                    Loading more...
                   </div>
                 )}
 
                 {!hasNextPage && notificationItems.length > 0 && (
                   <div className="text-center text-sm text-base-content/70 py-2">
-                    {t('list.endReached')}
+                    You have reached the end.
                   </div>
                 )}
               </div>
@@ -438,10 +434,10 @@ function NotificationsScreen() {
             </div>
             <div>
               <h3 className="font-bold text-lg text-base-content">
-                {t('deleteConfirm.title')}
+                Delete notification?
               </h3>
               <p className="text-sm text-base-content/70">
-                {t('deleteConfirm.description')}
+                This removes it from your notifications.
               </p>
             </div>
           </div>
@@ -460,7 +456,7 @@ function NotificationsScreen() {
               }
             />
             <span className="flex items-center gap-2 text-base-content/90">
-              {t('deleteConfirm.dontShowAgain')}
+              Don't show again
             </span>
           </label>
 
@@ -474,7 +470,7 @@ function NotificationsScreen() {
                 setDeleteConfirmDontShowAgain(false);
               }}
             >
-              {t('deleteConfirm.cancel')}
+              Cancel
             </button>
             <button
               type="button"
@@ -482,13 +478,13 @@ function NotificationsScreen() {
               onClick={handleConfirmDelete}
             >
               <Check className="w-4 h-4" />
-              {t('deleteConfirm.confirm')}
+              Delete
             </button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
           <button
-            aria-label={t('deleteConfirm.close')}
+            aria-label="Close delete confirmation"
             onClick={() => {
               setDeleteConfirmOpen(false);
               setDeleteConfirmItem(null);

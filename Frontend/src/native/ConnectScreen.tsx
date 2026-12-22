@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
@@ -20,7 +19,6 @@ import { computerAddress, parseComputerAddress } from '../utils/nativeRuntime';
 
 /** Connects the Android app to the server on the computer. */
 export default function ConnectScreen() {
-  const { t } = useTranslation('nav');
   const navigate = useNavigate();
   const { setUser, logout } = useUserDataStore();
   const [paired, setPaired] = useState(Boolean(getMobileAccessToken()));
@@ -34,9 +32,9 @@ export default function ConnectScreen() {
     networkMode: 'always',
     mutationFn: async () => {
       const origin = parseComputerAddress(address);
-      if (!origin) throw new Error(t('connect.badAddress'));
+      if (!origin) throw new Error('This address is not valid.');
       if (!(await answers(`${origin}/api/`)))
-        throw new Error(t('connect.noAnswer'));
+        throw new Error('The computer does not answer. Check the address, that NihongoTracker is open there, and that the phone is on the same Wi-Fi.');
       return paired && !code.trim()
         ? moveToAddress(origin)
         : pairPhone(origin, code.trim());
@@ -54,9 +52,9 @@ export default function ConnectScreen() {
   });
 
   const disconnect = async () => {
-    const confirmed = await confirmDialog(t('connect.disconnectMessage'), {
-      title: t('connect.disconnect'),
-      confirmLabel: t('connect.disconnect'),
+    const confirmed = await confirmDialog('You need a new code to connect again. Changes that the phone did not send yet wait until then.', {
+      title: 'Disconnect this phone',
+      confirmLabel: 'Disconnect this phone',
       destructive: true,
     });
     if (!confirmed) return;
@@ -67,8 +65,8 @@ export default function ConnectScreen() {
 
   return (
     <section className="native-auth mx-auto w-full max-w-md px-5 py-8">
-      <h2 className="text-3xl font-bold">{t('titles.connect')}</h2>
-      <p className="mt-2 text-base-content/70">{t('connect.intro')}</p>
+      <h2 className="text-3xl font-bold">Computer connection</h2>
+      <p className="mt-2 text-base-content/70">On your computer, open Settings, then Data Management, and turn on the Android app. Type the address and the code that it shows.</p>
       <form
         className="mt-6 space-y-3"
         onSubmit={(event) => {
@@ -76,7 +74,7 @@ export default function ConnectScreen() {
           connect.mutate();
         }}
       >
-        <Field label={t('connect.address')}>
+        <Field label="Address">
           {(id) => (
             <input
               id={id}
@@ -92,8 +90,8 @@ export default function ConnectScreen() {
           )}
         </Field>
         <Field
-          label={t('connect.code')}
-          hint={paired ? t('connect.codeHint') : undefined}
+          label="Code"
+          hint={paired ? 'Leave this empty to change only the address.' : undefined}
         >
           {(id) => (
             <input
@@ -120,7 +118,7 @@ export default function ConnectScreen() {
           block
           loading={connect.isPending}
         >
-          {t('connect.submit')}
+          Connect
         </Button>
       </form>
       {paired && (
@@ -131,7 +129,7 @@ export default function ConnectScreen() {
           className="mt-8"
           onClick={() => void disconnect()}
         >
-          {t('connect.disconnect')}
+          Disconnect this phone
         </Button>
       )}
     </section>

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { Pause, Play, Square, Timer, NotebookPen } from 'lucide-react';
 import QuickLog, { type QuickLogInitialValues } from '../components/QuickLog';
 import Button from '../components/ui/Button';
@@ -18,6 +17,7 @@ import {
 import { sessionElapsedMs } from '../native/sessionTimer';
 import { sessionMediaDocument } from '../native/useStartSession';
 import { haptic } from '../native/haptics';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 /** Return to the previous screen through the native back rules. */
 function goBack() {
@@ -31,8 +31,6 @@ function sessionLogValues(elapsedMs: number): QuickLogInitialValues {
 }
 
 export default function SessionTimerScreen() {
-  const { t } = useTranslation('android');
-  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const state = useSessionTimerStore((store) => store.state);
@@ -89,10 +87,10 @@ export default function SessionTimerScreen() {
       <div className="native-page">
         <div className="surface flex flex-col items-center gap-3 p-6 text-center">
           <Timer className="h-10 w-10 text-base-content/70" />
-          <h2 className="text-lg font-semibold">{t('sessionTimer.empty')}</h2>
-          <p className="text-sm text-base-content/70">{t('sessionTimer.emptyBody')}</p>
+          <h2 className="text-lg font-semibold">No active session</h2>
+          <p className="text-sm text-base-content/70">Start a session from a media page, from Home, or from Quick log.</p>
           <Link to="/" replace className={buttonClass({ variant: 'primary' })}>
-            {t('sessionTimer.goHome')}
+            Go to Home
           </Link>
         </div>
       </div>
@@ -123,11 +121,11 @@ export default function SessionTimerScreen() {
         )}
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-base-content/70">
-            {tCommon(`mediaTypes.${goalMediaTypeKey(state.media.type)}`)}
+            {MEDIA_TYPE_LABELS[goalMediaTypeKey(state.media.type)]}
           </p>
           <h2 className="line-clamp-2 font-semibold">{state.title}</h2>
           <p className="text-xs text-base-content/70">
-            {t('sessionTimer.startedAt', { time: startedAt })}
+            {`Started at ${startedAt}`}
           </p>
         </div>
       </Link>
@@ -136,7 +134,7 @@ export default function SessionTimerScreen() {
         <span
           className={`badge ${running ? 'badge-success' : 'badge-warning'}`}
         >
-          {running ? t('sessionTimer.running') : t('sessionTimer.paused')}
+          {running ? 'In progress' : 'Paused'}
         </span>
         <p
           className="font-mono text-[3.5rem] leading-none font-bold tabular-nums"
@@ -156,11 +154,11 @@ export default function SessionTimerScreen() {
           onClick={() => void toggle()}
         >
           {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-          {running ? t('sessionTimer.pause') : t('sessionTimer.resume')}
+          {running ? 'Pause' : 'Resume'}
         </Button>
         <Button variant="primary" size="lg" block onClick={() => void openLog()}>
           <NotebookPen className="h-5 w-5" />
-          {t('sessionTimer.log')}
+          Log session
         </Button>
         <Button
           appearance="ghost"
@@ -169,7 +167,7 @@ export default function SessionTimerScreen() {
           onClick={() => setDiscardOpen(true)}
         >
           <Square className="h-4 w-4" />
-          {t('sessionTimer.discard')}
+          Discard
         </Button>
       </div>
 
@@ -188,19 +186,19 @@ export default function SessionTimerScreen() {
       <Modal
         open={discardOpen}
         onClose={() => setDiscardOpen(false)}
-        title={t('sessionTimer.discardTitle')}
+        title="Discard this session?"
         actions={
           <>
             <Button appearance="ghost" onClick={() => setDiscardOpen(false)}>
-              {t('sessionTimer.keep')}
+              Keep session
             </Button>
             <Button variant="error" onClick={() => void discard()}>
-              {t('sessionTimer.discard')}
+              Discard
             </Button>
           </>
         }
       >
-        <p>{t('sessionTimer.discardBody')}</p>
+        <p>The timer stops and its time is not logged.</p>
       </Modal>
     </div>
   );

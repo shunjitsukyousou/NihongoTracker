@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import api from '../api/axiosConfig';
 import { saveOfflineSetting } from '../offline/offlineQueue';
@@ -21,6 +20,14 @@ import {
 } from '../utils/appTheme';
 import Field from './ui/Field';
 
+const THEME_COLOR_LABELS = {
+  primary: 'Primary',
+  accent: 'Accent',
+  background: 'Background',
+  foreground: 'Text',
+  secondary: 'Secondary',
+};
+
 const colorKeys = [
   'background',
   'foreground',
@@ -30,7 +37,6 @@ const colorKeys = [
 ] as const;
 
 export default function ThemeSwitcher() {
-  const { t } = useTranslation('settings');
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
   const hasCustomAccess = canManageCustomThemes(user);
@@ -136,10 +142,10 @@ export default function ThemeSwitcher() {
           queryKey: ['user', user.username],
         });
       }
-      toast.success(t('preferences.customTheme.saved'));
+      toast.success('Custom theme saved');
       return true;
     } catch {
-      toast.error(t('preferences.customTheme.failed'));
+      toast.error('Could not save custom theme');
       return false;
     } finally {
       setSaving(false);
@@ -157,7 +163,7 @@ export default function ThemeSwitcher() {
           item.name.toLowerCase() === trimmed.toLowerCase(),
       )
     ) {
-      toast.error(t('preferences.customTheme.invalidName'));
+      toast.error('Choose a unique theme name (up to 40 characters)');
       return;
     }
     if (!editingId && savedThemes.length >= 10) return;
@@ -194,14 +200,14 @@ export default function ThemeSwitcher() {
   const profileThemeLabel = profileBaseTheme
     ? formatThemeName(profileBaseTheme)
     : (savedThemes.find((item) => item.id === profileThemeId)?.name ??
-      t('preferences.profileTheme.none'));
+      'None');
 
   return (
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="dropdown w-full">
           <div tabIndex={0} role="button" className="btn w-full">
-            {t('preferences.theme')}:{' '}
+            Theme:{' '}
             {theme === 'custom'
               ? ((
                   savedThemes.find((item) => item.id === selectedId) ??
@@ -244,7 +250,7 @@ export default function ThemeSwitcher() {
         {hasProfileThemeAccess && (
           <div className="dropdown w-full">
             <div tabIndex={0} role="button" className="btn w-full">
-              {t('preferences.profileTheme.label')}: {profileThemeLabel}
+              Profile theme: {profileThemeLabel}
             </div>
             <ul
               tabIndex={0}
@@ -257,7 +263,7 @@ export default function ThemeSwitcher() {
                   disabled={saving}
                   onClick={() => void persistThemes(savedThemes, null)}
                 >
-                  {t('preferences.profileTheme.none')}
+                  None
                 </button>
               </li>
               {PROFILE_BASE_THEMES.map((item) => (
@@ -298,7 +304,7 @@ export default function ThemeSwitcher() {
         <div className="surface-muted space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">
-              {t('preferences.customTheme.title')}
+              Custom themes
             </h3>
             <span className="text-sm text-base-content/70">
               {savedThemes.length}/10
@@ -319,7 +325,7 @@ export default function ThemeSwitcher() {
                     className="btn btn-ghost btn-sm"
                     onClick={() => chooseTheme('custom', item.id)}
                   >
-                    {t('preferences.customTheme.use')}
+                    Use
                   </button>
                   <button
                     type="button"
@@ -330,7 +336,7 @@ export default function ThemeSwitcher() {
                       setPalette(item);
                     }}
                   >
-                    {t('preferences.customTheme.edit')}
+                    Edit
                   </button>
                   <button
                     type="button"
@@ -338,7 +344,7 @@ export default function ThemeSwitcher() {
                     disabled={saving}
                     onClick={() => void deleteTheme(item.id)}
                   >
-                    {t('preferences.customTheme.delete')}
+                    Delete
                   </button>
                 </li>
               ))}
@@ -346,7 +352,7 @@ export default function ThemeSwitcher() {
           )}
           {(editingId || savedThemes.length < 10) && (
             <div className="space-y-3">
-              <Field label={t('preferences.customTheme.name')} required>
+              <Field label="Theme name" required>
                 {(id) => (
                   <input
                     id={id}
@@ -359,7 +365,7 @@ export default function ThemeSwitcher() {
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 {colorKeys.map((key) => (
-                  <Field key={key} label={t(`preferences.customTheme.${key}`)}>
+                  <Field key={key} label={THEME_COLOR_LABELS[key]}>
                     {(id) => (
                       <div className="flex items-center gap-2">
                         <input
@@ -390,8 +396,8 @@ export default function ThemeSwitcher() {
                   onClick={() => void saveTheme()}
                 >
                   {saving
-                    ? t('preferences.customTheme.saving')
-                    : t('preferences.customTheme.save')}
+                    ? 'Saving...'
+                    : 'Save theme'}
                 </button>
                 {editingId && (
                   <button
@@ -403,7 +409,7 @@ export default function ThemeSwitcher() {
                       setPalette(DEFAULT_CUSTOM_THEME);
                     }}
                   >
-                    {t('preferences.customTheme.cancel')}
+                    Cancel
                   </button>
                 )}
               </div>

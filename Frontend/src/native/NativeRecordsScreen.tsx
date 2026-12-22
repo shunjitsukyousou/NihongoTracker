@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import { CalendarRange, NotebookPen, Plus, Search, X } from "lucide-react";
 import { getUserLogsFn } from "../api/trackerApi";
 import { useUserDataStore } from "../store/userData";
@@ -16,7 +15,7 @@ import InfiniteScrollSentinel from "../components/ui/InfiniteScrollSentinel";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import { useTimezone } from "../hooks/useTimezone";
 import { useNativePageState } from "./useNativePageState";
-import { getLogTypeLabelKey } from "../utils/logTypes";
+import { getLogTypeLabel } from "../utils/logTypes";
 
 const types: ILog["type"][] = [
   "anime",
@@ -40,9 +39,9 @@ interface Filters {
 }
 const emptyFilters: Filters = { search: "", type: "", start: "", end: "" };
 const PERIODS = [
-  { key: "today", days: 1, label: "native.today" },
-  { key: "week", days: 7, label: "native.last7Days" },
-  { key: "month", days: 30, label: "native.last30Days" },
+  { key: "today", days: 1, label: "Today" },
+  { key: "week", days: 7, label: "7 days" },
+  { key: "month", days: 30, label: "30 days" },
 ] as const;
 
 /** Format a day as YYYY-MM-DD in the given time zone. */
@@ -58,8 +57,6 @@ function periodRange(days: number, timeZone: string) {
 }
 
 export default function NativeRecordsScreen() {
-  const { t } = useTranslation("nav");
-  const { t: lt } = useTranslation("common");
   const user = useUserDataStore((store) => store.user);
   const [filters, setFilters] = useNativePageState<Filters>(
     "records:filters",
@@ -131,8 +128,8 @@ export default function NativeRecordsScreen() {
             <input
               type="search"
               className="grow"
-              placeholder={t("native.searchLogs")}
-              aria-label={t("native.searchLogs")}
+              placeholder="Search logs"
+              aria-label="Search logs"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
             />
@@ -140,7 +137,7 @@ export default function NativeRecordsScreen() {
               <button
                 type="button"
                 className="btn btn-ghost btn-xs btn-circle"
-                aria-label={t("native.reset")}
+                aria-label="Reset"
                 onClick={() => {
                   setSearchText("");
                   setFilters((current) => ({ ...current, search: "" }));
@@ -154,7 +151,7 @@ export default function NativeRecordsScreen() {
             appearance={customDates ? "solid" : "outline"}
             variant={customDates ? "primary" : "default"}
             shape="square"
-            aria-label={t("native.customDates")}
+            aria-label="Custom dates"
             aria-pressed={customDates}
             onClick={() => {
               setDraft(filters);
@@ -167,7 +164,7 @@ export default function NativeRecordsScreen() {
         <div
           className="native-chip-row flex gap-2 overflow-x-auto pb-1"
           role="group"
-          aria-label={t("native.filters")}
+          aria-label="Filters"
         >
           {PERIODS.map((period) => (
             <Button
@@ -186,7 +183,7 @@ export default function NativeRecordsScreen() {
                 }))
               }
             >
-              {t(period.label)}
+              {period.label}
             </Button>
           ))}
           {customDates && (
@@ -194,7 +191,7 @@ export default function NativeRecordsScreen() {
               size="sm"
               variant="primary"
               className="native-chip shrink-0 rounded-full"
-              aria-label={t("native.reset")}
+              aria-label="Reset"
               onClick={() =>
                 setFilters((current) => ({ ...current, start: "", end: "" }))
               }
@@ -207,7 +204,7 @@ export default function NativeRecordsScreen() {
         <div
           className="native-chip-row flex gap-2 overflow-x-auto pb-1"
           role="group"
-          aria-label={t("native.allTypes")}
+          aria-label="All media"
         >
           {["", ...types].map((type) => (
             <Button
@@ -220,8 +217,8 @@ export default function NativeRecordsScreen() {
               onClick={() => setFilters((current) => ({ ...current, type }))}
             >
               {type
-                ? lt(getLogTypeLabelKey(type as ILog["type"]) ?? "mediaTypes.other")
-                : t("native.allTypes")}
+                ? getLogTypeLabel(type as ILog["type"]) ?? "Other"
+                : "All media"}
             </Button>
           ))}
         </div>
@@ -236,10 +233,10 @@ export default function NativeRecordsScreen() {
       {query.isError && (
         <div className="alert alert-error flex flex-col items-start">
           <p>
-            {navigator.onLine ? t("native.unavailable") : t("native.offline")}
+            {navigator.onLine ? "This screen could not be loaded." : "Offline. You can view data already saved by the app."}
           </p>
           <Button onClick={() => void query.refetch()}>
-            {t("native.retry")}
+            Retry
           </Button>
         </div>
       )}
@@ -247,13 +244,13 @@ export default function NativeRecordsScreen() {
         <div className="surface p-6 text-center space-y-3">
           <NotebookPen className="mx-auto h-8 w-8 text-base-content/70" />
           <h2 className="font-semibold">
-            {filtered ? t("native.noResults") : t("native.emptyLogs")}
+            {filtered ? "No results for these filters" : "No logs yet"}
           </h2>
           <p className="text-sm text-base-content/70">
-            {t("native.emptyLogsHint")}
+            Save your first immersion session.
           </p>
           {filtered ? (
-            <Button onClick={resetFilters}>{t("native.reset")}</Button>
+            <Button onClick={resetFilters}>Reset</Button>
           ) : (
             <Link
               to="/log"
@@ -261,7 +258,7 @@ export default function NativeRecordsScreen() {
               className="btn btn-primary"
             >
               <Plus className="h-5 w-5" />
-              {t("native.logFirst")}
+              Log your first session
             </Link>
           )}
         </div>
@@ -299,14 +296,14 @@ export default function NativeRecordsScreen() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={t("native.customDates")}
+        title="Custom dates"
         actions={
           <>
             <Button
               appearance="ghost"
               onClick={() => setDraft({ ...draft, start: "", end: "" })}
             >
-              {t("native.reset")}
+              Reset
             </Button>
             <Button
               variant="primary"
@@ -319,25 +316,25 @@ export default function NativeRecordsScreen() {
                 setOpen(false);
               }}
             >
-              {t("native.apply")}
+              Apply
             </Button>
           </>
         }
       >
         <div className="space-y-4">
-          <Field label={t("native.startDate")}>
+          <Field label="From">
             <DatePickerInput
               value={draft.start}
               onChange={(start) => setDraft({ ...draft, start })}
-              ariaLabel={t("native.startDate")}
+              ariaLabel="From"
               max={draft.end || undefined}
             />
           </Field>
-          <Field label={t("native.endDate")}>
+          <Field label="Until">
             <DatePickerInput
               value={draft.end}
               onChange={(end) => setDraft({ ...draft, end })}
-              ariaLabel={t("native.endDate")}
+              ariaLabel="Until"
               min={draft.start || undefined}
             />
           </Field>

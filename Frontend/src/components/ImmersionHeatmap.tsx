@@ -5,7 +5,6 @@ import { toast } from 'react-toastify';
 import { getUserLogsFn } from '../api/trackerApi';
 import { useTimezone } from '../hooks/useTimezone';
 import { getLocale, shiftByDayStart } from '../utils/timezone';
-import { useTranslation } from 'react-i18next';
 import { getHeatmapCellColor } from '../utils/customization';
 import type { IUserCustomization } from '../types';
 import { effectiveLogMinutes } from '../utils/immersionTime';
@@ -98,7 +97,6 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
   username,
   accent,
 }) => {
-  const { t } = useTranslation('stats');
   const { timezone, dayStartHour } = useTimezone();
   const { formatNumber } = useDateFormatting();
 
@@ -207,12 +205,7 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
       year: 'numeric',
       timeZone: 'UTC',
     });
-    return t('heatmap.cellTooltip', {
-      date: cell.date === todayKey ? t('heatmap.today', { date: label }) : label,
-      xp: formatNumber(cell.value),
-      time: formatDayTime(cell.minutes),
-      chars: formatNumber(cell.chars),
-    });
+    return `${cell.date === todayKey ? `${label} (today)` : label}: ${formatNumber(cell.value)} XP, ${formatDayTime(cell.minutes)}, ${formatNumber(cell.chars)} characters`;
   };
 
   // Native CSS hides tooltips, so a tap on a day shows its totals in a toast.
@@ -255,7 +248,7 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
       </div>
 
       <div className="flex items-center justify-between mt-3 text-xs text-base-content/70">
-        <span>{t('heatmap.less')}</span>
+        <span>Less</span>
         <div className="flex items-center gap-1">
           {[0, 1, 2, 3, 4].map((level) => (
             <div
@@ -265,7 +258,7 @@ const ImmersionHeatmap: React.FC<ImmersionHeatmapProps> = ({
             />
           ))}
         </div>
-        <span>{t('heatmap.more')}</span>
+        <span>More</span>
       </div>
     </div>
   );

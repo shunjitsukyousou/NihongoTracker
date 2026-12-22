@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { RefreshCw, Unplug } from 'lucide-react';
 import Field from '../ui/Field';
@@ -16,12 +15,12 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isNativeApp } from '../../utils/nativeRuntime';
 import { formatRelativeDateInTimezone } from '../../utils/timezone';
+import { plural } from '../../utils/plural';
 
 const QUERY_KEY = ['syncStatus'];
 
 /** Sync with the other computers through a private GitHub repository. Only the computer has it. */
 export default function SyncSection() {
-  const { t } = useTranslation('settings');
   const queryClient = useQueryClient();
   const [repository, setRepository] = useState('');
   const [token, setToken] = useState('');
@@ -52,7 +51,7 @@ export default function SyncSection() {
     onSuccess: (next) => {
       setToken('');
       done(next);
-      toast.success(t('sync.connected'));
+      toast.success('Sync connected');
     },
     onError,
   });
@@ -69,8 +68,8 @@ export default function SyncSection() {
     event.preventDefault();
     const name = repository.trim() || status.repository || '';
     const next = {
-      repository: name ? undefined : t('sync.repositoryRequired'),
-      token: token.trim() ? undefined : t('sync.tokenRequired'),
+      repository: name ? undefined : 'Enter the repository as owner/name.',
+      token: token.trim() ? undefined : 'Enter a token.',
     };
     setErrors(next);
     if (next.repository || next.token) return;
@@ -78,8 +77,8 @@ export default function SyncSection() {
   };
 
   const stop = async () => {
-    const confirmed = await confirmDialog(t('sync.disconnectConfirm'), {
-      confirmLabel: t('sync.disconnect'),
+    const confirmed = await confirmDialog('Stop the sync on this computer? The app forgets the token. Your changes stay here and go to GitHub when you connect the same repository again.', {
+      confirmLabel: 'Disconnect',
     });
     if (confirmed) disconnect.mutate();
   };
@@ -91,22 +90,20 @@ export default function SyncSection() {
       <div>
         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
           <RefreshCw className="h-4 w-4 text-primary" />
-          {t('sync.title')}
+          Sync between computers
         </h3>
         {status.connected ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-base-content/70">
-              {t('sync.connectedTo', { repository: status.repository })}
+              {`Connected to ${status.repository ?? ''}`}
               {' · '}
               {status.lastSyncAt
-                ? t('sync.lastSync', {
-                    time: formatRelativeDateInTimezone(status.lastSyncAt),
-                  })
-                : t('sync.neverSynced')}
+                ? `last sync ${formatRelativeDateInTimezone(status.lastSyncAt)}`
+                : 'not synced yet'}
               {status.pending > 0 && (
                 <>
                   {' · '}
-                  {t('sync.pending', { count: status.pending })}
+                  {`${status.pending} ${plural(status.pending, 'change waits', 'changes wait')}`}
                 </>
               )}
             </p>
@@ -128,12 +125,12 @@ export default function SyncSection() {
                 {run.isPending || status.syncing ? (
                   <>
                     <Spinner size="sm" />
-                    {t('sync.syncing')}
+                    Syncing...
                   </>
                 ) : (
                   <>
                     <RefreshCw className="h-5 w-5" />
-                    {t('sync.syncNow')}
+                    Sync now
                   </>
                 )}
               </button>
@@ -144,16 +141,16 @@ export default function SyncSection() {
                 onClick={stop}
               >
                 <Unplug className="h-5 w-5" />
-                {t('sync.disconnect')}
+                Disconnect
               </button>
             </div>
           </div>
         ) : (
           <form className="flex flex-col gap-1" onSubmit={submit} noValidate>
             <p className="text-sm text-base-content/70">
-              {t('sync.setupHint')}
+              Make a private GitHub repository for the sync and a fine-grained token with read and write access to its Contents. Use the same repository on each computer. The phone syncs through the computer that it is paired with.
             </p>
-            <Field label={t('sync.repository')} error={errors.repository}>
+            <Field label="Repository" error={errors.repository}>
               {(id) => (
                 <input
                   id={id}
@@ -167,7 +164,7 @@ export default function SyncSection() {
                 />
               )}
             </Field>
-            <Field label={t('sync.token')} error={errors.token}>
+            <Field label="Token" error={errors.token}>
               {(id) => (
                 <input
                   id={id}
@@ -188,10 +185,10 @@ export default function SyncSection() {
               {connect.isPending ? (
                 <>
                   <Spinner size="sm" />
-                  {t('sync.connecting')}
+                  Connecting...
                 </>
               ) : (
-                t('sync.connect')
+                'Connect'
               )}
             </button>
           </form>

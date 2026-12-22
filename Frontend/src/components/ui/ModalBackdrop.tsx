@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useNativeDismiss } from '../../native/useNativeDismiss';
 
 /**
@@ -9,7 +8,6 @@ import { useNativeDismiss } from '../../native/useNativeDismiss';
  * Prefer the shared `Modal` for new dialogs.
  */
 function ModalBackdrop({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation('common');
   useNativeDismiss(true, onClose);
 
   useEffect(() => {
@@ -23,7 +21,7 @@ function ModalBackdrop({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-backdrop">
       <button type="button" tabIndex={-1} onClick={onClose}>
-        {t('close')}
+        Close
       </button>
     </div>
   );

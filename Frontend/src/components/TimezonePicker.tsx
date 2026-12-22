@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   getCommonTimezones,
   getTimezones,
@@ -17,7 +16,6 @@ function TimezonePicker({
   onChange,
   disabled = false,
 }: TimezonePickerProps) {
-  const { t } = useTranslation('settings');
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAllTimezones, setShowAllTimezones] = useState(false);
@@ -127,7 +125,7 @@ function TimezonePicker({
             <input
               ref={searchInputRef}
               type="text"
-              placeholder={t('timezonePicker.placeholder')}
+              placeholder="Search timezones..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="input input-sm w-full"
@@ -154,7 +152,7 @@ function TimezonePicker({
                 </svg>
                 <div>
                   <div className="font-medium text-info">
-                    {t('timezone.useDetected')}
+                    Use detected timezone
                   </div>
                   <div className="text-xs text-base-content/70">
                     {commonTimezones.find((tz) => tz.value === detectedTimezone)
@@ -168,7 +166,7 @@ function TimezonePicker({
           <div className="max-h-48 overflow-y-auto">
             {filteredTimezones.length === 0 ? (
               <div className="p-3 text-center text-base-content/70">
-                {t('timezone.noResults')}
+                No timezones found
               </div>
             ) : (
               filteredTimezones.map((timezone) => (
@@ -199,8 +197,8 @@ function TimezonePicker({
                 className="w-full text-center text-sm text-primary hover:text-primary-focus py-1"
               >
                 {showAllTimezones
-                  ? t('timezonePicker.showLess')
-                  : t('timezonePicker.showAll')}
+                  ? 'Show less'
+                  : 'Show all timezones'}
               </button>
             </div>
           )}

@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths:
       - 'Stem/**'
-      - 'Frontend/src/i18n/locales/en/errors.json'
+      - 'Frontend/src/text/errors.json'
       - '.github/workflows/stem-tests.yml'
   pull_request:
     paths:
       - 'Stem/**'
-      - 'Frontend/src/i18n/locales/en/errors.json'
+      - 'Frontend/src/text/errors.json'
       - '.github/workflows/stem-tests.yml'
 
 permissions:

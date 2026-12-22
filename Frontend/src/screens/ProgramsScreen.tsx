@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppWindow, MonitorPlay, Plus, Settings2 } from 'lucide-react';
@@ -14,14 +13,12 @@ import { CUSTOM_PROGRAM, getProgramsFn, launchProgramFn, type IProgram } from '.
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../utils/apiError';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { useUserDataStore } from '../store/userData';
 
 /** All programs of this computer: titles and programs with a custom name. */
 export default function ProgramsScreen() {
-  const { t } = useTranslation('desktop');
-  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
   const status = useProgramStatus();
@@ -39,7 +36,7 @@ export default function ProgramsScreen() {
     mutationFn: (program: IProgram) => launchProgramFn(program.type, program.mediaId),
     onSuccess: (program) => {
       void queryClient.invalidateQueries({ queryKey: ['programs'] });
-      toast.success(t('programs.launched', { name: program.media.title.contentTitleNative }));
+      toast.success(`${program.media.title.contentTitleNative} started`);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
@@ -48,8 +45,8 @@ export default function ProgramsScreen() {
   if (!status) return <PageLoader />;
 
   const typeLabel = (program: IProgram) => {
-    const key = getLogTypeLabelKey(program.type === CUSTOM_PROGRAM ? (program.logType ?? 'other') : program.type);
-    return key ? tCommon(key) : program.type;
+    const key = getLogTypeLabel(program.type === CUSTOM_PROGRAM ? (program.logType ?? 'other') : program.type);
+    return key ?? program.type;
   };
 
   return (
@@ -57,11 +54,11 @@ export default function ProgramsScreen() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
           <MonitorPlay className="size-7 text-primary" />
-          {t('programs.library.title')}
+          Programs
         </h1>
         <Button variant="primary" onClick={() => setEditing(null)}>
           <Plus className="size-4" />
-          {t('programs.library.add')}
+          Add program
         </Button>
       </div>
 
@@ -70,7 +67,7 @@ export default function ProgramsScreen() {
       ) : programs.isError ? (
         <QueryError error={programs.error} onRetry={() => void programs.refetch()} />
       ) : programs.data.length === 0 ? (
-        <p className="surface-muted p-6 text-center text-sm text-base-content/70">{t('programs.library.empty')}</p>
+        <p className="surface-muted p-6 text-center text-sm text-base-content/70">No programs yet. Add one to launch it from here and track its play time.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {programs.data.map((program) => {
@@ -100,13 +97,13 @@ export default function ProgramsScreen() {
                     )}
                     <div className="flex flex-wrap items-center gap-1">
                       <span className="badge badge-ghost badge-sm">{typeLabel(program)}</span>
-                      {isCustom && <span className="badge badge-outline badge-sm">{t('programs.library.custom')}</span>}
-                      {!program.track && <span className="badge badge-ghost badge-sm">{t('programs.library.notTracked')}</span>}
+                      {isCustom && <span className="badge badge-outline badge-sm">Custom</span>}
+                      {!program.track && <span className="badge badge-ghost badge-sm">Not tracked</span>}
                     </div>
                     <p className="truncate text-xs text-base-content/70" title={program.path}>{program.processName || program.path}</p>
                     {program.launchedAt && (
                       <p className="text-xs text-base-content/70">
-                        {t('programs.library.lastLaunched', { date: formatDateTime(program.launchedAt) })}
+                        {`Last launched ${formatDateTime(program.launchedAt)}`}
                       </p>
                     )}
                   </div>
@@ -117,11 +114,11 @@ export default function ProgramsScreen() {
                       loading={launch.isPending && launch.variables?._id === program._id}
                       onClick={() => launch.mutate(program)}
                     >
-                      {t('programs.launch')}
+                      Launch
                     </Button>
                     <Button size="sm" appearance="ghost" onClick={() => setEditing(program)}>
                       <Settings2 className="size-4" />
-                      {t('programs.edit')}
+                      Edit program
                     </Button>
                   </div>
                 </div>

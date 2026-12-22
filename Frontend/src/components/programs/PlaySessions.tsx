@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { MonitorPlay, NotebookPen, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -13,6 +12,7 @@ import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { plural } from '../../utils/plural';
 
 /** Logs at least one minute, like the session timer. */
 function logValues(session: IPlaySession): QuickLogInitialValues {
@@ -36,7 +36,6 @@ function duration(seconds: number) {
 
 /** The play time that the focus tracker counted and the user did not log yet. */
 export default function PlaySessions() {
-  const { t } = useTranslation('desktop');
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
   const status = useProgramStatus();
@@ -57,8 +56,8 @@ export default function PlaySessions() {
   });
 
   const confirmDiscard = async (session: IPlaySession) => {
-    const message = t('programs.sessions.discardConfirm', { time: duration(session.seconds) });
-    if (await confirmDialog(message, { destructive: true, confirmLabel: t('programs.sessions.discard') })) {
+    const message = `Discard ${duration(session.seconds)} of tracked time? It is not logged.`;
+    if (await confirmDialog(message, { destructive: true, confirmLabel: 'Discard' })) {
       discard.mutate(session._id);
     }
   };
@@ -71,7 +70,7 @@ export default function PlaySessions() {
       <div className="card-body gap-3">
         <h2 className="card-title text-base">
           <MonitorPlay className="size-5 text-primary" />
-          {t('programs.sessions.title')}
+          Tracked play time
         </h2>
         <ul className="space-y-2">
           {list.map((session) => (
@@ -94,27 +93,24 @@ export default function PlaySessions() {
                   {duration(session.seconds)} ·{' '}
                   {session.characters ? (
                     <>
-                      {t('programs.sessions.characters', {
-                        count: session.characters,
-                        formatted: session.characters.toLocaleString(),
-                      })}{' '}
+                      {`${session.characters.toLocaleString()} ${plural(session.characters, 'character', 'characters')} read`}{' '}
                       ·{' '}
                     </>
                   ) : null}
-                  {t('programs.sessions.startedAt', { date: formatDateTime(session.startedAt) })}
+                  {`Started ${formatDateTime(session.startedAt)}`}
                 </p>
               </div>
-              {session.open && <span className="badge badge-success badge-sm">{t('programs.sessions.tracking')}</span>}
+              {session.open && <span className="badge badge-success badge-sm">Tracking</span>}
               <Button size="sm" variant="primary" onClick={() => setLogging(session)}>
                 <NotebookPen className="size-4" />
-                {t('programs.sessions.log')}
+                Log
               </Button>
               <Button
                 size="sm"
                 appearance="ghost"
                 shape="square"
-                aria-label={t('programs.sessions.discard')}
-                title={t('programs.sessions.discard')}
+                aria-label="Discard"
+                title="Discard"
                 disabled={discard.isPending}
                 onClick={() => void confirmDiscard(session)}
               >

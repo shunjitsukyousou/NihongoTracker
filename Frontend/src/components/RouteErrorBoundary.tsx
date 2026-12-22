@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useRouteError } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
   getErrorMessage,
   isChunkLoadError,
@@ -8,7 +7,6 @@ import {
 } from '../utils/chunkRecovery';
 
 export function RouteErrorBoundary() {
-  const { t } = useTranslation('common');
   const routeError = useRouteError();
   const message = getErrorMessage(routeError);
   const isChunkError = isChunkLoadError(message);
@@ -24,14 +22,14 @@ export function RouteErrorBoundary() {
       <div className="min-h-screen bg-base-200 flex items-center justify-center p-6">
         <div className="max-w-md text-center space-y-4">
           <h1 className="text-xl font-semibold text-base-content">
-            {t('routeError.updatingTitle')}
+            Updating app...
           </h1>
-          <p className="text-base-content/70">{t('routeError.updatingBody')}</p>
+          <p className="text-base-content/70">A new version was deployed. Reloading to sync assets.</p>
           <button
             className="btn btn-primary"
             onClick={() => window.location.reload()}
           >
-            {t('routeError.reload')}
+            Reload now
           </button>
         </div>
       </div>
@@ -42,10 +40,10 @@ export function RouteErrorBoundary() {
     <div className="min-h-screen bg-base-200 flex items-center justify-center p-6">
       <div className="max-w-2xl space-y-3">
         <h1 className="text-2xl font-semibold text-base-content">
-          {t('routeError.title')}
+          Unexpected Application Error
         </h1>
         <p className="text-base-content/70 break-words">
-          {message || t('routeError.generic')}
+          {message || 'Something went wrong while loading this page.'}
         </p>
       </div>
     </div>

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
@@ -25,7 +24,6 @@ function formatTotalTime(totalMinutes: number): string {
 }
 
 export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
-  const { t } = useTranslation('profile');
   const { formatNumber } = useDateFormatting();
   // daisyUI tooltips are hover-only. Touch devices need an explicit toggle.
   const [totalTimeTipOpen, setTotalTimeTipOpen] = useState(false);
@@ -67,22 +65,22 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
     <div className="card w-full surface">
       <div className="card-body w-full p-4 sm:p-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="card-title whitespace-nowrap">{t('stats.title')}</h2>
+          <h2 className="card-title whitespace-nowrap">Profile Stats</h2>
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             className="btn btn-ghost btn-xs gap-1.5 text-base-content/70 hover:text-base-content ml-auto"
-            title={t('stats.shareTitle')}
+            title="Share stats as an image"
           >
             <Share2 className="w-3.5 h-3.5" />
-            {t('stats.share')}
+            Share
           </button>
         </div>
 
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <div>
             <div className="text-xs uppercase tracking-wide text-base-content/70">
-              {t('stats.achievements')}
+              Achievements
             </div>
             <div className="text-lg font-semibold leading-tight">
               {formatNumber(earnedAchievements)}
@@ -90,7 +88,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-base-content/70">
-              {t('stats.totalXp')}
+              Total XP
             </div>
             <div className="text-lg font-semibold leading-tight">
               {formatNumber(totalXp)}
@@ -98,7 +96,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
           </div>
           <div>
             <div className="text-xs uppercase tracking-wide text-base-content/70">
-              {t('stats.totalTime')}
+              Total Immersion Time
             </div>
             {/* `d` here is 24 hours of immersion, not a calendar day, so
                 the plain hour count is worth having one tap away. */}
@@ -107,11 +105,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
               className={`tooltip tooltip-bottom cursor-help text-lg font-semibold leading-tight ${
                 totalTimeTipOpen ? 'tooltip-open' : ''
               }`}
-              data-tip={t('stats.totalTimeHours', {
-                hours: formatNumber(totalMinutes / 60, {
-                  maximumFractionDigits: 1,
-                }),
-              })}
+              data-tip={`${formatNumber(totalMinutes / 60, { maximumFractionDigits: 1, })} hours of immersion`}
               onClick={() => setTotalTimeTipOpen((open) => !open)}
               onBlur={() => setTotalTimeTipOpen(false)}
             >

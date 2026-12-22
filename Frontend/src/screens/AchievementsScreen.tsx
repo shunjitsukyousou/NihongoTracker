@@ -5,8 +5,6 @@ import { useParams } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
 import { getMyAchievementsFn, getUserAchievementsFn } from '../api/trackerApi';
 import AchievementCard from '../components/achievements/AchievementCard';
-import { Trans, useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import {
   getAchievementDescription,
@@ -34,6 +32,18 @@ import {
   Crown,
 } from 'lucide-react';
 
+const SCREEN_STATUS_LABELS = {
+  earned: 'Earned',
+  all: 'All',
+  locked: 'Locked',
+};
+
+const SCREEN_SORT_LABELS = {
+  earned: 'Earned first',
+  rarity: 'Rarity',
+  order: 'Default',
+};
+
 const RARITY_ORDER: AchievementRarity[] = [
   'common',
   'uncommon',
@@ -49,27 +59,27 @@ const RARITY_ORDER: AchievementRarity[] = [
 const RARITY_CONFIG: Record<
   AchievementRarity,
   {
-    labelKey: ParseKeys<'achievements'>;
+    label: string;
     icon: React.FC<{ className?: string }>;
   }
 > = {
-  common: { labelKey: 'rarity.common', icon: Circle },
-  uncommon: { labelKey: 'rarity.uncommon', icon: CircleDot },
-  rare: { labelKey: 'rarity.rare', icon: Star },
-  epic: { labelKey: 'rarity.epic', icon: Zap },
-  legendary: { labelKey: 'rarity.legendary', icon: Crown },
-  secret: { labelKey: 'rarity.secret', icon: Eye },
+  common: { label: 'Common', icon: Circle },
+  uncommon: { label: 'Uncommon', icon: CircleDot },
+  rare: { label: 'Rare', icon: Star },
+  epic: { label: 'Epic', icon: Zap },
+  legendary: { label: 'Legendary', icon: Crown },
+  secret: { label: 'Secret', icon: Eye },
 };
 const CATEGORIES: {
   value: AchievementCategory | 'all';
-  labelKey: ParseKeys<'achievements'>;
+  label: string;
 }[] = [
-  { value: 'all', labelKey: 'category.all' },
-  { value: 'milestone', labelKey: 'category.milestone' },
-  { value: 'streaks', labelKey: 'category.streaks' },
-  { value: 'immersion', labelKey: 'category.immersion' },
-  { value: 'social', labelKey: 'category.social' },
-  { value: 'secret', labelKey: 'category.secret' },
+  { value: 'all', label: 'All' },
+  { value: 'milestone', label: 'Milestones' },
+  { value: 'streaks', label: 'Streaks' },
+  { value: 'immersion', label: 'Immersion' },
+  { value: 'social', label: 'Social' },
+  { value: 'secret', label: 'Secret' },
 ];
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
@@ -82,7 +92,6 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
 };
 
 export default function AchievementsScreen() {
-  const { t } = useTranslation('achievements');
   const { formatNumber } = useDateFormatting();
   const { username: routeUsername } = useParams<{ username?: string }>();
   const { user: loggedUser } = useUserDataStore();
@@ -103,12 +112,12 @@ export default function AchievementsScreen() {
   // Update document title
   useEffect(() => {
     document.title = username
-      ? t('screen.documentTitleOther', { username })
-      : t('screen.documentTitleOwn');
+      ? `${username}'s Achievements | NihongoTracker`
+      : 'My Achievements | NihongoTracker';
     return () => {
       document.title = 'NihongoTracker';
     };
-  }, [username, t]);
+  }, [username]);
 
   const queryFn = isOwner
     ? getMyAchievementsFn
@@ -196,7 +205,7 @@ export default function AchievementsScreen() {
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center min-h-64 gap-3 opacity-60">
-        <p>{t('screen.loadError')}</p>
+        <p>Failed to load achievements.</p>
       </div>
     );
   }
@@ -213,10 +222,10 @@ export default function AchievementsScreen() {
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">
           {routeUsername
-            ? t('screen.titleOther', { username: routeUsername })
-            : t('screen.titleOwn')}
+            ? `${routeUsername}'s Achievements`
+            : 'Achievements'}
         </h1>
-        <p className="text-sm opacity-50 mt-1">{t('screen.subtitle')}</p>
+        <p className="text-sm opacity-50 mt-1">See what you've earned and what to work toward next.</p>
       </div>
 
       {achievements && (
@@ -224,13 +233,13 @@ export default function AchievementsScreen() {
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
             <p className="text-2xl font-extrabold">{earned.length}</p>
             <p className="text-xs opacity-50 mt-0.5">
-              {t('screen.stats.earned')}
+              Earned
             </p>
           </div>
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
             <p className="text-2xl font-extrabold">{visible.length}</p>
             <p className="text-xs opacity-50 mt-0.5">
-              {t('screen.stats.total')}
+              Total
             </p>
           </div>
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
@@ -238,7 +247,7 @@ export default function AchievementsScreen() {
               {formatNumber(totalPoints)}
             </p>
             <p className="text-xs opacity-50 mt-0.5">
-              {t('screen.stats.points')}
+              Points
             </p>
           </div>
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
@@ -249,7 +258,7 @@ export default function AchievementsScreen() {
               %
             </p>
             <p className="text-xs opacity-50 mt-0.5">
-              {t('screen.stats.completion')}
+              Completion
             </p>
           </div>
         </div>
@@ -275,7 +284,7 @@ export default function AchievementsScreen() {
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                   }
                 >
-                  <span>{t(RARITY_CONFIG[rarity].labelKey)}</span>
+                  <span>{RARITY_CONFIG[rarity].label}</span>
                   <span className="opacity-60">
                     {earnedCount}/{totalCount}
                   </span>
@@ -291,7 +300,7 @@ export default function AchievementsScreen() {
           <input
             type="text"
             className="grow"
-            placeholder={t('screen.searchPlaceholder')}
+            placeholder="Search achievements..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -299,7 +308,7 @@ export default function AchievementsScreen() {
             <button
               className="btn btn-ghost btn-xs btn-circle"
               onClick={() => setSearch('')}
-              aria-label={t('screen.clearSearch')}
+              aria-label="Clear search"
             >
               <X className="w-3 h-3" />
             </button>
@@ -314,12 +323,7 @@ export default function AchievementsScreen() {
               className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
             >
               <Tag className="w-4 h-4" />
-              {t('screen.categoryLabel', {
-                value: t(
-                  CATEGORIES.find((c) => c.value === filterCategory)
-                    ?.labelKey ?? 'category.all'
-                ),
-              })}
+              {`Category: ${CATEGORIES.find((c) => c.value === filterCategory)?.label ?? 'All'}`}
               <ChevronDown className="w-4 h-4 ml-1 hidden sm:block" />
             </div>
             <ul
@@ -333,7 +337,7 @@ export default function AchievementsScreen() {
                     onClick={() => setFilterCategory(c.value)}
                   >
                     {CATEGORY_ICONS[c.value]}
-                    {t(c.labelKey)}
+                    {c.label}
                   </button>
                 </li>
               ))}
@@ -347,9 +351,7 @@ export default function AchievementsScreen() {
               className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
             >
               <CircleCheck className="w-4 h-4" />
-              {t('screen.statusLabel', {
-                value: t(`screen.status.${filterStatus}`),
-              })}
+              {`Status: ${SCREEN_STATUS_LABELS[filterStatus]}`}
               <ChevronDown className="w-4 h-4 ml-1 hidden sm:block" />
             </div>
             <ul
@@ -359,17 +361,17 @@ export default function AchievementsScreen() {
               {[
                 {
                   value: 'all',
-                  label: t('screen.status.all'),
+                  label: 'All',
                   icon: <Layers className="w-4 h-4" />,
                 },
                 {
                   value: 'earned',
-                  label: t('screen.status.earned'),
+                  label: 'Earned',
                   icon: <Trophy className="w-4 h-4" />,
                 },
                 {
                   value: 'locked',
-                  label: t('screen.status.locked'),
+                  label: 'Locked',
                   icon: <Lock className="w-4 h-4" />,
                 },
               ].map((o) => (
@@ -395,7 +397,7 @@ export default function AchievementsScreen() {
               className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
             >
               <ListFilter className="w-4 h-4" />
-              {t('screen.sortLabel', { value: t(`screen.sort.${sortBy}`) })}
+              {`Sort: ${SCREEN_SORT_LABELS[sortBy]}`}
               <ChevronDown className="w-4 h-4 ml-1 hidden sm:block" />
             </div>
             <ul
@@ -405,17 +407,17 @@ export default function AchievementsScreen() {
               {[
                 {
                   value: 'order',
-                  label: t('screen.sort.orderLong'),
+                  label: 'Default order',
                   icon: <Layers className="w-4 h-4" />,
                 },
                 {
                   value: 'rarity',
-                  label: t('screen.sort.rarityLong'),
+                  label: 'By rarity',
                   icon: <Star className="w-4 h-4" />,
                 },
                 {
                   value: 'earned',
-                  label: t('screen.sort.earnedLong'),
+                  label: 'Earned first',
                   icon: <Trophy className="w-4 h-4" />,
                 },
               ].map((o) => (
@@ -438,7 +440,7 @@ export default function AchievementsScreen() {
             onClick={() =>
               startGroupTransition(() => setGrouped((prev) => !prev))
             }
-            title={grouped ? t('screen.ungroupTitle') : t('screen.groupTitle')}
+            title={grouped ? 'Ungroup by rarity' : 'Group by rarity'}
           >
             {isPendingGroup ? (
               <Spinner size="xs" />
@@ -446,7 +448,7 @@ export default function AchievementsScreen() {
               <Layers className="w-4 h-4" />
             )}
             <span className="hidden sm:inline">
-              {grouped ? t('screen.grouped') : t('screen.ungrouped')}
+              {grouped ? 'Grouped' : 'Ungrouped'}
             </span>
           </button>
         </div>
@@ -461,7 +463,7 @@ export default function AchievementsScreen() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 opacity-40">
           <Lock className="text-4xl mb-3 mx-auto" />
-          <p className="text-sm">{t('screen.noMatches')}</p>
+          <p className="text-sm">No achievements match your filters.</p>
         </div>
       ) : sortBy === 'rarity' ? (
         <div className="space-y-6">
@@ -479,7 +481,7 @@ export default function AchievementsScreen() {
                   style={{ color: RARITY_COLOR[rarity] }}
                 >
                   <Star className="w-4 h-4" />
-                  {t(RARITY_CONFIG[rarity].labelKey)}
+                  {RARITY_CONFIG[rarity].label}
                   <span className="opacity-50 font-normal">
                     ({group.length})
                   </span>
@@ -540,13 +542,10 @@ export default function AchievementsScreen() {
                       </div>
                       <div>
                         <h2 className="text-xl font-bold">
-                          {t(config.labelKey)}
+                          {config.label}
                         </h2>
                         <p className="text-sm text-base-content/70">
-                          {t('screen.earnedOfTotal', {
-                            earned: earnedCount,
-                            total: items.length,
-                          })}
+                          {`${earnedCount}/${items.length} earned`}
                         </p>
                       </div>
                     </div>
@@ -565,28 +564,25 @@ export default function AchievementsScreen() {
 
       {/* game-icons.net attribution (required by CC BY 3.0) */}
       <p className="text-xs opacity-30 text-center">
-        <Trans
-          t={t}
-          i18nKey="screen.attribution"
-          components={{
-            icons: (
-              <a
-                href="https://game-icons.net"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              />
-            ),
-            license: (
-              <a
-                href="https://creativecommons.org/licenses/by/3.0/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              />
-            ),
-          }}
-        />
+        Achievement icons by{' '}
+        <a
+          href="https://game-icons.net"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          game-icons.net
+        </a>{' '}
+        under{' '}
+        <a
+          href="https://creativecommons.org/licenses/by/3.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          CC BY 3.0
+        </a>
+        .
       </p>
     </div>
   );

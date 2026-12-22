@@ -1,6 +1,5 @@
 import { Pause, Play, NotebookPen } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import Button from '../components/ui/Button';
 import useSessionElapsed, { formatSessionTime } from '../hooks/useSessionElapsed';
 import {
@@ -12,7 +11,6 @@ import { haptic } from './haptics';
 
 /** Compact controls for the active session on every screen except the timer screen. */
 export default function NativeSessionBar() {
-  const { t } = useTranslation('android');
   const { pathname, search } = useLocation();
   const state = useSessionTimerStore((store) => store.state);
   const elapsed = useSessionElapsed(state);
@@ -30,7 +28,7 @@ export default function NativeSessionBar() {
         to="/session"
         state={from}
         className="flex min-w-0 flex-1 items-center gap-3"
-        aria-label={t('sessionTimer.openSession')}
+        aria-label="Open session"
       >
         {cover && (
           <img
@@ -45,7 +43,7 @@ export default function NativeSessionBar() {
             className={`block font-mono text-xs tabular-nums ${running ? 'text-success' : 'text-base-content/70'}`}
           >
             {formatSessionTime(elapsed)}
-            {running ? '' : ` · ${t('sessionTimer.paused')}`}
+            {running ? '' : ` · ${'Paused'}`}
           </span>
         </span>
       </Link>
@@ -53,7 +51,7 @@ export default function NativeSessionBar() {
         appearance="ghost"
         size="sm"
         shape="square"
-        aria-label={running ? t('sessionTimer.pause') : t('sessionTimer.resume')}
+        aria-label={running ? 'Pause' : 'Resume'}
         onClick={() => {
           haptic('medium');
           void (running ? pauseSessionTimer() : resumeSessionTimer());
@@ -65,7 +63,7 @@ export default function NativeSessionBar() {
         to="/session?log=1"
         state={from}
         className="btn btn-primary btn-sm btn-square"
-        aria-label={t('sessionTimer.log')}
+        aria-label="Log session"
       >
         <NotebookPen className="h-5 w-5" />
       </Link>

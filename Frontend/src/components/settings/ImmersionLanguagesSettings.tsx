@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { ArrowUp, Languages, X } from 'lucide-react';
 import { setImmersionLanguagesFn } from '../../api/trackerApi';
@@ -15,12 +14,11 @@ const MAX_LANGUAGES = 12;
 
 /** The languages that the user learns. The first one is the default of new logs. */
 export default function ImmersionLanguagesSettings() {
-  const { t, i18n } = useTranslation('settings');
   const setUser = useUserDataStore((state) => state.setUser);
   const languages = useImmersionLanguages();
   const choices = LANGUAGE_CHOICES.filter((code) => !languages.includes(code));
   const [added, setAdded] = useState('');
-  const name = (code: string) => languageName(code, i18n.language);
+  const name = (code: string) => languageName(code);
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: setImmersionLanguagesFn,
@@ -40,10 +38,10 @@ export default function ImmersionLanguagesSettings() {
           </div>
           <div className="min-w-0">
             <h2 className="text-2xl font-bold flex items-center gap-2">
-              {t('languages.title')}
+              Languages
               {isPending && <Spinner size="sm" />}
             </h2>
-            <p className="text-sm text-base-content/70">{t('languages.hint')}</p>
+            <p className="text-sm text-base-content/70">New logs get the default language, or the language of your last log of the same title.</p>
           </div>
         </div>
 
@@ -52,7 +50,7 @@ export default function ImmersionLanguagesSettings() {
             <li key={code} className="surface-muted flex items-center gap-2 px-3 py-2">
               <span className="font-medium min-w-0 flex-1 truncate">{name(code)}</span>
               {index === 0 ? (
-                <span className="badge badge-primary badge-sm">{t('languages.default')}</span>
+                <span className="badge badge-primary badge-sm">Default</span>
               ) : (
                 <button
                   type="button"
@@ -61,14 +59,14 @@ export default function ImmersionLanguagesSettings() {
                   onClick={() => save([code, ...languages.filter((other) => other !== code)])}
                 >
                   <ArrowUp className="h-4 w-4" />
-                  {t('languages.makeDefault')}
+                  Make default
                 </button>
               )}
               {languages.length > 1 && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm btn-square"
-                  aria-label={t('languages.remove', { language: name(code) })}
+                  aria-label={`Remove ${name(code)}`}
                   disabled={isPending}
                   onClick={() => save(languages.filter((other) => other !== code))}
                 >
@@ -84,11 +82,11 @@ export default function ImmersionLanguagesSettings() {
             <DropdownSelect
               className="select flex-1"
               value={added}
-              aria-label={t('languages.add')}
+              aria-label="Add"
               onChange={(event) => setAdded(event.target.value)}
             >
               <option value="" disabled>
-                {t('languages.choose')}
+                Choose a language
               </option>
               {choices.map((code) => (
                 <option key={code} value={code}>
@@ -101,11 +99,11 @@ export default function ImmersionLanguagesSettings() {
               className="btn btn-primary"
               disabled={isPending}
               onClick={() => {
-                if (!added) return void toast.error(t('languages.chooseFirst'));
+                if (!added) return void toast.error('Choose a language to add');
                 save([...languages, added]);
               }}
             >
-              {t('languages.add')}
+              Add
             </button>
           </div>
         )}

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ILogCelebration } from '../types';
+
 const LogCelebration = lazy(() => import('./LogCelebration'));
 import { useLogCelebrationStore } from '../store/logCelebration';
 import {

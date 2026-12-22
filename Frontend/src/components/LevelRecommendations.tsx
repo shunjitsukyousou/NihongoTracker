@@ -7,7 +7,6 @@ import {
   Target,
   Users,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -30,6 +29,25 @@ import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import { BTN } from './ui/buttons';
 import { useStatsLanguage } from '../store/statsLanguage';
+import { plural } from '../utils/plural';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
+
+const SORT_LABELS = {
+  popular: 'Most popular',
+  easiest: 'Easiest first',
+  hardest: 'Hardest first',
+  recommended: 'Best match',
+};
+
+const FIT_LABELS = {
+  challenge: 'Small challenge',
+  comfortable: 'Comfortable',
+};
+
+const CATEGORY_LABELS = {
+  reading: 'Reading',
+  listening: 'Listening',
+};
 
 const CATEGORIES: {
   value: LevelRecommendationCategory;
@@ -92,8 +110,6 @@ function LevelRecommendations({
   limit,
   compact = false,
 }: LevelRecommendationsProps) {
-  const { t } = useTranslation('media');
-  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
@@ -156,13 +172,13 @@ function LevelRecommendations({
       void invalidate();
       toast(
         <span className="flex items-center gap-3">
-          {t('levelRecommendations.hidden')}
+          Title hidden
           <button
             type="button"
             className="link font-semibold"
             onClick={() => restoreMutation.mutate(item)}
           >
-            {t('levelRecommendations.undo')}
+            Undo
           </button>
         </span>
       );
@@ -181,7 +197,7 @@ function LevelRecommendations({
 
   const typeOptions = CATEGORY_TYPES[category].map((type) => ({
     value: type,
-    label: tCommon(`mediaTypes.${mediaTypeKey(type)}`),
+    label: MEDIA_TYPE_LABELS[mediaTypeKey(type)],
   }));
   const genreOptions = (data?.availableGenres ?? []).map((genre) => ({
     value: genre,
@@ -194,10 +210,8 @@ function LevelRecommendations({
         <MultiSelectDropdown
           label={
             activeFilters.types.length === 0
-              ? t('levelRecommendations.filters.allTypes')
-              : t('levelRecommendations.filters.typesCount', {
-                  count: activeFilters.types.length,
-                })
+              ? 'All types'
+              : `${activeFilters.types.length} ${plural(activeFilters.types.length, 'type', 'types')}`
           }
           options={typeOptions}
           value={activeFilters.types}
@@ -207,8 +221,8 @@ function LevelRecommendations({
               types: types as ILevelRecommendationItem['type'][],
             })
           }
-          selectAllLabel={t('levelRecommendations.filters.selectAll')}
-          selectNoneLabel={t('levelRecommendations.filters.selectNone')}
+          selectAllLabel="Select all"
+          selectNoneLabel="Clear"
         />
         {canFilter && (
           <>
@@ -216,25 +230,23 @@ function LevelRecommendations({
               <MultiSelectDropdown
                 label={
                   activeFilters.genres.length === 0
-                    ? t('levelRecommendations.filters.allGenres')
-                    : t('levelRecommendations.filters.genresCount', {
-                        count: activeFilters.genres.length,
-                      })
+                    ? 'All genres'
+                    : `${activeFilters.genres.length} ${plural(activeFilters.genres.length, 'genre', 'genres')}`
                 }
                 options={genreOptions}
                 value={activeFilters.genres}
                 onChange={(genres) =>
                   setFilters({ ...activeFilters, genres: genres.slice(0, 5) })
                 }
-                selectAllLabel={t('levelRecommendations.filters.selectAll')}
-                selectNoneLabel={t('levelRecommendations.filters.selectNone')}
+                selectAllLabel="Select all"
+                selectNoneLabel="Clear"
               />
             )}
             <div className="flex flex-col gap-1 text-xs text-base-content/70">
-              <span>{t('levelRecommendations.filters.sort')}</span>
+              <span>Sort by</span>
               <DropdownSelect
                 className="w-44"
-                aria-label={t('levelRecommendations.filters.sort')}
+                aria-label="Sort by"
                 value={activeFilters.sort}
                 onChange={(event) =>
                   setFilters({
@@ -245,17 +257,17 @@ function LevelRecommendations({
               >
                 {SORTS.map((sort) => (
                   <option key={sort} value={sort}>
-                    {t(`levelRecommendations.sorts.${sort}`)}
+                    {SORT_LABELS[sort]}
                   </option>
                 ))}
               </DropdownSelect>
             </div>
             <div className="flex flex-col gap-1 text-xs text-base-content/70">
-              <span>{t('levelRecommendations.filters.bonus')}</span>
+              <span>XP bonus</span>
               <div className="flex items-center gap-2">
                 <DropdownSelect
                   className="w-24"
-                  aria-label={t('levelRecommendations.filters.bonusMin')}
+                  aria-label="Minimum XP bonus"
                   value={activeFilters.bonusMin}
                   onChange={(event) =>
                     setFilters({
@@ -272,10 +284,10 @@ function LevelRecommendations({
                     </option>
                   ))}
                 </DropdownSelect>
-                <span>{t('levelRecommendations.filters.bonusTo')}</span>
+                <span>to</span>
                 <DropdownSelect
                   className="w-24"
-                  aria-label={t('levelRecommendations.filters.bonusMax')}
+                  aria-label="Maximum XP bonus"
                   value={activeFilters.bonusMax}
                   onChange={(event) =>
                     setFilters({
@@ -296,13 +308,13 @@ function LevelRecommendations({
             </div>
             <label className="flex w-full flex-col gap-1 text-xs text-base-content/70 sm:w-72">
               <span className="flex justify-between gap-2">
-                <span>{t('levelRecommendations.filters.easier')}</span>
+                <span>Easier</span>
                 <span className="font-medium text-base-content">
                   {activeFilters.shift === 0
-                    ? t('levelRecommendations.filters.yourLevel')
+                    ? 'Your level'
                     : `${activeFilters.shift > 0 ? '+' : ''}${activeFilters.shift.toFixed(2)} Jiten`}
                 </span>
-                <span>{t('levelRecommendations.filters.harder')}</span>
+                <span>Harder</span>
               </span>
               <input
                 type="range"
@@ -311,7 +323,7 @@ function LevelRecommendations({
                 max={1}
                 step={0.25}
                 value={activeFilters.shift}
-                aria-label={t('levelRecommendations.filters.difficulty')}
+                aria-label="Difficulty"
                 onChange={(event) =>
                   setFilters({
                     ...activeFilters,
@@ -328,7 +340,7 @@ function LevelRecommendations({
             appearance="ghost"
             onClick={() => setFilters(EMPTY_FILTERS)}
           >
-            {t('levelRecommendations.filters.reset')}
+            Clear filters
           </Button>
         )}
       </div>
@@ -345,7 +357,7 @@ function LevelRecommendations({
     <div role="alert" className="alert">
       <span>{getApiErrorMessage(query.error)}</span>
       <Button size="sm" onClick={() => void query.refetch()}>
-        {t('social.retry')}
+        Retry
       </Button>
     </div>
   ) : data && data.items.length ? (
@@ -384,24 +396,20 @@ function LevelRecommendations({
               {!compact && (
                 <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-base-content/65">
                   <span className={FIT_CLASS[item.fit]}>
-                    {t(`levelRecommendations.fit.${item.fit}`)}
+                    {FIT_LABELS[item.fit]}
                   </span>
                   {item.bonusPercent > 0 && (
                     <span className="font-medium text-warning">
-                      {t('levelRecommendations.bonusBadge', {
-                        percent: item.bonusPercent,
-                      })}
+                      {`+${item.bonusPercent}% XP`}
                     </span>
                   )}
                   <span>
-                    {tCommon(`mediaTypes.${mediaTypeKey(item.type)}`)}
+                    {MEDIA_TYPE_LABELS[mediaTypeKey(item.type)]}
                   </span>
                   {item.readers > 0 && (
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3 w-3" />
-                      {t('levelRecommendations.readers', {
-                        count: item.readers,
-                      })}
+                      {`${item.readers} ${plural(item.readers, 'learner', 'learners')}`}
                     </span>
                   )}
                 </div>
@@ -411,8 +419,8 @@ function LevelRecommendations({
               <button
                 type="button"
                 className="btn btn-neutral btn-xs btn-square absolute right-1 top-1"
-                title={t('levelRecommendations.hide')}
-                aria-label={t('levelRecommendations.hide')}
+                title="Hide this title"
+                aria-label="Hide this title"
                 disabled={dismissMutation.isPending}
                 onClick={() => dismissMutation.mutate(item)}
               >
@@ -426,10 +434,10 @@ function LevelRecommendations({
   ) : (
     <p className="surface-muted p-4 text-sm text-base-content/65">
       {data?.languageWithoutDifficulty
-        ? t('levelRecommendations.noDifficulty')
+        ? 'Only Japanese titles have difficulty ratings, so this list is empty for other languages. Switch to Japanese or All languages, or try For you.'
         : hasActiveFilters
-          ? t('levelRecommendations.emptyFiltered')
-          : t('levelRecommendations.empty')}
+          ? 'No titles match these filters. Try a wider difficulty range or fewer filters.'
+          : 'No titles match your level yet. Keep logging and check back soon.'}
     </p>
   );
 
@@ -440,18 +448,16 @@ function LevelRecommendations({
           <div className="min-w-0">
             <h2 className="card-title text-xl font-semibold leading-snug">
               <Target className="h-5 w-5 text-primary" />
-              {t('levelRecommendations.title')}
+              For your level
             </h2>
             <p className="text-sm text-base-content/65">
               {data
                 ? data.languageWithoutDifficulty
-                  ? t('levelRecommendations.noDifficultyTitle')
+                  ? 'Difficulty ratings exist only for Japanese titles.'
                   : data.hasHistory
-                  ? t('levelRecommendations.subtitle', {
-                      comfort: data.comfortJiten.toFixed(2),
-                    })
-                  : t('levelRecommendations.subtitleNoHistory')
-                : t('levelRecommendations.subtitleLoading')}
+                  ? `Your comfort level is Jiten ${data.comfortJiten.toFixed(2)}.`
+                  : 'Easy titles to start with. Log some immersion and these suggestions will adapt to your level.'
+                : 'Titles that match your level, based on Jiten difficulty.'}
             </p>
           </div>
           <div className="join">
@@ -464,7 +470,7 @@ function LevelRecommendations({
                 onClick={() => changeCategory(value)}
               >
                 <Icon className="h-4 w-4" />
-                {t(`levelRecommendations.categories.${value}`)}
+                {CATEGORY_LABELS[value]}
               </button>
             ))}
           </div>
@@ -473,7 +479,7 @@ function LevelRecommendations({
         {content}
         {compact && (
           <Link to="/recommendations?tab=level" className={BTN.action}>
-            {t('levelRecommendations.seeAll')}
+            See more
           </Link>
         )}
       </div>

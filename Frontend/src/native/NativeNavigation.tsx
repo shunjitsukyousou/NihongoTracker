@@ -6,7 +6,6 @@ import {
   type ReactNode,
 } from "react";
 import { useBlocker, useLocation, useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
 import { App } from "@capacitor/app";
 import { useUserDataStore } from "../store/userData";
 import { isNativeApp } from "../utils/nativeRuntime";
@@ -37,7 +36,6 @@ export default function NativeNavigation({
 }: {
   children: ReactNode;
 }) {
-  const { t } = useTranslation("nav");
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const user = useUserDataStore((store) => store.user);
@@ -144,7 +142,7 @@ export default function NativeNavigation({
         onClose={() => {
           if (blocker.state === "blocked") blocker.reset();
         }}
-        title={t("native.unsavedTitle")}
+        title="Unsaved changes"
         actions={
           <>
             <Button
@@ -153,7 +151,7 @@ export default function NativeNavigation({
                 if (blocker.state === "blocked") blocker.reset();
               }}
             >
-              {t("native.keepEditing")}
+              Keep editing
             </Button>
             <Button
               variant="error"
@@ -162,12 +160,12 @@ export default function NativeNavigation({
                 if (blocker.state === "blocked") blocker.proceed();
               }}
             >
-              {t("native.discard")}
+              Discard
             </Button>
           </>
         }
       >
-        <p>{t("native.unsavedMessage")}</p>
+        <p>Leaving now will discard the changes in this form.</p>
       </Modal>
     </NativeDirtyContext.Provider>
   );

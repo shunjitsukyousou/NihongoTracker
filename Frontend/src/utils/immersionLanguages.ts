@@ -14,10 +14,10 @@ export function logLanguage(log: Pick<ILog, 'language'>): string {
 }
 
 /** The name of a language in the language of the interface, such as "Chinese". */
-export function languageName(code: string, locale: string): string {
+export function languageName(code: string): string {
   try {
-    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(code);
-    if (name && name !== code) return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
+    if (name && name !== code) return name.charAt(0).toUpperCase() + name.slice(1);
   } catch {
     // An old WebView can lack Intl.DisplayNames.
   }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import {
   createImmersionForecastFn,
   getImmersionForecastTargetAvailabilityFn,
@@ -23,6 +22,7 @@ import Field from './ui/Field';
 import Button from './ui/Button';
 import DatePickerInput from './ui/DatePickerInput';
 import RowButton from './ui/RowButton';
+import { FORECAST_UNIT_LABELS } from '../constants/labels';
 
 type InitialMedia = Pick<
   IMediaDocument,
@@ -58,21 +58,17 @@ function defaultMetric(type: IMediaDocument['type']): ImmersionForecastMetric {
   return metricsForMedia(type)[0];
 }
 
-const MEDIA_TYPE_TRANSLATION_KEYS = {
-  anime: 'mediaTypes.anime',
-  manga: 'mediaTypes.manga',
-  'light-novel': 'mediaTypes.light-novel',
-  vn: 'mediaTypes.vn',
-  game: 'mediaTypes.game',
-  video: 'mediaTypes.video',
-  movie: 'mediaTypes.movie',
-  'tv show': 'mediaTypes.tvShow',
-  book: 'mediaTypes.book',
+const TYPE_LABELS = {
+  anime: 'Anime',
+  manga: 'Manga',
+  'light-novel': 'Light Novel',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  video: 'Video',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  book: 'Book',
 } as const satisfies Record<IMediaDocument['type'], string>;
-
-function mediaTypeTranslationKey(type: IMediaDocument['type']) {
-  return MEDIA_TYPE_TRANSLATION_KEYS[type];
-}
 
 function formatForecastDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -89,8 +85,6 @@ export default function ForecastModal({
   initialMedia?: InitialMedia;
   forecast?: IImmersionForecast;
 }) {
-  const { t } = useTranslation('goals');
-  const { t: tCommon } = useTranslation('common');
   const { user } = useUserDataStore();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
@@ -188,7 +182,7 @@ export default function ForecastModal({
           targetTotal: Number(manualTotal),
         });
       }
-      if (!selected) throw new Error(t('forecast.selectRequired'));
+      if (!selected) throw new Error('Select media first');
       return createImmersionForecastFn({
         mediaId: selected.contentId,
         mediaType: selected.type,
@@ -238,20 +232,20 @@ export default function ForecastModal({
     paceWarning ? (
       <>
         <Button appearance="ghost" onClick={() => setPaceWarning(null)}>
-          {t('forecast.cancelAndEdit')}
+          Cancel and edit
         </Button>
         <Button
           variant="primary"
           loading={mutation.isPending}
           onClick={() => mutation.mutate()}
         >
-          {forecast ? t('forecast.saveAnyway') : t('forecast.createAnyway')}
+          {forecast ? 'Save anyway' : 'Create anyway'}
         </Button>
       </>
     ) : (
       <>
         <Button appearance="ghost" onClick={onClose}>
-          {t('modal.cancel')}
+          Cancel
         </Button>
         <Button
           variant="primary"
@@ -267,7 +261,7 @@ export default function ForecastModal({
           }
           onClick={checkPaceAndSubmit}
         >
-          {forecast ? t('modal.saveChanges') : t('forecast.create')}
+          {forecast ? 'Save Changes' : 'Create forecast'}
         </Button>
       </>
     )
@@ -276,14 +270,14 @@ export default function ForecastModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={forecast ? t('forecast.editTitle') : t('forecast.createTitle')}
+      title={forecast ? 'Edit finish goal' : 'Plan a finish date'}
       actions={actions}
       size="lg"
     >
       {canManage && (
         <div className="space-y-4">
           {!forecast && !selected && (
-            <Field label={t('forecast.media')}>
+            <Field label="Media">
               {(id) => (
                 <label className="input w-full" htmlFor={id}>
                   <Search className="w-4 h-4 opacity-50" />
@@ -291,7 +285,7 @@ export default function ForecastModal({
                     id={id}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t('forecast.searchPlaceholder')}
+                    placeholder="Search anime, books, VNs…"
                   />
                 </label>
               )}
@@ -302,7 +296,7 @@ export default function ForecastModal({
             <div className="surface-muted max-h-64 overflow-y-auto p-1">
               {searching ? (
                 <p className="p-4 text-sm text-base-content/70">
-                  {t('forecast.searching')}
+                  Searching…
                 </p>
               ) : results.length ? (
                 results.map((media) => (
@@ -329,14 +323,14 @@ export default function ForecastModal({
                         {displayTitle(media)}
                       </span>
                       <span className="block text-xs opacity-60">
-                        {tCommon(mediaTypeTranslationKey(media.type))}
+                        {TYPE_LABELS[media.type]}
                       </span>
                     </span>
                   </RowButton>
                 ))
               ) : (
                 <p className="p-4 text-sm text-base-content/70">
-                  {t('forecast.noResults')}
+                  No matching media found
                 </p>
               )}
             </div>
@@ -357,13 +351,13 @@ export default function ForecastModal({
                 </p>
                 <p className="text-xs text-base-content/70">
                   {selected
-                    ? tCommon(mediaTypeTranslationKey(selected.type))
-                    : forecast && tCommon(mediaTypeTranslationKey(forecast.mediaType))}
+                    ? TYPE_LABELS[selected.type]
+                    : forecast && TYPE_LABELS[forecast.mediaType]}
                 </p>
               </div>
               {!initialMedia && !forecast && (
                 <Button size="sm" appearance="ghost" onClick={() => setSelected(null)}>
-                  {t('forecast.change')}
+                  Change
                 </Button>
               )}
             </div>
@@ -372,7 +366,7 @@ export default function ForecastModal({
           {(selected || forecast) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field
-                label={t('forecast.completionMetric')}
+                label="Completion metric"
                 required={Boolean(forecast) || requiresManualTotal}
               >
                 {(id) => (
@@ -393,14 +387,14 @@ export default function ForecastModal({
                       selected?.type ?? forecast!.mediaType
                     ).map((metric) => (
                       <option key={metric} value={metric}>
-                        {t(`forecast.units.${metric}`)}
+                        {FORECAST_UNIT_LABELS[metric]}
                       </option>
                     ))}
                   </select>
                 )}
               </Field>
               <Field
-                label={t('forecast.completionTotal')}
+                label="Target amount"
                 required={Boolean(forecast) || requiresManualTotal}
               >
                 {(id) => (
@@ -416,7 +410,7 @@ export default function ForecastModal({
                       setManualTotal(event.target.value);
                       setPaceWarning(null);
                     }}
-                    placeholder={t('forecast.completionTotalPlaceholder')}
+                    placeholder="e.g. 24"
                   />
                 )}
               </Field>
@@ -426,18 +420,15 @@ export default function ForecastModal({
           {!forecast && selected && (
             <p className="text-sm text-base-content/70" role="status">
               {resolvedTarget === undefined
-                ? t('forecast.checkingMetadata')
+                ? 'Checking media data…'
                 : resolvedTarget
-                  ? t('forecast.metadataTotal', {
-                      total: resolvedTarget.total.toLocaleString(),
-                      unit: t(`forecast.units.${resolvedTarget.metric}`),
-                    })
-                  : t('forecast.metadataMissing')}
+                  ? `The media data lists ${resolvedTarget.total.toLocaleString()} ${FORECAST_UNIT_LABELS[resolvedTarget.metric]}. Leave this blank to use it, or enter your own target.`
+                  : 'No total was found in the media data. Enter your desired goal.'}
             </p>
           )}
 
           {(selected || forecast) && (
-            <Field label={t('forecast.targetDate')} required>
+            <Field label="Finish by" required>
               {(id) => (
                 <DatePickerInput
                   id={id}
@@ -448,7 +439,7 @@ export default function ForecastModal({
                   }}
                   min={tomorrow()}
                   required
-                  ariaLabel={t('forecast.targetDate')}
+                  ariaLabel="Finish by"
                   className="focus:input-primary"
                 />
               )}
@@ -458,10 +449,7 @@ export default function ForecastModal({
           {paceWarning && (
             <div role="alert" className="alert alert-warning">
               <span>
-                {t('forecast.paceWarning', {
-                  estimated: formatForecastDuration(paceWarning.estimatedMinutes),
-                  available: formatForecastDuration(paceWarning.availableMinutes),
-                })}
+                {`This goal is estimated to take ${formatForecastDuration(paceWarning.estimatedMinutes)} of immersion, but only ${formatForecastDuration(paceWarning.availableMinutes)} remain until your target date. If the target or date is wrong, cancel and edit it. You can still proceed.`}
               </span>
             </div>
           )}

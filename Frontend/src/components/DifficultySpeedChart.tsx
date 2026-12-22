@@ -11,10 +11,9 @@ import {
   Tooltip,
 } from 'chart.js';
 import zoomPlugin from 'chartjs-plugin-zoom';
-import { useTranslation } from 'react-i18next';
 import { getMediaTypeColor } from '../constants/mediaColors';
 import { useThemeColors } from '../hooks/useThemeColors';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 import { numberWithCommas } from '../utils/utils';
 
 ChartJS.register(LinearScale, PointElement, Title, Tooltip, Legend, zoomPlugin);
@@ -54,8 +53,6 @@ const READING_TYPES = [
 export default function DifficultySpeedChart({
   data = [],
 }: DifficultySpeedChartProps) {
-  const { t } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
   const [viewMode, setViewMode] = useState<ViewMode>('log');
   const themeColors = useThemeColors(1);
   const gridColors = useThemeColors(0.16);
@@ -66,7 +63,7 @@ export default function DifficultySpeedChart({
         x: entry.difficulty,
         y: entry.charsPerHour,
         type: entry.type,
-        mediaTitle: entry.mediaTitle || t('charts.unknownMedia'),
+        mediaTitle: entry.mediaTitle || 'Unknown media',
         logCount: 1,
       }));
     }
@@ -83,7 +80,7 @@ export default function DifficultySpeedChart({
     >();
 
     data.forEach((entry) => {
-      const mediaTitle = entry.mediaTitle || t('charts.unknownMedia');
+      const mediaTitle = entry.mediaTitle || 'Unknown media';
       const groupKey = `${entry.mediaId || mediaTitle}:${entry.type}:${entry.difficulty}`;
       const current = mediaGroups.get(groupKey);
 
@@ -108,15 +105,15 @@ export default function DifficultySpeedChart({
       mediaTitle: group.mediaTitle,
       logCount: group.count,
     }));
-  }, [data, t, viewMode]);
+  }, [data, viewMode]);
 
   const chartData = useMemo<ChartData<'scatter', ScatterPoint[]>>(() => {
     const datasets = READING_TYPES.map((type) => {
       const color = getMediaTypeColor(type);
-      const labelKey = getLogTypeLabelKey(type);
+      const label = getLogTypeLabel(type);
 
       return {
-        label: labelKey ? tCommon(labelKey) : type,
+        label: label ?? type,
         data: points.filter((point) => point.type === type),
         backgroundColor: color,
         borderColor: color,
@@ -128,7 +125,7 @@ export default function DifficultySpeedChart({
     }).filter((dataset) => dataset.data.length > 0);
 
     return { datasets };
-  }, [points, tCommon]);
+  }, [points]);
 
   const chartOptions = useMemo<ChartOptions<'scatter'>>(
     () => ({
@@ -149,13 +146,9 @@ export default function DifficultySpeedChart({
               const point = context.raw as ScatterPoint;
               const logCount =
                 viewMode === 'media' && point.logCount > 1
-                  ? ` (${t('charts.tooltipLogCount', { count: point.logCount })})`
+                  ? ` (${`${point.logCount} logs`})`
                   : '';
-              return `${t('charts.tooltipMedia', { value: point.mediaTitle })}${logCount}: ${t('charts.tooltipDifficulty', {
-                value: point.x.toFixed(1),
-              })}, ${t('charts.tooltipSpeed', {
-                value: numberWithCommas(Math.round(point.y)),
-              })}`;
+              return `${`Media: ${point.mediaTitle}`}${logCount}: ${`Difficulty: ${point.x.toFixed(1)}%`}, ${`Speed: ${numberWithCommas(Math.round(point.y))} characters/hour`}`;
             },
           },
         },
@@ -181,7 +174,7 @@ export default function DifficultySpeedChart({
           max: 100,
           title: {
             display: true,
-            text: t('charts.difficultyAxis'),
+            text: 'Jiten difficulty (%)',
             color: themeColors.baseContent,
           },
           ticks: {
@@ -196,7 +189,7 @@ export default function DifficultySpeedChart({
           beginAtZero: true,
           title: {
             display: true,
-            text: t('charts.readingSpeedAxis'),
+            text: 'Reading speed (characters/hour)',
             color: themeColors.baseContent,
           },
           ticks: {
@@ -207,11 +200,11 @@ export default function DifficultySpeedChart({
         },
       },
     }),
-    [gridColors.baseContent, t, themeColors.baseContent, viewMode]
+    [gridColors.baseContent, themeColors.baseContent, viewMode]
   );
 
   if (data.length === 0) {
-    return <div className="alert alert-info">{t('speed.empty')}</div>;
+    return <div className="alert alert-info">No data available for the selected timeframe.</div>;
   }
 
   return (
@@ -224,7 +217,7 @@ export default function DifficultySpeedChart({
           onClick={() => setViewMode('log')}
           aria-pressed={viewMode === 'log'}
         >
-          {t('charts.byLog')}
+          By log
         </button>
         <button
           className={`join-item btn btn-sm ${
@@ -233,7 +226,7 @@ export default function DifficultySpeedChart({
           onClick={() => setViewMode('media')}
           aria-pressed={viewMode === 'media'}
         >
-          {t('charts.byMediaAverage')}
+          Average by media
         </button>
       </div>
       <div className="h-[calc(100%-3rem)] min-h-[300px]">

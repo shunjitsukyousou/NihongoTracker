@@ -1,6 +1,5 @@
 import ProfileNavbar from './ProfileNavbar';
 import { displayNameOf, hasDisplayName } from '../utils/displayName';
-import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useLayoutEffect, useState } from 'react';
@@ -14,7 +13,7 @@ import { OutletProfileContextType } from '../types';
 import {
   getNameEffectRender,
   getProfileAccentStyle,
-  getSignatureStatValue,
+  getSignatureStatText,
 } from '../utils/customization';
 import { getAchievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
@@ -30,7 +29,6 @@ import {
 import { useStatsLanguage } from '../store/statsLanguage';
 
 export default function ProfileHeader() {
-  const { t } = useTranslation('profile');
   const { username = '' } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const currentUser = useUserDataStore((state) => state.user);
@@ -88,7 +86,7 @@ export default function ProfileHeader() {
   const equippedTitle = customization?.equippedTitle
     ? getAchievementName({ key: customization.equippedTitle })
     : '';
-  const signatureStat = getSignatureStatValue(
+  const signatureStat = getSignatureStatText(
     user?.signature?.stat,
     user?.signature?.value
   );
@@ -134,7 +132,7 @@ export default function ProfileHeader() {
                 <UserAvatar
                   username={user?.username}
                   avatar={user?.avatar}
-                  alt={t('header.avatarAlt', { username: user?.username ?? '' })}
+                  alt={`${user?.username ?? ''} avatar`}
                   frame={customization?.avatarFrame}
                   customization={customization}
                   containerClassName="w-24 h-24 rounded-full"
@@ -171,11 +169,7 @@ export default function ProfileHeader() {
               </div>
               {signatureStat && (
                 <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                  {t(signatureStat.labelKey, {
-                    value: signatureStat.decimal
-                      ? signatureStat.value.toFixed(1)
-                      : signatureStat.value.toLocaleString(),
-                  })}
+                  {signatureStat}
                 </p>
               )}
               {!isLoadingUser && user?.username && (
@@ -189,7 +183,7 @@ export default function ProfileHeader() {
                   className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
                 >
                   <Inbox className="h-4 w-4" />
-                  {t('social.recommendations')}
+                  Recommendations
                 </Link>
               )}
               {currentUser && isOwnProfile && (
@@ -197,10 +191,10 @@ export default function ProfileHeader() {
                   type="button"
                   onClick={() => setShareOpen(true)}
                   className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
-                  title={t('header.shareStatsTitle')}
+                  title="Share stats as an image"
                 >
                   <Share2 className="h-4 w-4" />
-                  {t('header.shareStats')}
+                  Share stats
                 </button>
               )}
             </div>

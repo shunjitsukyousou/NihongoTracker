@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type Dispatch, type FormEvent, type ReactN
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Pencil } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { useTranslation } from 'react-i18next';
 import type { ILog, IUpdateLogRequest } from '../types';
 import { updateLogsBulkFn } from '../api/trackerApi';
 import { useTimezone } from '../hooks/useTimezone';
@@ -18,6 +17,7 @@ import Field from './ui/Field';
 import TagSelector from './TagSelector';
 import { isMobileApp } from '../utils/nativeRuntime';
 import { haptic } from '../native/haptics';
+import { plural } from '../utils/plural';
 
 type EditableField = 'description' | 'type' | 'language' | 'date' | 'time' | 'episodes' | 'volume' | 'pages' | 'chars' | 'tags';
 type BulkEditRequest = { ids: string[]; updates: IUpdateLogRequest };
@@ -33,7 +33,6 @@ export function BulkLogEditDialog({
   selectedIds: Set<string>;
   onUpdated: () => void;
 }) {
-  const { t, i18n } = useTranslation(['logs', 'common']);
   const languages = useImmersionLanguages();
   const { timezone } = useTimezone();
   const queryClient = useQueryClient();
@@ -80,7 +79,7 @@ export function BulkLogEditDialog({
     mutationFn: ({ ids, updates }: BulkEditRequest) => updateLogsBulkFn(ids, updates),
     onSuccess: (result) => {
       void queryClient.invalidateQueries();
-      toast.success(t('bulk.updated', { count: result.updatedCount }));
+      toast.success(`Updated ${result.updatedCount} ${plural(result.updatedCount, 'log', 'logs')}`);
       setPendingRequest(null);
       onUpdated();
       onClose();
@@ -113,19 +112,19 @@ export function BulkLogEditDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!enabled.size) {
-      toast.error(t('bulk.chooseField'));
+      toast.error('Choose at least one field to update');
       return;
     }
     const updates: IUpdateLogRequest = {};
     if (enabled.has('description')) {
-      if (!description.trim()) return void toast.error(t('bulk.invalidValue'));
+      if (!description.trim()) return void toast.error('Check the selected field values');
       updates.description = description;
     }
     if (enabled.has('type')) updates.type = type;
     if (enabled.has('language')) updates.language = language;
     if (enabled.has('date')) {
       if (!parseDateValue(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return void toast.error(t('bulk.invalidValue'));
+        return void toast.error('Check the selected field values');
       }
       updates.date = zonedDayTimeToUtc(date, timeOfDay, timezone);
     }
@@ -136,7 +135,7 @@ export function BulkLogEditDialog({
       if (!Number.isInteger(hourValue) || hourValue < 0 || hourValue > 24 ||
         !Number.isInteger(minuteValue) || minuteValue < 0 || minuteValue > 59 ||
         total > 1440) {
-        return void toast.error(t('bulk.invalidValue'));
+        return void toast.error('Check the selected field values');
       }
       updates.time = total;
     }
@@ -146,7 +145,7 @@ export function BulkLogEditDialog({
       if (!enabled.has(field)) continue;
       const value = Number(numeric[field]);
       if (numeric[field] === '' || !Number.isInteger(value) || value < (field === 'volume' ? 1 : 0) || value > limits[field]) {
-        return void toast.error(t('bulk.invalidValue'));
+        return void toast.error('Check the selected field values');
       }
       updates[field] = value;
     }
@@ -160,28 +159,28 @@ export function BulkLogEditDialog({
     <>
     <dialog ref={dialogRef} className="modal modal-bottom sm:modal-middle" onCancel={onClose}>
       <div className="modal-box max-w-2xl max-h-[90vh] overflow-y-auto">
-        <h3 className="text-lg font-bold">{t('bulk.title', { count: selectedIds.size })}</h3>
-        <p className="text-sm text-base-content/70 mt-1">{t('bulk.onlyChecked')}</p>
+        <h3 className="text-lg font-bold">{`Edit ${selectedIds.size} ${plural(selectedIds.size, 'log', 'logs')}`}</h3>
+        <p className="text-sm text-base-content/70 mt-1">Only checked fields will change. The same value will be applied to every selected log.</p>
         <form onSubmit={submit} className="mt-4 space-y-3">
-          {applyField('description', t('edit.description'), <Field label={t('edit.description')}><textarea className="textarea w-full" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>)}
-          {applyField('type', t('edit.type'), <Field label={t('edit.type')}><select className="select w-full" value={type} onChange={(event) => setType(event.target.value as ILog['type'])}>{LOG_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(`common:${option.labelKey}`)}</option>)}</select></Field>)}
-          {languages.length > 1 && applyField('language', t('common:immersionLanguage.label'), <Field label={t('common:immersionLanguage.label')}><DropdownSelect className="select w-full" value={language} onChange={(event) => setLanguage(event.target.value)}>{languages.map((code) => <option key={code} value={code}>{languageName(code, i18n.language)}</option>)}</DropdownSelect></Field>)}
-          {applyField('date', t('edit.date'), <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><Field label={t('edit.date')}><DatePickerInput value={date} onChange={setDate} ariaLabel={t('edit.date')} /></Field><Field label={t('edit.timeOfDay')}><input type="time" className="input w-full" value={timeOfDay} onChange={(event) => setTimeOfDay(event.target.value)} /></Field></div>)}
-          {applyField('time', t('details.timeSpent'), <div className="grid grid-cols-2 gap-3"><Field label={t('edit.hours')}><input type="number" min="0" max="24" className="input w-full" value={hours} onChange={(event) => setHours(event.target.value)} /></Field><Field label={t('edit.minutes')}><input type="number" min="0" max="59" className="input w-full" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></Field></div>)}
+          {applyField('description', 'Description', <Field label="Description"><textarea className="textarea w-full" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>)}
+          {applyField('type', 'Type', <Field label="Type"><select className="select w-full" value={type} onChange={(event) => setType(event.target.value as ILog['type'])}>{LOG_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>)}
+          {languages.length > 1 && applyField('language', 'Language', <Field label="Language"><DropdownSelect className="select w-full" value={language} onChange={(event) => setLanguage(event.target.value)}>{languages.map((code) => <option key={code} value={code}>{languageName(code)}</option>)}</DropdownSelect></Field>)}
+          {applyField('date', 'Date', <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><Field label="Date"><DatePickerInput value={date} onChange={setDate} ariaLabel="Date" /></Field><Field label="Time"><input type="time" className="input w-full" value={timeOfDay} onChange={(event) => setTimeOfDay(event.target.value)} /></Field></div>)}
+          {applyField('time', 'Time Spent', <div className="grid grid-cols-2 gap-3"><Field label="Hours"><input type="number" min="0" max="24" className="input w-full" value={hours} onChange={(event) => setHours(event.target.value)} /></Field><Field label="Minutes"><input type="number" min="0" max="59" className="input w-full" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></Field></div>)}
           {([
-            ['episodes', t('details.episodes'), episodes, setEpisodes],
-            ['volume', t('edit.volume'), volume, setVolume],
-            ['pages', t('details.pages'), pages, setPages],
-            ['chars', t('details.characters'), chars, setChars],
+            ['episodes', 'Episodes', episodes, setEpisodes],
+            ['volume', 'Volume', volume, setVolume],
+            ['pages', 'Pages', pages, setPages],
+            ['chars', 'Characters', chars, setChars],
           ] as const).map(([field, label, value, setter]) => <div key={field}>{applyField(field, label, <Field label={label}><input type="number" min={field === 'volume' ? 1 : 0} className="input w-full" value={value} onChange={(event) => setter(event.target.value)} /></Field>)}</div>)}
-          {applyField('tags', t('details.tags'), <TagSelector selectedTags={tags} onChange={setTags} label={t('card.tagsLabel')} />)}
+          {applyField('tags', 'Tags', <TagSelector selectedTags={tags} onChange={setTags} label="Tags (optional)" />)}
           <div className="modal-action">
-            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={mutation.isPending}>{t('common:cancel')}</button>
-            <button type="submit" className="btn btn-primary" disabled={mutation.isPending || selectedIds.size === 0}>{mutation.isPending ? t('edit.updating') : t('bulk.apply', { count: selectedIds.size })}</button>
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={mutation.isPending}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={mutation.isPending || selectedIds.size === 0}>{mutation.isPending ? 'Updating...' : `Update ${selectedIds.size} ${plural(selectedIds.size, 'log', 'logs')}`}</button>
           </div>
         </form>
       </div>
-      <form method="dialog" className="modal-backdrop"><button aria-label={t('common.a11y.closeModal')} onClick={onClose}>close</button></form>
+      <form method="dialog" className="modal-backdrop"><button aria-label="Close modal" onClick={onClose}>close</button></form>
     </dialog>
     {pendingRequest && (
       <dialog
@@ -201,10 +200,10 @@ export function BulkLogEditDialog({
             </div>
             <div>
               <h3 id="bulk-log-confirm-title" className="text-lg font-bold">
-                {t('bulk.confirmTitle', { count: pendingRequest.ids.length })}
+                {`Edit ${pendingRequest.ids.length} ${plural(pendingRequest.ids.length, 'log', 'logs')}?`}
               </h3>
               <p id="bulk-log-confirm-description" className="mt-2 text-sm text-base-content/70">
-                {t('bulk.confirmBody', { count: pendingRequest.ids.length })}
+                {`You are about to apply these changes to ${pendingRequest.ids.length} ${plural(pendingRequest.ids.length, 'log', 'logs')}. Are you sure you want to continue?`}
               </p>
             </div>
           </div>
@@ -215,7 +214,7 @@ export function BulkLogEditDialog({
               disabled={mutation.isPending}
               onClick={() => setPendingRequest(null)}
             >
-              {t('common:cancel')}
+              Cancel
             </button>
             <button
               type="button"
@@ -224,14 +223,14 @@ export function BulkLogEditDialog({
               onClick={() => mutation.mutate(pendingRequest)}
             >
               {mutation.isPending
-                ? t('edit.updating')
-                : t('bulk.confirmApply', { count: pendingRequest.ids.length })}
+                ? 'Updating...'
+                : `Yes, edit ${pendingRequest.ids.length} ${plural(pendingRequest.ids.length, 'log', 'logs')}`}
             </button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
           <button
-            aria-label={t('common.a11y.closeModal')}
+            aria-label="Close modal"
             disabled={mutation.isPending}
             onClick={() => setPendingRequest(null)}
           >
@@ -257,7 +256,6 @@ export function BulkLogToolbar({
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
   scopeKey: string;
 }) {
-  const { t } = useTranslation('logs');
   const [loadingAll, setLoadingAll] = useState(false);
   const [editing, setEditing] = useState(false);
   const currentScope = useRef(scopeKey);
@@ -283,15 +281,15 @@ export function BulkLogToolbar({
   return (
     <>
       {isMobileApp() && selectedIds.size === 0 && (
-        <p className="text-sm text-base-content/70">{t('bulk.holdToSelect')}</p>
+        <p className="text-sm text-base-content/70">Hold a log to select it. Then tap other logs to add them.</p>
       )}
       {selectedIds.size > 0 && (
         <div className="surface-muted space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">{t('bulk.selectionTitle')}</p>
+              <p className="text-sm font-semibold">Log selection</p>
               <p className="text-sm text-base-content/70">
-                {t('bulk.selected', { count: selectedIds.size })}
+                {`${selectedIds.size} ${plural(selectedIds.size, 'log', 'logs')} selected`}
               </p>
             </div>
             <button
@@ -299,7 +297,7 @@ export function BulkLogToolbar({
               className="btn btn-ghost btn-sm"
               onClick={() => setSelectedIds(new Set())}
             >
-              {t('bulk.clear')}
+              Clear selection
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -310,7 +308,7 @@ export function BulkLogToolbar({
                 disabled={!shownIds.length}
                 onClick={() => setSelectedIds(new Set(shownIds))}
               >
-                {t('bulk.selectShown')}
+                Select shown results
               </button>
               <button
                 type="button"
@@ -318,7 +316,7 @@ export function BulkLogToolbar({
                 disabled={loadingAll}
                 onClick={() => void selectAll()}
               >
-                {loadingAll ? t('bulk.selecting') : t('bulk.selectAll')}
+                {loadingAll ? 'Selecting...' : 'Select all results'}
               </button>
             </div>
             <button
@@ -327,7 +325,7 @@ export function BulkLogToolbar({
               onClick={() => setEditing(true)}
             >
               <Pencil className="w-4 h-4" />
-              {t('bulk.edit')}
+              Edit selection
             </button>
           </div>
         </div>
@@ -348,7 +346,6 @@ export function SelectableLogRow({
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
   children: ReactNode;
 }) {
-  const { t } = useTranslation('logs');
   const selected = ids.every((id) => selectedIds.has(id));
   const mobile = isMobileApp();
   const selectionMode = selectedIds.size > 0;
@@ -378,7 +375,7 @@ export function SelectableLogRow({
         ? 'native-selectable-log min-w-0 select-none rounded-box ring-2 ring-primary'
         : 'native-selectable-log min-w-0 select-none rounded-box'}
       role="checkbox"
-      aria-label={t('bulk.selectEntry')}
+      aria-label="Select log"
       aria-checked={selected ? true : ids.some((id) => selectedIds.has(id)) ? 'mixed' : false}
       tabIndex={0}
       onPointerDownCapture={(event) => {
@@ -424,7 +421,7 @@ export function SelectableLogRow({
         <input
           type="checkbox"
           className="checkbox checkbox-primary checkbox-sm"
-          aria-label={t('bulk.selectEntry')}
+          aria-label="Select log"
           checked={selected}
           onChange={toggleSelected}
         />

@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { toPng } from 'html-to-image';
 import { toast } from 'react-toastify';
 import { Download, Share2 } from 'lucide-react';
@@ -23,25 +21,27 @@ import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
+import { plural } from '../utils/plural';
+import { getLocale } from '../utils/timezone';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
 const TRANSPARENT_PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-const TYPE_LABELS: Record<string, ParseKeys<'common'>> = {
-  anime: 'mediaTypes.anime',
-  audio: 'mediaTypes.audio',
-  book: 'mediaTypes.book',
-  game: 'mediaTypes.game',
-  manga: 'mediaTypes.manga',
-  movie: 'mediaTypes.movie',
-  other: 'mediaTypes.other',
-  'light-novel': 'mediaTypes.light-novel',
-  reading: 'mediaTypes.reading',
-  'tv show': 'mediaTypes.tvShow',
-  video: 'mediaTypes.video',
-  vn: 'mediaTypes.vn',
+const TYPE_LABELS: Record<string, string> = {
+  anime: 'Anime',
+  audio: 'Audio',
+  book: 'Book',
+  game: 'Video Game',
+  manga: 'Manga',
+  movie: 'Movie',
+  other: 'Other',
+  'light-novel': 'Light Novel',
+  reading: 'Reading',
+  'tv show': 'TV Show',
+  video: 'Video',
+  vn: 'Visual Novel',
 };
 
 const GENRE_CLASSES = [
@@ -309,15 +309,13 @@ function typeAmount(
   return null;
 }
 
-const AMOUNT_KEYS = {
-  chars: 'wrapped.amount.chars',
-  pages: 'wrapped.amount.pages',
-  episodes: 'wrapped.amount.episodes',
-} as const;
+const AMOUNT_NOUNS: Record<'chars' | 'pages' | 'episodes', [string, string]> = {
+  chars: ['character', 'characters'],
+  pages: ['page', 'pages'],
+  episodes: ['episode', 'episodes'],
+};
 
 function TypeBreakdown({ byType }: { byType: IWrappedStats['byType'] }) {
-  const { t } = useTranslation('common');
-  const { t: pt } = useTranslation('profile');
   const { formatNumber } = useDateFormatting();
   const rows = byType.filter((row) => row.time > 0).slice(0, 6);
   const total = rows.reduce((sum, row) => sum + row.time, 0) || 1;
@@ -345,14 +343,11 @@ function TypeBreakdown({ byType }: { byType: IWrappedStats['byType'] }) {
               />
               <span className="min-w-0">
                 <span className="block truncate">
-                  {TYPE_LABELS[row.type] ? t(TYPE_LABELS[row.type]) : row.type}
+                  {TYPE_LABELS[row.type] ?? row.type}
                 </span>
                 {amount && (
                   <span className="block text-xs text-base-content/70">
-                    {pt(AMOUNT_KEYS[amount.key], {
-                      count: amount.count,
-                      value: formatNumber(amount.count),
-                    })}
+                    {`${formatNumber(amount.count)} ${plural(amount.count, ...AMOUNT_NOUNS[amount.key])}`}
                   </span>
                 )}
               </span>
@@ -429,11 +424,10 @@ function WrappedCard({
   banner?: string;
   blurAdult: boolean;
 }) {
-  const { t, i18n } = useTranslation('profile');
   const { formatNumber } = useDateFormatting();
   const avatarSrc = avatar;
   const bannerSrc = banner;
-  const locale = i18n.language;
+  const locale = getLocale();
   const number = (value: number, digits = 0) =>
     formatNumber(value, { maximumFractionDigits: digits });
   const { totals } = stats;
@@ -514,16 +508,13 @@ function WrappedCard({
                 {username}
               </h2>
               <p className="text-sm text-base-content/70">
-                {t('wrapped.hoursIn', {
-                  hours: number(totalHours),
-                  year: stats.year,
-                })}
+                {`${number(totalHours)} hours of immersion in ${stats.year}`}
               </p>
             </div>
           </div>
           <div className="@3xl:text-right">
             <p className="text-xl font-bold text-primary @3xl:text-3xl">
-              {t('wrapped.title', { year: stats.year })}
+              {`Nihongo Wrapped ${stats.year}`}
             </p>
             <p className="text-sm font-semibold text-base-content/70">
               nihongotracker.app
@@ -535,7 +526,7 @@ function WrappedCard({
       <div className="grid gap-4 p-5 @3xl:grid-cols-12 @3xl:p-8">
         <div className="flex flex-col gap-2 @3xl:col-span-4 @5xl:col-span-3">
           <StatPill
-            label={t('wrapped.level')}
+            label="Level"
             value={
               stats.level.start === stats.level.end
                 ? stats.level.end
@@ -543,40 +534,40 @@ function WrappedCard({
             }
           />
           <StatPill
-            label={t('wrapped.daysActive')}
+            label="Days active"
             value={`${stats.daysActive}/${stats.daysInYear}`}
           />
           <StatPill
-            label={t('wrapped.monthsActive')}
+            label="Months active"
             value={`${stats.monthsActive}/12`}
           />
           <StatPill
-            label={t('wrapped.longestStreak')}
-            value={t('wrapped.days', { count: stats.longestStreak })}
+            label="Longest streak"
+            value={`${stats.longestStreak} ${plural(stats.longestStreak, 'day', 'days')}`}
           />
-          <StatPill label={t('wrapped.mostActiveDay')} value={mostActiveDay} />
-          <StatPill label={t('wrapped.favoriteWeekday')} value={weekday} />
-          <StatPill label={t('wrapped.peakHour')} value={peakHour} />
-          <StatPill label={t('wrapped.logs')} value={number(totals.logs)} />
+          <StatPill label="Most active day" value={mostActiveDay} />
+          <StatPill label="Favorite weekday" value={weekday} />
+          <StatPill label="Peak hour" value={peakHour} />
+          <StatPill label="Logs" value={number(totals.logs)} />
           <StatPill
-            label={t('wrapped.completed')}
+            label="Completed"
             value={number(stats.completed.total)}
           />
           <StatPill
-            label={t('wrapped.achievements')}
+            label="Achievements"
             value={number(stats.achievementsUnlocked)}
           />
         </div>
 
         <div className="grid gap-4 @3xl:col-span-8 @3xl:grid-cols-2 @5xl:col-span-9 @5xl:grid-cols-3">
-          <Panel title={t('wrapped.immersion')} className="@3xl:col-span-2">
+          <Panel title="Immersion" className="@3xl:col-span-2">
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 *:min-w-0">
               <div>
                 <p className="truncate text-3xl font-black text-primary @5xl:text-4xl">
                   {number(totalHours)}
                 </p>
                 <p className="text-xs text-base-content/70">
-                  {t('wrapped.hours')}
+                  Hours
                 </p>
               </div>
               <div>
@@ -590,7 +581,7 @@ function WrappedCard({
                   {number(totals.chars)}
                 </p>
                 <p className="text-xs text-base-content/70">
-                  {t('wrapped.chars')}
+                  Characters
                 </p>
               </div>
               <div>
@@ -598,7 +589,7 @@ function WrappedCard({
                   {number(totals.episodes)}
                 </p>
                 <p className="text-xs text-base-content/70">
-                  {t('wrapped.episodes')}
+                  Episodes
                 </p>
               </div>
             </div>
@@ -615,10 +606,10 @@ function WrappedCard({
               </div>
               <div className="flex justify-between text-xs text-base-content/70">
                 <span>
-                  {t('wrapped.reading')} · {number(hours(totals.readingTime))}h
+                  Reading · {number(hours(totals.readingTime))}h
                 </span>
                 <span>
-                  {t('wrapped.listening')} ·{' '}
+                  Listening ·{' '}
                   {number(hours(totals.listeningTime))}h
                 </span>
               </div>
@@ -626,52 +617,52 @@ function WrappedCard({
           </Panel>
 
           <div className="grid grid-cols-2 gap-4 @3xl:col-span-2 @5xl:col-span-1 @5xl:grid-cols-1">
-            <Panel title={t('wrapped.percentile')}>
+            <Panel title="Percentile">
               <p className="text-2xl font-black text-primary @3xl:text-3xl">
                 {topPercent !== null
-                  ? t('wrapped.topPercent', { percent: topPercent })
+                  ? `Top ${topPercent}%`
                   : '-'}
               </p>
               <p className="text-xs text-base-content/70">
-                {t('wrapped.percentileHint')}
+                By XP among active users this year
               </p>
             </Panel>
-            <Panel title={t('wrapped.vsLastYear')}>
+            <Panel title="Vs. last year">
               <p
                 className={`text-2xl font-black @3xl:text-3xl ${delta !== null && delta < 0 ? 'text-error' : 'text-success'}`}
               >
                 {delta !== null
                   ? `${delta > 0 ? '+' : ''}${delta}%`
-                  : t('wrapped.firstYear')}
+                  : 'First year'}
               </p>
               <p className="text-xs text-base-content/70">
-                {t('wrapped.vsLastYearHint')}
+                Change in immersion hours
               </p>
             </Panel>
           </div>
 
           <TopMedia
-            title={t('wrapped.topWatched')}
+            title="Top watched"
             items={stats.topWatched}
             blurAdult={blurAdult}
-            empty={t('wrapped.nothingWatched')}
+            empty="Nothing watched this year."
           />
           <TopMedia
-            title={t('wrapped.topRead')}
+            title="Top read"
             items={stats.topRead}
             blurAdult={blurAdult}
-            empty={t('wrapped.nothingRead')}
+            empty="Nothing read this year."
           />
 
-          <Panel title={t('wrapped.firstLast')}>
+          <Panel title="First and last">
             <div className="flex gap-3 @3xl:flex-col @5xl:flex-row">
               <FirstLastMedia
-                label={t('wrapped.first')}
+                label="First"
                 media={stats.firstMedia}
                 blurAdult={blurAdult}
               />
               <FirstLastMedia
-                label={t('wrapped.last')}
+                label="Last"
                 media={stats.lastMedia}
                 blurAdult={blurAdult}
               />
@@ -679,7 +670,7 @@ function WrappedCard({
           </Panel>
 
           <Panel
-            title={t('wrapped.monthly')}
+            title="Monthly activity by media type"
             className="@3xl:order-1 @3xl:col-span-2 @5xl:order-none"
           >
             <MonthlyChart
@@ -689,13 +680,13 @@ function WrappedCard({
             />
           </Panel>
 
-          <Panel title={t('wrapped.mediaTypes')}>
+          <Panel title="Media types">
             <TypeBreakdown byType={stats.byType} />
           </Panel>
 
           {stats.genres.length > 0 && (
             <Panel
-              title={t('wrapped.genres')}
+              title="Top genres"
               className="@3xl:order-2 @3xl:col-span-2 @5xl:order-none @5xl:col-span-3"
             >
               <GenreCloud genres={stats.genres} />
@@ -709,7 +700,6 @@ function WrappedCard({
 
 export default function WrappedScreen() {
   const { user, username } = useOutletContext<OutletProfileContextType>();
-  const { t } = useTranslation('profile');
   const loggedUser = useUserDataStore((state) => state.user);
   const [searchParams, setSearchParams] = useSearchParams();
   const yearParam = Number(searchParams.get('year')) || undefined;
@@ -760,15 +750,15 @@ export default function WrappedScreen() {
           const result = await shareStatsImage(
             blob,
             fileName,
-            t('wrapped.shareTitle', { username, year: stats?.year }),
-            t('wrapped.shareText', { username, year: stats?.year })
+            `${username}'s Nihongo Wrapped ${stats?.year ?? ''}`,
+            `My ${stats?.year ?? ''} in language immersion on NihongoTracker.`
           );
           if (result === 'downloaded')
-            toast.info(t('wrapped.downloadedInstead'));
+            toast.info('Sharing is not available here, so the image was downloaded.');
         }
       } catch (error) {
         if (!(error instanceof Error && error.name === 'AbortError')) {
-          toast.error(t('wrapped.exportFailed'));
+          toast.error('Could not create the image. Try again.');
         }
       } finally {
         if (!cancelled) setExporting(null);
@@ -778,13 +768,13 @@ export default function WrappedScreen() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [exporting, fileName, stats?.year, t, username]);
+  }, [exporting, fileName, stats?.year, username]);
 
   if (isLoading) return <PageLoader />;
   if (isError || !stats) {
     return (
       <div className="flex justify-center px-4 py-12">
-        <p className="text-base-content/70">{t('wrapped.unavailable')}</p>
+        <p className="text-base-content/70">Wrapped is not available for this profile.</p>
       </div>
     );
   }
@@ -804,7 +794,7 @@ export default function WrappedScreen() {
       <div className="flex w-full max-w-7xl flex-col gap-4">
         {isAdminPreview && (
           <div role="status" className="alert alert-info alert-soft">
-            {t('wrapped.adminPreview')}
+            Only admins can see Wrapped until it is turned on in the admin panel.
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -812,7 +802,7 @@ export default function WrappedScreen() {
             className="select select-sm w-32"
             value={String(stats.year)}
             onChange={(event) => setSearchParams({ year: event.target.value })}
-            aria-label={t('wrapped.year')}
+            aria-label="Year"
           >
             {stats.availableYears.map((year) => (
               <option key={year} value={year}>
@@ -831,7 +821,7 @@ export default function WrappedScreen() {
                   loading={exporting === 'download'}
                 >
                   <Download className="h-4 w-4" />
-                  {t('wrapped.download')}
+                  Download
                 </Button>
               )}
               <Button
@@ -842,7 +832,7 @@ export default function WrappedScreen() {
                 loading={exporting === 'share'}
               >
                 <Share2 className="h-4 w-4" />
-                {t('wrapped.share')}
+                Share
               </Button>
             </div>
           )}

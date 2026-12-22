@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Check, CircleCheck, Copy, KeyRound, Puzzle, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { generateApiKeyFn } from '../api/trackerApi';
 import Button from '../components/ui/Button';
@@ -29,7 +28,6 @@ interface BridgeMessage {
  * Keep the message types aligned with NTExtended `src/entrypoints/connect.ts`.
  */
 function ExtensionConnectScreen() {
-  const { t } = useTranslation('settings');
   const { user } = useUserDataStore();
   const [detection, setDetection] = useState<Detection>('detecting');
   const [browserName, setBrowserName] = useState('Browser');
@@ -84,7 +82,7 @@ function ExtensionConnectScreen() {
         setResult({ status: 'manual', key });
       }, DETECT_TIMEOUT_MS);
     },
-    onError: () => setResult({ status: 'failed', error: t('extensionConnect.generateFailed') }),
+    onError: () => setResult({ status: 'failed', error: 'Could not create the API key.' }),
   });
 
   const copyKey = async (key: string) => {
@@ -103,17 +101,17 @@ function ExtensionConnectScreen() {
             <div className="rounded-box bg-primary/10 p-3 text-primary">
               <Puzzle className="h-6 w-6" />
             </div>
-            <h1 className="card-title text-2xl">{t('extensionConnect.title')}</h1>
+            <h1 className="card-title text-2xl">Connect NTExtended</h1>
           </div>
-          <p className="text-base-content/70">{t('extensionConnect.intro')}</p>
+          <p className="text-base-content/70">NTExtended is the NihongoTracker browser extension. It tracks YouTube, streaming sites, Ttsu and Yatsu Reader, and article reading.</p>
 
           <div className="surface-muted p-4">
-            <p className="text-sm font-medium">{t('extensionConnect.permissionsTitle')}</p>
+            <p className="text-sm font-medium">When you authorize it, the extension can:</p>
             <ul className="mt-2 space-y-1.5 text-sm text-base-content/80">
               {[
-                t('extensionConnect.permissionLogs'),
-                t('extensionConnect.permissionRead'),
-                t('extensionConnect.permissionKey', { name: keyName }),
+                'Create logs that you review and confirm first',
+                'Read your profile, level, streak and goals',
+                `Use a new API key named "${keyName}"`,
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
@@ -121,14 +119,14 @@ function ExtensionConnectScreen() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-base-content/70">{t('extensionConnect.revokeHint')}</p>
+            <p className="mt-3 text-xs text-base-content/70">You can revoke the key at any time in Settings, API keys.</p>
           </div>
 
           {!user && (
             <>
-              <p className="text-sm text-base-content/70">{t('extensionConnect.loginRequired')}</p>
+              <p className="text-sm text-base-content/70">Log in to NihongoTracker first. Then press Connect in the extension again.</p>
               <Link to="/login" className={buttonClass({ variant: 'primary', size: 'lg', block: true })}>
-                {t('extensionConnect.login')}
+                Log in
               </Link>
             </>
           )}
@@ -136,33 +134,33 @@ function ExtensionConnectScreen() {
           {user && detection === 'detecting' && (
             <p className="flex items-center gap-2 text-sm text-base-content/70">
               <Spinner size="sm" />
-              {t('extensionConnect.detecting')}
+              Looking for the extension
             </p>
           )}
           {user && detection === 'missing' && !result && (
             <div role="alert" className="alert alert-warning alert-soft text-sm">
               <TriangleAlert className="h-5 w-5" />
-              <span>{t('extensionConnect.notDetected')}</span>
+              <span>The extension did not answer. Open this page from the Connect button of the extension, or copy the key below and paste it in the extension settings.</span>
             </div>
           )}
 
           {result?.status === 'connected' && (
             <div role="status" className="alert alert-success alert-soft">
               <CircleCheck className="h-5 w-5" />
-              <span>{t('extensionConnect.connected')}</span>
+              <span>Connected. You can close this tab.</span>
             </div>
           )}
           {result?.status === 'failed' && (
             <div role="alert" className="alert alert-error alert-soft text-sm">
               <TriangleAlert className="h-5 w-5" />
-              <span>{t('extensionConnect.failed', { error: result.error })}</span>
+              <span>{`The extension did not accept the key: ${result.error}`}</span>
             </div>
           )}
           {result?.status === 'manual' && (
             <div className="space-y-2">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <KeyRound className="h-4 w-4 text-primary" />
-                {t('extensionConnect.manualKey')}
+                Copy this key now. It appears only once.
               </p>
               <div className="join w-full">
                 <input
@@ -173,7 +171,7 @@ function ExtensionConnectScreen() {
                 />
                 <button type="button" className="join-item btn" onClick={() => void copyKey(result.key)}>
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? t('extensionConnect.copied') : t('extensionConnect.copy')}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
             </div>
@@ -185,11 +183,11 @@ function ExtensionConnectScreen() {
               size="lg"
               block
               loading={authorize.isPending || waiting}
-              loadingText={t('extensionConnect.authorizing')}
+              loadingText="Authorizing"
               disabled={detection === 'detecting'}
               onClick={() => authorize.mutate()}
             >
-              {t('extensionConnect.authorize')}
+              Authorize
             </Button>
           )}
         </div>

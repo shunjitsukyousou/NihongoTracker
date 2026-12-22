@@ -15,7 +15,7 @@ pub const LOCAL_HOUR: u32 = 9;
 /// Changes smaller than this percentage count as flat.
 const FLAT_PERCENT: f64 = 5.0;
 const KEEP_DAYS: i64 = 60;
-/// The group of the texts in `Frontend/src/i18n/locales/en/notifications.json`. The keys are not
+/// The group of the texts in `Frontend/src/text/notifications.json`. The keys are not
 /// error codes, so they are built from this name.
 const TEXTS: &str = "insights";
 

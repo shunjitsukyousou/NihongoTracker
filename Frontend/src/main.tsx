@@ -16,8 +16,6 @@ import {
 import RootLayout from './components/RootLayout.tsx';
 import QueryProvider from './components/QueryProvider';
 import { isNativeApp } from './utils/nativeRuntime';
-import { I18nextProvider } from 'react-i18next';
-import i18n, { initI18n } from './i18n';
 import { TimezoneProvider } from './contexts/TimezoneContext.tsx';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
@@ -177,8 +175,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Translations are awaited before the first render so there is never a flash of
-// English and no component has to suspend on a missing namespace.
 async function bootstrap() {
   // Google image hosts answer 429 to the Referer of the app WebView (https://localhost).
   if (isNativeApp()) {
@@ -187,7 +183,6 @@ async function bootstrap() {
     referrer.content = 'no-referrer';
     document.head.appendChild(referrer);
   }
-  await initI18n();
   // Without its session, the Android app must connect to the computer again.
   if (!(await initializeMobileSession()))
     useUserDataStore.setState({ user: null });
@@ -199,7 +194,6 @@ async function bootstrap() {
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <I18nextProvider i18n={i18n}>
         <QueryProvider>
           <TimezoneProvider>
             <Suspense
@@ -213,7 +207,6 @@ async function bootstrap() {
             </Suspense>
           </TimezoneProvider>
         </QueryProvider>
-      </I18nextProvider>
     </React.StrictMode>,
   );
 }

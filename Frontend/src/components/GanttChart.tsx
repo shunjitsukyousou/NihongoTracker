@@ -13,8 +13,8 @@ import {
 import { IGanttMediaItem } from '../types';
 import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
 import { getLocale } from '../utils/timezone';
-import { useTranslation } from 'react-i18next';
 import { useUserDataStore } from '../store/userData';
+import { plural } from '../utils/plural';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -162,7 +162,6 @@ export default function GanttChart({
   const weekStartsOn = useUserDataStore(
     (state) => state.user?.settings?.weekStartsOn ?? 1,
   );
-  const { t } = useTranslation('stats');
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
@@ -542,14 +541,14 @@ export default function GanttChart({
       {hasResults && (
         <div className="flex items-center justify-end gap-1 mb-2 pr-1">
           <span className="text-xs text-base-content/70 mr-1 select-none">
-            {t('gantt.hint')}
+            Ctrl+Scroll to zoom · Middle-click drag to pan
           </span>
           <button
             type="button"
             className="btn btn-ghost btn-xs btn-square"
             onClick={handleZoomOut}
             disabled={zoom <= MIN_ZOOM}
-            title={t('gantt.zoomOut')}
+            title="Zoom out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -561,7 +560,7 @@ export default function GanttChart({
             className="btn btn-ghost btn-xs btn-square"
             onClick={handleZoomIn}
             disabled={zoom >= MAX_ZOOM}
-            title={t('gantt.zoomIn')}
+            title="Zoom in"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -570,7 +569,7 @@ export default function GanttChart({
               type="button"
               className="btn btn-ghost btn-xs btn-square"
               onClick={handleZoomReset}
-              title={t('gantt.resetZoom')}
+              title="Reset zoom"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -660,7 +659,7 @@ export default function GanttChart({
                           {truncate(item.title, 22)}
                         </span>
                         {item.isCompleted && (
-                          <span title={t('gantt.completed')}>
+                          <span title="Completed">
                             <CheckCircle
                               className="w-3 h-3 flex-shrink-0"
                               style={{ color: rowColor }}
@@ -916,7 +915,7 @@ export default function GanttChart({
               opacity=".2"
             />
           </svg>
-          <p className="text-sm">{t('gantt.empty')}</p>
+          <p className="text-sm">No immersion data to display for this filter.</p>
         </div>
       )}
 
@@ -955,7 +954,6 @@ function GanttTooltip({
   onNavigate: (mediaId: string, type: string) => void;
   onHoverChange: (isHovering: boolean) => void;
 }) {
-  const { t } = useTranslation('stats');
   const color = MEDIA_TYPE_COLORS[item.type] ?? '#888';
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -1019,7 +1017,7 @@ function GanttTooltip({
                   style={{ background: hexToRgba(color, 0.15), color }}
                 >
                   <CheckCircle className="w-2.5 h-2.5" />
-                  {t('gantt.done')}
+                  Done
                 </span>
               )}
             </div>
@@ -1039,11 +1037,11 @@ function GanttTooltip({
           </div>
           <div className="flex items-center gap-1 text-base-content/70">
             <Hash className="w-3 h-3 flex-shrink-0" />
-            <span>{t('gantt.logCount', { count: item.logCount })}</span>
+            <span>{`${item.logCount} ${plural(item.logCount, 'log', 'logs')}`}</span>
           </div>
           <div className="flex items-center gap-1 text-base-content/70">
             <span className="text-[10px] opacity-70">
-              {t('gantt.daysLabel')}
+              days
             </span>
             <span>{item.activeDates.length}</span>
           </div>
@@ -1051,7 +1049,7 @@ function GanttTooltip({
 
         <div className="mt-2 text-xs text-base-content/70 space-y-0.5">
           <div>
-            <span className="font-medium">{t('gantt.started')}</span>{' '}
+            <span className="font-medium">Started:</span>{' '}
             {formatDate(item.firstLogDate)}
           </div>
           <div>
@@ -1072,7 +1070,7 @@ function GanttTooltip({
           onClick={() => onNavigate(item.mediaId, item.type)}
         >
           <ExternalLink className="w-3 h-3" />
-          {t('gantt.viewMedia')}
+          View media page
         </button>
       </div>
     </div>

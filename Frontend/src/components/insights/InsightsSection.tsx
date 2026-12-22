@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import type { ChartData, Point } from "chart.js";
 import {
   ArrowDownRight,
@@ -29,7 +28,7 @@ import type {
 import { useTimezone } from "../../hooks/useTimezone";
 import { useThemeColors } from "../../hooks/useThemeColors";
 import { getMediaTypeColor } from "../../constants/mediaColors";
-import { getLogTypeLabelKey } from "../../utils/logTypes";
+import { getLogTypeLabel } from "../../utils/logTypes";
 import {
   getDayKeyInTimezone,
   getLocale,
@@ -41,6 +40,7 @@ import DropdownSelect from "../ui/DropdownSelect";
 import DatePickerInput from "../ui/DatePickerInput";
 import { Skeleton } from "../ui/Skeleton";
 import { useStatsLanguage } from '../../store/statsLanguage';
+import { plural } from "../../utils/plural";
 
 const COMPARE_MONTHS = [3, 6, 12] as const;
 const BAND_COLORS = ["success", "info", "primary", "warning", "error"] as const;
@@ -52,6 +52,15 @@ type PresetId =
   | "quarterVsLastYear"
   | "yearVsLastYear"
   | "custom";
+
+const PRESET_LABELS: Record<PresetId, string> = {
+  monthVsLastYear: "This month vs same month last year",
+  monthVsLastMonth: "This month vs last month",
+  quarterVsLastQuarter: "This quarter vs last quarter",
+  quarterVsLastYear: "This quarter vs same quarter last year",
+  yearVsLastYear: "This year vs last year",
+  custom: "Custom periods",
+};
 
 const PRESETS: PresetId[] = [
   "monthVsLastYear",
@@ -242,21 +251,15 @@ function speedSeries(points: IInsightsSpeedPoint[]) {
 
 function speedHeadline(
   comparison: IInsightsSpeedComparison,
-  t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
   if (comparison.changePct === null) {
-    return t("insights.speed.notEnoughData", { months: comparison.monthsAgo });
+    return `To compare, you need at least 2 reading logs with characters and time, totaling 30 minutes, in both the last 30 days and around ${comparison.monthsAgo} months ago.`;
   }
   const change = Math.abs(Math.round(comparison.changePct));
   if (change < 3) {
-    return t("insights.speed.same", { months: comparison.monthsAgo });
+    return `You read at about the same speed as ${comparison.monthsAgo} months ago`;
   }
-  return t(
-    comparison.changePct > 0
-      ? "insights.speed.faster"
-      : "insights.speed.slower",
-    { change, months: comparison.monthsAgo },
-  );
+  return `You read ${change}% ${comparison.changePct > 0 ? "faster" : "slower"} than ${comparison.monthsAgo} months ago`;
 }
 
 function ReadingSpeedCard({
@@ -268,29 +271,22 @@ function ReadingSpeedCard({
   compareMonths: number;
   onCompareMonthsChange: (months: number) => void;
 }) {
-  const { t } = useTranslation("stats");
-  const { t: tCommon } = useTranslation("common");
-  const tKey = t as unknown as (
-    key: string,
-    options?: Record<string, unknown>,
-  ) => string;
   const colors = useThemeColors(1);
   const labels = useMonthLabels(data.months);
   const { readingSpeed } = data;
   const typeLabel = (type: string) => {
-    const key = getLogTypeLabelKey(type);
-    return key ? tCommon(key) : type;
+    return getLogTypeLabel(type) ?? type;
   };
   const cph = (value: number | null | undefined) =>
     value === null || value === undefined
       ? "-"
-      : t("insights.speed.value", { value: numberWithCommas(value) });
+      : `${numberWithCommas(value)} chars/h`;
 
   const typeChart: ChartData<"line", (number | Point | null)[]> = {
     labels,
     datasets: [
       {
-        label: t("insights.speed.allReading"),
+        label: "All reading",
         data: speedSeries(readingSpeed.overall),
         borderColor: colors.baseContent,
         backgroundColor: colors.baseContent,
@@ -319,10 +315,7 @@ function ReadingSpeedCard({
         entry.points.some((point) => point.charsPerHour !== null),
       )
       .map((entry) => ({
-        label: t("insights.speed.band", {
-          from: entry.band,
-          to: entry.band + 1,
-        }),
+        label: `Jiten ${entry.band}-${entry.band + 1}`,
         data: speedSeries(entry.points),
         borderColor: colors[BAND_COLORS[entry.band] ?? "primary"],
         backgroundColor: colors[BAND_COLORS[entry.band] ?? "primary"],
@@ -340,7 +333,7 @@ function ReadingSpeedCard({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="card-title">
             <Gauge className="h-5 w-5" />
-            {t("insights.speed.title")}
+            Reading speed
           </h2>
           <div className="join">
             {COMPARE_MONTHS.map((months) => (
@@ -354,7 +347,7 @@ function ReadingSpeedCard({
                 }
                 onClick={() => onCompareMonthsChange(months)}
               >
-                {t("insights.speed.monthsAgo", { count: months })}
+                {`${months} ${plural(months, "month", "months")}`}
               </button>
             ))}
           </div>
@@ -367,33 +360,19 @@ function ReadingSpeedCard({
           >
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />
             <div>
-              <p>{speedHeadline(readingSpeed.comparison, tKey)}</p>
+              <p>{speedHeadline(readingSpeed.comparison)}</p>
               <p className="text-xs text-base-content/70">
-                {t("insights.speed.windows", {
-                  current: readingSpeed.comparison.current
-                    ? cph(readingSpeed.comparison.current.charsPerHour)
-                    : t("insights.speed.noData"),
-                  previous: readingSpeed.comparison.previous
-                    ? cph(readingSpeed.comparison.previous.charsPerHour)
-                    : t("insights.speed.noData"),
-                })}
+                {`Last 30 days: ${readingSpeed.comparison.current ? cph(readingSpeed.comparison.current.charsPerHour) : "not enough data"}. Then: ${readingSpeed.comparison.previous ? cph(readingSpeed.comparison.previous.charsPerHour) : "not enough data"}.`}
               </p>
             </div>
           </div>
         ) : (
           <div className="surface-muted rounded-box p-4">
             <p className="text-lg font-semibold">
-              {speedHeadline(readingSpeed.comparison, tKey)}
+              {speedHeadline(readingSpeed.comparison)}
             </p>
             <p className="mt-1 text-sm text-base-content/70">
-              {t("insights.speed.windows", {
-                current: readingSpeed.comparison.current
-                  ? cph(readingSpeed.comparison.current.charsPerHour)
-                  : t("insights.speed.noData"),
-                previous: readingSpeed.comparison.previous
-                  ? cph(readingSpeed.comparison.previous.charsPerHour)
-                  : t("insights.speed.noData"),
-              })}
+              {`Last 30 days: ${readingSpeed.comparison.current ? cph(readingSpeed.comparison.current.charsPerHour) : "not enough data"}. Then: ${readingSpeed.comparison.previous ? cph(readingSpeed.comparison.previous.charsPerHour) : "not enough data"}.`}
             </p>
           </div>
         )}
@@ -411,9 +390,7 @@ function ReadingSpeedCard({
                   entry.comparison.changePct !== null ? (
                     <span className="flex items-center gap-2">
                       <ChangeBadge value={entry.comparison.changePct} />
-                      {t("insights.speed.vsMonthsAgo", {
-                        count: compareMonths,
-                      })}
+                      {`vs ${compareMonths} ${plural(compareMonths, "month", "months")} ago`}
                     </span>
                   ) : undefined
                 }
@@ -426,26 +403,26 @@ function ReadingSpeedCard({
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="min-w-0">
               <h3 className="mb-2 text-sm font-semibold text-base-content/70">
-                {t("insights.speed.byType")}
+                By media type
               </h3>
               <LineChart data={typeChart} compact />
             </div>
             <div className="min-w-0">
               <h3 className="mb-2 text-sm font-semibold text-base-content/70">
-                {t("insights.speed.byDifficulty")}
+                By Jiten difficulty
               </h3>
               {difficultyChart.datasets.length ? (
                 <LineChart data={difficultyChart} compact />
               ) : (
                 <p className="text-sm text-base-content/70">
-                  {t("insights.speed.noDifficulty")}
+                  Link logs to works with a Jiten difficulty to see this chart.
                 </p>
               )}
             </div>
           </div>
         ) : (
           <p className="text-sm text-base-content/70">
-            {t("insights.speed.empty")}
+            Log reading sessions with both characters and time to see your speed.
           </p>
         )}
       </div>
@@ -456,7 +433,6 @@ function ReadingSpeedCard({
 // ─── Comfort difficulty ──────────────────────────────────────────────────────
 
 function ComfortCard({ data }: { data: IInsightsResponse }) {
-  const { t } = useTranslation("stats");
   const colors = useThemeColors(1);
   const labels = useMonthLabels(data.months);
 
@@ -466,13 +442,13 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
     labels,
     datasets: [
       {
-        label: t("insights.comfort.comfort"),
+        label: "Comfort",
         data: timeline.points.map((point) => point.comfort),
         borderColor: colors.primary,
         backgroundColor: colors.primary,
       },
       {
-        label: t("insights.comfort.consumed"),
+        label: "Difficulty consumed",
         data: timeline.points.map((point) => point.monthDifficulty),
         borderColor: colors.secondary,
         backgroundColor: colors.secondary,
@@ -487,31 +463,25 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
       <div className="card-body gap-4">
         <h2 className="card-title">
           <Mountain className="h-5 w-5" />
-          {t("insights.comfort.title")}
+          Comfortable difficulty
         </h2>
         <p className="text-sm text-base-content/70">
-          {t("insights.comfort.description")}
+          The Jiten difficulty that the XP formula uses as your comfort point, at the end of each month.
         </p>
         <div className="grid gap-6 lg:grid-cols-2">
           {data.comfort.map((timeline) => (
             <div key={timeline.category} className="min-w-0 space-y-3">
               <StatTile
-                label={t(
-                  timeline.category === "reading"
-                    ? "insights.comfort.reading"
-                    : "insights.comfort.listening",
-                )}
+                label={timeline.category === "reading" ? "Reading" : "Listening"}
                 value={
                   timeline.current
-                    ? t("insights.comfort.jiten", {
-                        value: timeline.current.comfort.toFixed(2),
-                      })
+                    ? `Jiten ${timeline.current.comfort.toFixed(2)}`
                     : "-"
                 }
                 hint={
                   <span className="flex items-center gap-2">
                     <ChangeBadge value={timeline.change} unit="" />
-                    {t("insights.comfort.since", { month: labels[0] })}
+                    {`since ${labels[0]}`}
                   </span>
                 }
               />
@@ -520,7 +490,7 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
           ))}
         </div>
         <p className="text-xs text-base-content/70">
-          {t("insights.comfort.note")}
+          This is a relative challenge estimate from your level and recent difficulty. It does not measure comprehension.
         </p>
       </div>
     </section>
@@ -530,9 +500,6 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
 // ─── Period comparison ───────────────────────────────────────────────────────
 
 function PeriodComparisonCard() {
-  const { t } = useTranslation("stats");
-  const { t: tCommon } = useTranslation("common");
-  const tKey = t as unknown as (key: string) => string;
   const { timezone, dayStartHour } = useTimezone();
   const today = useMemo(
     () =>
@@ -575,63 +542,63 @@ function PeriodComparisonCard() {
   const rows = (data: IInsightsComparisonResponse) => [
     {
       key: "xp",
-      label: t("insights.compare.xp"),
+      label: "XP",
       a: numberWithCommas(data.a.xp),
       b: numberWithCommas(data.b.xp),
       change: data.change.xp,
     },
     {
       key: "time",
-      label: t("insights.compare.time"),
+      label: "Immersion time",
       a: hours(data.a.time),
       b: hours(data.b.time),
       change: data.change.time,
     },
     {
       key: "reading",
-      label: t("insights.compare.readingTime"),
+      label: "Reading time",
       a: hours(data.a.readingTime),
       b: hours(data.b.readingTime),
       change: undefined,
     },
     {
       key: "listening",
-      label: t("insights.compare.listeningTime"),
+      label: "Listening time",
       a: hours(data.a.listeningTime),
       b: hours(data.b.listeningTime),
       change: undefined,
     },
     {
       key: "chars",
-      label: t("insights.compare.chars"),
+      label: "Characters",
       a: numberWithCommas(data.a.chars),
       b: numberWithCommas(data.b.chars),
       change: data.change.chars,
     },
     {
       key: "days",
-      label: t("insights.compare.activeDays"),
+      label: "Active days",
       a: `${data.a.activeDays} / ${data.a.days}`,
       b: `${data.b.activeDays} / ${data.b.days}`,
       change: data.change.activeDays,
     },
     {
       key: "speed",
-      label: t("insights.compare.speed"),
+      label: "Reading speed (chars/h)",
       a: data.a.charsPerHour ? numberWithCommas(data.a.charsPerHour) : "-",
       b: data.b.charsPerHour ? numberWithCommas(data.b.charsPerHour) : "-",
       change: data.change.charsPerHour,
     },
     {
       key: "logs",
-      label: t("insights.compare.logs"),
+      label: "Logs",
       a: numberWithCommas(data.a.logs),
       b: numberWithCommas(data.b.logs),
       change: undefined,
     },
     {
       key: "achievements",
-      label: t("insights.compare.achievements"),
+      label: "Achievements",
       a: String(data.a.achievements),
       b: String(data.b.achievements),
       change: undefined,
@@ -646,8 +613,8 @@ function PeriodComparisonCard() {
       .map((type) => {
         const a = data.a.byType.find((entry) => entry.type === type)?.time ?? 0;
         const b = data.b.byType.find((entry) => entry.type === type)?.time ?? 0;
-        const key = getLogTypeLabelKey(type);
-        return { type, label: key ? tCommon(key) : type, a, b };
+        const key = getLogTypeLabel(type);
+        return { type, label: key ?? type, a, b };
       })
       .sort((first, second) => second.a + second.b - (first.a + first.b));
   };
@@ -658,17 +625,17 @@ function PeriodComparisonCard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="card-title">
             <Scale className="h-5 w-5" />
-            {t("insights.compare.title")}
+            Compare periods
           </h2>
           <DropdownSelect
             className="btn btn-outline btn-sm w-full sm:w-80"
             value={preset}
             onChange={(event) => setPreset(event.target.value as PresetId)}
-            aria-label={t("insights.compare.preset")}
+            aria-label="Comparison"
           >
             {PRESETS.map((id) => (
               <option key={id} value={id}>
-                {tKey(`insights.compare.presets.${id}`)}
+                {PRESET_LABELS[id]}
               </option>
             ))}
           </DropdownSelect>
@@ -682,16 +649,12 @@ function PeriodComparisonCard() {
                 className="surface-muted space-y-2 rounded-box p-3"
               >
                 <div className="text-sm font-semibold">
-                  {t(
-                    side === "a"
-                      ? "insights.compare.periodA"
-                      : "insights.compare.periodB",
-                  )}
+                  {side === "a" ? "Period A" : "Period B"}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <DatePickerInput
                     size="sm"
-                    ariaLabel={t("insights.compare.start")}
+                    ariaLabel="Start date"
                     value={custom[`${side}Start`]}
                     max={today}
                     onChange={(value) =>
@@ -703,7 +666,7 @@ function PeriodComparisonCard() {
                   />
                   <DatePickerInput
                     size="sm"
-                    ariaLabel={t("insights.compare.end")}
+                    ariaLabel="End date"
                     value={custom[`${side}End`]}
                     max={today}
                     onChange={(value) =>
@@ -720,11 +683,11 @@ function PeriodComparisonCard() {
         )}
 
         {!valid ? (
-          <p className="text-sm text-error">{t("insights.compare.invalid")}</p>
+          <p className="text-sm text-error">Each period needs a start date on or before its end date.</p>
         ) : query.isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : query.isError || !query.data ? (
-          <p className="text-sm text-error">{t("insights.compare.error")}</p>
+          <p className="text-sm text-error">The comparison could not be loaded. Each period can be at most two years long.</p>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -733,18 +696,18 @@ function PeriodComparisonCard() {
                   <tr>
                     <th />
                     <th>
-                      <div>{t("insights.compare.periodA")}</div>
+                      <div>Period A</div>
                       <div className="font-normal text-base-content/70">
                         {range(query.data.a.startKey, query.data.a.endKey)}
                       </div>
                     </th>
                     <th>
-                      <div>{t("insights.compare.periodB")}</div>
+                      <div>Period B</div>
                       <div className="font-normal text-base-content/70">
                         {range(query.data.b.startKey, query.data.b.endKey)}
                       </div>
                     </th>
-                    <th>{t("insights.compare.change")}</th>
+                    <th>Change</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -766,7 +729,7 @@ function PeriodComparisonCard() {
             {typeRows(query.data).length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-base-content/70">
-                  {t("insights.compare.byType")}
+                  Time by media type
                 </h3>
                 {typeRows(query.data).map((row) => {
                   const max = Math.max(row.a, row.b, 1);
@@ -813,7 +776,6 @@ function PeriodComparisonCard() {
 // ─── Digest settings ─────────────────────────────────────────────────────────
 
 function DigestCard({ data }: { data: IInsightsResponse }) {
-  const { t } = useTranslation("stats");
   const queryClient = useQueryClient();
   const update = useMutation({
     mutationFn: updateInsightsDigestFn,
@@ -827,13 +789,13 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
   const options = [
     {
       key: "weekly",
-      label: "insights.digest.weekly",
-      description: "insights.digest.weeklyDescription",
+      label: "Weekly summary",
+      description: "Sent at the start of each week, after 9:00 in your time zone.",
     },
     {
       key: "monthly",
-      label: "insights.digest.monthly",
-      description: "insights.digest.monthlyDescription",
+      label: "Monthly summary",
+      description: "Sent on the first day of each month, after 9:00 in your time zone.",
     },
   ] as const;
 
@@ -842,19 +804,19 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
       <div className="card-body gap-4">
         <h2 className="card-title">
           <BellRing className="h-5 w-5" />
-          {t("insights.digest.title")}
+          Summary notifications
         </h2>
         <p className="text-sm text-base-content/70">
-          {t("insights.digest.description")}
+          Get a summary of your immersion, achievements, and trends as a notification. The Android app shows it as a push notification.
         </p>
         <ul className="flex flex-col gap-3">
           {options.map((option) => (
             <li key={option.key}>
               <label className="flex cursor-pointer items-start justify-between gap-4">
                 <span>
-                  <span className="block font-medium">{t(option.label)}</span>
+                  <span className="block font-medium">{option.label}</span>
                   <span className="block text-sm text-base-content/70">
-                    {t(option.description)}
+                    {option.description}
                   </span>
                 </span>
                 <input
@@ -871,7 +833,7 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
           ))}
         </ul>
         {update.isError && (
-          <p className="text-sm text-error">{t("insights.digest.error")}</p>
+          <p className="text-sm text-error">Your summary settings could not be saved.</p>
         )}
       </div>
     </section>
@@ -881,7 +843,6 @@ function DigestCard({ data }: { data: IInsightsResponse }) {
 // ─── Section ─────────────────────────────────────────────────────────────────
 
 export default function InsightsSection() {
-  const { t } = useTranslation("stats");
   const [compareMonths, setCompareMonths] = useState<number>(6);
   const statsLanguage = useStatsLanguage();
   const query = useQuery({
@@ -896,7 +857,7 @@ export default function InsightsSection() {
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-sm text-base-content/70">
         <Lock className="h-4 w-4" />
-        {t("insights.private")}
+        Only you can see your insights.
       </div>
       {query.isLoading ? (
         <div className="space-y-4">
@@ -904,7 +865,7 @@ export default function InsightsSection() {
           <Skeleton className="h-72 w-full" />
         </div>
       ) : query.isError || !query.data ? (
-        <div className="alert alert-error">{t("insights.error")}</div>
+        <div className="alert alert-error">Insights could not be loaded. Try again later.</div>
       ) : (
         <>
           <ReadingSpeedCard

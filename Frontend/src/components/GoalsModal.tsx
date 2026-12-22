@@ -7,8 +7,6 @@ import GoalPeriodPresets from './GoalPeriodPresets';
 import { goalDateKey, goalInputDate } from '../utils/goalPeriod';
 import { parseDateValue } from '../utils/dateInput';
 import { useUserDataStore } from '../store/userData';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
@@ -36,29 +34,30 @@ import {
 } from 'lucide-react';
 import GoalLanguageSelect from './GoalLanguageSelect';
 import { languageName } from '../utils/immersionLanguages';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 /** Module scope: key names, never text. */
 const goalTypeConfig = {
   time: {
-    labelKey: 'types.timeMinutes',
+    label: 'Time (minutes)',
     icon: Clock5,
     color: 'text-primary',
     unit: 'min'
   },
   chars: {
-    labelKey: 'types.chars',
+    label: 'Characters',
     icon: BookOpen,
     color: 'text-secondary',
     unit: 'chars'
   },
   episodes: {
-    labelKey: 'types.episodes',
+    label: 'Episodes',
     icon: Play,
     color: 'text-accent',
     unit: 'ep'
   },
   pages: {
-    labelKey: 'types.pages',
+    label: 'Pages',
     icon: FileText,
     color: 'text-info',
     unit: 'pages'
@@ -73,7 +72,6 @@ interface GoalsModalProps {
 }
 
 function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
-  const { t, i18n } = useTranslation(['goals', 'common']);
   const { user } = useUserDataStore();
   const timeZone =
     user?.settings?.timezone ||
@@ -115,7 +113,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     mutationFn: createDailyGoalFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [username, 'dailyGoals'] });
-      toast.success(t('toast.dailyCreated'));
+      toast.success('Daily goal created successfully!');
       setIsCreating(false);
       setNewGoal({ type: 'time', target: 30, isActive: true });
     },
@@ -123,7 +121,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       const errorMessage =
         error instanceof AxiosError
           ? error.response?.data?.message
-          : t('common:errors.generic');
+          : 'An error occurred';
       toast.error(errorMessage);
     }
   });
@@ -138,7 +136,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     }) => updateDailyGoalFn(goalId, goal),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [username, 'dailyGoals'] });
-      toast.success(t('toast.dailyUpdated'));
+      toast.success('Daily goal updated successfully!');
       setEditingGoal(null);
       setEditGoal({});
     },
@@ -146,7 +144,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       const errorMessage =
         error instanceof AxiosError
           ? error.response?.data?.message
-          : t('common:errors.generic');
+          : 'An error occurred';
       toast.error(errorMessage);
     }
   });
@@ -155,13 +153,13 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     mutationFn: deleteDailyGoalFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [username, 'dailyGoals'] });
-      toast.success(t('toast.dailyDeleted'));
+      toast.success('Daily goal deleted successfully!');
     },
     onError: (error) => {
       const errorMessage =
         error instanceof AxiosError
           ? error.response?.data?.message
-          : t('common:errors.generic');
+          : 'An error occurred';
       toast.error(errorMessage);
     }
   });
@@ -175,7 +173,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         queryClient.invalidateQueries({
           queryKey: [username, 'longTermGoals']
         });
-        toast.success(t('toast.longTermCreated'));
+        toast.success('Custom period goal created successfully!');
         setIsCreating(false);
         setNewLongTermGoal({
           type: 'chars',
@@ -192,7 +190,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         const errorMessage =
           error instanceof AxiosError
             ? error.response?.data?.message
-            : t('common:errors.generic');
+            : 'An error occurred';
         toast.error(errorMessage);
       }
     }
@@ -211,24 +209,24 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     const validationErrors: Record<string, string> = {};
 
     if (goal.target <= 0) {
-      validationErrors.target = t('validation.targetPositive');
+      validationErrors.target = 'Target must be greater than 0';
     }
 
     const targetScale = goal.cadence === 'weekly' ? 7 : 1;
     if (goal.type === 'time' && goal.target > 1440 * targetScale) {
-      validationErrors.target = t('validation.timeTooHigh');
+      validationErrors.target = 'Daily time target cannot exceed 24 hours (1440 minutes)';
     }
 
     if (goal.type === 'chars' && goal.target > 100000 * targetScale) {
-      validationErrors.target = t('validation.charsTooHigh');
+      validationErrors.target = 'Daily character target seems unreasonably high (max: 100,000)';
     }
 
     if (goal.type === 'episodes' && goal.target > 50 * targetScale) {
-      validationErrors.target = t('validation.episodesTooHigh');
+      validationErrors.target = 'Daily episode target seems unreasonably high (max: 50)';
     }
 
     if (goal.type === 'pages' && goal.target > 500 * targetScale) {
-      validationErrors.target = t('validation.pagesTooHigh');
+      validationErrors.target = 'Daily page target seems unreasonably high (max: 500)';
     }
 
     // Check for duplicate goal types when creating
@@ -242,12 +240,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
           g.isActive
       );
       if (existingGoal) {
-        validationErrors.duplicate = t('validation.duplicate', {
-          type: t(
-            goalTypeConfig[goal.type as keyof typeof goalTypeConfig]
-              .labelKey as ParseKeys<'goals'>
-          ).toLowerCase()
-        });
+        validationErrors.duplicate = `You already have an active ${goalTypeConfig[goal.type as keyof typeof goalTypeConfig].label.toLowerCase()} goal`;
       }
     }
 
@@ -263,7 +256,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     const validationErrors: Record<string, string> = {};
 
     if (goal.totalTarget <= 0) {
-      validationErrors.totalTarget = t('validation.totalTargetPositive');
+      validationErrors.totalTarget = 'Total target must be greater than 0';
     }
 
     const targetDate = goalInputDate(goal.targetDate);
@@ -271,20 +264,20 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     const today = goalDateKey(new Date(), timeZone);
 
     if (!parseDateValue(targetDate) || targetDate < today) {
-      validationErrors.targetDate = t('validation.targetDateFuture');
+      validationErrors.targetDate = 'Target date must be today or later';
     }
 
     if (!parseDateValue(startDate) || startDate > targetDate) {
-      validationErrors.startDate = t('validation.startBeforeTarget');
+      validationErrors.startDate = 'Start date must be on or before target date';
     }
 
     // Validate reasonable targets
     if (goal.type === 'chars' && goal.totalTarget > 10000000) {
-      validationErrors.totalTarget = t('validation.totalCharsTooHigh');
+      validationErrors.totalTarget = 'Character target seems unreasonably high (max: 10M)';
     }
 
     if (goal.type === 'time' && goal.totalTarget > 525600) {
-      validationErrors.totalTarget = t('validation.totalTimeTooHigh');
+      validationErrors.totalTarget = 'Time target seems unreasonably high (max: 1 year)';
     }
 
     return validationErrors;
@@ -376,7 +369,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
     <dialog className="modal modal-bottom sm:modal-middle modal-open">
       <div className="modal-box w-11/12 max-w-4xl">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold">{t('modal.manageTitle')}</h2>
+          <h2 className="text-2xl font-bold">Manage Goals</h2>
           <button onClick={onClose} className="btn btn-ghost btn-sm btn-circle">
             <X className="w-5 h-5" />
           </button>
@@ -384,20 +377,20 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
 
         <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold">{t('modal.createNew')}</h3>
+            <h3 className="text-lg font-semibold">Create New Goal</h3>
             <button
               onClick={() => setIsCreating(!isCreating)}
               className="btn btn-primary btn-sm"
             >
               <Plus className="w-4 h-4" />
-              {isCreating ? t('modal.cancel') : t('modal.addGoal')}
+              {isCreating ? 'Cancel' : 'Add Goal'}
             </button>
           </div>
 
           {isCreating && (
             <div className="card surface-muted">
               <div className="card-body p-4">
-                <Field label={t('modal.goalDuration')} className="mb-4">
+                <Field label="Goal Duration" className="mb-4">
                   <DropdownSelect
                     className="select w-full"
                     value={goalDuration}
@@ -408,14 +401,14 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       setErrors({});
                     }}
                   >
-                    <option value="daily">{t('modal.dailyGoal')}</option>
-                    <option value="weekly">{t('modal.weeklyGoal')}</option>
-                    <option value="long-term">{t('modal.longTermGoal')}</option>
+                    <option value="daily">Daily Goal</option>
+                    <option value="weekly">Weekly Goal</option>
+                    <option value="long-term">Custom Period Goal</option>
                   </DropdownSelect>
                 </Field>
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <Field label={t('modal.goalType')}>
+                  <Field label="Goal Type">
                     <DropdownSelect
                       className="select w-full"
                       value={
@@ -440,12 +433,12 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                     >
                       {Object.entries(goalTypeConfig).map(([key, config]) => (
                         <option key={key} value={key}>
-                          {t(config.labelKey as ParseKeys<'goals'>)}
+                          {config.label}
                         </option>
                       ))}
                     </DropdownSelect>
                   </Field>
-                  <Field label={t('modal.mediaType')}>
+                  <Field label="Media Type">
                     <DropdownSelect
                       className="select w-full"
                       value={
@@ -464,12 +457,10 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                         setErrors({});
                       }}
                     >
-                      <option value="">{t('common:allMediaTypes')}</option>
+                      <option value="">All Media Types</option>
                       {goalMediaTypes.map((mediaType) => (
                         <option key={mediaType} value={mediaType}>
-                          {t(
-                            `common:mediaTypes.${goalMediaTypeKey(mediaType)}`
-                          )}
+                          {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
                         </option>
                       ))}
                     </DropdownSelect>
@@ -492,12 +483,8 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                   <Field
                     label={
                       goalDuration !== 'long-term'
-                        ? t(
-                            goalDuration === 'weekly'
-                              ? 'modal.weeklyTarget'
-                              : 'modal.dailyTarget'
-                          )
-                        : t('modal.totalTarget')
+                        ? (goalDuration === 'weekly' ? 'Weekly Target' : 'Daily Target')
+                        : 'Total Target'
                     }
                   >
                     <input
@@ -528,7 +515,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                         }
                         setErrors({});
                       }}
-                      placeholder={t('modal.targetPlaceholder')}
+                      placeholder="Enter target value"
                     />
                     {((goalDuration !== 'long-term' && errors.target) ||
                       (goalDuration === 'long-term' && errors.totalTarget)) && (
@@ -544,7 +531,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                   </Field>
 
                   {goalDuration === 'long-term' && (
-                    <Field label={t('modal.displayProgress')}>
+                    <Field label="Display Progress">
                       <DropdownSelect
                         className="select w-full"
                         value={newLongTermGoal.displayTimeframe}
@@ -558,13 +545,13 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                         }}
                       >
                         <option value="daily">
-                          {t('modal.dailyProgress')}
+                          Daily Progress
                         </option>
                         <option value="weekly">
-                          {t('modal.weeklyProgress')}
+                          Weekly Progress
                         </option>
                         <option value="monthly">
-                          {t('modal.monthlyProgress')}
+                          Monthly Progress
                         </option>
                       </DropdownSelect>
                     </Field>
@@ -581,7 +568,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       }}
                     />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Field label={t('modal.startDate')}>
+                      <Field label="Start Date">
                         <DatePickerInput
                           className={errors.startDate ? 'input-error' : ''}
                           value={
@@ -608,7 +595,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                         )}
                       </Field>
 
-                      <Field label={t('modal.targetDate')}>
+                      <Field label="Target Date">
                         <DatePickerInput
                           className={errors.targetDate ? 'input-error' : ''}
                           value={
@@ -657,21 +644,12 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       ) ? (
                         <>
                           <Spinner size="sm" />
-                          {t('goals:modal.creating')}
+                          Creating...
                         </>
                       ) : (
                         <>
                           <Save className="w-4 h-4" />
-                          {t('modal.createGoal', {
-                            duration:
-                              goalDuration !== 'long-term'
-                                ? t(
-                                    goalDuration === 'weekly'
-                                      ? 'modal.weekly'
-                                      : 'modal.daily'
-                                  )
-                                : t('modal.longTerm')
-                          })}
+                          {`Create ${goalDuration !== 'long-term' ? (goalDuration === 'weekly' ? 'Weekly' : 'Daily') : 'Custom Period'} Goal`}
                         </>
                       )}
                     </button>
@@ -683,11 +661,11 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         </div>
 
         <div className="space-y-4">
-          <h3 className="text-lg font-semibold">{t('modal.yourGoals')}</h3>
+          <h3 className="text-lg font-semibold">Your Goals</h3>
           {goals.length === 0 ? (
             <div className="alert alert-info">
               <BookOpen className="w-6 h-6" />
-              <span>{t('modal.emptyDaily')}</span>
+              <span>No daily goals set. Create your first goal to start tracking your progress!</span>
             </div>
           ) : (
             <div className="space-y-3 max-h-64 overflow-y-auto">
@@ -721,14 +699,14 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               {Object.entries(goalTypeConfig).map(
                                 ([key, config]) => (
                                   <option key={key} value={key}>
-                                    {t(config.labelKey as ParseKeys<'goals'>)}
+                                    {config.label}
                                   </option>
                                 )
                               )}
                             </DropdownSelect>
                           </div>
                           <DropdownSelect
-                            aria-label={t('modal.mediaType')}
+                            aria-label="Media Type"
                             className="select select-sm w-full"
                             value={editGoal.mediaType ?? ''}
                             onChange={(e) => {
@@ -741,13 +719,11 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                             }}
                           >
                             <option value="">
-                              {t('common:allMediaTypes')}
+                              All Media Types
                             </option>
                             {goalMediaTypes.map((mediaType) => (
                               <option key={mediaType} value={mediaType}>
-                                {t(
-                                  `common:mediaTypes.${goalMediaTypeKey(mediaType)}`
-                                )}
+                                {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
                               </option>
                             ))}
                           </DropdownSelect>
@@ -772,9 +748,9 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                                 })
                               }
                             >
-                              <option value="daily">{t('modal.daily')}</option>
+                              <option value="daily">Daily</option>
                               <option value="weekly">
-                                {t('modal.weekly')}
+                                Weekly
                               </option>
                             </DropdownSelect>
                           </div>
@@ -814,7 +790,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                                   })
                                 }
                               />
-                              <span>{t('modal.active')}</span>
+                              <span>Active</span>
                             </label>
                           </div>
                           <div className="flex gap-2">
@@ -842,28 +818,19 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                             <Icon className={`w-6 h-6 ${config.color}`} />
                             <div>
                               <h4 className="font-semibold">
-                                {t(config.labelKey as ParseKeys<'goals'>)} ·{' '}
-                                {t(
-                                  (goal.cadence || 'daily') === 'weekly'
-                                    ? 'modal.weekly'
-                                    : 'modal.daily'
-                                )}
+                                {config.label} ·{' '}
+                                {(goal.cadence || 'daily') === 'weekly' ? 'Weekly' : 'Daily'}
                               </h4>
                               <p className="text-xs text-base-content/70">
                                 {goal.mediaType
-                                  ? t(
-                                      `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
-                                    )
-                                  : t('common:allMediaTypes')}
+                                  ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                                  : 'All Media Types'}
                                 {goal.language &&
-                                  ` · ${languageName(goal.language, i18n.language)}`}
+                                  ` · ${languageName(goal.language)}`}
                               </p>
                               <p className="text-sm text-base-content/70">
-                                {t('modal.target', {
-                                  value: formatProgress(goal.target, goal.type),
-                                  unit: config.unit
-                                })}
-                                {!goal.isActive && t('modal.inactive')}
+                                {`Target: ${formatProgress(goal.target, goal.type)} ${config.unit}`}
+                                {!goal.isActive && ' (Inactive)'}
                               </p>
                             </div>
                           </div>
@@ -894,7 +861,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
 
         <div className="modal-action">
           <button onClick={onClose} className="btn">
-            {t('common:close')}
+            Close
           </button>
         </div>
       </div>
@@ -906,15 +873,10 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
           <div className="modal-box max-w-md">
             <h3 className="font-bold text-lg mb-2">
-              {t('modal.deleteDailyTitle')}
+              Delete daily goal?
             </h3>
             <p className="text-base-content/70 mb-4">
-              {t('modal.deleteDailyBody', {
-                type: t(
-                  goalTypeConfig[dailyGoalToDelete.type]
-                    .labelKey as ParseKeys<'goals'>
-                ).toLowerCase()
-              })}
+              {`This will remove your daily ${goalTypeConfig[dailyGoalToDelete.type].label.toLowerCase()} goal.`}
             </p>
             <div className="modal-action">
               <button
@@ -923,7 +885,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                 onClick={() => setDailyGoalToDelete(null)}
                 disabled={isDeletingGoal}
               >
-                {t('common:cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -934,10 +896,10 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                 {isDeletingGoal ? (
                   <>
                     <Spinner size="sm" />
-                    {t('goals:modal.deleting')}
+                    Deleting...
                   </>
                 ) : (
-                  t('modal.deleteGoal')
+                  'Delete goal'
                 )}
               </button>
             </div>

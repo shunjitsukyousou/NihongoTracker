@@ -58,7 +58,7 @@ Rules for the work:
 
 - Start a phase only after the owner says so. Do not add screens of a later phase.
 - STEM code stays apart: `Frontend/src/stem/` for components and hooks, `Frontend/src/stem/screens/` for screens, and `Frontend/src/api/stemApi.ts` for requests. Shared components get small, general changes only.
-- UI text goes in a new `stem` file of the text catalog (`i18n/locales/en/stem.json`, added to `index.ts`). If the catalog is gone when you build, follow what the other screens do then.
+- UI text goes in the components. The app has no text catalog, except the texts that the server selects by a key (`Frontend/src/text/`).
 - `Stem/` must not read `nihongotracker.db`, and `Server/` must not read the tables of `stem.db`. Only `Server/src/stem.rs` connects both.
 - Update `CLAUDE.md`, `Stem/README.md`, and the status lines of both plans in the same pull request.
 

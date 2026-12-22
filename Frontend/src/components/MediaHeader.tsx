@@ -42,7 +42,6 @@ import AddToListModal from '../components/AddToListModal';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import { useTranslation } from 'react-i18next';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
@@ -92,7 +91,6 @@ const STATUS_CONFIG: Record<
 };
 
 export default function MediaHeader() {
-  const { t } = useTranslation(['media', 'common', 'goals']);
   const { mediaType, mediaId, username } = useParams<{
     mediaType: IMediaDocument['type'] | undefined;
     mediaId: string;
@@ -111,7 +109,6 @@ export default function MediaHeader() {
   const [averageColor, setAverageColor] = useState<string>('#ffffff');
   const [logModalOpen, setLogModalOpen] = useState(false);
   const sessionStarter = useStartSession();
-  const { t: at } = useTranslation('android');
   const [addToListOpen, setAddToListOpen] = useState(false);
   const [forecastModalOpen, setForecastModalOpen] = useState(false);
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
@@ -489,7 +486,7 @@ export default function MediaHeader() {
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-bold text-lg">{t('header.removeTitle')}</h3>
+                <h3 className="font-bold text-lg">Remove from your list?</h3>
                 <p className="text-sm text-base-content/70 mt-1 break-words">
                   {media.title.contentTitleNative}
                 </p>
@@ -500,7 +497,7 @@ export default function MediaHeader() {
               {isLoadingRemovalStats ? (
                 <div className="flex items-center gap-2 text-sm text-base-content/70">
                   <Spinner size="xs" />
-                  {t('header.checkingLogs')}
+                  Checking your logs for this media...
                 </div>
               ) : removalStats && removalStats.total.logs > 0 ? (
                 <>
@@ -545,7 +542,7 @@ export default function MediaHeader() {
                 </>
               ) : (
                 <p className="text-sm text-base-content/70">
-                  {t('header.noLogsNote')}
+                  This entry has no logs, only its status will be removed.
                 </p>
               )}
             </div>
@@ -560,7 +557,7 @@ export default function MediaHeader() {
                 }}
                 disabled={isRemovingFromList}
               >
-                {t('common.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -573,7 +570,7 @@ export default function MediaHeader() {
                 ) : (
                   <Trash2 className="w-4 h-4" />
                 )}
-                {t('header.remove')}
+                Remove
               </button>
             </div>
           </div>
@@ -638,7 +635,7 @@ export default function MediaHeader() {
                     className="btn btn-primary w-full"
                     onClick={() => setLogModalOpen(true)}
                   >
-                    {t('header.log')}
+                    Log
                   </button>
                   {user && media && isMobileApp() && (
                     <button
@@ -648,7 +645,7 @@ export default function MediaHeader() {
                       onClick={() => sessionStarter.start(media)}
                     >
                       <Timer className="w-4 h-4" />
-                      {at('sessionTimer.start')}
+                      Start session
                     </button>
                   )}
                   {user && isOwnProfile && media && <ProgramActions media={media} />}
@@ -658,7 +655,7 @@ export default function MediaHeader() {
                       onClick={() => setForecastModalOpen(true)}
                     >
                       <CalendarClock className="w-4 h-4" />
-                      {t('goals:forecast.createTitle')}
+                      Plan a finish date
                     </button>
                   )}
                   {user && media?.contentId && media?.type && (
@@ -666,7 +663,7 @@ export default function MediaHeader() {
                       className="btn btn-outline w-full"
                       onClick={() => setAddToListOpen(true)}
                     >
-                      {t('header.addToList')}
+                      Add to list
                     </button>
                   )}
                   {/* YouTube channels have no status */}
@@ -680,7 +677,7 @@ export default function MediaHeader() {
                       }}
                     >
                       <Trash2 className="w-4 h-4" />
-                      {t('header.removeFromList')}
+                      Remove from list
                     </button>
                   )}
                   {isOwnProfile &&
@@ -774,7 +771,7 @@ export default function MediaHeader() {
                                 }}
                               >
                                 <Trash2 className="w-4 h-4" />
-                                {t('header.removeFromList')}
+                                Remove from list
                               </button>
                             </li>
                           </ul>

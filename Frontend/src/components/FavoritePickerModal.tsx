@@ -1,7 +1,5 @@
 import Spinner from './ui/Spinner';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import {
   Search,
   X,
@@ -19,48 +17,48 @@ import { useUserDataStore } from '../store/userData';
 
 const MEDIA_TYPE_CONFIG: Record<
   string,
-  { icon: typeof Play; color: string; labelKey: ParseKeys<'common'> }
+  { icon: typeof Play; color: string; label: string }
 > = {
   anime: {
     icon: Play,
     color: 'text-secondary',
-    labelKey: 'mediaTypes.anime',
+    label: 'Anime',
   },
   manga: {
     icon: Book,
     color: 'text-warning',
-    labelKey: 'mediaTypes.manga',
+    label: 'Manga',
   },
   'light-novel': {
     icon: Book,
     color: 'text-primary',
-    labelKey: 'mediaTypes.light-novel',
+    label: 'Light Novel',
   },
-  vn: { icon: Gamepad, color: 'text-accent', labelKey: 'mediaTypes.vn' },
+  vn: { icon: Gamepad, color: 'text-accent', label: 'Visual Novel' },
   game: {
     icon: Gamepad,
     color: 'text-neutral',
-    labelKey: 'mediaTypes.game',
+    label: 'Video Game',
   },
   video: {
     icon: Video,
     color: 'text-info',
-    labelKey: 'mediaTypes.video',
+    label: 'Video',
   },
   movie: {
     icon: Clapperboard,
     color: 'text-error',
-    labelKey: 'mediaTypes.movie',
+    label: 'Movie',
   },
   'tv show': {
     icon: MonitorPlay,
     color: 'text-success',
-    labelKey: 'mediaTypes.tvShow',
+    label: 'TV Show',
   },
   book: {
     icon: Book,
     color: 'text-accent',
-    labelKey: 'mediaTypes.book',
+    label: 'Book',
   },
 };
 
@@ -76,8 +74,6 @@ function FavoritePickerModal({
   /** Set of `${type}:${contentId}` already in favorites, hidden from results. */
   existingKeys: Set<string>;
 }) {
-  const { t } = useTranslation('media');
-  const { t: tCommon } = useTranslation('common');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultType[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -162,7 +158,7 @@ function FavoritePickerModal({
             ref={inputRef}
             type="text"
             className="flex-1 bg-transparent outline-none text-base placeholder:text-base-content/30"
-            placeholder={t('search.mediaPlaceholder')}
+            placeholder="Search media to add..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -178,7 +174,7 @@ function FavoritePickerModal({
           {!hasQuery && (
             <div className="px-4 py-16 text-center text-base-content/70">
               <Search className="w-8 h-8 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">{t('search.typeToSearch')}</p>
+              <p className="text-sm">Type at least 2 characters to search</p>
             </div>
           )}
 
@@ -240,7 +236,7 @@ function FavoritePickerModal({
                     </div>
                     <span className="badge badge-sm gap-1 flex-shrink-0 badge-ghost">
                       <TypeIcon className="w-3 h-3" />
-                      {tCommon(config.labelKey)}
+                      {config.label}
                     </span>
                   </button>
                 );

@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { getUserTagsByUsernameFn } from '../api/trackerApi';
 import { ITag } from '../types';
 
@@ -18,7 +17,6 @@ export default function TagFilter({
   onExcludeChange,
   username,
 }: TagFilterProps) {
-  const { t } = useTranslation('settings');
   const { data: tags = [], isLoading } = useQuery({
     queryKey: ['tags', username],
     queryFn: () => getUserTagsByUsernameFn(username),
@@ -80,7 +78,7 @@ export default function TagFilter({
             d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
           />
         </svg>
-        {t('tagFilter.button')}
+        Tags
         {hasActiveFilters && (
           <span className="badge badge-sm badge-primary">{activeCount}</span>
         )}
@@ -103,10 +101,10 @@ export default function TagFilter({
         className="dropdown-content menu p-4 surface-raised w-[calc(100vw-2rem)] max-w-sm sm:w-96 max-h-[500px] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-sm">{t('tagFilter.title')}</h3>
+          <h3 className="font-semibold text-sm">Filter by Tags</h3>
           {hasActiveFilters && (
             <button className="btn btn-ghost btn-xs" onClick={clearFilters}>
-              {t('tagFilter.clear')}
+              Clear
             </button>
           )}
         </div>
@@ -115,11 +113,11 @@ export default function TagFilter({
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-base-content/70">
-                {t('tagFilter.include')}
+                Include (Show only these)
               </span>
               {includedTags.length > 0 && (
                 <span className="text-xs text-base-content/70">
-                  {t('tagFilter.selected', { count: includedTags.length })}
+                  {`${includedTags.length} selected`}
                 </span>
               )}
             </div>
@@ -176,11 +174,11 @@ export default function TagFilter({
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-base-content/70">
-                {t('tagFilter.exclude')}
+                Exclude (Hide these)
               </span>
               {excludedTags.length > 0 && (
                 <span className="text-xs text-base-content/70">
-                  {t('tagFilter.selected', { count: excludedTags.length })}
+                  {`${excludedTags.length} selected`}
                 </span>
               )}
             </div>

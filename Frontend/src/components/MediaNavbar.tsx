@@ -1,5 +1,4 @@
 import { NavLink } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { IMediaDocument } from '../types';
 
 function MediaNavbar({
@@ -11,7 +10,6 @@ function MediaNavbar({
   mediaId: string | undefined;
   username: string | undefined;
 }) {
-  const { t } = useTranslation('media');
   const buildPath = (section?: 'characters') => {
     return username
       ? `/${mediaType}/${mediaId}/${username}${section ? `/${section}` : ''}`
@@ -33,7 +31,7 @@ function MediaNavbar({
               end
               className={({ isActive }) => (isActive ? activeTabClass : '')}
             >
-              {t('navbar.overview')}
+              Overview
             </NavLink>
           </li>
           <li>
@@ -41,7 +39,7 @@ function MediaNavbar({
               to={buildPath('characters')}
               className={({ isActive }) => (isActive ? activeTabClass : '')}
             >
-              {t('navbar.characters')}
+              Characters
             </NavLink>
           </li>
         </ul>

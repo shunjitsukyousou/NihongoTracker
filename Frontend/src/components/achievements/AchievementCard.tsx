@@ -9,9 +9,10 @@ import {
   getAchievementHint,
   getAchievementName,
 } from '../../utils/achievementText';
-import { useTranslation } from 'react-i18next';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getAchievementIconSlug } from '../../utils/achievementIcon';
+import { plural } from '../../utils/plural';
+import { RARITY_LABELS } from '../../constants/labels';
 
 /**
  * Secrets keep their vague public line on someone else's profile. The user who
@@ -86,8 +87,6 @@ function RarityBadge({
   rarity: AchievementRarity;
   size?: 'sm' | 'md';
 }) {
-  const { t } = useTranslation('achievements');
-
   return (
     <span
       className={`inline-flex items-center rounded-full border font-semibold ${
@@ -99,7 +98,7 @@ function RarityBadge({
         color: RARITY_COLOR[rarity],
       }}
     >
-      {t(`rarity.${rarity}`)}
+      {RARITY_LABELS[rarity]}
     </span>
   );
 }
@@ -152,7 +151,6 @@ export function AchievementDetailModal({
   achievement,
   onClose,
 }: DetailModalProps) {
-  const { t } = useTranslation(['achievements', 'common']);
   const { formatDate } = useDateFormatting();
   const isEarned = achievement.isEarned ?? false;
   const rarity = achievement.rarity;
@@ -177,7 +175,7 @@ export function AchievementDetailModal({
         <button
           onClick={onClose}
           className="btn btn-ghost btn-sm btn-circle absolute right-2 top-2"
-          aria-label={t('common:close')}
+          aria-label="Close"
         >
           <Icon icon="mdi:close" width={18} height={18} />
         </button>
@@ -215,14 +213,14 @@ export function AchievementDetailModal({
             <h2 className="text-2xl font-extrabold">
               {isSecret
                 ? '???'
-                : getAchievementName(achievement) || t('secretName')}
+                : getAchievementName(achievement) || 'Secret Achievement'}
             </h2>
             <RarityBadge rarity={rarity} size="md" />
           </div>
 
           <p className="text-sm leading-relaxed text-base-content/70 max-w-xs">
             {isSecret
-              ? getAchievementHint(achievement) || t('secretHint')
+              ? getAchievementHint(achievement) || 'Complete a secret condition to reveal this achievement.'
               : describe(achievement)}
           </p>
 
@@ -235,7 +233,7 @@ export function AchievementDetailModal({
                   {achievement.points}
                 </div>
                 <div className="text-xs text-base-content/70 mt-0.5">
-                  {t('card.points')}
+                  points
                 </div>
               </div>
             )}
@@ -245,7 +243,7 @@ export function AchievementDetailModal({
                   {achievement.rarityPercent}%
                 </div>
                 <div className="text-xs text-base-content/70 mt-0.5">
-                  {t('card.ofUsers')}
+                  of users
                 </div>
               </div>
             )}
@@ -255,7 +253,7 @@ export function AchievementDetailModal({
                   {formatDate(achievement.unlockedAt, DATE_ONLY)}
                 </div>
                 <div className="text-xs text-base-content/70 mt-0.5">
-                  {t('card.unlocked')}
+                  unlocked
                 </div>
               </div>
             )}
@@ -287,7 +285,6 @@ export default function AchievementCard({
   onClick,
   compact = false,
 }: AchievementCardProps) {
-  const { t } = useTranslation('achievements');
   const { formatDate, formatNumber } = useDateFormatting();
   const [showDetail, setShowDetail] = useState(false);
   const isEarned = achievement.isEarned ?? false;
@@ -319,10 +316,10 @@ export default function AchievementCard({
           </div>
           <div>
             <p className="font-semibold text-sm text-base-content/70">
-              {t('card.hiddenName')}
+              Hidden Achievement
             </p>
             <p className="text-xs text-base-content/70 mt-0.5">
-              {t('card.hiddenHint')}
+              Unlock to reveal
             </p>
           </div>
         </div>
@@ -371,7 +368,7 @@ export default function AchievementCard({
               >
                 {isSecret
                   ? '???'
-                  : getAchievementName(achievement) || t('secretName')}
+                  : getAchievementName(achievement) || 'Secret Achievement'}
               </h3>
 
               <RarityBadge rarity={rarity} />
@@ -393,7 +390,7 @@ export default function AchievementCard({
                 }`}
               >
                 {isSecret
-                  ? getAchievementHint(achievement) || t('secretHint')
+                  ? getAchievementHint(achievement) || 'Complete a secret condition to reveal this achievement.'
                   : describe(achievement)}
               </p>
             )}
@@ -408,9 +405,7 @@ export default function AchievementCard({
               <div className="flex items-center gap-3 mt-2 flex-wrap text-xs text-base-content/70">
                 {achievement.rarityPercent !== undefined && (
                   <span>
-                    {t('card.rarityPercent', {
-                      percent: formatNumber(achievement.rarityPercent),
-                    })}
+                    {`${formatNumber(achievement.rarityPercent)}% of users`}
                   </span>
                 )}
                 {isEarned && achievement.unlockedAt && (
@@ -418,7 +413,7 @@ export default function AchievementCard({
                 )}
                 {achievement.points > 0 && (
                   <span className="font-semibold">
-                    {t('card.pts', { count: achievement.points })}
+                    {`${achievement.points} ${plural(achievement.points, 'pt', 'pts')}`}
                   </span>
                 )}
               </div>

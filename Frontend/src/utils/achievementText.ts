@@ -1,4 +1,4 @@
-import i18n from '../i18n';
+import achievements from '../text/achievements.json';
 
 interface AchievementLike {
   key?: string;
@@ -9,14 +9,12 @@ interface AchievementLike {
 
 type AchievementField = 'name' | 'description' | 'hint' | 'fullDescription';
 
+const TEXTS: Record<string, Partial<Record<AchievementField, string>>> =
+  achievements;
+
 /**
- * Achievement names and descriptions live in the database in English, seeded by
- * `Backend/src/scripts/seedAchievements.ts`. Rather than translating them
- * server-side, the client looks them up by the achievement's stable `key`.
- *
- * `defaultValue` covers the two cases where no translation applies: secret
- * achievements, whose text the API withholds until they are unlocked, and any
- * newly seeded achievement whose translation has not landed yet.
+ * `text/achievements.json` has the texts by the stable `key` of the achievement. The values of the
+ * API are the fallback: it withholds the text of a secret achievement until the user unlocks it.
  */
 function lookup(
   achievement: AchievementLike | null | undefined,
@@ -24,32 +22,11 @@ function lookup(
 ): string {
   if (!achievement) return '';
 
-  // `fullDescription` has no database counterpart: it only exists as a
-  // translation, so an untranslated achievement falls back to nothing here and
-  // the caller drops to the public description instead.
-  const fallback =
-    field === 'fullDescription' ? '' : (achievement[field] ?? '');
-  if (!achievement.key) return fallback;
+  const text = achievement.key && TEXTS[achievement.key]?.[field];
+  if (text) return text;
 
-  // An empty `defaultValue` makes i18next hand back the key itself, which would
-  // render as `items.<key>.fullDescription` on screen.
-  if (
-    !fallback &&
-    !i18n.exists(`achievements:items.${achievement.key}.${field}`)
-  )
-    return '';
-
-  // The key comes from the database at runtime, so the typed `t` signature
-  // cannot apply. `errorCodes`-style catalogue drift is guarded by the seed
-  // check in the i18n status script instead.
-  const translate = i18n.t.bind(i18n) as unknown as (
-    key: string,
-    options: { defaultValue: string }
-  ) => string;
-
-  return translate(`achievements:items.${achievement.key}.${field}`, {
-    defaultValue: fallback,
-  });
+  // The API has no `fullDescription`. The caller then uses the public description.
+  return field === 'fullDescription' ? '' : (achievement[field] ?? '');
 }
 
 export function getAchievementName(

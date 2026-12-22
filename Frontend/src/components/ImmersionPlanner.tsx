@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Pencil, Target, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import {
   deleteImmersionForecastFn,
   getImmersionForecastsFn,
@@ -11,6 +10,14 @@ import { getApiErrorMessage } from '../utils/apiError';
 import Button from './ui/Button';
 import ForecastModal from './ForecastModal';
 import Modal from './ui/Modal';
+import { FORECAST_UNIT_LABELS } from '../constants/labels';
+
+const FORECAST_STATUS_LABELS = {
+  completed: 'Completed',
+  behind: 'Behind',
+  on_track: 'On track',
+  overdue: 'Overdue',
+};
 
 const STATUS_CLASS = {
   on_track: 'badge badge-success badge-sm',
@@ -26,7 +33,6 @@ function formatDuration(minutes: number): string {
 }
 
 export default function ImmersionPlanner() {
-  const { t } = useTranslation('goals');
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<IImmersionForecast | undefined>();
@@ -57,25 +63,25 @@ export default function ImmersionPlanner() {
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <Target className="w-6 h-6 text-secondary shrink-0" />
             <h2 className="text-2xl leading-tight font-bold tracking-tight">
-              {t('forecast.title')}
+              Immersion Planner
             </h2>
           </div>
           <p className="text-sm leading-relaxed text-base-content/70 mt-1.5">
-            {t('forecast.subtitle')}
+            Finish media on time with a daily target that adapts to your progress.
           </p>
         </div>
         {data?.canManage && (
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-            {t('forecast.new')}
+            New forecast
           </Button>
         )}
       </div>
 
       {data?.canManage && !data.forecasts.length && (
         <div className="surface-muted p-6 text-center">
-          <p className="font-medium">{t('forecast.emptyTitle')}</p>
+          <p className="font-medium">No forecasts yet</p>
           <p className="text-sm text-base-content/70 mt-1">
-            {t('forecast.emptyBody')}
+            Choose measurable media and a finish date. Your daily target adapts as you log.
           </p>
         </div>
       )}
@@ -98,7 +104,7 @@ export default function ImmersionPlanner() {
                     <h3 className="font-bold truncate">{forecast.mediaTitle}</h3>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       <span className={STATUS_CLASS[progress.status]}>
-                        {t(`forecast.status.${progress.status}`)}
+                        {FORECAST_STATUS_LABELS[progress.status]}
                       </span>
                       <span className="text-xs text-base-content/70 flex items-center gap-1">
                         <CalendarClock className="w-3 h-3" />
@@ -114,7 +120,7 @@ export default function ImmersionPlanner() {
                         appearance="ghost"
                         size="sm"
                         shape="square"
-                        aria-label={t('widget.edit')}
+                        aria-label="Edit"
                         onClick={() => setEditing(forecast)}
                       >
                         <Pencil className="w-4 h-4" />
@@ -124,7 +130,7 @@ export default function ImmersionPlanner() {
                       appearance="ghost"
                       size="sm"
                       shape="square"
-                      aria-label={t('widget.delete')}
+                      aria-label="Delete"
                       onClick={() => setPendingDelete(forecast)}
                     >
                       <Trash2 className="w-4 h-4 text-error" />
@@ -139,22 +145,22 @@ export default function ImmersionPlanner() {
                 />
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                   <div>
-                    <p className="text-base-content/70">{t('forecast.remaining')}</p>
+                    <p className="text-base-content/70">Remaining</p>
                     <p className="font-bold tabular-nums">
-                      {Math.ceil(progress.remaining).toLocaleString()} {t(`forecast.units.${forecast.metric}`)}
+                      {Math.ceil(progress.remaining).toLocaleString()} {FORECAST_UNIT_LABELS[forecast.metric]}
                     </p>
                   </div>
                   <div>
-                    <p className="text-base-content/70">{t('forecast.daily')}</p>
+                    <p className="text-base-content/70">Recommended daily</p>
                     <p className="font-bold tabular-nums">
-                      {progress.requiredPerDay.toLocaleString()} {t(`forecast.units.${forecast.metric}`)}
+                      {progress.requiredPerDay.toLocaleString()} {FORECAST_UNIT_LABELS[forecast.metric]}
                     </p>
                   </div>
                   <div>
-                    <p className="text-base-content/70">{t('forecast.timeLeft')}</p>
+                    <p className="text-base-content/70">Estimated time</p>
                     <p className="font-bold tabular-nums">
                       {progress.estimatedMinutes === null
-                        ? t('forecast.insufficientData')
+                        ? 'Not enough data'
                         : formatDuration(progress.estimatedMinutes)}
                     </p>
                   </div>
@@ -162,10 +168,7 @@ export default function ImmersionPlanner() {
                 {progress.behindBy > 0 && progress.status === 'behind' && (
                   <div role="alert" className="alert alert-warning py-2 text-sm">
                     <span>
-                      {t('forecast.behindBy', {
-                        value: progress.behindBy.toLocaleString(),
-                        unit: t(`forecast.units.${forecast.metric}`),
-                      })}
+                      {`You are ${progress.behindBy.toLocaleString()} ${FORECAST_UNIT_LABELS[forecast.metric]} behind the original plan.`}
                     </span>
                   </div>
                 )}
@@ -190,24 +193,24 @@ export default function ImmersionPlanner() {
       <Modal
         open={Boolean(pendingDelete)}
         onClose={() => setPendingDelete(undefined)}
-        title={t('forecast.deleteTitle')}
+        title="Delete forecast?"
         actions={
           <>
             <Button appearance="ghost" onClick={() => setPendingDelete(undefined)}>
-              {t('modal.cancel')}
+              Cancel
             </Button>
             <Button
               variant="error"
               loading={remove.isPending}
               onClick={() => pendingDelete && remove.mutate(pendingDelete._id)}
             >
-              {t('widget.delete')}
+              Delete
             </Button>
           </>
         }
       >
         <p className="text-sm text-base-content/70">
-          {t('forecast.deleteBody', { title: pendingDelete?.mediaTitle })}
+          {`This permanently deletes the forecast for ${pendingDelete?.mediaTitle ?? ''}.`}
         </p>
         {remove.isError && (
           <p className="text-sm text-error mt-3">{getApiErrorMessage(remove.error)}</p>

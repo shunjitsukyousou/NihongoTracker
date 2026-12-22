@@ -4,8 +4,7 @@ import { getMediaTypeColor } from '../constants/mediaColors';
 import { useTimezone } from '../hooks/useTimezone';
 import LineChart from './LineChart';
 import { getLocale, shiftByDayStart } from '../utils/timezone';
-import { useTranslation } from 'react-i18next';
-import { getLogTypeLabelKey } from '../utils/logTypes';
+import { getLogTypeLabel } from '../utils/logTypes';
 
 type TimeframeType = 'total' | 'today' | 'week' | 'month' | 'year';
 type ReadingType = 'reading' | 'light-novel' | 'vn' | 'game' | 'manga' | 'book';
@@ -61,8 +60,6 @@ function SpeedChart({
   readingData,
   readingSpeedData,
 }: SpeedChartProps) {
-  const { t } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
   // Use state to manage the timeframe
   const [timeframe, setTimeframe] = useState<TimeframeType>('total');
   const [filteredData, setFilteredData] = useState<FilteredData>({});
@@ -324,10 +321,10 @@ function SpeedChart({
     datasets: READING_TYPES.map((type) => {
       const lineColor = getMediaTypeColor(type);
 
-      const labelKey = getLogTypeLabelKey(type);
+      const label = getLogTypeLabel(type);
 
       return {
-        label: labelKey ? tCommon(labelKey) : type,
+        label: label ?? type,
         data: (() => {
           // Create a map of dates to speeds with null gaps filled in
           const allDates = getAllDates();
@@ -402,7 +399,7 @@ function SpeedChart({
             }`}
             onClick={() => setTimeframe('today')}
           >
-            {t('range.today')}
+            Today
           </button>
           <button
             className={`join-item btn btn-sm ${
@@ -410,7 +407,7 @@ function SpeedChart({
             }`}
             onClick={() => setTimeframe('week')}
           >
-            {t('range.thisWeek')}
+            This Week
           </button>
           <button
             className={`join-item btn btn-sm ${
@@ -418,7 +415,7 @@ function SpeedChart({
             }`}
             onClick={() => setTimeframe('month')}
           >
-            {t('range.thisMonth')}
+            This Month
           </button>
           <button
             className={`join-item btn btn-sm ${
@@ -426,7 +423,7 @@ function SpeedChart({
             }`}
             onClick={() => setTimeframe('year')}
           >
-            {t('range.thisYear')}
+            This Year
           </button>
           <button
             className={`join-item btn btn-sm ${
@@ -434,7 +431,7 @@ function SpeedChart({
             }`}
             onClick={() => setTimeframe('total')}
           >
-            {t('range.allTime')}
+            All Time
           </button>
         </div>
       )}
@@ -457,7 +454,7 @@ function SpeedChart({
               d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             ></path>
           </svg>
-          <span>{t('speed.empty')}</span>
+          <span>No data available for the selected timeframe.</span>
         </div>
       )}
     </div>

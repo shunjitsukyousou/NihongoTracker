@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { AxiosError } from 'axios';
 import { toast } from 'react-toastify';
 import { ListPlus, Trash2 } from 'lucide-react';
@@ -26,6 +25,7 @@ import DropdownSelect from './ui/DropdownSelect';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
+import { plural } from '../utils/plural';
 
 type BatchAction =
   | { kind: 'status'; status: MediaStatus }
@@ -50,7 +50,6 @@ export default function ImmersionListBatchActions({
   onComplete,
   onBusyChange,
 }: BatchActionsProps) {
-  const { t } = useTranslation('media');
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<MediaStatus>('in_progress');
   const [modal, setModal] = useState<'list' | 'remove' | null>(null);
@@ -133,10 +132,7 @@ export default function ImmersionListBatchActions({
       }
       if (result.failed.length) {
         toast.error(
-          t('list.batch.partialFailure', {
-            succeeded: result.succeeded.length,
-            failed: result.failed.length,
-          }),
+          `Updated ${result.succeeded.length} items. ${result.failed.length} failed and remain selected for retry.`,
         );
         if (
           result.firstError instanceof AxiosError &&
@@ -146,7 +142,7 @@ export default function ImmersionListBatchActions({
         }
       } else {
         toast.success(
-          t('list.batch.success', { count: result.succeeded.length }),
+          `Updated ${result.succeeded.length} ${plural(result.succeeded.length, 'item', 'items')}.`,
         );
         setModal(null);
         setTitle('');
@@ -155,8 +151,8 @@ export default function ImmersionListBatchActions({
     onError: (error) =>
       toast.error(
         error instanceof AxiosError
-          ? (error.response?.data?.message ?? t('list.batch.failed'))
-          : t('list.batch.failed'),
+          ? (error.response?.data?.message ?? 'Could not update the selected items. Please try again.')
+          : 'Could not update the selected items. Please try again.',
       ),
     onSettled: () => onBusyChange(false),
   });
@@ -166,15 +162,15 @@ export default function ImmersionListBatchActions({
     <>
       <div className="flex flex-col gap-3 border-t border-base-300 pt-4">
         <p className="text-sm font-medium" aria-live="polite">
-          {t('list.batch.selected', { count: selectedMedia.length })}
+          {`${selectedMedia.length} selected`}
           {hiddenCount > 0 && (
             <span className="text-base-content/70 ml-2">
-              {t('list.batch.hidden', { count: hiddenCount })}
+              {`${hiddenCount} hidden by filters`}
             </span>
           )}
         </p>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label={t('list.setStatus')}>
+          <Field label="Set status">
             {(id) => (
               <DropdownSelect
                 id={id}
@@ -200,7 +196,7 @@ export default function ImmersionListBatchActions({
             loading={batch.isPending && batch.variables?.kind === 'status'}
             onClick={() => batch.mutate({ kind: 'status', status })}
           >
-            {t('list.batch.applyStatus')}
+            Apply status
           </Button>
           <Button
             appearance="outline"
@@ -209,7 +205,7 @@ export default function ImmersionListBatchActions({
             onClick={() => setModal('list')}
           >
             <ListPlus className="w-4 h-4" />
-            {t('header.addToList')}
+            Add to list
           </Button>
           <Button
             variant="error"
@@ -219,13 +215,13 @@ export default function ImmersionListBatchActions({
             onClick={() => setModal('remove')}
           >
             <Trash2 className="w-4 h-4" />
-            {t('header.remove')}
+            Remove
           </Button>
         </div>
       </div>
       <Modal
         open={modal === 'list'}
-        title={t('list.batch.addTitle', { count: selectedMedia.length })}
+        title={`Add ${selectedMedia.length} ${plural(selectedMedia.length, 'item', 'items')} to a list`}
         onClose={() => setModal(null)}
         dismissable={!batch.isPending}
       >
@@ -236,17 +232,17 @@ export default function ImmersionListBatchActions({
         ) : lists.isError ? (
           <div className="space-y-3">
             <p className="text-error" role="alert">
-              {t('list.batch.listsFailed')}
+              Could not load your lists.
             </p>
             <Button size="sm" onClick={() => void lists.refetch()}>
-              {t('list.batch.retry')}
+              Retry
             </Button>
           </div>
         ) : (
           <div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
             {lists.data?.lists.length === 0 && (
               <p className="text-sm text-base-content/70">
-                {t('addToList.empty')}
+                You have no lists yet. Create one below.
               </p>
             )}
             {lists.data?.lists.map((list) => (
@@ -275,7 +271,7 @@ export default function ImmersionListBatchActions({
               batch.mutate({ kind: 'create', title: title.trim() });
           }}
         >
-          <Field label={t('list.batch.newList')}>
+          <Field label="New list title">
             {(id) => (
               <input
                 id={id}
@@ -284,7 +280,7 @@ export default function ImmersionListBatchActions({
                 maxLength={100}
                 disabled={batch.isPending}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder={t('addToList.newTitlePlaceholder')}
+                placeholder="New list title"
               />
             )}
           </Field>
@@ -295,13 +291,13 @@ export default function ImmersionListBatchActions({
             disabled={disabled || !title.trim()}
             loading={batch.isPending && batch.variables?.kind === 'create'}
           >
-            {t('list.batch.createList')}
+            Create list with selected items
           </Button>
         </form>
       </Modal>
       <Modal
         open={modal === 'remove'}
-        title={t('list.batch.removeTitle', { count: selectedMedia.length })}
+        title={`Remove ${selectedMedia.length} selected ${plural(selectedMedia.length, 'item', 'items')}?`}
         onClose={() => setModal(null)}
         dismissable={!batch.isPending}
         actions={
@@ -311,7 +307,7 @@ export default function ImmersionListBatchActions({
               disabled={batch.isPending}
               onClick={() => setModal(null)}
             >
-              {t('list.batch.cancel')}
+              Cancel
             </Button>
             <Button
               variant="error"
@@ -319,12 +315,12 @@ export default function ImmersionListBatchActions({
               loading={batch.isPending}
               onClick={() => batch.mutate({ kind: 'remove' })}
             >
-              {t('header.remove')}
+              Remove
             </Button>
           </>
         }
       >
-        <p>{t('list.batch.removeBody')}</p>
+        <p>The selected items will be hidden from your Immersion List. Your logs and XP will be kept.</p>
       </Modal>
     </>
   );

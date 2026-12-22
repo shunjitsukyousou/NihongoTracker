@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { Link } from 'react-router-dom';
 import { getImmersionPresenceFn } from '../api/trackerApi';
 
@@ -34,17 +32,16 @@ const VERBS: Record<string, PresenceVerb> = {
   game: 'playing',
 };
 
-const VERB_LABELS: Record<PresenceVerb, ParseKeys<'profile'>> = {
-  reading: 'presence.verbs.reading',
-  watching: 'presence.verbs.watching',
-  listening: 'presence.verbs.listening',
-  playing: 'presence.verbs.playing',
-  immersing: 'presence.verbs.immersing',
+const VERB_LABELS: Record<PresenceVerb, string> = {
+  reading: 'Reading',
+  watching: 'Watching',
+  listening: 'Listening',
+  playing: 'Playing',
+  immersing: 'Immersing',
 };
 
 /** A live pill in the profile header for the current Desktop Companion or extension session. */
 export default function ImmersionPresence({ username }: { username: string }) {
-  const { t } = useTranslation('profile');
   const { data } = useQuery({
     queryKey: ['immersionPresence', username],
     queryFn: () => getImmersionPresenceFn(username),
@@ -74,16 +71,16 @@ export default function ImmersionPresence({ username }: { username: string }) {
   const minutes = totalMinutes % 60;
   const duration =
     hours > 0
-      ? t('presence.hours', { hours, minutes })
-      : t('presence.minutes', { minutes });
+      ? `${hours} h ${minutes} min`
+      : `${minutes} min`;
   const source =
     data.source === 'extension'
-      ? t('presence.sourceExtension')
-      : t('presence.sourceDesktop');
-  const verb = t(VERB_LABELS[VERBS[data.mediaType] ?? 'immersing']);
+      ? 'browser extension'
+      : 'Desktop Companion';
+  const verb = VERB_LABELS[VERBS[data.mediaType] ?? 'immersing'];
   const label = data.mediaTitle
-    ? t('presence.label', { verb, title: data.mediaTitle, duration, source })
-    : t('presence.labelHidden', { verb, duration, source });
+    ? `${verb} ${data.mediaTitle} now, ${duration} (via ${source})`
+    : `${verb} now, ${duration} (via ${source})`;
 
   const content = (
     <>

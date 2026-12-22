@@ -1,6 +1,5 @@
 import Spinner from '../components/ui/Spinner';
 import { useRef, useState, useCallback } from 'react';
-import type { ParseKeys } from 'i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DayPicker } from 'react-day-picker';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
@@ -78,19 +77,23 @@ import {
 } from '../types';
 import { numberWithCommas } from '../utils/utils';
 import { useUserDataStore } from '../store/userData';
-import { useTranslation } from 'react-i18next';
 import Button from '../components/ui/Button';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+import { plural } from '../utils/plural';
 
-// Module scope: `t` does not exist here and a plain English label would
-// never react to a language switch, so store keys and translate at render.
+const EPISODE_LABELS = {
+  episodes: 'Episodes',
+  movies: 'Movies',
+  videos: 'Videos',
+};
+
 const CATEGORY_OPTIONS = [
-  { id: 'overview', labelKey: 'tabs.overview', Icon: Gauge },
-  { id: 'charts', labelKey: 'tabs.charts', Icon: LineChart },
-  { id: 'timeline', labelKey: 'tabs.timeline', Icon: BarChart3 },
-  { id: 'list', labelKey: 'tabs.list', Icon: ListChecks },
-  { id: 'insights', labelKey: 'tabs.insights', Icon: Lightbulb },
+  { id: 'overview', label: 'Overview', Icon: Gauge },
+  { id: 'charts', label: 'Charts', Icon: LineChart },
+  { id: 'timeline', label: 'Timeline', Icon: BarChart3 },
+  { id: 'list', label: 'Immersion list', Icon: ListChecks },
+  { id: 'insights', label: 'Insights', Icon: Lightbulb },
 ] as const;
 
 /** Insights are private: only the owner sees the tab. */
@@ -145,38 +148,38 @@ const LOG_TYPES = [
   'book',
 ];
 
-const CATEGORY_LABEL_KEYS: Record<TimeRange, ParseKeys<'stats'>> = {
-  total: 'range.allTime',
-  today: 'range.today',
-  week: 'range.thisWeek',
-  month: 'range.thisMonth',
-  year: 'range.thisYear',
-  custom: 'filters.customRange',
+const CATEGORY_LABELS: Record<TimeRange, string> = {
+  total: 'All Time',
+  today: 'Today',
+  week: 'This Week',
+  month: 'This Month',
+  year: 'This Year',
+  custom: 'Custom range',
 };
 
-const PERIOD_LABEL_KEYS: Record<TimeRange, ParseKeys<'stats'>> = {
-  total: 'period.total',
-  today: 'period.today',
-  week: 'period.week',
-  month: 'period.month',
-  year: 'period.year',
-  custom: 'period.custom',
+const PERIOD_LABELS: Record<TimeRange, string> = {
+  total: 'All time',
+  today: "Today's",
+  week: "This week's",
+  month: "This month's",
+  year: "This year's",
+  custom: 'Custom',
 };
 
-// Log types are stored raw (`tv show`). `common:mediaTypes` keys are camelCase.
-const MEDIA_TYPE_KEYS: Record<string, string> = {
-  'light-novel': 'common:mediaTypes.light-novel',
-  reading: 'common:mediaTypes.reading',
-  anime: 'common:mediaTypes.anime',
-  vn: 'common:mediaTypes.vn',
-  game: 'common:mediaTypes.game',
-  video: 'common:mediaTypes.video',
-  manga: 'common:mediaTypes.manga',
-  audio: 'common:mediaTypes.audio',
-  movie: 'common:mediaTypes.movie',
-  'tv show': 'common:mediaTypes.tvShow',
-  book: 'common:mediaTypes.book',
-  other: 'common:mediaTypes.other',
+// Log types are stored raw (`tv show`), but the keys of MEDIA_TYPE_LABELS are camelCase.
+const TYPE_LABELS: Record<string, string> = {
+  'light-novel': 'Light Novel',
+  reading: 'Reading',
+  anime: 'Anime',
+  vn: 'Visual Novel',
+  game: 'Video Game',
+  video: 'Video',
+  manga: 'Manga',
+  audio: 'Audio',
+  movie: 'Movie',
+  'tv show': 'TV Show',
+  book: 'Book',
+  other: 'Other',
 };
 
 function formatDateForQuery(date?: Date) {
@@ -280,14 +283,14 @@ const DEFAULT_GROUPS_LAYOUT: StatsGroupLayout[] = [
 ];
 
 /** Module scope: key names, never text. */
-const GROUP_LABELS: Record<StatsGroupId, ParseKeys<'stats'>> = {
-  totals: 'groups.totals',
-  streaks: 'groups.streaks',
-  timeBreakdown: 'groups.timeBreakdown',
-  readingMetrics: 'groups.readingMetrics',
-  chartDistribution: 'groups.chartDistribution',
-  chartProgress: 'groups.chartProgress',
-  chartReading: 'groups.chartReading',
+const GROUP_LABELS: Record<StatsGroupId, string> = {
+  totals: 'Totals',
+  streaks: 'Streaks',
+  timeBreakdown: 'Time Breakdown',
+  readingMetrics: 'Reading Metrics',
+  chartDistribution: 'Distributions',
+  chartProgress: 'Progress',
+  chartReading: 'Reading',
 };
 
 const GROUP_CATEGORIES: Record<StatsGroupId, CategoryId> = {
@@ -351,7 +354,6 @@ function SortableStatCard({
   wrapperClassName,
   children,
 }: SortableStatCardProps) {
-  const { t } = useTranslation('stats');
   const {
     attributes,
     listeners,
@@ -394,7 +396,7 @@ function SortableStatCard({
         type="button"
         className="absolute top-2 right-2 z-10 p-1 rounded-lg bg-base-200/80 hover:bg-base-300 transition-colors"
         onClick={onToggleVisibility}
-        title={visible ? t('layout.hideCard') : t('layout.showCard')}
+        title={visible ? 'Hide card' : 'Show card'}
       >
         {visible ? (
           <Eye className="w-4 h-4 text-base-content/70" />
@@ -424,7 +426,6 @@ function SortableGroup({
   onToggleGroupVisibility,
   children,
 }: SortableGroupProps) {
-  const { t } = useTranslation('stats');
   const {
     attributes,
     listeners,
@@ -468,7 +469,7 @@ function SortableGroup({
             type="button"
             className="p-1 rounded-lg hover:bg-base-200 transition-colors"
             onClick={onToggleGroupVisibility}
-            title={visible ? t('layout.hideGroup') : t('layout.showGroup')}
+            title={visible ? 'Hide group' : 'Show group'}
           >
             {visible ? (
               <Eye className="w-4 h-4 text-base-content/70" />
@@ -484,20 +485,9 @@ function SortableGroup({
 }
 
 function StatsScreen() {
-  const { t } = useTranslation('stats');
-  const { t: tCommon } = useTranslation('common');
-  // `t` cannot be typed over a union of keys, and CATEGORY_OPTIONS is
-  // `as const`. The keys themselves are still checked in the array.
-  const tTab = t as (
-    key: (typeof CATEGORY_OPTIONS)[number]['labelKey']
-  ) => string;
-  // Keys are looked up at runtime from raw log types, so they cannot be
-  // narrowed to `ParseKeys` statically.
-  const tKey = t as (key: string) => string;
   const capitalizeType = (value: string) => {
-    if (value === 'all') return t('types.all');
-    const key = MEDIA_TYPE_KEYS[value];
-    return key ? tKey(key) : value.charAt(0).toUpperCase() + value.slice(1);
+    if (value === 'all') return 'All Types';
+    return TYPE_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
   };
   const { username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedInUser } = useUserDataStore();
@@ -684,12 +674,12 @@ function StatsScreen() {
                 className="btn btn-ghost btn-sm gap-2 text-base-content/70 hover:text-base-content"
                 onClick={handleEnterEditMode}
               >
-                <Pencil className="w-4 h-4" /> {t('layout.edit')}
+                <Pencil className="w-4 h-4" /> Edit Layout
               </button>
             ) : (
               <div className="flex items-center gap-2 flex-wrap w-full">
                 <span className="text-sm text-base-content/70">
-                  {t('layout.hint')}
+                  Drag groups or cards · click 👁 to hide/show
                 </span>
                 <div className="flex gap-2 ml-auto">
                   <button
@@ -697,7 +687,7 @@ function StatsScreen() {
                     className="btn btn-ghost btn-sm"
                     onClick={handleCancelEdit}
                   >
-                    {t('common.cancel')}
+                    Cancel
                   </button>
                   <button
                     type="button"
@@ -708,7 +698,7 @@ function StatsScreen() {
                     {layoutMutation.isPending ? (
                       <Spinner size="xs" />
                     ) : (
-                      t('layout.save')
+                      'Save'
                     )}
                   </button>
                 </div>
@@ -740,7 +730,7 @@ function StatsScreen() {
                   <SortableGroup
                     key={group.id}
                     id={group.id}
-                    label={t(GROUP_LABELS[group.id])}
+                    label={GROUP_LABELS[group.id]}
                     editMode={editMode}
                     visible={group.visible}
                     onToggleGroupVisibility={() =>
@@ -854,21 +844,21 @@ function StatsScreen() {
       (isAllTypesSelected || selectedTypes.includes(stat.type))
   );
 
-  const periodLabel = t(PERIOD_LABEL_KEYS[timeRange]);
+  const periodLabel = PERIOD_LABELS[timeRange];
   const selectedTypesDisplay = isNoTypesSelected
-    ? t('types.none')
+    ? 'No Types'
     : isAllTypesSelected
-      ? t('types.all')
+      ? 'All Types'
       : selectedTypes.length === 1
         ? capitalizeType(selectedTypes[0])
-        : t('types.count', { count: selectedTypes.length });
+        : `${selectedTypes.length} ${plural(selectedTypes.length, 'Type', 'Types')}`;
   const selectedTypesDescriptor = isNoTypesSelected
-    ? t('typeDescriptor.none')
+    ? 'no types'
     : isAllTypesSelected
-      ? t('typeDescriptor.all')
+      ? 'all types'
       : selectedTypes.length === 1
         ? selectedTypesDisplay.toLowerCase()
-        : t('typeDescriptor.multiple');
+        : 'selected types';
   const progressSelectedType =
     selectedTypes.length === 1 ? selectedTypes[0] : 'all';
 
@@ -912,14 +902,8 @@ function StatsScreen() {
           ? 'videos'
           : 'episodes'
       : 'episodes';
-  const episodeLabel = t(`episodeLabel.${episodeUnit}` as const);
-  const episodeHint = t(
-    episodeUnit === 'movies'
-      ? 'hints.watchedMovies'
-      : episodeUnit === 'videos'
-        ? 'hints.watchedVideos'
-        : 'hints.watchedEpisodes'
-  );
+  const episodeLabel = EPISODE_LABELS[episodeUnit];
+  const episodeHint = episodeUnit === 'movies' ? 'Total movies watched' : episodeUnit === 'videos' ? 'Total videos watched' : 'Total episodes watched';
 
   const immersedDaysCount = (() => {
     if (!userStats) return 0;
@@ -1104,26 +1088,24 @@ function StatsScreen() {
     timeRange === 'custom' ? startDate : timeRange === 'today' ? todayKey : '';
   const ganttCustomEnd =
     timeRange === 'custom' ? endDate : timeRange === 'today' ? todayKey : '';
-  const ganttSortLabel = t(
-    (
+  const ganttSortLabel = (
       {
-        'title-asc': 'sort.azAsc',
-        'title-desc': 'sort.azDesc',
-        'first-asc': 'sort.firstLog',
-        'last-desc': 'sort.lastLog',
-        'logs-desc': 'sort.mostLogs',
-        'time-desc': 'sort.mostTime',
-        'xp-desc': 'sort.mostXp',
+        'title-asc': 'Alphabetical (A-Z)',
+        'title-desc': 'Alphabetical (Z-A)',
+        'first-asc': 'First log (oldest)',
+        'last-desc': 'Last log (newest)',
+        'logs-desc': 'Most logs',
+        'time-desc': 'Most time',
+        'xp-desc': 'Most XP',
       } as const
-    )[ganttSort]
-  );
+    )[ganttSort];
 
   if (isLoading && !userStats) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <Spinner size="lg" className="text-primary" />
-          <p className="mt-4 text-base-content/70">{t('loading')}</p>
+          <p className="mt-4 text-base-content/70">Loading your stats...</p>
         </div>
       </div>
     );
@@ -1133,9 +1115,9 @@ function StatsScreen() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-base-content/70">{t('loadFailed')}</p>
+          <p className="text-base-content/70">We could not retrieve your statistics right now.</p>
           <p className="text-base-content/70 text-sm mt-2">
-            {t('loadFailedHint')}
+            Try adjusting your filters or refreshing the page.
           </p>
           <div className="mt-4">
             <Button
@@ -1143,7 +1125,7 @@ function StatsScreen() {
               loading={statsFetching}
               onClick={() => void refetchStats()}
             >
-              {tCommon('errors.retry')}
+              Try again
             </Button>
           </div>
         </div>
@@ -1160,14 +1142,14 @@ function StatsScreen() {
               {username}'s Statistics
             </h1>
             {username === loggedInUser?.username ? (
-              <p className="text-base-content/70">{t('subtitle')}</p>
+              <p className="text-base-content/70">Track your immersion progress with detailed breakdowns</p>
             ) : null}
           </div>
           <StatsLanguageSwitcher />
           {showLogFilters && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="badge badge-outline text-sm">
-                {t(CATEGORY_LABEL_KEYS[timeRange])}
+                {CATEGORY_LABELS[timeRange]}
               </span>
               <span className="badge badge-outline text-sm">
                 {currentTypeDisplay}
@@ -1183,14 +1165,14 @@ function StatsScreen() {
                 <div className="join w-full overflow-x-auto sm:w-auto">
                   {CATEGORY_OPTIONS.filter(
                     ({ id }) => isOwner || !OWNER_ONLY_CATEGORIES.has(id)
-                  ).map(({ id, labelKey, Icon }) => (
+                  ).map(({ id, label, Icon }) => (
                     <button
                       key={id}
                       className={`join-item btn btn-sm flex-1 shrink-0 sm:flex-none ${visibleCategory === id ? 'btn-primary' : 'btn-outline'}`}
                       onClick={() => setActiveCategory(id)}
                     >
                       <Icon className="hidden w-4 h-4 sm:block" />
-                      {tTab(labelKey)}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -1203,7 +1185,7 @@ function StatsScreen() {
                     className="btn btn-outline w-full sm:w-auto"
                   >
                     <Calendar className="w-4 h-4" />
-                    {t(CATEGORY_LABEL_KEYS[timeRange])}
+                    {CATEGORY_LABELS[timeRange]}
                     <ChevronDown className="w-4 h-4" />
                   </div>
                   <ul
@@ -1211,11 +1193,11 @@ function StatsScreen() {
                     className="dropdown-content menu p-2 surface-raised w-60"
                   >
                     {[
-                      { label: t('range.allTime'), value: 'total' },
-                      { label: t('range.today'), value: 'today' },
-                      { label: t('range.thisWeek'), value: 'week' },
-                      { label: t('range.thisMonth'), value: 'month' },
-                      { label: t('range.thisYear'), value: 'year' },
+                      { label: 'All Time', value: 'total' },
+                      { label: 'Today', value: 'today' },
+                      { label: 'This Week', value: 'week' },
+                      { label: 'This Month', value: 'month' },
+                      { label: 'This Year', value: 'year' },
                     ].map((option) => (
                       <li key={option.value}>
                         <button
@@ -1233,7 +1215,7 @@ function StatsScreen() {
                       </li>
                     ))}
                     <li className="menu-title px-2 mt-2">
-                      {t('filters.customRange')}
+                      Custom range
                     </li>
                     <li className="px-2 py-2">
                       <div className="flex flex-col gap-2">
@@ -1247,7 +1229,7 @@ function StatsScreen() {
                             >
                               {customStartDate
                                 ? formatDisplayDate(customStartDate)
-                                : t('filters.startDate')}
+                                : 'Start Date'}
                               <Calendar className="w-4 h-4 ml-1" />
                             </div>
                             <div
@@ -1274,7 +1256,7 @@ function StatsScreen() {
                             </div>
                           </div>
                           <span className="text-center text-base-content/70">
-                            {t('filters.rangeTo')}
+                            to
                           </span>
                           <div className="dropdown dropdown-bottom">
                             <div
@@ -1289,7 +1271,7 @@ function StatsScreen() {
                             >
                               {customEndDate
                                 ? formatDisplayDate(customEndDate)
-                                : t('filters.endDate')}
+                                : 'End Date'}
                               <Calendar className="w-4 h-4 ml-1" />
                             </div>
                             {customStartDate && (
@@ -1328,7 +1310,7 @@ function StatsScreen() {
                             }}
                             disabled={!customStartDate || !customEndDate}
                           >
-                            {t('filters.apply')}
+                            Apply
                           </button>
                           <button
                             className="btn btn-sm"
@@ -1340,7 +1322,7 @@ function StatsScreen() {
                               setTimeRange('total');
                             }}
                           >
-                            {t('common.clear')}
+                            Clear
                           </button>
                         </div>
                       </div>
@@ -1367,14 +1349,14 @@ function StatsScreen() {
                         className="btn btn-outline btn-sm flex-1 h-auto min-h-9 py-1 whitespace-normal leading-tight"
                         onClick={handleSelectAllTypes}
                       >
-                        {t('filters.selectAll')}
+                        Select all
                       </button>
                       <button
                         type="button"
                         className="btn btn-outline btn-sm flex-1 h-auto min-h-9 py-1 whitespace-normal leading-tight"
                         onClick={handleSelectNoneTypes}
                       >
-                        {t('filters.selectNone')}
+                        Select none
                       </button>
                     </div>
                     <div className="divider my-1"></div>
@@ -1449,7 +1431,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('title-asc')}
                           >
-                            {t('sort.azAsc')}
+                            Alphabetical (A-Z)
                           </button>
                         </li>
                         <li>
@@ -1459,7 +1441,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('title-desc')}
                           >
-                            {t('sort.azDesc')}
+                            Alphabetical (Z-A)
                           </button>
                         </li>
                         <li>
@@ -1469,7 +1451,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('first-asc')}
                           >
-                            {t('sort.firstLog')}
+                            First log (oldest)
                           </button>
                         </li>
                         <li>
@@ -1479,7 +1461,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('last-desc')}
                           >
-                            {t('sort.lastLog')}
+                            Last log (newest)
                           </button>
                         </li>
                         <li>
@@ -1489,7 +1471,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('logs-desc')}
                           >
-                            {t('sort.mostLogs')}
+                            Most logs
                           </button>
                         </li>
                         <li>
@@ -1499,7 +1481,7 @@ function StatsScreen() {
                             }
                             onClick={() => setGanttSort('time-desc')}
                           >
-                            {t('sort.mostTime')}
+                            Most time
                           </button>
                         </li>
                         <li>
@@ -1507,7 +1489,7 @@ function StatsScreen() {
                             className={ganttSort === 'xp-desc' ? 'active' : ''}
                             onClick={() => setGanttSort('xp-desc')}
                           >
-                            {t('sort.mostXp')}
+                            Most XP
                           </button>
                         </li>
                       </ul>
@@ -1520,8 +1502,8 @@ function StatsScreen() {
                       >
                         <Hash className="w-4 h-4" />
                         {ganttMinLogs
-                          ? t('filters.minLogsValue', { value: ganttMinLogs })
-                          : t('filters.minLogs')}
+                          ? `Min ${ganttMinLogs}`
+                          : 'Min logs'}
                         <ChevronDown className="w-4 h-4" />
                       </div>
                       <div
@@ -1532,7 +1514,7 @@ function StatsScreen() {
                           type="number"
                           min={0}
                           className="input input-sm"
-                          placeholder={t('filters.minLogs')}
+                          placeholder="Min logs"
                           value={ganttMinLogs}
                           onChange={(event) =>
                             setGanttMinLogs(event.target.value)
@@ -1548,8 +1530,8 @@ function StatsScreen() {
                       >
                         <Hash className="w-4 h-4" />
                         {ganttMaxLogs
-                          ? t('filters.maxLogsValue', { value: ganttMaxLogs })
-                          : t('filters.maxLogs')}
+                          ? `Max ${ganttMaxLogs}`
+                          : 'Max logs'}
                         <ChevronDown className="w-4 h-4" />
                       </div>
                       <div
@@ -1560,7 +1542,7 @@ function StatsScreen() {
                           type="number"
                           min={0}
                           className="input input-sm"
-                          placeholder={t('filters.maxLogs')}
+                          placeholder="Max logs"
                           value={ganttMaxLogs}
                           onChange={(event) =>
                             setGanttMaxLogs(event.target.value)
@@ -1573,7 +1555,7 @@ function StatsScreen() {
                       <input
                         type="text"
                         className="grow"
-                        placeholder={t('filters.searchTitles')}
+                        placeholder="Search titles"
                         value={ganttSearch}
                         onChange={(event) => setGanttSearch(event.target.value)}
                       />
@@ -1581,7 +1563,7 @@ function StatsScreen() {
                         <button
                           type="button"
                           className="opacity-60 hover:opacity-100"
-                          aria-label={t('filters.clearSearch')}
+                          aria-label="Clear search"
                           onClick={() => setGanttSearch('')}
                         >
                           <X className="w-4 h-4" />
@@ -1604,7 +1586,7 @@ function StatsScreen() {
             {showLogFilters && (
             <label className="label cursor-pointer gap-3 w-full lg:w-auto justify-between lg:justify-end">
               <span className="text-sm text-base-content whitespace-nowrap">
-                {t('filters.immersedDaysOnly')}
+                Immersed days only
               </span>
               <input
                 type="checkbox"
@@ -1627,7 +1609,7 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.totalXp')}
+                          Total XP
                         </h3>
                         <p className="text-3xl font-bold text-primary mt-1">
                           {numberWithCommas(totalXp)}
@@ -1639,11 +1621,8 @@ function StatsScreen() {
                     </div>
                     <p className="text-xs text-base-content/70 mt-2">
                       {isAllTypesSelected
-                        ? t('hints.xpAll', { period: periodLabel })
-                        : t('hints.xp', {
-                            period: periodLabel,
-                            types: selectedTypesDescriptor,
-                          })}
+                        ? `${periodLabel} experience gained`
+                        : `${periodLabel} ${selectedTypesDescriptor} experience`}
                     </p>
                   </div>
                 </div>
@@ -1654,14 +1633,14 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.timeSpent')}
+                          Time Spent
                         </h3>
                         <p className="text-3xl font-bold text-secondary mt-1">
                           {numberWithCommas(
                             parseFloat(totalTimeHours.toFixed(1))
                           )}{' '}
                           <span className="text-lg text-base-content/70">
-                            {t('units.hours')}
+                            hours
                           </span>
                         </p>
                       </div>
@@ -1671,11 +1650,8 @@ function StatsScreen() {
                     </div>
                     <p className="text-xs text-base-content/70 mt-2">
                       {isAllTypesSelected
-                        ? t('hints.timeAll', { period: periodLabel })
-                        : t('hints.time', {
-                            period: periodLabel,
-                            types: selectedTypesDescriptor,
-                          })}
+                        ? `${periodLabel} immersion time`
+                        : `${periodLabel} ${selectedTypesDescriptor} immersion time`}
                     </p>
                   </div>
                 </div>
@@ -1686,7 +1662,7 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.logCount')}
+                          Log Count
                         </h3>
                         <p className="text-3xl font-bold text-accent mt-1">
                           {numberWithCommas(totalLogsValue)}
@@ -1699,17 +1675,13 @@ function StatsScreen() {
                     <div className="flex items-center justify-between mt-2">
                       <p className="text-xs text-base-content/70">
                         {isAllTypesSelected
-                          ? t('hints.logCountAll')
-                          : t('hints.logCount', {
-                              types: selectedTypesDisplay,
-                            })}
+                          ? 'Total log entries'
+                          : `${selectedTypesDisplay} entries`}
                       </p>
                       {isAllTypesSelected &&
                         (userStats!.totals.untrackedCount ?? 0) > 0 && (
                           <span className="badge badge-warning badge-xs">
-                            {t('hints.untracked', {
-                              count: userStats!.totals.untrackedCount ?? 0,
-                            })}
+                            {`${userStats!.totals.untrackedCount ?? 0} untracked`}
                           </span>
                         )}
                     </div>
@@ -1722,7 +1694,7 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.dailyAverage')}
+                          Daily Average
                         </h3>
                         <p className="text-3xl font-bold text-secondary mt-1">
                           {numberWithCommas(
@@ -1731,7 +1703,7 @@ function StatsScreen() {
                             )
                           )}{' '}
                           <span className="text-lg text-base-content/70">
-                            {t('units.hours')}
+                            hours
                           </span>
                         </p>
                       </div>
@@ -1741,11 +1713,8 @@ function StatsScreen() {
                     </div>
                     <p className="text-xs text-base-content/70 mt-2">
                       {isAllTypesSelected
-                        ? t('hints.dailyAverageAll', { period: periodLabel })
-                        : t('hints.dailyAverage', {
-                            period: periodLabel,
-                            types: selectedTypesDescriptor,
-                          })}
+                        ? `${periodLabel} daily immersion average`
+                        : `${periodLabel} daily ${selectedTypesDescriptor} immersion average`}
                     </p>
                   </div>
                 </div>
@@ -1756,12 +1725,12 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.currentStreak')}
+                          Current Streak
                         </h3>
                         <p className="text-3xl font-bold text-warning mt-1">
                           {numberWithCommas(currentStreakValue)}{' '}
                           <span className="text-lg text-base-content/70">
-                            {t('units.days')}
+                            days
                           </span>
                         </p>
                       </div>
@@ -1770,7 +1739,7 @@ function StatsScreen() {
                       </div>
                     </div>
                     <p className="text-xs text-base-content/70 mt-2">
-                      {t('cards.currentStreakHint')}
+                      Consecutive days of immersion activity
                     </p>
                   </div>
                 </div>
@@ -1781,12 +1750,12 @@ function StatsScreen() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                          {t('cards.longestStreak')}
+                          Longest Streak
                         </h3>
                         <p className="text-3xl font-bold text-info mt-1">
                           {numberWithCommas(longestStreakValue)}{' '}
                           <span className="text-lg text-base-content/70">
-                            {t('units.days')}
+                            days
                           </span>
                         </p>
                       </div>
@@ -1795,7 +1764,7 @@ function StatsScreen() {
                       </div>
                     </div>
                     <p className="text-xs text-base-content/70 mt-2">
-                      {t('cards.longestStreakHint')}
+                      Longest streak you have maintained
                     </p>
                   </div>
                 </div>
@@ -1808,7 +1777,7 @@ function StatsScreen() {
                         <BookOpen className="w-4 h-4 text-info" />
                       </div>
                       <h3 className="font-semibold text-info">
-                        {t('cards.reading')}
+                        Reading
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -1816,11 +1785,11 @@ function StatsScreen() {
                         parseFloat(userStats!.totals.readingHours.toFixed(1))
                       )}{' '}
                       <span className="text-sm font-normal text-base-content/70">
-                        {t('units.hours')}
+                        hours
                       </span>
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
-                      {t('cards.readingHint')}
+                      Reading, manga, visual novels, and video games
                     </p>
                   </div>
                 </div>
@@ -1833,7 +1802,7 @@ function StatsScreen() {
                         <Headphones className="w-4 h-4 text-success" />
                       </div>
                       <h3 className="font-semibold text-success">
-                        {t('cards.listening')}
+                        Listening
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -1841,11 +1810,11 @@ function StatsScreen() {
                         parseFloat(userStats!.totals.listeningHours.toFixed(1))
                       )}{' '}
                       <span className="text-sm font-normal text-base-content/70">
-                        {t('units.hours')}
+                        hours
                       </span>
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
-                      {t('cards.listeningHint')}
+                      Anime, video, audio, movies, and TV
                     </p>
                   </div>
                 </div>
@@ -1858,7 +1827,7 @@ function StatsScreen() {
                         <Scale className="w-4 h-4 text-warning" />
                       </div>
                       <h3 className="font-semibold text-warning">
-                        {t('cards.balance')}
+                        Balance
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -1876,7 +1845,7 @@ function StatsScreen() {
                       })()}
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
-                      {t('cards.balanceHint')}
+                      Reading vs. listening ratio
                     </p>
                   </div>
                 </div>
@@ -1909,17 +1878,17 @@ function StatsScreen() {
                         <Gauge className="w-5 h-5 text-primary" />
                       </div>
                       <h3 className="font-semibold text-primary">
-                        {t('cards.avgReadingSpeed')}
+                        Average Reading Speed
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
                       {numberWithCommas(Math.round(avgReadingSpeed || 0))}{' '}
                       <span className="text-sm font-normal text-base-content/70">
-                        {t('units.charsPerHour')}
+                        chars/hr
                       </span>
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
-                      {t('cards.avgReadingSpeedHint')}
+                      Based on reading, manga, and visual novels
                     </p>
                   </div>
                 </div>
@@ -1951,7 +1920,7 @@ function StatsScreen() {
                         </svg>
                       </div>
                       <h3 className="font-semibold text-primary">
-                        {t('cards.dailyAvgChars')}
+                        Daily Avg Characters
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -1959,16 +1928,13 @@ function StatsScreen() {
                         Math.round(dailyAverageCharsDisplay || 0)
                       )}{' '}
                       <span className="text-sm font-normal text-base-content/70">
-                        {t('units.chars')}
+                        chars
                       </span>
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
                       {isAllTypesSelected
-                        ? t('hints.dailyCharsAll', { period: periodLabel })
-                        : t('hints.dailyChars', {
-                            period: periodLabel,
-                            types: selectedTypesDescriptor,
-                          })}
+                        ? `${periodLabel} daily reading average`
+                        : `${periodLabel} daily ${selectedTypesDescriptor} reading average`}
                     </p>
                   </div>
                 </div>
@@ -2000,7 +1966,7 @@ function StatsScreen() {
                         </svg>
                       </div>
                       <h3 className="font-semibold text-primary">
-                        {t('cards.charsRead')}
+                        Characters Read
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -2008,8 +1974,8 @@ function StatsScreen() {
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
                       {isAllTypesSelected
-                        ? t('hints.charsAll')
-                        : t('hints.chars', { types: selectedTypesDescriptor })}
+                        ? 'Characters across all reading types'
+                        : `Characters in ${selectedTypesDescriptor} logs`}
                     </p>
                   </div>
                 </div>
@@ -2022,7 +1988,7 @@ function StatsScreen() {
                         <Book className="w-5 h-5 text-info" />
                       </div>
                       <h3 className="font-semibold text-info">
-                        {t('cards.pages')}
+                        Pages
                       </h3>
                     </div>
                     <p className="text-2xl font-bold">
@@ -2030,8 +1996,8 @@ function StatsScreen() {
                     </p>
                     <p className="text-xs text-base-content/70 mt-1">
                       {isAllTypesSelected
-                        ? t('hints.pagesAll')
-                        : t('hints.pages', { types: selectedTypesDescriptor })}
+                        ? 'Total pages recorded across reading logs'
+                        : `Total pages read in ${selectedTypesDescriptor} logs`}
                     </p>
                   </div>
                 </div>
@@ -2049,7 +2015,7 @@ function StatsScreen() {
                   <div className="card-body">
                     <h3 className="card-title text-lg mb-4">
                       <PieChartIcon className="w-5 h-5 text-primary" />
-                      {t('cards.logCount')}
+                      Log Count
                     </h3>
                     <div className="h-64">
                       <PieChart data={logCountData} valueFormat="logs" />
@@ -2062,7 +2028,7 @@ function StatsScreen() {
                   <div className="card-body">
                     <h3 className="card-title text-lg mb-4">
                       <Clock3 className="w-5 h-5 text-primary" />
-                      {t('charts.timeDistribution')}
+                      Time Distribution
                     </h3>
                     <div className="h-64">
                       <PieChart data={logTimeData} valueFormat="hours" />
@@ -2075,7 +2041,7 @@ function StatsScreen() {
                   <div className="card-body">
                     <h3 className="card-title text-lg mb-4">
                       <Zap className="w-5 h-5 text-primary" />
-                      {t('charts.xpDistribution')}
+                      XP Distribution
                     </h3>
                     <div className="h-64">
                       <PieChart data={logXpData} valueFormat="xp" />
@@ -2091,7 +2057,7 @@ function StatsScreen() {
                     <div className="card-body">
                       <h3 className="card-title text-xl mb-4">
                         <TrendingUp className="w-6 h-6 text-primary" />
-                        {t('charts.readingSpeedOverTime')}
+                        Reading Speed Over Time
                       </h3>
                       <div className="w-full" style={{ height: '400px' }}>
                         <SpeedChart
@@ -2112,7 +2078,7 @@ function StatsScreen() {
                     <div className="card-body">
                       <h3 className="card-title text-xl mb-4">
                         <TrendingUp className="w-6 h-6 text-primary" />
-                        {t('charts.readingSpeedByDifficulty')}
+                        Reading Speed by Jiten Difficulty
                       </h3>
                       <div className="w-full" style={{ height: '400px' }}>
                         <DifficultySpeedChart
@@ -2128,13 +2094,13 @@ function StatsScreen() {
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                       <h3 className="card-title text-xl flex items-center gap-2">
                         <Activity className="w-6 h-6 text-primary" />
-                        {t('charts.progressTimeline')}
+                        Progress Timeline
                       </h3>
 
                       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-base-content/70">
-                            {t('charts.metric')}
+                            Metric:
                           </span>
                           <div className="join">
                             <button
@@ -2157,14 +2123,14 @@ function StatsScreen() {
                               onClick={() => setProgressMetric('hours')}
                             >
                               <Clock3 className="w-4 h-4" />
-                              {t('charts.hours')}
+                              Hours
                             </button>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-base-content/70">
-                            {t('charts.view')}
+                            View:
                           </span>
                           <div className="join">
                             <button
@@ -2176,7 +2142,7 @@ function StatsScreen() {
                               onClick={() => setProgressChartView('line')}
                             >
                               <LineChart className="w-4 h-4" />
-                              {t('charts.line')}
+                              Line
                             </button>
                             <button
                               className={`join-item btn btn-sm ${
@@ -2187,7 +2153,7 @@ function StatsScreen() {
                               onClick={() => setProgressChartView('bar')}
                             >
                               <BarChart3 className="w-4 h-4" />
-                              {t('charts.bar')}
+                              Bar
                             </button>
                           </div>
                         </div>
@@ -2230,10 +2196,10 @@ function StatsScreen() {
               <div className="card-body">
                 <h3 className="card-title text-xl flex items-center gap-2 mb-1">
                   <BarChart3 className="w-6 h-6 text-primary" />
-                  {t('charts.immersionTimeline')}
+                  Immersion Timeline
                 </h3>
                 <p className="text-sm text-base-content/70 mb-4">
-                  {t('charts.timelineHint')}
+                  Each bar spans from your first to your last log session for
                 </p>
                 <GanttChartSection
                   username={username}
@@ -2324,7 +2290,6 @@ function GanttChartSection({
   customStart: string;
   customEnd: string;
 }) {
-  const { t } = useTranslation('stats');
   const dateRange = computeGanttDateRange(timeFilter, customStart, customEnd);
 
   const statsLanguage = useStatsLanguage();
@@ -2352,7 +2317,7 @@ function GanttChartSection({
   if (error || !data) {
     return (
       <div className="text-center py-12 text-base-content/70">
-        <p>{t('charts.timelineFailed')}</p>
+        <p>Could not load timeline data.</p>
       </div>
     );
   }

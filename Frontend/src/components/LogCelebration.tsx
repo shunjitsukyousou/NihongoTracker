@@ -7,7 +7,6 @@ import { ILogCelebration } from '../types';
 import LevelUpAnimation from './LevelUpAnimation';
 import { haptic } from '../native/haptics';
 import { isNativeApp } from '../utils/nativeRuntime';
-import { useTranslation } from 'react-i18next';
 import {
   playLogSuccess,
   playXpTick,
@@ -27,7 +26,6 @@ export default function LogCelebration({
   celebration,
   onClose,
 }: LogCelebrationProps) {
-  const { t } = useTranslation(['logs', 'common']);
   const { xpGained, streak, levelUp, xp } = celebration;
 
   const [step, setStep] = useState<Step>('xp');
@@ -222,7 +220,7 @@ export default function LogCelebration({
                 +{xpGained.toLocaleString()} XP
               </div>
               <div className="text-sm text-white/60 mt-1">
-                {t('celebration.success')}
+                Log successful!
               </div>
             </div>
 

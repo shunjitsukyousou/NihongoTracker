@@ -10,8 +10,6 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Plus, Search } from 'lucide-react';
-import type { ParseKeys } from 'i18next';
-import { useTranslation } from 'react-i18next';
 import { browseMediaListsFn, createMediaListFn } from '../api/listsApi';
 import { MediaListMediaType } from '../types';
 import { useUserDataStore } from '../store/userData';
@@ -20,29 +18,23 @@ import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
 
-/**
- * Module scope, so it stores key names rather than text: a literal translated
- * here would be resolved once at import time and never update on a language
- * change.
- */
 const MEDIA_TYPE_FILTERS: Array<{
   value: '' | MediaListMediaType;
-  labelKey: ParseKeys<'media'>;
+  label: string;
 }> = [
-  { value: '', labelKey: 'lists.filters.all' },
-  { value: 'anime', labelKey: 'lists.filters.anime' },
-  { value: 'manga', labelKey: 'lists.filters.manga' },
-  { value: 'light-novel', labelKey: 'lists.filters.light-novel' },
-  { value: 'vn', labelKey: 'lists.filters.vn' },
-  { value: 'game', labelKey: 'lists.filters.game' },
-  { value: 'video', labelKey: 'lists.filters.video' },
-  { value: 'movie', labelKey: 'lists.filters.movie' },
-  { value: 'tv show', labelKey: 'lists.filters.tvShow' },
-  { value: 'book', labelKey: 'lists.filters.book' },
+  { value: '', label: 'All types' },
+  { value: 'anime', label: 'Anime' },
+  { value: 'manga', label: 'Manga' },
+  { value: 'light-novel', label: 'Light Novel' },
+  { value: 'vn', label: 'Visual Novel' },
+  { value: 'game', label: 'Video Game' },
+  { value: 'video', label: 'Video' },
+  { value: 'movie', label: 'Movie' },
+  { value: 'tv show', label: 'TV Show' },
+  { value: 'book', label: 'Book' },
 ];
 
 function ListsDiscoverScreen() {
-  const { t } = useTranslation('media');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser } = useUserDataStore();
@@ -71,10 +63,10 @@ function ListsDiscoverScreen() {
     onSuccess: (result) => {
       setShowCreateModal(false);
       void queryClient.invalidateQueries({ queryKey: ['mediaLists'] });
-      toast.success(t('lists.toast.created'));
+      toast.success('List created');
       navigate(`/lists/${result.list._id}`);
     },
-    onError: () => toast.error(t('lists.toast.createFailed')),
+    onError: () => toast.error('Could not create the list'),
   });
 
   const lists = data?.lists ?? [];
@@ -83,14 +75,14 @@ function ListsDiscoverScreen() {
     <div className="min-h-screen bg-base-200 pt-28 pb-16 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
-          <h1 className="text-3xl font-bold">{t('lists.discover.title')}</h1>
+          <h1 className="text-3xl font-bold">Lists</h1>
           {currentUser && (
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => setShowCreateModal(true)}
             >
-              <Plus className="w-4 h-4" /> {t('lists.create')}
+              <Plus className="w-4 h-4" /> New list
             </button>
           )}
         </div>
@@ -106,7 +98,7 @@ function ListsDiscoverScreen() {
           >
             <input
               className="input join-item flex-1"
-              placeholder={t('lists.searchPlaceholder')}
+              placeholder="Search lists"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -123,8 +115,8 @@ function ListsDiscoverScreen() {
               setSort(e.target.value as typeof sort);
             }}
           >
-            <option value="recent">{t('lists.sort.recent')}</option>
-            <option value="updated">{t('lists.sort.updated')}</option>
+            <option value="recent">Newest</option>
+            <option value="updated">Recently updated</option>
           </DropdownSelect>
 
           <DropdownSelect
@@ -137,7 +129,7 @@ function ListsDiscoverScreen() {
           >
             {MEDIA_TYPE_FILTERS.map((option) => (
               <option key={option.value || 'all'} value={option.value}>
-                {t(option.labelKey)}
+                {option.label}
               </option>
             ))}
           </DropdownSelect>
@@ -149,7 +141,7 @@ function ListsDiscoverScreen() {
           </div>
         ) : lists.length === 0 ? (
           <p className="text-base-content/70 py-16 text-center">
-            {t('lists.emptyDiscover')}
+            No lists found.
           </p>
         ) : (
           <div className="grid gap-x-6 gap-y-8 grid-cols-[repeat(auto-fill,278px)] justify-center sm:justify-start">
@@ -167,10 +159,10 @@ function ListsDiscoverScreen() {
               disabled={page === 1}
               onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
             >
-              {t('lists.pagination.previous')}
+              Previous
             </button>
             <button type="button" className="join-item btn btn-sm no-animation">
-              {t('lists.pagination.page', { page })}
+              {`Page ${page}`}
             </button>
             <button
               type="button"
@@ -178,7 +170,7 @@ function ListsDiscoverScreen() {
               disabled={!data?.hasMore}
               onClick={() => setPage((prev) => prev + 1)}
             >
-              {t('lists.pagination.next')}
+              Next
             </button>
           </div>
         )}

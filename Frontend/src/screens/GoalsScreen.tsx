@@ -2,11 +2,9 @@ import { useOutletContext } from 'react-router-dom';
 import { OutletProfileContextType } from '../types';
 import ImmersionGoals from '../components/ImmersionGoals';
 import { useUserDataStore } from '../store/userData';
-import { useTranslation } from 'react-i18next';
 import ImmersionPlanner from '../components/ImmersionPlanner';
 
 function GoalsScreen() {
-  const { t } = useTranslation('goals');
   const { username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedInUser } = useUserDataStore();
 
@@ -20,7 +18,7 @@ function GoalsScreen() {
                 {username}'s Goals
               </h1>
               {username === loggedInUser?.username ? (
-                <p className="text-base-content/70">{t('subtitle')}</p>
+                <p className="text-base-content/70">Set and track your daily and custom period immersion goals</p>
               ) : null}
             </div>
           </div>

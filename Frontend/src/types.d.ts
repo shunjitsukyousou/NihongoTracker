@@ -1164,9 +1164,9 @@ export interface INotificationSummaryResponse {
 
 export interface INotificationListItem {
   id: string;
-  /** English text. Shown whenever no translation key matches. */
+  /** Stored text. Shown when `labelKey` has no text. */
   label: string;
-  /** Translation key for `label`. Interpolation values live in `meta`. */
+  /** Key in `text/notifications.json`. Its values live in `meta`. */
   labelKey?: string;
   body?: string;
   bodyKey?: string;

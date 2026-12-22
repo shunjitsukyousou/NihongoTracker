@@ -3,7 +3,6 @@ import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import Field from './ui/Field';
-import { useTranslation } from 'react-i18next';
 import { ICreateLog, ILog, IMediaDocument, youtubeChannelInfo } from '../types';
 import { createLogFn, getMediaFn, getUserLogsFn } from '../api/trackerApi';
 import useSearch from '../hooks/useSearch';
@@ -16,8 +15,6 @@ import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
-import type { ValidationKey } from '../utils/validation';
-import { useValidationText } from '../hooks/useValidationText';
 import TagSelector from './TagSelector';
 import { isMobileApp } from '../utils/nativeRuntime';
 import Modal from './ui/Modal';
@@ -161,9 +158,6 @@ function QuickLog({
   allowedTypes,
   allowTimer = true,
 }: QuickLogProps) {
-  const { t } = useTranslation('logs');
-  const { t: tCommon } = useTranslation('common');
-  const vt = useValidationText();
   const { user } = useUserDataStore();
   // `allowedTypes` narrows the list for callers that log into a fixed context
   // (a playlist). It keeps the canonical display order.
@@ -175,7 +169,6 @@ function QuickLog({
     [allowedTypes]
   );
   const [logType, setLogType] = useState<ILog['type'] | null>(null);
-  const { t: nt } = useTranslation('nav');
   const [nativeDirty, setNativeDirty] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   useEffect(() => { if (open) setNativeDirty(false); }, [open]);
@@ -205,7 +198,7 @@ function QuickLog({
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
   const [isAdultMedia, setIsAdultMedia] = useState<boolean>(false);
   const [isAdultImageMedia, setIsAdultImageMedia] = useState<boolean>(false);
-  const [errors, setErrors] = useState<Record<string, ValidationKey>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [defaultDuration, setDefaultDuration] = useState<number>(0);
   const [customDuration, setCustomDuration] = useState<number | undefined>(
     undefined
@@ -228,7 +221,6 @@ function QuickLog({
   const [seededTimeType, setSeededTimeType] = useState<ILog['type'] | null>(null);
   const timeSeeded = seededTimeType !== null && seededTimeType === logType;
   const timerSession = useStartSession();
-  const { t: at } = useTranslation('android');
   const suggestionRef = useRef<HTMLDivElement>(null);
   const lastSeedRef = useRef<string | null>(null);
   const resetTypeRef = useRef<ILog['type'] | null>(null);
@@ -493,7 +485,7 @@ function QuickLog({
           Array.isArray(query.queryKey) && query.queryKey[0] === 'globalFeed',
       });
       invalidateLogScreenQueries(queryClient, loggedType, user?.username);
-      toast.success(t('quick.created'));
+      toast.success('Log created successfully!');
       if (onLogged) {
         void onLogged();
       }
@@ -502,7 +494,7 @@ function QuickLog({
       if (error instanceof AxiosError) {
         toast.error(getApiErrorMessage(error));
       } else {
-        toast.error(error.message ? error.message : tCommon('errors.generic'));
+        toast.error(error.message ? error.message : 'An error occurred');
       }
     },
   });
@@ -586,7 +578,7 @@ function QuickLog({
     e.preventDefault();
 
     if (!isFormValid()) {
-      toast.error(t('quick.validationErrors'));
+      toast.error('Please fix validation errors');
       return;
     }
 
@@ -725,7 +717,7 @@ function QuickLog({
           <div className="modal-box w-full max-w-lg max-h-[90vh] overflow-x-hidden overflow-y-auto p-0">
             <div className="card-body">
               <div className="flex justify-between items-center">
-                <h2 className="card-title">{t('quick.title')}</h2>
+                <h2 className="card-title">Quick Log</h2>
                 <button
                   className="btn btn-ghost btn-sm btn-circle"
                   onClick={requestClose}
@@ -737,7 +729,7 @@ function QuickLog({
               <form onSubmit={logSubmit} className="flex flex-col gap-4" onChangeCapture={() => setNativeDirty(true)}>
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex flex-col gap-4 flex-grow min-w-0">
-                    <Field label={t('quick.selectType')}>
+                    <Field label="Select the log type">
                       <DropdownSelect
                         className="select w-full"
                         onChange={(e) =>
@@ -746,11 +738,11 @@ function QuickLog({
                         value={logType ?? ''}
                       >
                         <option disabled value="">
-                          {t('quick.logType')}
+                          Log type
                         </option>
-                        {logTypeOptions.map(({ value, labelKey }) => (
+                        {logTypeOptions.map(({ value, label }) => (
                           <option key={value} value={value}>
-                            {tCommon(labelKey)}
+                            {label}
                           </option>
                         ))}
                       </DropdownSelect>
@@ -758,10 +750,10 @@ function QuickLog({
 
                     {logType && (
                       <>
-                        <Field label={t('quick.titleOrDescription')}>
+                        <Field label="Title or description">
                           <input
                             type="text"
-                            placeholder={t('quick.descriptionPlaceholder')}
+                            placeholder="Description"
                             className="input w-full"
                             onFocus={() => setIsSuggestionsOpen(true)}
                             onBlur={handleDescriptionInputBlur}
@@ -779,11 +771,11 @@ function QuickLog({
                             <ul className="dropdown-content menu surface-raised w-full mt-2 z-10">
                               {isSearching ? (
                                 <li>
-                                  <a>{t('quick.loading')}</a>
+                                  <a>Loading...</a>
                                 </li>
                               ) : searchResult?.length === 0 ? (
                                 <li>
-                                  <a>{t('quick.noResults')}</a>
+                                  <a>No results found</a>
                                 </li>
                               ) : null}
                               {searchResult?.map((group, i) => (
@@ -799,10 +791,10 @@ function QuickLog({
                         </Field>
 
                         <Field
-                          label={t('quick.comment')}
+                          label="Comment (optional)"
                           aside={
                             <span className="inline-flex items-center gap-1">
-                              {t('quick.markdownSupported')}
+                              Markdown supported
                               <MentionButton
                                 className="btn btn-ghost btn-xs btn-square"
                                 value={logComment}
@@ -816,14 +808,14 @@ function QuickLog({
                             ref={commentRef}
                             className="textarea w-full"
                             rows={3}
-                            placeholder={t('quick.commentPlaceholder')}
+                            placeholder="Add a comment about this activity"
                             value={logComment}
                             onChange={(e) => setLogComment(e.target.value)}
                           ></textarea>
                         </Field>
 
                         {showEpisodesInMain && (
-                          <Field label={t('quick.episodesWatched')}>
+                          <Field label="Episodes Watched">
                             <input
                               type="number"
                               min="0"
@@ -878,7 +870,7 @@ function QuickLog({
                                 <div>
                                   <label className="label cursor-pointer">
                                     <span>
-                                      {t('quick.customEpisodeDuration')}
+                                      Custom episode duration
                                     </span>
                                     <input
                                       type="checkbox"
@@ -891,7 +883,7 @@ function QuickLog({
 
                                 {showTime && (
                                   <Field
-                                    label={t('quick.episodeDurationMinutes')}
+                                    label="Episode Duration (minutes)"
                                     aside={
                                       defaultDuration > 0 && (
                                         <span className="text-info">
@@ -910,7 +902,7 @@ function QuickLog({
                                           ? `${defaultDuration}`
                                           : logType === 'anime'
                                             ? '24'
-                                            : t('quick.durationMinutes')
+                                            : 'Duration in minutes'
                                       }
                                       className="input input-sm"
                                       onChange={(e) => {
@@ -975,14 +967,14 @@ function QuickLog({
                         )}
 
                         {(logType === 'manga' || logType === 'light-novel') && (
-                          <Field label={t('quick.volume')}>
+                          <Field label="Volume">
                             <div className="flex items-center gap-2">
                               <input
                                 type="number"
                                 min="1"
                                 max={seriesVolumes}
                                 onInput={preventNegativeValues}
-                                placeholder={t('quick.volumePlaceholder')}
+                                placeholder="1"
                                 className="input input-sm w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                 onChange={(e) => {
                                   if (e.target.value === '') {
@@ -1006,12 +998,12 @@ function QuickLog({
                         )}
 
                         {showCharsInMain && (
-                          <Field label={t('quick.charactersRead')}>
+                          <Field label="Characters Read">
                             <input
                               type="number"
                               min="0"
                               onInput={preventNegativeValues}
-                              placeholder={t('create.charsPlaceholder')}
+                              placeholder="Number of characters"
                               className="input w-full"
                               onChange={(e) => setChars(Number(e.target.value))}
                               value={chars || ''}
@@ -1039,12 +1031,12 @@ function QuickLog({
                         />
 
                         {showPagesInMain && (
-                          <Field label={t('quick.pagesRead')}>
+                          <Field label="Pages Read">
                             <input
                               type="number"
                               min="0"
                               onInput={preventNegativeValues}
-                              placeholder={t('create.pagesPlaceholder')}
+                              placeholder="Number of pages"
                               className="input w-full"
                               onChange={(e) => setPages(Number(e.target.value))}
                               value={pages || ''}
@@ -1053,7 +1045,7 @@ function QuickLog({
                         )}
 
                         {showTimeInMain && (
-                          <Field label={t('quick.timeSpent')}>
+                          <Field label="Time Spent">
                             <div className="flex gap-2">
                               <div className="flex-1">
                                 <input
@@ -1061,7 +1053,7 @@ function QuickLog({
                                   min="0"
                                   max="24"
                                   onInput={preventNegativeValues}
-                                  placeholder={t('create.hoursPlaceholder')}
+                                  placeholder="Hours"
                                   className="input w-full"
                                   onChange={(e) => {
                                     setTimeEditedByHand(true);
@@ -1070,7 +1062,7 @@ function QuickLog({
                                   value={hours || ''}
                                 />
                                 <label className="label">
-                                  <span>{t('quick.hours')}</span>
+                                  <span>Hours</span>
                                 </label>
                               </div>
                               <div className="flex-1">
@@ -1079,7 +1071,7 @@ function QuickLog({
                                   min="0"
                                   max="59"
                                   onInput={preventNegativeValues}
-                                  placeholder={t('create.minutesPlaceholder')}
+                                  placeholder="Minutes"
                                   className="input w-full"
                                   onChange={(e) => {
                                     setTimeEditedByHand(true);
@@ -1088,7 +1080,7 @@ function QuickLog({
                                   value={minutes || ''}
                                 />
                                 <label className="label">
-                                  <span>{t('quick.minutes')}</span>
+                                  <span>Minutes</span>
                                 </label>
                               </div>
                             </div>
@@ -1110,7 +1102,7 @@ function QuickLog({
                       >
                         <img
                           src={coverImage}
-                          alt={t('quick.coverAlt')}
+                          alt="Cover"
                           className={`w-full h-full object-cover ${
                             (
                               logType === 'vn'
@@ -1144,7 +1136,7 @@ function QuickLog({
                     <div>
                       <ul className="list-disc list-inside text-sm">
                         {Object.entries(errors).map(([field, error]) => (
-                          <li key={field}>{vt(error)}</li>
+                          <li key={field}>{error}</li>
                         ))}
                       </ul>
                     </div>
@@ -1155,7 +1147,7 @@ function QuickLog({
                   <TagSelector
                     selectedTags={selectedTags}
                     onChange={(tags) => { setNativeDirty(true); setSelectedTags(tags); }}
-                    label={t('quick.tags')}
+                    label="Tags (optional)"
                   />
                 )}
 
@@ -1163,16 +1155,16 @@ function QuickLog({
                   <div className="collapse collapse-arrow surface-muted overflow-visible">
                     <input
                       type="checkbox"
-                      aria-label={t('create.advancedOptions')}
+                      aria-label="Advanced Options"
                       checked={isAdvancedOpen}
                       onChange={() => setIsAdvancedOpen(!isAdvancedOpen)}
                     />
                     <div className="collapse-title font-medium">
-                      {t('create.advancedOptions')}
+                      Advanced Options
                     </div>
                     <div className="collapse-content space-y-4">
                       {!showEpisodesInMain && (
-                        <Field label={t('create.episodesWatchedOptional')}>
+                        <Field label="Episodes Watched (optional)">
                           <input
                             type="number"
                             min="0"
@@ -1184,14 +1176,14 @@ function QuickLog({
                         </Field>
                       )}
                       {!showTimeInMain && (
-                        <Field label={t('create.timeSpentOptional')}>
+                        <Field label="Time Spent (optional)">
                           <div className="flex gap-2">
                             <input
                               type="number"
                               min="0"
                               onInput={preventNegativeValues}
-                              aria-label={t('quick.hours')}
-                              placeholder={t('create.hoursPlaceholder')}
+                              aria-label="Hours"
+                              placeholder="Hours"
                               className="input w-1/2"
                               value={hours || ''}
                               onChange={(e) => {
@@ -1204,8 +1196,8 @@ function QuickLog({
                               min="0"
                               max="59"
                               onInput={preventNegativeValues}
-                              aria-label={t('quick.minutes')}
-                              placeholder={t('create.minutesPlaceholder')}
+                              aria-label="Minutes"
+                              placeholder="Minutes"
                               className="input w-1/2"
                               value={minutes || ''}
                               onChange={(e) => {
@@ -1217,7 +1209,7 @@ function QuickLog({
                         </Field>
                       )}
                       {!showCharsInMain && (
-                        <Field label={t('create.charsReadOptional')}>
+                        <Field label="Characters Read (optional)">
                           <input
                             type="number"
                             min="0"
@@ -1229,7 +1221,7 @@ function QuickLog({
                         </Field>
                       )}
                       {!showPagesInMain && (
-                        <Field label={t('create.pagesReadOptional')}>
+                        <Field label="Pages Read (optional)">
                           <input
                             type="number"
                             min="0"
@@ -1251,11 +1243,11 @@ function QuickLog({
                           }}
                         />
                         <span className="font-medium">
-                          {t('create.unknownDate')}
+                          Unknown date
                         </span>
                       </label>
                       {!unknownDate && (
-                        <Field label={t('create.date')}>
+                        <Field label="Date">
                           <DatePickerInput
                             value={dateInput}
                             onChange={(nextValue) => {
@@ -1263,13 +1255,13 @@ function QuickLog({
                               setDateInput(nextValue);
                             }}
                             max={formatDateValue(new Date())}
-                            placeholder={t('create.datePlaceholder')}
-                            ariaLabel={t('create.date')}
+                            placeholder="YYYY-MM-DD (defaults to today)"
+                            ariaLabel="Date"
                             className={isDateInputInvalid ? 'input-error' : ''}
                           />
                           {isDateInputInvalid && (
                             <p className="mt-1 text-sm text-error">
-                              {t('create.invalidDate')}
+                              Enter a valid date on or before today (YYYY-MM-DD)
                             </p>
                           )}
                         </Field>
@@ -1288,7 +1280,7 @@ function QuickLog({
                         onClick={() => timerSession.start(media, onClose)}
                       >
                         <Timer className="h-4 w-4" />
-                        {at('sessionTimer.startTimer')}
+                        Start timer
                       </Button>
                     )}
                     <button
@@ -1296,7 +1288,7 @@ function QuickLog({
                       type="button"
                       onClick={requestClose}
                     >
-                      {t('quick.cancel')}
+                      Cancel
                     </button>
                     <button
                       className="btn btn-primary"
@@ -1320,7 +1312,7 @@ function QuickLog({
         </dialog>
       )}
       {timerSession.dialog}
-      <Modal open={discardOpen} onClose={() => setDiscardOpen(false)} title={nt('native.unsavedTitle')} actions={<><Button appearance="ghost" onClick={() => setDiscardOpen(false)}>{nt('native.keepEditing')}</Button><Button variant="error" onClick={() => { setNativeDirty(false); setDiscardOpen(false); onClose(); }}>{nt('native.discard')}</Button></>}><p>{nt('native.unsavedMessage')}</p></Modal>
+      <Modal open={discardOpen} onClose={() => setDiscardOpen(false)} title="Unsaved changes" actions={<><Button appearance="ghost" onClick={() => setDiscardOpen(false)}>Keep editing</Button><Button variant="error" onClick={() => { setNativeDirty(false); setDiscardOpen(false); onClose(); }}>Discard</Button></>}><p>Leaving now will discard the changes in this form.</p></Modal>
     </>
   );
 }

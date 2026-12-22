@@ -3,8 +3,8 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Value};
 
-/// An error for the client. The frontend translates `code` and shows `message` when it has no
-/// translation, so each code must exist in `Frontend/src/i18n/locales/en/errors.json`.
+/// An error for the client. The frontend shows its text for `code`, or `message` when it has no
+/// text, so each code must exist in `Frontend/src/text/errors.json`.
 #[derive(Debug)]
 pub struct ApiError {
     pub status: u16,

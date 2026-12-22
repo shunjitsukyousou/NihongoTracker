@@ -1,7 +1,6 @@
 import { AtSign } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 import MentionAutocomplete from './MentionAutocomplete';
 import MentionPickerModal from './MentionPickerModal';
 
@@ -37,7 +36,6 @@ export function MentionButton({
   onInsert,
   className = 'btn btn-ghost btn-sm btn-square',
 }: MentionButtonProps) {
-  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
 
@@ -81,8 +79,8 @@ export function MentionButton({
         type="button"
         className={className}
         onClick={openPicker}
-        title={t('mentions.button')}
-        aria-label={t('mentions.button')}
+        title="Mention a work"
+        aria-label="Mention a work"
       >
         <AtSign className="h-4 w-4" />
       </button>

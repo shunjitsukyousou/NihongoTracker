@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, EyeOff, Images } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import OfflineImage from './OfflineImage';
@@ -19,7 +18,6 @@ export default function VnScreenshotGallery({
   screenshots,
   blurAdult,
 }: VnScreenshotGalleryProps) {
-  const { t } = useTranslation('media');
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (screenshots.length === 0) return null;
@@ -37,7 +35,7 @@ export default function VnScreenshotGallery({
       <div className="card-body">
         <h2 className="card-title text-xl mb-2 flex items-center gap-2">
           <Images className="w-5 h-5" />
-          {t('screenshots.title')}
+          Screenshots
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {screenshots.map((shot, index) => {
@@ -48,7 +46,7 @@ export default function VnScreenshotGallery({
                 type="button"
                 className="relative aspect-4/3 overflow-hidden rounded-box bg-base-300"
                 onClick={() => setOpenIndex(index)}
-                aria-label={t('screenshots.open', { index: index + 1 })}
+                aria-label={`Open screenshot ${index + 1}`}
               >
                 <OfflineImage
                   src={shot.thumbnailUrl}
@@ -66,7 +64,7 @@ export default function VnScreenshotGallery({
           })}
         </div>
         <p className="text-xs text-base-content/70 mt-2">
-          {t('screenshots.source')}
+          Screenshots from VNDB.
         </p>
       </div>
 
@@ -76,10 +74,7 @@ export default function VnScreenshotGallery({
         size="xl"
         title={
           openIndex !== null
-            ? t('screenshots.counter', {
-                index: openIndex + 1,
-                total: screenshots.length,
-              })
+            ? `Screenshot ${openIndex + 1} of ${screenshots.length}`
             : undefined
         }
       >
@@ -95,7 +90,7 @@ export default function VnScreenshotGallery({
                 <Button
                   appearance="ghost"
                   size="sm"
-                  aria-label={t('screenshots.previous')}
+                  aria-label="Previous screenshot"
                   onClick={() => step(-1)}
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -103,7 +98,7 @@ export default function VnScreenshotGallery({
                 <Button
                   appearance="ghost"
                   size="sm"
-                  aria-label={t('screenshots.next')}
+                  aria-label="Next screenshot"
                   onClick={() => step(1)}
                 >
                   <ChevronRight className="w-4 h-4" />

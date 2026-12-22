@@ -1,6 +1,5 @@
 import Spinner from './ui/Spinner';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { getUserMediaStatsFn, IMediaStats } from '../api/trackerApi';
 import { ILog } from '../types';
 
@@ -11,7 +10,6 @@ interface MediaStatsProps {
 }
 
 function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
-  const { t } = useTranslation('media');
   const {
     data: stats,
     isLoading,
@@ -28,7 +26,7 @@ function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
       <div className="mt-4 p-3 bg-base-300 rounded-lg">
         <div className="flex items-center gap-2 mb-2">
           <Spinner size="sm" />
-          <span className="text-sm font-medium">{t('progress.loading')}</span>
+          <span className="text-sm font-medium">Loading your progress...</span>
         </div>
       </div>
     );
@@ -124,7 +122,7 @@ function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
   return (
     <div className="mt-4 p-3 bg-success/10 border border-success/20 rounded-lg">
       <div className="flex items-center gap-2 mb-3">
-        <span className="font-medium text-sm">{t('progress.title')}</span>
+        <span className="font-medium text-sm">Your Progress</span>
         <div className="badge badge-success badge-sm">
           {stats.total.logs} log{stats.total.logs !== 1 ? 's' : ''}
         </div>
@@ -157,7 +155,7 @@ function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
             {stats.thisWeek.logs > 0 && (
               <div className="text-center">
                 <div className="text-base-content/70">
-                  {t('progress.thisWeek')}
+                  This week
                 </div>
                 <div className="font-medium">
                   {stats.thisWeek.logs} log
@@ -168,7 +166,7 @@ function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
             {stats.thisMonth.logs > 0 && (
               <div className="text-center">
                 <div className="text-base-content/70">
-                  {t('progress.thisMonth')}
+                  This month
                 </div>
                 <div className="font-medium">
                   {stats.thisMonth.logs} log

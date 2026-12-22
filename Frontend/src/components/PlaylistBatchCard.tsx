@@ -1,6 +1,5 @@
 import Spinner from './ui/Spinner';
 import { useCallback, useRef, useState, useEffect } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 import { ILog } from '../types';
 import {
@@ -27,14 +26,13 @@ import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { plural } from '../utils/plural';
 
 const PAGE_SIZE = 10;
 
 const videoTypeConfig = MEDIA_TYPE_CLASSES.video;
 
 function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
-  const { t } = useTranslation('logs');
-  const { t: tCommon } = useTranslation('common');
   const modalRef = useRef<HTMLDialogElement>(null);
   const deleteConfirmModalRef = useRef<HTMLDialogElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -81,7 +79,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
       const errorMessage =
         error instanceof AxiosError
           ? error.response?.data.message
-          : tCommon('errors.generic');
+          : 'An error occurred';
       toast.error(errorMessage);
     },
   });
@@ -148,7 +146,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
 
   const representative = logs[0];
   const playlistTitle =
-    representative.playlistBatchTitle ?? t('playlist.label');
+    representative.playlistBatchTitle ?? 'Playlist';
 
   // Aggregate stats
   const totalXp = logs.reduce((sum, l) => sum + l.xp, 0);
@@ -156,12 +154,12 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   const videoCount = logs.length;
 
   const relativeDate = representative.unknownDate
-    ? tCommon('unknown')
+    ? 'Unknown'
     : representative.date
       ? formatRelativeDate(representative.date)
       : '';
   const fullDate = representative.unknownDate
-    ? t('playlist.unknownDate')
+    ? 'Unknown date'
     : representative.date
       ? formatDateTime(representative.date)
       : '';
@@ -247,7 +245,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
               >
                 <ListVideo className="w-3 h-3" />
                 <span className="text-xs font-medium">
-                  {t('playlist.label')}
+                  Playlist
                 </span>
               </div>
 
@@ -277,7 +275,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
             >
               <Video className="w-3 h-3" />
               <span className="text-xs">
-                {t('playlist.videosCount')}{' '}
+                Videos:{' '}
                 <span className="font-semibold">{videoCount}</span>
               </span>
             </div>
@@ -287,7 +285,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
               >
                 <Clock className="w-3 h-3" />
                 <span className="text-xs">
-                  {t('playlist.timeLabel')}{' '}
+                  Time:{' '}
                   <span className="font-semibold">{timeLabel}</span>
                 </span>
               </div>
@@ -372,7 +370,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm btn-circle flex-shrink-0"
                 onClick={closeModal}
-                aria-label={tCommon('close')}
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -395,17 +393,17 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                   )}
                   <span>
                     {allSelected
-                      ? t('playlist.deselectAll')
+                      ? 'Deselect all'
                       : someSelected
                         ? `${selectedLogIds.size} selected`
-                        : t('playlist.selectAll')}
+                        : 'Select all'}
                   </span>
                 </button>
 
                 {selectedLogIds.size > 0 && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => setBulkEditOpen(true)}>
-                      <Pencil className="w-4 h-4" />{t('bulk.edit')}
+                      <Pencil className="w-4 h-4" />Edit selection
                     </button>
                     <button
                       type="button"
@@ -518,7 +516,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
             {isModalOpen && contentReady && logs.length === 0 && (
               <div className="flex flex-col items-center justify-center py-12 text-base-content/70">
                 <ListVideo className="w-10 h-10 mb-3 opacity-40" />
-                <p className="text-sm">{t('playlist.noVideos')}</p>
+                <p className="text-sm">No videos in this playlist</p>
               </div>
             )}
           </div>
@@ -564,12 +562,10 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 id="bulk-delete-modal-title"
                 className="font-bold text-lg text-error"
               >
-                {t('playlist.bulkDeleteTitle', {
-                  count: selectedLogIds.size,
-                })}
+                {`Delete ${selectedLogIds.size} ${plural(selectedLogIds.size, 'log', 'logs')}?`}
               </h3>
               <p className="text-sm text-base-content/70 mt-0.5">
-                {t('playlist.bulkDeleteIrreversible')}
+                This action cannot be undone
               </p>
             </div>
           </div>
@@ -578,13 +574,10 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
 
           <div id="bulk-delete-modal-desc" className="space-y-3">
             <p className="text-base-content text-sm">
-              <Trans
-                i18nKey="playlist.bulkDeleteBody"
-                ns="logs"
-                count={selectedLogIds.size}
-                values={{ title: playlistTitle }}
-                components={{ b: <strong />, i: <em /> }}
-              />
+              You are about to permanently delete{' '}
+              <strong>{selectedLogIds.size}</strong> log{' '}
+              {plural(selectedLogIds.size, 'entry', 'entries')} from{' '}
+              <em>{playlistTitle}</em>.
             </p>
 
             {selectedXpLoss > 0 && (
@@ -592,17 +585,12 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 <AlertTriangle className="w-5 h-5 shrink-0" />
                 <div>
                   <div className="font-semibold">
-                    {t('playlist.bulkDeleteXpLoss', { xp: selectedXpLoss })}
+                    {`You will lose ${selectedXpLoss} XP`}
                   </div>
                   <div className="opacity-75 text-xs mt-0.5">
                     {selectedLogIds.size === logs.length
-                      ? t('playlist.bulkDeleteScopeAll', {
-                          count: selectedLogIds.size,
-                        })
-                      : t('playlist.bulkDeleteScopePartial', {
-                          count: selectedLogIds.size,
-                          total: logs.length,
-                        })}
+                      ? `${selectedLogIds.size} ${plural(selectedLogIds.size, 'log', 'logs')} • entire playlist`
+                      : `${selectedLogIds.size} ${plural(selectedLogIds.size, 'log', 'logs')} • ${selectedLogIds.size} of ${logs.length} videos`}
                   </div>
                 </div>
               </div>
@@ -618,14 +606,12 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
               {loadingBulkDelete ? (
                 <>
                   <Spinner size="sm" />
-                  {t('playlist.deleting')}
+                  Deleting...
                 </>
               ) : (
                 <>
                   <Trash2 className="w-4 h-4" />
-                  {t('playlist.bulkDeleteConfirm', {
-                    count: selectedLogIds.size,
-                  })}
+                  {`Delete ${selectedLogIds.size} ${plural(selectedLogIds.size, 'log', 'logs')}`}
                 </>
               )}
             </button>
@@ -638,13 +624,13 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 type="submit"
                 disabled={loadingBulkDelete}
               >
-                {t('playlist.cancel')}
+                Cancel
               </button>
             </form>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button aria-label={t('playlist.closeModal')}>close</button>
+          <button aria-label="Close modal">close</button>
         </form>
       </dialog>
     </>

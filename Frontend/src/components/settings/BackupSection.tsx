@@ -1,6 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { DatabaseBackup, Download, Upload } from 'lucide-react';
 import Spinner from '../ui/Spinner';
@@ -11,7 +10,6 @@ import { isNativeApp } from '../../utils/nativeRuntime';
 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
-  const { t } = useTranslation('settings');
   const fileInput = useRef<HTMLInputElement>(null);
 
   const download = useMutation({
@@ -25,7 +23,7 @@ export default function BackupSection() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(t('data.backupDownloaded'));
+      toast.success('Backup downloaded');
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
@@ -41,9 +39,9 @@ export default function BackupSection() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const confirmed = await confirmDialog(t('data.backupRestoreConfirm', { name: file.name }), {
+    const confirmed = await confirmDialog(`Replace all your logs, settings, and images with the backup "${file.name}"? A copy of the current data stays in the data folder as nihongotracker-before-restore.db.`, {
       destructive: true,
-      confirmLabel: t('data.backupRestoreAction'),
+      confirmLabel: 'Replace my data',
     });
     if (confirmed) restore.mutate(file);
   };
@@ -54,7 +52,7 @@ export default function BackupSection() {
     <div>
       <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
         <DatabaseBackup className="h-4 w-4 text-primary" />
-        {t('data.backupTitle')}
+        Backup
       </h3>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
@@ -66,12 +64,12 @@ export default function BackupSection() {
           {download.isPending ? (
             <>
               <Spinner size="sm" />
-              {t('data.backupDownloading')}
+              Preparing backup...
             </>
           ) : (
             <>
               <Download className="h-5 w-5" />
-              {t('data.backupDownload')}
+              Download backup
             </>
           )}
         </button>
@@ -84,12 +82,12 @@ export default function BackupSection() {
           {restore.isPending ? (
             <>
               <Spinner size="sm" />
-              {t('data.backupRestoring')}
+              Restoring...
             </>
           ) : (
             <>
               <Upload className="h-5 w-5" />
-              {t('data.backupRestore')}
+              Restore from backup
             </>
           )}
         </button>
@@ -98,7 +96,7 @@ export default function BackupSection() {
           type="file"
           accept=".ntbackup,.db"
           className="hidden"
-          aria-label={t('data.backupRestore')}
+          aria-label="Restore from backup"
           onChange={chooseFile}
         />
       </div>

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import type { IMediaDocument } from '../types';
 import Modal from '../components/ui/Modal';
@@ -13,19 +12,18 @@ import {
 import { ensureSessionNotifications, type SessionMedia } from './sessionTimer';
 import { haptic } from './haptics';
 
-/** Localized notification labels. Keep the keys aligned with SessionTimerNotification.java. */
+/** Notification labels. Keep the keys aligned with SessionTimerNotification.java. */
 export function useSessionLabels() {
-  const { t } = useTranslation('android');
   return useMemo(
     () => ({
-      channel: t('sessionTimer.notification.channel'),
-      running: t('sessionTimer.notification.running'),
-      paused: t('sessionTimer.notification.paused'),
-      pause: t('sessionTimer.notification.pause'),
-      resume: t('sessionTimer.notification.resume'),
-      log: t('sessionTimer.notification.log'),
+      channel: 'Immersion timer',
+      running: 'Session in progress',
+      paused: 'Paused: {time}',
+      pause: 'Pause',
+      resume: 'Resume',
+      log: 'Log',
     }),
-    [t]
+    []
   );
 }
 
@@ -58,7 +56,6 @@ export function sessionMediaDocument(media: SessionMedia): IMediaDocument {
  * Render `dialog`. It asks before an active session of another media is replaced.
  */
 export function useStartSession() {
-  const { t } = useTranslation('android');
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const user = useUserDataStore((store) => store.user);
@@ -88,17 +85,17 @@ export function useStartSession() {
           labels,
         });
         haptic('medium');
-        if (!allowed) toast.info(t('sessionTimer.notificationsOff'));
+        if (!allowed) toast.info('Notifications are off, so the timer shows only in the app.');
         onStarted?.();
         openSession();
       } catch {
-        toast.error(t('sessionTimer.notificationsOff'));
+        toast.error('Notifications are off, so the timer shows only in the app.');
       } finally {
         setStarting(false);
         setPending(null);
       }
     },
-    [user, labels, openSession, t]
+    [user, labels, openSession]
   );
 
   const start = useCallback(
@@ -119,7 +116,7 @@ export function useStartSession() {
     <Modal
       open={pending !== null}
       onClose={() => setPending(null)}
-      title={t('sessionTimer.replaceTitle')}
+      title="Replace the current session?"
       actions={
         <>
           <Button
@@ -131,19 +128,19 @@ export function useStartSession() {
               openSession();
             }}
           >
-            {t('sessionTimer.openCurrent')}
+            Open current session
           </Button>
           <Button
             variant="primary"
             loading={starting}
             onClick={() => pending && void begin(pending.media, pending.onStarted)}
           >
-            {t('sessionTimer.replace')}
+            Start new session
           </Button>
         </>
       }
     >
-      <p>{t('sessionTimer.replaceBody', { title: active?.title ?? '' })}</p>
+      <p>{`A session for ${active?.title ?? ''} is active. Its time is not logged if you start a new one.`}</p>
     </Modal>
   );
 

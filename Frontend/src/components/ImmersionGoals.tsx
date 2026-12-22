@@ -1,8 +1,6 @@
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getDailyGoalsFn,
@@ -44,28 +42,30 @@ import { goalTimeframePace } from '../utils/goalPace';
 import { useUserDataStore } from '../store/userData';
 import { languageName } from '../utils/immersionLanguages';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
+import { plural } from '../utils/plural';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 const goalTypeConfig = {
   time: {
-    labelKey: 'types.time',
+    label: 'Time',
     icon: Clock5,
     color: 'text-primary',
     unit: 'min'
   },
   chars: {
-    labelKey: 'types.chars',
+    label: 'Characters',
     icon: BookOpen,
     color: 'text-secondary',
     unit: 'chars'
   },
   episodes: {
-    labelKey: 'types.episodes',
+    label: 'Episodes',
     icon: Play,
     color: 'text-accent',
     unit: 'ep'
   },
   pages: {
-    labelKey: 'types.pages',
+    label: 'Pages',
     icon: FileText,
     color: 'text-info',
     unit: 'pages'
@@ -73,7 +73,6 @@ const goalTypeConfig = {
 };
 
 function ImmersionGoals({ username }: { username: string | undefined }) {
-  const { t, i18n } = useTranslation(['goals', 'common']);
   const languages = useImmersionLanguages();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<ILongTermGoal | null>(null);
@@ -217,12 +216,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     // target date to today directly to distinguish "Due today!" from overdue.
     const targetDay = goalInputDate(goal.targetDate);
     const today = goalDateKey(new Date(), timeZone);
-    if (!isCompleted && targetDay < today) return t('widget.overdue');
+    if (!isCompleted && targetDay < today) return 'Overdue';
 
     const days = goal.progress.remainingDays;
-    if (days === 0) return t('widget.dueToday');
-    if (days === 1) return t('widget.daysLeft', { count: 1 });
-    if (days < 7) return t('widget.daysLeft', { count: days });
+    if (days === 0) return 'Due today!';
+    if (days === 1) return '1 day left';
+    if (days < 7) return `${days} ${plural(days, 'day', 'days')} left`;
     if (days < 30) return `${Math.ceil(days / 7)} weeks left`;
 
     // Use average calendar month length so values like 364 days show 12 months.
@@ -267,17 +266,17 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
         <div className="card surface">
           <div className="card-body text-center py-10">
             <h3 className="text-xl font-bold text-base-content">
-              {t('widget.emptyTitle')}
+              No active goals yet
             </h3>
             <p className="text-base-content/70 mt-2 mb-5">
-              {t('widget.emptyBody')}
+              Create your first daily, weekly, or custom period goal and start tracking your progress.
             </p>
             <div className="flex justify-center">
               <button
                 onClick={() => setIsModalOpen(true)}
                 className="btn btn-primary"
               >
-                {t('widget.createGoal')}
+                Create goal
               </button>
             </div>
           </div>
@@ -299,12 +298,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
         <div className="card surface">
           <div className="card-body">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="card-title text-2xl">{t('widget.title')}</h2>
+              <h2 className="card-title text-2xl">Immersion Goals</h2>
               {canManageGoals && (
                 <button
                   onClick={() => setIsModalOpen(true)}
                   className="btn btn-ghost btn-sm"
-                  title={t('widget.manage')}
+                  title="Manage Goals"
                 >
                   <Settings className="w-5 h-5" />
                 </button>
@@ -319,11 +318,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 goals.length > 0 && (
                   <div className="mb-6" key={cadence}>
                     <h3 className="text-lg font-semibold mb-3">
-                      {t(
-                        cadence === 'weekly'
-                          ? 'widget.weeklyProgress'
-                          : 'widget.todayProgress'
-                      )}
+                      {cadence === 'weekly' ? "This Week's Progress" : "Today's Progress"}
                     </h3>
                     <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
                       {goals.map((goal) => {
@@ -352,16 +347,14 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                               )}
                             </div>
                             <div className="text-xs font-medium text-base-content/70">
-                              {t(config.labelKey as ParseKeys<'goals'>)}
+                              {config.label}
                             </div>
                             <div className="text-xs text-base-content/70">
                               {goal.mediaType
-                                ? t(
-                                    `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
-                                  )
-                                : t('common:allMediaTypes')}
+                                ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                                : 'All Media Types'}
                               {goal.language &&
-                                ` · ${languageName(goal.language, i18n.language)}`}
+                                ` · ${languageName(goal.language)}`}
                             </div>
                             <div
                               className={`mt-1 text-lg font-bold tabular-nums leading-tight whitespace-nowrap ${
@@ -398,7 +391,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
           <div className="flex items-center justify-between gap-3 px-1">
             <div className="flex items-center gap-2">
               <Target className="w-5 h-5 text-primary" />
-              <h3 className="text-xl font-bold">{t('widget.longTerm')}</h3>
+              <h3 className="text-xl font-bold">Custom Period Goals</h3>
               <span className="badge badge-primary badge-sm">
                 {activeLongTermGoals.length}
               </span>
@@ -408,7 +401,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 onClick={() => setIsModalOpen(true)}
                 className="btn btn-ghost btn-xs sm:btn-sm"
               >
-                {t('widget.manage')}
+                Manage Goals
               </button>
             )}
           </div>
@@ -441,11 +434,11 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               const getTimeframeLabel = () => {
                 switch (goal.displayTimeframe) {
                   case 'weekly':
-                    return t('timeframes.thisWeek');
+                    return 'This Week';
                   case 'monthly':
-                    return t('timeframes.thisMonth');
+                    return 'This Month';
                   default:
-                    return t('timeframes.today');
+                    return 'Today';
                 }
               };
 
@@ -511,16 +504,14 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                               goal.type
                             )}
                             {goal.type !== 'time' ? ` ${config.unit}` : ''}{' '}
-                            {t(config.labelKey as ParseKeys<'goals'>)} Goal
+                            {config.label} Goal
                           </h4>
                           <div className="text-xs text-base-content/70">
                             {goal.mediaType
-                              ? t(
-                                  `common:mediaTypes.${goalMediaTypeKey(goal.mediaType)}`
-                                )
-                              : t('common:allMediaTypes')}
+                              ? MEDIA_TYPE_LABELS[goalMediaTypeKey(goal.mediaType)]
+                              : 'All Media Types'}
                             {goal.language &&
-                              ` · ${languageName(goal.language, i18n.language)}`}
+                              ` · ${languageName(goal.language)}`}
                           </div>
                           <div className="flex items-center gap-2 text-xs text-base-content/70 mt-0.5">
                             <CalendarClock className="w-3 h-3 flex-shrink-0" />
@@ -567,7 +558,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                                 className="flex items-center gap-2 text-sm"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
-                                {t('widget.edit')}
+                                Edit
                               </button>
                             </li>
                             <li>
@@ -576,7 +567,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                                 className="flex items-center gap-2 text-sm text-error"
                               >
                                 <Trash className="w-3.5 h-3.5" />
-                                {t('widget.delete')}
+                                Delete
                               </button>
                             </li>
                           </ul>
@@ -655,7 +646,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                             {timeframeProgressPercentage >= 100 ? (
                               <span className="badge badge-success badge-sm gap-1">
                                 <CircleCheck className="w-3 h-3" />
-                                {t('widget.done')}
+                                Done
                               </span>
                             ) : (
                               <span className="text-xs text-base-content/70">
@@ -712,7 +703,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-base-content/70">
                           <span className="tabular-nums">
                             <span className="font-medium text-base-content/70">
-                              {t('widget.remaining')}
+                              Remaining:
                             </span>{' '}
                             {formatLongTermProgress(
                               progress.remainingTarget,
@@ -722,9 +713,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                           </span>
                           <span className="text-base-content/20">·</span>
                           <span className="tabular-nums">
-                            {t('widget.remainingDays', {
-                              count: progress.remainingDays
-                            })}
+                            {`${progress.remainingDays} ${plural(progress.remainingDays, 'day', 'days')} left`}
                           </span>
                           <span className="text-base-content/20">·</span>
                           <span
@@ -735,8 +724,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                             }`}
                           >
                             {progress.isOnTrack
-                              ? t('widget.onTrack')
-                              : t('widget.behindPace')}
+                              ? 'On track'
+                              : 'Behind pace'}
                           </span>
                         </div>
                       </>
@@ -785,14 +774,9 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 })()}
               </div>
               <div>
-                <h3 className="font-bold text-lg">{t('modal.editGoal')}</h3>
+                <h3 className="font-bold text-lg">Edit Goal</h3>
                 <p className="text-xs text-base-content/70">
-                  {t('modal.adjustTarget', {
-                    type: t(
-                      goalTypeConfig[editingGoal.type]
-                        .labelKey as ParseKeys<'goals'>
-                    ).toLowerCase()
-                  })}
+                  {`Adjust your ${goalTypeConfig[editingGoal.type].label.toLowerCase()} target`}
                 </p>
               </div>
             </div>
@@ -805,13 +789,13 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   !parseDateValue(editPeriod.targetDate) ||
                   editPeriod.targetDate < goalDateKey(new Date(), timeZone)
                 ) {
-                  periodErrors.targetDate = t('validation.targetDateFuture');
+                  periodErrors.targetDate = 'Target date must be today or later';
                 }
                 if (
                   !parseDateValue(editPeriod.startDate) ||
                   editPeriod.startDate > editPeriod.targetDate
                 ) {
-                  periodErrors.startDate = t('validation.startBeforeTarget');
+                  periodErrors.startDate = 'Start date must be on or before target date';
                 }
                 setEditPeriodErrors(periodErrors);
                 if (Object.keys(periodErrors).length > 0) return;
@@ -842,7 +826,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
             >
               <fieldset className="fieldset">
                 <legend className="fieldset-legend">
-                  {t('modal.goalType')}
+                  Goal Type
                 </legend>
                 <DropdownSelect
                   name="type"
@@ -850,42 +834,42 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   defaultValue={editingGoal.type}
                   disabled
                 >
-                  <option value="time">{t('types.timeMinutes')}</option>
-                  <option value="chars">{t('types.chars')}</option>
-                  <option value="episodes">{t('types.episodes')}</option>
-                  <option value="pages">{t('types.pages')}</option>
+                  <option value="time">Time (minutes)</option>
+                  <option value="chars">Characters</option>
+                  <option value="episodes">Episodes</option>
+                  <option value="pages">Pages</option>
                 </DropdownSelect>
               </fieldset>
 
               <fieldset className="fieldset">
                 <legend className="fieldset-legend">
-                  {t('modal.mediaType')}
+                  Media Type
                 </legend>
                 <DropdownSelect
                   name="mediaType"
                   className="select w-full"
                   defaultValue={editingGoal.mediaType ?? ''}
                 >
-                  <option value="">{t('common:allMediaTypes')}</option>
+                  <option value="">All Media Types</option>
                   {goalMediaTypes.map((mediaType) => (
                     <option key={mediaType} value={mediaType}>
-                      {t(`common:mediaTypes.${goalMediaTypeKey(mediaType)}`)}
+                      {MEDIA_TYPE_LABELS[goalMediaTypeKey(mediaType)]}
                     </option>
                   ))}
                 </DropdownSelect>
               </fieldset>
 
               {languages.length > 1 && (
-                <Field label={t('common:immersionLanguage.label')}>
+                <Field label="Language">
                   <DropdownSelect
                     name="language"
                     className="select w-full"
                     defaultValue={editingGoal.language ?? ''}
                   >
-                    <option value="">{t('common:immersionLanguage.all')}</option>
+                    <option value="">All languages</option>
                     {languages.map((code) => (
                       <option key={code} value={code}>
-                        {languageName(code, i18n.language)}
+                        {languageName(code)}
                       </option>
                     ))}
                   </DropdownSelect>
@@ -894,7 +878,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
 
               <fieldset className="fieldset">
                 <legend className="fieldset-legend">
-                  {t('modal.totalTarget')}
+                  Total Target
                 </legend>
                 <input
                   type="number"
@@ -916,7 +900,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field
-                  label={t('modal.startDate')}
+                  label="Start Date"
                   error={editPeriodErrors.startDate}
                 >
                   {(id) => (
@@ -936,7 +920,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   )}
                 </Field>
                 <Field
-                  label={t('modal.targetDate')}
+                  label="Target Date"
                   error={editPeriodErrors.targetDate}
                 >
                   {(id) => (
@@ -959,16 +943,16 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
 
               <fieldset className="fieldset">
                 <legend className="fieldset-legend">
-                  {t('modal.displayProgressAs')}
+                  Display Progress As
                 </legend>
                 <DropdownSelect
                   name="displayTimeframe"
                   className="select w-full"
                   defaultValue={editingGoal.displayTimeframe}
                 >
-                  <option value="daily">{t('timeframes.daily')}</option>
-                  <option value="weekly">{t('timeframes.weekly')}</option>
-                  <option value="monthly">{t('timeframes.monthly')}</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
                 </DropdownSelect>
               </fieldset>
 
@@ -980,7 +964,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                     className="toggle toggle-primary toggle-sm"
                     defaultChecked={editingGoal.isActive}
                   />
-                  <span>{t('widget.activeGoal')}</span>
+                  <span>Active Goal</span>
                 </label>
               </div>
 
@@ -993,7 +977,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                     setEditingGoal(null);
                   }}
                 >
-                  {t('modal.cancel')}
+                  Cancel
                 </button>
                 <button
                   type="submit"
@@ -1003,10 +987,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   {updateMutation.isPending ? (
                     <>
                       <Spinner size="sm" />
-                      {t('modal.saving')}
+                      Saving...
                     </>
                   ) : (
-                    t('modal.saveChanges')
+                    'Save Changes'
                   )}
                 </button>
               </div>
@@ -1028,14 +1012,9 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
       {goalToDelete && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
           <div className="modal-box max-w-md">
-            <h3 className="font-bold text-lg mb-2">{t('modal.deleteTitle')}</h3>
+            <h3 className="font-bold text-lg mb-2">Delete custom period goal?</h3>
             <p className="text-base-content/70 mb-4">
-              {t('modal.deleteBody', {
-                type: t(
-                  goalTypeConfig[goalToDelete.type]
-                    .labelKey as ParseKeys<'goals'>
-                ).toLowerCase()
-              })}
+              {`This will permanently delete your ${goalTypeConfig[goalToDelete.type].label.toLowerCase()} goal.`}
             </p>
             <div className="modal-action">
               <button
@@ -1044,7 +1023,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 onClick={() => setGoalToDelete(null)}
                 disabled={deleteMutation.isPending}
               >
-                {t('modal.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -1055,10 +1034,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                 {deleteMutation.isPending ? (
                   <>
                     <Spinner size="sm" />
-                    {t('modal.deleting')}
+                    Deleting...
                   </>
                 ) : (
-                  t('modal.deleteGoal')
+                  'Delete goal'
                 )}
               </button>
             </div>

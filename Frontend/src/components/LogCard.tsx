@@ -62,9 +62,6 @@ import {
   zonedDayTimeToUtc,
 } from '../utils/timezone';
 import TagSelector from './TagSelector';
-import type { ValidationKey } from '../utils/validation';
-import { useValidationText } from '../hooks/useValidationText';
-import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import VnRoutePicker from './vn/VnRoutePicker';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
@@ -79,6 +76,7 @@ import {
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { displayNameOf } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { OFFLINE_STATUS_LABELS } from '../constants/labels';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -88,62 +86,62 @@ import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
  */
 const logTypeConfig = {
   'light-novel': {
-    labelKey: 'mediaTypes.light-novel',
+    label: 'Light Novel',
     icon: Book,
     ...MEDIA_TYPE_CLASSES['light-novel'],
   },
   reading: {
-    labelKey: 'mediaTypes.reading',
+    label: 'Reading',
     icon: Book,
     ...MEDIA_TYPE_CLASSES.reading,
   },
   anime: {
-    labelKey: 'mediaTypes.anime',
+    label: 'Anime',
     icon: Play,
     ...MEDIA_TYPE_CLASSES.anime,
   },
   vn: {
-    labelKey: 'mediaTypes.vn',
+    label: 'Visual Novel',
     icon: GamepadDirectional,
     ...MEDIA_TYPE_CLASSES.vn,
   },
   game: {
-    labelKey: 'mediaTypes.game',
+    label: 'Video Game',
     icon: GamepadDirectional,
     ...MEDIA_TYPE_CLASSES.game,
   },
   video: {
-    labelKey: 'mediaTypes.video',
+    label: 'Video',
     icon: Video,
     ...MEDIA_TYPE_CLASSES.video,
   },
   manga: {
-    labelKey: 'mediaTypes.manga',
+    label: 'Manga',
     icon: Book,
     ...MEDIA_TYPE_CLASSES.manga,
   },
   audio: {
-    labelKey: 'mediaTypes.audio',
+    label: 'Audio',
     icon: Volume2,
     ...MEDIA_TYPE_CLASSES.audio,
   },
   movie: {
-    labelKey: 'mediaTypes.movie',
+    label: 'Movie',
     icon: Clapperboard,
     ...MEDIA_TYPE_CLASSES.movie,
   },
   'tv show': {
-    labelKey: 'mediaTypes.tvShow',
+    label: 'TV Show',
     icon: MonitorPlay,
     ...MEDIA_TYPE_CLASSES['tv show'],
   },
   book: {
-    labelKey: 'mediaTypes.book',
+    label: 'Book',
     icon: BookOpen,
     ...MEDIA_TYPE_CLASSES.book,
   },
   other: {
-    labelKey: 'mediaTypes.other',
+    label: 'Other',
     icon: Ellipsis,
     ...MEDIA_TYPE_CLASSES.other,
   },
@@ -209,8 +207,6 @@ function LogCard({
   highlighted = false,
   surface = 'default',
 }: LogCardProps) {
-  const { t, i18n } = useTranslation(['logs', 'common', 'nav', 'social']);
-  const vt = useValidationText();
   const {
     description,
     xp,
@@ -252,14 +248,10 @@ function LogCard({
 
   const formatDuration = (minutes: number) =>
     minutes >= 60
-      ? t('card.hoursMinutes', {
-          hours: Math.floor(minutes / 60),
-          minutes: minutes % 60,
-        })
-      : t('card.minutesOnly', { minutes });
+      ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+      : `${minutes}m`;
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const editModalRef = useRef<HTMLDialogElement>(null);
-  const { t: nt } = useTranslation('nav');
   const [nativeEditDirty, setNativeEditDirty] = useState(false);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
   const [discardEditOpen, setDiscardEditOpen] = useState(false);
@@ -296,21 +288,21 @@ function LogCard({
     buildEditState()
   );
   const [editLanguage, setEditLanguage] = useState(() => logLanguage(log));
-  const [editErrors, setEditErrors] = useState<Record<string, ValidationKey>>(
+  const [editErrors, setEditErrors] = useState<Record<string, string>>(
     {}
   );
 
   const typeConfig = logTypeConfig[type];
   const TypeIcon = typeConfig.icon;
-  const typeLabel = t(typeConfig.labelKey, { ns: 'common' });
+  const typeLabel = typeConfig.label;
 
   const relativeDate = unknownDate
-    ? t('card.unknown')
+    ? 'Unknown'
     : date
       ? formatRelativeDate(date)
       : '';
   const fullDate = unknownDate
-    ? t('card.unknownDate')
+    ? 'Unknown date'
     : date
       ? formatDateTime(date)
       : '';
@@ -318,7 +310,7 @@ function LogCard({
   const logTitle =
     media && typeof media === 'object' && media.title?.contentTitleNative
       ? media.title.contentTitleNative
-      : customTitle || description || t('card.untitled');
+      : customTitle || description || 'Untitled Log';
 
   const displayTitle =
     !isMobileApp() && logTitle.length > 35 ? `${logTitle.slice(0, 35)}...` : logTitle;
@@ -336,7 +328,7 @@ function LogCard({
       });
       invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
-      toast.success(t('toast.deleted'));
+      toast.success('Log deleted successfully!');
       deleteModalRef.current?.close();
     },
     onError: (error) => {
@@ -357,7 +349,7 @@ function LogCard({
       });
       invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
-      toast.success(t('toast.updated'));
+      toast.success('Log updated successfully!');
       setNativeEditDirty(false);
       editModalRef.current?.close();
     },
@@ -399,7 +391,7 @@ function LogCard({
     setEditErrors(validation.errors);
 
     if (!validation.isValid) {
-      toast.error(t('toast.fixValidation'));
+      toast.error('Please fix validation errors');
       return;
     }
 
@@ -472,68 +464,61 @@ function LogCard({
 
     if ((type === 'anime' || type === 'tv show') && episodes) {
       info.push({
-        label: t('card.metrics.episodes'),
+        label: 'Episodes',
         value: episodes,
         icon: Play,
         tooltip: time
-          ? t('card.tooltips.episodesWithTime', { episodes, time })
-          : t('card.tooltips.episodesWatched', { episodes }),
+          ? `${episodes} episodes • ${time} minutes total`
+          : `${episodes} episodes watched`,
       });
     } else if (type === 'manga' || type === 'book') {
       if (pages) {
         info.push({
-          label: t('card.metrics.pages'),
+          label: 'Pages',
           value: pages,
           icon: Book,
           tooltip: chars
-            ? t('card.tooltips.pagesWithChars', {
-                pages,
-                chars: formatNumber(chars),
-              })
-            : t('card.tooltips.pagesRead', { pages }),
+            ? `${pages} pages • ${formatNumber(chars)} characters`
+            : `${pages} pages read`,
         });
       }
       if (chars) {
         const readingSpeed =
           time && chars ? Math.round((chars / time) * 60) : null;
         info.push({
-          label: t('card.metrics.characters'),
+          label: 'Characters',
           value: formatNumber(chars),
           icon: Book,
           tooltip: readingSpeed
-            ? t('card.tooltips.charsWithSpeed', {
-                chars: formatNumber(chars),
-                time,
-                speed: readingSpeed,
-              })
-            : t('card.tooltips.charsRead', { chars: formatNumber(chars) }),
+            ? `${formatNumber(chars)} characters • ${time ?? ''} min • ${readingSpeed} chars/hour`
+            : `${formatNumber(chars)} characters read`,
         });
 
         if (readingSpeed && time) {
           info.push({
-            label: t('card.metrics.speed'),
-            value: t('card.speedValue', { speed: readingSpeed }),
+            label: 'Speed',
+            value: `${readingSpeed}/hr`,
             icon: Gauge,
-            tooltip: t('card.tooltips.readingSpeed', { speed: readingSpeed }),
+            tooltip: `Reading speed: ${readingSpeed} characters per hour`,
           });
         }
 
         if (time) {
           const timeStr = formatDuration(time);
           info.push({
-            label: t('card.metrics.time'),
+            label: 'Time',
             value: timeStr,
             icon: Timer,
-            tooltip: t('card.tooltips.minutesManga', { time }),
+            tooltip: `${time} minutes spent reading manga`,
           });
         }
       } else if (time && !chars) {
         const timeStr = formatDuration(time);
         info.push({
-          label: t('card.metrics.time'),
+          label: 'Time',
           value: timeStr,
           icon: Clock,
-          tooltip: t('card.tooltips.minutesReading', { time }),
+          tooltip: `${time} minutes spent reading`,
         });
       }
     } else if (
@@ -546,43 +531,39 @@ function LogCard({
         const readingSpeed =
           time && chars ? Math.round((chars / time) * 60) : null;
         info.push({
-          label: t('card.metrics.characters'),
+          label: 'Characters',
           value: formatNumber(chars),
           icon: Book,
           tooltip: readingSpeed
-            ? t('card.tooltips.charsWithSpeed', {
-                chars: formatNumber(chars),
-                time,
-                speed: readingSpeed,
-              })
-            : t('card.tooltips.charsRead', { chars: formatNumber(chars) }),
+            ? `${formatNumber(chars)} characters • ${time ?? ''} min • ${readingSpeed} chars/hour`
+            : `${formatNumber(chars)} characters read`,
         });
 
         if (readingSpeed && time) {
           info.push({
-            label: t('card.metrics.speed'),
-            value: t('card.speedValue', { speed: readingSpeed }),
+            label: 'Speed',
+            value: `${readingSpeed}/hr`,
             icon: Gauge,
-            tooltip: t('card.tooltips.readingSpeed', { speed: readingSpeed }),
+            tooltip: `Reading speed: ${readingSpeed} characters per hour`,
           });
         }
 
         if (time) {
           const timeStr = formatDuration(time);
           info.push({
-            label: t('card.metrics.time'),
+            label: 'Time',
             value: timeStr,
             icon: Timer,
-            tooltip: t('card.tooltips.minutesReading', { time }),
+            tooltip: `${time} minutes spent reading`,
           });
         }
       } else if (time && !chars) {
         const timeStr = formatDuration(time);
         info.push({
-          label: t('card.metrics.time'),
+          label: 'Time',
           value: timeStr,
           icon: Clock,
-          tooltip: t('card.tooltips.minutesReading', { time }),
+          tooltip: `${time} minutes spent reading`,
         });
       }
     } else if (
@@ -591,13 +572,10 @@ function LogCard({
     ) {
       const timeStr = formatDuration(time);
       info.push({
-        label: t('card.metrics.time'),
+        label: 'Time',
         value: timeStr,
         icon: Clock,
-        tooltip: t('card.tooltips.minutesOfType', {
-          time,
-          type: typeLabel.toLowerCase(),
-        }),
+        tooltip: `${time} minutes of ${typeLabel.toLowerCase()} content`,
       });
     }
 
@@ -663,7 +641,7 @@ function LogCard({
     navigator.clipboard
       .writeText(text)
       .then(() => {
-        toast.success(t('toast.linkCopied'));
+        toast.success('Share link copied to clipboard!');
       })
       .catch(() => {
         // Fallback for older browsers
@@ -673,7 +651,7 @@ function LogCard({
         textArea.select();
         document.execCommand('copy');
         document.body.removeChild(textArea);
-        toast.success(t('toast.linkCopied'));
+        toast.success('Share link copied to clipboard!');
       });
   }
 
@@ -682,7 +660,7 @@ function LogCard({
   const shownLanguage = logLanguage(log);
   const languageBadge = (languages.length > 1 || shownLanguage !== languages[0]) && (
     <span className="badge badge-ghost badge-sm shrink-0">
-      {languageName(shownLanguage, i18n.language)}
+      {languageName(shownLanguage)}
     </span>
   );
 
@@ -712,7 +690,7 @@ function LogCard({
       return pinActivityFn(await ensureActivityId());
     },
     onSuccess: () => {
-      toast.success(t(pinned ? 'social:posts.unpinnedToast' : 'social:posts.pinnedToast'));
+      toast.success(pinned ? 'Unpinned from your profile' : 'Pinned to your profile');
       void invalidateSocialQueries(queryClient);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -769,7 +747,7 @@ function LogCard({
                 </Link>
               )}
               {log.offlineStatus && (
-                <span className="badge badge-warning badge-sm mb-1">{t(`nav:offline.${log.offlineStatus}`)}</span>
+                <span className="badge badge-warning badge-sm mb-1">{OFFLINE_STATUS_LABELS[log.offlineStatus]}</span>
               )}
               {mediaHref ? (
                 <Link
@@ -820,7 +798,7 @@ function LogCard({
                   <button
                     tabIndex={0}
                     className="btn btn-ghost btn-sm btn-square"
-                    aria-label={t('card.a11y.options')}
+                    aria-label="Log options"
                   >
                     <Ellipsis className="w-4 h-4" />
                   </button>
@@ -831,7 +809,7 @@ function LogCard({
                         className="text-success hover:bg-success/10 gap-2"
                       >
                         <Share2 className="w-4 h-4" />
-                        {t('card.share')}
+                        Share
                       </button>
                     </li>
                     {canPin && (
@@ -842,15 +820,15 @@ function LogCard({
                           className="text-primary hover:bg-primary/10 gap-2"
                         >
                           {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
-                          {t(pinned ? 'social:posts.unpin' : 'social:posts.pin')}
+                          {pinned ? 'Unpin from profile' : 'Pin to profile'}
                         </button>
                       </li>
                     )}
                     {pinLocked && (
-                      <li className="menu-disabled" title={t('social:posts.pinLocked')}>
+                      <li className="menu-disabled" title="Pinning to your profile is available for Enthusiast and Consumer supporters">
                         <span className="gap-2">
                           <Pin className="w-4 h-4" />
-                          {t('social:posts.pin')}
+                          Pin to profile
                         </span>
                       </li>
                     )}
@@ -860,7 +838,7 @@ function LogCard({
                         className="text-info hover:bg-info/10 gap-2"
                       >
                         <Book className="w-4 h-4" />
-                        {t('card.details')}
+                        Details
                       </button>
                     </li>
                     <li>
@@ -869,7 +847,7 @@ function LogCard({
                         className="text-warning hover:bg-warning/10 gap-2"
                       >
                         <Pencil className="w-4 h-4" />
-                        {t('card.edit')}
+                        Edit
                       </button>
                     </li>
                     <li>
@@ -878,7 +856,7 @@ function LogCard({
                         className="text-error hover:bg-error/10 gap-2"
                       >
                         <Trash className="w-4 h-4" />
-                        {t('card.delete')}
+                        Delete
                       </button>
                     </li>
                   </ul>
@@ -959,7 +937,7 @@ function LogCard({
               >
                 <span className={`badge badge-outline badge-sm gap-1 ${typeConfig.color}`}>
                   <TrendingUp className="w-3 h-3" />
-                  <span className="font-bold">{log.offlineStatus ? t('nav:offline.pending') : `${xp} XP`}</span>
+                  <span className="font-bold">{log.offlineStatus ? 'Pending' : `${xp} XP`}</span>
                   {difficultyBonus > 0 && (
                     <span className="text-[0.65rem] font-semibold opacity-70">
                       {bonusMultiplier}
@@ -970,7 +948,7 @@ function LogCard({
               {pinned && (
                 <span className="badge badge-soft badge-primary badge-sm gap-1">
                   <Pin className="h-3 w-3" />
-                  {t('social:posts.pinned')}
+                  Pinned
                 </span>
               )}
             </div>
@@ -991,7 +969,7 @@ function LogCard({
               </div>
               <div>
                 <h3 id="details-modal-title" className="font-bold text-xl">
-                  {t('details.title')}
+                  Log Details
                 </h3>
                 <div className={`badge ${typeConfig.color} gap-1 mt-1`}>
                   <TypeIcon className="w-3 h-3" />
@@ -1009,13 +987,13 @@ function LogCard({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
                   <Book className="w-5 h-5" />
-                  {t('details.contentInfo')}
+                  Content Information
                 </h4>
 
                 <div className="space-y-3">
                   <div>
                     <span className="font-medium">
-                      {t('details.titleLabel')}
+                      Title:
                     </span>
                     <p className="text-base-content mt-1">{logTitle}</p>
                   </div>
@@ -1025,7 +1003,7 @@ function LogCard({
                     media.title?.contentTitleEnglish && (
                       <div>
                         <span className="font-medium">
-                          {t('details.englishTitle')}
+                          English Title:
                         </span>
                         <p className="text-base-content mt-1">
                           {media.title.contentTitleEnglish}
@@ -1038,7 +1016,7 @@ function LogCard({
                     media.title?.contentTitleRomaji && (
                       <div>
                         <span className="font-medium">
-                          {t('details.romajiTitle')}
+                          Romaji Title:
                         </span>
                         <p className="text-base-content mt-1">
                           {media.title.contentTitleRomaji}
@@ -1049,7 +1027,7 @@ function LogCard({
                   {description && description !== logTitle && (
                     <div>
                       <span className="font-medium">
-                        {t('details.descriptionLabel')}
+                        Description:
                       </span>
                       {descriptionIsTitle ? (
                         <p className="text-base-content mt-1">{description}</p>
@@ -1065,15 +1043,15 @@ function LogCard({
                   {media && typeof media === 'object' && media.type && (
                     <div>
                       <span className="font-medium">
-                        {t('details.mediaType')}
+                        Media Type:
                       </span>
                       <span className="badge badge-outline ml-2 capitalize">
                         {media.type === 'vn'
-                          ? t('common:mediaTypes.vn')
+                          ? 'Visual Novel'
                           : media.type === 'game'
-                            ? t('common:mediaTypes.game')
+                            ? 'Video Game'
                             : media.type === 'light-novel'
-                              ? t('details.lightNovel')
+                              ? 'Light Novel'
                               : media.type}
                       </span>
                     </div>
@@ -1082,7 +1060,7 @@ function LogCard({
                   {media && typeof media === 'object' && media.contentId && (
                     <div>
                       <span className="font-medium">
-                        {t('details.contentId')}
+                        Content ID:
                       </span>
                       <span className="font-mono text-xs bg-base-300 px-2 py-1 rounded ml-2">
                         {media.contentId}
@@ -1097,24 +1075,24 @@ function LogCard({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
                   <TrendingUp className="w-5 h-5" />
-                  {t('details.activityStats')}
+                  Activity Statistics
                 </h4>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="stat surface p-3">
                     <div className="stat-title text-xs">
-                      {t('details.xpGained')}
+                      Experience Gained
                     </div>
                     <div className={`stat-value text-2xl ${typeConfig.color}`}>
                       {xp}
                     </div>
-                    <div className="stat-desc">{t('details.xpPoints')}</div>
+                    <div className="stat-desc">XP Points</div>
                   </div>
 
                   {time && time > 0 ? (
                     <div className="stat surface p-3">
                       <div className="stat-title text-xs">
-                        {t('details.timeSpent')}
+                        Time Spent
                       </div>
                       <div className="stat-value text-2xl text-info">
                         {formatDuration(time)}
@@ -1126,49 +1104,49 @@ function LogCard({
                   {episodes ? (
                     <div className="stat surface p-3">
                       <div className="stat-title text-xs">
-                        {t('details.episodes')}
+                        Episodes
                       </div>
                       <div className="stat-value text-2xl text-secondary">
                         {episodes}
                       </div>
-                      <div className="stat-desc">{t('details.watched')}</div>
+                      <div className="stat-desc">Watched</div>
                     </div>
                   ) : null}
 
                   {pages && pages > 0 ? (
                     <div className="stat surface p-3">
                       <div className="stat-title text-xs">
-                        {t('details.pages')}
+                        Pages
                       </div>
                       <div className="stat-value text-2xl text-warning">
                         {pages}
                       </div>
-                      <div className="stat-desc">{t('details.read')}</div>
+                      <div className="stat-desc">Read</div>
                     </div>
                   ) : null}
 
                   {chars ? (
                     <div className="stat surface p-3">
                       <div className="stat-title text-xs">
-                        {t('details.characters')}
+                        Characters
                       </div>
                       <div className="stat-value text-lg text-accent">
                         {formatNumber(chars)}
                       </div>
-                      <div className="stat-desc">{t('details.read')}</div>
+                      <div className="stat-desc">Read</div>
                     </div>
                   ) : null}
 
                   {readingSpeed && (
                     <div className="stat surface p-3">
                       <div className="stat-title text-xs">
-                        {t('details.readingSpeed')}
+                        Reading Speed
                       </div>
                       <div className="stat-value text-xl text-success">
                         {readingSpeed}
                       </div>
                       <div className="stat-desc">
-                        {t('logs:card.charsPerHour')}
+                        chars/hour
                       </div>
                     </div>
                   )}
@@ -1193,7 +1171,7 @@ function LogCard({
                         d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
                       />
                     </svg>
-                    {t('details.tags')}
+                    Tags
                   </h4>
 
                   <div className="flex flex-wrap gap-2">
@@ -1224,12 +1202,12 @@ function LogCard({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
                   <Calendar className="w-5 h-5" />
-                  {t('details.dateAndTime')}
+                  Date & Time
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <span className="font-medium">{t('details.created')}</span>
+                    <span className="font-medium">Created:</span>
                     <p className="text-base-content mt-1">{fullDate}</p>
                     {!unknownDate ? (
                       <p className="text-sm text-base-content/70">
@@ -1241,7 +1219,7 @@ function LogCard({
                   {time ? (
                     <div>
                       <span className="font-medium">
-                        {t('details.duration')}
+                        Duration:
                       </span>
                       <p className="text-base-content mt-1">
                         {time >= 60
@@ -1260,13 +1238,13 @@ function LogCard({
                 <div className="card-body p-4">
                   <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
                     <Video className="w-5 h-5" />
-                    {t('details.mediaDetails')}
+                    Media Details
                   </h4>
 
                   <div className="space-y-3">
                     <div>
                       <span className="font-medium">
-                        {t('details.contentId')}
+                        Content ID:
                       </span>
                       <span className="font-mono text-xs bg-base-300 px-2 py-1 rounded ml-2">
                         {media.contentId}
@@ -1275,28 +1253,28 @@ function LogCard({
 
                     <div>
                       <span className="font-medium">
-                        {t('details.mediaType')}
+                        Media Type:
                       </span>
                       <span className="badge badge-outline ml-2 capitalize">
                         {media.type === 'vn'
-                          ? t('common:mediaTypes.vn')
+                          ? 'Visual Novel'
                           : media.type === 'game'
-                            ? t('common:mediaTypes.game')
+                            ? 'Video Game'
                             : media.type === 'light-novel'
-                              ? t('details.lightNovel')
+                              ? 'Light Novel'
                               : media.type}
                       </span>
                     </div>
 
                     <div>
                       <span className="font-medium">
-                        {t('details.availableTitles')}
+                        Available Titles:
                       </span>
                       <div className="mt-1 space-y-1">
                         {media.title?.contentTitleNative && (
                           <div className="text-sm">
                             <span className="font-medium">
-                              {t('details.native')}
+                              Native:
                             </span>{' '}
                             {media.title.contentTitleNative}
                           </div>
@@ -1304,7 +1282,7 @@ function LogCard({
                         {media.title?.contentTitleEnglish && (
                           <div className="text-sm">
                             <span className="font-medium">
-                              {t('details.english')}
+                              English:
                             </span>{' '}
                             {media.title.contentTitleEnglish}
                           </div>
@@ -1312,7 +1290,7 @@ function LogCard({
                         {media.title?.contentTitleRomaji && (
                           <div className="text-sm">
                             <span className="font-medium">
-                              {t('details.romaji')}
+                              Romaji:
                             </span>{' '}
                             {media.title.contentTitleRomaji}
                           </div>
@@ -1328,12 +1306,12 @@ function LogCard({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
                   <Gauge className="w-5 h-5" />
-                  {t('details.technical')}
+                  Technical Details
                 </h4>
 
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="font-medium">{t('details.logId')}</span>
+                    <span className="font-medium">Log ID:</span>
                     <span className="font-mono text-xs bg-base-300 px-2 py-1 rounded">
                       {log._id}
                     </span>
@@ -1341,7 +1319,7 @@ function LogCard({
 
                   {logUser ? (
                     <div className="flex justify-between">
-                      <span className="font-medium">{t('details.user')}</span>
+                      <span className="font-medium">User:</span>
                       <span>{logUser}</span>
                     </div>
                   ) : null}
@@ -1349,7 +1327,7 @@ function LogCard({
                   {manabeId ? (
                     <div className="flex justify-between">
                       <span className="font-medium">
-                        {t('details.manabeId')}
+                        Manabe id:
                       </span>
                       <span>{manabeId}</span>
                     </div>
@@ -1357,7 +1335,7 @@ function LogCard({
 
                   <div className="flex justify-between">
                     <span className="font-medium">
-                      {t('details.contentType')}
+                      Content Type:
                     </span>
                     <span className="capitalize">
                       {type === 'vn'
@@ -1377,13 +1355,13 @@ function LogCard({
           <div className="modal-action mt-6">
             <form method="dialog" className="w-full">
               <button className="btn btn-outline w-full">
-                {t('common.close')}
+                Close
               </button>
             </form>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button aria-label={t('common.a11y.closeModal')}>close</button>
+          <button aria-label="Close modal">close</button>
         </form>
       </dialog>
 
@@ -1403,10 +1381,10 @@ function LogCard({
                 id="delete-modal-title"
                 className="font-bold text-lg text-error"
               >
-                {t('delete.title')}
+                Delete Log Entry
               </h3>
               <p className="text-sm text-base-content/70">
-                {t('delete.irreversible')}
+                This action cannot be undone
               </p>
             </div>
           </div>
@@ -1414,7 +1392,7 @@ function LogCard({
           <div className="divider my-4"></div>
 
           <div id="delete-modal-description" className="space-y-3">
-            <p className="text-base-content">{t('delete.confirm')}</p>
+            <p className="text-base-content">Are you sure you want to delete this log entry?</p>
             <div className="alert alert-warning">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -1448,12 +1426,12 @@ function LogCard({
               {loadingDeleteLog ? (
                 <>
                   <Spinner size="sm" />
-                  {t('delete.deleting')}
+                  Deleting...
                 </>
               ) : (
                 <>
                   <Trash className="w-4 h-4" />
-                  {t('delete.confirmButton')}
+                  Delete Log
                 </>
               )}
             </button>
@@ -1462,13 +1440,13 @@ function LogCard({
               className="w-full sm:w-auto order-1 sm:order-2"
             >
               <button className="btn btn-outline w-full" type="submit">
-                {t('common.cancel')}
+                Cancel
               </button>
             </form>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button aria-label={t('common.a11y.closeModal')}>close</button>
+          <button aria-label="Close modal">close</button>
         </form>
       </dialog>
 
@@ -1481,11 +1459,11 @@ function LogCard({
               </div>
               <div>
                 <h3 id="edit-modal-title" className="font-bold text-xl">
-                  {t('edit.title')}
+                  Edit Log Entry
                 </h3>
               </div>
             </div>
-            <form method="dialog" onSubmit={(event) => { if (isMobileApp()) { event.preventDefault(); requestEditClose(); } }}><button className="btn btn-ghost btn-sm btn-circle" aria-label={t('common.a11y.closeModal')}><X className="w-4 h-4" /></button></form>
+            <form method="dialog" onSubmit={(event) => { if (isMobileApp()) { event.preventDefault(); requestEditClose(); } }}><button className="btn btn-ghost btn-sm btn-circle" aria-label="Close modal"><X className="w-4 h-4" /></button></form>
           </div>
 
           <form onSubmit={handleEditSubmit} className="space-y-6" onChangeCapture={() => setNativeEditDirty(true)}>
@@ -1505,10 +1483,10 @@ function LogCard({
                   />
                 </svg>
                 <div>
-                  <h4 className="font-bold">{t('edit.fixErrors')}</h4>
+                  <h4 className="font-bold">Please fix the following errors:</h4>
                   <ul className="list-disc list-inside text-sm mt-1">
                     {Object.entries(editErrors).map(([field, error]) => (
-                      <li key={field}>{vt(error)}</li>
+                      <li key={field}>{error}</li>
                     ))}
                   </ul>
                 </div>
@@ -1518,12 +1496,12 @@ function LogCard({
             <div className="card surface-muted">
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-4">
-                  {t('edit.basicInfo')}
+                  Basic Information
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {!log.mediaId && (
-                    <Field label={t('edit.title')} className="md:col-span-2">
+                    <Field label="Edit Log Entry" className="md:col-span-2">
                       <input
                         type="text"
                         className="input w-full focus:input-primary"
@@ -1534,15 +1512,15 @@ function LogCard({
                             mediaTitle: e.target.value,
                           }))
                         }
-                        placeholder={t('edit.titlePlaceholder')}
+                        placeholder="Title of the work"
                       />
                     </Field>
                   )}
                   <Field
-                    label={t('edit.description')}
+                    label="Description"
                     aside={
                       <span className="inline-flex items-center gap-1">
-                        {t('edit.markdownSupported')}
+                        Markdown supported
                         <MentionButton
                           className="btn btn-ghost btn-xs btn-square"
                           value={editData.description}
@@ -1567,12 +1545,12 @@ function LogCard({
                           description: e.target.value,
                         })
                       }
-                      placeholder={t('edit.descriptionPlaceholder')}
+                      placeholder="Enter description"
                       required={!editData.mediaTitle.trim()}
                     ></textarea>
                   </Field>
 
-                  <Field label={t('edit.type')}>
+                  <Field label="Type">
                     <DropdownSelect
                       className="select w-full"
                       value={editData.type === 'other' ? '' : editData.type}
@@ -1603,44 +1581,44 @@ function LogCard({
                     >
                       {editData.type === 'other' && (
                         <option value="" disabled>
-                          {t('quick.selectType')}
+                          Select the log type
                         </option>
                       )}
                       <option value="light-novel">
-                        {t('common:mediaTypes.light-novel')}
+                        Light Novel
                       </option>
                       <option value="reading">
-                        {t('common:mediaTypes.reading')}
+                        Reading
                       </option>
                       <option value="anime">
-                        {t('common:mediaTypes.anime')}
+                        Anime
                       </option>
-                      <option value="vn">{t('common:mediaTypes.vn')}</option>
+                      <option value="vn">Visual Novel</option>
                       <option value="game">
-                        {t('common:mediaTypes.game')}
+                        Video Game
                       </option>
                       <option value="video">
-                        {t('common:mediaTypes.video')}
+                        Video
                       </option>
                       <option value="manga">
-                        {t('common:mediaTypes.manga')}
+                        Manga
                       </option>
                       <option value="book">
-                        {t('common:mediaTypes.book')}
+                        Book
                       </option>
                       <option value="audio">
-                        {t('common:mediaTypes.audio')}
+                        Audio
                       </option>
                       <option value="movie">
-                        {t('common:mediaTypes.movie')}
+                        Movie
                       </option>
                       <option value="tv show">
-                        {t('common:mediaTypes.tvShow')}
+                        TV Show
                       </option>
                     </DropdownSelect>
                   </Field>
 
-                  <Field label={t('edit.date')}>
+                  <Field label="Date">
                     <DatePickerInput
                       value={editData.date}
                       onChange={(date) => {
@@ -1650,7 +1628,7 @@ function LogCard({
                     />
                   </Field>
 
-                  <Field label={t('edit.timeOfDay')}>
+                  <Field label="Time">
                     <input
                       type="time"
                       className="input w-full"
@@ -1660,7 +1638,7 @@ function LogCard({
                       }
                     />
                     <span className="label">
-                      {t('edit.timezoneHint', { timezone })}
+                      {`Shown in your timezone (${timezone})`}
                     </span>
                   </Field>
                 </div>
@@ -1670,11 +1648,11 @@ function LogCard({
             <div className="card surface-muted">
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-4">
-                  {t('edit.activityDetails')}
+                  Activity Details
                 </h4>
 
                 <div className="space-y-4">
-                  <Field label={t('details.timeSpent')}>
+                  <Field label="Time Spent">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <input
@@ -1689,10 +1667,10 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('card.hoursPlaceholder')}
+                          placeholder="Hours"
                         />
                         <div className="label">
-                          <span>{t('edit.hours')}</span>
+                          <span>Hours</span>
                         </div>
                       </div>
                       <div>
@@ -1709,10 +1687,10 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('card.minutesPlaceholder')}
+                          placeholder="Minutes"
                         />
                         <div className="label">
-                          <span>{t('edit.minutes')}</span>
+                          <span>Minutes</span>
                         </div>
                       </div>
                     </div>
@@ -1720,7 +1698,7 @@ function LogCard({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {editData.type === 'anime' && (
-                      <Field label={t('details.episodes')}>
+                      <Field label="Episodes">
                         <input
                           type="number"
                           min="0"
@@ -1733,7 +1711,7 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('edit.episodesPlaceholder')}
+                          placeholder="Number of episodes"
                         />
                       </Field>
                     )}
@@ -1744,7 +1722,7 @@ function LogCard({
                       editData.type === 'game' ||
                       editData.type === 'manga' ||
                       editData.type === 'book') && (
-                      <Field label={t('details.characters')}>
+                      <Field label="Characters">
                         <input
                           type="number"
                           min="0"
@@ -1757,7 +1735,7 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('edit.charsPlaceholder')}
+                          placeholder="Number of characters"
                         />
                       </Field>
                     )}
@@ -1775,7 +1753,7 @@ function LogCard({
 
                     {(editData.type === 'manga' ||
                       editData.type === 'light-novel') && (
-                      <Field label={t('edit.volume')}>
+                      <Field label="Volume">
                         <input
                           type="number"
                           min="0"
@@ -1788,14 +1766,14 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('edit.volumePlaceholder')}
+                          placeholder="Volume number"
                         />
                       </Field>
                     )}
 
                     {(editData.type === 'manga' ||
                       editData.type === 'book') && (
-                      <Field label={t('details.pages')}>
+                      <Field label="Pages">
                         <input
                           type="number"
                           min="0"
@@ -1808,7 +1786,7 @@ function LogCard({
                             })
                           }
                           onInput={preventNegativeValues}
-                          placeholder={t('edit.pagesPlaceholder')}
+                          placeholder="Number of pages"
                         />
                       </Field>
                     )}
@@ -1821,7 +1799,7 @@ function LogCard({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-lg mb-4 flex items-center gap-2">
                   <Tag className="w-5 h-5" />
-                  {t('details.tags')}
+                  Tags
                 </h4>
                 <TagSelector
                   selectedTags={editData.tags}
@@ -1832,7 +1810,7 @@ function LogCard({
                       tags,
                     }));
                   }}
-                  label={t('logs:card.tagsLabel')}
+                  label="Tags (optional)"
                 />
               </div>
             </div>
@@ -1850,12 +1828,12 @@ function LogCard({
                 {loadingUpdateLog ? (
                   <>
                     <Spinner size="sm" />
-                    {t('edit.updating')}
+                    Updating...
                   </>
                 ) : (
                   <>
                     <Pencil className="w-4 h-4" />
-                    {t('edit.update')}
+                    Update Log
                   </>
                 )}
               </button>
@@ -1865,16 +1843,16 @@ function LogCard({
                 onClick={requestEditClose}
                 disabled={loadingUpdateLog}
               >
-                {t('common.cancel')}
+                Cancel
               </button>
             </div>
           </form>
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button type="button" onClick={requestEditClose} aria-label={t('common.a11y.closeModal')}>close</button>
+          <button type="button" onClick={requestEditClose} aria-label="Close modal">close</button>
         </form>
       </dialog>
-      <Modal open={discardEditOpen} onClose={() => setDiscardEditOpen(false)} title={nt('native.unsavedTitle')} actions={<><Button appearance="ghost" onClick={() => setDiscardEditOpen(false)}>{nt('native.keepEditing')}</Button><Button variant="error" onClick={() => { setNativeEditDirty(false); setDiscardEditOpen(false); editModalRef.current?.close(); }}>{nt('native.discard')}</Button></>}><p>{nt('native.unsavedMessage')}</p></Modal>
+      <Modal open={discardEditOpen} onClose={() => setDiscardEditOpen(false)} title="Unsaved changes" actions={<><Button appearance="ghost" onClick={() => setDiscardEditOpen(false)}>Keep editing</Button><Button variant="error" onClick={() => { setNativeEditDirty(false); setDiscardEditOpen(false); editModalRef.current?.close(); }}>Discard</Button></>}><p>Leaving now will discard the changes in this form.</p></Modal>
     </>
   );
 }

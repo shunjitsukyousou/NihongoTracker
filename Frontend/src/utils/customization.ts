@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import type { ParseKeys } from 'i18next';
 import {
   DEFAULT_CONSTELLATION_COLOR,
   getConstellationBackground,
@@ -222,42 +221,32 @@ export function getHeatmapCellColor(
     : `color-mix(in oklab, ${color} ${strength}%, transparent)`;
 }
 
-type SignatureStatValue = {
-  /** i18n key under the `profile` namespace for the label. */
-  labelKey: ParseKeys<'profile'>;
-  value: number;
-  /** Whether the number should be rendered with one decimal (hours). */
-  decimal: boolean;
-};
-
-const SIGNATURE_LABEL_KEYS: Record<
+const SIGNATURE_TEXTS: Record<
   Exclude<SignatureStat, 'none'>,
-  ParseKeys<'profile'>
+  (value: string) => string
 > = {
-  hours: 'signature.hours',
-  chars: 'signature.chars',
-  streak: 'signature.streak',
-  level: 'signature.level',
-  xp: 'signature.xp',
-  logs: 'signature.logs',
+  hours: (value) => `${value} hours immersed`,
+  chars: (value) => `${value} characters read`,
+  streak: (value) => `${value}-day streak`,
+  level: (value) => `Level ${value}`,
+  xp: (value) => `${value} XP`,
+  logs: (value) => `${value} logs`,
 };
 
 /**
  * Hours, characters and log counts are not on the user document, so the API
- * resolves the equipped stat and hands back a plain number. This only maps it
- * to its label and number format.
+ * resolves the equipped stat and hands back a plain number. This only makes the
+ * text for it.
  */
-export function getSignatureStatValue(
+export function getSignatureStatText(
   stat: SignatureStat | undefined,
   value: number | undefined | null
-): SignatureStatValue | null {
+): string | null {
   if (!stat || stat === 'none' || value === undefined || value === null) {
     return null;
   }
 
-  return {
-    labelKey: SIGNATURE_LABEL_KEYS[stat],
-    value,
-    decimal: stat === 'hours',
-  };
+  return SIGNATURE_TEXTS[stat](
+    stat === 'hours' ? value.toFixed(1) : value.toLocaleString()
+  );
 }

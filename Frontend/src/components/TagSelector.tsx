@@ -1,7 +1,6 @@
 import Spinner from './ui/Spinner';
 import { useState } from 'react';
 import Field from './ui/Field';
-import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getUserTagsByUsernameFn, createTagFn } from '../api/trackerApi';
 import { ITag } from '../types';
@@ -21,8 +20,7 @@ export default function TagSelector({
   onChange,
   label,
 }: TagSelectorProps) {
-  const { t } = useTranslation('settings');
-  const fieldLabel = label ?? t('tags.selector.label');
+  const fieldLabel = label ?? 'Tags';
   const [newTagName, setNewTagName] = useState('');
   const [newTagColor, setNewTagColor] = useState('#3b82f6');
   const queryClient = useQueryClient();
@@ -47,7 +45,7 @@ export default function TagSelector({
     mutationFn: createTagFn,
     onSuccess: (newTag) => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
-      toast.success(t('tags.manager.created'));
+      toast.success('Tag created successfully');
       // Auto-select the newly created tag
       onChange([...selectedTags, newTag._id]);
       closeQuickCreateModal();
@@ -56,7 +54,7 @@ export default function TagSelector({
     },
     onError: (error: AxiosError<{ message: string }>) => {
       toast.error(
-        error.response?.data?.message || t('tags.manager.createFailed')
+        error.response?.data?.message || 'Failed to create tag'
       );
     },
   });
@@ -71,7 +69,7 @@ export default function TagSelector({
 
   const handleQuickCreate = () => {
     if (!newTagName.trim()) {
-      toast.error(t('tags.manager.nameRequired'));
+      toast.error('Tag name is required');
       return;
     }
     createMutation.mutate({ name: newTagName.trim(), color: newTagColor });
@@ -89,7 +87,7 @@ export default function TagSelector({
         <div className="flex gap-2">
           <Spinner size="sm" />
           <span className="text-sm text-base-content/70">
-            {t('tags.selector.loading')}
+            Loading tags...
           </span>
         </div>
       </Field>
@@ -102,7 +100,7 @@ export default function TagSelector({
         label={fieldLabel}
         aside={
           selectedTags.length > 0 &&
-          t('tags.selector.selected', { total: selectedTags.length })
+          `${selectedTags.length} selected`
         }
       >
         <div className="flex flex-wrap gap-2">
@@ -148,7 +146,7 @@ export default function TagSelector({
               type="button"
               className="btn btn-primary btn-outline btn-sm btn-square"
               onClick={openQuickCreateModal}
-              title={t('tags.selector.createNewTag')}
+              title="Create new tag"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -170,7 +168,7 @@ export default function TagSelector({
 
         {tags.length === 0 && (
           <p className="text-sm text-base-content/70 mt-2">
-            {t('tags.selector.emptyHint')}
+            No tags yet. Click the + button to create your first tag!
           </p>
         )}
       </Field>
@@ -181,14 +179,14 @@ export default function TagSelector({
       >
         <div className="modal-box max-w-md">
           <h3 className="font-bold text-lg mb-4">
-            {t('tags.manager.createNew')}
+            Create New Tag
           </h3>
           <div>
-            <Field label={t('tags.manager.tagName')} className="mb-4">
+            <Field label="Tag Name" className="mb-4">
               <input
                 type="text"
                 className="input"
-                placeholder={t('tags.manager.namePlaceholder')}
+                placeholder="e.g., Study, Fun, Practice"
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 maxLength={30}
@@ -196,7 +194,7 @@ export default function TagSelector({
               />
             </Field>
 
-            <Field label={t('tags.manager.tagColor')} className="mb-4">
+            <Field label="Tag Color" className="mb-4">
               <div className="flex flex-col items-center gap-3">
                 <div
                   className="badge badge-lg"
@@ -206,7 +204,7 @@ export default function TagSelector({
                     color: newTagColor,
                   }}
                 >
-                  {newTagName || t('tags.manager.preview')}
+                  {newTagName || 'Preview'}
                 </div>
                 <div style={{ width: '200px', height: '200px' }}>
                   <Wheel
@@ -221,7 +219,7 @@ export default function TagSelector({
                   className="input input-sm w-full text-center"
                   value={newTagColor}
                   onChange={(e) => setNewTagColor(e.target.value)}
-                  placeholder={t('tags.manager.colorPlaceholder')}
+                  placeholder="#3b82f6"
                 />
               </div>
             </Field>
@@ -232,7 +230,7 @@ export default function TagSelector({
                 className="btn btn-ghost"
                 onClick={closeQuickCreateModal}
               >
-                {t('tags.selector.cancel')}
+                Cancel
               </button>
               <button
                 type="button"
@@ -243,7 +241,7 @@ export default function TagSelector({
                 {createMutation.isPending ? (
                   <Spinner size="sm" />
                 ) : (
-                  t('tags.selector.createAndAdd')
+                  'Create & Add'
                 )}
               </button>
             </div>
@@ -253,7 +251,7 @@ export default function TagSelector({
           type="button"
           className="modal-backdrop"
           onClick={closeQuickCreateModal}
-          aria-label={t('tags.selector.close')}
+          aria-label="Close"
         >
           close
         </button>

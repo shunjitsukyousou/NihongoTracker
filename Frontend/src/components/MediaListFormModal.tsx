@@ -1,7 +1,6 @@
 import Spinner from './ui/Spinner';
 import ModalBackdrop from './ui/ModalBackdrop';
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { IMediaList } from '../types';
 import Field from './ui/Field';
 
@@ -30,7 +29,6 @@ function MediaListFormModal({
   onClose,
   onSubmit,
 }: MediaListFormModalProps) {
-  const { t } = useTranslation('media');
   const [values, setValues] = useState<MediaListFormValues>({
     title: '',
     description: '',
@@ -56,7 +54,7 @@ function MediaListFormModal({
     <div className="modal modal-bottom sm:modal-middle modal-open">
       <div className="modal-box">
         <h3 className="font-bold text-lg mb-4">
-          {list ? t('lists.form.editTitle') : t('lists.form.createTitle')}
+          {list ? 'Edit list' : 'Create list'}
         </h3>
 
         <form
@@ -68,7 +66,7 @@ function MediaListFormModal({
           className="flex flex-col gap-4"
         >
           <Field
-            label={t('lists.form.title')}
+            label="Title"
             aside={`${values.title.length}/${TITLE_MAX_LENGTH}`}
           >
             <input
@@ -76,7 +74,7 @@ function MediaListFormModal({
               className="input w-full"
               value={values.title}
               maxLength={TITLE_MAX_LENGTH}
-              placeholder={t('lists.form.titlePlaceholder')}
+              placeholder="Best VNs for beginners"
               onChange={(e) =>
                 setValues((prev) => ({ ...prev, title: e.target.value }))
               }
@@ -84,7 +82,7 @@ function MediaListFormModal({
           </Field>
 
           <Field
-            label={t('lists.form.description')}
+            label="Description"
             aside={`${values.description.length}/${DESCRIPTION_MAX_LENGTH}`}
           >
             <textarea
@@ -93,7 +91,7 @@ function MediaListFormModal({
               rows={4}
               value={values.description}
               maxLength={DESCRIPTION_MAX_LENGTH}
-              placeholder={t('lists.form.descriptionPlaceholder')}
+              placeholder="What is this list about?"
               onChange={(e) =>
                 setValues((prev) => ({ ...prev, description: e.target.value }))
               }
@@ -109,7 +107,7 @@ function MediaListFormModal({
                 setValues((prev) => ({ ...prev, isRanked: e.target.checked }))
               }
             />
-            <span>{t('lists.form.ranked')}</span>
+            <span>Ranked list: show numbered positions</span>
           </label>
 
           <label className="label cursor-pointer justify-start gap-3">
@@ -121,12 +119,12 @@ function MediaListFormModal({
                 setValues((prev) => ({ ...prev, isPublic: e.target.checked }))
               }
             />
-            <span>{t('lists.form.public')}</span>
+            <span>Public: anyone can see this list</span>
           </label>
 
           <div className="modal-action">
             <button type="button" className="btn btn-ghost" onClick={onClose}>
-              {t('lists.form.cancel')}
+              Cancel
             </button>
             <button
               type="submit"
@@ -136,7 +134,7 @@ function MediaListFormModal({
               {isSubmitting && (
                 <Spinner size="xs" />
               )}
-              {list ? t('lists.form.save') : t('lists.form.create')}
+              {list ? 'Save' : 'Create'}
             </button>
           </div>
         </form>

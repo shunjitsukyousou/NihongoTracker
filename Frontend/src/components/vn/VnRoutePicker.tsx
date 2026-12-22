@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import Field from '../ui/Field';
 import DropdownSelect from '../ui/DropdownSelect';
 import { getVnRoutesFn } from '../../api/vnRoutesApi';
@@ -36,7 +35,6 @@ export default function VnRoutePicker({
   onChange,
   preselectLast = true,
 }: VnRoutePickerProps) {
-  const { t } = useTranslation('media');
   const { data } = useQuery({
     queryKey: ['vnRoutes', mediaId],
     queryFn: () => getVnRoutesFn(mediaId),
@@ -85,29 +83,29 @@ export default function VnRoutePicker({
 
   return (
     <div className="flex flex-col gap-3">
-      <Field label={t('routes.picker.label')}>
+      <Field label="Route (optional)">
         <DropdownSelect
           className="select w-full"
           value={encode(value)}
           onChange={(event) => handleChange(event.target.value)}
         >
-          <option value="">{t('routes.picker.none')}</option>
-          {!hasCommon && <option value="common">{t('routes.types.common')}</option>}
+          <option value="">No route</option>
+          {!hasCommon && <option value="common">Common route</option>}
           {routes.map((route) => (
             <option key={route._id} value={`route:${route._id}`}>
-              {vnRouteLabel(route, t)}
+              {vnRouteLabel(route)}
             </option>
           ))}
           {newCharacters.map((character) => (
             <option key={character.characterId} value={`char:${character.characterId}`}>
-              {t('routes.picker.characterRoute', { name: character.name })}
+              {`${character.name} (new route)`}
             </option>
           ))}
-          <option value="other">{t('routes.picker.other')}</option>
+          <option value="other">Other…</option>
         </DropdownSelect>
       </Field>
       {value.kind === 'other' && (
-        <Field label={t('routes.name')}>
+        <Field label="Route name">
           {(id) => (
             <input
               id={id}

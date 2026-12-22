@@ -378,7 +378,7 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 | `/stem/logs` | Log list | Same layout and selection as the language log list |
 | `/stem/stats` | STEM statistics | Part 6 |
 
-The frontend code lives in `Frontend/src/stem/` and `api/stemApi.ts`, with a new `stem` namespace of the i18next catalog.
+The frontend code lives in `Frontend/src/stem/` and `api/stemApi.ts`. UI text is in the components.
 
 ### Problem timer
 

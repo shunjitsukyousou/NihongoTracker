@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Layers, Lock, ListOrdered } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { IMediaDocument, IMediaList, MediaListMediaType } from '../types';
 import UserAvatar from './UserAvatar';
 import { displayNameOf } from '../utils/displayName';
+import { plural } from '../utils/plural';
 
 interface MediaListCardProps {
   list: IMediaList;
@@ -12,31 +12,27 @@ interface MediaListCardProps {
   variant?: 'stack' | 'row';
 }
 
-/**
- * i18next context suffix per media type. The noun and its plural live in
- * `media:lists.entries_<context>_<plural>`.
- */
-const TYPE_CONTEXTS: Record<MediaListMediaType, string> = {
-  anime: 'anime',
-  manga: 'manga',
-  'light-novel': 'book',
-  vn: 'vn',
-  video: 'video',
-  movie: 'movie',
-  'tv show': 'tvShow',
-  game: 'game',
-  book: 'book',
+/** The singular and plural noun for the entries of a list with only one media type. */
+const ENTRY_NOUNS: Record<MediaListMediaType, [string, string]> = {
+  anime: ['anime', 'anime'],
+  manga: ['manga', 'manga'],
+  'light-novel': ['book', 'books'],
+  vn: ['VN', 'VNs'],
+  video: ['video', 'videos'],
+  movie: ['film', 'films'],
+  'tv show': ['show', 'shows'],
+  game: ['game', 'games'],
+  book: ['book', 'books'],
 };
 
-/** The one media type a list is made of, or undefined when it is mixed. */
-function soleTypeContext(list: IMediaList): string | undefined {
+function entryNouns(list: IMediaList): [string, string] {
   const counts = Object.entries(list.entryTypeCounts ?? {}).filter(
     ([, count]) => (count ?? 0) > 0
   );
 
-  if (counts.length !== 1) return undefined;
+  if (counts.length !== 1) return ['item', 'items'];
 
-  return TYPE_CONTEXTS[counts[0][0] as MediaListMediaType];
+  return ENTRY_NOUNS[counts[0][0] as MediaListMediaType];
 }
 
 interface PosterStackProps {
@@ -101,13 +97,9 @@ function MediaListCard({
   showOwner = true,
   variant = 'stack',
 }: MediaListCardProps) {
-  const { t } = useTranslation('media');
   const posters = (list.preview ?? []).slice(0, 5);
   const owner = typeof list.user === 'object' ? list.user : undefined;
-  const entryLabel = t('lists.entries', {
-    count: list.entryCount,
-    context: soleTypeContext(list),
-  });
+  const entryLabel = `${list.entryCount} ${plural(list.entryCount, ...entryNouns(list))}`;
 
   if (variant === 'row') {
     return (

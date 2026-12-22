@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
@@ -22,13 +21,12 @@ interface AnkiLogModalProps {
 
 /** Logs the time of an Anki deck as an `other` log in the language of the deck. */
 export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }: AnkiLogModalProps) {
-  const { t } = useTranslation('anki');
   const queryClient = useQueryClient();
   const username = useUserDataStore((state) => state.user?.username);
   const [hours, setHours] = useState(Math.floor(initialMinutes / 60));
   const [minutes, setMinutes] = useState(initialMinutes % 60);
   const [language, setLanguage] = useState(deck.language);
-  const [description, setDescription] = useState(t('logDescription', { deck: deck.name }));
+  const [description, setDescription] = useState(`Anki: ${deck.name}`);
   const [timeError, setTimeError] = useState(false);
 
   const create = useMutation({
@@ -38,7 +36,7 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
         void queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(key) });
       }
       invalidateLogScreenQueries(queryClient, 'other', username);
-      toast.success(t('logged'));
+      toast.success('Anki time logged');
       await onLogged();
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -53,7 +51,7 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
     }
     create.mutate({
       type: 'other',
-      description: description.trim() || t('logDescription', { deck: deck.name }),
+      description: description.trim() || `Anki: ${deck.name}`,
       time: total,
       date: new Date(),
       language,
@@ -64,16 +62,16 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
   const readNumber = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
 
   return (
-    <Modal open onClose={onClose} title={t('logTitle', { deck: deck.name })} size="sm">
+    <Modal open onClose={onClose} title={`Log ${deck.name}`} size="sm">
       <form onSubmit={submit} className="space-y-3">
-        <Field label={t('time')} error={timeError ? t('timeRequired') : undefined}>
+        <Field label="Time" error={timeError ? 'Enter the time' : undefined}>
           <div className="grid grid-cols-2 gap-2">
             <input
               type="number"
               min={0}
               className="input w-full focus:input-primary"
-              aria-label={t('hours')}
-              placeholder={t('hours')}
+              aria-label="Hours"
+              placeholder="Hours"
               value={hours}
               onChange={(event) => {
                 setHours(readNumber(event.target.value));
@@ -85,8 +83,8 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
               min={0}
               max={59}
               className="input w-full focus:input-primary"
-              aria-label={t('minutes')}
-              placeholder={t('minutes')}
+              aria-label="Minutes"
+              placeholder="Minutes"
               value={minutes}
               onChange={(event) => {
                 setMinutes(readNumber(event.target.value));
@@ -95,7 +93,7 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
             />
           </div>
         </Field>
-        <Field label={t('description')}>
+        <Field label="Description">
           {(id) => (
             <input
               id={id}
@@ -109,10 +107,10 @@ export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }
         <ImmersionLanguagePicker value={language} onChange={setLanguage} />
         <div className="modal-action">
           <Button appearance="ghost" onClick={onClose}>
-            {t('cancel')}
+            Cancel
           </Button>
           <Button type="submit" variant="primary" loading={create.isPending}>
-            {t('log')}
+            Log
           </Button>
         </div>
       </form>
