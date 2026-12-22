@@ -484,7 +484,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     } else {
         api()
     };
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes()))
+    let store = app.store.clone();
+    let days = move || user::day_rule(&store.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(days)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

@@ -14,6 +14,7 @@ import { PageLoader } from '../../components/ui/Spinner';
 import { useTimezone } from '../../hooks/useTimezone';
 import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
 import { isMobileApp, isNativeApp } from '../../utils/nativeRuntime';
 import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
@@ -115,14 +116,6 @@ export default function LogFormScreen() {
         {content}
       </div>
     </div>
-  );
-}
-
-function newOperationId() {
-  // A browser has `randomUUID` only on a secure page.
-  return (
-    crypto.randomUUID?.() ??
-    Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join('-')
   );
 }
 

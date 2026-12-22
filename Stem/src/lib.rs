@@ -10,6 +10,8 @@ mod input;
 mod logs;
 mod model;
 mod resources;
+mod reviews;
+mod scheduler;
 mod seeds;
 mod store;
 mod topics;
@@ -17,4 +19,5 @@ mod views;
 
 pub use api::{router, Stem};
 pub use error::{Error, Result};
+pub use reviews::DayOf;
 pub use store::{Store, SCHEMA_VERSION};

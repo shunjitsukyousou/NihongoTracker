@@ -1,8 +1,10 @@
 import { Link, useLocation } from 'react-router-dom';
 import { isMobileApp } from '../../utils/nativeRuntime';
+import { useDueReviews } from '../useDueReviews';
 
 const TABS = [
   { path: '/stem', label: 'Overview' },
+  { path: '/stem/reviews', label: 'Reviews' },
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
   { path: '/stem/logs', label: 'Logs' },
@@ -11,20 +13,29 @@ const TABS = [
 /** The second bar of the STEM screens, like `ProfileNavbar`. */
 export default function StemNavbar() {
   const { pathname } = useLocation();
+  const { count } = useDueReviews();
+  const badge = (path: string) =>
+    path === '/stem/reviews' &&
+    count > 0 && (
+      <span className="badge badge-primary badge-sm" aria-label={`${count} due`}>
+        {count}
+      </span>
+    );
   const isActive = (path: string) =>
     pathname === path || (path !== '/stem' && pathname.startsWith(`${path}/`));
 
   if (isMobileApp())
     return (
-      <nav className="tabs tabs-border flex-nowrap bg-base-100 px-2" aria-label="STEM">
+      <nav className="tabs tabs-border flex-nowrap overflow-x-auto bg-base-100 px-1" aria-label="STEM">
         {TABS.map(({ path, label }) => (
           <Link
             key={path}
             to={path}
             aria-current={isActive(path) ? 'page' : undefined}
-            className={isActive(path) ? 'tab tab-active flex-1 px-2' : 'tab flex-1 px-2'}
+            className={isActive(path) ? 'tab tab-active shrink-0 grow gap-1 px-2' : 'tab shrink-0 grow gap-1 px-2'}
           >
             {label}
+            {badge(path)}
           </Link>
         ))}
       </nav>
@@ -44,6 +55,7 @@ export default function StemNavbar() {
               }
             >
               {label}
+              {badge(path)}
             </Link>
           </li>
         ))}

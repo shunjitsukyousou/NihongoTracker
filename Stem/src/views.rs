@@ -215,6 +215,8 @@ pub struct ExerciseView {
     pub first_result: Outcome,
     pub last_result: Outcome,
     pub last_date: String,
+    /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
+    pub due_on: Option<String>,
 }
 
 /// An exercise with its attempts, oldest first.
@@ -224,6 +226,46 @@ pub struct ExerciseDetail {
     #[serde(flatten)]
     pub exercise: ExerciseView,
     pub attempts: Vec<AttemptView>,
+}
+
+/// The answer to a new attempt: its exercise, and the ID of the attempt for an undo.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct AddedAttempt {
+    #[serde(flatten)]
+    pub exercise: ExerciseDetail,
+    pub attempt_id: String,
+}
+
+/// A day with the number of its reviews.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DueDay {
+    pub day: String,
+    pub count: usize,
+}
+
+/// The reviews of today and of the days that the request asks for.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemReviews"))]
+pub struct ReviewList {
+    pub today: String,
+    /// The resource with the most overdue exercise comes first, in the order of the book.
+    pub exercises: Vec<ExerciseView>,
+    /// The first day after today that has reviews.
+    pub next: Option<DueDay>,
+    /// All exercises that come back, also later.
+    pub in_reviews: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemSettings"))]
+pub struct SettingsView {
+    /// The chance to solve an exercise on the day when it comes back, from 0.8 to 0.95.
+    pub desired_retention: f64,
 }
 
 #[derive(Debug, Serialize)]

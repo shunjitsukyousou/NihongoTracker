@@ -140,6 +140,7 @@ export function withWaitingExercises(exercises: StemExercise[], logs: Pick<Waiti
         _id: row.exerciseId, tries: 1, firstResult: row.result, lastResult: row.result, lastDate: view.date,
         where: row.where, resourceTitle: row.resourceTitle, sectionName: row.sectionName, topics: row.topics,
         difficulty: row.difficulty, shares: row.shares, unsure: row.unsure, retired: false, note: row.note,
+        dueOn: null,
       });
     }
   return [...known.values()];

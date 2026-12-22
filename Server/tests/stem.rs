@@ -182,3 +182,17 @@ async fn an_install_without_stem_starts_and_its_language_data_stays() {
     assert_eq!(logs["total"], 1);
     running.stop().await;
 }
+
+#[tokio::test]
+async fn a_review_day_follows_the_settings_of_the_user() {
+    let app = new_app();
+    let api = router(app.clone(), None);
+    let mut days = Vec::new();
+    // These two places never have the same date.
+    for zone in ["Pacific/Kiritimati", "Pacific/Pago_Pago"] {
+        let change = nihongotracker::user::change(&app.store(), |user| user["settings"]["timezone"] = json!(zone));
+        app.store().apply(vec![change]).unwrap();
+        days.push(get(&api, "/stem/reviews").await["today"].as_str().unwrap().to_string());
+    }
+    assert!(days[0] > days[1], "{days:?}");
+}

@@ -19,6 +19,8 @@ export const stemKeys = {
   waiting: ['stem', 'waiting'],
   log: (id: string) => ['stem', 'log', id],
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
+  reviews: ['stem', 'reviews'],
+  settings: ['stem', 'settings'],
   exercise: (id: string) => ['stem', 'exercise', id],
 } as const;
 

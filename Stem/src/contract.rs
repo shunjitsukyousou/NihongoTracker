@@ -195,6 +195,13 @@ struct AttemptChange {
     seconds: Option<i64>,
 }
 
+#[derive(Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields)]
+struct SettingsChange {
+    desired_retention: Option<f64>,
+}
+
 const HEADER: &str = "\
 // Generated from the Rust types of `Stem/` by `Stem/src/contract.rs`. Do not edit.
 // To write it again, run in `Stem/`: UPDATE_TYPES=1 cargo test contract
@@ -256,9 +263,9 @@ fn typescript() -> String {
     }
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
-        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, LogRow, LogResource,
+        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
-        LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange,
+        LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
     );
     out
 }
@@ -413,6 +420,9 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let change = AttemptChange { result: Some(Outcome::Right), seconds: Some(62) };
     let path = format!("/attempts/{}", answer["attempts"][1]["_id"].as_str().unwrap());
     has(&call(&app, "PATCH", &path, &change).await["attempts"][1], &change, &[]);
+
+    let change = SettingsChange { desired_retention: Some(0.85) };
+    has(&call(&app, "PATCH", "/settings", &change).await, &change, &[]);
 
     // Number 2 exists, so only `join` lets this pass.
     let change = ExerciseChange { fields: fields(2, "changed"), join: Some(true) };

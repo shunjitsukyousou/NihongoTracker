@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, MoveRight, Pencil, Trash2 } from 'lucide-react';
-import { deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn } from '../../api/stemApi';
+import { Archive, ArrowLeft, MoveRight, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn, updateStemExerciseFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
@@ -10,6 +10,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useNativeTitle } from '../../native/nativeTitle';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { isMobileApp } from '../../utils/nativeRuntime';
+import { zonedDayTimeToUtc } from '../../utils/timezone';
 import { plural } from '../../utils/plural';
 import ExerciseEditModal from '../components/ExerciseEditModal';
 import ExerciseMoveModal from '../components/ExerciseMoveModal';
@@ -41,7 +42,8 @@ type Dialog = { kind: 'edit' | 'move' } | { kind: 'try'; attempt: StemAttempt };
 
 function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const navigate = useNavigate();
-  const { formatDateOnly } = useDateFormatting();
+  const { formatDateOnly, timezone } = useDateFormatting();
+  const retire = useStemChange((retired: boolean) => updateStemExerciseFn(exercise._id, { retired }));
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -98,6 +100,9 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
             title={exerciseName(where)}
             actions={[
               { label: 'Edit', icon: Pencil, onSelect: () => setDialog({ kind: 'edit' }) },
+              exercise.retired
+                ? { label: 'Bring back to the reviews', icon: RotateCcw, onSelect: () => retire.mutate(false) }
+                : { label: 'Retire from the reviews', icon: Archive, disabled: !exercise.dueOn, onSelect: () => retire.mutate(true) },
               { label: 'Move', icon: MoveRight, onSelect: () => setDialog({ kind: 'move' }) },
               {
                 label: 'Delete',
@@ -114,6 +119,11 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
             <span className="badge badge-warning badge-soft badge-sm">Unsure</span>
           )}
           {exercise.retired && <span className="badge badge-sm">Retired</span>}
+          {exercise.dueOn && (
+            <span>
+              · next review: {formatDateOnly(zonedDayTimeToUtc(exercise.dueOn, '12:00', timezone))}
+            </span>
+          )}
         </p>
         <TopicChips tree={tree} topics={exercise.topics} />
         {exercise.note && (

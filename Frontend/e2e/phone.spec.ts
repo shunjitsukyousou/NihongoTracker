@@ -106,3 +106,37 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await expect(page.getByRole('article', { name: 'Calculus' })).toHaveCount(2);
   await expect(page.getByRole('article').getByText('Pending')).toHaveCount(0);
 });
+
+test('keeps review answers on the phone until the computer answers', async ({ page, request, baseURL }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const date = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const exercises = ['One', 'Two'].map((text) => ({
+    where: { text }, topics: [topics[0]._id], difficulty: 3, result: 'wrong',
+  }));
+  expect((await request.post('/api/stem/logs', { data: { date, exercises } })).ok()).toBe(true);
+  const due = async () => (await (await request.get('/api/stem/reviews')).json()).exercises.length;
+
+  await asPhone(page, request, baseURL!);
+  await page.goto('/stem/reviews');
+  await page.getByRole('button', { name: 'Start Without a resource' }).click();
+  await disconnect(page);
+  await page.getByRole('button', { name: 'Right' }).click();
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  // The answer never left the phone, so an undo takes it out of the outbox.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('1 of 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Wrong' }).click();
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Right' }).click();
+  await expect(page.getByRole('heading', { name: 'Reviews done' })).toBeVisible();
+  await page.goto('/stem/reviews');
+  await expect(page.getByText('No reviews due today')).toBeVisible();
+  expect(await due()).toBe(2);
+
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(due).toBe(0);
+  const list = await (await request.get('/api/stem/exercises')).json();
+  expect(list.map((exercise: { tries: number }) => exercise.tries)).toEqual([2, 2]);
+});

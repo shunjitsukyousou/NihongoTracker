@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 use crate::input;
 use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
 use crate::resources;
+use crate::reviews::Schedule;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
 use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
@@ -109,7 +110,7 @@ fn fields(store: &Store, tree: &Tree, exercise: &Exercise) -> ExerciseFields {
     }
 }
 
-fn view(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseView {
+pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> ExerciseView {
     // `tried` gives only exercises with an attempt.
     let (first, last) = (tried.attempts[0], tried.attempts[tried.attempts.len() - 1]);
     ExerciseView {
@@ -119,6 +120,7 @@ fn view(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseView {
         first_result: first.result,
         last_result: last.result,
         last_date: date_text(&last.date),
+        due_on: schedule.due_on(tried).map(|day| day.to_string()),
     }
 }
 
@@ -155,7 +157,7 @@ pub struct Filter<'a> {
 }
 
 /// The exercises in the order of their places. The log form reads the last result of a number here.
-pub fn list(store: &Store, filter: &Filter) -> Vec<ExerciseView> {
+pub fn list(store: &Store, schedule: &Schedule, filter: &Filter) -> Vec<ExerciseView> {
     let tree = Tree::new(store.topics());
     let mut found = tried(store);
     found.retain(|tried| {
@@ -173,12 +175,12 @@ pub fn list(store: &Store, filter: &Filter) -> Vec<ExerciseView> {
         let place = &tried.exercise.place;
         (&place.resource_id, &place.section_id, place.number, &place.text, &tried.exercise.id)
     });
-    found.iter().map(|tried| view(store, &tree, tried)).collect()
+    found.iter().map(|tried| view(store, &tree, schedule, tried)).collect()
 }
 
-pub fn read_one(store: &Store, id: &str) -> Result<ExerciseDetail> {
+pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<ExerciseDetail> {
     let tried = find(store, id)?;
-    let exercise = view(store, &Tree::new(store.topics()), &tried);
+    let exercise = view(store, &Tree::new(store.topics()), schedule, &tried);
     let attempts = tried.attempts.iter().map(|attempt| AttemptView {
         id: attempt.id.clone(),
         exercise_id: attempt.exercise_id.clone(),
@@ -470,17 +472,17 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     store.apply(changes)
 }
 
-/// Adds an attempt that belongs to no log, such as an answer on the review screen.
-pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<&str>) -> Result<()> {
+/// Adds an attempt that belongs to no log, such as an answer on the review screen. Returns its ID.
+pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<&str>) -> Result<String> {
     let exercise = find(store, id)?.exercise;
     let attempt_id = operation.map_or_else(new_id, |key| id_of(&format!("attempt/{key}")));
     if store.attempts().contains_key(&attempt_id) {
-        return Ok(());
+        return Ok(attempt_id);
     }
     let result = read_result(&body["result"])?;
     check_text(exercise, result == Outcome::Wrong)?;
     let attempt = Attempt {
-        id: attempt_id,
+        id: attempt_id.clone(),
         exercise_id: id.into(),
         log_id: None,
         date: if body["date"].is_null() { Utc::now() } else { input::date(&body["date"])? },
@@ -490,7 +492,8 @@ pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<
         seconds: read_seconds(&body["seconds"])?,
         other: Default::default(),
     };
-    store.apply(vec![Change::put(attempt)])
+    store.apply(vec![Change::put(attempt)])?;
+    Ok(attempt_id)
 }
 
 /// Changes the result or the time of an attempt. Returns its exercise.

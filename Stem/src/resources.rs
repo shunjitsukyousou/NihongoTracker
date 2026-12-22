@@ -72,6 +72,12 @@ fn ordered<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
     of(None).into_iter().flat_map(|chapter| std::iter::once(chapter).chain(of(Some(&chapter.id)))).collect()
 }
 
+/// The place of each section in the order of its book.
+pub fn section_places(store: &Store) -> BTreeMap<&str, usize> {
+    let visible = store.resources().values().filter(|resource| !resource.deleted);
+    visible.flat_map(|resource| ordered(store, &resource.id).into_iter().enumerate().map(|(place, section)| (section.id.as_str(), place))).collect()
+}
+
 /// The visible chapter of a section. A section of a deleted chapter has the first level. Two
 /// computers can move sections at the same time, so a chapter that is itself in a chapter is none.
 fn parent_of<'a>(store: &Store, section: &'a Section) -> Option<&'a str> {

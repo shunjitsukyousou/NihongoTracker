@@ -2,7 +2,7 @@
 
 STEM study tracking for math, physics, chemistry, and biology. It is a library with a database of its own. `Server/` runs it inside the same program. [docs/stem-plan.md](../docs/stem-plan.md) has the plan and all decisions.
 
-This crate has phase 1 of the plan: topics, resources, sections, logs, exercises, attempts, and what the sync and the backups need. It has no reviews, XP, or statistics yet. The screens are in `Frontend/src/stem/`.
+This crate has topics, resources, sections, logs, exercises, attempts, reviews, and what the sync and the backups need. It has no XP or statistics yet. The screens are in `Frontend/src/stem/`.
 
 ```bash
 cargo test
@@ -28,6 +28,8 @@ cargo clippy --all-targets
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
+| `reviews.rs` | The exercises that are due, and the settings |
+| `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -62,6 +64,13 @@ cargo clippy --all-targets
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
 - An attempt has no XP yet. The records have all values that the XP formula needs.
+
+### Reviews
+
+- An exercise is in the reviews when it has a wrong try, or when the user marked it as unsure. It stays until the user retires it. The exercises of a deleted resource do not come back.
+- The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
+- A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
+- The desired retention is one record (`settings`), which all computers share.
 
 ### Sync
 
@@ -106,8 +115,10 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |
-| `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key` |
+| `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
+| `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 
 `exercises` in a log holds the rows of the form:
 

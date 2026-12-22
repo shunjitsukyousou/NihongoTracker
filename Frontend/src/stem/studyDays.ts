@@ -16,7 +16,7 @@ export function addDays(day: string, count: number): string {
   return formatDateValue(new Date(date.getFullYear(), date.getMonth(), date.getDate() + count));
 }
 
-const dayOf = (date: Date | string, { timezone, dayStartHour }: DayRule) =>
+export const dayOf = (date: Date | string, { timezone, dayStartHour }: DayRule) =>
   getDayKeyInTimezone(shiftByDayStart(date, dayStartHour), timezone);
 
 /**

@@ -108,6 +108,7 @@ const STEM_TITLES: Record<string, string> = {
   log: 'New STEM log',
   logs: 'STEM logs',
   exercises: 'STEM exercise',
+  reviews: 'STEM reviews',
   resources: 'STEM resources',
   topics: 'STEM topics',
 };

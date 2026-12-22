@@ -16,6 +16,7 @@ mod on {
     use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
     use serde_json::Value;
 
+    use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
     use crate::sync::{receive, send, Records, Remote, Report};
@@ -74,8 +75,13 @@ mod on {
             Self(nihongotracker_stem::Stem::new(Store::in_memory().expect("SQLite works in memory")))
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
-            Router::new().nest("/stem", router(self.0.clone()))
+        /// `days` gives the day rule of the user, which decides when a review is due.
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
+            let stem = self.0.clone().with_days(move || {
+                let rule = days();
+                Box::new(move |date| rule.day_of(date))
+            });
+            Router::new().nest("/stem", router(stem))
         }
 
         pub fn checkpoint(&self) {
@@ -145,6 +151,7 @@ mod off {
 
     use axum::Router;
 
+    use crate::day::DayRule;
     use crate::error::Result;
     use crate::sync::{Remote, Report};
 
@@ -168,7 +175,7 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
             Router::new()
         }
 

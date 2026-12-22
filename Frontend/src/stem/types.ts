@@ -234,6 +234,8 @@ export type StemExercise = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -267,6 +269,8 @@ export type StemExerciseDetail = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -277,6 +281,51 @@ export type StemExerciseDetail = {
   unsure: boolean;
   retired: boolean;
   note: string;
+};
+
+/** The answer to a new attempt: its exercise, and the ID of the attempt for an undo. */
+export type AddedAttempt = {
+  attemptId: string;
+  attempts: Array<StemAttempt>;
+  _id: string;
+  tries: number;
+  firstResult: AttemptResult;
+  lastResult: AttemptResult;
+  lastDate: string;
+  /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
+  dueOn: string | null;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  difficulty: Rating;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+};
+
+/** A day with the number of its reviews. */
+export type DueDay = {
+  day: string;
+  count: number;
+};
+
+/** The reviews of today and of the days that the request asks for. */
+export type StemReviews = {
+  today: string;
+  /** The resource with the most overdue exercise comes first, in the order of the book. */
+  exercises: Array<StemExercise>;
+  /** The first day after today that has reviews. */
+  next: DueDay | null;
+  /** All exercises that come back, also later. */
+  inReviews: number;
+};
+
+export type StemSettings = {
+  /** The chance to solve an exercise on the day when it comes back, from 0.8 to 0.95. */
+  desiredRetention: number;
 };
 
 /** The row of an attempt in a log, with the exercise as it is now. */
@@ -463,4 +512,8 @@ export type NewAttempt = {
 export type AttemptChange = {
   result?: AttemptResult;
   seconds?: number | null;
+};
+
+export type SettingsChange = {
+  desiredRetention?: number;
 };

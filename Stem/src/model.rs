@@ -215,6 +215,21 @@ impl Place {
     }
 }
 
+/// The ID of the only record with settings.
+pub const SETTINGS_ID: &str = "settings";
+
+/// The STEM settings of the user. All computers share them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// The chance to solve an exercise on the day when it comes back, from 0 to 1.
+    pub desired_retention: f64,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 /// A problem that the user tried. It exists for the user only while it has an attempt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -105,7 +105,7 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
         </div>
       ) : (
         <>
-          <StudyNumbers boxClass="surface" />
+          <StudyNumbers boxClass="surface" wide />
           <Part title="Active resources" to="/stem/resources">
             {active.length ? (
               <div className="surface overflow-hidden">

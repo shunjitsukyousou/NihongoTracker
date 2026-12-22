@@ -392,3 +392,29 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
     let (status, answer) = app.send(request.0, &request.1, None, request.2).await;
     assert!(status < 500, "{} {}: {answer}", request.0, request.1);
 }
+
+#[tokio::test]
+async fn settings_sync_and_an_update_reads_the_old_files_again() {
+    let mut repository = Repository::default();
+    let folder = std::env::temp_dir().join(format!("stem-update-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("stem.db");
+    let one = computer();
+    one.call("PATCH", "/settings", json!({ "desiredRetention": 0.85 })).await;
+    repository.sync(&one);
+    {
+        let old = with(Store::open(&file).unwrap());
+        repository.sync(&old);
+        assert_eq!(old.get("/settings").await["desiredRetention"], 0.85);
+    }
+    // Version 1 skipped the settings of the file, because it did not know them.
+    let db = rusqlite::Connection::open(&file).unwrap();
+    db.execute_batch("DELETE FROM documents WHERE kind = 'settings'; DELETE FROM sync_stamps WHERE key = 'settings/settings'; PRAGMA user_version = 1;").unwrap();
+    drop(db);
+    let updated = with(Store::open(&file).unwrap());
+    assert_eq!(updated.get("/settings").await["desiredRetention"], 0.9);
+    repository.sync(&updated);
+    assert_eq!(updated.get("/settings").await["desiredRetention"], 0.85);
+    drop(updated);
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -1,4 +1,5 @@
 import type {
+  AddedAttempt,
   AddedSection,
   AttemptChange,
   DeletedLogs,
@@ -8,18 +9,23 @@ import type {
   NewAttempt,
   ResourceChange,
   SectionChange,
+  SettingsChange,
   StemExercise,
   StemExerciseDetail,
   StemLog,
   StemLogPage,
   StemResource,
   StemResourceDetail,
+  StemReviews,
+  StemSettings,
   StemTopic,
   StemTopicDetail,
   TopicChange,
   UpdatedLogs,
 } from '../stem/types';
 import { isOfflineMutationError, queueOfflineMutation } from '../offline/offlineQueue';
+import { discardWaiting, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
+import { newOperationId } from '../utils/operationId';
 import { withWaitingLogs, type WaitingLog } from '../stem/waitingLogs';
 import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
@@ -213,13 +219,53 @@ export async function deleteStemExerciseFn(id: string) {
   await api.delete(`stem/exercises/${id}`);
 }
 
+/** The reviews of today and of the coming days, which the phone keeps. */
+export async function getStemReviewsFn() {
+  const { data } = await api.get<StemReviews>('stem/reviews', { params: { days: 7 } });
+  return isNativeApp() ? withoutWaiting(data) : data;
+}
+
+export async function getStemSettingsFn() {
+  return (await api.get<StemSettings>('stem/settings')).data;
+}
+
+export async function updateStemSettingsFn(change: SettingsChange) {
+  return (await api.patch<StemSettings>('stem/settings', change)).data;
+}
+
+/** Saves an answer of the review screen, and returns the ID of the try. */
+export async function answerReviewFn({ exerciseId, attempt, name }: WaitingReview): Promise<string> {
+  const key = newOperationId();
+  if (isNativeApp()) {
+    const saved = await queueOfflineMutation<{ attemptId: string }>(
+      'stemAttempt',
+      { exerciseId, attempt, name },
+      () => ({ attemptId: `offline-${key}` }),
+      key,
+    );
+    return saved.attemptId;
+  }
+  return (await addStemAttemptFn(exerciseId, attempt, key)).attemptId;
+}
+
+/** Takes an answer back. The computer can have a waiting answer by now, so it can need its real ID. */
+export async function undoReviewFn(answer: { exerciseId: string; attemptId: string; date: string }) {
+  const { exerciseId, attemptId, date } = answer;
+  if (!attemptId.startsWith('offline-')) return deleteStemAttemptFn(attemptId);
+  if (await discardWaiting(attemptId.slice('offline-'.length))) return undefined;
+  const { attempts } = await getStemExerciseFn(exerciseId);
+  const saved = attempts.find((attempt) => attempt.origin === 'review' && attempt.date === date);
+  if (!saved) throw new Error('This answer is on its way to your computer. Try again when it has arrived.');
+  return deleteStemAttemptFn(saved._id);
+}
+
 export async function addStemAttemptFn(
   exerciseId: string,
   attempt: NewAttempt,
   key?: string
 ) {
   return (
-    await api.post<StemExerciseDetail>(
+    await api.post<AddedAttempt>(
       `stem/exercises/${exerciseId}/attempts`,
       attempt,
       saveOnce(key)

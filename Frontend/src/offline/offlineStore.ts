@@ -25,6 +25,7 @@ function isCacheableRequest(requestKey: string) {
 export type OfflineOperationType =
   | 'log'
   | 'stemLog'
+  | 'stemAttempt'
   | 'profile'
   | 'settings'
   /** Kept so that changes queued by older app versions still type-check. */

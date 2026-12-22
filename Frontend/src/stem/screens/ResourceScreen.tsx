@@ -27,6 +27,7 @@ import {
   UNIT_LABELS,
 } from '../labels';
 import { useStemChange, useStemResource, useStemTopics } from '../queries';
+import { useDueReviews } from '../useDueReviews';
 import { RESOURCE_STATUSES, type ResourceStatus, type StemResourceDetail } from '../types';
 import { useAddressFilters } from '../useAddressFilters';
 
@@ -59,6 +60,7 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
   const setStatus = useStemChange((status: ResourceStatus) =>
     updateStemResourceFn(resource._id, { status }),
   );
+  const { groups } = useDueReviews();
   const remove = useStemChange(() => deleteStemResourceFn(resource._id), {
     onSuccess: () => navigate('/stem/resources', { replace: true }),
   });
@@ -74,6 +76,7 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
     if (confirmed) remove.mutate(undefined);
   };
 
+  const due = groups.find((group) => group.resourceId === resource._id)?.exercises.length ?? 0;
   const { tried } = resource.exercises;
   const accuracy = accuracyText(resource.exercises);
   const numbers = [
@@ -149,6 +152,11 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
                 <Pencil className="h-4 w-4" />
                 Log
               </Link>
+              {due > 0 && (
+                <Link to={`/stem/reviews?resource=${resource._id}`} className={BTN.action}>
+                  Review {due}
+                </Link>
+              )}
               <DropdownSelect
                 aria-label="Status"
                 className="select-sm"

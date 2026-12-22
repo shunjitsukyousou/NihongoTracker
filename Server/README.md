@@ -91,7 +91,7 @@ cargo run --release
 ### STEM
 
 - The crate in `Stem/` tracks the study of STEM subjects. It has its own database (`stem.db`), rules, errors, and tests. Read `Stem/README.md`.
-- `stem.rs` is the only module that connects it: the routes at `/api/stem`, the sync, the backups, and the checkpoint when the server stops. The Cargo feature `stem` turns it on. It is on by default, and without it `stem.db` stays as it is.
+- `stem.rs` is the only module that connects it: the routes at `/api/stem`, the day rule of the user for the reviews, the sync, the backups, and the checkpoint when the server stops. The Cargo feature `stem` turns it on. It is on by default, and without it `stem.db` stays as it is.
 - One sync carries both databases. STEM has files of its own in `stem/devices/<device>/`. A version without STEM does not read them.
 - A backup has the copy of `stem.db` in the table `backup_databases`. A version without STEM ignores this table. A backup from before STEM does not change the STEM data. A restore keeps the STEM data of before in `stem-before-restore.db`.
 

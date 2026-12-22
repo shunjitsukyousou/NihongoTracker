@@ -32,6 +32,7 @@ const OFFLINE_TYPE_LABELS = {
   settings: 'Customization and settings',
   log: 'Log',
   stemLog: 'STEM log',
+  stemAttempt: 'STEM review',
   follow: 'Follow user',
   unfollow: 'Unfollow user',
   joinClub: 'Join club',
@@ -189,6 +190,8 @@ export default function OfflineSyncStatus() {
                   ? (operation.payload.log as ICreateLog).description
                   : operation.type === 'stemLog'
                   ? stemLogText(operation)
+                  : operation.type === 'stemAttempt'
+                  ? `${operation.payload.name}${operation.payload.isUndone ? ' (undone)' : ''}`
                   : String(
                       operation.payload.username ??
                         operation.payload.key ??

@@ -76,6 +76,13 @@ async function sendOperation(operation: OfflineOperation) {
       headers: { 'Idempotency-Key': operation.id },
     });
   }
+  if (type === 'stemAttempt') {
+    const answer = await axiosInstance.post(`stem/exercises/${payload.exerciseId}/attempts`, payload.attempt, {
+      headers: { 'Idempotency-Key': operation.id },
+    });
+    if (payload.isUndone) await axiosInstance.delete(`stem/attempts/${answer.data.attemptId}`);
+    return answer;
+  }
   if (type === 'profile') {
     const form = new FormData();
     Object.entries(payload.fields as Record<string, string>).forEach(

@@ -88,6 +88,8 @@ STEM screens are in `Frontend/src/stem/screens/` and share `StemLayout`. A new r
 
 A new STEM log of the phone goes to the outbox first, with the form and the log as the lists show it (`stem/waitingLogs.ts`). `getStemLogsFn` adds the waiting logs to each list. Their IDs start with `offline-`, so give them no link, selection, or menu. The phone finds a saved answer by its address: use the filters of `stem/filters.ts` on the screens and in `offline/prefetch.ts`. `e2e/phone.spec.ts` runs the page as the Android app without a connection.
 
+Reviews: `useDueReviews` gives the reviews of today, and `stem/reviewSession.ts` has the queue and the undo of a session. Answers go through `answerReviewFn` and `undoReviewFn`, which also work without the computer. Measure time with `stem/stopwatch.ts`, which stores moments and not a counter. The server computes due days, so never store them.
+
 ### Tauri app
 
 Run from `App/`: `cargo run` (uses `../Frontend/dist`), `cargo clippy`, and `npx tauri build` (Windows installer in `App/target/release/bundle/nsis/`). `build-app.bat` does all steps on Windows.
