@@ -366,3 +366,35 @@ test('shows the statuses of sections before the computer has the logs', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
   await expect.poll(saved).toEqual(['Chapter: done', 'One: done', 'Two: done', 'Alone: in-progress']);
 });
+
+test('shows statistics that the phone never opened, also on the next day', async ({ page, request, baseURL }) => {
+  // The day is in the middle of a month and of a week.
+  const date = '2026-06-10T12:00:00Z';
+  await page.clock.setFixedTime(new Date(date));
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 90, date } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', date });
+  await asPhone(page, request, baseURL!);
+  // This request is in the last group.
+  const loaded = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.goto('/notifications');
+  await loaded;
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  await page.clock.setFixedTime(new Date('2026-06-11T12:00:00Z'));
+  const time = page.locator('dl > div').filter({ hasText: 'Time' });
+  for (const period of ['week', 'month', 'year', 'total']) {
+    await page.goto(`/stem/stats?period=${period}`);
+    await expect(time).toContainText('1 h 30 min');
+  }
+  await page.goto('/user/learner/stats');
+  await expect(page.getByRole('region', { name: 'Time of both' })).toContainText('languages 30 min, STEM 1 h 30 min');
+  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await page.getByRole('button', { name: 'All Time' }).click();
+  await page.getByRole('button', { name: 'This Month' }).click();
+  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await page.goto('/user/learner/stats?tab=insights');
+  await expect(page.getByText('Insights could not be loaded')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /reading speed/i }).first()).toBeVisible();
+});

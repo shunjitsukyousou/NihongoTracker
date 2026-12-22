@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { completeRange, chartBuckets, periodRange, sideMinutes } from './period';
+import { completeRange, chartBuckets, periodRange, sideMinutes, wholePeriod } from './period';
 
 it('gives the days of a period', () => {
   // Tuesday, December 22, 2026.
@@ -7,6 +7,16 @@ it('gives the days of a period', () => {
   expect([of('today'), of('week'), of('week', 0), of('month'), of('year'), of('total')]).toEqual([
     '2026-12-22', '2026-12-21', '2026-12-20', '2026-12-01', '2026-01-01', undefined,
   ]);
+});
+
+it('gives the same whole period on each of its days', () => {
+  const of = (name: 'today' | 'week' | 'month' | 'year' | 'total', today = '2028-02-09') => wholePeriod(name, today, 1);
+  expect(of('week')).toEqual({ from: '2028-02-07', to: '2028-02-13' });
+  expect(of('week', '2028-02-13')).toEqual(of('week'));
+  expect(of('month')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+  expect(of('month', '2028-02-29')).toEqual(of('month'));
+  expect(of('year')).toEqual({ from: '2028-01-01', to: '2028-12-31' });
+  expect([of('today'), of('total')]).toEqual([{ from: '2028-02-09', to: '2028-02-09' }, {}]);
 });
 
 it('shows days for a short range, and months for a long one', () => {

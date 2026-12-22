@@ -26,7 +26,7 @@ Nobody has tried these outside the automatic tests yet.
 
 ## Smaller things
 
-- [ ] **Statistics without the computer:** the phone shows only the pages that it opened before.
+- [ ] **Filters of the statistics without the computer:** the phone saves each period without filters, in the language of the switcher. Another filter shows only when the phone opened it before.
 - [ ] **XP of a waiting log:** the lists on the phone show it only when the computer has the log, because the computer computes it. The animation comes then.
 - [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, change the ones that wait, and note or retire an exercise.
 - [ ] **Numbers of a waiting log:** the time, the exercises, and the last section of a resource count it only when the computer has it. The statuses of its sections show at once.
