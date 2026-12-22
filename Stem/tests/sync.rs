@@ -27,9 +27,10 @@ impl Repository {
             }
         }
         while let Some((first, last, entries)) = pending(&store) {
-            let known = self.0.insert(format!("{own}/{first:012}-{last:012}"), entries);
+            let path = format!("{own}/{first:012}-{last:012}");
+            let known = self.0.insert(path.clone(), entries);
             assert!(known.is_none(), "a file never changes");
-            store.sent(last).unwrap();
+            store.sent(last, &path).unwrap();
         }
     }
 }
@@ -417,4 +418,19 @@ async fn settings_sync_and_an_update_reads_the_old_files_again() {
     assert_eq!(updated.get("/settings").await["desiredRetention"], 0.85);
     drop(updated);
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn reads_a_file_with_unknown_records_again_after_a_start() {
+    let path = std::env::temp_dir().join(format!("nihongotracker-stem-skip-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut store = Store::open(&path).unwrap();
+    store.apply_file("other/1", &[json!({ "kind": "future", "id": "a", "s": "1-x", "b": {} }), Value::Null]).unwrap();
+    store.apply_file("other/2", &[]).unwrap();
+    assert_eq!(store.applied().unwrap().len(), 2, "one program reads a file only once");
+    drop(store);
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.applied().unwrap().into_iter().collect::<Vec<_>>(), ["other/2"]);
+    drop(store);
+    std::fs::remove_file(path).unwrap();
 }

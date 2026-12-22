@@ -47,7 +47,7 @@ mod on {
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
     use super::{Study, StudyDay, Xp};
-    use crate::sync::{receive, send, Records, Remote, Report};
+    use crate::sync::{is_new_remote, receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
         fn from(error: nihongotracker_stem::Error) -> Self {
@@ -70,8 +70,12 @@ mod on {
             Ok(Store::pending(self, limit)?)
         }
 
-        fn sent(&mut self, seq: i64) -> Result<()> {
-            Ok(Store::sent(self, seq)?)
+        fn sent(&mut self, seq: i64, path: &str) -> Result<()> {
+            Ok(Store::sent(self, seq, path)?)
+        }
+
+        fn last_sent(&self) -> Option<String> {
+            Store::last_sent(self)
         }
     }
 
@@ -143,8 +147,12 @@ mod on {
         pub(crate) async fn sync<R: Remote>(&self, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
             let device = {
                 let mut store = self.0.store();
+                let device = store.device().to_string();
+                if store.is_sending() && is_new_remote(&*store, files, &device)? {
+                    store.forget_repository()?;
+                }
                 store.start_sending()?;
-                store.device().to_string()
+                device
             };
             let received = receive(self.0.shared(), remote, files, &device).await?;
             let sent = send(self.0.shared(), remote, &device).await?;

@@ -13,9 +13,7 @@ use crate::error::{Error, Result};
 use crate::model::{new_id, Attempt, Exercise, Log, Resource, Section, Settings, Topic};
 use crate::seeds;
 
-/// Raise this for each new kind of record, and remove the `applied:` values of `sync_info` in that
-/// migration. An older version skips records that it does not know, so it must read the files of
-/// the other computers again after an update. The stamps make a second read safe.
+/// Raise this for each new kind of record, so the server makes a backup before the update.
 pub const SCHEMA_VERSION: i64 = 2;
 const SCHEMA: &str = "
 CREATE TABLE documents (
@@ -48,6 +46,11 @@ CREATE TABLE sync_info (
   value TEXT NOT NULL
 ) STRICT;
 ";
+/// The value of `applied:<file>` in `sync_info` when this version could not read all records of the
+/// file. The next start of the program reads the file again. The stamps make a second read safe.
+const SKIPPED: &str = "skipped";
+/// The key in `sync_info` of the path of the last file that this computer sent.
+const LAST_SENT: &str = "lastSent";
 /// The stamp of a topic that the user never changed. Any change of any computer is newer.
 const SEED_STAMP: &str = "0000000000000000-seed";
 
@@ -269,6 +272,8 @@ impl Store {
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
+        // An update starts the program again, so this version may know the records that the last one skipped.
+        db.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:' AND value = ?1", [SKIPPED])?;
         let mut store = Self {
             db,
             topics: BTreeMap::new(),
@@ -345,8 +350,8 @@ impl Store {
     }
 
     /// Saves changes with their stamps. `send` adds them to the changes for the other computers.
-    /// `file` is the file of another computer that has these changes.
-    fn save(&mut self, changes: Vec<(Change, String)>, send: bool, file: Option<&str>) -> Result<()> {
+    /// `file` is the file of another computer that has these changes, with its state.
+    fn save(&mut self, changes: Vec<(Change, String)>, send: bool, file: Option<(&str, &str)>) -> Result<()> {
         let tx = self.db.transaction()?;
         for (change, stamp) in &changes {
             let key = change.key();
@@ -356,8 +361,8 @@ impl Store {
                 tx.prepare_cached("INSERT INTO sync_out (key) VALUES (?1)")?.execute([key])?;
             }
         }
-        if let Some(file) = file {
-            write_info(&tx, &format!("applied:{file}"), "yes")?;
+        if let Some((file, state)) = file {
+            write_info(&tx, &format!("applied:{file}"), state)?;
         }
         tx.commit()?;
         changes.into_iter().for_each(|(change, _)| self.remember(change));
@@ -514,7 +519,7 @@ impl Store {
 
     /// Forgets the repository. The next one gets all records, and this computer reads all its files.
     pub fn forget_repository(&mut self) -> Result<()> {
-        self.db.execute("DELETE FROM sync_info WHERE key = 'sending' OR substr(key, 1, 8) = 'applied:'", [])?;
+        self.db.execute("DELETE FROM sync_info WHERE key IN ('sending', 'lastSent') OR substr(key, 1, 8) = 'applied:'", [])?;
         self.sending = false;
         Ok(())
     }
@@ -544,9 +549,23 @@ impl Store {
     }
 
     /// Forgets the changes up to `seq`, because the repository has them.
-    pub fn sent(&mut self, seq: i64) -> Result<()> {
-        self.db.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+    /// `path` is their file.
+    pub fn sent(&mut self, seq: i64, path: &str) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM sync_out WHERE seq <= ?1", [seq])?;
+        write_info(&tx, LAST_SENT, path)?;
+        tx.commit()?;
         Ok(())
+    }
+
+    /// The path of the last file that this computer sent.
+    pub fn last_sent(&self) -> Option<String> {
+        self.info(LAST_SENT)
+    }
+
+    /// Tells that the first sync prepared all records.
+    pub fn is_sending(&self) -> bool {
+        self.sending
     }
 
     /// The files of the other computers that this computer read before.
@@ -580,9 +599,15 @@ impl Store {
             newest.insert(key, (change, stamp.into()));
         }
         let applied = newest.len();
-        self.save(newest.into_values().collect(), false, Some(file))?;
+        let state = if entries.iter().all(is_known) { "yes" } else { SKIPPED };
+        self.save(newest.into_values().collect(), false, Some((file, state)))?;
         Ok(applied)
     }
+}
+
+/// Tells whether this version can read an entry of another computer.
+fn is_known(entry: &Value) -> bool {
+    entry_name(entry).is_some_and(|(kind, _, _)| entry["b"].is_null() || Record::read(kind, entry["b"].clone()).is_ok())
 }
 
 fn entry_name(entry: &Value) -> Option<(Kind, &str, &str)> {
