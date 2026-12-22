@@ -5,10 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import {
+  canChangeOperation,
+  changeableOperation,
+  changeOfflineOperation,
   getOfflineOperations,
   offlineQueueEventName,
-  removeOfflineOperation,
-  updateOfflineOperation,
   type OfflineOperation,
 } from '../offline/offlineStore';
 import {
@@ -125,8 +126,6 @@ export default function OfflineSyncStatus() {
 
   if (!isNativeApp() || !userId) return null;
   const failed = operations.some((operation) => operation.status === 'failed');
-  const canChange = (operation: OfflineOperation) =>
-    !operation.attempted || operation.status === 'failed';
 
   return (
     <>
@@ -197,13 +196,13 @@ export default function OfflineSyncStatus() {
               {operation.error && (
                 <p className="text-sm text-error">{operation.error}</p>
               )}
-              {!canChange(operation) && (
+              {!canChangeOperation(operation) && (
                 <p className="text-xs text-base-content/70">
                   Retry this request before editing or discarding it. The server may have received it.
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                {canChange(operation) && operation.type === 'stemLog' && (
+                {canChangeOperation(operation) && operation.type === 'stemLog' && (
                   <Link
                     to={`/stem/log?waiting=${operation.id}`}
                     className="btn btn-ghost btn-sm"
@@ -213,7 +212,7 @@ export default function OfflineSyncStatus() {
                     Edit log
                   </Link>
                 )}
-                {canChange(operation) && operation.type === 'log' && (
+                {canChangeOperation(operation) && operation.type === 'log' && (
                   <Button
                     appearance="ghost"
                     size="sm"
@@ -224,7 +223,7 @@ export default function OfflineSyncStatus() {
                     Edit log
                   </Button>
                 )}
-                {canChange(operation) && (
+                {canChangeOperation(operation) && (
                   <Button
                     variant="error"
                     appearance="outline"
@@ -232,7 +231,10 @@ export default function OfflineSyncStatus() {
                     disabled={busy}
                     onClick={() =>
                       void perform(async () => {
-                        await removeOfflineOperation(operation);
+                        await changeOfflineOperation(operation, (current) => {
+                          changeableOperation(current);
+                          return undefined;
+                        });
                         await syncOfflineQueue();
                       })
                     }
@@ -292,13 +294,13 @@ export default function OfflineSyncStatus() {
                   log[name] = value === '' ? undefined : Number(value);
               }
               void perform(async () => {
-                await updateOfflineOperation({
-                  ...editing,
+                await changeOfflineOperation(editing, (current) => ({
+                  ...changeableOperation(current),
                   payload: { ...editing.payload, log },
                   status: 'pending',
                   attempted: false,
                   error: undefined,
-                });
+                }));
                 setEditing(undefined);
                 await syncOfflineQueue();
               });

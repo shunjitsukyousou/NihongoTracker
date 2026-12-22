@@ -177,10 +177,13 @@ export async function getStemLogFn(id: string) {
   return (await api.get<StemLog>(`stem/logs/${id}`)).data;
 }
 
-/** On the phone, `waiting` goes to the outbox first, so the log stays when the computer does not answer. */
-export async function addStemLogFn(log: LogChange, key?: string, waiting?: WaitingLog) {
+/**
+ * On the phone, `waiting` goes to the outbox first, so the log stays when the computer does not answer.
+ * `isEdit` replaces a log that waits, and fails when the computer can already have it.
+ */
+export async function addStemLogFn(log: LogChange, key?: string, waiting?: WaitingLog, isEdit = false) {
   if (isNativeApp() && key && waiting)
-    return queueOfflineMutation<StemLog>('stemLog', { ...waiting }, () => waiting.view, key);
+    return queueOfflineMutation<StemLog>('stemLog', { ...waiting }, () => waiting.view, key, isEdit);
   return (await api.post<StemLog>('stem/logs', log, saveOnce(key))).data;
 }
 

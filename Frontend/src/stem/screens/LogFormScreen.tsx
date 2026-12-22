@@ -218,18 +218,14 @@ function LogFormFields({
           : pickedDayToUtc(parseDateValue(form.date)!, timezone);
       const fields = logOfForm(form, views, data, day);
       if (log) return updateStemLogFn(log._id, fields);
-      if (waiting) {
-        // The computer keeps the first version of a log that it already has.
-        if (!(await getWaitingLogs()).some((other) => other.id === waiting.id))
-          throw new Error('Your computer already has this log. Edit it in the log list.');
-        fields.date ??= waiting.log.date;
-      }
+      if (waiting) fields.date ??= waiting.log.date;
       // The levels before the log tell which ones went up.
       levelsRef.current = await getLevelsFn().catch(() => null);
       return addStemLogFn(
         fields,
         operationId,
         isNativeApp() ? waitingLog(operationId, fields, form, views, data) : undefined,
+        Boolean(waiting),
       );
     },
     {
