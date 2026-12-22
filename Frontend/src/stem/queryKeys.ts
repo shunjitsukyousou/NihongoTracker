@@ -3,11 +3,13 @@ import type { StemExerciseFilter, StemLogFilter } from '../api/stemApi';
 
 /**
  * The query keys of all STEM data. `offline/queryPersistence.ts` does not save a query whose key
- * has the word "search" or "suggest", so do not use these words here.
+ * has the word "search" or "suggest", so do not use these words in a key. A filter with `search`
+ * is not saved for this reason.
  */
 export const stemKeys = {
   all: ['stem'],
   topics: ['stem', 'topics'],
+  topic: (id: string) => ['stem', 'topic', id],
   resources: ['stem', 'resources'],
   resource: (id: string) => ['stem', 'resource', id],
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],

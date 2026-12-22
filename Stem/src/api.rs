@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
-    AddedSection, ExerciseDetail, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicView,
+    AddedSection, DeletedLogs, ExerciseDetail, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    TopicView, UpdatedLogs,
 };
 use crate::{exercises, input, logs, resources, topics};
 
@@ -98,6 +99,16 @@ async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(bod
     Ok(Json(topics::read_one(&store, &id)?))
 }
 
+async fn topic(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<TopicDetail> {
+    Ok(Json(topics::detail(&stem.store(), &id)?))
+}
+
+async fn order_topics(State(stem): State<Stem>, Body(body): Body) -> Answer<Vec<TopicView>> {
+    let mut store = stem.store();
+    topics::reorder(&mut store, &body)?;
+    Ok(Json(topics::list(&store)))
+}
+
 async fn delete_topic(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
     topics::delete(&mut stem.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
@@ -172,6 +183,7 @@ async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer
         topic: params.one("topic"),
         from: params.date("from")?,
         to: params.date("to")?,
+        search: params.one("search"),
         page: params.count("page", 1),
         limit: params.count("limit", PAGE).min(MAX_PAGE),
     };
@@ -197,6 +209,14 @@ async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, Body(body)
 async fn delete_log(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
     logs::delete(&mut stem.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn change_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<UpdatedLogs> {
+    Ok(Json(UpdatedLogs { updated_count: logs::update_many(&mut stem.store(), &body)? }))
+}
+
+async fn delete_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<DeletedLogs> {
+    Ok(Json(DeletedLogs { deleted_count: logs::delete_many(&mut stem.store(), &body)? }))
 }
 
 async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<ExerciseView>> {
@@ -244,7 +264,8 @@ async fn delete_attempt(State(stem): State<Stem>, Path(id): Path<String>) -> Res
 pub fn router<S>(stem: Stem) -> Router<S> {
     Router::new()
         .route("/topics", get(topic_list).post(add_topic))
-        .route("/topics/{id}", patch(change_topic).delete(delete_topic))
+        .route("/topics/{id}", get(topic).patch(change_topic).delete(delete_topic))
+        .route("/topics/order", put(order_topics))
         .route("/topics/{id}/merge", post(merge_topic))
         .route("/resources", get(resource_list).post(add_resource))
         .route("/resources/{id}", get(resource).patch(change_resource).delete(delete_resource))
@@ -253,6 +274,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/resources/{id}/sections/order", put(order_sections))
         .route("/sections/{id}", patch(change_section).delete(delete_section))
         .route("/logs", get(log_list).post(add_log))
+        .route("/logs/bulk", patch(change_logs).delete(delete_logs))
         .route("/logs/{id}", get(log).patch(change_log).delete(delete_log))
         .route("/exercises", get(exercise_list))
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))

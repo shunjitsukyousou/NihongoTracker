@@ -9,7 +9,8 @@ use crate::error::{Error, Result};
 use crate::input;
 use crate::model::{new_id, Topic};
 use crate::store::{Change, Store};
-use crate::views::TopicView;
+use crate::views::{TopicDetail, TopicView, TriedCounts};
+use crate::{exercises, logs, resources};
 
 type Topics = BTreeMap<String, Topic>;
 
@@ -176,7 +177,7 @@ impl<'a> Tree<'a> {
 }
 
 /// Compares names without differences of case, width, or spaces.
-fn normalize(name: &str) -> String {
+pub fn normalize(name: &str) -> String {
     let text: String = name.nfkc().collect::<String>().to_lowercase();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -199,8 +200,25 @@ pub fn read(store: &Store, value: &Value) -> Result<Vec<String>> {
     Ok(Tree::new(store.topics()).ids_of_record(&ids))
 }
 
-fn view(tree: &Tree, topic: &Topic) -> TopicView {
+/// The numbers of the topics.
+struct Numbers<'a> {
+    logs: HashMap<&'a str, (f64, usize)>,
+    exercises: HashMap<&'a str, TriedCounts>,
+}
+
+impl<'a> Numbers<'a> {
+    fn new(store: &Store, tree: &Tree<'a>) -> Self {
+        let tried = exercises::tried(store);
+        Self { logs: logs::by_topic(store, tree, &tried), exercises: exercises::by_topic(tree, &tried) }
+    }
+}
+
+fn view(tree: &Tree, numbers: &Numbers, topic: &Topic) -> TopicView {
+    let (minutes, logs) = numbers.logs.get(topic.id.as_str()).copied().unwrap_or_default();
     TopicView {
+        minutes,
+        logs,
+        exercises: numbers.exercises.get(topic.id.as_str()).copied().unwrap_or_default(),
         id: topic.id.clone(),
         name: topic.name.clone(),
         parents: tree.parents(&topic.id).iter().copied().map(String::from).collect(),
@@ -216,11 +234,40 @@ pub fn list(store: &Store) -> Vec<TopicView> {
     let tree = Tree::new(store.topics());
     let mut topics: Vec<&Topic> = store.topics().values().filter(|topic| tree.has(&topic.id)).collect();
     topics.sort_by_cached_key(|topic| (tree.level(&topic.id), topic.order, topic.name.clone(), topic.id.clone()));
-    topics.into_iter().map(|topic| view(&tree, topic)).collect()
+    let numbers = Numbers::new(store, &tree);
+    topics.into_iter().map(|topic| view(&tree, &numbers, topic)).collect()
 }
 
 pub fn read_one(store: &Store, id: &str) -> Result<TopicView> {
-    Ok(view(&Tree::new(store.topics()), find(store, id)?))
+    let tree = Tree::new(store.topics());
+    Ok(view(&tree, &Numbers::new(store, &tree), find(store, id)?))
+}
+
+pub fn detail(store: &Store, id: &str) -> Result<TopicDetail> {
+    Ok(TopicDetail { topic: read_one(store, id)?, resources: resources::of_topic(store, id) })
+}
+
+/// Puts siblings in the order of the list: all subjects, or all topics below one parent. A topic
+/// with two parents has one order, so it can also move below its other parent.
+pub fn reorder(store: &mut Store, body: &Value) -> Result<()> {
+    let ids = input::texts(&body["topics"], "topics")?;
+    let named: BTreeSet<&str> = ids.iter().map(String::as_str).collect();
+    let tree = Tree::new(store.topics());
+    let siblings = |parent: Option<&str>| -> BTreeSet<&str> {
+        let below = |parents: &[&str]| parent.map_or(parents.is_empty(), |id| parents.contains(&id));
+        tree.parents.iter().filter(|(_, parents)| below(parents)).map(|(id, _)| *id).collect()
+    };
+    let first = ids.first().map(String::as_str).unwrap_or_default();
+    let parents = tree.parents(first);
+    let complete =
+        if parents.is_empty() { siblings(None) == named } else { parents.iter().any(|id| siblings(Some(id)) == named) };
+    if !complete {
+        let message = "The topics changed in the meantime. Load them again.";
+        return Err(Error::new("stem.topicsChanged", 409, message));
+    }
+    let moved = (1..).zip(&ids).filter(|(order, id)| store.topics()[*id].order != *order);
+    let changes = moved.map(|(order, id)| Change::put(Topic { order, ..store.topics()[id].clone() })).collect();
+    store.apply(changes)
 }
 
 /// Saves a topic when the tree stays valid. Problems that existed before do not stop the change,

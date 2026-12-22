@@ -87,8 +87,9 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 
 | Route | Methods |
 | --- | --- |
-| `/topics` | `GET`, `POST` |
-| `/topics/{id}` | `PATCH`, `DELETE` |
+| `/topics` | `GET` with the time, logs, and exercises of each topic, `POST` |
+| `/topics/{id}` | `GET` with the resources and sections that have it, `PATCH`, `DELETE` |
+| `/topics/order` | `PUT` with `topics`, all subjects or all topics below one parent in the new order |
 | `/topics/{id}/merge` | `POST` with `into` |
 | `/resources` | `GET`, `POST` |
 | `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
@@ -96,7 +97,8 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/resources/{id}/sections/bulk` | `POST` with `text`, one section on each line. An indented line is a section of the chapter above it |
 | `/resources/{id}/sections/order` | `PUT` with `sections`, all IDs in the new order |
 | `/sections/{id}` | `PATCH`, `DELETE` |
-| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `search`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs/bulk` | `PATCH` with `ids` and `updates` (`date`, `addTopics`), `DELETE` with `ids`. A missing log stops the request |
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |

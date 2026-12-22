@@ -13,7 +13,7 @@ use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome,
 use crate::resources;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
-use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
 
 pub const MAX_NUMBER: i64 = 10_000;
 const MAX_PLACE: usize = 300;
@@ -35,6 +35,11 @@ pub struct Tried<'a> {
 }
 
 impl Tried<'_> {
+    /// Right on the first try. `tried` gives only exercises with an attempt.
+    pub fn right_first(&self) -> bool {
+        self.attempts[0].result == Outcome::Right
+    }
+
     /// What an attempt is: the first try, a try on the review screen, or a later try in a log. The
     /// place in the list decides the first try, because a log can get an earlier date later, and
     /// two computers can both record a first try.
@@ -67,16 +72,34 @@ fn find<'a>(store: &'a Store, id: &str) -> Result<Tried<'a>> {
     tried(store).into_iter().find(|tried| tried.exercise.id == id).ok_or_else(not_found)
 }
 
+/// The numbers of each topic, with the exercises of the topics below it.
+pub fn by_topic<'a>(tree: &Tree<'a>, tried: &[Tried]) -> HashMap<&'a str, TriedCounts> {
+    let mut found: HashMap<&str, TriedCounts> = HashMap::new();
+    for tried in tried {
+        for topic in tree.with_above(&tried.exercise.topics) {
+            let counts = found.entry(topic).or_default();
+            counts.tried += 1;
+            counts.right += usize::from(tried.right_first());
+        }
+    }
+    found
+}
+
 /// The numbers of a group of exercises. `right` counts the exercises that were right on the first
 /// try, so a redo does not raise the accuracy.
 pub fn counts<'a>(group: Vec<&Tried<'a>>, count: Option<i64>, last_number: Option<i64>) -> ExerciseCounts {
-    let right = group.iter().filter(|tried| tried.attempts[0].result == Outcome::Right).count();
+    let right = group.iter().filter(|tried| tried.right_first()).count();
     ExerciseCounts { tried: group.len(), right, count, last_number }
 }
 
-fn fields(tree: &Tree, exercise: &Exercise) -> ExerciseFields {
+fn fields(store: &Store, tree: &Tree, exercise: &Exercise) -> ExerciseFields {
+    let place = &exercise.place;
+    let resource = place.resource_id.as_ref().and_then(|id| store.resources().get(id));
+    let section = place.section_id.as_ref().and_then(|id| store.sections().get(id));
     ExerciseFields {
-        place: exercise.place.clone(),
+        place: place.clone(),
+        resource_title: resource.map(|resource| resource.title.clone()),
+        section_name: section.map(|section| section.name.clone()),
         topics: tree.ids_of_record(&exercise.topics),
         difficulty: exercise.difficulty,
         shares: exercise.shares.clone(),
@@ -86,12 +109,12 @@ fn fields(tree: &Tree, exercise: &Exercise) -> ExerciseFields {
     }
 }
 
-fn view(tree: &Tree, tried: &Tried) -> ExerciseView {
+fn view(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseView {
     // `tried` gives only exercises with an attempt.
     let (first, last) = (tried.attempts[0], tried.attempts[tried.attempts.len() - 1]);
     ExerciseView {
         id: tried.exercise.id.clone(),
-        fields: fields(tree, tried.exercise),
+        fields: fields(store, tree, tried.exercise),
         tries: tried.attempts.len(),
         first_result: first.result,
         last_result: last.result,
@@ -100,26 +123,26 @@ fn view(tree: &Tree, tried: &Tried) -> ExerciseView {
 }
 
 /// The row of an attempt in a log.
-fn row(tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
+fn row(store: &Store, tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
     LogRow {
         attempt_id: attempt.id.clone(),
         exercise_id: tried.exercise.id.clone(),
         result: attempt.result,
         source: tried.source(attempt),
         seconds: attempt.seconds,
-        fields: fields(tree, tried.exercise),
+        fields: fields(store, tree, tried.exercise),
     }
 }
 
 /// The rows of a log in the order of the form.
-pub fn rows(tree: &Tree, tried: &[Tried], log: &str) -> Vec<LogRow> {
+pub fn rows(store: &Store, tree: &Tree, tried: &[Tried], log: &str) -> Vec<LogRow> {
     let mut rows: Vec<(&Tried, &Attempt)> = tried
         .iter()
         .flat_map(|tried| tried.attempts.iter().map(move |attempt| (tried, *attempt)))
         .filter(|(_, attempt)| attempt.log_id.as_deref() == Some(log))
         .collect();
     rows.sort_by_key(|(_, attempt)| (attempt.order, &attempt.id));
-    rows.into_iter().map(|(tried, attempt)| row(tree, tried, attempt)).collect()
+    rows.into_iter().map(|(tried, attempt)| row(store, tree, tried, attempt)).collect()
 }
 
 /// The filters of the exercise list.
@@ -150,12 +173,12 @@ pub fn list(store: &Store, filter: &Filter) -> Vec<ExerciseView> {
         let place = &tried.exercise.place;
         (&place.resource_id, &place.section_id, place.number, &place.text, &tried.exercise.id)
     });
-    found.iter().map(|tried| view(&tree, tried)).collect()
+    found.iter().map(|tried| view(store, &tree, tried)).collect()
 }
 
 pub fn read_one(store: &Store, id: &str) -> Result<ExerciseDetail> {
     let tried = find(store, id)?;
-    let exercise = view(&Tree::new(store.topics()), &tried);
+    let exercise = view(store, &Tree::new(store.topics()), &tried);
     let attempts = tried.attempts.iter().map(|attempt| AttemptView {
         id: attempt.id.clone(),
         exercise_id: attempt.exercise_id.clone(),

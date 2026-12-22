@@ -11,7 +11,7 @@ use crate::model::{date_text, new_id, Length, Log, Resource, Section};
 use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
 use crate::views::{
-    LengthView, ResourceDetail, ResourceView, SectionView, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
+    LengthView, ResourceDetail, ResourceView, SectionName, SectionView, TopicResource, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
 };
 
 const MAX_TITLE: usize = 300;
@@ -116,7 +116,10 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
     // The numbers of a resource without sections. A section has numbers of its own.
     let whole = own.iter().filter(|tried| tried.exercise.place.section_id.is_none());
     let highest = whole.filter_map(|tried| tried.exercise.place.number).max();
+    let sections = ordered(store, &resource.id);
+    let topics = resource.topics.iter().chain(sections.iter().flat_map(|section| &section.topics));
     ResourceView {
+        all_topics: tree.with_above(topics).into_iter().map(String::from).collect(),
         id: resource.id.clone(),
         kind: resource.kind.clone(),
         title: resource.title.clone(),
@@ -153,6 +156,19 @@ pub fn read_one(store: &Store, id: &str) -> Result<ResourceDetail> {
     let resource = resource_view(store, &tree, &tried, find(store, id)?);
     let sections = ordered(store, id).into_iter().map(|section| section_view(store, &tree, &tried, section));
     Ok(ResourceDetail { resource, sections: sections.collect() })
+}
+
+/// The resources that have a topic or a topic below it, in the order of `list`.
+pub fn of_topic(store: &Store, topic: &str) -> Vec<TopicResource> {
+    let tree = Tree::new(store.topics());
+    let has = |topics: &[String]| tree.with_above(topics).contains(topic);
+    let found = list(store).into_iter().filter(|resource| resource.all_topics.iter().any(|id| id == topic));
+    let views = found.map(|resource| {
+        let sections = ordered(store, &resource.id).into_iter().filter(|section| has(&section.topics));
+        let sections = sections.map(|section| SectionName { id: section.id.clone(), name: section.name.clone() }).collect();
+        TopicResource { whole: has(&resource.topics), sections, resource }
+    });
+    views.collect()
 }
 
 fn read_link(value: &Value, field: &str) -> Result<Option<String>> {

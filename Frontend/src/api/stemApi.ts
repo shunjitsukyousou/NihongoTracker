@@ -1,8 +1,10 @@
 import type {
   AddedSection,
   AttemptChange,
+  DeletedLogs,
   ExerciseChange,
   LogChange,
+  LogsChange,
   NewAttempt,
   ResourceChange,
   SectionChange,
@@ -13,7 +15,9 @@ import type {
   StemResource,
   StemResourceDetail,
   StemTopic,
+  StemTopicDetail,
   TopicChange,
+  UpdatedLogs,
 } from '../stem/types';
 import api from './axiosConfig';
 
@@ -29,6 +33,8 @@ export interface StemLogFilter {
   from?: string;
   /** The first moment after the range. */
   to?: string;
+  /** Words that a log must have in its note, resource, sections, or topics. */
+  search?: string;
   page?: number;
   limit?: number;
 }
@@ -48,6 +54,15 @@ const saveOnce = (key?: string) =>
 
 export async function getStemTopicsFn() {
   return (await api.get<StemTopic[]>('stem/topics')).data;
+}
+
+export async function getStemTopicFn(id: string) {
+  return (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data;
+}
+
+/** Puts siblings in a new order: all subjects, or all topics below one parent. */
+export async function orderStemTopicsFn(topics: string[]) {
+  return (await api.put<StemTopic[]>('stem/topics/order', { topics })).data;
 }
 
 export async function addStemTopicFn(topic: New<TopicChange, 'name'>) {
@@ -153,6 +168,14 @@ export async function updateStemLogFn(id: string, change: LogChange) {
 
 export async function deleteStemLogFn(id: string) {
   await api.delete(`stem/logs/${id}`);
+}
+
+export async function updateStemLogsFn(ids: string[], updates: LogsChange) {
+  return (await api.patch<UpdatedLogs>('stem/logs/bulk', { ids, updates })).data;
+}
+
+export async function deleteStemLogsFn(ids: string[]) {
+  return (await api.delete<DeletedLogs>('stem/logs/bulk', { data: { ids } })).data;
 }
 
 // Exercises and attempts

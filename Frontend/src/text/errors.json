@@ -263,6 +263,7 @@
     "topicLoop": "A topic cannot be below itself.",
     "topicNameRequired": "Enter a name for the topic.",
     "topicNotFound": "Topic not found.",
-    "topicTooDeep": "The tree has three levels: subject, field, and topic."
+    "topicTooDeep": "The tree has three levels: subject, field, and topic.",
+    "topicsChanged": "The topics changed in the meantime. Open the topics again."
   }
 }

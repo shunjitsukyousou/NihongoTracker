@@ -165,6 +165,15 @@ struct LogChange {
     exercises: Option<Vec<LogRowInput>>,
 }
 
+/// A change of many logs. `addTopics` keeps the topics that a log has.
+#[derive(Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields)]
+struct LogsChange {
+    date: Option<String>,
+    add_topics: Option<Vec<String>>,
+}
+
 /// An answer on the review screen. Without `date`, it is now.
 #[derive(Serialize, TS)]
 struct NewAttempt {
@@ -243,10 +252,10 @@ fn typescript() -> String {
         )*};
     }
     add!(
-        Pages, Place, Outcome, Origin, Source, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
-        ResourceDetail, AddedSection, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, LogRow, LogResource,
-        LogView, LogPage, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
-        LogRowInput, LogChange, NewAttempt, AttemptChange,
+        Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
+        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, LogRow, LogResource,
+        LogView, LogPage, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
+        LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange,
     );
     out
 }
@@ -387,6 +396,11 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     ]);
     assert_eq!((&answer["exercises"][0]["attemptId"], &answer["exercises"][0]["result"]), (&rows[0]["attemptId"], &json!("right")));
     assert_eq!(answer["exercises"][1]["exerciseId"], rows[1]["exerciseId"]);
+
+    let many = LogsChange { date: text("2026-12-02T10:00:00.000Z"), add_topics: Some(vec![second.clone()]) };
+    call(&app, "PATCH", "/logs/bulk", json!({ "ids": [id(&answer)], "updates": many })).await;
+    let answer = call(&app, "GET", &log_path, json!({})).await;
+    assert_eq!((&answer["date"], &answer["topics"]), (&json!(many.date), &json!([first, second])));
 
     let exercise = rows[0]["exerciseId"].as_str().unwrap();
     let attempt = NewAttempt { result: Outcome::Wrong, seconds: Some(61), date: text("2026-12-03T10:00:00.000Z") };

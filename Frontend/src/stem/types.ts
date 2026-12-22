@@ -60,6 +60,12 @@ export type AttemptOrigin = 'log' | 'review';
 /** What a try is: the first one, one on the review screen, or a later one in a log. */
 export type AttemptSource = 'first' | 'review' | 'redo';
 
+export type TriedCounts = {
+  tried: number;
+  /** Right on the first try. */
+  right: number;
+};
+
 export type StemTopic = {
   _id: string;
   name: string;
@@ -69,6 +75,10 @@ export type StemTopic = {
   archived: boolean;
   /** 1 for a subject, 2 for a field, 3 for a topic. */
   level: number;
+  /** The numbers count the topics below it too, and each log and exercise once. */
+  minutes: number;
+  logs: number;
+  exercises: TriedCounts;
 };
 
 export type ExerciseCounts = {
@@ -95,6 +105,8 @@ export type StemResource = {
   image: string | null;
   length: ResourceLength | null;
   topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
   level: Rating;
   status: ResourceStatus;
   minutes: number;
@@ -133,6 +145,8 @@ export type StemResourceDetail = {
   image: string | null;
   length: ResourceLength | null;
   topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
   level: Rating;
   status: ResourceStatus;
   minutes: number;
@@ -157,6 +171,8 @@ export type AddedSection = {
   image: string | null;
   length: ResourceLength | null;
   topics: Array<string>;
+  /** The topics of the resource and its sections, and all topics above. */
+  allTopics: Array<string>;
   level: Rating;
   status: ResourceStatus;
   minutes: number;
@@ -169,8 +185,40 @@ export type AddedSection = {
   updatedAt: string;
 };
 
+export type SectionName = {
+  _id: string;
+  name: string;
+};
+
+export type TopicResource = {
+  resource: StemResource;
+  /** The resource itself has the topic, not only some of its sections. */
+  whole: boolean;
+  /** The sections that have the topic, in book order. */
+  sections: Array<SectionName>;
+};
+
+/** A topic with the resources that have it, or a topic below it. */
+export type StemTopicDetail = {
+  resources: Array<TopicResource>;
+  _id: string;
+  name: string;
+  parents: Array<string>;
+  color: string | null;
+  order: number;
+  archived: boolean;
+  /** 1 for a subject, 2 for a field, 3 for a topic. */
+  level: number;
+  /** The numbers count the topics below it too, and each log and exercise once. */
+  minutes: number;
+  logs: number;
+  exercises: TriedCounts;
+};
+
 export type ExerciseFields = {
   where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
   topics: Array<string>;
   difficulty: Rating;
   /** The weight of each subject. Null means even parts. */
@@ -187,6 +235,8 @@ export type StemExercise = {
   lastResult: AttemptResult;
   lastDate: string;
   where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
   topics: Array<string>;
   difficulty: Rating;
   /** The weight of each subject. Null means even parts. */
@@ -218,6 +268,8 @@ export type StemExerciseDetail = {
   lastResult: AttemptResult;
   lastDate: string;
   where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
   topics: Array<string>;
   difficulty: Rating;
   /** The weight of each subject. Null means even parts. */
@@ -235,6 +287,8 @@ export type StemLogRow = {
   source: AttemptSource;
   seconds: number | null;
   where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
   topics: Array<string>;
   difficulty: Rating;
   /** The weight of each subject. Null means even parts. */
@@ -249,6 +303,8 @@ export type LogResource = {
   title: string;
   kind: ResourceKind;
   image: string | null;
+  /** A deleted resource has no page. */
+  deleted: boolean;
 };
 
 export type StemLog = {
@@ -275,6 +331,14 @@ export type StemLog = {
 export type StemLogPage = {
   logs: Array<StemLog>;
   total: number;
+};
+
+export type UpdatedLogs = {
+  updatedCount: number;
+};
+
+export type DeletedLogs = {
+  deletedCount: number;
 };
 
 /** The fields of a topic. A new topic needs `name`. */
@@ -376,6 +440,12 @@ export type LogChange = {
   units?: number;
   note?: string;
   exercises?: Array<LogRowInput>;
+};
+
+/** A change of many logs. `addTopics` keeps the topics that a log has. */
+export type LogsChange = {
+  date?: string;
+  addTopics?: Array<string>;
 };
 
 /** An answer on the review screen. Without `date`, it is now. */

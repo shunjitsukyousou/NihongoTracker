@@ -37,6 +37,47 @@ pub struct TopicView {
     pub archived: bool,
     /// 1 for a subject, 2 for a field, 3 for a topic.
     pub level: usize,
+    /// The numbers count the topics below it too, and each log and exercise once.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    pub logs: usize,
+    pub exercises: TriedCounts,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct TriedCounts {
+    pub tried: usize,
+    /// Right on the first try.
+    pub right: usize,
+}
+
+/// A topic with the resources that have it, or a topic below it.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemTopicDetail"))]
+pub struct TopicDetail {
+    #[serde(flatten)]
+    pub topic: TopicView,
+    pub resources: Vec<TopicResource>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct TopicResource {
+    pub resource: ResourceView,
+    /// The resource itself has the topic, not only some of its sections.
+    pub whole: bool,
+    /// The sections that have the topic, in book order.
+    pub sections: Vec<SectionName>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct SectionName {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -74,6 +115,8 @@ pub struct ResourceView {
     pub image: Option<String>,
     pub length: Option<LengthView>,
     pub topics: Vec<String>,
+    /// The topics of the resource and its sections, and all topics above.
+    pub all_topics: Vec<String>,
     #[cfg_attr(test, ts(type = "Rating"))]
     pub level: i64,
     #[cfg_attr(test, ts(type = "ResourceStatus"))]
@@ -142,10 +185,13 @@ pub enum Source {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(TS))]
 pub struct ExerciseFields {
     #[serde(rename = "where")]
     pub place: Place,
+    pub resource_title: Option<String>,
+    pub section_name: Option<String>,
     pub topics: Vec<String>,
     #[cfg_attr(test, ts(type = "Rating"))]
     pub difficulty: i64,
@@ -220,6 +266,8 @@ pub struct LogResource {
     #[cfg_attr(test, ts(type = "ResourceKind"))]
     pub kind: String,
     pub image: Option<String>,
+    /// A deleted resource has no page.
+    pub deleted: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -254,4 +302,18 @@ pub struct LogView {
 pub struct LogPage {
     pub logs: Vec<LogView>,
     pub total: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct UpdatedLogs {
+    pub updated_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct DeletedLogs {
+    pub deleted_count: usize,
 }
