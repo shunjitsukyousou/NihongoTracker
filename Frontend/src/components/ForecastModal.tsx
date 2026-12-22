@@ -1,3 +1,4 @@
+import FailedSources from './FailedSources';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -85,6 +86,7 @@ export default function ForecastModal({
     availableMinutes: number;
   } | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const debouncedQuery = useDebounce(query, 300);
   const canManage = Boolean(user);
 
@@ -139,12 +141,15 @@ export default function ForecastModal({
     }
     let active = true;
     setSearching(true);
+    setSearchError('');
     multiSearchMediaFn({ search: debouncedQuery.trim(), perPage: 12 })
       .then((items) => {
         if (active) setResults(items.filter((item) => item.type !== 'video'));
       })
-      .catch(() => {
-        if (active) setResults([]);
+      .catch((error: unknown) => {
+        if (!active) return;
+        setResults([]);
+        setSearchError(getApiErrorMessage(error));
       })
       .finally(() => {
         if (active) setSearching(false);
@@ -275,6 +280,7 @@ export default function ForecastModal({
 
           {!forecast && !selected && query.trim().length >= 2 && (
             <div className="surface-muted max-h-64 overflow-y-auto p-1">
+              {!searching && <FailedSources search={debouncedQuery} />}
               {searching ? (
                 <p className="p-4 text-sm text-base-content/70">
                   Searching…
@@ -309,6 +315,10 @@ export default function ForecastModal({
                     </span>
                   </RowButton>
                 ))
+              ) : searchError ? (
+                <p className="p-4 text-sm text-error" role="alert">
+                  {searchError}
+                </p>
               ) : (
                 <p className="p-4 text-sm text-base-content/70">
                   No matching media found

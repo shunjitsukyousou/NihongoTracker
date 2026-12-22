@@ -1,6 +1,6 @@
 use axum::extract::{Path, RawQuery, State};
-use axum::http::header;
-use axum::response::IntoResponse;
+use axum::http::{header, HeaderValue};
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use futures_util::future::join_all;
 use serde_json::{json, Value};
@@ -42,6 +42,33 @@ pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Optio
     app.library.search(own, kinds, query, &wanted, source).await
 }
 
+fn no_answer() -> ApiError {
+    ApiError::new("media.sourceUnavailable", 502, "A media source did not answer")
+}
+
+/// The header with the sources that did not answer, separated by commas. The search still has the
+/// titles of the others.
+const FAILED_SOURCES: &str = "x-failed-sources";
+
+/// The answer of a search.
+#[derive(Default)]
+pub struct Found {
+    media: Vec<Value>,
+    failed: Vec<&'static str>,
+}
+
+impl IntoResponse for Found {
+    fn into_response(self) -> Response {
+        let mut response = Json(self.media).into_response();
+        if let Ok(names) = HeaderValue::from_str(&self.failed.join(",")) {
+            if !names.is_empty() {
+                response.headers_mut().insert(FAILED_SOURCES, names);
+            }
+        }
+        response
+    }
+}
+
 fn read_language(params: &Params) -> Result<Option<String>> {
     match params.one("language") {
         None => Ok(None),
@@ -49,7 +76,7 @@ fn read_language(params: &Params) -> Result<Option<String>> {
     }
 }
 
-pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Found> {
     let params = Params::new(query);
     let (Some(text), Some(kind)) = (params.one("search"), params.one("type")) else {
         return Err(ApiError::invalid("Invalid query parameters"));
@@ -59,7 +86,7 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         return Err(ApiError::new("immersionList.invalidMediaType", 400, "Unsupported media type"));
     }
     if text.trim().is_empty() {
-        return Ok(Json(json!([])));
+        return Ok(Found::default());
     }
     let limit = params.count("perPage", 10);
     let skip = params.count("page", 1).saturating_sub(1).saturating_mul(limit);
@@ -74,25 +101,29 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     // Without this error, a source that does not answer looks like a title that does not exist.
     // Titles of the user do not answer a search in a chosen source.
     if found.incomplete && (found.titles.is_empty() || source.is_some()) {
-        return Err(ApiError::new("media.sourceUnavailable", 502, "A media source did not answer"));
+        return Err(no_answer());
     }
-    Ok(Json(found.titles.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect()))
+    let media = found.titles.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect();
+    Ok(Found { media, failed: found.failed })
 }
 
 /// Searches all types. The limit applies to each type.
-pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Found> {
     let params = Params::new(query);
     let text = params.one("search").map(str::trim).filter(|text| text.chars().count() >= 2);
     let text = text.ok_or_else(|| ApiError::invalid("Search query too short"))?;
     let limit = params.count("perPage", 3);
     let mut counts = [0; SEARCHABLE.len()];
-    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?, None).await.titles;
-    found.retain(|(_, media)| {
+    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?, None).await;
+    if found.incomplete && found.titles.is_empty() {
+        return Err(no_answer());
+    }
+    found.titles.retain(|(_, media)| {
         let Some(index) = SEARCHABLE.iter().position(|kind| *kind == media_type(media)) else { return false };
         counts[index] += 1;
         counts[index] <= limit
     });
-    Ok(Json(found.into_iter().map(|(_, media)| media).collect()))
+    Ok(Found { media: found.titles.into_iter().map(|(_, media)| media).collect(), failed: found.failed })
 }
 
 /// Details that AniList can add later, such as the number of volumes of a series that ended.

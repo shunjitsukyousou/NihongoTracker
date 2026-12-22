@@ -1,3 +1,4 @@
+import FailedSources from './FailedSources';
 import { getApiErrorMessage } from '../utils/apiError';
 import { bookDetails } from '../utils/bookDetails';
 import Spinner from './ui/Spinner';
@@ -743,6 +744,7 @@ function QuickLog({
                                   <a>No results found</a>
                                 </li>
                               ) : null}
+                              {!isSearching && <FailedSources search={logDescription} />}
                               {searchResult?.map((group, i) => (
                                 <li
                                   key={i}

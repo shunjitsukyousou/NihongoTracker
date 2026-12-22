@@ -1,4 +1,6 @@
 import Spinner from './ui/Spinner';
+import FailedSources from './FailedSources';
+import { getApiErrorMessage } from '../utils/apiError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
@@ -26,6 +28,7 @@ function FavoritePickerModal({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultType[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? false;
@@ -50,6 +53,7 @@ function FavoritePickerModal({
 
     async function performSearch() {
       setIsSearching(true);
+      setSearchError('');
       try {
         const media = await multiSearchMediaFn({
           search: debouncedQuery,
@@ -57,8 +61,10 @@ function FavoritePickerModal({
         });
         if (controller.signal.aborted) return;
         setResults(media.slice(0, 20));
-      } catch {
-        // Silently ignore search errors
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setResults([]);
+        setSearchError(getApiErrorMessage(error));
       } finally {
         if (!controller.signal.aborted) setIsSearching(false);
       }
@@ -127,11 +133,17 @@ function FavoritePickerModal({
             </div>
           )}
 
+          {hasQuery && !isSearching && <FailedSources search={debouncedQuery} />}
+
           {hasQuery && !isSearching && visibleResults.length === 0 && (
             <div className="px-4 py-16 text-center text-base-content/70">
-              <p className="text-sm">
-                No results found for &ldquo;{debouncedQuery}&rdquo;
-              </p>
+              {searchError ? (
+                <p className="text-sm text-error" role="alert">{searchError}</p>
+              ) : (
+                <p className="text-sm">
+                  {`No results found for “${debouncedQuery}”`}
+                </p>
+              )}
             </div>
           )}
 
