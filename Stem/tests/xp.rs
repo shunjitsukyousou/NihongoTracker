@@ -25,10 +25,13 @@ async fn a_right_try_gives_xp_and_the_level_of_the_resource_multiplies_it() {
     });
     assert_eq!(solve(&app, 1, row(1, "right")).await, 8.0, "2 XP for each point of difficulty");
     assert_eq!(solve(&app, 1, row(2, "wrong")).await, 0.0);
+    let next = app.get(&format!("/exercises?resource={book}")).await;
+    assert_eq!((next[0]["nextXp"].as_f64(), next[1]["nextXp"].as_f64()), (Some(2.0), Some(6.0)), "the XP of the next two tries");
     assert_eq!(solve(&app, 2, row(2, "right")).await, 6.0, "a later try gives the difficulty of FSRS");
     assert_eq!(solve(&app, 2, row(1, "right")).await, 2.0, "a first try counts only once");
 
     let list = app.get("/resources").await;
+    assert_eq!(list[0]["xpMultiplier"], 1.0);
     assert_eq!(list[0]["xpAtLevels"], json!([8.0, 12.0, 16.0, 24.0, 32.0]));
     app.call("PATCH", &format!("/resources/{book}"), json!({ "level": 5 })).await;
     near(app.stem.xp().total, 32.0);

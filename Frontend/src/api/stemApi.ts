@@ -25,10 +25,10 @@ import type {
   UpdatedLogs,
 } from '../stem/types';
 import { isOfflineMutationError, queueOfflineMutation } from '../offline/offlineQueue';
-import { discardWaiting, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
+import { discardWaiting, withoutNextXp, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
 import { discardRejected, withWaitingChanges, type WaitingExercise } from '../stem/waitingExercises';
 import { newOperationId } from '../utils/operationId';
-import { withWaitingLogs, withWaitingStatuses, type WaitingLog } from '../stem/waitingLogs';
+import { withWaitingLogs, withWaitingNumbers, withWaitingStudy, type WaitingLog } from '../stem/waitingLogs';
 import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
 
@@ -96,11 +96,11 @@ export async function mergeStemTopicFn(id: string, into: string) {
 // Resources and sections
 
 export async function getStemResourcesFn() {
-  return (await api.get<StemResource[]>('stem/resources')).data;
+  return withWaitingNumbers((await api.get<StemResource[]>('stem/resources')).data);
 }
 
 export async function getStemResourceFn(id: string) {
-  return withWaitingStatuses((await api.get<StemResourceDetail>(`stem/resources/${id}`)).data);
+  return withWaitingStudy((await api.get<StemResourceDetail>(`stem/resources/${id}`)).data);
 }
 
 export async function addStemResourceFn(
@@ -207,7 +207,8 @@ export async function deleteStemLogsFn(ids: string[]) {
 // Exercises and attempts
 
 export async function getStemExercisesFn(params: StemExerciseFilter = {}) {
-  return withWaitingChanges((await api.get<StemExercise[]>('stem/exercises', { params })).data);
+  const { data } = await api.get<StemExercise[]>('stem/exercises', { params });
+  return withoutNextXp(await withWaitingChanges(data));
 }
 
 export async function getStemExerciseFn(id: string) {

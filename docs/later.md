@@ -38,10 +38,9 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 ## Smaller things
 
 - [ ] **Filters of the statistics without the computer:** the phone saves each period without filters, in the language of the switcher. Another filter shows only when the phone opened it before.
-- [ ] **XP of a waiting log:** the lists on the phone show it only when the computer has the log, because the computer computes it. The animation comes then.
 - [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, change the ones that wait, and note or retire an exercise.
-- [ ] **Numbers of a waiting log:** the time, the exercises, and the last section of a resource count it only when the computer has it. The statuses of its sections show at once.
-- [ ] **Statuses with two computers:** when both finish different sections of a chapter before a sync, the chapter follows only with the next change of one of its sections.
+- [ ] **XP of some waiting logs:** the phone shows no XP for a log that has a right try after another waiting try of the same exercise, or with a date before a saved try. The computer gives it.
+- [ ] **Topics and totals with waiting logs:** the pages of topics, the levels, and the totals of both sides count a waiting log only when the computer has it.
 
 ## Not planned
 

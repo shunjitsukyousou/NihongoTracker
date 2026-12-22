@@ -81,12 +81,11 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await page.goto('/stem');
   await expect(page.getByRole('region', { name: 'Today', exact: true })).toContainText('1 h2 exercises');
   await expect(page.getByRole('article', { name: 'Calculus' })).toContainText('Pending');
+  // Two exercises of difficulty 2 at level 3 give 8 XP, and the server must agree.
+  await expect(page.getByRole('article', { name: 'Calculus' })).toContainText('1 h · 8 XP');
   await openForm(page, book._id);
   await page.getByRole('textbox', { name: 'Number of exercises of Algebra' }).fill('1');
-  await expect(page.getByRole('textbox', { name: 'Number of exercise 1' })).toHaveValue('1');
-  await page.getByRole('button', { name: 'Select sections' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Limits' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Select', exact: true }).click();
+  // The form starts with the section of the waiting log.
   await expect(page.getByRole('textbox', { name: 'Number of exercise 3' })).toBeVisible();
   await page.getByRole('group', { name: 'Difficulty of exercise 3' }).getByRole('button', { name: 'Difficulty 4' }).click();
   await page.getByRole('button', { name: 'Save log' }).click();
@@ -94,6 +93,7 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
 
   // The timer continues after the waiting exercises too.
   await page.goto(`/stem/resources/${book._id}`);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Limits' })).toContainText('3 exercises');
   await page.getByRole('button', { name: 'Start timer' }).click();
   await choose(page, 'Section', 'Limits');
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'First exercise' })).toHaveValue('4');
@@ -117,6 +117,7 @@ test('keeps STEM logs on the phone until the computer answers', async ({ page, r
   await expect(page.getByText(/^\+\d+ XP$/)).toBeVisible();
   const minutes = (await serverLogs()).map((log: { minutes: number | null }) => log.minutes).sort();
   expect(minutes).toEqual([120, null]);
+  expect((await serverLogs()).map((log: { xp: number }) => log.xp).sort()).toEqual([8, 8]);
   const { sections } = await (await request.get(`/api/stem/resources/${book._id}`)).json();
   expect(sections[0]).toMatchObject({ status: 'done', exercises: { tried: 3, lastNumber: 3 } });
   await page.goto('/stem/logs');
@@ -340,7 +341,7 @@ test('shows the statuses of sections before the computer has the logs', async ({
   await disconnect(page);
   const addLog = async (sections: string[], done: string[]) => {
     await openForm(page, book._id);
-    await page.getByRole('button', { name: 'Select sections' }).click();
+    await page.getByRole('button', { name: /^(Select sections|Change)$/ }).click();
     for (const name of sections) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Select', exact: true }).click();
     for (const name of done) await page.getByRole('checkbox', { name: `${name} is done` }).check();
@@ -356,8 +357,8 @@ test('shows the statuses of sections before the computer has the logs', async ({
 
   await addLog(['One'], ['One']);
   await shown({ Chapter: 'In progress', One: 'Done', Two: 'Not started', Alone: 'Not started' });
-  // The box of One starts checked, so the second log does not take the first one back.
-  await addLog(['One', 'Two', 'Alone'], ['Two']);
+  // The form starts with One of the first log, and its box is checked, so it stays done.
+  await addLog(['Two', 'Alone'], ['Two']);
   await shown({ Chapter: 'Done', One: 'Done', Two: 'Done', Alone: 'In progress' });
   expect((await saved()).every((text) => text.endsWith('not-started'))).toBe(true);
 

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { emptyForm, logOfForm, readRows, setCount, withNewKeys, withResource, type FormData } from './logForm';
 import { buildTopicTree } from './topicTree';
 import type { LogChange, SectionStatus, StemExercise, StemResourceDetail, StemTopic } from './types';
-import { applyStatuses, isWaitingId, matchesFilter, waitingLog, withWaitingExercises } from './waitingLogs';
+import { applyNumbers, applyStatuses, isWaitingId, matchesFilter, waitingLog, withWaitingExercises } from './waitingLogs';
 
 const topic = (id: string, name: string, parents: string[] = []) => ({ _id: id, name, parents, order: 1 }) as StemTopic;
 const tree = buildTopicTree([topic('math', 'Math'), topic('sums', 'Sums', ['math'])]);
 const resource = {
-  _id: 'book', title: 'Cálculo', kind: 'textbook', image: null, topics: [], lastSections: ['s1'],
+  _id: 'book', xpMultiplier: 1.5, title: 'Cálculo', kind: 'textbook', image: null, topics: [], lastSections: ['s1'],
   sections: [{ _id: 's1', parent: null, topics: ['sums'], name: 'Limits', status: 'in-progress' }],
 } as unknown as StemResourceDetail;
 const data: FormData = { resource, exercises: [{ where: { sectionId: 's1', number: 4 } } as StemExercise], tree, log: null };
@@ -72,5 +72,56 @@ describe('the sections of waiting logs', () => {
     expect(of(book('done'), { sections: ['alone'] })).toEqual(['done', 'not-started', 'not-started', 'in-progress']);
     const same = book();
     expect(applyStatuses(same, [{ resourceId: 'other', sections: ['one'] }])).toBe(same);
+  });
+});
+
+describe('the numbers of waiting logs', () => {
+  const counts = { tried: 3, right: 1, count: 5, lastNumber: 5 };
+  const book = {
+    _id: 'book', minutes: 30, logs: 2, lastLogAt: '2026-12-21T12:00:00Z', lastSections: ['s0'],
+    exercises: { tried: 4, right: 2, count: null, lastNumber: null },
+    sections: [
+      { _id: 's1', minutes: 20, exerciseCount: null, exercises: counts },
+      { _id: 's2', minutes: 0, exerciseCount: 40, exercises: { tried: 0, right: 0, count: 40, lastNumber: null } },
+    ],
+  } as unknown as StemResourceDetail;
+
+  it('adds the time, the new exercises, and the last section', () => {
+    const [first, second] = log.view.exercises;
+    const view = { ...log.view, exercises: [{ ...first, result: 'right' as const }, { ...second, source: 'redo' as const }] };
+    const after = applyNumbers(book, [view]);
+    expect(after).toMatchObject({ minutes: 90, logs: 3, lastLogAt: '2026-12-22T12:00:00.000Z', lastSections: ['s1'] });
+    expect(after.exercises).toEqual({ tried: 5, right: 3, count: null, lastNumber: null });
+    expect(after.sections[0]).toMatchObject({ minutes: 80, exercises: { tried: 4, right: 2, count: 6, lastNumber: 6 } });
+    expect(after.sections[1]).toEqual(book.sections[1]);
+  });
+
+  it('keeps the last section of a newer log, and other resources', () => {
+    const newer = { ...book, lastLogAt: '2026-12-23T00:00:00Z' };
+    expect(applyNumbers(newer, [log.view])).toMatchObject({ minutes: 90, lastLogAt: newer.lastLogAt, lastSections: ['s0'] });
+    expect(applyNumbers(book, [{ ...log.view, resourceId: 'other' }])).toBe(book);
+  });
+});
+
+describe('the XP of a waiting log', () => {
+  const known = (fields: object) =>
+    ({ _id: 'e', where: { sectionId: 's1', number: 1 }, topics: ['sums'], difficulty: 4, lastDate: '2026-12-01T00:00:00Z', nextXp: 9, ...fields }) as StemExercise;
+  const xp = (exercises: StemExercise[], results: ('right' | 'wrong')[]) => {
+    const own = { ...data, exercises };
+    const filled = setCount(withResource(emptyForm('2026-12-22'), resource), { id: 'g', topic: 'sums', sectionId: 's1', from: '1' }, results.length);
+    filled.rows = filled.rows.map((row, index) => ({ ...row, difficulty: 3, result: results[index] }));
+    const rows = readRows(filled, own);
+    return waitingLog('b', logOfForm(filled, rows, own, new Date('2026-12-22T12:00:00Z')), filled, rows, own).view;
+  };
+
+  it('counts first tries by the rating and the level, and later ones by the answer of the server', () => {
+    expect(xp([], ['right', 'wrong']).exercises.map((row) => row.xp)).toEqual([9, 0]);
+    expect(xp([known({})], ['right', 'right']).xp).toBe(18);
+  });
+
+  it('gives no sum when a row is not certain', () => {
+    expect(xp([known({ nextXp: 0 })], ['right', 'right']).xp).toBe(0);
+    expect(xp([known({ lastDate: '2026-12-23T00:00:00Z' })], ['right']).xp).toBe(0);
+    expect(xp([known({ nextXp: 0 })], ['wrong', 'right']).xp).toBe(9);
   });
 });
