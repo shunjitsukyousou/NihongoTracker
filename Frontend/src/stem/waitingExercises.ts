@@ -1,4 +1,4 @@
-import { getOfflineOperations, removeOfflineOperation } from '../offline/offlineStore';
+import { changeOfflineOperation, getOfflineOperations } from '../offline/offlineStore';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import type { ExerciseChange, StemExercise } from './types';
@@ -37,6 +37,7 @@ export async function withWaitingChanges<T extends Pick<StemExercise, '_id'>>(ex
  * change in the outbox would block the next try.
  */
 export async function discardRejected(id: string) {
-  const operation = (await waitingOperations()).find((other) => other.id === id);
-  if (operation?.status === 'failed') await removeOfflineOperation(operation);
+  const userId = useUserDataStore.getState().user?._id;
+  if (!userId) return;
+  await changeOfflineOperation({ id, userId }, (current) => (current?.status === 'failed' ? undefined : current));
 }
