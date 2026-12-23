@@ -14,7 +14,6 @@ Nobody has tried these outside the automatic tests yet.
 
 ## After phase 5
 
-- [ ] CSV export of STEM data
 - [ ] Programming as a subject
 - [ ] FSRS parameters from your own reviews
 - [ ] FSRS-7. The `fsrs` crate has it, and the plan names FSRS-6. A change is one line in `Stem/src/scheduler.rs`, and it moves all due days

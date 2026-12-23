@@ -6,6 +6,7 @@ import Spinner from '../ui/Spinner';
 import { downloadBackupFn, restoreBackupFn } from '../../api/trackerApi';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { downloadFile } from '../../utils/downloadFile';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
 
 /** Backup download and restore. The server allows both only from this computer. */
@@ -16,14 +17,7 @@ export default function BackupSection() {
   const download = useMutation({
     mutationFn: downloadBackupFn,
     onSuccess: (data) => {
-      const url = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `nihongotracker-backup-${new Date().toISOString().split('T')[0]}.ntbackup`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      downloadFile(data, `nihongotracker-backup-${new Date().toISOString().split('T')[0]}.ntbackup`);
       toast.success('Backup downloaded');
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),

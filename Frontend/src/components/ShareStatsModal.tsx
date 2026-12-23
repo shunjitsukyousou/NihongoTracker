@@ -19,7 +19,8 @@ import {
   type StatsCardStyle,
   type StatsCardTitleLanguage,
 } from '../utils/statsCard';
-import { downloadStatsImage, shareStatsImage } from '../utils/shareStatsImage';
+import { downloadFile } from '../utils/downloadFile';
+import { shareStatsImage } from '../utils/shareStatsImage';
 import DatePickerInput from './ui/DatePickerInput';
 import Button from './ui/Button';
 import { BTN } from './ui/buttons';
@@ -341,7 +342,7 @@ export default function ShareStatsModal({
   const ready = !!imageBlob && !busy && !failed && customReady;
 
   const handleDownload = () => {
-    if (ready && imageBlob) downloadStatsImage(imageBlob, fileName);
+    if (ready && imageBlob) downloadFile(imageBlob, fileName);
   };
 
   const handleShare = async () => {
