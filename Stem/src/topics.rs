@@ -8,6 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::error::{Error, Result};
 use crate::input;
 use crate::model::{new_id, Topic};
+use crate::times::{self, MadeAt};
 use crate::store::{Change, Store};
 use crate::views::{TopicDetail, TopicView, TriedCounts};
 use crate::{exercises, logs, resources};
@@ -343,10 +344,35 @@ fn change(store: &Store, topic: &mut Topic, body: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Adds a topic at the end of its siblings, and returns its ID.
+/// The topic that stands for an ID: the topic itself, or the one that it was merged into.
+pub fn current(store: &Store, id: &str) -> Result<String> {
+    let found = Tree::new(store.topics()).resolve(&[id.into()]);
+    found.first().map(|id| id.to_string()).ok_or_else(not_found)
+}
+
+/// A topic at the same place with the same name.
+fn twin(store: &Store, topic: &Topic) -> Option<String> {
+    let tree = Tree::new(store.topics());
+    let name = normalize(&topic.name);
+    let is_beside = |id: &str| {
+        let parents = tree.parents(id);
+        if topic.parents.is_empty() { parents.is_empty() } else { parents.iter().any(|id| topic.parents.iter().any(|own| own == id)) }
+    };
+    let found = tree.parents.keys().find(|id| is_beside(id) && normalize(&store.topics()[**id].name) == name);
+    found.map(|id| id.to_string())
+}
+
+/// Adds a topic at the end of its siblings, and returns its ID. The same ID again gives the same topic.
+/// A phone gives its own ID. When the computer got the same topic in the meantime, the new one joins
+/// it, so the logs that wait on the phone find it.
 pub fn create(store: &mut Store, body: &Value) -> Result<String> {
+    let own_id = input::new_id(&body["_id"])?;
+    if let Some(id) = own_id.as_ref().filter(|id| store.topics().contains_key(*id)) {
+        return Ok(id.clone());
+    }
+    let has_own_id = own_id.is_some();
     let mut topic = Topic {
-        id: new_id(),
+        id: own_id.unwrap_or_else(new_id),
         name: read_name(&body["name"])?,
         parents: Vec::new(),
         color: None,
@@ -354,6 +380,7 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
         archived: false,
         deleted: false,
         merged_into: None,
+        field_times: Default::default(),
         other: Default::default(),
     };
     change(store, &mut topic, body)?;
@@ -366,15 +393,28 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
         let last = tree.parents.keys().filter(sibling).map(|id| store.topics()[*id].order).max();
         topic.order = last.map_or(1, |last| last.saturating_add(1));
     }
+    if let Some(twin) = twin(store, &topic).filter(|_| has_own_id) {
+        topic.deleted = true;
+        topic.merged_into = Some(twin);
+    }
     let id = topic.id.clone();
     save(store, topic)?;
     Ok(id)
 }
 
-pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<()> {
-    let mut topic = find(store, id)?.clone();
-    change(store, &mut topic, body)?;
-    save(store, topic)
+/// Changes a topic and returns its ID. A change of a topic that joined another one changes that one.
+pub fn update(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<String> {
+    let is_merged = store.topics().get(id).is_some_and(|topic| topic.merged_into.is_some());
+    let id = if is_merged { current(store, id)? } else { id.into() };
+    let before = find(store, &id)?.clone();
+    let mut field_times = before.field_times.clone();
+    let body = times::newer(&field_times, body, made, |field| field);
+    let mut topic = before.clone();
+    change(store, &mut topic, &body)?;
+    times::mark(&mut field_times, &before, &topic, &body, made, |field| field);
+    topic.field_times = field_times;
+    save(store, topic)?;
+    Ok(id)
 }
 
 /// Deletes a topic. Its children and its records go to its parents, because `Tree` reads a deleted

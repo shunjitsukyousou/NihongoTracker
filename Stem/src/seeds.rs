@@ -48,6 +48,7 @@ fn topic(subject: usize, field: usize, name: &str, color: Option<&str>) -> Topic
         archived: false,
         deleted: false,
         merged_into: None,
+        field_times: Default::default(),
         other: Default::default(),
     }
 }

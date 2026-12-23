@@ -34,6 +34,7 @@ cargo clippy --all-targets
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
+| `times.rs` | The moments of the changes of each field, for changes that arrive late |
 | `input.rs`, `error.rs` | Reading of request fields, and errors |
 
 ## Rules
@@ -64,6 +65,14 @@ cargo clippy --all-targets
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
+
+### Late changes of a phone
+
+- A phone sends a change with its age in `X-Change-Age` (milliseconds). `fieldTimes` of a record has the moment of the newest change of each field. A field keeps the change that the user made last, also when an older one arrives after it (`times.rs`). A change without the header is a change of now.
+- The status of a section uses `statusAt` for this. The resource, sections, and exercises of a log have one time together (`study`), and its two page fields too.
+- A record that was deleted stays deleted. A late change of it gets 404.
+- A phone gives its new records an `_id` of 24 hex digits (`ids` for a table of contents), so a log can name them before the server has them. The same ID again adds nothing.
+- A new topic with an ID joins a topic with the same name at the same place (`mergedInto`).
 
 ### Reviews
 
