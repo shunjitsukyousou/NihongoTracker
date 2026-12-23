@@ -1,6 +1,8 @@
 import { isNativeApp } from '../utils/nativeRuntime';
 import { useUserDataStore } from '../store/userData';
 import { getOfflineOperations, type OfflineOperation } from '../offline/offlineStore';
+import { chapterStatus } from './sectionStatus';
+import { applyToLogs, applyToResource, countedOperations, countedRecords, type WaitingRecord } from './waitingRecords';
 import type { StemLogFilter } from '../api/stemApi';
 import type { FormData, LogForm, RowView } from './logForm';
 import { foldName, type TopicTree } from './topicTree';
@@ -87,6 +89,18 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
   return { log, view, words, form };
 }
 
+/** A saved log after an edit, for the lists. Its old tries keep their IDs, so the user can edit it again. */
+export function editedLog(saved: StemLog, log: LogChange, form: LogForm, views: RowView[], data: FormData): StemLog {
+  const { view } = waitingLog(saved._id, { ...log, date: log.date ?? saved.date }, form, views, data);
+  const exercises = view.exercises.map((row, index) => {
+    const old = views[index].row.saved;
+    if (!old) return row;
+    return { ...row, attemptId: old.attemptId, exerciseId: views[index].samePlace ? old.exerciseId : row.exerciseId, source: old.source, xp: 0 };
+  });
+  // The computer computes the XP again.
+  return { ...view, _id: saved._id, createdAt: saved.createdAt, resource: view.resource ?? (form.resourceId ? saved.resource : null), exercises, xp: 0 };
+}
+
 /**
  * The XP that the computer gives to a row, see `of_tries` in `Stem/src/xp.rs`. Null when it depends
  * on tries that the computer does not have, or on tries with a later date.
@@ -99,7 +113,8 @@ function xpOfRow({ row, before, isRepeat, difficulty }: RowView, resource: StemR
   return multiplier && difficulty ? 2 * difficulty * multiplier : null;
 }
 
-function withAbove(tree: TopicTree, topics: string[]): string[] {
+/** The topics with all topics above them. */
+export function withAbove(tree: TopicTree, topics: string[]): string[] {
   const found = new Set<string>();
   const visit = (id: string) => {
     const topic = tree.get(id);
@@ -134,13 +149,15 @@ export async function getWaitingLogs(): Promise<(WaitingLog & { id: string; stat
 
 /** Adds the waiting logs to the first page of a list. */
 export async function withWaitingLogs(page: StemLogPage, filter: StemLogFilter): Promise<StemLogPage> {
+  const saved = applyToLogs(page.logs, await countedRecords());
+  const total = page.total - (page.logs.length - saved.length);
   const waiting = (await getWaitingLogs()).filter((log) => matchesFilter(log, filter));
-  if (!waiting.length) return page;
+  if (!waiting.length) return { logs: saved.sort((a, b) => b.date.localeCompare(a.date)), total };
   const listed = waiting.map(({ view, status }): ListedLog => ({ ...view, offlineStatus: status }));
-  const logs = (filter.page ?? 1) === 1 ? [...listed, ...page.logs] : page.logs;
+  const logs = (filter.page ?? 1) === 1 ? [...listed, ...saved] : saved;
   return {
     logs: logs.sort((a, b) => b.date.localeCompare(a.date)),
-    total: page.total + waiting.length,
+    total: total + waiting.length,
   };
 }
 
@@ -167,13 +184,6 @@ export function withWaitingExercises(exercises: StemExercise[], logs: Pick<Waiti
       });
     }
   return [...known.values()];
-}
-
-/** The same rule as `chapter_status` in `Stem/src/resources.rs`. */
-function chapterStatus(current: SectionStatus, sections: StemSection[]): SectionStatus {
-  if (sections.every((section) => section.status === 'done')) return 'done';
-  const isStarted = current === 'done' || sections.some((section) => section.status !== 'not-started');
-  return isStarted ? 'in-progress' : current;
 }
 
 /** The sections after a new log. Keep it equal to `save_log` in `Stem/src/resources.rs`. */
@@ -243,8 +253,13 @@ export function applyNumbers<T extends StemResource & { sections?: StemSection[]
 const acceptedLogs = async () => (await getWaitingLogs()).filter(({ status }) => status === 'pending');
 
 export async function withWaitingStudy(resource: StemResourceDetail): Promise<StemResourceDetail> {
-  const waiting = await acceptedLogs();
-  return applyNumbers(applyStatuses(resource, waiting.map(({ log }) => log)), waiting.map(({ view }) => view));
+  const operations = await countedOperations();
+  // The logs and the other changes set the statuses in the order of the user.
+  const after = operations.reduce((current, { type, status, payload }) => {
+    if (type === 'stemRecord') return applyToResource(current, { record: payload as unknown as WaitingRecord, status });
+    return type === 'stemLog' ? applyStatuses(current, [(payload as unknown as WaitingLog).log]) : current;
+  }, resource);
+  return applyNumbers(after, (await acceptedLogs()).map(({ view }) => view));
 }
 
 /** The same for the list, which has the resource with the newest log first. */

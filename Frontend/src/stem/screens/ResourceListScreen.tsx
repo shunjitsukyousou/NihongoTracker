@@ -15,6 +15,7 @@ import ResourceCover from '../components/ResourceCover';
 import ResourceFormModal from '../components/ResourceFormModal';
 import TopicChips from '../components/TopicChips';
 import TopicFilter from '../components/TopicFilter';
+import WaitingBadge from '../components/WaitingBadge';
 import { accuracyText, KIND_LABELS, LEVEL_LABELS, minutesText, STATUS_LABELS } from '../labels';
 import { useStemResources, useStemTopics } from '../queries';
 import { useAddressFilters } from '../useAddressFilters';
@@ -244,7 +245,8 @@ function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicT
             {/* The link covers the card, so the whole card opens the resource. */}
             <Link to={`/stem/resources/${resource._id}`} className="after:absolute after:inset-0">
               {resource.title}
-            </Link>
+            </Link>{' '}
+            <WaitingBadge record={resource} />
           </h2>
           <span className="text-sm text-base-content/70">
             {KIND_LABELS[resource.kind]} · {LEVEL_LABELS[resource.level]}

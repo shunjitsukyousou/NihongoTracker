@@ -29,12 +29,12 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
   } | null>(null);
   const close = () => setDialog(null);
 
-  const change = useStemChange((input: { id: string; change: TopicChange }) =>
-    updateStemTopicFn(input.id, input.change),
+  const change = useStemChange((input: { topic: StemTopic; change: TopicChange }) =>
+    updateStemTopicFn(input.topic, input.change),
   );
   const move = useStemChange(
-    (input: { id: string; parents: string[] }) =>
-      updateStemTopicFn(input.id, { parents: input.parents }),
+    (input: { topic: StemTopic; parents: string[] }) =>
+      updateStemTopicFn(input.topic, { parents: input.parents }),
     {
       showsError: true,
       onSuccess: (_, { parents }) => {
@@ -49,7 +49,7 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
       onSuccess: (_, { into }) => onMerged?.(into),
     },
   );
-  const remove = useStemChange((topic: StemTopic) => deleteStemTopicFn(topic._id), {
+  const remove = useStemChange((topic: StemTopic) => deleteStemTopicFn(topic), {
     onSuccess: (_, topic) => onDeleted?.(topic),
   });
 
@@ -88,7 +88,7 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
     {
       label: topic.archived ? 'Restore from archive' : 'Archive',
       icon: topic.archived ? ArchiveRestore : Archive,
-      onSelect: () => change.mutate({ id: topic._id, change: { archived: !topic.archived } }),
+      onSelect: () => change.mutate({ topic, change: { archived: !topic.archived } }),
     },
     { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void askDelete(topic) },
   ];
@@ -105,7 +105,7 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
           saveLabel="Save"
           saving={move.isPending}
           error={move.error ? getApiErrorMessage(move.error) : undefined}
-          onSelect={(parents) => move.mutate({ id: dialog.topic._id, parents })}
+          onSelect={(parents) => move.mutate({ topic: dialog.topic, parents })}
           onClose={close}
         />
       )}

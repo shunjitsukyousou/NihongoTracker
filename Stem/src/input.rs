@@ -53,6 +53,15 @@ pub fn pages(value: &Value) -> Result<Option<Pages>> {
     valid.map(Some).ok_or_else(|| Error::new("stem.invalidPages", 400, "The first page must be before the last page"))
 }
 
+/// The ID that a phone gives to a new record, so other changes can name it before the server has it.
+pub fn new_id(value: &Value) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let valid = |id: &&str| id.len() == 24 && id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    value.as_str().filter(valid).map(|id| Some(id.into())).ok_or_else(|| Error::invalid("_id"))
+}
+
 /// One of the values that a field can have.
 pub fn choice(value: &Value, field: &str, choices: &[&str]) -> Result<String> {
     let found = choices.iter().find(|choice| value.as_str() == Some(choice));

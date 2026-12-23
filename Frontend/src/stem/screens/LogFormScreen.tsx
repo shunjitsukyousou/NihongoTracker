@@ -44,6 +44,7 @@ import {
   mergeTimed,
   readRows,
   withNewKeys,
+  changedParts,
   withResource,
   withSections,
   type FormErrors,
@@ -51,14 +52,17 @@ import {
 } from '../logForm';
 import { celebrateStem } from '../celebrate';
 import { formOfTimer, type ProblemTimer } from '../problemTimer';
+import { logTitle } from '../logText';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
 import {
   getWaitingLogs,
   isWaitingId,
+  editedLog,
   waitingLog,
   withWaitingExercises,
+  type ListedLog,
   type WaitingLog,
 } from '../waitingLogs';
 
@@ -214,13 +218,16 @@ function LogFormFields({
 
   const levelsRef = useRef<Levels | null>(null);
   const save = useStemChange(
-    async () => {
+    async (): Promise<ListedLog> => {
       const day =
         form.date === start.date && (log || waiting)
           ? undefined
           : pickedDayToUtc(parseDateValue(form.date)!, timezone);
       const fields = logOfForm(form, views, data, day);
-      if (log) return updateStemLogFn(log._id, fields);
+      if (log) {
+        const view = editedLog(log, fields, form, views, data);
+        return updateStemLogFn(log._id, changedParts(log, fields), logTitle(view, tree), view);
+      }
       if (waiting) fields.date ??= waiting.log.date;
       // The levels before the log tell which ones went up.
       levelsRef.current = await getLevelsFn().catch(() => null);
@@ -236,7 +243,7 @@ function LogFormFields({
       onSuccess: (saved) => {
         savedRef.current = true;
         clearNativeDirty();
-        if (isWaitingId(saved._id))
+        if (isWaitingId(saved._id) || saved.offlineStatus)
           toast.success('Saved on this phone. It goes to your computer when the phone reaches it.');
         else {
           toast.success(log ? 'Log saved' : 'STEM log added');

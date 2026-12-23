@@ -19,6 +19,7 @@ import SectionList from '../components/SectionList';
 import StartTimerButton from '../components/StartTimerButton';
 import StemLogList from '../components/StemLogList';
 import TopicChips from '../components/TopicChips';
+import WaitingBadge from '../components/WaitingBadge';
 import {
   accuracyText,
   KIND_LABELS,
@@ -59,10 +60,10 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
   const tab = TABS.find(({ id }) => id === params.get('tab'))?.id ?? 'sections';
   const [editing, setEditing] = useState(false);
   const setStatus = useStemChange((status: ResourceStatus) =>
-    updateStemResourceFn(resource._id, { status }),
+    updateStemResourceFn(resource, { status }),
   );
   const { groups } = useDueReviews();
-  const remove = useStemChange(() => deleteStemResourceFn(resource._id), {
+  const remove = useStemChange(() => deleteStemResourceFn(resource), {
     onSuccess: () => navigate('/stem/resources', { replace: true }),
   });
 
@@ -114,7 +115,7 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-start gap-2">
               <h1 className="min-w-0 flex-1 text-xl font-bold sm:text-2xl break-words">
-                {resource.title}
+                {resource.title} <WaitingBadge record={resource} />
               </h1>
               <ActionMenu
                 label="Options for the resource"

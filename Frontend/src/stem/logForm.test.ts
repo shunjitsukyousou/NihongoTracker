@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changeGroup, changeRow, checkForm, emptyForm, formOfLog, hasErrors, logOfForm, readRows, removeRow, setCount,
+  changeGroup, changedParts, changeRow, checkForm, emptyForm, formOfLog, hasErrors, logOfForm, readRows, removeRow, setCount,
   withResource, withSections, type FormData, type FormGroup, type LogForm,
 } from './logForm';
 import { buildTopicTree } from './topicTree';
@@ -177,5 +177,24 @@ describe('a saved log', () => {
   it('adds new rows after the saved ones', () => {
     const form = formOfLog(log, '2026-12-01');
     expect(labels(setCount(form, form.groups[0], 3), saved)).toEqual(['14', '31', '32']);
+  });
+
+  it('finds the parts that changed', () => {
+    const form = formOfLog(log, '2026-12-01');
+    const parts = (changed: LogForm) => changedParts(log, send(changed));
+    expect(parts(form)).toEqual({});
+    expect(parts({ ...form, note: 'new' })).toEqual({ note: 'new' });
+    expect(parts({ ...form, pageKind: 'range', pageFrom: '1', pageTo: '2' })).toEqual({ pages: { from: 1, to: 2 }, pageCount: null });
+    expect(Object.keys(parts(changeRow(form, form.rows[0].key, { result: 'right' })))).toEqual(['resourceId', 'sections', 'exercises']);
+    expect(parts(removeRow(form, form.rows[0].key)).exercises).toHaveLength(1);
+  });
+
+  it('sends a try that waits as a new one', () => {
+    const waiting = { ...log, exercises: [row(14), row(15, { attemptId: 'offline-log-1', exerciseId: 'offline-log-1' })] };
+    const form = formOfLog(waiting, '2026-12-01');
+    const from = { ...data, log: waiting };
+    expect(logOfForm(form, readRows(form, from), from).exercises![1]).toEqual({
+      where: { sectionId: 's1', number: 15 }, result: 'wrong', topics: ['sums'], difficulty: 3, unsure: true, note: 'old', seconds: 75,
+    });
   });
 });

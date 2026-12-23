@@ -22,6 +22,7 @@ import { numberText } from '../../utils/numberText';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isMobileApp } from '../../utils/nativeRuntime';
 import TopicDot from '../components/TopicDot';
+import WaitingBadge from '../components/WaitingBadge';
 import { accuracyText, minutesText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import { foldName, MAX_LEVEL, moveSibling } from '../topicTree';
@@ -333,6 +334,7 @@ function TopicRow({
               <span className="sr-only">Also below {otherParents.join(' and ')}</span>
             </span>
           )}
+          <WaitingBadge record={topic} />
           {topic.archived && <span className="badge badge-sm shrink-0">Archived</span>}
         </div>
         {summary.some(Boolean) && (

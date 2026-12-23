@@ -42,7 +42,7 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
         exerciseCount: count.trim() ? Number(count) : null,
         status,
       };
-      if (section) await updateStemSectionFn(section._id, fields);
+      if (section) await updateStemSectionFn(section, fields);
       else await addStemSectionFn(resource._id, fields);
     },
     { showsError: true, onSuccess: onClose },

@@ -451,6 +451,13 @@ html[data-native-app="true"] .native-profile-identity {
 html[data-native-app="true"] .native-content .native-chip-row {
   max-width: none;
 }
+/* The button of pending changes floats above the end of the page, so the last row needs room below it. */
+body:has([data-offline-status]) .native-content::after {
+  content: '';
+  display: block;
+  height: 9rem;
+}
+
 /* Media actions: the main action and the status span the row, the rest share it. */
 html[data-native-app="true"] .native-media-actions {
   max-width: none;

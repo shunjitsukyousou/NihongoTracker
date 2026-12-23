@@ -9,6 +9,7 @@ use crate::exercises::{self, Tried};
 use crate::input;
 use crate::model::{date_text, new_id, Length, Log, Resource, Section};
 use crate::store::{Change, Store};
+use crate::times::{self, MadeAt};
 use crate::topics::{self, Tree};
 use crate::xp;
 use crate::views::{
@@ -254,10 +255,15 @@ fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn create(store: &mut Store, body: &Value) -> Result<String> {
-    let now = Utc::now();
+/// Adds a resource and returns its ID. The same ID again gives the same resource.
+pub fn create(store: &mut Store, body: &Value, made: MadeAt) -> Result<String> {
+    let own_id = input::new_id(&body["_id"])?;
+    if let Some(id) = own_id.as_ref().filter(|id| store.resources().contains_key(*id)) {
+        return Ok(id.clone());
+    }
+    let now = made.unwrap_or_else(Utc::now);
     let mut resource = Resource {
-        id: new_id(),
+        id: own_id.unwrap_or_else(new_id),
         kind: input::choice(&body["kind"], "kind", &RESOURCE_KINDS)?,
         title: read_title(&body["title"])?,
         authors: Vec::new(),
@@ -270,6 +276,7 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
         deleted: false,
         created_at: now,
         updated_at: now,
+        field_times: Default::default(),
         other: Default::default(),
     };
     change(store, &mut resource, body)?;
@@ -278,9 +285,14 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
     Ok(id)
 }
 
-pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<()> {
-    let mut resource = find(store, id)?.clone();
-    change(store, &mut resource, body)?;
+pub fn update(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<()> {
+    let before = find(store, id)?.clone();
+    let body = times::newer(&before.field_times, body, made, |field| field);
+    let mut resource = before.clone();
+    change(store, &mut resource, &body)?;
+    let mut field_times = before.field_times.clone();
+    times::mark(&mut field_times, &before, &resource, &body, made, |field| field);
+    resource.field_times = field_times;
     store.apply(vec![Change::put(resource)])
 }
 
@@ -378,12 +390,13 @@ fn save_section(store: &Store, section: Section) -> Vec<Change> {
     save_sections(store, vec![section], &store.logs().values().collect::<Vec<_>>(), &BTreeSet::new())
 }
 
-fn set_status(section: &Section, status: &str) -> Section {
-    Section { status: status.into(), status_at: Some(Utc::now()), ..section.clone() }
+fn set_status(section: &Section, status: &str, made: MadeAt) -> Section {
+    let status_at = Some(times::moment(made, section.status_at.as_ref()));
+    Section { status: status.into(), status_at, ..section.clone() }
 }
 
-fn with_status(store: &Store, section: &Section, status: &str) -> Option<Section> {
-    (status != status_of(store, section)).then(|| set_status(section, status))
+fn with_status(store: &Store, section: &Section, status: &str, made: MadeAt) -> Option<Section> {
+    (status != status_of(store, section)).then(|| set_status(section, status, made))
 }
 
 /// The sections that go back, because logs leave them. `gone` has these logs with the sections that
@@ -400,7 +413,7 @@ fn leave(store: &Store, gone: &[(&Log, &String)], logs: &[&Log]) -> Vec<Section>
         let current = status_of(store, section);
         let goes_back = if current == DONE { finished.is_some() && !is_finished_later() } else { !has_log };
         let status = if !goes_back { current } else if has_log { IN_PROGRESS } else { NOT_STARTED };
-        with_status(store, section, status)
+        with_status(store, section, status, None)
     });
     changed.collect()
 }
@@ -409,7 +422,7 @@ fn leave(store: &Store, gone: &[(&Log, &String)], logs: &[&Log]) -> Vec<Section>
 /// that the log leaves goes back. With `done`, the user says for each section of the log whether it
 /// is done. The log keeps the ones that it finished. `sectionsAfter` in `Frontend/src/stem/waitingLogs.ts`
 /// shows the same for a log that waits on the phone.
-pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>) -> Vec<Change> {
+pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>, made: MadeAt) -> Vec<Change> {
     let before = store.logs().get(&log.id);
     let had = |id: &String| before.is_some_and(|before| before.sections.contains(id));
     let mut changed = Vec::new();
@@ -419,6 +432,8 @@ pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>) -> Vec<Ch
         let Ok(section) = find_section(store, id) else { continue };
         let current = status_of(store, section);
         let status = match done {
+            // The user set another status after this log.
+            _ if times::is_older(made, section.status_at.as_ref()) => current,
             Some(done) if done.contains(id) => DONE,
             Some(_) => IN_PROGRESS,
             None if current == NOT_STARTED && !had(id) => IN_PROGRESS,
@@ -427,7 +442,7 @@ pub fn save_log(store: &Store, log: &mut Log, done: Option<&[String]>) -> Vec<Ch
         if status == DONE && (was_finished || current != DONE) {
             finished.push(id.clone());
         }
-        changed.extend(with_status(store, section, status));
+        changed.extend(with_status(store, section, status, made));
     }
     log.done_sections = finished;
 
@@ -455,9 +470,9 @@ fn read_section_name(value: &Value) -> Result<String> {
     name.ok_or_else(|| Error::new("stem.sectionNameRequired", 400, "Enter a name for the section"))
 }
 
-fn new_section(resource: &str, name: String, parent: Option<String>, order: i64) -> Section {
+fn new_section(id: Option<String>, resource: &str, name: String, parent: Option<String>, order: i64) -> Section {
     Section {
-        id: new_id(),
+        id: id.unwrap_or_else(new_id),
         resource_id: resource.into(),
         parent,
         name,
@@ -468,6 +483,7 @@ fn new_section(resource: &str, name: String, parent: Option<String>, order: i64)
         status: NOT_STARTED.into(),
         status_at: None,
         deleted: false,
+        field_times: Default::default(),
         other: Default::default(),
     }
 }
@@ -477,7 +493,11 @@ fn read_parent(store: &Store, section: &Section, value: &Value) -> Result<Option
     if value.is_null() {
         return Ok(None);
     }
-    let parent = find_section(store, value.as_str().unwrap_or_default())?;
+    let parent = store.sections().get(value.as_str().unwrap_or_default()).ok_or_else(section_not_found)?;
+    // A phone can send a change that waited while the chapter went.
+    if parent.deleted {
+        return Ok(None);
+    }
     check_section(store, &parent.id, Some(&section.resource_id))?;
     let mut visible = store.sections().values().filter(|other| !other.deleted);
     let has_children = visible.any(|other| parent_of(store, other) == Some(&section.id));
@@ -487,7 +507,7 @@ fn read_parent(store: &Store, section: &Section, value: &Value) -> Result<Option
     Ok(Some(parent.id.clone()))
 }
 
-fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<()> {
+fn change_section(store: &Store, section: &mut Section, body: &Value, made: MadeAt) -> Result<()> {
     if let Some(value) = body.get("name") {
         section.name = read_section_name(value)?;
     }
@@ -507,7 +527,7 @@ fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<
         let status = input::choice(value, "status", &SECTION_STATUSES)?;
         // The form of a section sends its status also without a change.
         if status != status_of(store, section) {
-            *section = set_status(section, &status);
+            *section = set_status(section, &status, made);
         }
     }
     Ok(())
@@ -523,34 +543,55 @@ fn next_order(store: &Store, resource: &str, count: usize) -> Result<i64> {
     Ok(sections.iter().map(|section| section.order).max().map_or(1, |last| last.saturating_add(1)))
 }
 
-pub fn add_section(store: &mut Store, resource: &str, body: &Value) -> Result<String> {
-    find(store, resource)?;
+/// Checks the resource of a new section. A phone can add a section with an ID while the resource goes.
+/// Then the section stays hidden, and the logs of the phone that name it are still valid.
+fn find_for_section(store: &Store, resource: &str, has_own_id: bool) -> Result<()> {
+    if has_own_id && store.resources().contains_key(resource) { Ok(()) } else { find(store, resource).map(|_| ()) }
+}
+
+/// Adds a section and returns its ID. The same ID again gives the same section.
+pub fn add_section(store: &mut Store, resource: &str, body: &Value, made: MadeAt) -> Result<String> {
+    let own_id = input::new_id(&body["_id"])?;
+    if let Some(id) = own_id.as_ref().filter(|id| store.sections().contains_key(*id)) {
+        return Ok(id.clone());
+    }
+    find_for_section(store, resource, own_id.is_some())?;
     let order = next_order(store, resource, 1)?;
-    let mut section = new_section(resource, read_section_name(&body["name"])?, None, order);
-    section.status_at = Some(Utc::now());
-    change_section(store, &mut section, body)?;
+    let mut section = new_section(own_id, resource, read_section_name(&body["name"])?, None, order);
+    section.status_at = Some(times::moment(made, None));
+    change_section(store, &mut section, body, made)?;
     let id = section.id.clone();
     store.apply(save_section(store, section))?;
     Ok(id)
 }
 
 /// Adds the lines of a table of contents. An indented line is a section of the chapter above it.
+/// `ids` can have the ID of each line. The same IDs again add nothing.
 pub fn add_sections(store: &mut Store, resource: &str, body: &Value) -> Result<usize> {
-    find(store, resource)?;
+    let ids = input::texts(&body["ids"], "ids")?;
+    find_for_section(store, resource, !ids.is_empty())?;
     let text = body["text"].as_str().unwrap_or_default();
     let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
     if lines.is_empty() {
         return Err(Error::new("stem.sectionNameRequired", 400, "Enter a name for the section"));
+    }
+    if !ids.is_empty() && ids.len() != lines.len() {
+        return Err(Error::invalid("ids"));
+    }
+    if ids.iter().any(|id| store.sections().contains_key(id)) {
+        return Ok(0);
     }
     let indent = |line: &str| line.chars().take_while(|char| char.is_whitespace()).count();
     let first_level = lines.iter().map(|line| indent(line)).min().unwrap_or(0);
     let first_order = next_order(store, resource, lines.len())?;
     let mut chapter: Option<String> = None;
     let mut changes = Vec::new();
-    for (order, line) in (first_order..).zip(lines) {
+    for (index, line) in lines.into_iter().enumerate() {
+        let order = first_order.saturating_add(index as i64);
+        let id = ids.get(index).map(|id| input::new_id(&json!(id))).transpose()?.flatten();
         let name = read_section_name(&json!(line))?;
         let parent = chapter.clone().filter(|_| indent(line) > first_level);
-        let section = new_section(resource, name, parent.clone(), order);
+        let section = new_section(id, resource, name, parent.clone(), order);
         if parent.is_none() {
             chapter = Some(section.id.clone());
         }
@@ -562,9 +603,19 @@ pub fn add_sections(store: &mut Store, resource: &str, body: &Value) -> Result<u
 }
 
 /// Changes a section and returns its resource.
-pub fn update_section(store: &mut Store, id: &str, body: &Value) -> Result<String> {
-    let mut section = find_section(store, id)?.clone();
-    change_section(store, &mut section, body)?;
+pub fn update_section(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<String> {
+    let before = find_section(store, id)?.clone();
+    let mut field_times = before.field_times.clone();
+    // The status has a time of its own, because a log changes it too.
+    let mut body = times::newer(&field_times, body, made, |field| field);
+    if times::is_older(made, before.status_at.as_ref()) {
+        body.as_object_mut().map(|fields| fields.remove("status"));
+    }
+    let mut section = before.clone();
+    change_section(store, &mut section, &body, made)?;
+    times::mark(&mut field_times, &before, &section, &body, made, |field| field);
+    field_times.remove("status");
+    section.field_times = field_times;
     let resource = section.resource_id.clone();
     store.apply(save_section(store, section))?;
     Ok(resource)

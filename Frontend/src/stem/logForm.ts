@@ -652,10 +652,13 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
       const { row, exercise } = view;
       const seconds = readSeconds(row) ?? null;
       // The log with the first try of a waiting exercise can still be discarded.
-      const isNew = !exercise || isWaitingId(view.before?._id);
+      const { saved } = row;
+      // The computer does not have this try yet, so the request needs all of it.
+      const isWaiting = isWaitingId(saved?.attemptId);
+      const isNew = !exercise || isWaiting || isWaitingId(view.before?._id);
       return {
-        ...(row.saved ? { attemptId: row.saved.attemptId } : {}),
-        ...(view.samePlace
+        ...(saved && !isWaiting ? { attemptId: saved.attemptId } : {}),
+        ...(view.samePlace && !isWaiting
           ? {}
           : {
               where: form.resourceId
@@ -666,11 +669,37 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
         result: row.result!,
         ...(isNew || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
         ...(isNew || row.difficulty ? { difficulty: view.difficulty! } : {}),
-        ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
-        ...(row.unsure === null ? {} : { unsure: row.unsure }),
-        ...(row.note === null ? {} : { note: row.note.trim() }),
-        ...(seconds === (row.saved?.seconds ?? null) ? {} : { seconds }),
+        ...((row.shares || isWaiting) && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
+        ...(row.unsure === null && !isWaiting ? {} : { unsure: view.unsure }),
+        ...(row.note === null && !isWaiting ? {} : { note: view.note.trim() }),
+        ...(seconds === (saved?.seconds ?? null) && !isWaiting ? {} : { seconds }),
       };
     }),
+  };
+}
+
+/**
+ * The parts of an edit that differ from the saved log. The server keeps one time for each part, so a
+ * part that the user did not change must not replace a change of another device.
+ */
+export function changedParts(log: StemLog, change: LogChange): LogChange {
+  const { date, resourceId, sections, doneSections, exercises, pages, pageCount, ...others } = change;
+  const isSame = (one: unknown, other: unknown) => JSON.stringify(one ?? null) === JSON.stringify(other ?? null);
+  const isSameRow = (row: LogRowInput, index: number) => {
+    const { attemptId, result, ...fields } = row;
+    const saved = log.exercises[index];
+    return attemptId === saved?.attemptId && result === saved.result && !Object.keys(fields).length;
+  };
+  const isSameStudy =
+    !doneSections &&
+    isSame(resourceId, log.resourceId) &&
+    isSame([...(sections ?? [])].sort(), [...log.sections].sort()) &&
+    exercises?.length === log.exercises.length &&
+    exercises.every(isSameRow);
+  return {
+    ...(date ? { date } : {}),
+    ...(isSameStudy ? {} : { resourceId, sections, ...(doneSections ? { doneSections } : {}), exercises }),
+    ...(isSame(pages, log.pages) && isSame(pageCount, log.pageCount) ? {} : { pages, pageCount }),
+    ...Object.fromEntries(Object.entries(others).filter(([field, value]) => !isSame(value, log[field as keyof StemLog]))),
   };
 }
