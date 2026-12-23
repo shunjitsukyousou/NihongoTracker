@@ -53,6 +53,8 @@ use crate::{goals, languages, level, long_term_goals, stats, study, study_goals,
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
 const DIGEST_INTERVAL: Duration = Duration::from_secs(15 * 60);
+const BACKUP_DELAY: Duration = Duration::from_secs(60);
+const BACKUP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// A restored session can send many lines in one message.
 const MAX_SOCKET_MESSAGE: usize = 8 * 1024 * 1024;
 /// The events that wait for a slow device.
@@ -146,12 +148,13 @@ impl App {
         self
     }
 
-    /// Starts the work that needs no request: the GitHub sync, the digests, and the catalogue of
+    /// Starts the work that needs no request: the GitHub sync, the weekly backup, the digests, and the catalogue of
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
         self.start_sync();
         self.start_repairs();
+        self.start_backups();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -169,6 +172,32 @@ impl App {
             loop {
                 app.refresh_catalogue().await;
                 tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+            }
+        });
+    }
+
+    /// The folder with the databases and the backups.
+    fn data_folder(&self) -> PathBuf {
+        self.uploads.parent().map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// Makes the weekly backup when it is due. Returns its file.
+    pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
+        crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today)
+    }
+
+    /// The start of the app stays fast, because the first check comes later.
+    fn start_backups(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(BACKUP_DELAY).await;
+            loop {
+                let own = app.clone();
+                let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
+                if let Ok(Err(error)) = made {
+                    crate::problems::report(format!("The weekly backup failed: {error}"));
+                }
+                tokio::time::sleep(BACKUP_INTERVAL).await;
             }
         });
     }

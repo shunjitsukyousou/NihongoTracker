@@ -186,3 +186,29 @@ async fn adds_titles_and_difficulties_when_the_sources_answer_again() {
     app.repair().await;
     assert_eq!(get(&online, logs).await, found, "a second repair changes nothing");
 }
+
+#[tokio::test]
+async fn restores_the_weekly_backup() {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-weekly-test-{}", new_id()));
+    let mut store = Store::in_memory().unwrap();
+    nihongotracker::user::ensure_owner(&mut store, None).unwrap();
+    let state = nihongotracker::api::App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    let today = "2026-12-23".parse().unwrap();
+    assert!(state.weekly_backup(today).unwrap().is_none());
+    assert_eq!(get(&app, "/backup/saved").await, json!([]));
+
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    assert!(state.weekly_backup(today).unwrap().is_some());
+    add(&app, json!({ "type": "audio", "time": 99 })).await;
+    let saved = get(&app, "/backup/saved").await;
+    let name = "weekly-2026-12-23.ntbackup";
+    assert_eq!((&saved[0]["name"], &saved[0]["kind"], &saved[0]["day"]), (&json!(name), &json!("weekly"), &json!("2026-12-23")));
+    assert_eq!(download(&app, "/backup/saved", Some("https://example.com")).await.0, 403);
+
+    let (status, _) = call(&app, "POST", &format!("/backup/saved/{name}"), json!({})).await;
+    assert_eq!(status, 200);
+    assert_eq!(times(&get(&app, "/users/learner/logs").await), [30]);
+    let (status, error) = call(&app, "POST", "/backup/saved/..%2Fnihongotracker.db", json!({})).await;
+    assert_eq!((status, &error["code"]), (404, &json!("backup.notFound")));
+}

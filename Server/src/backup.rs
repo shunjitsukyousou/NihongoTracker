@@ -4,14 +4,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id};
 use crate::stem::Stem;
 use crate::store::{Store, SCHEMA_VERSION};
 use crate::uploads;
+use crate::user::day_rule;
 
 /// The format of the backup tables. Change it when they change.
 const FORMAT: i64 = 1;
@@ -22,11 +24,15 @@ pub const BEFORE_RESTORE: &str = "nihongotracker-before-restore.db";
 /// The same copy of the STEM data.
 pub const STEM_BEFORE_RESTORE: &str = "stem-before-restore.db";
 const STEM_KEY: &str = "stem.db";
-/// The folder in the data folder with the backups that the server makes before an update.
+/// The folder in the data folder with the backups that the server makes by itself.
 pub const UPDATE_FOLDER: &str = "backups";
 const UPDATE_PREFIX: &str = "before-update-";
 /// The number of these backups that stay.
 const UPDATE_BACKUPS: usize = 5;
+const WEEKLY_PREFIX: &str = "weekly-";
+const WEEKLY_BACKUPS: usize = 4;
+const WEEK: i64 = 7;
+const EXTENSION: &str = ".ntbackup";
 
 pub(crate) fn invalid() -> ApiError {
     ApiError::new("backup.invalidFile", 400, "This file is not a NihongoTracker backup")
@@ -159,16 +165,74 @@ pub fn before_update(folder: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(done))
 }
 
-/// Keeps the newest backups of `before_update`. Their names sort by date. Of the backups with the same
-/// `versions`, only the newest stays, so an update that fails on each start does not remove the others.
-fn remove_old(backups: &Path, versions: &str) {
-    let Ok(entries) = fs::read_dir(backups) else { return };
+/// The files of the backup folder with a prefix, oldest first. Their names sort by date.
+fn saved(backups: &Path, prefix: &str) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(backups) else { return Vec::new() };
     let is_ours = |path: &PathBuf| {
         let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
-        name.starts_with(UPDATE_PREFIX) && name.ends_with(".ntbackup")
+        name.starts_with(prefix) && name.ends_with(EXTENSION)
     };
     let mut found: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).filter(is_ours).collect();
     found.sort();
+    found
+}
+
+/// The day in the name of a backup that the server made.
+fn day_of(path: &Path, prefix: &str) -> Option<NaiveDate> {
+    path.file_name()?.to_str()?.strip_prefix(prefix)?.get(..10)?.parse().ok()
+}
+
+/// Makes a backup with the images when the newest weekly one is a week old. Data without logs makes
+/// none, so an accident that empties the app does not replace the good backups.
+pub fn weekly(store: &Store, stem: &Stem, uploads: &Path, folder: &Path, today: NaiveDate) -> Result<Option<PathBuf>> {
+    let backups = folder.join(UPDATE_FOLDER);
+    let newest = saved(&backups, WEEKLY_PREFIX).pop().and_then(|path| day_of(&path, WEEKLY_PREFIX));
+    // The clock can have been wrong, so a day in the future does not stop the backups.
+    if newest.is_some_and(|day| (today - day).num_days().abs() < WEEK) {
+        return Ok(None);
+    }
+    if store.logs().next().is_none() && stem.study(day_rule(store)).is_empty() {
+        return Ok(None);
+    }
+    fs::create_dir_all(&backups).map_err(internal)?;
+    let part = backups.join("weekly.part");
+    fs::write(&part, create(store, stem, uploads)?).map_err(internal)?;
+    let done = backups.join(format!("{WEEKLY_PREFIX}{today}{EXTENSION}"));
+    fs::rename(&part, &done).map_err(internal)?;
+    let found = saved(&backups, WEEKLY_PREFIX);
+    let old = found.iter().filter(|path| **path != done).rev().skip(WEEKLY_BACKUPS - 1);
+    old.for_each(|path| drop(fs::remove_file(path)));
+    Ok(Some(done))
+}
+
+/// The backups that the server made by itself, newest first.
+pub fn list(folder: &Path) -> Value {
+    let backups = folder.join(UPDATE_FOLDER);
+    let of = |kind: &'static str, prefix: &'static str| {
+        saved(&backups, prefix).into_iter().filter_map(move |path| {
+            let day = day_of(&path, prefix)?;
+            let bytes = fs::metadata(&path).ok()?.len();
+            Some((day, json!({ "name": path.file_name()?.to_str()?, "kind": kind, "day": day.to_string(), "bytes": bytes })))
+        })
+    };
+    let mut found: Vec<(NaiveDate, Value)> = of("weekly", WEEKLY_PREFIX).chain(of("update", UPDATE_PREFIX)).collect();
+    found.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
+    found.into_iter().map(|(_, backup)| backup).collect()
+}
+
+/// Reads one of the backups in `list`. Another name gives an error, so a request cannot read other files.
+pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
+    let backups = folder.join(UPDATE_FOLDER);
+    let found = [WEEKLY_PREFIX, UPDATE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
+    let path = found.into_iter().find(|path| path.file_name().is_some_and(|own| own == name));
+    let path = path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))?;
+    fs::read(path).map_err(internal)
+}
+
+/// Keeps the newest backups of `before_update`. Of the backups with the same
+/// `versions`, only the newest stays, so an update that fails on each start does not remove the others.
+fn remove_old(backups: &Path, versions: &str) {
+    let found = saved(backups, UPDATE_PREFIX);
     let (mut kept, mut repeated) = (0, false);
     for path in found.iter().rev() {
         let same = path.to_string_lossy().ends_with(versions);
@@ -257,7 +321,6 @@ pub fn restore(store: &mut Store, stem: &Stem, bytes: &[u8], data_folder: &Path,
 mod tests {
     use super::*;
     use crate::store::{Change, Kind};
-    use serde_json::json;
 
     fn folder() -> PathBuf {
         let folder = std::env::temp_dir().join(format!("nihongotracker-backup-test-{}", new_id()));
@@ -360,6 +423,41 @@ mod tests {
         let again = before_update(&data).unwrap().unwrap();
         assert!(again.exists() && !newest.exists(), "an update that starts again replaces its backup");
         assert!(backups.join(format!("{UPDATE_PREFIX}2004.ntbackup")).exists(), "the older backups stay");
+    }
+
+    #[test]
+    fn makes_a_backup_each_week() {
+        let data = folder();
+        let uploads = data.join("uploads");
+        let day = |text: &str| text.parse::<NaiveDate>().unwrap();
+        let names = || -> Vec<String> {
+            list(&data).as_array().unwrap().iter().map(|backup| backup["name"].as_str().unwrap().into()).collect()
+        };
+        let mut store = Store::in_memory().unwrap();
+        crate::user::ensure_owner(&mut store, None).unwrap();
+        let stem = Stem::in_memory();
+        assert!(weekly(&store, &stem, &uploads, &data, day("2026-01-01")).unwrap().is_none(), "no logs");
+        let log = crate::log::Log { id: "l1".into(), kind: "audio".into(), time: Some(5.0), date: Utc::now(), ..Default::default() };
+        store.apply(vec![Change::PutLog(Box::new(log))]).unwrap();
+        let made = |today: &str| weekly(&store, &stem, &uploads, &data, day(today)).unwrap().is_some();
+        assert_eq!([made("2026-01-01"), made("2026-01-07"), made("2026-01-08")], [true, false, true]);
+        fs::write(data.join(UPDATE_FOLDER).join("before-update-2026-01-05-100000-000-v3-1.ntbackup"), b"x").unwrap();
+        fs::write(data.join(UPDATE_FOLDER).join("mine.ntbackup"), b"x").unwrap();
+        for today in ["2026-01-20", "2026-01-27", "2026-02-10"] {
+            assert!(made(today));
+        }
+        let weeks = ["2026-02-10", "2026-01-27", "2026-01-20", "2026-01-08"].map(|day| format!("weekly-{day}.ntbackup"));
+        assert_eq!(names()[..4], weeks, "the newest four stay");
+        assert_eq!(names()[4], "before-update-2026-01-05-100000-000-v3-1.ntbackup");
+        assert_eq!(names().len(), 5, "other files are not in the list");
+
+        let bytes = read_saved(&data, &weeks[0]).unwrap();
+        let mut other = Store::in_memory().unwrap();
+        restore(&mut other, &stem, &bytes, &data, &uploads).unwrap();
+        assert_eq!(other.logs().count(), 1);
+        for wrong in ["mine.ntbackup", "../nihongotracker.db", "weekly-2026-01-01.ntbackup"] {
+            assert_eq!(read_saved(&data, wrong).unwrap_err().code, "backup.notFound");
+        }
     }
 
     #[test]

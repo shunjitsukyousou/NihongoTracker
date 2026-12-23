@@ -216,6 +216,7 @@
     "nameRequired": "Enter a name for the program."
   },
   "backup": {
+    "notFound": "This backup does not exist anymore",
     "invalidFile": "This file is not a NihongoTracker backup",
     "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
   },

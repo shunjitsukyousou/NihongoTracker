@@ -1,11 +1,11 @@
 //! The CSV export, the import of log files, and backups.
 use std::time::Duration;
 
-use axum::extract::{DefaultBodyLimit, Multipart, Request, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, Request, State};
 use axum::http::header;
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -101,8 +101,18 @@ async fn backup_file(State(app): State<App>) -> Result<Response> {
 async fn restore(State(app): State<App>, parts: Multipart) -> Result<Json<Value>> {
     let (file, _) = read_form(parts, "backup").await?;
     let file = file.ok_or_else(|| ApiError::new("import.noFile", 400, "No file uploaded"))?;
-    let data_folder = app.uploads.parent().map(|folder| folder.to_path_buf()).unwrap_or_default();
-    backup::restore(&mut app.store(), &app.stem, &file, &data_folder, &app.uploads)?;
+    backup::restore(&mut app.store(), &app.stem, &file, &app.data_folder(), &app.uploads)?;
+    Ok(Json(json!({ "message": "Backup restored" })))
+}
+
+async fn saved_backups(State(app): State<App>) -> Json<Value> {
+    Json(backup::list(&app.data_folder()))
+}
+
+async fn restore_saved(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    let folder = app.data_folder();
+    let file = backup::read_saved(&folder, &name)?;
+    backup::restore(&mut app.store(), &app.stem, &file, &folder, &app.uploads)?;
     Ok(Json(json!({ "message": "Backup restored" })))
 }
 
@@ -118,5 +128,7 @@ async fn only_this_computer(request: Request, next: Next) -> Response {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/backup", get(backup_file).post(restore).layer(DefaultBodyLimit::max(backup::MAX_BYTES)))
+        .route("/backup/saved", get(saved_backups))
+        .route("/backup/saved/{name}", post(restore_saved))
         .layer(from_fn(only_this_computer))
 }
