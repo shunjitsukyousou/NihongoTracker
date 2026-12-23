@@ -114,6 +114,8 @@ pub enum Kind {
     Tag,
     DailyGoal,
     LongTermGoal,
+    /// A goal for the time of the languages and of STEM together.
+    StudyGoal,
     MediaStatus,
     MediaList,
     /// A title that the recommendations must not show.
@@ -143,8 +145,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 19] = [
-        Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::MediaStatus, Kind::MediaList,
+    const ALL: [Kind; 20] = [
+        Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
     ];
@@ -175,6 +177,7 @@ impl Kind {
             Kind::Tag => "tag",
             Kind::DailyGoal => "dailyGoal",
             Kind::LongTermGoal => "longTermGoal",
+            Kind::StudyGoal => "studyGoal",
             Kind::MediaStatus => "mediaStatus",
             Kind::MediaList => "mediaList",
             Kind::HiddenRecommendation => "hiddenRecommendation",

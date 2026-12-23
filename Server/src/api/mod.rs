@@ -48,7 +48,7 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, uploads, user};
+use crate::{goals, languages, level, long_term_goals, stats, study, study_goals, uploads, user};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -306,6 +306,31 @@ async fn study_report(State(app): State<App>) -> Json<Value> {
     Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
 }
 
+fn study_goal_list(app: &App, store: &Store) -> Json<Value> {
+    Json(study_goals::list(store, &app.stem.study(user::day_rule(store)), Utc::now()))
+}
+
+async fn study_goals(State(app): State<App>) -> Json<Value> {
+    study_goal_list(&app, &app.store())
+}
+
+async fn create_study_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    let mut store = app.store();
+    study_goals::create(&mut store, &body)?;
+    Ok((StatusCode::CREATED, study_goal_list(&app, &store)))
+}
+
+async fn update_study_goal(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    study_goals::update(&mut store, &id, &body)?;
+    Ok(study_goal_list(&app, &store))
+}
+
+async fn delete_study_goal(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    study_goals::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &params::Params::new(query))?;
     Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
@@ -401,6 +426,8 @@ fn api() -> Router<App> {
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/levels", get(level_tree))
         .route("/study", get(study_report))
+        .route("/study/goals", get(study_goals).post(create_study_goal))
+        .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
