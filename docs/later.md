@@ -14,7 +14,6 @@ Nobody has tried these outside the automatic tests yet.
 
 ## After phase 5
 
-- [ ] Programming as a subject
 - [ ] FSRS parameters from your own reviews
 - [ ] FSRS-7. The `fsrs` crate has it, and the plan names FSRS-6. A change is one line in `Stem/src/scheduler.rs`, and it moves all due days
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
@@ -37,3 +36,4 @@ The plan leaves these out. Do not add them unless the owner asks.
 - STEM in the app search (Ctrl+K)
 - Achievements and lists for STEM
 - XP for study time in STEM
+- Programming as a subject (dropped by the owner on 2026-12-23)
