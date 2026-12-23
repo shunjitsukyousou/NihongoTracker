@@ -28,6 +28,7 @@ export type OfflineOperationType =
   | 'stemLog'
   | 'stemAttempt'
   | 'stemExercise'
+  | 'stemRecord'
   | 'profile'
   | 'settings';
 
@@ -158,14 +159,18 @@ export function changeableOperation(current: OfflineOperation | undefined) {
   return current;
 }
 
+let lastCreatedAt = 0;
+
 /** With `isEdit`, the operation must still wait, and the new one takes its place. */
 export async function enqueueOfflineOperation(
   operation: Omit<OfflineOperation, 'createdAt' | 'status'>,
   isEdit = false,
 ) {
+  // The queue sends the operations in the order of their times, so two of them need different ones.
+  lastCreatedAt = Math.max(Date.now(), lastCreatedAt + 1);
   const entry: OfflineOperation = {
     ...operation,
-    createdAt: Date.now(),
+    createdAt: lastCreatedAt,
     status: 'pending',
   };
   await migrateLegacyEntries();

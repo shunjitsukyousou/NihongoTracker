@@ -1,6 +1,9 @@
+import { AxiosError } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const { post, remove, stores } = vi.hoisted(() => ({
+const { post, remove, send, warn, stores } = vi.hoisted(() => ({
+  send: vi.fn(),
+  warn: vi.fn(),
   post: vi.fn(),
   remove: vi.fn(),
   stores: { outbox: new Map<string, unknown>() },
@@ -34,7 +37,8 @@ vi.mock('./idbStores', () => {
   };
   return { outboxStore, apiCacheStore: outboxStore, migrateLegacyEntries: async () => undefined };
 });
-vi.mock('../api/axiosConfig', () => ({ default: { get: async () => null, post, delete: remove } }));
+vi.mock('../api/axiosConfig', () => ({ default: { get: async () => null, post, delete: remove, request: send } }));
+vi.mock('react-toastify', () => ({ toast: { warning: warn } }));
 vi.mock('../utils/nativeRuntime', () => ({ isNativeApp: () => true, apiBaseUrl: () => '' }));
 vi.mock('../store/userData', () => ({
   useUserDataStore: { getState: () => ({ user: { _id: 'owner' } }) },
@@ -82,6 +86,8 @@ beforeEach(() => {
   stores.outbox.clear();
   post.mockReset().mockResolvedValue({ data: { attemptId: 'saved', xp: 0 } });
   remove.mockReset().mockResolvedValue({});
+  send.mockReset().mockResolvedValue({ data: {} });
+  warn.mockReset();
 });
 
 it('does not send an answer that the user takes back during a sync', async () => {
@@ -133,4 +139,40 @@ it('refuses an edit or a discard of a log that goes out', async () => {
   const late = queueOfflineMutation('stemLog', log('first', 25).payload, () => null, 'first', true);
   await expect(late).rejects.toThrow('already has');
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+const record = (id: string, action: 'create' | 'change' | 'delete') =>
+  ({ id: `${id}-${action}`, userId: 'owner', type: 'stemRecord', payload: { kind: 'resource', action, id, name: id, body: { title: id } } }) as const;
+const rejected = (status: number, code: string) =>
+  new AxiosError('Rejected', '', undefined, null, { status, data: { code, message: code } } as never);
+
+it('sends operations of the same moment in their order', async () => {
+  for (const id of ['z', 'm', 'a']) await enqueueOfflineOperation(record(id, 'create'));
+  await syncOfflineQueue();
+  expect(send.mock.calls.map(([request]) => request.data._id)).toEqual(['z', 'm', 'a']);
+});
+
+it('keeps the logs of a new resource that the computer rejected', async () => {
+  send.mockRejectedValueOnce(rejected(400, 'stem.invalid'));
+  await enqueueOfflineOperation(record('book', 'create'));
+  await enqueueOfflineOperation({ ...log('with', 5), payload: { log: { resourceId: 'book' } } });
+  await enqueueOfflineOperation(log('without', 5));
+  await syncOfflineQueue();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect((await getOfflineOperations('owner')).map(({ id, status }) => [id, status])).toEqual([['book-create', 'failed'], ['with', 'pending']]);
+});
+
+it('drops a change of a deleted record, and tells the user', async () => {
+  send.mockRejectedValue(rejected(404, 'stem.resourceNotFound'));
+  await enqueueOfflineOperation(record('book', 'change'));
+  await syncOfflineQueue();
+  expect(warn).toHaveBeenCalledTimes(1);
+  await enqueueOfflineOperation(record('book', 'delete'));
+  await syncOfflineQueue();
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(await getOfflineOperations('owner')).toEqual([]);
+  // A screen that waits shows the reason itself.
+  const { id, type, payload } = record('book', 'change');
+  await expect(queueOfflineMutation(type, payload, () => null, id)).rejects.toThrow('was deleted on your computer');
+  expect(warn).toHaveBeenCalledTimes(1);
 });

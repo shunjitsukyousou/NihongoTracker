@@ -11,6 +11,7 @@ Nobody has tried these outside the automatic tests yet.
 - [ ] The Android app on a real phone: the switch in the header, a STEM log away from the computer, and its arrival later.
 - [ ] A review on the phone away from the computer, with an undo, a note, and a retired exercise.
 - [ ] The problem timer on a real phone: the buttons of its notification with the app open and closed, Stop, and a restart of the phone. Also one immersion session, because both share the code. The tests use a copy of the phone parts, not Android.
+- [ ] A new resource with sections, an edit, and a delete with Undo on a real phone away from the computer.
 - [ ] A sync of STEM data between two computers through GitHub.
 - [ ] One pass with real data: a book with a pasted table of contents, exercises 1 to 8 with two wrong, number 3 again, an edit of the log, and the numbers on the resource, topic, and exercise pages.
 
@@ -38,7 +39,8 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 ## Smaller things
 
 - [ ] **Two filters of the statistics without the computer:** the phone saves each period with one filter: a kind, one of the 10 newest resources, a subject or a field, a log type, or a tag. Two filters together, topics below a field, excluded tags, and custom dates show only when the phone opened them before.
-- [ ] **STEM records without the computer:** new resources, sections, and topics, and edits and deletes of saved records, need the computer. The phone can only add logs, change the ones that wait, and note or retire an exercise.
+- [ ] **Other STEM changes without the computer:** merging and ordering topics, ordering sections, moving or deleting an exercise, tries, the review settings, and bulk changes of logs need the computer.
+- [ ] **Numbers after an edited or deleted log:** the phone shows the change in the lists, but the time, the exercises, and the section statuses of the resource change only when the computer has it.
 - [ ] **XP of some waiting logs:** the phone shows no XP for a log that has a right try after another waiting try of the same exercise, or with a date before a saved try. The computer gives it.
 - [ ] **Topics and totals with waiting logs:** the pages of topics, the levels, and the totals of both sides count a waiting log only when the computer has it.
 

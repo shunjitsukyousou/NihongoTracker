@@ -76,7 +76,9 @@ interface ResourceFormModalProps {
   onSaved: (id: string, outline?: string) => void;
 }
 
-export default function ResourceFormModal({ resource, onClose, onSaved }: ResourceFormModalProps) {
+export default function ResourceFormModal({ resource: saved, onClose, onSaved }: ResourceFormModalProps) {
+  // The form sends only the fields that differ from this copy.
+  const [resource] = useState(saved);
   const [start] = useState(() => startValues(resource));
   const [values, setValues] = useState(start);
   const [errors, setErrors] = useState<Errors>({});
@@ -105,7 +107,7 @@ export default function ResourceFormModal({ resource, onClose, onSaved }: Resour
         image: values.image.trim() || null,
       };
       if (resource) {
-        await updateStemResourceFn(resource._id, fields);
+        await updateStemResourceFn(resource, fields);
         return { id: resource._id };
       }
       const { _id: id } = await addStemResourceFn(fields);

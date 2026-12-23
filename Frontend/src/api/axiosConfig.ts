@@ -30,6 +30,13 @@ type MobileAxiosConfig = InternalAxiosRequestConfig & {
   _accountId?: string;
 };
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** The time of a change that waited on the phone. */
+    _madeAt?: number;
+  }
+}
+
 axiosInstance.interceptors.request.use(async (config) => {
   if (isNativeApp()) {
     config.withCredentials = false;
@@ -54,6 +61,8 @@ axiosInstance.interceptors.request.use(async (config) => {
       [...config.data.values()].some((value) => value instanceof Blob)
     )
       config.timeout = UPLOAD_TIMEOUT_MS;
+    // The check of the connection takes time, so compute the age after it.
+    if (config._madeAt) config.headers['X-Change-Age'] = String(Math.max(0, Date.now() - config._madeAt));
   }
   return config;
 });

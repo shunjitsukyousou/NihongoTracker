@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios';
+import type { StemSection } from '../stem/types';
 import type {
   AddedAttempt,
   AddedSection,
@@ -28,7 +30,13 @@ import { isOfflineMutationError, queueOfflineMutation } from '../offline/offline
 import { discardWaiting, withoutNextXp, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
 import { discardRejected, withWaitingChanges, type WaitingExercise } from '../stem/waitingExercises';
 import { newOperationId } from '../utils/operationId';
-import { withWaitingLogs, withWaitingNumbers, withWaitingStudy, type WaitingLog } from '../stem/waitingLogs';
+import { buildTopicTree } from '../stem/topicTree';
+import { saveRecord } from '../stem/saveRecord';
+import {
+  applyToResources, applyToTopics, changedFields, checkTopic, checkTopicDelete, countedRecords, countLines, createdResource, isCreated,
+  newRecordId, type Waiting,
+} from '../stem/waitingRecords';
+import { withAbove, withWaitingLogs, withWaitingNumbers, withWaitingStudy, type WaitingLog } from '../stem/waitingLogs';
 import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
 
@@ -61,14 +69,51 @@ export interface StemExerciseFilter {
 const saveOnce = (key?: string) =>
   key ? { headers: { 'Idempotency-Key': key } } : undefined;
 
+const nothing = async () => undefined;
+
+function findRecord<T extends { _id: string }>(records: T[], id: string): T {
+  const found = records.find((record) => record._id === id);
+  if (!found) throw new Error('This record is not on this phone.');
+  return found;
+}
+
+/**
+ * Reads an answer of the server. The computer does not know a record that waits on the phone, so
+ * `create` gives the answer for it. Without an ID, any new record is enough, because it is a list.
+ */
+async function orCreated<T>(read: () => Promise<T>, create: () => Promise<T | null>, id?: string): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const records = isNativeApp() ? await countedRecords() : [];
+    const hasNew = id === undefined ? records.some(({ record }) => record.action === 'create') : await isCreated(id);
+    const isUnknown = isOfflineMutationError(error) || (isAxiosError(error) && error.response?.status === 404);
+    const created = hasNew && isUnknown ? await create() : null;
+    if (!created) throw error;
+    return created;
+  }
+}
+
 // Topics
 
 export async function getStemTopicsFn() {
-  return (await api.get<StemTopic[]>('stem/topics')).data;
+  const topics = await orCreated(async () => (await api.get<StemTopic[]>('stem/topics')).data, async () => []);
+  return applyToTopics(topics, await countedRecords());
 }
 
-export async function getStemTopicFn(id: string) {
-  return (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data;
+export async function getStemTopicFn(id: string): Promise<StemTopicDetail> {
+  const detail = await orCreated(
+    async () => (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data,
+    async () => ({ ...findRecord(await getStemTopicsFn(), id), resources: [] }),
+    id,
+  );
+  const records = await countedRecords();
+  if (!records.length) return detail;
+  const known = (await getStemTopicsFn()).find((topic) => topic._id === id);
+  const resources = detail.resources.flatMap((entry) => applyToResources([entry.resource], records)
+    .filter(({ _id }) => _id === entry.resource._id)
+    .map((resource) => ({ ...entry, resource })));
+  return { ...detail, ...known, resources };
 }
 
 /** Puts siblings in a new order: all subjects, or all topics below one parent. */
@@ -77,15 +122,35 @@ export async function orderStemTopicsFn(topics: string[]) {
 }
 
 export async function addStemTopicFn(topic: New<TopicChange, 'name'>) {
+  if (isNativeApp()) {
+    checkTopic(await getStemTopicsFn().catch(() => []), { name: topic.name, parents: topic.parents ?? [] });
+    const id = newRecordId();
+    return saveRecord<StemTopic>({ kind: 'topic', action: 'create', id, name: topic.name.trim(), body: topic }, async () =>
+      findRecord(await getStemTopicsFn(), id));
+  }
   return (await api.post<StemTopic>('stem/topics', topic)).data;
 }
 
-export async function updateStemTopicFn(id: string, change: TopicChange) {
+export async function updateStemTopicFn(topic: StemTopic, change: TopicChange) {
+  const id = topic._id;
+  if (isNativeApp()) {
+    const body = changedFields(topic, change);
+    if (!Object.keys(body).length) return topic;
+    const after = { ...topic, ...body };
+    checkTopic(await getStemTopicsFn().catch(() => []), after);
+    return saveRecord<StemTopic>({ kind: 'topic', action: 'change', id, name: after.name.trim(), body }, async () =>
+      findRecord(await getStemTopicsFn(), id));
+  }
   return (await api.patch<StemTopic>(`stem/topics/${id}`, change)).data;
 }
 
-export async function deleteStemTopicFn(id: string) {
-  await api.delete(`stem/topics/${id}`);
+export async function deleteStemTopicFn(topic: StemTopic) {
+  if (!isNativeApp()) {
+    await api.delete(`stem/topics/${topic._id}`);
+    return;
+  }
+  checkTopicDelete(await getStemTopicsFn().catch(() => []), topic);
+  await saveRecord<unknown>({ kind: 'topic', action: 'delete', id: topic._id, name: topic.name }, nothing);
 }
 
 /** Joins a topic with another one, and returns the one that stays. */
@@ -96,32 +161,60 @@ export async function mergeStemTopicFn(id: string, into: string) {
 // Resources and sections
 
 export async function getStemResourcesFn() {
-  return withWaitingNumbers((await api.get<StemResource[]>('stem/resources')).data);
+  const resources = await orCreated(async () => (await api.get<StemResource[]>('stem/resources')).data, async () => []);
+  const records = await countedRecords();
+  const after = applyToResources(resources, records);
+  if (!records.some(({ record }) => record.kind === 'resource')) return withWaitingNumbers(after);
+  // The filter of the list also finds a resource by a topic above its own ones.
+  const tree = buildTopicTree(await getStemTopicsFn().catch(() => []));
+  return withWaitingNumbers(after.map((resource) =>
+    resource.offlineStatus ? { ...resource, allTopics: [...new Set([...resource.allTopics, ...withAbove(tree, resource.topics)])] } : resource));
 }
 
-export async function getStemResourceFn(id: string) {
-  return withWaitingStudy((await api.get<StemResourceDetail>(`stem/resources/${id}`)).data);
+export async function getStemResourceFn(id: string): Promise<Waiting<StemResourceDetail>> {
+  const resource = await orCreated(
+    async () => (await api.get<StemResourceDetail>(`stem/resources/${id}`)).data,
+    async () => createdResource(id, await countedRecords()),
+    id,
+  );
+  return withWaitingStudy(resource);
 }
 
 export async function addStemResourceFn(
   resource: New<ResourceChange, 'kind' | 'title' | 'level'>
 ) {
+  if (isNativeApp()) {
+    const id = newRecordId();
+    return saveRecord<StemResourceDetail>({ kind: 'resource', action: 'create', id, name: resource.title.trim(), body: resource }, () =>
+      getStemResourceFn(id));
+  }
   return (await api.post<StemResourceDetail>('stem/resources', resource)).data;
 }
 
-export async function updateStemResourceFn(id: string, change: ResourceChange) {
-  return (await api.patch<StemResourceDetail>(`stem/resources/${id}`, change))
-    .data;
+/** Sends only the fields that differ from `resource`. */
+export async function updateStemResourceFn(resource: StemResource, change: ResourceChange) {
+  const id = resource._id;
+  const body = changedFields(resource, change);
+  if (!isNativeApp()) return (await api.patch<StemResourceDetail>(`stem/resources/${id}`, body)).data;
+  if (!Object.keys(body).length) return getStemResourceFn(id);
+  const name = (body.title ?? resource.title).trim();
+  return saveRecord<StemResourceDetail>({ kind: 'resource', action: 'change', id, name, body }, () => getStemResourceFn(id));
 }
 
-export async function deleteStemResourceFn(id: string) {
-  await api.delete(`stem/resources/${id}`);
+export async function deleteStemResourceFn(resource: StemResource) {
+  if (!isNativeApp()) await api.delete(`stem/resources/${resource._id}`);
+  else await saveRecord<unknown>({ kind: 'resource', action: 'delete', id: resource._id, name: resource.title }, nothing);
 }
 
 export async function addStemSectionFn(
   resourceId: string,
   section: New<SectionChange, 'name'>
-) {
+): Promise<StemResourceDetail> {
+  if (isNativeApp())
+    return saveRecord<StemResourceDetail>(
+      { kind: 'section', action: 'create', id: newRecordId(), resourceId, name: section.name.trim(), body: section },
+      () => getStemResourceFn(resourceId),
+    );
   return (
     await api.post<AddedSection>(`stem/resources/${resourceId}/sections`, section)
   ).data;
@@ -129,6 +222,13 @@ export async function addStemSectionFn(
 
 /** Adds one section for each line. An indented line is a section of the chapter above it. */
 export async function addStemSectionsFn(resourceId: string, text: string) {
+  if (isNativeApp()) {
+    const ids = Array.from({ length: countLines(text) }, newRecordId);
+    return saveRecord<StemResourceDetail>(
+      { kind: 'section', action: 'createAll', id: ids[0], resourceId, name: 'Table of contents', body: { text, ids } },
+      () => getStemResourceFn(resourceId),
+    );
+  }
   return (
     await api.post<StemResourceDetail>(
       `stem/resources/${resourceId}/sections/bulk`,
@@ -150,13 +250,20 @@ export async function orderStemSectionsFn(
   ).data;
 }
 
-export async function updateStemSectionFn(id: string, change: SectionChange) {
-  return (await api.patch<StemResourceDetail>(`stem/sections/${id}`, change))
-    .data;
+/** Sends only the fields that differ from `section`. */
+export async function updateStemSectionFn(section: StemSection, change: SectionChange) {
+  const { _id: id, resourceId } = section;
+  const body = changedFields(section, change);
+  if (!isNativeApp()) return (await api.patch<StemResourceDetail>(`stem/sections/${id}`, body)).data;
+  if (!Object.keys(body).length) return getStemResourceFn(resourceId);
+  const name = (body.name ?? section.name).trim();
+  return saveRecord<StemResourceDetail>({ kind: 'section', action: 'change', id, name, body }, () => getStemResourceFn(resourceId));
 }
 
-export async function deleteStemSectionFn(id: string) {
-  return (await api.delete<StemResourceDetail>(`stem/sections/${id}`)).data;
+export async function deleteStemSectionFn(section: StemSection) {
+  const { _id: id, name, resourceId } = section;
+  if (!isNativeApp()) return (await api.delete<StemResourceDetail>(`stem/sections/${id}`)).data;
+  return saveRecord<StemResourceDetail>({ kind: 'section', action: 'delete', id, name }, () => getStemResourceFn(resourceId));
 }
 
 // Logs
@@ -169,13 +276,30 @@ export async function getStemLogsFn(params: StemLogFilter = {}) {
     if (!isOfflineMutationError(error) || (params.page ?? 1) !== 1) throw error;
     // The phone shows its waiting logs also when it has no saved copy of this list.
     const waiting = await withWaitingLogs({ logs: [], total: 0 }, params);
-    if (!waiting.total) throw error;
+    if (!waiting.total && !(await isCreated(params.resource)) && !(await isCreated(params.topic))) throw error;
     return waiting;
   }
 }
 
+/** The lists on the phone have the whole log, so it also opens without the computer. */
+async function findListedLog(id: string): Promise<StemLog | undefined> {
+  const { default: queryClient } = await import('../queryClient');
+  type Lists = Partial<StemLogPage & { pages: StemLogPage[] }>;
+  const lists = queryClient.getQueriesData<Lists>({ queryKey: ['stem'] }).map(([, data]) => data);
+  const logs = lists.flatMap((data) => [...(data?.logs ?? []), ...(data?.pages ?? []).flatMap((page) => page?.logs ?? [])]);
+  return logs.find((log) => log._id === id);
+}
+
 export async function getStemLogFn(id: string) {
-  return (await api.get<StemLog>(`stem/logs/${id}`)).data;
+  const waiting = (await countedRecords()).filter(({ record }) => record.id === id).pop()?.record;
+  if (waiting?.kind === 'log' && waiting.action === 'change') return waiting.view;
+  try {
+    return (await api.get<StemLog>(`stem/logs/${id}`)).data;
+  } catch (error) {
+    const listed = isOfflineMutationError(error) ? await findListedLog(id) : undefined;
+    if (!listed) throw error;
+    return listed;
+  }
 }
 
 /**
@@ -188,12 +312,17 @@ export async function addStemLogFn(log: LogChange, key?: string, waiting?: Waiti
   return (await api.post<StemLog>('stem/logs', log, saveOnce(key))).data;
 }
 
-export async function updateStemLogFn(id: string, change: LogChange) {
-  return (await api.patch<StemLog>(`stem/logs/${id}`, change)).data;
+/** `view` is the log after the change. The phone shows it until the computer has the change. */
+export async function updateStemLogFn(id: string, change: LogChange, name: string, view: StemLog): Promise<Waiting<StemLog>> {
+  if (!isNativeApp()) return (await api.patch<StemLog>(`stem/logs/${id}`, change)).data;
+  return saveRecord<Waiting<StemLog>>({ kind: 'log', action: 'change', id, name, body: change, view }, async () => ({
+    ...view, offlineStatus: 'pending',
+  }));
 }
 
-export async function deleteStemLogFn(id: string) {
-  await api.delete(`stem/logs/${id}`);
+export async function deleteStemLogFn({ id, name }: { id: string; name: string }) {
+  if (!isNativeApp()) await api.delete(`stem/logs/${id}`);
+  else await saveRecord<unknown>({ kind: 'log', action: 'delete', id, name }, nothing);
 }
 
 export async function updateStemLogsFn(ids: string[], updates: LogsChange) {
@@ -207,7 +336,8 @@ export async function deleteStemLogsFn(ids: string[]) {
 // Exercises and attempts
 
 export async function getStemExercisesFn(params: StemExerciseFilter = {}) {
-  const { data } = await api.get<StemExercise[]>('stem/exercises', { params });
+  const created = params.resource ?? params.topic ?? '';
+  const data = await orCreated(async () => (await api.get<StemExercise[]>('stem/exercises', { params })).data, async () => [], created);
   return withoutNextXp(await withWaitingChanges(data));
 }
 

@@ -42,6 +42,10 @@ async function asPhone(page: Page, request: APIRequestContext, baseURL: string) 
 /** The computer does not answer, but the app itself still loads. */
 const disconnect = (page: Page) => page.route('**/api/**', (route) => route.abort());
 
+/** The dialog with this title. Another one can be open below it. */
+const dialog = (page: Page, title: string) =>
+  page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: title }) }).last();
+
 async function openForm(page: Page, resource: string) {
   await page.goto(`/stem/log?resource=${resource}`);
   await expect(page.getByRole('textbox', { name: 'Hours' })).toBeVisible();
@@ -450,4 +454,137 @@ test('shows statistics with a filter that the phone never opened', async ({ page
   await expect(page.getByRole('alert')).toContainText('does not answer');
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+});
+
+test('adds a resource, sections, and a topic without the computer', async ({ page, request, baseURL }) => {
+  test.slow();
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const algebra = topics.find((topic: { name: string }) => topic.name === 'Algebra');
+  await asPhone(page, request, baseURL!);
+  const loaded = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.goto('/notifications');
+  await loaded;
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  // The form adds a topic, a resource with it, and two sections.
+  await page.goto('/stem/resources');
+  await page.getByRole('button', { name: 'New resource' }).first().click();
+  const form = dialog(page, 'New resource');
+  await form.getByRole('textbox', { name: 'Title' }).fill('Abstract Algebra');
+  await form.getByRole('radio').nth(2).check();
+  await form.getByRole('button', { name: 'Topic', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Filter topics' }).last().fill('Groups');
+  await page.getByRole('button', { name: 'Add “Groups”' }).click();
+  await dialog(page, 'Add “Groups” below').getByText('Algebra', { exact: true }).click();
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await form.getByRole('textbox', { name: /Table of contents/ }).fill('Basics\n  Subgroups');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Abstract Algebra Pending' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Subgroups Pending' })).toBeVisible();
+  const id = new URL(page.url()).pathname.split('/').pop()!;
+
+  // It also opens after a restart, and a log can use it.
+  await openForm(page, id);
+  await page.getByRole('button', { name: 'Select sections' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Subgroups' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Subgroups is done' }).check();
+  await page.getByRole('textbox', { name: 'Hours' }).fill('1');
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page.getByText('Saved on this phone.')).toBeVisible();
+  await page.goto(`/stem/resources/${id}`);
+  await expect(page.getByLabel('Status of Basics')).toHaveText(/Done/);
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('Groups');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Groups' }).last()).toContainText('Pending');
+
+  // The computer gets the same topic in the meantime, so the one of the phone joins it.
+  const twin = await (await request.post('/api/stem/topics', { data: { name: 'Groups', parents: [algebra._id] } })).json();
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('No changes are pending.')).toBeVisible();
+  const book = await (await request.get(`/api/stem/resources/${id}`)).json();
+  expect(book).toMatchObject({ title: 'Abstract Algebra', topics: [twin._id], minutes: 60, logs: 1 });
+  expect(book.sections.map(({ name, status }: { name: string; status: string }) => `${name}: ${status}`)).toEqual(['Basics: done', 'Subgroups: done']);
+  const after = await (await request.get('/api/stem/topics')).json();
+  expect(after.filter((topic: { name: string }) => topic.name === 'Groups')).toHaveLength(1);
+});
+
+test('edits and deletes records without the computer, and the last change wins', async ({ page, request, baseURL }) => {
+  test.slow();
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const add = async (title: string) =>
+    (await (await request.post('/api/stem/resources', { data: { title, kind: 'textbook', level: 3, topics: [topics[0]._id] } })).json())._id;
+  const [book, gone] = [await add('Calculus'), await add('Old notes')];
+  await request.post(`/api/stem/resources/${book}/sections/bulk`, { data: { text: 'Limits\nSeries' } });
+  for (const [resourceId, note] of [[book, 'First'], [book, 'Second'], [gone, 'Kept']])
+    await request.post('/api/stem/logs', { data: { resourceId, minutes: 30, note } });
+  const read = async (id: string) => (await request.get(`/api/stem/resources/${id}`)).json();
+  const notes = async () =>
+    (await (await request.get('/api/stem/logs')).json()).logs.map((log: { note: string; minutes: number }) => `${log.note}: ${log.minutes}`).sort();
+
+  await asPhone(page, request, baseURL!);
+  const loaded = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.goto('/notifications');
+  await loaded;
+  await page.goto('/stem/logs');
+  await expect(page.getByText('Second')).toBeVisible();
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  // A saved log can change twice, and another one goes.
+  const card = (text: string) => page.getByRole('article').filter({ hasText: text });
+  for (const [from, to] of [['First', 'Edited'], ['Edited', 'Edited twice']]) {
+    await card(from).getByRole('button', { name: /^Options for the log/ }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.getByRole('textbox', { name: 'Note' }).fill(to);
+    await page.getByRole('button', { name: 'Save log' }).click();
+    await expect(card(to)).toContainText('Pending');
+  }
+  const remove = async () => {
+    await card('Second').getByRole('button', { name: /^Options for the log/ }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await dialog(page, 'Delete this log?').getByRole('button', { name: 'Delete' }).click();
+    await expect(card('Second')).toHaveCount(0);
+  };
+  await remove();
+  await page.getByRole('alert').getByRole('button', { name: 'Undo' }).click();
+  await expect(card('Second')).toHaveCount(1);
+  await remove();
+
+  // The phone changes the title and the level, and then the computer changes the title.
+  await page.goto(`/stem/resources/${book}`);
+  await page.getByRole('button', { name: 'Options for the resource' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const form = dialog(page, 'Edit resource');
+  await form.getByRole('textbox', { name: 'Title' }).fill('Phone title');
+  await form.getByRole('radio').nth(4).check();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Phone title Pending' })).toBeVisible();
+  await choose(page, 'Status of Limits', 'Done');
+  await expect(page.getByRole('heading', { name: 'Limits Pending' })).toBeVisible();
+  await page.getByRole('button', { name: 'Options for Series' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await dialog(page, 'Delete “Series”?').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('heading', { name: 'Series' })).toHaveCount(0);
+  await page.waitForTimeout(2500);
+  await request.patch(`/api/stem/resources/${book}`, { data: { title: 'Computer title' } });
+  // The phone changes a resource that the computer deletes.
+  await page.goto(`/stem/resources/${gone}`);
+  await choose(page, 'Status', 'Paused');
+  await expect(page.getByRole('heading', { name: 'Old notes Pending' })).toBeVisible();
+  await request.delete(`/api/stem/resources/${gone}`);
+
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('“Old notes” was deleted on your computer')).toBeVisible();
+  await expect(page.getByText('No changes are pending.')).toBeVisible();
+  const after = await read(book);
+  expect(after).toMatchObject({ title: 'Computer title', level: 5 });
+  expect(after.sections.map(({ name, status }: { name: string; status: string }) => `${name}: ${status}`)).toEqual(['Limits: done']);
+  expect(await notes()).toEqual(['Edited twice: 30', 'Kept: 30']);
+  expect((await request.get(`/api/stem/resources/${gone}`)).status()).toBe(404);
 });

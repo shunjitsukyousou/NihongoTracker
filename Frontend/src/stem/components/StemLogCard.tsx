@@ -10,12 +10,12 @@ import { plural } from '../../utils/plural';
 import { exerciseName, minutesText, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { useStemChange } from '../queries';
 import { deleteLogsText, logTitle } from '../logText';
-import { OFFLINE_STATUS_LABELS } from '../../constants/labels';
 import { isWaitingId, type ListedLog } from '../waitingLogs';
 import { lowestTopics, type TopicTree } from '../topicTree';
 import type { StemLog, StemLogRow } from '../types';
 import ResultMark from './ResultMark';
 import TopicChips from './TopicChips';
+import WaitingBadge from './WaitingBadge';
 
 function unitsText({ units, resource }: StemLog) {
   return resource?.kind === 'video'
@@ -44,7 +44,7 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
     if (
       await confirmDialog(deleteLogsText([log]), { title: 'Delete this log?', destructive: true })
     )
-      remove.mutate(log._id);
+      remove.mutate({ id: log._id, name: title });
   };
 
   return (
@@ -69,11 +69,8 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
         <time dateTime={log.date} className="shrink-0 pt-1 text-xs text-base-content/70">
           {formatDateOnly(log.date)}
         </time>
-        {log.offlineStatus ? (
-          <span className="badge badge-warning badge-sm mt-1 shrink-0">
-            {OFFLINE_STATUS_LABELS[log.offlineStatus]}
-          </span>
-        ) : <ActionMenu
+        <WaitingBadge record={log} />
+        {!isWaitingId(log._id) && <ActionMenu
           label={`Options for the log of ${title}`}
           title={title}
           actions={[

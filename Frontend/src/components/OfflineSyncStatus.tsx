@@ -25,6 +25,8 @@ import Field from './ui/Field';
 import { minutesText } from '../stem/labels';
 import type { WaitingExercise } from '../stem/waitingExercises';
 import type { WaitingLog } from '../stem/waitingLogs';
+import { createdIds, usesOneOf, type WaitingRecord } from '../stem/waitingRecords';
+import { confirmDialog } from '../utils/confirmDialog';
 import { plural } from '../utils/plural';
 import type { ICreateLog } from '../types';
 import { OFFLINE_STATUS_LABELS } from '../constants/labels';
@@ -36,7 +38,16 @@ const OFFLINE_TYPE_LABELS = {
   stemLog: 'STEM log',
   stemAttempt: 'STEM review',
   stemExercise: 'STEM exercise',
+  stemRecord: 'STEM change',
 };
+
+const RECORD_LABELS = { topic: 'Topic', resource: 'Resource', section: 'Section', log: 'Log' };
+
+function stemRecordText(operation: OfflineOperation) {
+  const { kind, action, name } = operation.payload as unknown as WaitingRecord;
+  const what = action === 'delete' ? 'delete' : action === 'change' ? 'edit' : 'new';
+  return `${RECORD_LABELS[kind]} · ${name} · ${what}`;
+}
 
 function stemLogText(operation: OfflineOperation) {
   const { view } = operation.payload as unknown as WaitingLog;
@@ -135,6 +146,24 @@ export default function OfflineSyncStatus() {
     }
   };
 
+  const discard = async (operation: OfflineOperation) => {
+    // Without the new record, the computer would reject these changes.
+    const own = createdIds(operation);
+    const users = operations.filter((other) => other.id !== operation.id && usesOneOf(other, own));
+    if (users.length) {
+      const message = `This also discards ${users.length} ${plural(users.length, 'change', 'changes')} that ${plural(users.length, 'uses', 'use')} it.`;
+      if (!(await confirmDialog(message, { title: 'Discard this change?', confirmLabel: 'Discard', destructive: true }))) return;
+    }
+    await perform(async () => {
+      for (const other of [...users.reverse(), operation])
+        await changeOfflineOperation(other, (current) => {
+          changeableOperation(current);
+          return undefined;
+        });
+      await syncOfflineQueue();
+    });
+  };
+
   if (!isNativeApp() || !userId) return null;
   const failed = operations.some((operation) => operation.status === 'failed');
 
@@ -144,6 +173,7 @@ export default function OfflineSyncStatus() {
         <aside
           className="fixed bottom-24 right-3 z-40 max-w-[calc(100vw-1.5rem)]"
           aria-live="polite"
+          data-offline-status
         >
           <Button size="sm" onClick={() => setOpen(true)}>
             {online ? (
@@ -198,6 +228,8 @@ export default function OfflineSyncStatus() {
                   ? stemLogText(operation)
                   : operation.type === 'stemAttempt'
                   ? `${operation.payload.name}${operation.payload.isUndone ? ' (undone)' : ''}`
+                  : operation.type === 'stemRecord'
+                  ? stemRecordText(operation)
                   : operation.type === 'stemExercise'
                   ? stemExerciseText(operation)
                   : String(
@@ -242,18 +274,10 @@ export default function OfflineSyncStatus() {
                     appearance="outline"
                     size="sm"
                     disabled={busy}
-                    onClick={() =>
-                      void perform(async () => {
-                        await changeOfflineOperation(operation, (current) => {
-                          changeableOperation(current);
-                          return undefined;
-                        });
-                        await syncOfflineQueue();
-                      })
-                    }
+                    onClick={() => void discard(operation)}
                   >
                     <Trash2 className="h-4 w-4" />
-                    Discard
+                    {operation.payload.action === 'delete' ? 'Undo' : 'Discard'}
                   </Button>
                 )}
               </div>

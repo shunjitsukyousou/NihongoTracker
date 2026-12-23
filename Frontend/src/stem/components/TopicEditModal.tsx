@@ -18,7 +18,7 @@ export default function TopicEditModal({ topic, onClose }: { topic: StemTopic; o
   const [name, setName] = useState(topic.name);
   const [color, setColor] = useState(topic.color);
   const save = useStemChange(
-    () => updateStemTopicFn(topic._id, { name, color }),
+    () => updateStemTopicFn(topic, { name, color }),
     { showsError: true, onSuccess: onClose },
   );
   const isSubject = !topic.parents.length;

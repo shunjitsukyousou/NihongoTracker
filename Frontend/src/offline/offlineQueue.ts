@@ -5,6 +5,7 @@ import type { ILoginResponse } from '../types';
 import { isNativeApp } from '../utils/nativeRuntime';
 import axiosInstance from '../api/axiosConfig';
 import { forgetConnection } from './connection';
+import { createdIds, isGone, requestOf, usesOneOf, type WaitingRecord } from '../stem/waitingRecords';
 import {
   changeOfflineOperation,
   getOfflineOperations,
@@ -18,6 +19,9 @@ let syncInFlight: Promise<Map<string, unknown>> | null = null;
 
 /** The changes whose screen still waits for the answer. That screen shows the animation itself. */
 const awaited = new Set<string>();
+
+/** The changes that went because their record is deleted, with the text for the screen that waits. */
+const dropped = new Map<string, string>();
 
 function isNetworkFailure(error: unknown) {
   return axios.isAxiosError(error) && !error.response && !axios.isCancel(error);
@@ -58,6 +62,11 @@ async function sendQueued<T>(
   if (useUserDataStore.getState().user?._id !== userId)
     throw new axios.CanceledError('Account changed');
   if (results?.has(id)) return results.get(id) as T;
+  const reason = dropped.get(id);
+  if (reason) {
+    dropped.delete(id);
+    throw new Error(reason);
+  }
   const saved = (await getOfflineOperations(userId)).find(
     (operation) => operation.id === id,
   );
@@ -91,15 +100,18 @@ async function sendOperation(operation: OfflineOperation) {
   if (type === 'stemLog') {
     return axiosInstance.post('stem/logs', payload.log, {
       headers: { 'Idempotency-Key': operation.id },
+      _madeAt: operation.createdAt,
     });
   }
+  if (type === 'stemRecord')
+    return axiosInstance.request({ ...requestOf(payload as unknown as WaitingRecord), _madeAt: operation.createdAt });
   if (type === 'stemAttempt') {
     return axiosInstance.post(`stem/exercises/${payload.exerciseId}/attempts`, payload.attempt, {
       headers: { 'Idempotency-Key': operation.id },
     });
   }
   if (type === 'stemExercise')
-    return axiosInstance.patch(`stem/exercises/${payload.exerciseId}`, payload.change);
+    return axiosInstance.patch(`stem/exercises/${payload.exerciseId}`, payload.change, { _madeAt: operation.createdAt });
   const form = new FormData();
   Object.entries(payload.fields as Record<string, string>).forEach(
     ([key, value]) => form.append(key, value),
@@ -118,7 +130,19 @@ function operationTarget(operation: OfflineOperation): string | null {
   if (type === 'settings') return `settings:${String(payload.key)}`;
   if (type === 'profile') return 'profile';
   if (type === 'stemExercise') return `stemExercise:${String(payload.exerciseId)}`;
+  if (type === 'stemRecord') return `stemRecord:${String(payload.id)}`;
   return null;
+}
+
+/** Tells the user that a change went, because its record is deleted on the computer. */
+async function reportGone(operation: OfflineOperation) {
+  const text = `“${String(operation.payload.name)}” was deleted on your computer, so your change was not saved.`;
+  if (awaited.has(operation.id)) {
+    dropped.set(operation.id, text);
+    return;
+  }
+  const { toast } = await import('react-toastify');
+  toast.warning(text);
 }
 
 export async function syncOfflineQueue() {
@@ -132,6 +156,14 @@ export async function syncOfflineQueue() {
     const operations = await getOfflineOperations(userId);
     const results = new Map<string, unknown>();
     const blocked = new Set<string>();
+    // The new records that the computer does not have. A change that names one of them waits too.
+    const missing = new Set<string>();
+    const block = (operation: OfflineOperation, target: string | null) => {
+      if (target) blocked.add(target);
+      createdIds(operation).forEach((created) => missing.add(created));
+    };
+    const mustWait = (operation: OfflineOperation, target: string | null) =>
+      (target !== null && blocked.has(target)) || usesOneOf(operation, missing);
     let changed = false;
     // The XP of the STEM logs that waited, with the levels before the first one.
     let late: { xp: number; before: Levels | null } | null = null;
@@ -142,15 +174,14 @@ export async function syncOfflineQueue() {
       const operation = await changeOfflineOperation({ id, userId }, (current) => {
         if (!current || current.status === 'failed') return current;
         const target = operationTarget(current);
-        if (target && blocked.has(target)) return current;
+        if (mustWait(current, target)) return current;
         wasAttempted = Boolean(current.attempted);
         return { ...current, attempted: true };
       });
       if (!operation) continue;
       const target = operationTarget(operation);
-      if (target && blocked.has(target)) continue;
-      if (operation.status === 'failed') {
-        if (target) blocked.add(target);
+      if (operation.status === 'failed' || mustWait(operation, target)) {
+        block(operation, target);
         continue;
       }
       try {
@@ -176,6 +207,14 @@ export async function syncOfflineQueue() {
         const status = axios.isAxiosError(error)
           ? error.response?.status
           : null;
+        if (isGone(operation, error)) {
+          await changeOfflineOperation(operation, () => undefined);
+          changed = true;
+          // The record is deleted, as the user wanted.
+          if (operation.payload.action === 'delete') results.set(operation.id, null);
+          else await reportGone(operation);
+          continue;
+        }
         const isRetryable =
           !status || status >= 500 || status === 408 || status === 429;
         // `Offline` comes from the check before the request, so the server cannot have the change.
@@ -191,7 +230,7 @@ export async function syncOfflineQueue() {
         // A retryable failure usually means the connection is gone, so stop.
         // A rejected change blocks only later changes to the same target.
         if (isRetryable) break;
-        if (target) blocked.add(target);
+        block(operation, target);
       }
     }
     if (changed) {
