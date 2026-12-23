@@ -47,14 +47,15 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
     changeExerciseFn({ exerciseId: exercise._id, change: { retired }, name: exercisePath(exercise) }),
   );
   const { tree } = useStemTopics();
-  const { data: resources = [] } = useStemResources();
+  const { data: resources } = useStemResources();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
   const { where, attempts } = exercise;
 
-  // A deleted resource has no page.
-  const resource = resources.find((other) => other._id === where.resourceId);
-  const back = resource ? `/stem/resources/${resource._id}?tab=exercises` : '/stem/logs';
+  const resource = resources?.find((other) => other._id === where.resourceId);
+  // A deleted resource has no page. Until the list arrives, the resource counts as not deleted.
+  const hasPage = where.resourceId && (resource || !resources);
+  const back = hasPage ? `/stem/resources/${where.resourceId}?tab=exercises` : '/stem/logs';
   useNativeParent(back);
   const leave = () => navigate(back, { replace: true });
   const remove = useStemChange(() => deleteStemExerciseFn(exercise._id), { onSuccess: leave });
