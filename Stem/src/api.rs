@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use chrono::NaiveDate;
@@ -18,7 +19,7 @@ use crate::views::{
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, goals, input, insights, logs, resources, topics, wrapped};
+use crate::{exercises, export, goals, input, insights, logs, resources, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -339,6 +340,19 @@ async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answ
     Ok(Json(stats::report(&store, &schedule, &query)))
 }
 
+/// The client chooses the name of the file.
+fn csv_answer(text: String) -> Response {
+    ([(header::CONTENT_TYPE, "text/csv; charset=utf-8")], text).into_response()
+}
+
+async fn log_file(State(stem): State<Stem>) -> Result<Response> {
+    export::log_file(&stem.store()).map(csv_answer)
+}
+
+async fn try_file(State(stem): State<Stem>) -> Result<Response> {
+    export::try_file(&stem.store()).map(csv_answer)
+}
+
 async fn recent_months(State(stem): State<Stem>) -> Json<Vec<InsightMonth>> {
     let (store, schedule) = stem.with_schedule();
     Json(insights::months(&store, &schedule))
@@ -411,6 +425,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/export/logs", get(log_file))
+        .route("/export/tries", get(try_file))
         .route("/insights", get(recent_months))
         .route("/wrapped", get(year_summary))
         .route("/goals", get(goal_list).post(add_goal))

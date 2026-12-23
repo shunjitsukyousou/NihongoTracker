@@ -131,7 +131,6 @@ pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> E
         last_result: last.result,
         last_date: date_text(&last.date),
         due_on: schedule.due_on(tried).map(|day| day.to_string()),
-        next_xp: schedule.next_xp(store, tried),
     }
 }
 

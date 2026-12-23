@@ -224,8 +224,6 @@ pub struct ExerciseView {
     pub last_date: String,
     /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
     pub due_on: Option<String>,
-    /// The XP of a right try now.
-    pub next_xp: f64,
 }
 
 /// An exercise with its attempts, oldest first.

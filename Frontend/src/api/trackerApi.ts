@@ -316,7 +316,7 @@ export async function restoreBackupFn(file: File) {
 }
 
 export async function exportLogsCSVFn() {
-  const { data } = await api.get(`users/export/csv`, {
+  const { data } = await api.get<Blob>(`users/export/csv`, {
     responseType: 'blob',
   });
   return data;

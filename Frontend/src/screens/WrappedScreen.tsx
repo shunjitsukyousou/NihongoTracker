@@ -22,7 +22,8 @@ import { useStudyScope } from '../store/studyScope';
 import { useUserDataStore } from '../store/userData';
 import type { OutletProfileContextType } from '../types';
 import { KEEP_SCROLL } from '../utils/keepScroll';
-import { downloadStatsImage, shareStatsImage } from '../utils/shareStatsImage';
+import { downloadFile } from '../utils/downloadFile';
+import { shareStatsImage } from '../utils/shareStatsImage';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
@@ -117,7 +118,7 @@ export default function WrappedScreen() {
         }).finally(release);
         const blob = await (await fetch(dataUrl)).blob();
         if (mode === 'download') {
-          downloadStatsImage(blob, fileName);
+          downloadFile(blob, fileName);
         } else {
           const result = await shareStatsImage(
             blob,

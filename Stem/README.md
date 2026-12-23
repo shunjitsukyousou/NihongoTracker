@@ -32,6 +32,7 @@ cargo clippy --all-targets
 | `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
+| `export.rs` | The CSV files of the logs and of the tries. No import reads them, because a backup has all data |
 | `insights.rs` | The right answers and the speed of the last twelve months |
 | `wrapped.rs` | The summary of a year |
 | `api.rs` | The routes |
@@ -154,6 +155,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/export/logs`, `/export/tries` | `GET`, as CSV |
 | `/insights` | `GET` |
 | `/wrapped` | `GET` with `year`. Without it, the year of now |
 | `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |

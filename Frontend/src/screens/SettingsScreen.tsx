@@ -14,7 +14,6 @@ import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { useSearchParams } from 'react-router-dom';
 import {
   importLogFileFn,
-  exportLogsCSVFn,
   updateUserFn,
   listApiKeysFn,
   generateApiKeyFn,
@@ -60,6 +59,7 @@ import CustomizationSettings from '../components/settings/CustomizationSettings'
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import BackupSection from '../components/settings/BackupSection';
+import ExportSection from '../components/settings/ExportSection';
 import SyncSection from '../components/settings/SyncSection';
 import { PercentCrop } from 'react-image-crop';
 import { canvasPreview } from '../utils/canvasPreview';
@@ -96,7 +96,6 @@ import {
   UserRound,
   EyeOff,
   HelpCircle,
-  Download,
   Key,
   Copy,
   Check,
@@ -746,29 +745,6 @@ function SettingsScreen() {
         toast.error(getApiErrorMessage(error));
       } else {
         toast.error(error.message ? error.message : 'An error occurred');
-      }
-    },
-  });
-
-  const { mutate: exportLogs, isPending: isExportPending } = useMutation({
-    mutationFn: exportLogsCSVFn,
-    onSuccess: (data) => {
-      const blob = new Blob([data], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `nihongotracker-export-${user?.username || 'data'}-${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      toast.success('Data exported successfully!');
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(error.response?.data.message || 'Failed to export data');
-      } else {
-        toast.error('Failed to export data');
       }
     },
   });
@@ -2158,31 +2134,7 @@ function SettingsScreen() {
 
                       <div className="divider"></div>
 
-                      <div>
-                        <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
-                          <Download className="h-4 w-4 text-success" />
-                          Export Data
-                        </h3>
-                        <button
-                          type="button"
-                          className="btn btn-success btn-outline w-full"
-                          disabled={isExportPending}
-                          onClick={() => exportLogs()}
-                        >
-                          {isExportPending ? (
-                            <>
-                              <Spinner size="sm" />
-                              Exporting...
-                            </>
-                          ) : (
-                            <>
-                              <Download className="h-5 w-5" />
-                              Export as CSV
-                            </>
-                          )}
-                        </button>
-                      </div>
-
+                      <ExportSection username={user?.username} />
                       <BackupSection />
                       <SyncSection />
                       <div className="divider"></div>

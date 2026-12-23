@@ -261,8 +261,6 @@ export type StemExercise = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -299,8 +297,6 @@ export type StemExerciseDetail = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -324,8 +320,6 @@ export type AddedAttempt = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;

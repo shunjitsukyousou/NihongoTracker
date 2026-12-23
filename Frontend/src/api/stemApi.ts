@@ -242,6 +242,11 @@ export async function getStemStatsFn(params: StemStatsFilter) {
   return (await api.get<StemStats>('stem/stats', { params })).data;
 }
 
+/** The CSV file of the logs, or of all tries of the exercises. */
+export async function exportStemFn(file: 'logs' | 'tries') {
+  return (await api.get<Blob>(`stem/export/${file}`, { responseType: 'blob' })).data;
+}
+
 /** The last twelve months. */
 export async function getStemInsightsFn() {
   return (await api.get<InsightMonth[]>('stem/insights')).data;

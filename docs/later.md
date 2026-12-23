@@ -14,8 +14,6 @@ Nobody has tried these outside the automatic tests yet.
 
 ## After phase 5
 
-- [ ] CSV export of STEM data
-- [ ] Programming as a subject
 - [ ] FSRS parameters from your own reviews
 - [ ] FSRS-7. The `fsrs` crate has it, and the plan names FSRS-6. A change is one line in `Stem/src/scheduler.rs`, and it moves all due days
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
@@ -31,10 +29,6 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 - [ ] **Saved lines:** keep a favorite line, with a screenshot, on the page of a title. Today texthooker sessions keep their lines, and a favorite title has a note, but no line or picture can be saved on a title.
 - [ ] **Weekly automatic backup:** today the app makes a backup by hand, or by itself before an update that changes a database (the newest five stay). A restore also keeps the data of before. The GitHub sync is no backup, because it copies deletions too.
 
-## Smaller things
-
-- [ ] **`nextXp` in `Stem/`:** the server still sends the XP of the next try with each exercise. Only the Android app, which is gone, used it, so the field and `xp::of_next_try` can go.
-
 ## Not planned
 
 The plan leaves these out. Do not add them unless the owner asks.
@@ -42,3 +36,4 @@ The plan leaves these out. Do not add them unless the owner asks.
 - STEM in the app search (Ctrl+K)
 - Achievements and lists for STEM
 - XP for study time in STEM
+- Programming as a subject (dropped by the owner on 2026-12-23)
