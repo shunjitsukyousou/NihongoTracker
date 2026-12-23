@@ -457,6 +457,28 @@ async fn settings_sync_and_an_update_reads_the_old_files_again() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+#[tokio::test]
+async fn an_update_finds_the_goals_that_the_last_version_skipped() {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-stem-goals-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("stem.db");
+    let mut store = Store::open(&path).unwrap();
+    let goal = json!({ "_id": "g", "metric": "minutes", "period": "daily", "target": 30, "createdAt": "2026-12-22T00:00:00.000Z" });
+    let file = [json!({ "kind": "goal", "id": "g", "s": "0000000000000001-x", "b": goal })];
+    store.apply_file("other/1", &file).unwrap();
+    drop(store);
+    // Version 2 did not know the goals.
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch("DELETE FROM documents WHERE kind = 'goal'; DELETE FROM sync_stamps WHERE key = 'goal/g'; PRAGMA user_version = 2;").unwrap();
+    drop(db);
+    let mut store = Store::open(&path).unwrap();
+    assert!(store.applied().unwrap().is_empty());
+    store.apply_file("other/1", &file).unwrap();
+    assert_eq!(common::with(store).get("/goals").await[0]["target"], 30);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 #[test]
 fn reads_a_file_with_unknown_records_again_after_a_start() {
     let path = std::env::temp_dir().join(format!("nihongotracker-stem-skip-{}.db", std::process::id()));

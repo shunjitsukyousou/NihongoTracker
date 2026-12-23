@@ -108,10 +108,12 @@ mod on {
             Self(nihongotracker_stem::Stem::new(Store::in_memory().expect("SQLite works in memory")))
         }
 
-        /// `days` gives the day rule of the user, which decides when a review is due.
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
-            let stem = self.0.clone().with_days(move || {
-                let rule = days();
+        /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
+        /// review is due, and what a goal counts.
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+            let week = calendar.clone();
+            let stem = self.0.clone().with_week(move || week().1).with_days(move || {
+                let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
             });
             Router::new().nest("/stem", router(stem))
@@ -228,7 +230,7 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
             Router::new()
         }
 

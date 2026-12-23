@@ -14,6 +14,8 @@ pub const RESOURCE_KINDS: [&str; 8] =
     ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
 pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
+pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];
+pub const GOAL_PERIODS: [&str; 2] = ["daily", "weekly"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
 fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
@@ -265,6 +267,25 @@ pub struct ReviewList {
     pub next: Option<DueDay>,
     /// All exercises that come back, also later.
     pub in_reviews: usize,
+}
+
+/// A goal with its progress of today or of this week.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemGoal"))]
+pub struct GoalView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[cfg_attr(test, ts(type = "GoalMetric"))]
+    pub metric: String,
+    /// Null counts all STEM study.
+    pub topic: Option<String>,
+    #[cfg_attr(test, ts(type = "GoalPeriod"))]
+    pub period: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub target: i64,
+    #[serde(serialize_with = "number")]
+    pub progress: f64,
 }
 
 #[derive(Debug, Serialize)]

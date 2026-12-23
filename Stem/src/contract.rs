@@ -37,6 +37,8 @@ names!(
     ResourceKind = "ResourceKind",
     ResourceStatus = "ResourceStatus",
     SectionStatus = "SectionStatus",
+    GoalMetric = "GoalMetric",
+    GoalPeriod = "GoalPeriod",
     Shares = "Record<string, number>",
 );
 
@@ -202,6 +204,19 @@ struct SettingsChange {
     desired_retention: Option<f64>,
 }
 
+/// The fields of a goal. A new goal needs `metric`, `period`, and `target`.
+#[derive(Default, Serialize, TS)]
+#[ts(optional_fields)]
+struct GoalChange {
+    #[ts(as = "Option<GoalMetric>", optional)]
+    metric: Option<String>,
+    #[ts(as = "Option<GoalPeriod>", optional)]
+    period: Option<String>,
+    #[ts(optional = nullable)]
+    topic: Option<String>,
+    target: Option<i64>,
+}
+
 const HEADER: &str = "\
 // Generated from the Rust types of `Stem/` by `Stem/src/contract.rs`. Do not edit.
 // To write it again, run in `Stem/`: UPDATE_TYPES=1 cargo test contract
@@ -253,6 +268,8 @@ fn typescript() -> String {
     names("LENGTH_UNITS", "LengthUnit", &LENGTH_UNITS);
     names("RESOURCE_STATUSES", "ResourceStatus", &RESOURCE_STATUSES);
     names("SECTION_STATUSES", "SectionStatus", &SECTION_STATUSES);
+    names("GOAL_METRICS", "GoalMetric", &GOAL_METRICS);
+    names("GOAL_PERIODS", "GoalPeriod", &GOAL_PERIODS);
     // JSON has no large integers, and all numbers here are small.
     let config = Config::new().with_large_int("number");
     macro_rules! add {
@@ -266,6 +283,7 @@ fn typescript() -> String {
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
+        GoalView, GoalChange,
     );
     out
 }
@@ -423,6 +441,9 @@ async fn the_routes_read_all_fields_of_the_request_types() {
 
     let change = SettingsChange { desired_retention: Some(0.85) };
     has(&call(&app, "PATCH", "/settings", &change).await, &change, &[]);
+
+    let goal = GoalChange { metric: text("exercises"), period: text("weekly"), topic: Some(first.clone()), target: Some(40) };
+    has(&call(&app, "POST", "/goals", &goal).await, &goal, &[]);
 
     // Number 2 exists, so only `join` lets this pass.
     let change = ExerciseChange { fields: fields(2, "changed"), join: Some(true) };

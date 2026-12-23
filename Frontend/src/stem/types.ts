@@ -40,6 +40,18 @@ export const SECTION_STATUSES = [
 ] as const;
 export type SectionStatus = (typeof SECTION_STATUSES)[number];
 
+export const GOAL_METRICS = [
+  'minutes',
+  'exercises',
+] as const;
+export type GoalMetric = (typeof GOAL_METRICS)[number];
+
+export const GOAL_PERIODS = [
+  'daily',
+  'weekly',
+] as const;
+export type GoalPeriod = (typeof GOAL_PERIODS)[number];
+
 export type Pages = {
   from: number;
   to: number;
@@ -623,4 +635,23 @@ export type AttemptChange = {
 
 export type SettingsChange = {
   desiredRetention?: number;
+};
+
+/** A goal with its progress of today or of this week. */
+export type StemGoal = {
+  _id: string;
+  metric: GoalMetric;
+  /** Null counts all STEM study. */
+  topic: string | null;
+  period: GoalPeriod;
+  target: number;
+  progress: number;
+};
+
+/** The fields of a goal. A new goal needs `metric`, `period`, and `target`. */
+export type GoalChange = {
+  metric?: GoalMetric;
+  period?: GoalPeriod;
+  topic?: string | null;
+  target?: number;
 };

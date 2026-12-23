@@ -513,8 +513,11 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
         api()
     };
     let store = app.store.clone();
-    let days = move || user::day_rule(&store.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(days)))
+    let calendar = move || {
+        let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        (user::day_rule(&store), goals::week_starts_on(&store))
+    };
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

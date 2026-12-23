@@ -29,6 +29,7 @@ cargo clippy --all-targets
 | `exercises.rs` | Exercises and attempts |
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
+| `goals.rs` | Daily and weekly goals, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
 | `api.rs` | The routes |
@@ -82,6 +83,13 @@ The Android app used these rules to send changes that had waited on the phone. T
 - The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
 - A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
 - The desired retention is one record (`settings`), which all computers share.
+
+### Goals
+
+- A goal has a metric (`minutes` or `exercises`), a period (`daily` or `weekly`), a target, and an optional topic. Only one goal of each kind exists for a topic.
+- The minutes are the time of the logs and of the reviews without a log. The exercises are all tries, also repeated ones and reviews.
+- A goal of a topic counts the topics below it. When the topic goes, the goal follows the tree: to the target of a merge, or to the parent.
+- The progress is not in the database. The day follows the day rule of the user, and `Server/` gives the first day of the week with `Stem::with_week`.
 
 ### XP
 

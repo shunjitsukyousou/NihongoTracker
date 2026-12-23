@@ -5,6 +5,7 @@ import type {
   AttemptChange,
   DeletedLogs,
   ExerciseChange,
+  GoalChange,
   LogChange,
   LogsChange,
   NewAttempt,
@@ -13,6 +14,7 @@ import type {
   SettingsChange,
   StemExercise,
   StemExerciseDetail,
+  StemGoal,
   StemLog,
   StemLogPage,
   StemResource,
@@ -279,4 +281,22 @@ export async function updateStemAttemptFn(id: string, change: AttemptChange) {
 
 export async function deleteStemAttemptFn(id: string) {
   await api.delete(`stem/attempts/${id}`);
+}
+
+// Goals
+
+export async function getStemGoalsFn() {
+  return (await api.get<StemGoal[]>('stem/goals')).data;
+}
+
+export async function addStemGoalFn(goal: Required<GoalChange>) {
+  return (await api.post<StemGoal>('stem/goals', goal)).data;
+}
+
+export async function updateStemGoalFn(id: string, change: GoalChange) {
+  return (await api.patch<StemGoal>(`stem/goals/${id}`, change)).data;
+}
+
+export async function deleteStemGoalFn(id: string) {
+  await api.delete(`stem/goals/${id}`);
 }
