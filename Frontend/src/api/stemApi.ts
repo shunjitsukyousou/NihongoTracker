@@ -30,6 +30,7 @@ import { isOfflineMutationError, queueOfflineMutation } from '../offline/offline
 import { discardWaiting, withoutNextXp, withoutWaiting, type WaitingReview } from '../stem/waitingReviews';
 import { discardRejected, withWaitingChanges, type WaitingExercise } from '../stem/waitingExercises';
 import { newOperationId } from '../utils/operationId';
+import { addToTopics, waitingSteps } from '../stem/waitingChanges';
 import { buildTopicTree } from '../stem/topicTree';
 import { saveRecord } from '../stem/saveRecord';
 import {
@@ -98,17 +99,33 @@ async function orCreated<T>(read: () => Promise<T>, create: () => Promise<T | nu
 
 export async function getStemTopicsFn() {
   const topics = await orCreated(async () => (await api.get<StemTopic[]>('stem/topics')).data, async () => []);
-  return applyToTopics(topics, await countedRecords());
+  const after = applyToTopics(topics, await countedRecords());
+  const steps = await waitingSteps();
+  return steps.length ? addToTopics(after, steps, buildTopicTree(after)) : after;
+}
+
+/** A topic that the phone never opened, from the lists that it has. */
+async function listedTopic(id: string): Promise<StemTopicDetail> {
+  const resources = await getStemResourcesFn().catch(() => []);
+  return {
+    ...findRecord(await getStemTopicsFn(), id),
+    // The list does not have the sections of a resource, so it names the whole resource.
+    resources: resources.filter(({ allTopics }) => allTopics.includes(id)).map((resource) => ({ resource, whole: true, sections: [] })),
+  };
 }
 
 export async function getStemTopicFn(id: string): Promise<StemTopicDetail> {
-  const detail = await orCreated(
-    async () => (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data,
-    async () => ({ ...findRecord(await getStemTopicsFn(), id), resources: [] }),
-    id,
-  );
+  let detail: StemTopicDetail;
+  try {
+    detail = (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data;
+  } catch (error) {
+    if (!isOfflineMutationError(error) && !(await isCreated(id))) throw error;
+    const listed = await listedTopic(id).catch(() => null);
+    if (!listed) throw error;
+    return listed;
+  }
   const records = await countedRecords();
-  if (!records.length) return detail;
+  if (!records.length && !(await waitingSteps()).length) return detail;
   const known = (await getStemTopicsFn()).find((topic) => topic._id === id);
   const resources = detail.resources.flatMap((entry) => applyToResources([entry.resource], records)
     .filter(({ _id }) => _id === entry.resource._id)
@@ -313,16 +330,18 @@ export async function addStemLogFn(log: LogChange, key?: string, waiting?: Waiti
 }
 
 /** `view` is the log after the change. The phone shows it until the computer has the change. */
-export async function updateStemLogFn(id: string, change: LogChange, name: string, view: StemLog): Promise<Waiting<StemLog>> {
+export async function updateStemLogFn(before: StemLog, change: LogChange, name: string, view: StemLog): Promise<Waiting<StemLog>> {
+  const id = before._id;
   if (!isNativeApp()) return (await api.patch<StemLog>(`stem/logs/${id}`, change)).data;
-  return saveRecord<Waiting<StemLog>>({ kind: 'log', action: 'change', id, name, body: change, view }, async () => ({
+  return saveRecord<Waiting<StemLog>>({ kind: 'log', action: 'change', id, name, body: change, view, before }, async () => ({
     ...view, offlineStatus: 'pending',
   }));
 }
 
-export async function deleteStemLogFn({ id, name }: { id: string; name: string }) {
+export async function deleteStemLogFn({ log, name }: { log: StemLog; name: string }) {
+  const id = log._id;
   if (!isNativeApp()) await api.delete(`stem/logs/${id}`);
-  else await saveRecord<unknown>({ kind: 'log', action: 'delete', id, name }, nothing);
+  else await saveRecord<unknown>({ kind: 'log', action: 'delete', id, name, before: log }, nothing);
 }
 
 export async function updateStemLogsFn(ids: string[], updates: LogsChange) {

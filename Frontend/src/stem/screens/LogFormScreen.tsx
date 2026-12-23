@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { getLevelsFn, type Levels } from '../../api/levelsApi';
+import { getSavedLevelsFn, type Levels } from '../../api/levelsApi';
 import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
@@ -226,11 +226,11 @@ function LogFormFields({
       const fields = logOfForm(form, views, data, day);
       if (log) {
         const view = editedLog(log, fields, form, views, data);
-        return updateStemLogFn(log._id, changedParts(log, fields), logTitle(view, tree), view);
+        return updateStemLogFn(log, changedParts(log, fields), logTitle(view, tree), view);
       }
       if (waiting) fields.date ??= waiting.log.date;
       // The levels before the log tell which ones went up.
-      levelsRef.current = await getLevelsFn().catch(() => null);
+      levelsRef.current = await getSavedLevelsFn().catch(() => null);
       return addStemLogFn(
         fields,
         operationId,

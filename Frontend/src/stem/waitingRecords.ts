@@ -5,7 +5,7 @@ import { isNativeApp } from '../utils/nativeRuntime';
 import { readOutline } from './outline';
 import { chapterStatus } from './sectionStatus';
 import type {
-  ResourceChange, SectionChange, StemLog, StemResource, StemResourceDetail, StemSection, StemTopic, TopicChange,
+  LogChange, ResourceChange, SectionChange, StemLog, StemResource, StemResourceDetail, StemSection, StemTopic, TopicChange,
 } from './types';
 
 /** A new, changed, or deleted record that waits on the phone for the computer. */
@@ -20,9 +20,10 @@ export type WaitingRecord = {
   | { kind: 'section'; action: 'change'; body: SectionChange }
   /** A table of contents. `ids` has the ID of each line, and `id` is the first one. */
   | { kind: 'section'; action: 'createAll'; resourceId: string; body: { text: string; ids: string[] } }
-  /** `view` is the log as the lists show it after the change. */
-  | { kind: 'log'; action: 'change'; body: object; view: StemLog }
-  | { kind: 'topic' | 'resource' | 'section' | 'log'; action: 'delete' }
+  /** `view` is the log as the lists show it after the change, and `before` is the one before it. */
+  | { kind: 'log'; action: 'change'; body: LogChange; view: StemLog; before: StemLog }
+  | { kind: 'log'; action: 'delete'; before: StemLog }
+  | { kind: 'topic' | 'resource' | 'section'; action: 'delete' }
 );
 
 /** A record with the mark of a change that waits. */

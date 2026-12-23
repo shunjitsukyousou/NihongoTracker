@@ -1,13 +1,14 @@
 import { isNativeApp } from '../utils/nativeRuntime';
 import { useUserDataStore } from '../store/userData';
 import { getOfflineOperations, type OfflineOperation } from '../offline/offlineStore';
+import { addTried, signedLogs, waitingSteps, type LogStep } from './waitingChanges';
 import { chapterStatus } from './sectionStatus';
 import { applyToLogs, applyToResource, countedOperations, countedRecords, type WaitingRecord } from './waitingRecords';
 import type { StemLogFilter } from '../api/stemApi';
 import type { FormData, LogForm, RowView } from './logForm';
 import { foldName, type TopicTree } from './topicTree';
 import type {
-  ExerciseCounts, LogChange, SectionStatus, StemExercise, StemLog, StemLogPage, StemResource, StemResourceDetail, StemSection,
+  LogChange, SectionStatus, StemExercise, StemLog, StemLogPage, StemResource, StemResourceDetail, StemSection,
 } from './types';
 
 /**
@@ -92,13 +93,22 @@ export function waitingLog(id: string, log: LogChange, form: LogForm, views: Row
 /** A saved log after an edit, for the lists. Its old tries keep their IDs, so the user can edit it again. */
 export function editedLog(saved: StemLog, log: LogChange, form: LogForm, views: RowView[], data: FormData): StemLog {
   const { view } = waitingLog(saved._id, { ...log, date: log.date ?? saved.date }, form, views, data);
+  let isCertain = true;
   const exercises = view.exercises.map((row, index) => {
-    const old = views[index].row.saved;
+    const { samePlace, row: changed } = views[index];
+    const old = changed.saved;
     if (!old) return row;
-    return { ...row, attemptId: old.attemptId, exerciseId: views[index].samePlace ? old.exerciseId : row.exerciseId, source: old.source, xp: 0 };
+    // A wrong try gives no XP. For another change, only the computer knows the XP.
+    const isSame = samePlace && row.result === old.result && row.difficulty === old.difficulty;
+    if (!isSame && row.result === 'right') isCertain = false;
+    return {
+      ...row, attemptId: old.attemptId, exerciseId: samePlace ? old.exerciseId : row.exerciseId, source: old.source,
+      xp: row.result === 'right' ? old.xp : 0,
+    };
   });
-  // The computer computes the XP again.
-  return { ...view, _id: saved._id, createdAt: saved.createdAt, resource: view.resource ?? (form.resourceId ? saved.resource : null), exercises, xp: 0 };
+  const isOtherResource = form.resourceId !== saved.resourceId;
+  const xp = isCertain && !isOtherResource ? exercises.reduce((sum, row) => sum + row.xp, 0) : 0;
+  return { ...view, _id: saved._id, createdAt: saved.createdAt, resource: view.resource ?? (form.resourceId ? saved.resource : null), exercises, xp };
 }
 
 /**
@@ -210,62 +220,65 @@ export function applyStatuses(resource: StemResourceDetail, logs: LogChange[]): 
   return own.length ? { ...resource, sections: own.reduce(sectionsAfter, resource.sections) } : resource;
 }
 
-function addCounts(counts: ExerciseCounts, rows: StemLog['exercises'], numbered = rows, setCount?: number | null): ExerciseCounts {
-  const first = rows.filter((row) => row.source === 'first');
-  const lastNumber = Math.max(counts.lastNumber ?? 0, ...numbered.map((row) => row.where.number ?? 0)) || null;
-  return {
-    tried: counts.tried + first.length,
-    right: counts.right + first.filter((row) => row.result === 'right').length,
-    // Only a section has a count.
-    count: setCount === undefined ? counts.count : (setCount ?? lastNumber),
-    lastNumber,
-  };
-}
+/** The highest number of the rows with a number. */
+const highest = (lastNumber: number | null, rows: StemLog['exercises']) =>
+  Math.max(lastNumber ?? 0, ...rows.map((row) => row.where.number ?? 0)) || null;
 
-const minutesOf = (views: StemLog[]) => views.reduce((sum, view) => sum + (view.minutes ?? 0), 0);
+const minutesOf = (view: StemLog, sign: number, before: number) => Math.max(0, before + sign * (view.minutes ?? 0));
 
-/** Adds the time and the exercises of waiting logs to a resource and to its sections. */
-export function applyNumbers<T extends StemResource & { sections?: StemSection[] }>(resource: T, views: StemLog[]): T {
-  const own = views.filter((view) => view.resourceId === resource._id);
-  if (!own.length) return resource;
-  const rows = own.flatMap((view) => view.exercises);
-  const newest = own.reduce((one, other) => (other.date >= one.date ? other : one));
-  const isNewest = newest.date >= (resource.lastLogAt ?? '');
+/** Adds the time and the exercises of a waiting log to its resource and sections, or takes them away. */
+function applyLog<T extends StemResource & { sections?: StemSection[] }>(resource: T, view: StemLog, sign: 1 | -1): T {
+  if (view.resourceId !== resource._id) return resource;
+  const rows = view.exercises;
+  // The phone does not know the log before a deleted one, so the last log and the last number stay.
+  const isNewest = sign === 1 && view.date >= (resource.lastLogAt ?? '');
+  const isAdded = sign === 1 ? rows : [];
   return {
     ...resource,
-    minutes: resource.minutes + minutesOf(own),
-    logs: resource.logs + own.length,
-    exercises: addCounts(resource.exercises, rows, rows.filter((row) => row.where.sectionId === null)),
-    ...(isNewest ? { lastLogAt: newest.date, lastSections: newest.sections } : {}),
+    minutes: minutesOf(view, sign, resource.minutes),
+    logs: Math.max(0, resource.logs + sign),
+    exercises: {
+      ...addTried(resource.exercises, rows, sign),
+      lastNumber: highest(resource.exercises.lastNumber, isAdded.filter((row) => row.where.sectionId === null)),
+    },
+    ...(isNewest ? { lastLogAt: view.date, lastSections: view.sections } : {}),
     ...(resource.sections && {
-      sections: resource.sections.map((section) => ({
-        ...section,
-        minutes: section.minutes + minutesOf(own.filter((view) => view.sections.includes(section._id))),
-        exercises: addCounts(
-          section.exercises, rows.filter((row) => row.where.sectionId === section._id), undefined, section.exerciseCount,
-        ),
-      })),
+      sections: resource.sections.map((section) => {
+        const isOwn = (row: StemLog['exercises'][number]) => row.where.sectionId === section._id;
+        const lastNumber = highest(section.exercises.lastNumber, isAdded.filter(isOwn));
+        return {
+          ...section,
+          minutes: view.sections.includes(section._id) ? minutesOf(view, sign, section.minutes) : section.minutes,
+          exercises: { ...addTried(section.exercises, rows.filter(isOwn), sign), lastNumber, count: section.exerciseCount ?? lastNumber },
+        };
+      }),
     }),
   };
 }
 
-/** The computer does not take a rejected log, so that one changes no resource. */
-const acceptedLogs = async () => (await getWaitingLogs()).filter(({ status }) => status === 'pending');
+export function applyNumbers<T extends StemResource & { sections?: StemSection[] }>(resource: T, steps: LogStep[]): T {
+  return signedLogs(steps).reduce((current, [view, sign]) => applyLog(current, view, sign), resource);
+}
 
 export async function withWaitingStudy(resource: StemResourceDetail): Promise<StemResourceDetail> {
   const operations = await countedOperations();
   // The logs and the other changes set the statuses in the order of the user.
   const after = operations.reduce((current, { type, status, payload }) => {
-    if (type === 'stemRecord') return applyToResource(current, { record: payload as unknown as WaitingRecord, status });
+    if (type === 'stemRecord') {
+      const record = payload as unknown as WaitingRecord;
+      if (record.kind !== 'log') return applyToResource(current, { record, status });
+      // An edit without its sections does not change a status.
+      return record.action === 'change' && record.body.sections ? applyStatuses(current, [record.body]) : current;
+    }
     return type === 'stemLog' ? applyStatuses(current, [(payload as unknown as WaitingLog).log]) : current;
   }, resource);
-  return applyNumbers(after, (await acceptedLogs()).map(({ view }) => view));
+  return applyNumbers(after, await waitingSteps());
 }
 
 /** The same for the list, which has the resource with the newest log first. */
 export async function withWaitingNumbers(resources: StemResource[]): Promise<StemResource[]> {
-  const views = (await acceptedLogs()).map(({ view }) => view);
-  if (!views.length) return resources;
+  const steps = await waitingSteps();
+  if (!steps.length) return resources;
   const newest = ({ lastLogAt, createdAt }: StemResource) => (lastLogAt && lastLogAt > createdAt ? lastLogAt : createdAt);
-  return resources.map((resource) => applyNumbers(resource, views)).sort((a, b) => newest(b).localeCompare(newest(a)));
+  return resources.map((resource) => applyNumbers(resource, steps)).sort((a, b) => newest(b).localeCompare(newest(a)));
 }

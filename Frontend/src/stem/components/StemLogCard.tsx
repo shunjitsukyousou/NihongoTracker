@@ -44,7 +44,7 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
     if (
       await confirmDialog(deleteLogsText([log]), { title: 'Delete this log?', destructive: true })
     )
-      remove.mutate({ id: log._id, name: title });
+      remove.mutate({ log, name: title });
   };
 
   return (

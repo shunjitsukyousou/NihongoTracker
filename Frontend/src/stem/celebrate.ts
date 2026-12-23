@@ -1,4 +1,4 @@
-import { getLevelsFn, type LevelNode, type Levels } from '../api/levelsApi';
+import { getSavedLevelsFn, type LevelNode, type Levels } from '../api/levelsApi';
 import { celebrateLog } from '../store/logCelebration';
 import type { ILogCelebration, INamedLevelUp } from '../types';
 import type { TopicTree } from './topicTree';
@@ -27,6 +27,6 @@ export function stemCelebration(xp: number, before: Levels, after: Levels, tree:
 /** Shows the animation for a saved log. Without XP or without the computer, there is none. */
 export async function celebrateStem(xp: number, before: Levels | null, tree: TopicTree) {
   if (Math.round(xp) < 1 || !before) return;
-  const after = await getLevelsFn().catch(() => null);
+  const after = await getSavedLevelsFn().catch(() => null);
   if (after) celebrateLog(stemCelebration(xp, before, after, tree));
 }

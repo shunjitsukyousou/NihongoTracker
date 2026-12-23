@@ -89,7 +89,7 @@ describe('the numbers of waiting logs', () => {
   it('adds the time, the new exercises, and the last section', () => {
     const [first, second] = log.view.exercises;
     const view = { ...log.view, exercises: [{ ...first, result: 'right' as const }, { ...second, source: 'redo' as const }] };
-    const after = applyNumbers(book, [view]);
+    const after = applyNumbers(book, [{ after: view }]);
     expect(after).toMatchObject({ minutes: 90, logs: 3, lastLogAt: '2026-12-22T12:00:00.000Z', lastSections: ['s1'] });
     expect(after.exercises).toEqual({ tried: 5, right: 3, count: null, lastNumber: null });
     expect(after.sections[0]).toMatchObject({ minutes: 80, exercises: { tried: 4, right: 2, count: 6, lastNumber: 6 } });
@@ -98,8 +98,16 @@ describe('the numbers of waiting logs', () => {
 
   it('keeps the last section of a newer log, and other resources', () => {
     const newer = { ...book, lastLogAt: '2026-12-23T00:00:00Z' };
-    expect(applyNumbers(newer, [log.view])).toMatchObject({ minutes: 90, lastLogAt: newer.lastLogAt, lastSections: ['s0'] });
-    expect(applyNumbers(book, [{ ...log.view, resourceId: 'other' }])).toBe(book);
+    expect(applyNumbers(newer, [{ after: log.view }])).toMatchObject({ minutes: 90, lastLogAt: newer.lastLogAt, lastSections: ['s0'] });
+    expect(applyNumbers(book, [{ after: { ...log.view, resourceId: 'other' } }])).toBe(book);
+  });
+
+  it('takes a deleted log away, and moves an edited one', () => {
+    const own = { ...log.view, date: '2026-12-20T12:00:00Z', minutes: 20 };
+    const after = applyNumbers({ ...book, logs: 3 }, [{ before: own }]);
+    expect(after).toMatchObject({ minutes: 10, logs: 2, lastLogAt: book.lastLogAt, lastSections: ['s0'] });
+    expect(after.sections[0]).toMatchObject({ minutes: 0, exercises: { tried: 1, lastNumber: 5 } });
+    expect(applyNumbers(book, [{ before: own, after: { ...own, minutes: 5 } }])).toMatchObject({ minutes: 15, logs: 2 });
   });
 });
 
