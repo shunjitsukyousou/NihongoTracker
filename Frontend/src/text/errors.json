@@ -234,6 +234,7 @@
     "exerciseNumberRequired": "Enter the number of each exercise of the resource.",
     "exerciseTextRequired": "Write where each wrong or unsure exercise is, so you can find it for a review.",
     "exerciseTopicRequired": "Select a topic for each exercise.",
+    "goalDates": "The last day must be today or later, and not before the first day.",
     "goalExists": "You already have a goal of this kind. Change that one.",
     "goalNotFound": "Goal not found.",
     "goalTarget": "Enter a whole number from 1 to {{max}}.",

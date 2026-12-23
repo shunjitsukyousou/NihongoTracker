@@ -247,7 +247,7 @@ pub struct Settings {
     pub other: Other,
 }
 
-/// An amount of STEM study that the user wants to reach each day or each week.
+/// An amount of STEM study that the user wants to reach each day, each week, or until a date.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Goal {
@@ -258,8 +258,16 @@ pub struct Goal {
     /// `None` counts all STEM study.
     #[serde(default)]
     pub topic: Option<String>,
-    /// `daily` or `weekly`.
+    /// Only a goal with a date can have a resource. It has no topic then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource: Option<String>,
+    /// `daily`, `weekly`, or `dated`.
     pub period: String,
+    /// The first and the last day of a goal with a date. Both count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<NaiveDate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<NaiveDate>,
     pub target: i64,
     #[serde(with = "date")]
     pub created_at: DateTime<Utc>,

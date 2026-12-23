@@ -357,20 +357,20 @@ async fn goal_list(State(stem): State<Stem>) -> Json<Vec<GoalView>> {
 }
 
 /// The goal after a change, with its progress.
-fn goal_answer(stem: &Stem, change: impl FnOnce(&mut Store) -> Result<String>) -> Result<Json<GoalView>> {
+fn goal_answer(stem: &Stem, change: impl FnOnce(&mut Store, NaiveDate) -> Result<String>) -> Result<Json<GoalView>> {
     let starts_on = (stem.week)();
     let (mut store, schedule) = stem.with_schedule();
-    let id = change(&mut store)?;
+    let id = change(&mut store, schedule.day_of(chrono::Utc::now()))?;
     let goal = goals::list(&store, &schedule, starts_on).into_iter().find(|goal| goal.id == id);
     goal.map(Json).ok_or_else(|| Error::internal("The saved goal is missing"))
 }
 
 async fn add_goal(State(stem): State<Stem>, Body(body): Body) -> Created<GoalView> {
-    Ok((StatusCode::CREATED, goal_answer(&stem, |store| goals::create(store, &body))?))
+    Ok((StatusCode::CREATED, goal_answer(&stem, |store, today| goals::create(store, &body, today))?))
 }
 
 async fn change_goal(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<GoalView> {
-    goal_answer(&stem, |store| goals::update(store, &id, &body).map(|()| id.clone()))
+    goal_answer(&stem, |store, today| goals::update(store, &id, &body, today).map(|()| id.clone()))
 }
 
 async fn delete_goal(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {

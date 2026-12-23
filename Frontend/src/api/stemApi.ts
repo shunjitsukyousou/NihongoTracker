@@ -289,7 +289,7 @@ export async function getStemGoalsFn() {
   return (await api.get<StemGoal[]>('stem/goals')).data;
 }
 
-export async function addStemGoalFn(goal: Required<GoalChange>) {
+export async function addStemGoalFn(goal: GoalChange) {
   return (await api.post<StemGoal>('stem/goals', goal)).data;
 }
 

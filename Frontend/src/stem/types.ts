@@ -49,6 +49,7 @@ export type GoalMetric = (typeof GOAL_METRICS)[number];
 export const GOAL_PERIODS = [
   'daily',
   'weekly',
+  'dated',
 ] as const;
 export type GoalPeriod = (typeof GOAL_PERIODS)[number];
 
@@ -637,12 +638,30 @@ export type SettingsChange = {
   desiredRetention?: number;
 };
 
-/** A goal with its progress of today or of this week. */
+/** The dates of a goal, and the pace that the user needs. All days include the last one. */
+export type GoalDates = {
+  start: string;
+  end: string;
+  hasStarted: boolean;
+  /** The days from today, or from the first day when that is later. 0 after the last day. */
+  daysLeft: number;
+  /** What each of these days needs, computed at the start of today, so study of today does not change it. */
+  perDay: number;
+  today: number;
+  /** Whether the progress has the even part of the days before today. */
+  isOnTrack: boolean;
+};
+
+/** A goal with its progress of today, of this week, or of its dates. */
 export type StemGoal = {
   _id: string;
   metric: GoalMetric;
-  /** Null counts all STEM study. */
+  /** Null counts all STEM study, or only the resource when the goal has one. */
   topic: string | null;
+  resource: string | null;
+  resourceTitle: string | null;
+  /** Null for a daily or a weekly goal. */
+  dates: GoalDates | null;
   period: GoalPeriod;
   target: number;
   progress: number;
@@ -653,5 +672,10 @@ export type GoalChange = {
   metric?: GoalMetric;
   period?: GoalPeriod;
   topic?: string | null;
+  /** Only for a goal with a date. The goal has no topic then. */
+  resource?: string | null;
+  /** The first and the last day, such as `2027-03-01`. */
+  start?: string | null;
+  end?: string | null;
   target?: number;
 };

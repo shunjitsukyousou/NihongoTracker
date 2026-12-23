@@ -90,3 +90,54 @@ async fn a_goal_follows_its_topic() {
     app.call("DELETE", &format!("/topics/{algebra}"), json!({})).await;
     assert_eq!(goal().await["topic"], json!(math));
 }
+
+/// A day some days from today, as the requests name it.
+fn day(from_today: i64) -> String {
+    (Utc::now().date_naive() + Duration::days(from_today)).to_string()
+}
+
+#[tokio::test]
+async fn a_goal_with_a_date_has_the_pace_of_each_day() {
+    let app = computer();
+    let math = app.topic("Math").await;
+    let book = app.add_book(&[&math]).await;
+    let goal = json!({ "metric": "minutes", "period": "dated", "resource": book, "topic": math, "start": day(-4), "end": day(5), "target": 100 });
+    let goal = app.call("POST", "/goals", goal).await;
+    assert_eq!((&goal["resourceTitle"], &goal["topic"]), (&json!("Concrete Mathematics"), &Value::Null));
+    let dates = async || -> Value { app.get("/goals").await[0].clone() };
+    let of = |goal: &Value| ["daysLeft", "perDay", "today", "isOnTrack"].map(|field| goal["dates"][field].clone());
+    // Four of ten days are over.
+    assert_eq!(of(&dates().await), [json!(6), json!(17), json!(0), json!(false)]);
+    let log = |minutes: i64, days: u64, book: Value| json!({ "minutes": minutes, "date": noon(days), "topics": [math], "resourceId": book });
+    for (minutes, days, of_book) in [(28, 2, json!(book)), (99, 9, json!(book)), (99, 1, Value::Null)] {
+        app.call("POST", "/logs", log(minutes, days, of_book)).await;
+    }
+    assert_eq!(of(&dates().await), [json!(6), json!(12), json!(0), json!(false)]);
+    // The study of today does not change what today needs.
+    app.call("POST", "/logs", log(12, 0, json!(book))).await;
+    let after = dates().await;
+    assert_eq!((of(&after), &after["progress"]), ([json!(6), json!(12), json!(12), json!(true)], &json!(40)));
+    app.call("POST", "/logs", log(80, 3, json!(book))).await;
+    assert_eq!(of(&dates().await)[1], json!(0), "the goal is reached");
+    // The goal keeps the study of a deleted resource.
+    app.call("DELETE", &format!("/resources/{book}"), json!({})).await;
+    assert_eq!(dates().await["progress"], json!(120));
+}
+
+#[tokio::test]
+async fn a_goal_with_a_date_checks_its_dates() {
+    let app = computer();
+    let with = |start: i64, end: i64| json!({ "metric": "exercises", "period": "dated", "start": day(start), "end": day(end), "target": 300 });
+    for body in [with(2, 1), with(-9, -1), with(0, 9000), json!({ "metric": "minutes", "period": "dated", "target": 5 })] {
+        assert_eq!(app.fails("POST", "/goals", body).await, (400, "stem.goalDates".into()));
+    }
+    // A goal can start later, and two goals can have the same place.
+    let planned = app.call("POST", "/goals", with(3, 12)).await;
+    assert_eq!((&planned["dates"]["daysLeft"], &planned["dates"]["perDay"], &planned["dates"]["isOnTrack"]), (&json!(10), &json!(30), &json!(true)));
+    assert_eq!(planned["dates"]["hasStarted"], json!(false));
+    app.call("POST", "/goals", with(0, 12)).await;
+    let short = json!({ "metric": "minutes", "period": "dated", "start": day(0), "end": day(1), "target": 2881 });
+    assert_eq!(app.fails("POST", "/goals", short).await, (400, "stem.goalTarget".into()));
+    let weekly = app.call("PATCH", &format!("/goals/{}", id(&planned)), json!({ "period": "weekly" })).await;
+    assert_eq!(weekly["dates"], Value::Null);
+}
