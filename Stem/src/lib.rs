@@ -6,6 +6,7 @@ mod api;
 mod contract;
 mod error;
 mod exercises;
+mod goals;
 mod input;
 mod logs;
 mod model;

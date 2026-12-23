@@ -14,7 +14,8 @@ Nobody has tried these outside the automatic tests yet.
 
 ## After phase 5
 
-- [ ] Goals for STEM minutes and exercises, then combined goals
+- [ ] Goals with a date for STEM ("300 Calculus exercises by March 1"), for a topic or a resource, with the pace that the user needs. The owner agreed to it (2026-12-22)
+- [ ] Combined goals: one goal for the time of both sides, after the goals with a date
 - [ ] CSV export of STEM data
 - [ ] Programming as a subject
 - [ ] STEM in Wrapped and Insights

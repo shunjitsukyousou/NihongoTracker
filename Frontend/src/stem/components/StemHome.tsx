@@ -13,6 +13,7 @@ import ActiveResources from './ActiveResources';
 import NewResourceButton from './NewResourceButton';
 import StartTimerButton from './StartTimerButton';
 import StemLogCard from './StemLogCard';
+import StemGoals, { GoalTiles } from './StemGoals';
 import StemLevels from './StemLevels';
 import StudyNumbers from './StudyNumbers';
 
@@ -91,6 +92,7 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
         <>
           <StemLevels />
           <StudyNumbers boxClass="surface" wide />
+          <StemGoals />
           <Part title="Active resources" to="/stem/resources">
             {active.length ? (
               <div className="surface overflow-hidden">
@@ -141,13 +143,16 @@ export function StemBlock() {
         ) : isNew ? (
           <FirstUse />
         ) : (
-          <div className={active.length ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
-            <StudyNumbers boxClass="surface-muted" />
-            {active.length > 0 && (
-              <div className="surface-muted overflow-hidden">
-                <ActiveResources resources={active} />
-              </div>
-            )}
+          <div className="space-y-4">
+            <div className={active.length ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
+              <StudyNumbers boxClass="surface-muted" />
+              {active.length > 0 && (
+                <div className="surface-muted overflow-hidden">
+                  <ActiveResources resources={active} />
+                </div>
+              )}
+            </div>
+            <GoalTiles boxClass="surface-muted" />
           </div>
         ))}
     </section>

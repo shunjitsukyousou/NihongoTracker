@@ -247,6 +247,26 @@ pub struct Settings {
     pub other: Other,
 }
 
+/// An amount of STEM study that the user wants to reach each day or each week.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Goal {
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// `minutes` or `exercises`.
+    pub metric: String,
+    /// `None` counts all STEM study.
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// `daily` or `weekly`.
+    pub period: String,
+    pub target: i64,
+    #[serde(with = "date")]
+    pub created_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 /// A problem that the user tried. It exists for the user only while it has an attempt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -49,10 +49,16 @@ pub fn metric(goal: &Value) -> usize {
     METRICS.iter().position(|name| goal["type"] == *name).unwrap_or(0)
 }
 
+/// The day that starts a week: 0 for Sunday, 1 for Monday.
+pub fn week_starts_on(store: &Store) -> u32 {
+    let day = owner(store)["settings"]["weekStartsOn"].as_u64().unwrap_or(1);
+    u32::try_from(day).unwrap_or(1)
+}
+
 /// The first day of the week, with the start of the week from the settings.
 pub fn week_start(store: &Store, today: NaiveDate) -> NaiveDate {
-    let first = owner(store)["settings"]["weekStartsOn"].as_i64().unwrap_or(1);
-    let since = (i64::from(today.weekday().num_days_from_sunday()) - first).rem_euclid(7) as u64;
+    let first = week_starts_on(store);
+    let since = (i64::from(today.weekday().num_days_from_sunday()) - i64::from(first)).rem_euclid(7) as u64;
     today - Days::new(since)
 }
 

@@ -590,7 +590,7 @@ mod tests {
             use tower::ServiceExt;
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
-            let response = stem.routes::<()>(|| crate::day::DayRule::new("UTC", 0)).oneshot(request).await.unwrap();
+            let response = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1)).oneshot(request).await.unwrap();
             serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
         }
         let remote = Memory::default();

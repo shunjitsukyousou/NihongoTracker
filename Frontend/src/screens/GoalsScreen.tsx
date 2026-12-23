@@ -2,9 +2,13 @@ import { useOutletContext } from 'react-router-dom';
 import { OutletProfileContextType } from '../types';
 import ImmersionGoals from '../components/ImmersionGoals';
 import ImmersionPlanner from '../components/ImmersionPlanner';
+import StudyScopeSwitch from '../components/StudyScopeSwitch';
+import StemGoals from '../stem/components/StemGoals';
+import { useStudyScope } from '../store/studyScope';
 
 function GoalsScreen() {
   const { username } = useOutletContext<OutletProfileContextType>();
+  const scope = useStudyScope();
 
   return (
     <div className="min-h-screen bg-base-200">
@@ -15,14 +19,20 @@ function GoalsScreen() {
               <h1 className="text-3xl font-bold text-base-content mb-2">
                 {username}'s Goals
               </h1>
-              <p className="text-base-content/70">Set and track your daily and custom period immersion goals</p>
+              <p className="text-base-content/70">Set and track your goals</p>
             </div>
+            <StudyScopeSwitch />
           </div>
         </div>
 
-        <div className="mb-8">
-          <ImmersionGoals username={username} />
-          <ImmersionPlanner />
+        <div className="mb-8 space-y-8">
+          {scope !== 'languages' && <StemGoals title="STEM goals" />}
+          {scope !== 'stem' && (
+            <div>
+              <ImmersionGoals username={username} />
+              <ImmersionPlanner />
+            </div>
+          )}
         </div>
 
       </div>

@@ -13,13 +13,13 @@ use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::times::MadeAt;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, input, logs, resources, topics};
+use crate::{exercises, goals, input, logs, resources, topics};
 
 const PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
@@ -31,16 +31,24 @@ const MAX_AGE: i64 = 10 * 366 * 86_400_000;
 pub struct Stem {
     store: Arc<Mutex<Store>>,
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
+    week: Arc<dyn Fn() -> u32 + Send + Sync>,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())) }
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1) }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
     pub fn with_days(mut self, days: impl Fn() -> DayOf + Send + Sync + 'static) -> Self {
         self.days = Arc::new(days);
+        self
+    }
+
+    /// Sets the first day of a week of the host: 0 for Sunday, 1 for Monday. Without it, a week starts
+    /// on Monday.
+    pub fn with_week(mut self, starts_on: impl Fn() -> u32 + Send + Sync + 'static) -> Self {
+        self.week = Arc::new(starts_on);
         self
     }
 
@@ -341,6 +349,35 @@ async fn change_settings(State(stem): State<Stem>, Body(body): Body) -> Answer<S
     Ok(Json(reviews::read_settings(&store)))
 }
 
+/// The host can lock its own store for the first day of the week, so that comes before this store.
+async fn goal_list(State(stem): State<Stem>) -> Json<Vec<GoalView>> {
+    let starts_on = (stem.week)();
+    let (store, schedule) = stem.with_schedule();
+    Json(goals::list(&store, &schedule, starts_on))
+}
+
+/// The goal after a change, with its progress.
+fn goal_answer(stem: &Stem, change: impl FnOnce(&mut Store) -> Result<String>) -> Result<Json<GoalView>> {
+    let starts_on = (stem.week)();
+    let (mut store, schedule) = stem.with_schedule();
+    let id = change(&mut store)?;
+    let goal = goals::list(&store, &schedule, starts_on).into_iter().find(|goal| goal.id == id);
+    goal.map(Json).ok_or_else(|| Error::internal("The saved goal is missing"))
+}
+
+async fn add_goal(State(stem): State<Stem>, Body(body): Body) -> Created<GoalView> {
+    Ok((StatusCode::CREATED, goal_answer(&stem, |store| goals::create(store, &body))?))
+}
+
+async fn change_goal(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<GoalView> {
+    goal_answer(&stem, |store| goals::update(store, &id, &body).map(|()| id.clone()))
+}
+
+async fn delete_goal(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    goals::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router<S>(stem: Stem) -> Router<S> {
     Router::new()
         .route("/topics", get(topic_list).post(add_topic))
@@ -362,6 +399,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/goals", get(goal_list).post(add_goal))
+        .route("/goals/{id}", patch(change_goal).delete(delete_goal))
         .route("/settings", get(settings).patch(change_settings))
         .with_state(stem)
 }

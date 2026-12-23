@@ -56,7 +56,11 @@ test('times a session, and logs it', async ({ page, request }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: 'Open session' })).toBeVisible();
   await page.getByRole('link', { name: 'Log session' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^(Log|Create log|Save)/i }).last().click();
+  // The form gets the title and the time after it opens, and its buttons move then.
+  const form = page.getByRole('dialog');
+  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
+  await expect(form.getByRole('button', { name: 'Book', exact: true })).toBeVisible();
+  await form.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(0);
   await expect.poll(async () => (await (await request.get('/api/users/learner/logs')).json()).length).toBe(2);
 });
@@ -64,7 +68,7 @@ test('times a session, and logs it', async ({ page, request }) => {
 test('has no page that is wider than a phone', async ({ page, request }) => {
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats'];
+  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
