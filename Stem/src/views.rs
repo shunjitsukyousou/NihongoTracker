@@ -270,6 +270,24 @@ pub struct ReviewList {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct InsightMonth {
+    /// Such as `2026-12`.
+    pub month: String,
+    /// The first tries.
+    pub exercises: usize,
+    pub right: usize,
+    /// All later tries.
+    pub reviews: usize,
+    pub reviews_right: usize,
+    /// All tries of the logs that have a time.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub exercises_per_hour: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct WrappedDay {
     pub day: String,

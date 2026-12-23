@@ -1,22 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { ChartData, Point } from "chart.js";
-import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  BellRing,
-  Gauge,
-  Info,
-  Mountain,
-  Scale,
-} from "lucide-react";
-import {
-  compareInsightPeriodsFn,
-  getInsightsFn,
-  updateInsightsDigestFn,
-} from "../../api/insightsApi";
+import { Gauge, Info, Mountain } from "lucide-react";
+import { compareInsightPeriodsFn, getInsightsFn } from "../../api/insightsApi";
 import type {
   IInsightsComfortTimeline,
   IInsightsComparisonResponse,
@@ -24,187 +11,29 @@ import type {
   IInsightsSpeedComparison,
   IInsightsSpeedPoint,
 } from "../../types";
-import { useTimezone } from "../../hooks/useTimezone";
-import { useThemeColors } from "../../hooks/useThemeColors";
 import { getMediaTypeColor } from "../../constants/mediaColors";
+import { useMonthLabels } from "../../hooks/useMonthLabels";
+import { useThemeColors } from "../../hooks/useThemeColors";
+import { useStatsLanguage } from "../../store/statsLanguage";
+import type { PeriodPair } from "../../utils/comparePeriods";
 import { getLogTypeLabel } from "../../utils/logTypes";
-import {
-  getDayKeyInTimezone,
-  getLocale,
-  shiftByDayStart,
-} from "../../utils/timezone";
-import { numberWithCommas } from "../../utils/utils";
-import LineChart from "../LineChart";
-import DropdownSelect from "../ui/DropdownSelect";
-import DatePickerInput from "../ui/DatePickerInput";
-import { Skeleton } from "../ui/Skeleton";
-import { useStatsLanguage } from '../../store/statsLanguage';
 import { plural } from "../../utils/plural";
+import { numberWithCommas } from "../../utils/utils";
+import { hoursText } from "../../utils/yearText";
+import LineChart from "../LineChart";
+import { Skeleton } from "../ui/Skeleton";
+import ChangeBadge from "./ChangeBadge";
+import ComparePeriods, {
+  CompareBars,
+  CompareTable,
+  type CompareRow,
+} from "./ComparePeriods";
+import DigestCard from "./DigestCard";
 
 const COMPARE_MONTHS = [3, 6, 12] as const;
 const BAND_COLORS = ["success", "info", "primary", "warning", "error"] as const;
 
-type PresetId =
-  | "monthVsLastYear"
-  | "monthVsLastMonth"
-  | "quarterVsLastQuarter"
-  | "quarterVsLastYear"
-  | "yearVsLastYear"
-  | "custom";
-
-const PRESET_LABELS: Record<PresetId, string> = {
-  monthVsLastYear: "This month vs same month last year",
-  monthVsLastMonth: "This month vs last month",
-  quarterVsLastQuarter: "This quarter vs last quarter",
-  quarterVsLastYear: "This quarter vs same quarter last year",
-  yearVsLastYear: "This year vs last year",
-  custom: "Custom periods",
-};
-
-const PRESETS: PresetId[] = [
-  "monthVsLastYear",
-  "monthVsLastMonth",
-  "quarterVsLastQuarter",
-  "quarterVsLastYear",
-  "yearVsLastYear",
-  "custom",
-];
-
-// ─── Date helpers on YYYY-MM-DD keys ─────────────────────────────────────────
-
-function toUtc(key: string): Date {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
-}
-
-function toKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function keyFrom(year: number, monthIndex: number, day: number): string {
-  return toKey(new Date(Date.UTC(year, monthIndex, day)));
-}
-
-function daysInMonth(year: number, monthIndex: number): number {
-  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-}
-
-function addDays(key: string, days: number): string {
-  const date = toUtc(key);
-  date.setUTCDate(date.getUTCDate() + days);
-  return toKey(date);
-}
-
-function dayOffset(from: string, to: string): number {
-  return Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / 86400000);
-}
-
-/** Clamp a day to the length of a month, so a 31st maps to the 30th. */
-function sameDayInMonth(year: number, monthIndex: number, day: number): string {
-  const normalized = new Date(Date.UTC(year, monthIndex, 1));
-  const y = normalized.getUTCFullYear();
-  const m = normalized.getUTCMonth();
-  return keyFrom(y, m, Math.min(day, daysInMonth(y, m)));
-}
-
-interface PeriodPair {
-  aStart: string;
-  aEnd: string;
-  bStart: string;
-  bEnd: string;
-}
-
-/**
- * Presets compare periods to date: both periods cover the same number of days.
- * A partial current period is then compared fairly with a finished period.
- */
-function presetPeriods(
-  preset: Exclude<PresetId, "custom">,
-  today: string,
-): PeriodPair {
-  const date = toUtc(today);
-  const year = date.getUTCFullYear();
-  const month = date.getUTCMonth();
-  const day = date.getUTCDate();
-  const monthStart = keyFrom(year, month, 1);
-  const quarterStart = keyFrom(year, Math.floor(month / 3) * 3, 1);
-
-  const sameLength = (start: string, baseStart: string) =>
-    addDays(baseStart, dayOffset(start, today));
-
-  switch (preset) {
-    case "monthVsLastYear":
-      return {
-        aStart: monthStart,
-        aEnd: today,
-        bStart: keyFrom(year - 1, month, 1),
-        bEnd: sameDayInMonth(year - 1, month, day),
-      };
-    case "monthVsLastMonth":
-      return {
-        aStart: monthStart,
-        aEnd: today,
-        bStart: keyFrom(year, month - 1, 1),
-        bEnd: sameDayInMonth(year, month - 1, day),
-      };
-    case "quarterVsLastQuarter": {
-      const quarterMonth = Math.floor(month / 3) * 3;
-      const base = keyFrom(year, quarterMonth - 3, 1);
-      const end = sameLength(quarterStart, base);
-      const lastDay = addDays(quarterStart, -1);
-      return {
-        aStart: quarterStart,
-        aEnd: today,
-        bStart: base,
-        bEnd: end > lastDay ? lastDay : end,
-      };
-    }
-    case "quarterVsLastYear": {
-      const quarterMonth = Math.floor(month / 3) * 3;
-      const base = keyFrom(year - 1, quarterMonth, 1);
-      const end = sameLength(quarterStart, base);
-      return { aStart: quarterStart, aEnd: today, bStart: base, bEnd: end };
-    }
-    case "yearVsLastYear":
-      return {
-        aStart: keyFrom(year, 0, 1),
-        aEnd: today,
-        bStart: keyFrom(year - 1, 0, 1),
-        bEnd: sameDayInMonth(year - 1, month, day),
-      };
-  }
-}
-
 // ─── Small display pieces ────────────────────────────────────────────────────
-
-function ChangeBadge({
-  value,
-  unit = "%",
-}: {
-  value: number | null;
-  unit?: string;
-}) {
-  if (value === null) {
-    return <span className="badge badge-ghost badge-sm">-</span>;
-  }
-  const rounded = Math.round(value * 10) / 10;
-  const className =
-    rounded > 0
-      ? "badge badge-success badge-soft badge-sm"
-      : rounded < 0
-        ? "badge badge-error badge-soft badge-sm"
-        : "badge badge-ghost badge-sm";
-  const Icon =
-    rounded > 0 ? ArrowUpRight : rounded < 0 ? ArrowDownRight : ArrowRight;
-  return (
-    <span className={`${className} gap-1 tabular-nums`}>
-      <Icon className="h-3 w-3" />
-      {rounded > 0 ? "+" : ""}
-      {rounded}
-      {unit}
-    </span>
-  );
-}
 
 function StatTile({
   label,
@@ -226,25 +55,9 @@ function StatTile({
   );
 }
 
-function useMonthLabels(months: string[]) {
-  return useMemo(() => {
-    const formatter = new Intl.DateTimeFormat(getLocale(), {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-    return months.map((key) => {
-      const [year, month] = key.split("-").map(Number);
-      return formatter.format(new Date(Date.UTC(year, month - 1, 1)));
-    });
-  }, [months]);
-}
-
 function speedSeries(points: IInsightsSpeedPoint[]) {
   return points.map((point) => point.charsPerHour);
 }
-
-// ─── Locked state ────────────────────────────────────────────────────────────
 
 // ─── Reading speed ───────────────────────────────────────────────────────────
 
@@ -496,49 +309,15 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
   );
 }
 
-// ─── Period comparison ───────────────────────────────────────────────────────
-
-function PeriodComparisonCard() {
-  const { timezone, dayStartHour } = useTimezone();
-  const today = useMemo(
-    () =>
-      getDayKeyInTimezone(shiftByDayStart(new Date(), dayStartHour), timezone),
-    [timezone, dayStartHour],
-  );
-  const [preset, setPreset] = useState<PresetId>("monthVsLastYear");
-  const [custom, setCustom] = useState<PeriodPair>(() =>
-    presetPeriods("monthVsLastMonth", today),
-  );
-  const periods = preset === "custom" ? custom : presetPeriods(preset, today);
-  const valid =
-    Boolean(periods.aStart && periods.aEnd && periods.bStart && periods.bEnd) &&
-    periods.aStart <= periods.aEnd &&
-    periods.bStart <= periods.bEnd;
-
+function LanguageComparison({ periods }: { periods: PeriodPair }) {
   const statsLanguage = useStatsLanguage();
   const query = useQuery({
     queryKey: ["insights", "compare", periods, statsLanguage],
     queryFn: () => compareInsightPeriodsFn({ ...periods, language: statsLanguage }),
-    enabled: valid,
     staleTime: 60_000,
   });
 
-  const dateFormatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat(getLocale(), {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
-    [],
-  );
-  const range = (start: string, end: string) =>
-    `${dateFormatter.format(toUtc(start))} - ${dateFormatter.format(toUtc(end))}`;
-  const hours = (minutes: number) =>
-    `${numberWithCommas(Math.round((minutes / 60) * 10) / 10)} h`;
-
-  const rows = (data: IInsightsComparisonResponse) => [
+  const rows = (data: IInsightsComparisonResponse): CompareRow[] => [
     {
       key: "xp",
       label: "XP",
@@ -549,22 +328,22 @@ function PeriodComparisonCard() {
     {
       key: "time",
       label: "Immersion time",
-      a: hours(data.a.time),
-      b: hours(data.b.time),
+      a: hoursText(data.a.time),
+      b: hoursText(data.b.time),
       change: data.change.time,
     },
     {
       key: "reading",
       label: "Reading time",
-      a: hours(data.a.readingTime),
-      b: hours(data.b.readingTime),
+      a: hoursText(data.a.readingTime),
+      b: hoursText(data.b.readingTime),
       change: undefined,
     },
     {
       key: "listening",
       label: "Listening time",
-      a: hours(data.a.listeningTime),
-      b: hours(data.b.listeningTime),
+      a: hoursText(data.a.listeningTime),
+      b: hoursText(data.b.listeningTime),
       change: undefined,
     },
     {
@@ -613,229 +392,20 @@ function PeriodComparisonCard() {
         const a = data.a.byType.find((entry) => entry.type === type)?.time ?? 0;
         const b = data.b.byType.find((entry) => entry.type === type)?.time ?? 0;
         const key = getLogTypeLabel(type);
-        return { type, label: key ?? type, a, b };
+        return { key: type, label: key ?? type, a, b };
       })
       .sort((first, second) => second.a + second.b - (first.a + first.b));
   };
 
+  if (query.isLoading) return <Skeleton className="h-64 w-full" />;
+  if (query.isError || !query.data) {
+    return <p className="text-sm text-error">The comparison could not be loaded. Each period can be at most two years long.</p>;
+  }
   return (
-    <section className="card surface">
-      <div className="card-body gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="card-title">
-            <Scale className="h-5 w-5" />
-            Compare periods
-          </h2>
-          <DropdownSelect
-            className="btn btn-outline btn-sm w-full sm:w-80"
-            value={preset}
-            onChange={(event) => setPreset(event.target.value as PresetId)}
-            aria-label="Comparison"
-          >
-            {PRESETS.map((id) => (
-              <option key={id} value={id}>
-                {PRESET_LABELS[id]}
-              </option>
-            ))}
-          </DropdownSelect>
-        </div>
-
-        {preset === "custom" && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(["a", "b"] as const).map((side) => (
-              <div
-                key={side}
-                className="surface-muted space-y-2 rounded-box p-3"
-              >
-                <div className="text-sm font-semibold">
-                  {side === "a" ? "Period A" : "Period B"}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <DatePickerInput
-                    size="sm"
-                    ariaLabel="Start date"
-                    value={custom[`${side}Start`]}
-                    max={today}
-                    onChange={(value) =>
-                      setCustom((previous) => ({
-                        ...previous,
-                        [`${side}Start`]: value,
-                      }))
-                    }
-                  />
-                  <DatePickerInput
-                    size="sm"
-                    ariaLabel="End date"
-                    value={custom[`${side}End`]}
-                    max={today}
-                    onChange={(value) =>
-                      setCustom((previous) => ({
-                        ...previous,
-                        [`${side}End`]: value,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!valid ? (
-          <p className="text-sm text-error">Each period needs a start date on or before its end date.</p>
-        ) : query.isLoading ? (
-          <Skeleton className="h-64 w-full" />
-        ) : query.isError || !query.data ? (
-          <p className="text-sm text-error">The comparison could not be loaded. Each period can be at most two years long.</p>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="table table-sm">
-                <thead>
-                  <tr>
-                    <th />
-                    <th>
-                      <div>Period A</div>
-                      <div className="font-normal text-base-content/70">
-                        {range(query.data.a.startKey, query.data.a.endKey)}
-                      </div>
-                    </th>
-                    <th>
-                      <div>Period B</div>
-                      <div className="font-normal text-base-content/70">
-                        {range(query.data.b.startKey, query.data.b.endKey)}
-                      </div>
-                    </th>
-                    <th>Change</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows(query.data).map((row) => (
-                    <tr key={row.key}>
-                      <td className="text-base-content/70">{row.label}</td>
-                      <td className="font-semibold tabular-nums">{row.a}</td>
-                      <td className="tabular-nums">{row.b}</td>
-                      <td>
-                        {row.change !== undefined ? (
-                          <ChangeBadge value={row.change} />
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {typeRows(query.data).length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-base-content/70">
-                  Time by media type
-                </h3>
-                {typeRows(query.data).map((row) => {
-                  const max = Math.max(row.a, row.b, 1);
-                  return (
-                    <div
-                      key={row.type}
-                      className="grid grid-cols-[6rem_1fr] items-center gap-3 text-sm"
-                    >
-                      <span className="truncate">{row.label}</span>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <progress
-                            className="progress progress-primary h-2 flex-1"
-                            value={row.a}
-                            max={max}
-                          />
-                          <span className="w-16 text-right tabular-nums">
-                            {hours(row.a)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <progress
-                            className="progress h-2 flex-1 opacity-60"
-                            value={row.b}
-                            max={max}
-                          />
-                          <span className="w-16 text-right tabular-nums text-base-content/70">
-                            {hours(row.b)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// ─── Digest settings ─────────────────────────────────────────────────────────
-
-function DigestCard({ data }: { data: IInsightsResponse }) {
-  const queryClient = useQueryClient();
-  const update = useMutation({
-    mutationFn: updateInsightsDigestFn,
-    onSuccess: (digest) => {
-      queryClient.setQueriesData<IInsightsResponse>(
-        { queryKey: ["insights", "overview"] },
-        (previous) => (previous ? { ...previous, digest } : previous),
-      );
-    },
-  });
-  const options = [
-    {
-      key: "weekly",
-      label: "Weekly summary",
-      description: "Sent at the start of each week, after 9:00 in your time zone.",
-    },
-    {
-      key: "monthly",
-      label: "Monthly summary",
-      description: "Sent on the first day of each month, after 9:00 in your time zone.",
-    },
-  ] as const;
-
-  return (
-    <section className="card surface">
-      <div className="card-body gap-4">
-        <h2 className="card-title">
-          <BellRing className="h-5 w-5" />
-          Summary notifications
-        </h2>
-        <p className="text-sm text-base-content/70">
-          Get a summary of your immersion, achievements, and trends as a notification.
-        </p>
-        <ul className="flex flex-col gap-3">
-          {options.map((option) => (
-            <li key={option.key}>
-              <label className="flex cursor-pointer items-start justify-between gap-4">
-                <span>
-                  <span className="block font-medium">{option.label}</span>
-                  <span className="block text-sm text-base-content/70">
-                    {option.description}
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="toggle toggle-primary"
-                  checked={data.digest[option.key]}
-                  disabled={update.isPending}
-                  onChange={(event) =>
-                    update.mutate({ [option.key]: event.target.checked })
-                  }
-                />
-              </label>
-            </li>
-          ))}
-        </ul>
-        {update.isError && (
-          <p className="text-sm text-error">Your summary settings could not be saved.</p>
-        )}
-      </div>
-    </section>
+    <>
+      <CompareTable periods={periods} rows={rows(query.data)} />
+      <CompareBars title="Time by media type" rows={typeRows(query.data)} />
+    </>
   );
 }
 
@@ -869,8 +439,10 @@ export default function InsightsSection() {
             onCompareMonthsChange={setCompareMonths}
           />
           <ComfortCard data={query.data} />
-          <PeriodComparisonCard />
-          <DigestCard data={query.data} />
+          <ComparePeriods>
+            {(periods) => <LanguageComparison periods={periods} />}
+          </ComparePeriods>
+          <DigestCard digest={query.data.digest} />
         </>
       )}
     </div>

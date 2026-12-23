@@ -8,6 +8,7 @@ import PeriodPicker from '../../components/PeriodPicker';
 import StreakList from '../../components/StreakList';
 import TimeChart from '../../components/TimeChart';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
@@ -25,14 +26,39 @@ import { useStemResources, useStemTopics } from '../queries';
 import type { TopicTree } from '../topicTree';
 import { RESOURCE_KINDS, type StatsDay, type StemStats as Stats, type StemTopic, type TopicStats } from '../types';
 import { useAddressFilters } from '../useAddressFilters';
+import StemInsights from './StemInsights';
 import TopicDot from './TopicDot';
 import TopicFilter from './TopicFilter';
 
 const SHOWN_ROWS = 8;
 const partText = (part: number, all: number) => accuracyText({ tried: all, right: part }) ?? '-';
 
-/** The STEM statistics of a period, with filters in the address. */
+/** The STEM statistics, and the insights. The address has the open part, as for the languages. */
 export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean }) {
+  const { params, set } = useAddressFilters();
+  const isInsights = params.get('tab') === 'insights';
+  return (
+    <div className="space-y-6">
+      <div className="join" role="group" aria-label="Part of the statistics">
+        {[false, true].map((insights) => (
+          <button
+            key={String(insights)}
+            type="button"
+            aria-pressed={insights === isInsights}
+            className={insights === isInsights ? BTN.segmentActive : BTN.segment}
+            onClick={() => set('tab', insights ? 'insights' : null)}
+          >
+            {insights ? 'Insights' : 'Overview'}
+          </button>
+        ))}
+      </div>
+      {isInsights ? <StemInsights /> : <Overview hasPeriod={hasPeriod} />}
+    </div>
+  );
+}
+
+/** The numbers of a period, with filters in the address. */
+function Overview({ hasPeriod }: { hasPeriod: boolean }) {
   const { today, period, range, requested, typed, setPeriod } = usePeriod();
   const { params, set } = useAddressFilters();
   const { data: resources = [] } = useStemResources();

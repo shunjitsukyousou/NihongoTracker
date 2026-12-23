@@ -155,7 +155,9 @@ impl App {
         let app = self.clone();
         tokio::spawn(async move {
             loop {
-                app.send_digests();
+                if let Err(error) = app.send_digests(Utc::now()) {
+                    crate::problems::report(format!("Insights digests failed: {error}"));
+                }
                 tokio::time::sleep(DIGEST_INTERVAL).await;
             }
         });
@@ -171,10 +173,9 @@ impl App {
         });
     }
 
-    fn send_digests(&self) {
-        if let Err(error) = crate::digest::run(&mut self.store(), Utc::now()) {
-            crate::problems::report(format!("Insights digests failed: {error}"));
-        }
+    /// Sends the digests that are due at a moment. Returns the number sent.
+    pub fn send_digests(&self, now: chrono::DateTime<Utc>) -> Result<usize> {
+        crate::digest::run(&mut self.store(), &self.stem, now)
     }
 
     pub async fn refresh_catalogue(&self) {

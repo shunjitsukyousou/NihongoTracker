@@ -21,6 +21,7 @@ import type {
   StemResourceDetail,
   StemReviews,
   StemSettings,
+  InsightMonth,
   StemStats,
   StemWrapped,
   StemTopic,
@@ -239,6 +240,11 @@ export interface StemStatsFilter {
 
 export async function getStemStatsFn(params: StemStatsFilter) {
   return (await api.get<StemStats>('stem/stats', { params })).data;
+}
+
+/** The last twelve months. */
+export async function getStemInsightsFn() {
+  return (await api.get<InsightMonth[]>('stem/insights')).data;
 }
 
 export async function getStemWrappedFn(year?: number) {
