@@ -9,10 +9,16 @@ export interface LevelNode {
   nextLevelXp: number;
 }
 
+/** The level of one language or of all languages. */
+export interface LanguageLevels extends LevelNode {
+  reading: LevelNode;
+  listening: LevelNode;
+}
+
 export interface Levels {
   /** The main level: the languages and STEM. */
   total: LevelNode;
-  languages: LevelNode & { byLanguage: Record<string, LevelNode>; reading: LevelNode; listening: LevelNode };
+  languages: LanguageLevels & { byLanguage: Record<string, LanguageLevels> };
   /** `ownXp` is the part of a topic that belongs to no topic below it. A topic without XP is missing. */
   stem: LevelNode & { topics: Record<string, LevelNode & { ownXp: number }> };
 }

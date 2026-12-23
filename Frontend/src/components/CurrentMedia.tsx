@@ -7,6 +7,10 @@ import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { useStudyScope } from '../store/studyScope';
+import ActiveResources from '../stem/components/ActiveResources';
+import { useStemResources } from '../stem/queries';
+import { activeResources } from '../stem/resourceProgress';
 
 const PROGRESS_UNITS: Record<
   NonNullable<ICurrentMediaItem['progress']>['unit'],
@@ -71,6 +75,7 @@ function CurrentMediaRow({
   );
 }
 
+/** The current works of the languages and the active resources of STEM, for the chosen kind of study. */
 export default function CurrentMedia({
   username,
   blurAdult,
@@ -78,16 +83,25 @@ export default function CurrentMedia({
   username: string;
   blurAdult: boolean;
 }) {
-  const { data, isLoading } = useQuery({
+  const scope = useStudyScope();
+  const showsMedia = scope !== 'stem';
+  const showsStem = scope !== 'languages';
+  const media = useQuery({
     queryKey: ['currentMedia', username],
     queryFn: () => getCurrentMediaFn(username),
     staleTime: 60_000,
     // Private immersion activity returns 403. The widget then stays hidden.
     meta: { silentError: true },
     retry: false,
+    enabled: showsMedia,
   });
+  const stem = useStemResources(showsStem);
+  // A query that is off can still have data of an earlier choice.
+  const works = showsMedia ? (media.data ?? []) : [];
+  const resources = showsStem ? activeResources(stem.data ?? [], 3) : [];
+  const isLoading = media.isLoading || stem.isLoading;
 
-  if (!isLoading && !data?.length) return null;
+  if (!isLoading && !works.length && !resources.length) return null;
 
   return (
     <div className="card w-full surface">
@@ -100,15 +114,24 @@ export default function CurrentMedia({
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-1">
-            {data?.map((item) => (
-              <CurrentMediaRow
-                key={`${item.type}:${item.mediaId}`}
-                item={item}
-                blurAdult={blurAdult}
-              />
-            ))}
-          </div>
+          <>
+            {works.length > 0 && (
+              <div className="flex flex-col gap-1">
+                {works.map((item) => (
+                  <CurrentMediaRow
+                    key={`${item.type}:${item.mediaId}`}
+                    item={item}
+                    blurAdult={blurAdult}
+                  />
+                ))}
+              </div>
+            )}
+            {resources.length > 0 && (
+              <div className="-mx-4">
+                <ActiveResources resources={resources} />
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

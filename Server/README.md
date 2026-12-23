@@ -99,7 +99,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - The crate in `Stem/` tracks the study of STEM subjects. It has its own database (`stem.db`), rules, errors, and tests. Read `Stem/README.md`.
 - `stem.rs` is the only module that connects it: the routes at `/api/stem`, the day rule of the user for the reviews, the sync, the backups, and the checkpoint when the server stops. The Cargo feature `stem` turns it on. It is on by default, and without it `stem.db` stays as it is.
-- `level.rs` returns the levels of both sides (`GET /api/levels`): the total, the languages, and STEM with its topics. The main level (`userLevel`) also counts STEM. The levels for reading and listening do not.
+- `level.rs` returns the levels of both sides (`GET /api/levels`): the total, the languages, and STEM with its topics. The main level (`userLevel`) also counts STEM. The levels for reading and listening do not. Each language also has its own level, with levels for reading and listening.
 - `study.rs` joins the days of both sides (`GET /api/study`): the minutes of each day and the totals, also of each language, and the streaks of each language, each subject, each side, and both. A day counts for the streak of both only with study on both sides.
 - One sync carries both databases. STEM has files of its own in `stem/devices/<device>/`. A version without STEM does not read them.
 - A backup has the copy of `stem.db` in the table `backup_databases`. A version without STEM ignores this table. A backup from before STEM does not change the STEM data. A restore keeps the STEM data of before in `stem-before-restore.db`.

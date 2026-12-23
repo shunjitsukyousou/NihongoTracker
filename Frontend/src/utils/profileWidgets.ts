@@ -27,7 +27,7 @@ export const PROFILE_WIDGETS: ProfileWidgetMeta[] = [
   {
     id: 'currentMedia',
     label: 'Current Content',
-    description: 'Up to three works you have logged recently and have not finished.',
+    description: 'Up to three works you have logged recently and have not finished, and up to three active STEM resources.',
   },
   {
     id: 'progressStats',

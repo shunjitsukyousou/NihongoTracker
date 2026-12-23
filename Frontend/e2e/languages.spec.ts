@@ -48,5 +48,26 @@ test('shows one language beside STEM', async ({ page, request }) => {
   await expect(page.getByRole('region', { name: 'All study today' })).toContainText('2 h 30 minChinese 2 hSTEM 30 min');
   await page.goto('/user/learner');
   await expect(page.getByText('Chinese and STEM')).toBeVisible();
+
+  // The levels follow the language, and the kind of study chooses their sides.
+  const xpOf = (name: string) => page.getByRole('progressbar', { name: new RegExp(`^${name}: progress`) });
+  const levels = await (await request.get('/api/levels')).json();
+  const { ja, zh } = levels.languages.byLanguage;
+  const done = ({ xp, levelXp }: { xp: number; levelXp: number }) => String(xp - levelXp);
+  await expect(xpOf('Chinese')).toHaveAttribute('value', done(zh));
+  await expect(xpOf('Listening')).toHaveAttribute('value', done(zh.listening));
+  await expect(xpOf('STEM')).toBeVisible();
+  await page.getByRole('group', { name: 'Language of the statistics' }).getByRole('button', { name: 'Japanese' }).click();
+  await expect(xpOf('Japanese')).toHaveAttribute('value', done(ja));
+  await expect(xpOf('Listening')).toHaveAttribute('value', done(ja.listening));
+  const kind = page.getByRole('group', { name: 'Kind of study' });
+  await kind.getByRole('button', { name: 'Languages', exact: true }).click();
+  await expect(xpOf('STEM')).toHaveCount(0);
+  await kind.getByRole('button', { name: 'STEM', exact: true }).click();
+  await expect(xpOf('STEM')).toBeVisible();
+  await expect(xpOf('Listening')).toHaveCount(0);
+  await expect(chinese).toHaveCount(0);
+  await kind.getByRole('button', { name: 'Both', exact: true }).click();
+  await chinese.click();
   await expect(page.locator('[data-tip*="(today)"]')).toHaveAttribute('data-tip', /: 2 h 30 min: Chinese 2 h, STEM 30 min/);
 });
