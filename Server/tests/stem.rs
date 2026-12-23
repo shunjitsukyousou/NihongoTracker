@@ -82,6 +82,33 @@ async fn languages_and_stem_do_not_mix() {
 }
 
 #[tokio::test]
+async fn a_combined_goal_counts_the_time_of_both_sides() {
+    let app = router(new_app(), None);
+    let goal = |period: &str, target: Value| json!({ "period": period, "target": target });
+    for target in [json!(0), json!(1441), json!(2.5), Value::Null] {
+        assert_eq!(call(&app, "POST", "/study/goals", goal("daily", target)).await.1["code"], "goal.studyTarget");
+    }
+    assert_eq!(call(&app, "POST", "/study/goals", goal("dated", json!(60))).await.1["code"], "goal.invalidTimeframe");
+    assert_eq!(call(&app, "POST", "/study/goals", goal("daily", json!(180))).await.0, 201);
+    assert_eq!(call(&app, "POST", "/study/goals", goal("daily", json!(60))).await.0, 409);
+    assert_eq!(call(&app, "POST", "/study/goals", goal("weekly", json!(10080))).await.0, 201);
+
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    add(&app, json!({ "type": "audio", "time": 90, "date": "2020-01-01T12:00:00.000Z" })).await;
+    add_study(&app, 45).await;
+    let goals = get(&app, "/study/goals").await;
+    for goal in goals.as_array().unwrap() {
+        assert_eq!([&goal["languages"], &goal["stem"], &goal["progress"]], [30, 45, 75], "{goal}");
+    }
+    let path = format!("/study/goals/{}", goals[0]["_id"].as_str().unwrap());
+    let (status, changed) = call(&app, "PATCH", &path, json!({ "target": 200 })).await;
+    assert_eq!((status, &changed[0]["target"], &changed[0]["period"]), (200, &json!(200), &json!("daily")));
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 204);
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.1["code"], "goal.notFound");
+    assert_eq!(get(&app, "/study/goals").await.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn a_backup_holds_both_databases() {
     let folder = folder();
     let uploads = folder.join("uploads");

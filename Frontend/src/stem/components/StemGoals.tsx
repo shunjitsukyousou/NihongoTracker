@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { CircleCheck, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { deleteStemGoalFn } from '../../api/stemApi';
-import ActionMenu from '../../components/ui/ActionMenu';
+import GoalTile from '../../components/GoalTile';
 import Button from '../../components/ui/Button';
 import QueryError from '../../components/ui/QueryError';
-import { confirmDialog } from '../../utils/confirmDialog';
 import { formatDateInTimezone } from '../../utils/timezone';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
@@ -68,57 +67,33 @@ export function GoalTiles({ boxClass }: { boxClass: 'surface' | 'surface-muted' 
   const remove = useStemChange(deleteStemGoalFn);
   if (!goals.length) return null;
 
-  const askDelete = async (goal: StemGoal) => {
-    const confirmed = await confirmDialog(goalName(goal, tree), { title: 'Delete this goal?', confirmLabel: 'Delete', destructive: true });
-    if (confirmed) remove.mutate(goal._id);
-  };
   return (
     <>
       <ul className="grid gap-3 sm:grid-cols-2">
         {goals.map((goal) => (
-          <li key={goal._id} className={`${boxClass} min-w-0 p-4`} aria-label={goalName(goal, tree)}>
-            <Goal goal={goal} tree={tree} onEdit={() => setEditing(goal)} onDelete={() => void askDelete(goal)} />
-          </li>
+          <GoalTile
+            key={goal._id}
+            name={goalName(goal, tree)}
+            title={
+              <>
+                {goal.topic && <TopicDot color={tree.color(goal.topic)} />}
+                <span className="min-w-0 break-words">{placeName(goal, tree)}</span>
+              </>
+            }
+            period={periodText(goal)}
+            progress={goal.progress}
+            target={goal.target}
+            progressText={goal.metric === 'minutes' ? minutesText(goal.progress) : numberText(goal.progress)}
+            targetText={amountText(goal.metric, goal.target)}
+            boxClass={boxClass}
+            onEdit={() => setEditing(goal)}
+            onDelete={() => remove.mutate(goal._id)}
+          >
+            {goal.dates && goal.progress < goal.target && <Pace metric={goal.metric} dates={goal.dates} />}
+          </GoalTile>
         ))}
       </ul>
       {editing && <GoalFormModal goal={editing} onClose={() => setEditing(null)} />}
-    </>
-  );
-}
-
-function Goal({ goal, tree, onEdit, onDelete }: { goal: StemGoal; tree: TopicTree; onEdit: () => void; onDelete: () => void }) {
-  const { metric, progress, target, topic, dates } = goal;
-  const isDone = progress >= target;
-  return (
-    <>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            {topic && <TopicDot color={tree.color(topic)} />}
-            <span className="min-w-0 break-words">{placeName(goal, tree)}</span>
-          </p>
-          <p className="text-xs text-base-content/70">{periodText(goal)}</p>
-        </div>
-        {isDone && <CircleCheck className="mt-1 h-5 w-5 shrink-0 text-success" role="img" aria-label="Done" />}
-        <ActionMenu
-          label={`Options for the goal ${goalName(goal, tree)}`}
-          actions={[
-            { label: 'Edit', icon: Pencil, onSelect: onEdit },
-            { label: 'Delete', icon: Trash2, destructive: true, onSelect: onDelete },
-          ]}
-        />
-      </div>
-      <p className="mt-1 text-sm text-base-content/80 tabular-nums">
-        <span className="text-xl font-bold text-base-content">{metric === 'minutes' ? minutesText(progress) : numberText(progress)}</span>{' '}
-        of {amountText(metric, target)}
-      </p>
-      <progress
-        className={isDone ? 'progress progress-success mt-2 w-full' : 'progress progress-primary mt-2 w-full'}
-        value={Math.min(progress, target)}
-        max={target}
-        aria-label="Progress"
-      />
-      {dates && !isDone && <Pace metric={metric} dates={dates} />}
     </>
   );
 }

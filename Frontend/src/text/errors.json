@@ -40,6 +40,8 @@
     "tooMany": "You can save at most {{max}} favorites"
   },
   "goal": {
+    "studyExists": "You already have a combined goal for this period. Change that one.",
+    "studyTarget": "Enter a whole number from 1 to {{max}}.",
     "alreadyActive": "You already have an active {{type}} goal. Deactivate it first.",
     "invalidTimeframe": "That display timeframe is not valid",
     "invalidType": "That goal type is not valid",

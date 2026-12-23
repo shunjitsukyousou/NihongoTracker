@@ -3,6 +3,7 @@ import { OutletProfileContextType } from '../types';
 import ImmersionGoals from '../components/ImmersionGoals';
 import ImmersionPlanner from '../components/ImmersionPlanner';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
+import StudyGoals from '../components/StudyGoals';
 import StemGoals from '../stem/components/StemGoals';
 import { useStudyScope } from '../store/studyScope';
 
@@ -26,6 +27,7 @@ function GoalsScreen() {
         </div>
 
         <div className="mb-8 space-y-8">
+          {scope === 'both' && <StudyGoals />}
           {scope !== 'languages' && <StemGoals title="STEM goals" />}
           {scope !== 'stem' && (
             <div>

@@ -39,6 +39,36 @@ export interface Study {
   };
 }
 
+/** A goal for the time of both sides. Keep the fields equal to Server/src/study_goals.rs. */
+export interface StudyGoal {
+  _id: string;
+  period: 'daily' | 'weekly';
+  /** All times are in minutes. */
+  target: number;
+  languages: number;
+  stem: number;
+  progress: number;
+}
+
+export type StudyGoalChange = Pick<StudyGoal, 'period' | 'target'>;
+
+export async function getStudyGoalsFn() {
+  const { data } = await api.get<StudyGoal[]>('study/goals');
+  return data;
+}
+
+export async function addStudyGoalFn(goal: StudyGoalChange) {
+  await api.post('study/goals', goal);
+}
+
+export async function updateStudyGoalFn(id: string, goal: StudyGoalChange) {
+  await api.patch(`study/goals/${id}`, goal);
+}
+
+export async function deleteStudyGoalFn(id: string) {
+  await api.delete(`study/goals/${id}`);
+}
+
 export async function getStudyFn() {
   const { data } = await api.get<Study>('study');
   return data;

@@ -1,4 +1,4 @@
-import { choose, expect, test } from './test';
+import { addLog, choose, expect, test } from './test';
 
 test('adds a STEM goal, and a log moves it', async ({ page, request }) => {
   const topics = await (await request.get('/api/stem/topics')).json();
@@ -96,4 +96,47 @@ test('adds a STEM goal with a date for a resource', async ({ page, request }) =>
   await page.getByRole('dialog').getByRole('textbox', { name: 'Minutes' }).fill('600');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(goals.getByRole('listitem', { name: /^Spivak, 10 h by / })).toContainText('Today: 20 min of 1 h');
+});
+
+test('adds a combined goal, and both sides move it', async ({ page, request }) => {
+  await page.goto('/user/learner/goals');
+  const goals = page.getByRole('region', { name: 'Combined goals' });
+  const add = goals.getByRole('button', { name: 'Goal', exact: true });
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New combined goal' }) });
+  await add.click();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter a whole number from 1 to 1440.');
+  await form.getByRole('textbox', { name: 'Minutes' }).fill('180');
+  await form.getByRole('button', { name: 'Save' }).click();
+  const goal = page.getByRole('listitem', { name: 'All study, 3 h each day' });
+  await expect(goal).toContainText('0 min of 3 h');
+  await add.click();
+  await form.getByRole('textbox', { name: 'Minutes' }).fill('60');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toContainText('You already have a combined goal for this period');
+  await form.getByRole('button', { name: 'Cancel' }).click();
+
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 45 } });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await page.goto('/');
+  await expect(goal).toContainText('1 h 15 min of 3 h');
+  await expect(goal).toContainText('Languages 30 min');
+  await expect(goal).toContainText('STEM 45 min');
+  await goal.getByRole('button', { name: /^Options for the goal/ }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Minutes' }).fill('60');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  const changed = page.getByRole('listitem', { name: 'All study, 1 h each day' });
+  await expect(changed.getByRole('img', { name: 'Done' })).toBeVisible();
+
+  // It belongs to both sides, so it shows only with Both.
+  await page.goto('/user/learner/goals');
+  await page.getByRole('button', { name: 'STEM', exact: true }).click();
+  await expect(goals).toHaveCount(0);
+  await page.getByRole('button', { name: 'Both', exact: true }).click();
+  await changed.getByRole('button', { name: /^Options for the goal/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(goals).toContainText('No goals for languages and STEM together yet');
 });

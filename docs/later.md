@@ -14,7 +14,6 @@ Nobody has tried these outside the automatic tests yet.
 
 ## After phase 5
 
-- [ ] Combined goals: one goal for the time of both sides
 - [ ] CSV export of STEM data
 - [ ] Programming as a subject
 - [ ] STEM in Wrapped and Insights
