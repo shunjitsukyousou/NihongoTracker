@@ -29,7 +29,7 @@ cargo clippy --all-targets
 | `exercises.rs` | Exercises and attempts |
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
-| `goals.rs` | Daily and weekly goals, with their progress |
+| `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
 | `api.rs` | The routes |
@@ -86,7 +86,9 @@ The Android app used these rules to send changes that had waited on the phone. T
 
 ### Goals
 
-- A goal has a metric (`minutes` or `exercises`), a period (`daily` or `weekly`), a target, and an optional topic. Only one goal of each kind exists for a topic.
+- A goal has a metric (`minutes` or `exercises`), a period (`daily`, `weekly`, or `dated`), a target, and an optional topic. Only one daily and one weekly goal of each metric exists for a topic.
+- A goal with a date has a first and a last day, which both count. It can have a resource in place of a topic. The goal stays when the resource is deleted.
+- `perDay` divides what was missing at the start of today by the days that are left, so study of today does not change it. A goal is on track when it has the even part of the days before today.
 - The minutes are the time of the logs and of the reviews without a log. The exercises are all tries, also repeated ones and reviews.
 - A goal of a topic counts the topics below it. When the topic goes, the goal follows the tree: to the target of a merge, or to the parent.
 - The progress is not in the database. The day follows the day rule of the user, and `Server/` gives the first day of the week with `Stem::with_week`.

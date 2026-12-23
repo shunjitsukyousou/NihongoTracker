@@ -15,7 +15,7 @@ pub const RESOURCE_KINDS: [&str; 8] =
 pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
 pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];
-pub const GOAL_PERIODS: [&str; 2] = ["daily", "weekly"];
+pub const GOAL_PERIODS: [&str; 3] = ["daily", "weekly", "dated"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
 fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
@@ -269,7 +269,27 @@ pub struct ReviewList {
     pub in_reviews: usize,
 }
 
-/// A goal with its progress of today or of this week.
+/// The dates of a goal, and the pace that the user needs. All days include the last one.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "GoalDates"))]
+pub struct GoalDates {
+    pub start: String,
+    pub end: String,
+    pub has_started: bool,
+    /// The days from today, or from the first day when that is later. 0 after the last day.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub days_left: i64,
+    /// What each of these days needs, computed at the start of today, so study of today does not change it.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub per_day: i64,
+    #[serde(serialize_with = "number")]
+    pub today: f64,
+    /// Whether the progress has the even part of the days before today.
+    pub is_on_track: bool,
+}
+
+/// A goal with its progress of today, of this week, or of its dates.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(TS), ts(rename = "StemGoal"))]
@@ -278,8 +298,12 @@ pub struct GoalView {
     pub id: String,
     #[cfg_attr(test, ts(type = "GoalMetric"))]
     pub metric: String,
-    /// Null counts all STEM study.
+    /// Null counts all STEM study, or only the resource when the goal has one.
     pub topic: Option<String>,
+    pub resource: Option<String>,
+    pub resource_title: Option<String>,
+    /// Null for a daily or a weekly goal.
+    pub dates: Option<GoalDates>,
     #[cfg_attr(test, ts(type = "GoalPeriod"))]
     pub period: String,
     #[cfg_attr(test, ts(type = "number"))]

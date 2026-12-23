@@ -43,6 +43,11 @@ fn find_section<'a>(store: &'a Store, id: &str) -> Result<&'a Section> {
     store.sections().get(id).filter(|section| !section.deleted).ok_or_else(section_not_found)
 }
 
+/// Reads the resource of a goal. A deleted one gets no new goal.
+pub fn read_for_goal(store: &Store, value: &Value) -> Result<Option<String>> {
+    if value.is_null() { Ok(None) } else { find(store, value.as_str().unwrap_or_default()).map(|resource| Some(resource.id.clone())) }
+}
+
 /// Reads the resource of a log. A deleted resource is allowed, because a phone can send a log that
 /// it saved before the deletion, and an old log keeps its resource.
 pub fn read_for_log(store: &Store, value: &Value) -> Result<Option<String>> {

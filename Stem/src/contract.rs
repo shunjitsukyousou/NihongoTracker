@@ -214,6 +214,14 @@ struct GoalChange {
     period: Option<String>,
     #[ts(optional = nullable)]
     topic: Option<String>,
+    /// Only for a goal with a date. The goal has no topic then.
+    #[ts(optional = nullable)]
+    resource: Option<String>,
+    /// The first and the last day, such as `2027-03-01`.
+    #[ts(optional = nullable)]
+    start: Option<String>,
+    #[ts(optional = nullable)]
+    end: Option<String>,
     target: Option<i64>,
 }
 
@@ -283,7 +291,7 @@ fn typescript() -> String {
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
-        GoalView, GoalChange,
+        GoalDates, GoalView, GoalChange,
     );
     out
 }
@@ -442,8 +450,13 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let change = SettingsChange { desired_retention: Some(0.85) };
     has(&call(&app, "PATCH", "/settings", &change).await, &change, &[]);
 
-    let goal = GoalChange { metric: text("exercises"), period: text("weekly"), topic: Some(first.clone()), target: Some(40) };
-    has(&call(&app, "POST", "/goals", &goal).await, &goal, &[]);
+    let goal = GoalChange { metric: text("exercises"), period: text("weekly"), topic: Some(first.clone()), target: Some(40), ..Default::default() };
+    has(&call(&app, "POST", "/goals", &goal).await, &goal, &["resource", "start", "end"]);
+    let (start, end) = (text("2026-01-01"), text("2035-01-01"));
+    let goal = GoalChange { metric: text("minutes"), period: text("dated"), topic: Some(first.clone()), resource: Some(book.clone()), start, end, target: Some(90) };
+    let answer = call(&app, "POST", "/goals", &goal).await;
+    has(&answer, &goal, &["topic", "start", "end"]);
+    has(&answer["dates"], &goal, &["metric", "period", "topic", "resource", "target"]);
 
     // Number 2 exists, so only `join` lets this pass.
     let change = ExerciseChange { fields: fields(2, "changed"), join: Some(true) };
