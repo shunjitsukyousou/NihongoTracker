@@ -56,7 +56,7 @@ test('times a session, and logs it', async ({ page, request }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: 'Open session' })).toBeVisible();
   await page.getByRole('link', { name: 'Log session' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^(Log|Create log|Save)/i }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(0);
   await expect.poll(async () => (await (await request.get('/api/users/learner/logs')).json()).length).toBe(2);
 });
