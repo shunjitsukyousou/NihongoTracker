@@ -269,6 +269,72 @@ pub struct ReviewList {
     pub in_reviews: usize,
 }
 
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedDay {
+    pub day: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedMonth {
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    /// The time of each subject. A log on two subjects gives a half to each.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub subjects: BTreeMap<String, f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedLevel {
+    pub start: i64,
+    pub end: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedFinished {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub title: String,
+}
+
+/// The STEM study of one year.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StemWrapped {
+    pub year: i32,
+    /// The years since the first study, newest first.
+    pub available_years: Vec<i32>,
+    pub days_in_year: i64,
+    pub totals: StatsTotals,
+    /// The time of the year before. Null when it had no study.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub previous_minutes: Option<f64>,
+    pub days_active: usize,
+    pub months_active: usize,
+    pub longest_streak: usize,
+    pub most_active_day: Option<WrappedDay>,
+    /// The levels of STEM before the first day and after the last day.
+    pub level: WrappedLevel,
+    /// The twelve months.
+    pub monthly: Vec<WrappedMonth>,
+    /// The fields with the most time.
+    pub topics: Vec<TopicStats>,
+    pub resources: Vec<ResourceStats>,
+    pub hardest: Option<HardExercise>,
+    pub sections_done: usize,
+    /// The resources that the user finished, in this order.
+    pub finished: Vec<WrappedFinished>,
+}
+
 /// The dates of a goal, and the pace that the user needs. All days include the last one.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

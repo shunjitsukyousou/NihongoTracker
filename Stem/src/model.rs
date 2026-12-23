@@ -112,6 +112,9 @@ pub struct Resource {
     pub topics: Vec<String>,
     pub level: i64,
     pub status: String,
+    /// The moment when the status changed to `finished`. It says nothing with another status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<DateTime<Utc>>,
     /// Hides the resource. Its logs and exercises keep it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deleted: bool,

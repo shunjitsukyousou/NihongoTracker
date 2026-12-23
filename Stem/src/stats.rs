@@ -5,13 +5,13 @@
 //! splits as in `xp.rs`.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{Days, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, Utc};
 
 use crate::exercises::{self, Tried};
 use crate::logs;
 use crate::model::{Attempt, Log, Outcome};
 use crate::resources;
-use crate::reviews::{self, DayOf, Schedule};
+use crate::reviews::{self, Schedule};
 use crate::store::Store;
 use crate::topics::Tree;
 use crate::views::{DueDay, HardExercise, NeglectedTopic, ResourceStats, StatsDay, StatsTotals, StemStats, TopicStats, WeakSection};
@@ -47,7 +47,7 @@ fn review_minutes(attempt: &Attempt) -> f64 {
 }
 
 /// All days with a log or a review.
-pub fn days(store: &Store, day_of: &DayOf) -> BTreeMap<NaiveDate, StudyDay> {
+pub fn days(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTreeMap<NaiveDate, StudyDay> {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
     let mut found: BTreeMap<NaiveDate, StudyDay> = BTreeMap::new();
     for (log, topics) in logs::with_topics(store, &tree, &tried) {

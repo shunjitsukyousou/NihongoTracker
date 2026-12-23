@@ -47,6 +47,7 @@ mod on {
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
     use super::{Study, StudyDay, Xp};
+    use crate::level::continuous_level;
     use crate::sync::{is_new_remote, receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -112,7 +113,7 @@ mod on {
         /// review is due, and what a goal counts.
         pub fn routes<S: Clone + Send + Sync + 'static>(&self, calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
             let week = calendar.clone();
-            let stem = self.0.clone().with_week(move || week().1).with_days(move || {
+            let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
                 let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
             });

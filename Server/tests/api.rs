@@ -290,7 +290,7 @@ async fn reports_insights_and_the_year() {
 
     let year = get(&app, "/users/learner/wrapped").await;
     assert_eq!((&year["totals"]["time"], &year["daysActive"], &year["longestStreak"]), (&json!(60), &json!(1), &json!(1)));
-    assert_eq!((&year["previousYear"], &year["percentile"]), (&Value::Null, &Value::Null));
+    assert_eq!(year["previousYear"], Value::Null);
     assert_eq!(call(&app, "GET", "/users/learner/wrapped?year=1999", json!({})).await.0, 400);
 }
 

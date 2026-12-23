@@ -12,13 +12,14 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, goals, input, logs, resources, topics};
+use crate::{exercises, goals, input, logs, resources, topics, wrapped};
+use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
@@ -29,11 +30,12 @@ pub struct Stem {
     store: Arc<Mutex<Store>>,
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
+    level_of: LevelOf,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1) }
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0 }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
@@ -46,6 +48,12 @@ impl Stem {
     /// on Monday.
     pub fn with_week(mut self, starts_on: impl Fn() -> u32 + Send + Sync + 'static) -> Self {
         self.week = Arc::new(starts_on);
+        self
+    }
+
+    /// Sets the level curve of the host. Without it, all levels are 0.
+    pub fn with_levels(mut self, level_of: LevelOf) -> Self {
+        self.level_of = level_of;
         self
     }
 
@@ -70,7 +78,7 @@ impl Stem {
 
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
-        stats::days(&self.store(), &day_of)
+        stats::days(&self.store(), day_of)
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
@@ -326,6 +334,13 @@ async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answ
     Ok(Json(stats::report(&store, &schedule, &query)))
 }
 
+async fn year_summary(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemWrapped> {
+    let params = Params::new(query);
+    let year = params.one("year").map(|year| year.parse().map_err(|_| Error::invalid("year"))).transpose()?;
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(wrapped::report(&store, &schedule, stem.level_of, year)?))
+}
+
 async fn settings(State(stem): State<Stem>) -> Json<SettingsView> {
     Json(reviews::read_settings(&stem.store()))
 }
@@ -386,6 +401,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/wrapped", get(year_summary))
         .route("/goals", get(goal_list).post(add_goal))
         .route("/goals/{id}", patch(change_goal).delete(delete_goal))
         .route("/settings", get(settings).patch(change_settings))

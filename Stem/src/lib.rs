@@ -18,6 +18,7 @@ mod stats;
 mod store;
 mod topics;
 mod views;
+mod wrapped;
 mod xp;
 
 pub use api::{router, Stem};
@@ -25,4 +26,5 @@ pub use error::{report_errors_to, Error, Result};
 pub use reviews::DayOf;
 pub use stats::StudyDay;
 pub use store::{Store, SCHEMA_VERSION};
+pub use wrapped::LevelOf;
 pub use xp::{TopicXp, Xp};

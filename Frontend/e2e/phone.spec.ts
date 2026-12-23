@@ -68,7 +68,7 @@ test('times a session, and logs it', async ({ page, request }) => {
 test('has no page that is wider than a phone', async ({ page, request }) => {
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats'];
+  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
