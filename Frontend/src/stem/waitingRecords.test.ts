@@ -1,6 +1,6 @@
 import { AxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
-import type { StemResource, StemResourceDetail, StemSection, StemTopic } from './types';
+import type { StemLog, StemResource, StemResourceDetail, StemSection, StemTopic } from './types';
 import {
   applyToResource, applyToResources, applyToTopics, changedFields, checkTopic, checkTopicDelete, createdIds, createdResource, isGone,
   newRecordId, requestOf, usesOneOf, type CountedRecord, type WaitingRecord,
@@ -95,7 +95,7 @@ it('sends only what differs', () => {
 it('writes the requests', () => {
   expect(requestOf({ kind: 'section', action: 'create', id: 's', name: 'S', resourceId: 'book', body: { name: 'S' } }))
     .toEqual({ method: 'post', url: 'stem/resources/book/sections', data: { _id: 's', name: 'S' } });
-  expect(requestOf({ kind: 'log', action: 'delete', id: 'l', name: 'Log' })).toEqual({ method: 'delete', url: 'stem/logs/l' });
+  expect(requestOf({ kind: 'log', action: 'delete', id: 'l', name: 'Log', before: {} as StemLog })).toEqual({ method: 'delete', url: 'stem/logs/l' });
 });
 
 it('knows what depends on a new record, and what is deleted', () => {

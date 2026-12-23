@@ -1,3 +1,5 @@
+import { withWaitingStudyDays } from '../offline/waitingStudy';
+import { isNativeApp } from '../utils/nativeRuntime';
 import api from './axiosConfig';
 
 export interface Streak {
@@ -40,5 +42,6 @@ export interface Study {
 }
 
 export async function getStudyFn() {
-  return (await api.get<Study>('study')).data;
+  const { data } = await api.get<Study>('study');
+  return isNativeApp() ? withWaitingStudyDays(data) : data;
 }

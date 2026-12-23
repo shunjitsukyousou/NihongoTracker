@@ -588,3 +588,62 @@ test('edits and deletes records without the computer, and the last change wins',
   expect(await notes()).toEqual(['Edited twice: 30', 'Kept: 30']);
   expect((await request.get(`/api/stem/resources/${gone}`)).status()).toBe(404);
 });
+
+test('counts waiting logs in the totals as the computer does later', async ({ page, request, baseURL }) => {
+  test.slow();
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const algebra = topics.find((topic: { name: string }) => topic.name === 'Algebra')._id;
+  const book = (
+    await (await request.post('/api/stem/resources', { data: { title: 'Book', kind: 'textbook', level: 5, topics: [algebra] } })).json()
+  )._id;
+  const rows = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => ({ where: { number: from + index }, topics: [algebra], difficulty: 5, result: 'right' }));
+  for (const [note, minutes, from] of [['Short', 30, 1], ['Long', 90, 3]] as const)
+    await request.post('/api/stem/logs', { data: { resourceId: book, minutes, note, exercises: rows(from, 2) } });
+
+  await asPhone(page, request, baseURL!);
+  const loaded = page.waitForResponse((answer) => answer.url().includes('/immersionlist/stats'));
+  await page.goto('/notifications');
+  await loaded;
+  await page.goto('/stem/logs');
+  await expect(page.getByText('Long')).toBeVisible();
+  await page.waitForTimeout(500);
+  await disconnect(page);
+
+  const card = page.getByRole('article').filter({ hasText: 'Short' });
+  await card.getByRole('button', { name: /^Options for the log/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await dialog(page, 'Delete this log?').getByRole('button', { name: 'Delete' }).click();
+  await expect(card).toHaveCount(0);
+  await openForm(page, book);
+  await page.getByRole('textbox', { name: 'Hours' }).fill('2');
+  await page.getByRole('textbox', { name: 'Number of exercises of Algebra' }).fill('6');
+  for (const number of [5, 6, 7, 8, 9, 10])
+    await page.getByRole('group', { name: `Difficulty of exercise ${number}` }).getByRole('button', { name: 'Difficulty 5' }).click();
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page.getByText('Saved on this phone.')).toBeVisible();
+
+  // 90 minutes stay, and 120 come. Two exercises of 20 XP stay, and six come.
+  const read = async () => {
+    const texts: string[] = [];
+    await page.goto(`/stem/topics/${algebra}`);
+    await expect(page.locator('dl').first()).toContainText('3 h 30 min');
+    await expect(page.locator('header.surface')).toContainText('Progress');
+    texts.push(await page.locator('header.surface').innerText());
+    await page.goto(`/stem/resources/${book}`);
+    await expect(page.locator('dl').first()).toContainText('3 h 30 min');
+    texts.push(await page.locator('dl').first().innerText());
+    await page.goto('/stem/topics');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Math' }).first()).toContainText(/3 h 30 min.*160/s);
+    texts.push(await page.getByRole('listitem').filter({ hasText: 'Math' }).first().innerText());
+    return texts;
+  };
+  const onPhone = await read();
+  expect(onPhone[2]).toContain('160');
+  await page.unroute('**/api/**');
+  await page.getByRole('button', { name: /pending/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('No changes are pending.')).toBeVisible();
+  expect((await (await request.get('/api/levels')).json()).stem.xp).toBe(160);
+  expect(await read()).toEqual(onPhone);
+});
