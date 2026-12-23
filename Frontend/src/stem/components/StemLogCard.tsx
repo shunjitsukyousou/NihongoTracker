@@ -10,12 +10,10 @@ import { plural } from '../../utils/plural';
 import { exerciseName, minutesText, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { useStemChange } from '../queries';
 import { deleteLogsText, logTitle } from '../logText';
-import { isWaitingId, type ListedLog } from '../waitingLogs';
 import { lowestTopics, type TopicTree } from '../topicTree';
 import type { StemLog, StemLogRow } from '../types';
 import ResultMark from './ResultMark';
 import TopicChips from './TopicChips';
-import WaitingBadge from './WaitingBadge';
 
 function unitsText({ units, resource }: StemLog) {
   return resource?.kind === 'video'
@@ -23,7 +21,7 @@ function unitsText({ units, resource }: StemLog) {
     : `${units} ${plural(units, 'lecture', 'lectures')}`;
 }
 
-export default function StemLogCard({ log, tree }: { log: ListedLog; tree: TopicTree }) {
+export default function StemLogCard({ log, tree }: { log: StemLog; tree: TopicTree }) {
   const navigate = useNavigate();
   const { formatDateOnly } = useDateFormatting();
   const [open, setOpen] = useState(false);
@@ -44,7 +42,7 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
     if (
       await confirmDialog(deleteLogsText([log]), { title: 'Delete this log?', destructive: true })
     )
-      remove.mutate({ log, name: title });
+      remove.mutate(log._id);
   };
 
   return (
@@ -69,15 +67,13 @@ export default function StemLogCard({ log, tree }: { log: ListedLog; tree: Topic
         <time dateTime={log.date} className="shrink-0 pt-1 text-xs text-base-content/70">
           {formatDateOnly(log.date)}
         </time>
-        <WaitingBadge record={log} />
-        {!isWaitingId(log._id) && <ActionMenu
+        <ActionMenu
           label={`Options for the log of ${title}`}
-          title={title}
           actions={[
             { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/stem/logs/${log._id}`) },
             { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void askDelete() },
           ]}
-        />}
+        />
       </div>
       {resource && <TopicChips tree={tree} topics={lowestTopics(tree, log.allTopics)} />}
       {numbers.length > 0 && (
@@ -127,16 +123,12 @@ function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean })
     <li className="px-3 py-2">
       <div className="flex items-center gap-2">
         <ResultMark result={row.result} />
-        {isWaitingId(row.exerciseId) ? (
-          <span className="min-w-0 text-sm font-medium break-words">{exerciseName(row.where)}</span>
-        ) : (
-          <Link
+                  <Link
             to={`/stem/exercises/${row.exerciseId}`}
             className="min-w-0 text-sm font-medium break-words hover:underline"
           >
             {exerciseName(row.where)}
           </Link>
-        )}
         {row.unsure && (
           <CircleHelp className="h-4 w-4 shrink-0 text-warning" role="img" aria-label="Unsure" />
         )}

@@ -1,12 +1,8 @@
 import { Outlet } from 'react-router-dom';
 import AchievementRevealHost from './achievements/AchievementRevealHost';
 import LogCelebrationHost from './LogCelebrationHost';
-import OfflineSyncStatus from './OfflineSyncStatus';
 import { ConfirmDialogHost } from './ui/ConfirmDialog';
-import NativeAppLifecycle from './NativeAppLifecycle';
-import NativeWidgetSync from '../native/NativeWidgetSync';
 import SessionTimerSync from './SessionTimerSync';
-import { isNativeApp } from '../utils/nativeRuntime';
 
 /**
  * Outermost layout: sits above the main <App> shell, so the log celebration and
@@ -17,12 +13,8 @@ export default function RootLayout() {
     <>
       <LogCelebrationHost />
       <AchievementRevealHost />
-      <OfflineSyncStatus />
-      <NativeAppLifecycle />
-      {isNativeApp() && <NativeWidgetSync />}
       <SessionTimerSync />
       <Outlet />
-      {/* The Back button of the phone closes the last open dialog of the page, so the question is last. */}
       <ConfirmDialogHost />
     </>
   );

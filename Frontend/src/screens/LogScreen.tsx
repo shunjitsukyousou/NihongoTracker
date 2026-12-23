@@ -1,6 +1,5 @@
 import FailedSources from '../components/FailedSources';
 import Spinner from '../components/ui/Spinner';
-import OfflineImage from '../components/OfflineImage';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
@@ -60,9 +59,6 @@ import PlaylistSelectorModal, {
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { useTimezone } from '../hooks/useTimezone';
 import { pickedDayToUtc } from '../utils/timezone';
-import { useNavigate } from 'react-router-dom';
-import { isMobileApp } from '../utils/nativeRuntime';
-import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { plural } from '../utils/plural';
 import {
@@ -180,8 +176,6 @@ function LogScreen() {
   );
   const language = useLogLanguage(logData.mediaId || undefined);
   const [dateInput, setDateInput] = useState('');
-  const navigate = useNavigate();
-  const [nativeDirty, setNativeDirty] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -190,12 +184,11 @@ function LogScreen() {
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const videoQueueKeyRef = useRef(0);
   const mediaInputRef = useRef<HTMLInputElement>(null);
-  const hasDraft = nativeDirty || Boolean(
+  const hasDraft = Boolean(
     logData.mediaId || logData.mediaName || logData.hours || logData.minutes ||
     logData.watchedEpisodes || logData.readChars || logData.readPages || selectedTags.length ||
     videoQueue.length
   );
-  const clearNativeDirty = useNativeUnsavedChanges(hasDraft);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const parsedDateInput = parseDateValue(dateInput);
@@ -599,12 +592,9 @@ function LogScreen() {
       toast.warning(message);
     } else {
       toast.success(message);
-      clearNativeDirty();
-      setNativeDirty(false);
     }
 
     await refreshStoredUser();
-    if (!failed.length && isMobileApp()) navigate('/records', { replace: true });
   };
   // ── End video queue helpers ─────────────────────────────────────────────────
 
@@ -624,8 +614,6 @@ function LogScreen() {
   const { mutate: createLog, isPending: isLogCreating } = useMutation({
     mutationFn: createLogFn,
     onSuccess: async () => {
-      clearNativeDirty();
-      setNativeDirty(false);
       const pendingVolume = pendingVolumeRef.current;
       if (
         pendingVolume?.mediaId &&
@@ -701,7 +689,6 @@ function LogScreen() {
       invalidateLogScreenQueries(queryClient, currentType, user?.username);
 
       await refreshStoredUser();
-      if (isMobileApp()) navigate('/records', { replace: true });
     },
     onError: (error) => {
       const errorMessage =
@@ -1031,7 +1018,7 @@ function LogScreen() {
             {position}
           </span>
           {data.img ? (
-            <OfflineImage
+            <img
               src={data.img}
               alt={data.mediaName}
               className="hidden sm:block w-20 aspect-video shrink-0 rounded-box object-cover"
@@ -1144,7 +1131,7 @@ function LogScreen() {
     <>
       <div className="pt-28 pb-16 px-4 flex justify-center items-start bg-base-200 min-h-screen">
         <div className="w-full max-w-6xl">
-          <form onSubmit={logSubmit} className="native-log-form space-y-8" onChangeCapture={() => { if (isMobileApp()) setNativeDirty(true); }}>
+          <form onSubmit={logSubmit} className="space-y-8">
             <div className="text-center">
               <h1 className="text-4xl font-bold mb-2">Log Your Immersion</h1>
               <p className="text-base-content/70">Log what you read, watch, play, or hear</p>
@@ -1346,7 +1333,7 @@ function LogScreen() {
                                             <div
                                               className={`${isYouTubeResult ? 'w-16 h-12' : 'w-12 h-12'} rounded-lg`}
                                             >
-                                              <OfflineImage
+                                              <img
                                                 src={group.contentImage}
                                                 alt={
                                                   group.title.contentTitleNative
@@ -1955,7 +1942,6 @@ function LogScreen() {
                               <DatePickerInput
                                 value={dateInput}
                                 onChange={(nextValue) => {
-                                  setNativeDirty(true);
                                   setDateInput(nextValue);
                                   const parsedDate = parseDateValue(nextValue);
                                   handleInputChange(
@@ -1992,7 +1978,7 @@ function LogScreen() {
                       <div className="flex flex-col items-center justify-center min-h-[300px] surface-muted p-4">
                         {logData.img ? (
                           <div className="w-full text-center">
-                            <OfflineImage
+                            <img
                               src={logData.img}
                               alt="Selected Media"
                               className={`max-h-64 mx-auto rounded-lg shadow-lg mb-4 ${
@@ -2052,7 +2038,7 @@ function LogScreen() {
             )}
 
             {logData.type && (
-              <div className="native-log-submit card surface">
+              <div className="card surface">
                 <div className="card-body items-center text-center">
                   <h2 className="card-title">3. Ready to log?</h2>
                   {hasVideoQueue ? (

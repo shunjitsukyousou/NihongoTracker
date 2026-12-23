@@ -18,12 +18,10 @@ import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
 import TagSelector from './TagSelector';
-import { isMobileApp } from '../utils/nativeRuntime';
-import Modal from './ui/Modal';
 import { MentionButton } from './mentions/MentionPicker';
 import Button from './ui/Button';
 import { Timer } from 'lucide-react';
-import { useStartSession } from '../native/useStartSession';
+import { useStartSession } from '../hooks/useStartSession';
 import VnRoutePicker from './vn/VnRoutePicker';
 import BookSourceSelect from './BookSourceSelect';
 import { useBookSource } from '../hooks/useBookSource';
@@ -113,13 +111,6 @@ function QuickLog({
     [allowedTypes]
   );
   const [logType, setLogType] = useState<ILog['type'] | null>(null);
-  const [nativeDirty, setNativeDirty] = useState(false);
-  const [discardOpen, setDiscardOpen] = useState(false);
-  useEffect(() => { if (open) setNativeDirty(false); }, [open]);
-  const requestClose = () => {
-    if (isMobileApp() && nativeDirty) setDiscardOpen(true);
-    else onClose();
-  };
   const [logDescription, setLogDescription] = useState<string>('');
   const [logComment, setLogComment] = useState<string>('');
   const commentRef = useRef<HTMLTextAreaElement>(null);
@@ -662,20 +653,20 @@ function QuickLog({
   return (
     <>
       {open && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open" onCancel={(event) => { event.preventDefault(); requestClose(); }}>
+        <dialog className="modal modal-bottom sm:modal-middle modal-open" onCancel={(event) => { event.preventDefault(); onClose(); }}>
           <div className="modal-box w-full max-w-lg max-h-[90vh] overflow-x-hidden overflow-y-auto p-0">
             <div className="card-body">
               <div className="flex justify-between items-center">
                 <h2 className="card-title">Quick Log</h2>
                 <button
                   className="btn btn-ghost btn-sm btn-circle"
-                  onClick={requestClose}
+                  onClick={onClose}
                 >
                   ✕
                 </button>
               </div>
 
-              <form onSubmit={logSubmit} className="flex flex-col gap-4" onChangeCapture={() => setNativeDirty(true)}>
+              <form onSubmit={logSubmit} className="flex flex-col gap-4">
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex flex-col gap-4 flex-grow min-w-0">
                     <Field label="Select the log type">
@@ -1120,7 +1111,7 @@ function QuickLog({
                 {logType && (
                   <TagSelector
                     selectedTags={selectedTags}
-                    onChange={(tags) => { setNativeDirty(true); setSelectedTags(tags); }}
+                    onChange={(tags) => { setSelectedTags(tags); }}
                     label="Tags (optional)"
                   />
                 )}
@@ -1225,7 +1216,6 @@ function QuickLog({
                           <DatePickerInput
                             value={dateInput}
                             onChange={(nextValue) => {
-                              setNativeDirty(true);
                               setDateInput(nextValue);
                             }}
                             max={formatDateValue(new Date())}
@@ -1246,11 +1236,10 @@ function QuickLog({
 
                 {logType && (
                   <div className="card-actions justify-end mt-4">
-                    {allowTimer && media && isMobileApp() && (
+                    {allowTimer && media && (
                       <Button
                         appearance="outline"
-                        className="mr-auto"
-                        disabled={timerSession.starting}
+                        className="mr-auto md:hidden"
                         onClick={() => timerSession.start(media, onClose)}
                       >
                         <Timer className="h-4 w-4" />
@@ -1260,7 +1249,7 @@ function QuickLog({
                     <button
                       className="btn btn-outline"
                       type="button"
-                      onClick={requestClose}
+                      onClick={onClose}
                     >
                       Cancel
                     </button>
@@ -1281,12 +1270,11 @@ function QuickLog({
             </div>
           </div>
           <form method="dialog" className="modal-backdrop">
-            <button type="button" onClick={requestClose}>close</button>
+            <button type="button" onClick={onClose}>close</button>
           </form>
         </dialog>
       )}
       {timerSession.dialog}
-      <Modal open={discardOpen} onClose={() => setDiscardOpen(false)} title="Unsaved changes" actions={<><Button appearance="ghost" onClick={() => setDiscardOpen(false)}>Keep editing</Button><Button variant="error" onClick={() => { setNativeDirty(false); setDiscardOpen(false); onClose(); }}>Discard</Button></>}><p>Leaving now will discard the changes in this form.</p></Modal>
     </>
   );
 }

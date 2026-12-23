@@ -1,22 +1,20 @@
-import { useLocation, useNavigate } from 'react-router-dom';
-import { sessionRoute } from '../native/sessionTimer';
+import { useNavigate } from 'react-router-dom';
+import { sessionRoute } from '../utils/sessionTimer';
 import { useSessionTimerStore } from '../store/sessionTimer';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
 
 interface ReplaceSessionModalProps {
   open: boolean;
-  starting?: boolean;
   onClose: () => void;
   /** Runs before the current session opens. */
   onOpened?: () => void;
   onReplace: () => void;
 }
 
-/** Asks before another session takes the place of the active one. The device has only one. */
-export default function ReplaceSessionModal({ open, starting, onClose, onOpened, onReplace }: ReplaceSessionModalProps) {
+/** Asks before another session takes the place of the active one. The browser has only one. */
+export default function ReplaceSessionModal({ open, onClose, onOpened, onReplace }: ReplaceSessionModalProps) {
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
   const active = useSessionTimerStore((store) => store.state);
   return (
     <Modal
@@ -30,12 +28,12 @@ export default function ReplaceSessionModal({ open, starting, onClose, onOpened,
             onClick={() => {
               onClose();
               onOpened?.();
-              navigate(sessionRoute(active), { state: { nativeFrom: `${pathname}${search}` } });
+              navigate(sessionRoute(active));
             }}
           >
             Open current session
           </Button>
-          <Button variant="primary" loading={starting} onClick={onReplace}>
+          <Button variant="primary" onClick={onReplace}>
             Start new session
           </Button>
         </>

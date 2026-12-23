@@ -1,9 +1,6 @@
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
-import { isMobileApp } from '../utils/nativeRuntime';
 import FeedCard from './social/FeedCard';
-import Modal from './ui/Modal';
-import Button from './ui/Button';
 import { useMutation } from '@tanstack/react-query';
 import Field from './ui/Field';
 import DatePickerInput from './ui/DatePickerInput';
@@ -68,7 +65,6 @@ import {
 } from '../utils/vnRoutes';
 import { displayNameOf } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
-import { OFFLINE_STATUS_LABELS } from '../constants/labels';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -183,13 +179,8 @@ function LogCard({
       : `${minutes}m`;
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const editModalRef = useRef<HTMLDialogElement>(null);
-  const [nativeEditDirty, setNativeEditDirty] = useState(false);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
-  const [discardEditOpen, setDiscardEditOpen] = useState(false);
-  const requestEditClose = () => {
-    if (isMobileApp() && nativeEditDirty) setDiscardEditOpen(true);
-    else editModalRef.current?.close();
-  };
+  const closeEdit = () => editModalRef.current?.close();
   const detailsModalRef = useRef<HTMLDialogElement>(null);
 
   const buildEditState = (): EditLogFormState => ({
@@ -243,7 +234,7 @@ function LogCard({
       : customTitle || description || 'Untitled Log';
 
   const displayTitle =
-    !isMobileApp() && logTitle.length > 35 ? `${logTitle.slice(0, 35)}...` : logTitle;
+    logTitle.length > 35 ? `${logTitle.slice(0, 35)}...` : logTitle;
 
   const { mutate: deleteLog, isPending: loadingDeleteLog } = useMutation({
     mutationFn: (id: string) =>
@@ -280,7 +271,6 @@ function LogCard({
       invalidateProgressQueries(queryClient);
       void invalidateSocialQueries(queryClient);
       toast.success('Log updated successfully!');
-      setNativeEditDirty(false);
       editModalRef.current?.close();
     },
     onError: (error) => {
@@ -289,7 +279,6 @@ function LogCard({
   });
 
   function openEditModal() {
-    setNativeEditDirty(false);
     setEditErrors({});
     setEditData(buildEditState());
     setEditRoute(log.vnRoute ? { kind: 'route', routeId: log.vnRoute } : NO_VN_ROUTE);
@@ -556,7 +545,7 @@ function LogCard({
   );
 
   const typeBadge = (
-    <span className={`native-log-type badge badge-soft badge-sm gap-1 shrink-0 ${typeConfig.bgColor} ${typeConfig.color}`}>
+    <span className={`badge badge-soft badge-sm gap-1 shrink-0 ${typeConfig.bgColor} ${typeConfig.color}`}>
       <TypeIcon className="w-3 h-3 shrink-0" />
       {typeLabel}
     </span>
@@ -605,7 +594,7 @@ function LogCard({
         id={domId}
         surface={surface}
         highlighted={highlighted}
-        className="native-log-card group"
+        className="group"
         ariaLabel={`Log entry: ${logTitle}`}
         cover={cover}
       >
@@ -635,9 +624,6 @@ function LogCard({
                     {displayNameOf(actor)}
                   </span>
                 </Link>
-              )}
-              {log.offlineStatus && (
-                <span className="badge badge-warning badge-sm mb-1">{OFFLINE_STATUS_LABELS[log.offlineStatus]}</span>
               )}
               {mediaHref ? (
                 <Link
@@ -683,7 +669,7 @@ function LogCard({
                   {relativeDate}
                 </time>
               </div>
-              {!selectionMode && !log.offlineStatus && (
+              {!selectionMode && (
                 <div className="dropdown dropdown-end">
                   <button
                     tabIndex={0}
@@ -810,7 +796,7 @@ function LogCard({
               >
                 <span className={`badge badge-outline badge-sm gap-1 ${typeConfig.color}`}>
                   <TrendingUp className="w-3 h-3" />
-                  <span className="font-bold">{log.offlineStatus ? 'Pending' : `${xp} XP`}</span>
+                  <span className="font-bold">{`${xp} XP`}</span>
                   {difficultyBonus > 0 && (
                     <span className="text-[0.65rem] font-semibold opacity-70">
                       {bonusMultiplier}
@@ -1302,7 +1288,7 @@ function LogCard({
         </form>
       </dialog>
 
-      <dialog ref={editModalRef} className="modal modal-bottom sm:modal-middle" onCancel={(event) => { event.preventDefault(); requestEditClose(); }}>
+      <dialog ref={editModalRef} className="modal modal-bottom sm:modal-middle">
         <div className="modal-box max-w-2xl">
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-3">
@@ -1315,10 +1301,10 @@ function LogCard({
                 </h3>
               </div>
             </div>
-            <form method="dialog" onSubmit={(event) => { if (isMobileApp()) { event.preventDefault(); requestEditClose(); } }}><button className="btn btn-ghost btn-sm btn-circle" aria-label="Close modal"><X className="w-4 h-4" /></button></form>
+            <form method="dialog"><button className="btn btn-ghost btn-sm btn-circle" aria-label="Close modal"><X className="w-4 h-4" /></button></form>
           </div>
 
-          <form onSubmit={handleEditSubmit} className="space-y-6" onChangeCapture={() => setNativeEditDirty(true)}>
+          <form onSubmit={handleEditSubmit} className="space-y-6">
             {Object.keys(editErrors).length > 0 && (
               <div className="alert alert-error">
                 <svg
@@ -1474,7 +1460,6 @@ function LogCard({
                     <DatePickerInput
                       value={editData.date}
                       onChange={(date) => {
-                        setNativeEditDirty(true);
                         setEditData({ ...editData, date });
                       }}
                     />
@@ -1656,7 +1641,6 @@ function LogCard({
                 <TagSelector
                   selectedTags={editData.tags}
                   onChange={(tags) => {
-                    setNativeEditDirty(true);
                     setEditData((prev) => ({
                       ...prev,
                       tags,
@@ -1692,7 +1676,7 @@ function LogCard({
               <button
                 type="button"
                 className="btn btn-outline w-full sm:w-auto order-1 sm:order-2"
-                onClick={requestEditClose}
+                onClick={closeEdit}
                 disabled={loadingUpdateLog}
               >
                 Cancel
@@ -1701,10 +1685,9 @@ function LogCard({
           </form>
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button type="button" onClick={requestEditClose} aria-label="Close modal">close</button>
+          <button type="button" onClick={closeEdit} aria-label="Close modal">close</button>
         </form>
       </dialog>
-      <Modal open={discardEditOpen} onClose={() => setDiscardEditOpen(false)} title="Unsaved changes" actions={<><Button appearance="ghost" onClick={() => setDiscardEditOpen(false)}>Keep editing</Button><Button variant="error" onClick={() => { setNativeEditDirty(false); setDiscardEditOpen(false); editModalRef.current?.close(); }}>Discard</Button></>}><p>Leaving now will discard the changes in this form.</p></Modal>
     </>
   );
 }

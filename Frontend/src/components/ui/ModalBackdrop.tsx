@@ -1,15 +1,12 @@
 import { useEffect } from 'react';
-import { useNativeDismiss } from '../../native/useNativeDismiss';
 
 /**
  * Backdrop for a modal built from `<div className="modal modal-open">`.
  * That markup has no native dialog behavior.
- * This closes it on Escape and on the Android back button too.
+ * This closes it on Escape too.
  * Prefer the shared `Modal` for new dialogs.
  */
 function ModalBackdrop({ onClose }: { onClose: () => void }) {
-  useNativeDismiss(true, onClose);
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) onClose();

@@ -4,7 +4,6 @@ import { CalendarCheck, Settings } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
 import NextReviews from '../components/NextReviews';
 import ReviewRun from '../components/ReviewRun';
@@ -42,14 +41,14 @@ export default function ReviewScreen() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className={isMobileApp() ? 'text-lg font-semibold' : 'text-3xl font-bold'}>
-          {isMobileApp() ? `${total} due today` : 'Reviews'}
+        <h1 className="text-3xl font-bold">
+          {'Reviews'}
         </h1>
         <Button appearance="ghost" shape="square" aria-label="Review settings" onClick={() => setSettingsOpen(true)}>
           <Settings className="h-5 w-5" />
         </Button>
       </div>
-      {!isMobileApp() && total > 0 && <p className="text-lg">{total} due today</p>}
+      {total > 0 && <p className="text-lg">{total} due today</p>}
       {only && groups.length > shown.length && (
         <Button size="sm" onClick={() => setParams({}, { replace: true })}>
           Show all {count} reviews
@@ -74,7 +73,7 @@ export default function ReviewScreen() {
             ))}
           </ul>
           {shown.length > 1 && (
-            <Button variant="primary" block={isMobileApp()} onClick={() => start(shown)}>
+            <Button variant="primary" onClick={() => start(shown)}>
               Start all
             </Button>
           )}

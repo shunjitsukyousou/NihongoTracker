@@ -4,7 +4,6 @@ import PlaylistBatchCard from '../components/PlaylistBatchCard';
 import ActivityCard from '../components/social/ActivityCard';
 import { getActivityFeedFn } from '../api/activitiesApi';
 import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
-import { isMobileApp } from '../utils/nativeRuntime';
 import ProfileLevels from '../components/ProfileLevels';
 import ProfileStatsBand from '../components/ProfileStatsBand';
 import ImmersionGoals from '../components/ImmersionGoals';
@@ -732,7 +731,6 @@ function ProfileScreen() {
     mixedLogs.items.flatMap((mixed) => (mixed.side === 'second' ? [mixed.item] : [])),
     JSON.stringify([stemFilter, withStem])
   );
-  const isSelecting = selectedLogIds.size > 0 || stemSelection.chosen.length > 0;
   const loadMoreLogs = () => {
     if (!withStem || mixedLogs.loadFirst) void fetchNextPage();
     if (mixedLogs.loadSecond) void stem.query.fetchNextPage();
@@ -1446,7 +1444,6 @@ function ProfileScreen() {
                 {stemSelection.chosen.length > 0 && <StemSelectionBar selection={stemSelection} isMixed />}
                 <BulkLogToolbar
                   title={scope === 'both' ? 'Language logs' : undefined}
-                  isSelecting={isSelecting}
                   shownIds={displayedLogs.map((log) => log._id)}
                   loadAllIds={async () => {
                     const all = await getUserLogsFn(username as string, {
@@ -1480,7 +1477,6 @@ function ProfileScreen() {
                           log={mixed.item}
                           tree={tree}
                           selection={stemSelection}
-                          isSelecting={isSelecting}
                         />
                       );
                     }
@@ -1499,7 +1495,7 @@ function ProfileScreen() {
                         key={entry.logs[0]._id}
                         log={entry.logs[0]}
                         user={username}
-                        selectionMode={isMobileApp() && isSelecting}
+                       
                       />
                     );
                     return (
@@ -1508,7 +1504,6 @@ function ProfileScreen() {
                         ids={entry.logs.map((log) => log._id)}
                         selectedIds={selectedLogIds}
                         setSelectedIds={setSelectedLogIds}
-                        isSelecting={isSelecting}
                       >
                         {card}
                       </SelectableLogRow>

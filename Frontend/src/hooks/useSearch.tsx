@@ -1,9 +1,7 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useDebounce } from './useDebounce';
-import { isNativeApp } from '../utils/nativeRuntime';
 import type { BookSource } from './useBookSource';
-import { rememberMedia, searchCachedMedia } from '../offline/mediaCache';
 import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
   SearchResultType,
@@ -146,21 +144,7 @@ export default function useSearch(
 
   return useQuery<SearchResultType[] | undefined, Error>({
     queryKey: ['searchMedia', debouncedSearch, type, page, perPage, ids, source],
-    queryFn: async () => {
-      if (isNativeApp() && !navigator.onLine) return searchCachedMedia(type, debouncedSearch, page, perPage);
-      try {
-        const results = await searchOnline();
-        if (isNativeApp() && !results.length) return searchCachedMedia(type, debouncedSearch, page, perPage);
-        await rememberMedia(results).catch(() => undefined);
-        return results;
-      } catch (error) {
-        if (!isNativeApp()) throw error;
-        const saved = await searchCachedMedia(type, debouncedSearch, page, perPage);
-        // An answer means that the phone reaches the computer, but the computer cannot reach the source.
-        if (!saved.length && isAxiosError(error) && error.response) throw error;
-        return saved;
-      }
-    },
+    queryFn: searchOnline,
     enabled: isEnabled,
     // Keep the last results visible while a new query is in flight so the
     // dropdown does not flash empty between keystrokes (book sources

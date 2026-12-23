@@ -1,20 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppWindow, MonitorPlay, Plus, Settings2 } from 'lucide-react';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
-import OfflineImage from '../components/OfflineImage';
 import ProgramEditorModal from '../components/programs/ProgramEditorModal';
 import { CUSTOM_PROGRAM, getProgramsFn, launchProgramFn, type IProgram } from '../api/programsApi';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getLogTypeLabel } from '../utils/logTypes';
-import { isMobileApp } from '../utils/nativeRuntime';
 import { useUserDataStore } from '../store/userData';
 
 /** All programs of this computer: titles and programs with a custom name. */
@@ -29,7 +27,6 @@ export default function ProgramsScreen() {
     queryKey: ['programs', 'list'],
     queryFn: getProgramsFn,
     enabled: Boolean(status),
-    meta: { persist: false },
   });
 
   const launch = useMutation({
@@ -41,7 +38,6 @@ export default function ProgramsScreen() {
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
-  if (isMobileApp()) return <Navigate to="/" replace />;
   if (!status) return <PageLoader />;
 
   const typeLabel = (program: IProgram) => {
@@ -77,7 +73,7 @@ export default function ProgramsScreen() {
               <li key={program._id} className="card surface">
                 <div className="card-body flex-row items-center gap-3 p-4">
                   {program.media.contentImage ? (
-                    <OfflineImage
+                    <img
                       src={program.media.contentImage}
                       alt=""
                       className={`h-20 w-14 shrink-0 rounded-box object-cover ${program.media.isAdult && blurAdult ? 'blur-sm' : ''}`}

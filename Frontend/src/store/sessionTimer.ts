@@ -4,14 +4,13 @@ import {
   getSessionState,
   isProblemTimer,
   pauseSession,
-  refreshSession,
   resumeSession,
   startProblemTimer,
   startSession,
   stopSession,
   type SessionStartInput,
   type SessionTimerState,
-} from '../native/sessionTimer';
+} from '../utils/sessionTimer';
 
 interface SessionTimerStore {
   state: SessionTimerState | null;
@@ -19,7 +18,7 @@ interface SessionTimerStore {
 }
 
 /**
- * Mirror of the session timer. The state of the phone or of localStorage is the source of truth,
+ * Mirror of the session timer. The state in localStorage is the source of truth,
  * so this store is not persisted.
  */
 export const useSessionTimerStore = create<SessionTimerStore>(() => ({
@@ -41,38 +40,34 @@ function apply(state: SessionTimerState | null) {
 }
 
 /** Read the state. Stop a session that belongs to another account. */
-export async function syncSessionTimer(userId: string | undefined) {
-  const state = await getSessionState();
+export function syncSessionTimer(userId: string | undefined) {
+  const state = getSessionState();
   if (state && userId && state.userId !== userId) {
-    return apply(await stopSession());
+    return apply(stopSession());
   }
   return apply(userId ? state : null);
 }
 
-export async function startSessionTimer(input: SessionStartInput) {
-  return apply(await startSession(input));
+export function startSessionTimer(input: SessionStartInput) {
+  return apply(startSession(input));
 }
 
-export async function startStemTimer(input: Parameters<typeof startProblemTimer>[0]) {
-  return apply(await startProblemTimer(input));
+export function startStemTimer(input: Parameters<typeof startProblemTimer>[0]) {
+  return apply(startProblemTimer(input));
 }
 
-export async function changeStemTimer(update: Parameters<typeof changeProblemTimer>[0]) {
-  return apply(await changeProblemTimer(update));
+export function changeStemTimer(update: Parameters<typeof changeProblemTimer>[0]) {
+  return apply(changeProblemTimer(update));
 }
 
-export async function pauseSessionTimer() {
-  return apply(await pauseSession());
+export function pauseSessionTimer() {
+  return apply(pauseSession());
 }
 
-export async function resumeSessionTimer() {
-  return apply(await resumeSession());
+export function resumeSessionTimer() {
+  return apply(resumeSession());
 }
 
-export async function stopSessionTimer() {
-  return apply(await stopSession());
-}
-
-export async function refreshSessionTimer() {
-  return apply(await refreshSession());
+export function stopSessionTimer() {
+  return apply(stopSession());
 }

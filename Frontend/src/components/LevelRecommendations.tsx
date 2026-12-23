@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -17,7 +18,7 @@ import {
   type LevelRecommendationFilters,
   type LevelRecommendationSort,
 } from '../api/mediaSocialApi';
-import { useNativePageState } from '../native/useNativePageState';
+
 import { useUserDataStore } from '../store/userData';
 import {
   ILevelRecommendationItem,
@@ -103,16 +104,8 @@ function LevelRecommendations({
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
-  const [category, setCategory] =
-    useNativePageState<LevelRecommendationCategory>(
-      compact ? 'home:levelRecommendations' : 'recommendations:level',
-      () => 'reading'
-    );
-  const [storedFilters, setFilters] =
-    useNativePageState<LevelRecommendationFilters>(
-      'recommendations:levelFilters',
-      () => EMPTY_FILTERS
-    );
+  const [category, setCategory] = useState<LevelRecommendationCategory>('reading');
+  const [storedFilters, setFilters] = useState<LevelRecommendationFilters>(EMPTY_FILTERS);
   // Saved page state from older versions has no bonus fields.
   const activeFilters = compact
     ? EMPTY_FILTERS

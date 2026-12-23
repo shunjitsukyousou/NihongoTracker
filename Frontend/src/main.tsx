@@ -1,6 +1,5 @@
 import Spinner from './components/ui/Spinner';
 import './index.css';
-import './native/native.css';
 import '@fontsource-variable/inter';
 import 'react-image-crop/dist/ReactCrop.css';
 import 'react-toastify/dist/ReactToastify.css';
@@ -15,7 +14,6 @@ import {
 } from 'react-router-dom';
 import RootLayout from './components/RootLayout.tsx';
 import QueryProvider from './components/QueryProvider';
-import { isNativeApp } from './utils/nativeRuntime';
 import { TimezoneProvider } from './contexts/TimezoneContext.tsx';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
@@ -26,10 +24,8 @@ import {
   isCustomTheme,
 } from './utils/appTheme';
 import type { ICustomTheme } from './types';
-import { initializeMobileSession } from './offline/mobileSession';
 import { loadLocalOwnerFn } from './api/trackerApi';
 import { useUserDataStore } from './store/userData';
-import { isMobileApp } from './utils/nativeRuntime';
 
 function resolveInitialTheme() {
   if (typeof window === 'undefined') {
@@ -48,7 +44,6 @@ function resolveInitialTheme() {
 }
 
 if (typeof document !== 'undefined') {
-  if (isMobileApp()) document.documentElement.dataset.nativeApp = 'true';
   let palette: ICustomTheme | undefined;
   if (localStorage.getItem('theme') === 'custom') {
     try {
@@ -76,10 +71,8 @@ const App = lazy(() => import('./App.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
-const NativeRecordsScreen = lazy(() => import('./native/NativeRecordsScreen'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
-const ConnectScreen = lazy(() => import('./native/ConnectScreen'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
 const MediaHeader = lazy(() => import('./components/MediaHeader.tsx'));
@@ -151,13 +144,11 @@ const router = createBrowserRouter(
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="achievements" element={<AchievementsScreen />} />
         </Route>
-        {isMobileApp() && <Route path="records" element={<NativeRecordsScreen />} />}
-        {isNativeApp() && <Route path="connect" element={<ConnectScreen />} />}
-        {isMobileApp() && <Route path="session" element={<SessionTimerScreen />} />}
+        <Route path="session" element={<SessionTimerScreen />} />
         <Route index path="log" element={<LogScreen />} />
         <Route path="notifications" element={<NotificationsScreen />} />
         <Route path="recommendations" element={<RecommendationsScreen />} />
-        {!isMobileApp() && <Route path="programs" element={<ProgramsScreen />} />}
+        <Route path="programs" element={<ProgramsScreen />} />
         <Route path="anki" element={<AnkiScreen />} />
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="achievements" element={<AchievementsScreen />} />
@@ -196,17 +187,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
-async function bootstrap() {
-  // Google image hosts answer 429 to the Referer of the app WebView (https://localhost).
-  if (isNativeApp()) {
-    const referrer = document.createElement('meta');
-    referrer.name = 'referrer';
-    referrer.content = 'no-referrer';
-    document.head.appendChild(referrer);
-  }
-  // Without its session, the Android app must connect to the computer again.
-  if (!(await initializeMobileSession()))
-    useUserDataStore.setState({ user: null });
+function bootstrap() {
   // The app has no sign-in. Refresh the stored owner, because an imported backup can change it.
   if (useUserDataStore.getState().user)
     void loadLocalOwnerFn()
@@ -232,4 +213,4 @@ async function bootstrap() {
   );
 }
 
-void bootstrap();
+bootstrap();

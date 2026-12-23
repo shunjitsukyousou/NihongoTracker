@@ -33,7 +33,6 @@ import {
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
-import { isMobileApp } from '../utils/nativeRuntime';
 import { getDeckForVolume } from '../utils/volumes';
 
 const difficultyLevels = [
@@ -1633,7 +1632,7 @@ function MediaDetails() {
                   selectedType={mediaDocument?.type}
                   metric={chartMetric}
                   chartType={chartView}
-                  showTitle={!isMobileApp()}
+                 
                 />
               </div>
             </div>
@@ -1938,8 +1937,8 @@ function MediaDetails() {
                   filteredLogs.length > 0 ? (
                     <div className="space-y-3">
                       <BulkLogToolbar
-                        shownIds={visibleLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
-                        loadAllIds={async () => filteredLogs.filter((log) => !log.offlineStatus).map((log) => log._id)}
+                        shownIds={visibleLogs.map((log) => log._id)}
+                        loadAllIds={async () => filteredLogs.map((log) => log._id)}
                         selectedIds={selectedLogIds}
                         setSelectedIds={setSelectedLogIds}
                         scopeKey={JSON.stringify([username, mediaDocument?.contentId,
@@ -1948,16 +1947,14 @@ function MediaDetails() {
                           sortBy, sortDirection])}
                       />
                       {visibleLogs.map((log) => (
-                        !log.offlineStatus ? (
-                          <SelectableLogRow
-                            key={log._id}
-                            ids={[log._id]}
-                            selectedIds={selectedLogIds}
-                            setSelectedIds={setSelectedLogIds}
-                          >
-                            <LogCard log={log} user={username} selectionMode={isMobileApp() && selectedLogIds.size > 0} />
-                          </SelectableLogRow>
-                        ) : <LogCard key={log._id} log={log} user={username} />
+                        <SelectableLogRow
+                          key={log._id}
+                          ids={[log._id]}
+                          selectedIds={selectedLogIds}
+                          setSelectedIds={setSelectedLogIds}
+                        >
+                          <LogCard log={log} user={username} />
+                        </SelectableLogRow>
                       ))}
                       {hasMoreLogs && (
                         <div className="text-center pt-6">

@@ -6,10 +6,11 @@ import Spinner from '../ui/Spinner';
 import { downloadBackupFn, restoreBackupFn } from '../../api/trackerApi';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { isNativeApp } from '../../utils/nativeRuntime';
+import { usePhoneAccess } from '../../hooks/usePhoneAccess';
 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
+  const { data: computer } = usePhoneAccess();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const download = useMutation({
@@ -46,10 +47,10 @@ export default function BackupSection() {
     if (confirmed) restore.mutate(file);
   };
 
-  if (isNativeApp()) return null;
-
+  if (!computer) return null;
   return (
     <div>
+      <div className="divider"></div>
       <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
         <DatabaseBackup className="h-4 w-4 text-primary" />
         Backup

@@ -20,9 +20,7 @@ import type { LevelNode } from '../../api/levelsApi';
 import { useLevels } from '../../hooks/useLevels';
 import { numberText } from '../../utils/numberText';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import TopicDot from '../components/TopicDot';
-import WaitingBadge from '../components/WaitingBadge';
 import { accuracyText, minutesText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import { foldName, MAX_LEVEL, moveSibling } from '../topicTree';
@@ -152,7 +150,7 @@ export default function TopicTreeScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>Topics</h1>
+        <h1 className="text-3xl font-bold">Topics</h1>
         <Button
           variant="primary"
           onClick={() => {
@@ -334,7 +332,6 @@ function TopicRow({
               <span className="sr-only">Also below {otherParents.join(' and ')}</span>
             </span>
           )}
-          <WaitingBadge record={topic} />
           {topic.archived && <span className="badge badge-sm shrink-0">Archived</span>}
         </div>
         {summary.some(Boolean) && (
@@ -352,7 +349,7 @@ function TopicRow({
       </span>
       <span className="hidden w-14 text-right text-sm tabular-nums sm:block">{level?.level ?? '-'}</span>
       <span className="hidden w-24 text-right text-sm tabular-nums sm:block">{level ? numberText(level.xp) : '-'}</span>
-      <ActionMenu label={`Options for ${topic.name}`} title={topic.name} actions={actions} />
+      <ActionMenu label={`Options for ${topic.name}`} actions={actions} />
     </li>
   );
 }

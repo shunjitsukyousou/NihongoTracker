@@ -14,15 +14,9 @@ import {
   useImmersionSession,
   useSessionTimerStore,
 } from '../store/sessionTimer';
-import { isProblemTimer, sessionElapsedMs } from '../native/sessionTimer';
-import { sessionMediaDocument } from '../native/useStartSession';
-import { haptic } from '../native/haptics';
+import { isProblemTimer, sessionElapsedMs } from '../utils/sessionTimer';
+import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-
-/** Return to the previous screen through the native back rules. */
-function goBack() {
-  window.dispatchEvent(new Event('nihongo:native-back', { cancelable: true }));
-}
 
 /** Minutes to log. A started session logs at least one minute. */
 function sessionLogValues(elapsedMs: number): QuickLogInitialValues {
@@ -38,7 +32,6 @@ export default function SessionTimerScreen() {
   const elapsed = useSessionElapsed(state);
   const [logValues, setLogValues] = useState<QuickLogInitialValues | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const mediaKey = state ? `${state.media.type}:${state.media.contentId}` : '';
   const media = useMemo(
@@ -48,47 +41,36 @@ export default function SessionTimerScreen() {
     [mediaKey]
   );
 
-  const openLog = async () => {
-    const paused = state?.runningSince ? await pauseSessionTimer() : state;
+  const openLog = () => {
+    const paused = state?.runningSince ? pauseSessionTimer() : state;
     if (paused && !isProblemTimer(paused)) setLogValues(sessionLogValues(sessionElapsedMs(paused)));
   };
 
-  // The Log action of the notification opens this screen with ?log=1.
+  // The Log button of the session bar opens this screen with ?log=1.
   const wantsLog = searchParams.get('log') === '1';
   useEffect(() => {
     if (!wantsLog || !ready) return;
     setSearchParams({}, { replace: true });
-    if (state) void openLog();
+    if (state) openLog();
     // Run once for each Log action.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsLog, ready]);
 
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      haptic('medium');
-      if (state?.runningSince) await pauseSessionTimer();
-      else await resumeSessionTimer();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const discard = async () => {
-    setDiscardOpen(false);
-    await stopSessionTimer();
-    goBack();
+  const discard = () => {
+    stopSessionTimer();
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/', { replace: true });
   };
 
   if (!ready) return <PageLoader />;
 
   if (!state) {
     return (
-      <div className="native-page">
+      <div className="mx-auto min-h-screen w-full max-w-3xl px-4 pt-28 pb-8">
         <div className="surface flex flex-col items-center gap-3 p-6 text-center">
           <Timer className="h-10 w-10 text-base-content/70" />
           <h2 className="text-lg font-semibold">No active session</h2>
-          <p className="text-sm text-base-content/70">Start a session from a media page, from Home, or from Quick log.</p>
+          <p className="text-sm text-base-content/70">Start a session from a media page or from Quick log.</p>
           <Link to="/" replace className={buttonClass({ variant: 'primary' })}>
             Go to Home
           </Link>
@@ -107,7 +89,7 @@ export default function SessionTimerScreen() {
   });
 
   return (
-    <div className="native-page space-y-4">
+    <div className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pt-28 pb-8">
       <Link
         to={`/${state.media.type}/${state.media.contentId}`}
         className="surface flex items-center gap-4 p-4"
@@ -150,13 +132,12 @@ export default function SessionTimerScreen() {
           block
           appearance={running ? 'outline' : 'solid'}
           variant={running ? 'default' : 'primary'}
-          disabled={busy}
-          onClick={() => void toggle()}
+          onClick={() => (running ? pauseSessionTimer() : resumeSessionTimer())}
         >
           {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
           {running ? 'Pause' : 'Resume'}
         </Button>
-        <Button variant="primary" size="lg" block onClick={() => void openLog()}>
+        <Button variant="primary" size="lg" block onClick={() => openLog()}>
           <NotebookPen className="h-5 w-5" />
           Log session
         </Button>
@@ -177,9 +158,9 @@ export default function SessionTimerScreen() {
         media={media}
         initialValues={logValues ?? undefined}
         allowTimer={false}
-        onLogged={async () => {
-          await stopSessionTimer();
-          navigate('/records', { replace: true });
+        onLogged={() => {
+          stopSessionTimer();
+          navigate('/', { replace: true });
         }}
       />
 
@@ -192,7 +173,7 @@ export default function SessionTimerScreen() {
             <Button appearance="ghost" onClick={() => setDiscardOpen(false)}>
               Keep session
             </Button>
-            <Button variant="error" onClick={() => void discard()}>
+            <Button variant="error" onClick={() => discard()}>
               Discard
             </Button>
           </>

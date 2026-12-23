@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import api from '../api/axiosConfig';
-import { saveOfflineSetting } from '../offline/offlineQueue';
+import { newOperationId } from '../utils/operationId';
 import type { ICustomTheme, ISavedCustomTheme } from '../types';
 import { useUserDataStore } from '../store/userData';
 import {
@@ -106,21 +106,13 @@ export default function ThemeSwitcher() {
   ) {
     setSaving(true);
     try {
-      const data = await saveOfflineSetting(
-        'customThemes',
-        { themes: nextThemes, profileThemeId: nextProfileId },
-        async () => {
-          const { data } = await api.put<{
-            themes: ISavedCustomTheme[];
-            profileThemeId: string | null;
-          }>('users/me/custom-themes', {
-            themes: nextThemes,
-            profileThemeId: nextProfileId,
-          });
-          return data;
-        },
-        { themes: nextThemes, profileThemeId: nextProfileId },
-      );
+      const { data } = await api.put<{
+        themes: ISavedCustomTheme[];
+        profileThemeId: string | null;
+      }>('users/me/custom-themes', {
+        themes: nextThemes,
+        profileThemeId: nextProfileId,
+      });
       if (user) {
         setUser({
           ...user,
@@ -161,7 +153,7 @@ export default function ThemeSwitcher() {
       return;
     }
     if (!editingId && savedThemes.length >= 10) return;
-    const id = editingId ?? crypto.randomUUID();
+    const id = editingId ?? newOperationId();
     const entry = { id, name: trimmed, ...palette };
     const nextThemes = editingId
       ? savedThemes.map((item) => (item.id === editingId ? entry : item))

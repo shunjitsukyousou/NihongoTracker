@@ -110,8 +110,7 @@ jobs:
           releaseDraft: false
           prerelease: false
 
-      # Android releases share this repository, so "latest release" can be an Android one.
-      # Installed apps read latest.json from the fixed desktop-latest release instead.
+      # Installed apps read latest.json from the fixed desktop-latest release.
       - name: Publish the update file
         shell: bash
         env:

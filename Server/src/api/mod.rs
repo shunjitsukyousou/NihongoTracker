@@ -81,6 +81,8 @@ pub struct App {
     presence: Arc<Presence>,
     pairing: Arc<PairingCode>,
     phone_port: u16,
+    /// The built frontend, for the browsers of phones.
+    frontend: Option<Arc<PathBuf>>,
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
     /// Why the phone port is closed although phones may connect. The server tries again until it works.
     phone_problem: Arc<Mutex<Option<String>>>,
@@ -114,6 +116,7 @@ impl App {
             presence: Arc::default(),
             pairing: Arc::default(),
             phone_port: DEFAULT_PHONE_PORT,
+            frontend: None,
             phone_server: Arc::default(),
             phone_problem: Arc::default(),
             tracker: Arc::default(),
@@ -468,9 +471,7 @@ fn api() -> Router<App> {
         .route("/phone", get(devices::access).put(devices::set_access))
         .route("/phone/code", post(devices::create_code))
         .route("/phone/{id}", delete(devices::remove_phone))
-        .route("/auth/mobile/session", post(devices::pair))
-        .route("/auth/mobile/refresh", post(devices::refresh))
-        .route("/auth/mobile/logout", post(devices::leave))
+        .route("/phone/session", post(devices::pair).delete(devices::leave))
         .route("/api-keys", get(devices::keys).post(devices::create_key))
         .route("/api-keys/{id}", delete(devices::delete_key))
         .route("/anki", get(anki::overview))
@@ -528,10 +529,14 @@ pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
         .with_state(app)
 }
 
-/// The server for phones. It has no frontend, because the Android app contains it.
+/// The server for the browsers of phones. It needs a paired phone for everything but the frontend.
 pub fn phone_router(app: App) -> Router {
-    services(&app, false)
-        .fallback(missing)
+    let router = services(&app, false);
+    let router = match &app.frontend {
+        Some(folder) => router.merge(frontend(folder.to_path_buf())),
+        None => router.fallback(missing),
+    };
+    router
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(app.socket_layer.clone())
         .layer(from_fn_with_state(app.clone(), devices::only_paired))

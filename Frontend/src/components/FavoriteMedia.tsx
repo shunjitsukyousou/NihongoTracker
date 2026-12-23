@@ -1,5 +1,4 @@
 import ModalBackdrop from './ui/ModalBackdrop';
-import OfflineImage from './OfflineImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -87,7 +86,7 @@ function FavoriteCover({
       className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-base-300 ring-1 ring-base-content/10"
     >
       {cover ? (
-        <OfflineImage
+        <img
           src={cover}
           alt={getMediaDisplayTitle(media)}
           loading="lazy"
@@ -283,7 +282,7 @@ function SortableFavorite({
       >
         <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-base-300 ring-1 ring-base-content/10">
           {cover ? (
-            <OfflineImage
+            <img
               src={cover}
               alt={getMediaDisplayTitle(media)}
               loading="lazy"

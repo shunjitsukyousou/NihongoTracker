@@ -2,7 +2,6 @@ import type { StemLogFilter } from '../../api/stemApi';
 import InfiniteScrollSentinel from '../../components/ui/InfiniteScrollSentinel';
 import QueryError from '../../components/ui/QueryError';
 import { SkeletonCard } from '../../components/ui/Skeleton';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
 import { useStemLogPages, useStemTopics } from '../queries';
 import { useStemSelection } from '../useStemSelection';
@@ -48,7 +47,6 @@ export default function StemLogList({
       {selectable && (
         <p className="text-sm text-base-content/70">
           {total} {plural(total, 'log', 'logs')}
-          {isMobileApp() && !chosen.length && '. Hold a log to select it.'}
         </p>
       )}
       {chosen.length > 0 && <StemSelectionBar selection={selection} />}

@@ -1,33 +1,27 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Smartphone, Trash2 } from 'lucide-react';
 import {
   createPhoneCodeFn,
-  getPhoneAccessFn,
+  leavePhoneFn,
   removePhoneFn,
   setPhoneAccessFn,
   type IPhoneAccess,
   type IPhoneCode,
 } from '../../api/phoneApi';
+import { PHONE_ACCESS_KEY, usePhoneAccess } from '../../hooks/usePhoneAccess';
+import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { isNativeApp } from '../../utils/nativeRuntime';
 import Button from '../ui/Button';
 
-const QUERY_KEY = ['phoneAccess'];
-
-/** Lets the Android app use the server of this computer. */
+/** Lets the browser of a phone open the app of this computer. There, it only disconnects the phone. */
 export default function PhoneAccessCard() {
   const queryClient = useQueryClient();
   const [code, setCode] = useState<IPhoneCode | null>(null);
-  const { data: access } = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: getPhoneAccessFn,
-    enabled: !isNativeApp(),
-    // The new phone appears in the list while the user looks at the code.
-    refetchInterval: (query) => (code ? 2000 : query.state.data?.problem ? 10_000 : false),
-  });
+  // The new phone appears in the list while the user looks at the code.
+  const { data: access } = usePhoneAccess(Boolean(code));
 
   const phoneCount = access?.phones.length ?? 0;
   // A code connects one phone, so hide it after a change of the list.
@@ -39,7 +33,7 @@ export default function PhoneAccessCard() {
     return () => clearTimeout(timer);
   }, [code]);
 
-  const save = (next: IPhoneAccess) => queryClient.setQueryData(QUERY_KEY, next);
+  const save = (next: IPhoneAccess) => queryClient.setQueryData(PHONE_ACCESS_KEY, next);
   const onError = (error: unknown) => {
     toast.error(getApiErrorMessage(error));
   };
@@ -67,6 +61,7 @@ export default function PhoneAccessCard() {
     if (confirmed) remove.mutate(id);
   };
 
+  if (access === null) return <ThisPhone />;
   if (!access) return null;
   const [address, ...others] = access.addresses;
 
@@ -76,7 +71,7 @@ export default function PhoneAccessCard() {
         <div className="flex items-center justify-between gap-4">
           <h2 className="card-title">
             <Smartphone className="size-5 text-primary" />
-            Android app
+            Phone
           </h2>
           <input
             type="checkbox"
@@ -87,7 +82,7 @@ export default function PhoneAccessCard() {
             onChange={(event) => toggle.mutate(event.target.checked)}
           />
         </div>
-        <p className="text-sm text-base-content/70">Use NihongoTracker on your phone while both devices are on the same network. Logs that you add elsewhere wait on the phone.</p>
+        <p className="text-sm text-base-content/70">Open the app in the browser of your phone while both devices are on the same network and this computer is on. A VPN such as Tailscale also works.</p>
         {access.problem && (
           <div role="alert" className="alert alert-error alert-soft text-sm">
             {`${access.problem}. Phones cannot connect until this port is free. The app tries again by itself.`}
@@ -99,11 +94,11 @@ export default function PhoneAccessCard() {
               <div className="surface-muted p-4">
                 <dt className="text-sm text-base-content/70">Address</dt>
                 <dd className="select-all break-all font-mono text-xl font-semibold">
-                  {address ?? 'No network found'}
+                  {address ? `http://${address}` : 'No network found'}
                 </dd>
                 {others.length > 0 && (
                   <dd className="mt-1 break-all text-xs text-base-content/70">
-                    {`If it does not answer, try: ${others.join(', ')}`}
+                    {`If it does not answer, try: ${others.map((other) => `http://${other}`).join(', ')}`}
                   </dd>
                 )}
               </div>
@@ -154,6 +149,37 @@ export default function PhoneAccessCard() {
             ))}
           </ul>
         )}
+      </div>
+    </div>
+  );
+}
+
+function ThisPhone() {
+  const logout = useUserDataStore((state) => state.logout);
+  const leave = useMutation({
+    mutationFn: leavePhoneFn,
+    onSuccess: logout,
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+  const confirmLeave = async () => {
+    const confirmed = await confirmDialog('You need a new code from the computer to connect again.', {
+      title: 'Disconnect this phone',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    });
+    if (confirmed) leave.mutate();
+  };
+  return (
+    <div className="card surface">
+      <div className="card-body gap-4">
+        <h2 className="card-title">
+          <Smartphone className="size-5 text-primary" />
+          This phone
+        </h2>
+        <p className="text-sm text-base-content/70">This phone uses the app of your computer. Backups, the sync, and programs are only on the computer.</p>
+        <Button variant="error" appearance="outline" loading={leave.isPending} onClick={() => void confirmLeave()}>
+          Disconnect this phone
+        </Button>
       </div>
     </div>
   );

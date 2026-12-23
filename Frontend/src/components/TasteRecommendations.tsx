@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BookOpen, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getTasteRecommendationsFn } from '../api/mediaSocialApi';
-import { useNativePageState } from '../native/useNativePageState';
 import { useUserDataStore } from '../store/userData';
 import {
   ITasteRecommendationItem,
@@ -49,11 +49,8 @@ const EMPTY_FILTERS: TasteRecommendationFilters = {
 function TasteRecommendations({ limit }: { limit: number }) {
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
-  const [type, setType] = useNativePageState<TasteRecommendationType>('recommendations:tasteType', () => 'vn');
-  const [filters, setFilters] = useNativePageState<TasteRecommendationFilters>(
-    'recommendations:tasteFilters',
-    () => EMPTY_FILTERS,
-  );
+  const [type, setType] = useState<TasteRecommendationType>('vn');
+  const [filters, setFilters] = useState<TasteRecommendationFilters>(EMPTY_FILTERS);
   const language = useStatsLanguage();
   const query = useQuery({
     queryKey: ['tasteRecommendations', type, filters, limit, language],

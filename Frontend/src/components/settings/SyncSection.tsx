@@ -12,8 +12,8 @@ import {
   type ISyncStatus,
 } from '../../api/syncApi';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { usePhoneAccess } from '../../hooks/usePhoneAccess';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { isNativeApp } from '../../utils/nativeRuntime';
 import { formatRelativeDateInTimezone } from '../../utils/timezone';
 import { plural } from '../../utils/plural';
 
@@ -27,10 +27,11 @@ export default function SyncSection() {
   const [errors, setErrors] = useState<{ repository?: string; token?: string }>(
     {},
   );
+  const { data: computer } = usePhoneAccess();
   const { data: status } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: getSyncStatusFn,
-    enabled: !isNativeApp(),
+    enabled: Boolean(computer),
     // The server syncs in the background every minute.
     refetchInterval: 30_000,
   });
@@ -62,7 +63,7 @@ export default function SyncSection() {
     onError,
   });
 
-  if (isNativeApp() || !status) return null;
+  if (!status) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -87,6 +88,7 @@ export default function SyncSection() {
 
   return (
     <>
+      <div className="divider"></div>
       <div>
         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
           <RefreshCw className="h-4 w-4 text-primary" />
@@ -194,7 +196,6 @@ export default function SyncSection() {
           </form>
         )}
       </div>
-      <div className="divider"></div>
     </>
   );
 }

@@ -20,6 +20,7 @@ use nihongotracker::store::Store;
 use nihongotracker::user::ensure_owner;
 use rusqlite::Connection;
 use serde_json::{json, Value};
+use tower::ServiceExt;
 
 fn new_app() -> App {
     app_with(Store::in_memory().unwrap(), Config::default(), Catalogue::in_memory())
@@ -48,20 +49,22 @@ async fn the_computer_and_a_paired_phone_have_the_routes() {
     let app = new_app();
     let (computer, phone) = (router(app.clone(), None), phone_router(app));
     add_study(&computer, 30).await;
-    assert_eq!(call(&phone, "GET", "/stem/logs", json!({})).await.0, 401, "a phone needs its token");
+    assert_eq!(call(&phone, "GET", "/stem/logs", json!({})).await.0, 401, "a phone needs its cookie");
 
     let code = call(&computer, "POST", "/phone/code", json!({})).await.1["code"].clone();
-    let paired = call(&phone, "POST", "/auth/mobile/session", json!({ "code": code, "name": "Pixel" })).await.1;
-    let bearer = format!("Bearer {}", paired["session"]["accessToken"].as_str().unwrap());
+    let pair = Request::post("/api/phone/session").header("content-type", "application/json");
+    let pair = pair.body(Body::from(json!({ "code": code }).to_string())).unwrap();
+    let paired = phone.clone().oneshot(pair).await.unwrap();
+    let cookie = paired.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
     let body = json!({ "topics": [algebra(&computer).await], "minutes": 5 }).to_string();
-    let with_token = |method: &str, body: String| {
-        let request = Request::builder().method(method).uri("/api/stem/logs").header("authorization", &bearer);
+    let with_cookie = |method: &str, body: String| {
+        let request = Request::builder().method(method).uri("/api/stem/logs").header("cookie", &cookie);
         request.header("content-type", "application/json").header("idempotency-key", "phone-1").body(Body::from(body)).unwrap()
     };
     for _ in 0..2 {
-        assert_eq!(send(&phone, with_token("POST", body.clone())).await.0, 201);
+        assert_eq!(send(&phone, with_cookie("POST", body.clone())).await.0, 201);
     }
-    assert_eq!(send(&phone, with_token("GET", String::new())).await.1["total"], 2, "the phone and the computer share the data");
+    assert_eq!(send(&phone, with_cookie("GET", String::new())).await.1["total"], 2, "the phone and the computer share the data");
 
     let request = Request::get("/api/stem/logs").header("origin", "https://example.com").body(Body::empty()).unwrap();
     assert_eq!(send(&computer, request).await.0, 403, "other sites cannot read it");

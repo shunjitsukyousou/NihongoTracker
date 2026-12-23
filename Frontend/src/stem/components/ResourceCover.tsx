@@ -10,7 +10,6 @@ import {
   ScrollText,
   type LucideIcon,
 } from 'lucide-react';
-import OfflineImage from '../../components/OfflineImage';
 import type { ResourceKind } from '../types';
 
 const KIND_ICONS: Record<ResourceKind, LucideIcon> = {
@@ -39,7 +38,7 @@ export default function ResourceCover({
   return (
     <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-field bg-base-300/60 ${className}`}>
       {image && failed !== image ? (
-        <OfflineImage
+        <img
           src={image}
           alt=""
           loading="lazy"

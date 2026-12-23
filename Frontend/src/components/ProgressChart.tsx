@@ -14,7 +14,6 @@ import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
 import { effectiveLogMinutes } from '../utils/immersionTime';
 import { getLogTypeLabel } from '../utils/logTypes';
 import { useUserDataStore } from '../store/userData';
-import { isMobileApp } from '../utils/nativeRuntime';
 import { withAlpha } from '../utils/withAlpha';
 
 interface LocalDateInfo {
@@ -71,7 +70,6 @@ export default function ProgressChart({
   chartType = 'line',
   showTitle = true,
 }: ProgressChartProps) {
-  const mobile = isMobileApp();
   const weekStartsOn = useUserDataStore(
     (state) => state.user?.settings?.weekStartsOn ?? 1,
   );
@@ -463,7 +461,7 @@ export default function ProgressChart({
     <div className="w-full h-full min-w-0">
       <div className="h-full w-full min-w-0">
         {(showTitle || !externalTimeframe) && (
-          <div className={mobile ? 'flex flex-wrap items-start justify-between gap-3 mb-4' : 'flex items-center justify-between mb-6 px-4'}>
+          <div className="flex items-center justify-between mb-6 px-4">
           <div className="min-w-0">
             {showTitle && (
               <h2 className="text-2xl font-bold text-primary mb-2">
@@ -486,7 +484,7 @@ export default function ProgressChart({
             ) : null}
           </div>
           {!externalTimeframe && (
-            <div className={mobile ? 'ml-auto' : undefined}>
+            <div className={undefined}>
               <DropdownSelect
                 value={timeframe}
                 onChange={(e) =>
@@ -512,12 +510,11 @@ export default function ProgressChart({
           </div>
         )}
         {chartType === 'line' ? (
-          <LineChart data={lineData} compact={mobile} />
+          <LineChart data={lineData} />
         ) : (
-          <div className={mobile ? 'relative h-72 w-full min-w-0' : 'relative h-[350px] w-full'}>
+          <div className="relative h-[350px] w-full">
             <BarChart
               data={barData}
-              compact={mobile}
               options={{
                 interaction: { mode: 'index', intersect: false },
                 plugins: {

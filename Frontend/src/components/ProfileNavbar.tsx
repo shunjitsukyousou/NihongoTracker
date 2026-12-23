@@ -1,21 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useState } from 'react';
-import { Ellipsis, Settings } from 'lucide-react';
-import { isMobileApp } from '../utils/nativeRuntime';
-import Button from './ui/Button';
-import Modal from './ui/Modal';
-
-const TAB_LABELS = {
-  stats: 'Stats',
-  overview: 'Overview',
-  goals: 'Goals',
-  lists: 'Lists',
-  achievements: 'Achievements',
-  wrapped: 'Wrapped',
-};
 
 function ProfileNavbar({ username }: { username: string | undefined }) {
-  const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
 
   const isActive = (path: string) => {
@@ -32,23 +17,6 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
       ? 'active bg-primary text-primary-content flex min-h-11 items-center justify-center whitespace-nowrap'
       : 'flex min-h-11 items-center justify-center whitespace-nowrap';
 
-  if (isMobileApp()) return <>
-    <nav className="flex items-center bg-base-100 px-2" aria-label="Profile">
-      <div className="tabs tabs-border min-w-0 flex-1 flex-nowrap">
-        {(['overview', 'stats'] as const).map((tab) => {
-          const path = `/user/${username}/${tab === 'overview' ? '' : tab}`;
-          return <Link key={tab} to={path} className={isActive(path) ? 'tab tab-active flex-1 px-2' : 'tab flex-1 px-2'}>{TAB_LABELS[tab]}</Link>;
-        })}
-      </div>
-      <Button appearance="ghost" shape="square" aria-label="More" onClick={() => setMoreOpen(true)}><Ellipsis className="h-5 w-5" /></Button>
-    </nav>
-    <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-      <nav className="flex flex-col gap-2">
-        {(['list', 'lists', 'goals', 'achievements', 'wrapped'] as const).map((tab) => <Link key={tab} to={`/user/${username}/${tab}`} className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}>{tab === 'list' ? 'Immersion List' : TAB_LABELS[tab]}</Link>)}
-        <Link to="/settings" className="btn btn-ghost justify-start" onClick={() => setMoreOpen(false)}><Settings className="h-5 w-5" />Settings</Link>
-      </nav>
-    </Modal>
-  </>;
   return (
     <div className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100">
       <div className="mx-auto min-w-max md:min-w-0">

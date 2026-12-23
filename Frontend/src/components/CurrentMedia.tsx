@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { getCurrentMediaFn } from '../api/trackerApi';
 import { ICurrentMediaItem } from '../types';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import OfflineImage from './OfflineImage';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
@@ -40,7 +39,7 @@ function CurrentMediaRow({
     >
       <div className="w-12 shrink-0 aspect-[3/4] rounded-box overflow-hidden bg-base-300">
         {cover && (
-          <OfflineImage
+          <img
             src={cover}
             alt=""
             loading="lazy"

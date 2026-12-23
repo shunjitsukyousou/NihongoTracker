@@ -1,5 +1,4 @@
-import { House, Plus, NotebookPen, UserRound } from 'lucide-react';
-import { isMobileApp } from '../utils/nativeRuntime';
+import { House, Plus, UserRound } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import CreateLogButton from './CreateLogButton';
 import { useUserDataStore } from '../store/userData';
@@ -31,13 +30,10 @@ function MobileBottomNav() {
       active: pathname === profilePath || pathname.startsWith(`${profilePath}/`),
     },
   ];
-  if (isMobileApp()) {
-    destinations[1] = { to: '/records', label: 'Logs', icon: NotebookPen, active: pathname === '/records' };
-  }
 
   return (
     <nav
-      className={isMobileApp() ? 'mobile-bottom-dock dock dock-md' : 'mobile-bottom-dock dock dock-md md:hidden'}
+      className="mobile-bottom-dock dock dock-md md:hidden"
       aria-label="Primary navigation"
     >
       {destinations.map(({ to, label, icon: Icon, active }) => to === '/log' ? (
@@ -49,9 +45,7 @@ function MobileBottomNav() {
         <Link
           key={to}
           to={(() => {
-            if (!isMobileApp() || to === '/') return to;
-            const tab = to === profilePath ? 'profile' : to.slice(1);
-            try { return sessionStorage.getItem(`nihongo:native:${user._id}:tab:${tab}`) || to; } catch { return to; }
+            return to;
           })()}
           className={active ? 'dock-active text-primary' : ''}
           aria-current={active ? 'page' : undefined}

@@ -48,7 +48,7 @@ export default function ImmersionPresence({ username }: { username: string }) {
     refetchInterval: POLL_MS,
     staleTime: POLL_MS / 2,
     retry: false,
-    meta: { persist: false, silentError: true },
+    meta: { silentError: true },
   });
   const [now, setNow] = useState(() => Date.now());
   const active = data?.active === true;

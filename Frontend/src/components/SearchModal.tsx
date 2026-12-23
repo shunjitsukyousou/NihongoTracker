@@ -21,8 +21,6 @@ import { multiSearchMediaFn } from '../api/trackerApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
-import { isMobileApp } from '../utils/nativeRuntime';
-import DropdownSelect from './ui/DropdownSelect';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
@@ -476,7 +474,6 @@ function SearchModal({
           {isSearching && (
             <Spinner size="sm" className="text-primary" />
           )}
-          {!isMobileApp() && (
           <div className="flex-shrink-0">
             <button
               ref={typeTriggerRef}
@@ -527,31 +524,11 @@ function SearchModal({
               typeTriggerRef.current?.closest('dialog') ?? document.body,
             )}
           </div>
-          )}
           <button className="btn btn-ghost btn-sm btn-circle" onClick={onClose}>
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {isMobileApp() && (
-          <div className="px-4 py-2 border-b border-base-content/10">
-            <DropdownSelect
-              className="select select-sm w-full"
-              aria-label="Filter by media type"
-              value={mediaTypeFilter}
-              onChange={(e) => {
-                const next = e.target.value as MediaTypeFilter;
-                setMediaTypeFilter(next);
-              }}
-            >
-              {MEDIA_TYPE_FILTERS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </DropdownSelect>
-          </div>
-        )}
 
         <div
           ref={resultsRef}
@@ -603,7 +580,6 @@ function SearchModal({
           )}
         </div>
 
-        {!isMobileApp() && (
         <div className="flex items-center justify-between px-4 py-2 border-t border-base-content/10 text-xs text-base-content/70">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
@@ -627,7 +603,6 @@ function SearchModal({
             <kbd className="kbd kbd-xs">K</kbd>
           </span>
         </div>
-        )}
       </div>
       <form method="dialog" className="modal-backdrop">
         <button onClick={onClose}>close</button>

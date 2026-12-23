@@ -5,7 +5,6 @@ import { MonitorPlay, NotebookPen, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Button from '../ui/Button';
 import QuickLog, { type QuickLogInitialValues } from '../QuickLog';
-import OfflineImage from '../OfflineImage';
 import type { IMediaDocument } from '../../types';
 import { CUSTOM_PROGRAM, discardPlaySessionFn, getPlaySessionsFn, type IPlaySession } from '../../api/programsApi';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
@@ -41,7 +40,6 @@ export default function PlaySessions() {
     queryFn: getPlaySessionsFn,
     enabled: Boolean(status?.tracking),
     refetchInterval: 30_000,
-    meta: { persist: false },
   });
 
   const discard = useMutation({
@@ -71,7 +69,7 @@ export default function PlaySessions() {
           {list.map((session) => (
             <li key={session._id} className="surface-muted flex items-center gap-3 p-3">
               {session.media.contentImage ? (
-                <OfflineImage
+                <img
                   src={session.media.contentImage}
                   alt=""
                   className="h-14 w-10 shrink-0 rounded-box object-cover"

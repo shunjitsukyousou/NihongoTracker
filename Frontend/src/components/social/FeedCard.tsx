@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import OfflineImage from '../OfflineImage';
 
 const FEED_CARD_SURFACE_CLASSES = {
   muted: 'surface-muted',
@@ -37,7 +36,7 @@ function CoverImage({
 }) {
   return (
     <Link to={cover.href} className={className} aria-label={cover.alt}>
-      <OfflineImage
+      <img
         src={cover.src}
         alt={cover.alt}
         loading="lazy"

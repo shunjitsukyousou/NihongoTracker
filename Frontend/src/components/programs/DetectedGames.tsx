@@ -104,7 +104,6 @@ export default function DetectedGames() {
     queryFn: getDetectedGamesFn,
     enabled: Boolean(status?.tracking),
     refetchInterval: 15_000,
-    meta: { persist: false },
   });
 
   const games = detected.data ?? [];

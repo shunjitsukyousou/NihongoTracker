@@ -18,6 +18,7 @@ function startServer(data: string) {
       FRONTEND_PATH: FRONTEND,
       HOST: '127.0.0.1',
       PORT: '0',
+      PHONE_PORT: '0',
       LOCAL_USERNAME: 'learner',
       MEDIA_CACHE_ENABLED: 'false',
       ANKICONNECT_URL: '',

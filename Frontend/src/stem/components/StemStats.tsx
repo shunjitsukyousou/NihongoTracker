@@ -15,7 +15,6 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { usePeriod } from '../../hooks/usePeriod';
 import { useStudy } from '../../hooks/useStudy';
 import { useThemeColors } from '../../hooks/useThemeColors';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { numberText } from '../../utils/numberText';
 import { chartBuckets, type DayRange } from '../../utils/period';
 import { plural } from '../../utils/plural';
@@ -49,10 +48,10 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
     queryFn: () => getStemStatsFn(filter),
     placeholderData: keepPreviousData,
   });
-  const width = isMobileApp() ? 'w-full min-w-0' : 'max-w-56';
+  const width = 'max-w-56';
   return (
     <div className="space-y-6">
-      <div className={isMobileApp() ? 'grid gap-2' : 'flex flex-wrap items-center gap-2'}>
+      <div className="flex flex-wrap items-center gap-2">
         {hasPeriod && <PeriodPicker period={period} range={typed} onChange={setPeriod} />}
         <DropdownSelect
           aria-label="Resource"
@@ -146,7 +145,6 @@ function Report({ stats, tree, range, today }: { stats: Stats; tree: TopicTree; 
           <Box title="Reviews due in the next 30 days">
             <div className="h-72 min-w-0" role="img" aria-label="Reviews due in the next 30 days">
               <BarChart
-                compact={isMobileApp()}
                 data={{
                   labels: chartBuckets(due[0].day, due[due.length - 1].day).buckets.map((bucket) => bucket.label),
                   datasets: [{ label: 'Reviews', data: due.map(({ count }) => count), backgroundColor: primary }],

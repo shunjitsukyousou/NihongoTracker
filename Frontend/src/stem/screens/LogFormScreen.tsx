@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { getSavedLevelsFn, type Levels } from '../../api/levelsApi';
+import { getLevelsFn, type Levels } from '../../api/levelsApi';
 import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
@@ -16,11 +16,9 @@ import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useTimezone } from '../../hooks/useTimezone';
 import { stopSessionTimer } from '../../store/sessionTimer';
-import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
-import { isMobileApp, isNativeApp } from '../../utils/nativeRuntime';
 import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
 import ExerciseEditor from '../components/ExerciseEditor';
 import ResourceFormModal from '../components/ResourceFormModal';
@@ -29,7 +27,6 @@ import StartTimerButton from '../components/StartTimerButton';
 import TopicChips from '../components/TopicChips';
 import TopicPicker from '../components/TopicPicker';
 import { confirmDiscard } from '../timerActions';
-import { useWaitingLogs } from '../useWaitingLogs';
 import {
   adoptTopic,
   checkForm,
@@ -43,7 +40,6 @@ import {
   logOfForm,
   mergeTimed,
   readRows,
-  withNewKeys,
   changedParts,
   withResource,
   withSections,
@@ -52,19 +48,9 @@ import {
 } from '../logForm';
 import { celebrateStem } from '../celebrate';
 import { formOfTimer, type ProblemTimer } from '../problemTimer';
-import { logTitle } from '../logText';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
-import {
-  getWaitingLogs,
-  isWaitingId,
-  editedLog,
-  waitingLog,
-  withWaitingExercises,
-  type ListedLog,
-  type WaitingLog,
-} from '../waitingLogs';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
@@ -84,14 +70,6 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
     // The form starts from the saved log, so an old copy could undo a change.
     gcTime: 0,
     staleTime: 0,
-  });
-  const waitingId = id ? null : params.get('waiting');
-  const waiting = useQuery({
-    queryKey: stemKeys.waiting,
-    queryFn: getWaitingLogs,
-    gcTime: 0,
-    staleTime: 0,
-    enabled: isNativeApp(),
   });
   const timed = useStemResource(timer?.resourceId ?? '', Boolean(timer?.resourceId));
   // The user deleted the resource while the timer ran. Its problems can still be logged.
@@ -113,13 +91,11 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || isOld || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount) || (waitingId && !waiting.isFetchedAfterMount))
+  else if (!resources.data || isOld || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount))
     content = <PageLoader />;
   else {
     let start: LogForm;
-    const saved = waiting.data?.find((other) => other.id === waitingId) ?? null;
     if (timer) start = formOf(timer);
-    else if (saved) start = withNewKeys(saved.form);
     else if (log.data) start = formOfLog(log.data, getDayKeyInTimezone(log.data.date, timezone));
     else {
       const resource = resources.data.find((other) => other._id === params.get('resource')) ?? null;
@@ -130,14 +106,14 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
       if (topic && topics.tree.get(topic)) start.topics = [topic];
     }
     content = (
-      <LogFormFields key={id ?? waitingId ?? 'new'} start={start} log={log.data ?? null} waiting={saved} timer={timer} formOf={formOf} />
+      <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} timer={timer} formOf={formOf} />
     );
   }
   return (
-    <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
+    <div className="min-h-screen bg-base-200 pt-20">
       <div
         className={
-          isMobileApp() ? 'container mx-auto px-4' : 'container mx-auto max-w-4xl px-4 py-8'
+          'container mx-auto max-w-4xl px-4 py-8'
         }
       >
         {content}
@@ -149,14 +125,11 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
 function LogFormFields({
   start: firstStart,
   log: savedLog,
-  waiting: savedWaiting,
   timer,
   formOf,
 }: {
   start: LogForm;
   log: StemLog | null;
-  /** A log that waits on the phone. A save replaces it. */
-  waiting: (WaitingLog & { id: string }) | null;
   /** The problem timer of this form. A save ends it. */
   timer: ProblemTimer | null;
   formOf: (timer: ProblemTimer) => LogForm;
@@ -181,12 +154,10 @@ function LogFormFields({
     }
   }
   const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
-  const [waiting] = useState(savedWaiting);
-  const [operationId] = useState(() => waiting?.id ?? newOperationId());
+  const [operationId] = useState(newOperationId);
   const formRef = useRef<HTMLFormElement>(null);
   const savedRef = useRef(false);
   const dirty = JSON.stringify(ownForm) !== JSON.stringify(start);
-  const clearNativeDirty = useNativeUnsavedChanges(dirty);
 
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
@@ -197,17 +168,13 @@ function LogFormFields({
     queryFn: () => getStemExercisesFn({ resource: resourceId! }),
     enabled: Boolean(resourceId),
   });
-  const waitingLogs = useWaitingLogs();
   // The page of a deleted resource is gone, but its logs stay.
   const isDeleted = Boolean(log?.resource?.deleted) && resourceId === log?.resourceId;
   const resource = (resourceId && resourceQuery.data) || null;
   const form = adoptTopic(ownForm, resource);
   const isReady = !resourceId || isDeleted || Boolean(resource && exerciseQuery.data);
   const loadError = !isReady && (resourceQuery.error ?? exerciseQuery.error);
-  const data = { resource, exercises: withWaitingExercises(
-      (resourceId && exerciseQuery.data) || [],
-      waitingLogs.filter((other) => other.id !== operationId && other.view.resourceId === resourceId),
-    ), tree, log };
+  const data = { resource, exercises: (resourceId && exerciseQuery.data) || [], tree, log };
   const views = readRows(form, data);
 
   const change = (update: (current: LogForm) => LogForm) => {
@@ -218,40 +185,26 @@ function LogFormFields({
 
   const levelsRef = useRef<Levels | null>(null);
   const save = useStemChange(
-    async (): Promise<ListedLog> => {
+    async (): Promise<StemLog> => {
       const day =
-        form.date === start.date && (log || waiting)
+        form.date === start.date && log
           ? undefined
           : pickedDayToUtc(parseDateValue(form.date)!, timezone);
       const fields = logOfForm(form, views, data, day);
-      if (log) {
-        const view = editedLog(log, fields, form, views, data);
-        return updateStemLogFn(log, changedParts(log, fields), logTitle(view, tree), view);
-      }
-      if (waiting) fields.date ??= waiting.log.date;
+      if (log) return updateStemLogFn(log._id, changedParts(log, fields));
       // The levels before the log tell which ones went up.
-      levelsRef.current = await getSavedLevelsFn().catch(() => null);
-      return addStemLogFn(
-        fields,
-        operationId,
-        isNativeApp() ? waitingLog(operationId, fields, form, views, data) : undefined,
-        Boolean(waiting),
-      );
+      levelsRef.current = await getLevelsFn().catch(() => null);
+      return addStemLogFn(fields, operationId);
     },
     {
       showsError: true,
       onSuccess: (saved) => {
         savedRef.current = true;
-        clearNativeDirty();
-        if (isWaitingId(saved._id) || saved.offlineStatus)
-          toast.success('Saved on this phone. It goes to your computer when the phone reaches it.');
-        else {
-          toast.success(log ? 'Log saved' : 'STEM log added');
-          if (!log) void celebrateStem(saved.xp, levelsRef.current, tree);
-        }
+        toast.success(log ? 'Log saved' : 'STEM log added');
+        if (!log) void celebrateStem(saved.xp, levelsRef.current, tree);
         if (isTimed) {
           navigate('/stem/logs', { replace: true });
-          void stopSessionTimer();
+          stopSessionTimer();
         } else if (window.history.state?.idx > 0) navigate(-1);
         else navigate('/stem/logs', { replace: true });
       },
@@ -272,9 +225,8 @@ function LogFormFields({
   const discard = async () => {
     if (!(await confirmDiscard())) return;
     savedRef.current = true;
-    clearNativeDirty();
     navigate('/stem', { replace: true });
-    void stopSessionTimer();
+    stopSessionTimer();
   };
 
   const submit = () => {
@@ -317,19 +269,17 @@ function LogFormFields({
             event.preventDefault();
         }}
       >
-        {!isMobileApp() && (
-          <button
-            type="button"
-            className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/stem/logs'))}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </button>
-        )}
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/stem/logs'))}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </button>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={isMobileApp() ? 'sr-only' : 'text-3xl font-bold'}>
-            {log || waiting ? 'Edit STEM log' : 'New STEM log'}
+          <h1 className="text-3xl font-bold">
+            {log ? 'Edit STEM log' : 'New STEM log'}
           </h1>
           {isTimed ? (
             <Button appearance="ghost" variant="error" size="sm" onClick={() => void discard()}>
@@ -337,8 +287,7 @@ function LogFormFields({
               Discard session
             </Button>
           ) : (
-            !log &&
-            !waiting && (
+            !log && (
               <StartTimerButton
                 className={BTN.action}
                 start={{ resourceId, sectionId: form.sections[0], topicId: form.topics[0] }}
@@ -554,8 +503,8 @@ function LogFormFields({
           </Field>
         </div>
 
-        <div className="native-log-submit">
-          <div className={isMobileApp() ? 'space-y-2 px-4 py-3' : 'flex flex-col items-end gap-2'}>
+        <div>
+          <div className="flex flex-col items-end gap-2">
             {save.error && (
               <div role="alert" className="text-sm text-error">
                 {getApiErrorMessage(save.error)}
@@ -565,7 +514,6 @@ function LogFormFields({
               type="submit"
               variant="primary"
               size="lg"
-              className={isMobileApp() ? 'w-full' : ''}
               loading={save.isPending}
             >
               Save log

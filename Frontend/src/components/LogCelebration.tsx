@@ -5,8 +5,6 @@ import { confetti } from '@tsparticles/confetti';
 import { Volume2, VolumeX, Flame } from 'lucide-react';
 import { ILogCelebration } from '../types';
 import LevelUpAnimation from './LevelUpAnimation';
-import { haptic } from '../native/haptics';
-import { isNativeApp } from '../utils/nativeRuntime';
 import {
   playLogSuccess,
   playXpTick,
@@ -74,8 +72,7 @@ export default function LogCelebration({
     if (step !== 0) return;
 
     playLogSuccess();
-    if (isNativeApp()) haptic('success');
-    else navigator.vibrate?.(30);
+    navigator.vibrate?.(30);
 
     // Small burst from the center where the check pops.
     void confetti({

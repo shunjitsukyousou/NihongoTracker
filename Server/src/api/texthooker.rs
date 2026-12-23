@@ -4,7 +4,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use serde_json::{json, Value};
-use socketioxide::extract::{Data, SocketRef, TryData};
+use socketioxide::extract::{Data, SocketRef};
 use socketioxide::handler::ConnectHandler;
 use tokio::time::timeout;
 
@@ -43,24 +43,23 @@ impl App {
 
     /// Registers the events of the live rooms.
     pub(super) fn serve_rooms(&self) {
-        let (app, check) = (self.clone(), self.clone());
+        let app = self.clone();
         let connect = move |socket: SocketRef| {
             app.connect_device(&socket);
             std::future::ready(())
         };
-        let check = move |socket: SocketRef, TryData(auth): TryData<Value>| {
-            std::future::ready(check.check_device(&socket, &auth.unwrap_or_default()))
-        };
+        let check = |socket: SocketRef| std::future::ready(Self::check_device(&socket));
         self.sockets.ns("/", connect.with(check));
     }
 
-    /// A device of the phone port needs the token of a paired phone.
-    fn check_device(&self, socket: &SocketRef, auth: &Value) -> std::result::Result<(), String> {
-        if socket.req_parts().extensions.get::<FromPhone>().is_none() {
+    /// Remembers which phone opened a live room, because the room closes when the user removes the phone.
+    fn check_device(socket: &SocketRef) -> std::result::Result<(), String> {
+        let request = &socket.req_parts().extensions;
+        if request.get::<FromPhone>().is_none() {
             return Ok(());
         }
-        let phone = auth["token"].as_str().and_then(|token| devices::phone(&mut self.store(), token));
-        socket.extensions.insert(PhoneId(phone.ok_or("This phone is not connected to the computer")?));
+        let phone = request.get::<PhoneId>().cloned().ok_or("This phone is not connected to the computer")?;
+        socket.extensions.insert(phone);
         Ok(())
     }
 

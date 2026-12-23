@@ -16,7 +16,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 | `DATA_PATH` | Folder of `nihongotracker.db`, `stem.db`, `uploads/`, and `cache/` | The app data folder of the operating system |
 | `FRONTEND_PATH` | Folder of the built frontend | None, so only the API runs |
 | `HOST`, `PORT` | Address of the server | `127.0.0.1`, `3000` |
-| `PHONE_PORT` | Port for the Android app. The server opens it only while the user lets phones connect | `3001` |
+| `PHONE_PORT` | Port for the browsers of phones. The server opens it only while the user lets phones connect | `3001` |
 | `LOCAL_USERNAME` | Name of the account on the first start | `learner` |
 | `JITEN_API_URL` | Jiten API for difficulty, lengths, books, TV shows, games, and movies | `https://api.jiten.moe/api` |
 | `GOOGLE_BOOKS_API_KEY` | Adds Google Books to the book search. Without a key, Google refuses most requests, so the search uses Open Library | None |
@@ -47,9 +47,9 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
 - The page of the texthooker is in the repository `nihongo-texthooker`. It forwards its requests to this server, so `/api/texthooker` and the events of `rooms.rs` are a contract with it.
 - `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
-- The Android app uses a port of its own (`PHONE_PORT`). Each request there needs the token of a paired phone or an API key. `devices.rs` keeps only the hashes of both. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. When another program uses the port at the start, the server tries again every 20 seconds, the settings show the `problem`, and a notification comes after the second failure. The main port needs no token, also for a phone on a USB cable.
+- The browser of a phone uses a port of its own (`PHONE_PORT`). It gives the frontend to everybody, because the files contain no data. Each request of `/api` and of the live rooms there needs the cookie of a paired phone or an API key, and a page of another site cannot use the cookie. `devices.rs` keeps only the hashes of both. Programs, backups, the sync, and the list of phones are only on the main port. A code of six digits from the settings connects one phone. It ends after 10 minutes or 5 wrong tries. When another program uses the port at the start, the server tries again every 20 seconds, the settings show the `problem`, and a notification comes after the second failure. The main port needs no cookie, also for a phone on a USB cable.
 - An API key also lets a program with another origin, such as the browser extension, use the main port.
-- All logs come through `POST /api/logs`, also the ones of the texthooker and the waiting logs of the phone. `language` on a log or a session is optional, and a missing value means Japanese. Nothing reads it yet.
+- All logs come through `POST /api/logs`, also the ones of the texthooker. `language` on a log or a session is optional, and a missing value means Japanese. Nothing reads it yet.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
 - `programs.rs` links a program or a link (such as `steam://rungameid/...`) to a title, starts it, and counts play time. Only the main port has these routes, and `api/programs.rs` also refuses API keys, so no phone or other program can start a program.
 - On Windows, the focus tracker reads the focused program (`foreground.rs`) every second. Time counts only for linked programs with tracking on, and not after 5 minutes without input. Input is the keyboard, the mouse, or an XInput controller, so games played with a gamepad keep their time. When programs share a file name, the last launched one gets the time. A session ends after 10 minutes without focus, and a session under a minute is deleted. Open sessions are saved every 30 seconds and when the server stops. A play session is not a log: the dashboard shows it, and the user logs it or discards it.
@@ -141,7 +141,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - A failed search is tried again after 30 seconds, not after 10 minutes.
 - A list or a status works while its source does not answer. The title follows later.
 - There is no AniList account link or sync, and no VNDB list import. AniList and VNDB are only sources of titles. A database of an older version loses its AniList link when it opens.
-- A phone connects once with a code and stays connected until the user removes it. Its token has no end, so nothing refreshes it. There are no push messages.
+- A phone connects once with a code and stays connected until the user removes it. Browsers keep a cookie for at most 400 days, so `GET /api/users/me` sends it again. There are no push messages.
 - The texthooker does not create a nameless session again after its deletion.
 
 ## Progress
@@ -158,7 +158,7 @@ Done:
 - [x] Changes of the immersion list, media lists, and the feed with the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
 - [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
-- [x] Android: pairing, access from the phone, and offline changes
+- [x] Phones: pairing, and the app in the browser of the phone
 - [x] Languages on logs: the log forms, the texthooker, bulk edits, and per-language XP
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them
 - [x] Media search in the languages of the user

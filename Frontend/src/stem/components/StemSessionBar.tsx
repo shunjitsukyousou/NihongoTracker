@@ -16,14 +16,12 @@ export default function StemSessionBar({ className }: { className: string }) {
 }
 
 function Bar({ timer, className }: { timer: ProblemTimer; className: string }) {
-  const { pathname, search } = useLocation();
   const now = useNow(true, timer);
   const view = readTimer(timer, now);
   const { isPaused, isReading } = view;
-  const from = { nativeFrom: `${pathname}${search}` };
   return (
     <section className={`${className} surface-raised flex items-center gap-2 p-2 shadow-lg`} aria-label="Problem timer">
-      <Link to="/stem/session" state={from} className="min-w-0 flex-1 px-1" aria-label="Open problem timer">
+      <Link to="/stem/session" className="min-w-0 flex-1 px-1" aria-label="Open problem timer">
         <span className="block truncate text-sm font-medium">{isReading ? 'Reading' : problemName(timer, view.number)}</span>
         <span className={isPaused ? 'block truncate text-xs text-base-content/70' : 'block truncate text-xs text-success'}>
           <span className="font-mono tabular-nums">{formatSessionTime(Math.floor(view.shownMs / 1000))}</span>
@@ -31,16 +29,16 @@ function Bar({ timer, className }: { timer: ProblemTimer; className: string }) {
         </span>
       </Link>
       {isForgotten(view, now) ? (
-        <Link to="/stem/session" state={from} className={BTN.actionPrimary}>
+        <Link to="/stem/session" className={BTN.actionPrimary}>
           Still running?
         </Link>
       ) : isPaused ? (
         <>
-          <Button size="sm" onClick={() => void pressTimer('resume')}>
+          <Button size="sm" onClick={() => pressTimer('resume')}>
             <Play className="h-4 w-4" />
             Resume
           </Button>
-          <Link to="/stem/session?log=1" state={from} className={BTN.actionPrimary}>
+          <Link to="/stem/session?log=1" className={BTN.actionPrimary}>
             <Square className="h-4 w-4" />
             Stop
           </Link>
@@ -48,20 +46,20 @@ function Bar({ timer, className }: { timer: ProblemTimer; className: string }) {
       ) : (
         <>
           {isReading ? (
-            <Button variant="primary" size="sm" onClick={() => void pressTimer('problem')}>
+            <Button variant="primary" size="sm" onClick={() => pressTimer('problem')}>
               Start problem
             </Button>
           ) : (
             <>
-              <Button variant="error" size="sm" shape="square" aria-label="Wrong" onClick={() => void pressTimer('wrong')}>
+              <Button variant="error" size="sm" shape="square" aria-label="Wrong" onClick={() => pressTimer('wrong')}>
                 <X className="h-5 w-5" />
               </Button>
-              <Button variant="success" size="sm" shape="square" aria-label="Right" onClick={() => void pressTimer('right')}>
+              <Button variant="success" size="sm" shape="square" aria-label="Right" onClick={() => pressTimer('right')}>
                 <Check className="h-5 w-5" />
               </Button>
             </>
           )}
-          <Button appearance="ghost" size="sm" shape="square" aria-label="Pause" onClick={() => void pressTimer('pause')}>
+          <Button appearance="ghost" size="sm" shape="square" aria-label="Pause" onClick={() => pressTimer('pause')}>
             <Pause className="h-5 w-5" />
           </Button>
         </>

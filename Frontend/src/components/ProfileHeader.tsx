@@ -19,7 +19,6 @@ import { getAchievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
 import UserAvatar from './UserAvatar';
 import ImmersionPresence from './ImmersionPresence';
-import { useOfflineImage } from '../hooks/useOfflineImage';
 import { useUserDataStore } from '../store/userData';
 import {
   applyAppTheme,
@@ -43,7 +42,7 @@ export default function ProfileHeader() {
     queryFn: () => getUserFn(username as string, statsLanguage),
     staleTime: Infinity,
   });
-  const banner = useOfflineImage(user?.banner);
+  const banner = user?.banner;
 
   useLayoutEffect(() => {
     const profileTheme = user?.profileTheme;
@@ -98,7 +97,7 @@ export default function ProfileHeader() {
         : getProfileAccentStyle(customization)}
     >
       <div
-        className={`native-profile-banner relative h-96 w-full bg-cover bg-center bg-no-repeat ${
+        className={`relative h-96 w-full bg-cover bg-center bg-no-repeat ${
           isLoadingUser ? 'skeleton' : ''
         }`}
         style={{
@@ -115,9 +114,9 @@ export default function ProfileHeader() {
             avatar and name stay above the ambient effect. */}
         <div className="relative z-[1] flex flex-col justify-end size-full bg-linear-to-t from-shadow/[0.6] to-40% bg-cover">
           <div
-            className="native-profile-identity flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
+            className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
           >
-            <div className="native-profile-avatar">
+            <div>
               {isLoadingUser ? (
                 <div className="skeleton h-24 w-24 shrink-0 rounded-full"></div>
               ) : (
@@ -132,14 +131,14 @@ export default function ProfileHeader() {
                 />
               )}
             </div>
-            <div className="native-profile-info py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
-              <div className="native-profile-name-row flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
+            <div className="py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
+              <div className="flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
                 {/* The tooltip wraps the heading, because name effects use the heading pseudo-elements. */}
                 <span
                   className={
                     hasDisplayName(user)
-                      ? 'native-profile-name tooltip tooltip-bottom'
-                      : 'native-profile-name inline-block'
+                      ? 'tooltip tooltip-bottom'
+                      : 'inline-block'
                   }
                   data-tip={hasDisplayName(user) ? `@${user?.username}` : undefined}
                 >
@@ -168,7 +167,7 @@ export default function ProfileHeader() {
                 <ImmersionPresence username={user.username} />
               )}
             </div>
-            <div className="native-profile-actions flex items-center gap-2 sm:ml-auto">
+            <div className="flex items-center gap-2 sm:ml-auto">
               <Link
                 to="/recommendations"
                 className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"

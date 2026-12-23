@@ -4,10 +4,7 @@ import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import { formatDateValue, parseDateValue } from '../../utils/dateInput';
 import { useUserDataStore } from '../../store/userData';
-import { isMobileApp } from '../../utils/nativeRuntime';
-import Modal from './Modal';
 import 'react-day-picker/style.css';
-import { useNativeDismiss } from '../../native/useNativeDismiss';
 
 interface DatePickerInputProps {
   id?: string;
@@ -55,7 +52,6 @@ export default function DatePickerInput({
 }: DatePickerInputProps) {
   const [internalValue, setInternalValue] = useState(defaultValue);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  useNativeDismiss(isCalendarOpen, () => setIsCalendarOpen(false));
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -82,7 +78,7 @@ export default function DatePickerInput({
   };
 
   useEffect(() => {
-    if (!isCalendarOpen || isMobileApp()) return;
+    if (!isCalendarOpen) return;
 
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (
@@ -111,7 +107,7 @@ export default function DatePickerInput({
   }, [isCalendarOpen]);
 
   useLayoutEffect(() => {
-    if (!isCalendarOpen || isMobileApp()) {
+    if (!isCalendarOpen) {
       setCalendarPosition(null);
       return;
     }
@@ -169,7 +165,7 @@ export default function DatePickerInput({
         if (!date && required) return;
         updateValue(date ? formatDateValue(date) : '');
         setIsCalendarOpen(false);
-        if (!isMobileApp()) inputRef.current?.focus();
+        inputRef.current?.focus();
       }}
     />
   );
@@ -202,7 +198,7 @@ export default function DatePickerInput({
         <Calendar className="w-4 h-4" />
       </button>
 
-      {isCalendarOpen && !isMobileApp() && createPortal(<div
+      {isCalendarOpen && createPortal(<div
         ref={calendarRef}
         tabIndex={0}
         role="dialog"
@@ -217,7 +213,6 @@ export default function DatePickerInput({
       >
         {calendar}
       </div>, inputRef.current?.closest('dialog[open]') ?? document.body)}
-      {isMobileApp() && createPortal(<Modal open={isCalendarOpen} onClose={() => setIsCalendarOpen(false)} title={ariaLabel} className="p-1"><div className="native-calendar">{calendar}</div></Modal>, document.body)}
     </div>
   );
 }

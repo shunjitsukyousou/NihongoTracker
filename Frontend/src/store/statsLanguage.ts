@@ -20,8 +20,6 @@ export function useStatsLanguage(): string | undefined {
   return chosenLanguage(language, useImmersionLanguages());
 }
 
-/** The same language outside a component. */
-export const statsLanguageOf = (languages: string[]) => chosenLanguage(useStatsLanguageStore.getState().language, languages);
 
 function chosenLanguage(language: string, languages: string[]): string | undefined {
   return languages.length > 1 && languages.includes(language) ? language : undefined;
