@@ -22,7 +22,6 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 - [ ] **Mock exams:** a timed set of exercises with a score, compared over the months. Today STEM has the resource kind "Past exam" and the problem timer, but no time limit and no score. The CSCA app has mock exams of its own, and its history keeps their scores.
 - [ ] **Pick by known words:** use the Anki decks to estimate how much of a title the owner can already read. Today the app reads only deck names and review times from Anki. The coverage fields in `types.d.ts` belong to the answer of Jiten, and nothing uses them.
 - [ ] **Saved lines:** keep a favorite line, with a screenshot, on the page of a title. Today texthooker sessions keep their lines, and a favorite title has a note, but no line or picture can be saved on a title.
-- [ ] **Weekly automatic backup:** today the app makes a backup by hand, or by itself before an update that changes a database (the newest five stay). A restore also keeps the data of before. The GitHub sync is no backup, because it copies deletions too.
 
 ## Not planned
 
