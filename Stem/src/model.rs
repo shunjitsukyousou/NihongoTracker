@@ -321,6 +321,9 @@ pub struct Attempt {
     pub origin: Origin,
     #[serde(default)]
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. A right try has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
     #[serde(flatten)]
     pub other: Other,
 }

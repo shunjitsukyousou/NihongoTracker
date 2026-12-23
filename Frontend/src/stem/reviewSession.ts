@@ -1,6 +1,6 @@
 import { parseDateValue } from '../utils/dateInput';
 import { startWatch, type Stopwatch } from './stopwatch';
-import type { AttemptResult, StemExercise } from './types';
+import type { AttemptResult, StemExercise, WrongCause } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -40,6 +40,8 @@ export interface Answer {
   /** The new try. */
   attemptId: string;
   xp: number;
+  /** Why it went wrong. The user can say it after the answer. */
+  cause?: WrongCause | null;
   date: string;
 }
 
@@ -76,6 +78,11 @@ export const removed = ({ queue, answers }: ReviewSession, id: string): ReviewSe
 export const changed = ({ queue, answers }: ReviewSession, id: string, change: Partial<StemExercise>): ReviewSession => ({
   queue: queue.map((exercise) => (exercise._id === id ? { ...exercise, ...change } : exercise)),
   answers,
+});
+
+export const explained = ({ queue, answers }: ReviewSession, attemptId: string, cause: WrongCause | null): ReviewSession => ({
+  queue,
+  answers: answers.map((answer) => (answer.attemptId === attemptId ? { ...answer, cause } : answer)),
 });
 
 export const sessionXp = (answers: Answer[]) => answers.reduce((sum, answer) => sum + answer.xp, 0);

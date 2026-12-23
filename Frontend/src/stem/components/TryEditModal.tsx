@@ -8,10 +8,11 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { readSeconds } from '../logForm';
 import { useStemChange } from '../queries';
 import type { AttemptResult, StemAttempt } from '../types';
+import CausePicker from './CausePicker';
 
 const RESULTS: AttemptResult[] = ['right', 'wrong'];
 
-/** Changes the result and the time of one try. */
+/** Changes the result, the cause, and the time of one try. */
 export default function TryEditModal({
   attempt,
   onClose,
@@ -21,11 +22,12 @@ export default function TryEditModal({
 }) {
   const start = (part: number) => (attempt.seconds && part ? String(part) : '');
   const [result, setResult] = useState(attempt.result);
+  const [cause, setCause] = useState(attempt.cause);
   const [timeMinutes, setMinutes] = useState(start(Math.floor((attempt.seconds ?? 0) / 60)));
   const [timeSeconds, setSeconds] = useState(start((attempt.seconds ?? 0) % 60));
   const [error, setError] = useState<string>();
   const save = useStemChange(
-    (seconds: number | null) => updateStemAttemptFn(attempt._id, { result, seconds }),
+    (seconds: number | null) => updateStemAttemptFn(attempt._id, { result, seconds, cause: result === 'wrong' ? cause : null }),
     {
       showsError: true,
       onSuccess: onClose,
@@ -68,6 +70,11 @@ export default function TryEditModal({
           ))}
         </div>
       </Field>
+      {result === 'wrong' && (
+        <Field label="Why it went wrong">
+          <CausePicker label="Why it went wrong" value={cause} onChange={setCause} />
+        </Field>
+      )}
       <Field
         label="Time"
         error={error ?? (save.error ? getApiErrorMessage(save.error) : undefined)}

@@ -66,6 +66,7 @@ cargo clippy --all-targets
 - `Place::exercise_id` makes the ID of an exercise from its resource, section, and number. So the same number is the same exercise on all computers. Never change this function.
 - An exercise without a number has a text. A later try of it names `exerciseId`.
 - An attempt names its log in `logId`. An attempt from the review screen has none.
+- A wrong attempt can have a `cause`: `concept`, `calculation`, or `misread`. A change to right removes it. `/stats` counts the wrong tries and their time by cause, and it gives the tries without one as null.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
 

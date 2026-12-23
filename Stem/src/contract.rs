@@ -37,6 +37,7 @@ names!(
     ResourceKind = "ResourceKind",
     ResourceStatus = "ResourceStatus",
     SectionStatus = "SectionStatus",
+    WrongCause = "WrongCause",
     GoalMetric = "GoalMetric",
     GoalPeriod = "GoalPeriod",
     Shares = "Record<string, number>",
@@ -142,6 +143,9 @@ struct LogRowInput {
     result: Option<Outcome>,
     #[ts(optional = nullable)]
     seconds: Option<i64>,
+    /// Only a wrong try keeps it.
+    #[ts(as = "Option<WrongCause>", optional = nullable)]
+    cause: Option<String>,
     #[serde(flatten)]
     fields: ExerciseInput,
 }
@@ -185,6 +189,9 @@ struct NewAttempt {
     result: Outcome,
     #[ts(optional = nullable)]
     seconds: Option<i64>,
+    /// Only a wrong try keeps it.
+    #[ts(as = "Option<WrongCause>", optional = nullable)]
+    cause: Option<String>,
     #[ts(optional)]
     date: Option<String>,
 }
@@ -195,6 +202,9 @@ struct AttemptChange {
     result: Option<Outcome>,
     #[ts(optional = nullable)]
     seconds: Option<i64>,
+    /// Only a wrong try keeps it.
+    #[ts(as = "Option<WrongCause>", optional = nullable)]
+    cause: Option<String>,
 }
 
 #[derive(Default, Serialize, TS)]
@@ -276,6 +286,7 @@ fn typescript() -> String {
     names("LENGTH_UNITS", "LengthUnit", &LENGTH_UNITS);
     names("RESOURCE_STATUSES", "ResourceStatus", &RESOURCE_STATUSES);
     names("SECTION_STATUSES", "SectionStatus", &SECTION_STATUSES);
+    names("WRONG_CAUSES", "WrongCause", &WRONG_CAUSES);
     names("GOAL_METRICS", "GoalMetric", &GOAL_METRICS);
     names("GOAL_PERIODS", "GoalPeriod", &GOAL_PERIODS);
     // JSON has no large integers, and all numbers here are small.
@@ -289,7 +300,7 @@ fn typescript() -> String {
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
-        LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
+        LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
     );
@@ -396,6 +407,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let row = |number| LogRowInput {
         result: Some(Outcome::Wrong),
         seconds: Some(240),
+        cause: text("concept"),
         fields: fields(number, "note"),
         ..Default::default()
     };
@@ -440,10 +452,10 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     assert_eq!((&answer["date"], &answer["topics"]), (&json!(many.date), &json!([first, second])));
 
     let exercise = rows[0]["exerciseId"].as_str().unwrap();
-    let attempt = NewAttempt { result: Outcome::Wrong, seconds: Some(61), date: text("2026-12-03T10:00:00.000Z") };
+    let attempt = NewAttempt { result: Outcome::Wrong, seconds: Some(61), cause: text("calculation"), date: text("2026-12-03T10:00:00.000Z") };
     let answer = call(&app, "POST", &format!("/exercises/{exercise}/attempts"), &attempt).await;
     has(&answer["attempts"][1], &attempt, &[]);
-    let change = AttemptChange { result: Some(Outcome::Right), seconds: Some(62) };
+    let change = AttemptChange { result: Some(Outcome::Wrong), seconds: Some(62), cause: text("misread") };
     let path = format!("/attempts/{}", answer["attempts"][1]["_id"].as_str().unwrap());
     has(&call(&app, "PATCH", &path, &change).await["attempts"][1], &change, &[]);
 

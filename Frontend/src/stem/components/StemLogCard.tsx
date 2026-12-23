@@ -7,7 +7,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
-import { exerciseName, minutesText, secondsText, SOURCE_LABELS, xpText } from '../labels';
+import { exerciseName, minutesText, secondsText, CAUSE_LABELS, SOURCE_LABELS, xpText } from '../labels';
 import { useStemChange } from '../queries';
 import { deleteLogsText, logTitle } from '../logText';
 import { lowestTopics, type TopicTree } from '../topicTree';
@@ -115,6 +115,7 @@ function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean })
   const facts = [
     showSection && row.sectionName,
     `difficulty ${row.difficulty}`,
+    row.cause && CAUSE_LABELS[row.cause].toLowerCase(),
     row.source !== 'first' && SOURCE_LABELS[row.source].toLowerCase(),
     row.seconds && secondsText(row.seconds),
     row.xp > 0 && xpText(row.xp),

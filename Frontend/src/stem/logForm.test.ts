@@ -138,7 +138,7 @@ it('sends a ratio only for two subjects', () => {
 
 describe('a saved log', () => {
   const row = (number: number, more: Partial<StemLogRow> = {}) => ({
-    attemptId: `a${number}`, exerciseId: `s1/${number}`, result: 'wrong', source: 'first', seconds: 75,
+    attemptId: `a${number}`, exerciseId: `s1/${number}`, result: 'wrong', source: 'first', seconds: 75, cause: null,
     where: { resourceId: 'book', sectionId: 's1', number, text: null }, topics: ['sums'], difficulty: 3, shares: null,
     unsure: true, note: 'old', ...more,
   }) as StemLogRow;
@@ -165,6 +165,20 @@ describe('a saved log', () => {
     expect(send(form).exercises![0]).toEqual({
       attemptId: 'a14', where: { sectionId: 's1', number: 15 }, result: 'wrong', seconds: 60,
     });
+  });
+
+  it('sends why a try went wrong only after a change', () => {
+    const marked = { ...log, exercises: [row(14, { cause: 'concept' }), row(31)] } as StemLog;
+    const first = (change: Partial<LogForm['rows'][number]>) => {
+      const form = formOfLog(marked, '2026-12-01');
+      const from = { ...data, log: marked };
+      const changed = changeRow(form, form.rows[0].key, change);
+      return logOfForm(changed, readRows(changed, from), from).exercises![0];
+    };
+    expect(first({})).toEqual({ attemptId: 'a14', result: 'wrong' });
+    expect(first({ cause: 'misread' })).toEqual({ attemptId: 'a14', result: 'wrong', cause: 'misread' });
+    expect(first({ cause: null })).toEqual({ attemptId: 'a14', result: 'wrong', cause: null });
+    expect(first({ result: 'right' })).toEqual({ attemptId: 'a14', result: 'right' });
   });
 
   it('gets its numbers back after another resource and back', () => {

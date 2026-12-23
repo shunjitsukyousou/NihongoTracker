@@ -40,6 +40,13 @@ export const SECTION_STATUSES = [
 ] as const;
 export type SectionStatus = (typeof SECTION_STATUSES)[number];
 
+export const WRONG_CAUSES = [
+  'concept',
+  'calculation',
+  'misread',
+] as const;
+export type WrongCause = (typeof WRONG_CAUSES)[number];
+
 export const GOAL_METRICS = [
   'minutes',
   'exercises',
@@ -284,6 +291,8 @@ export type StemAttempt = {
   origin: AttemptOrigin;
   source: AttemptSource;
   seconds: number | null;
+  /** Why a wrong try went wrong. Null for a right one, and when the user did not say it. */
+  cause: WrongCause | null;
   xp: number;
 };
 
@@ -361,6 +370,8 @@ export type StemLogRow = {
   result: AttemptResult;
   source: AttemptSource;
   seconds: number | null;
+  /** Why a wrong try went wrong. Null for a right one, and when the user did not say it. */
+  cause: WrongCause | null;
   xp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
@@ -468,6 +479,14 @@ export type WeakSection = {
   right: number;
 };
 
+/** The wrong tries of a period that went wrong for one reason. */
+export type CauseStats = {
+  cause: WrongCause | null;
+  wrong: number;
+  /** The time of these tries. A try without a time gives nothing. */
+  minutes: number;
+};
+
 export type HardExercise = {
   /** The wrong tries of the period. */
   wrong: number;
@@ -492,6 +511,8 @@ export type StemStats = {
   resources: Array<ResourceStats>;
   weakSections: Array<WeakSection>;
   hardest: Array<HardExercise>;
+  /** The most frequent one comes first. Null, for the tries without a cause, comes last. */
+  causes: Array<CauseStats>;
   /** The topics without study in the last 30 days, in no matter which period. */
   neglected: Array<NeglectedTopic>;
 };
@@ -581,6 +602,8 @@ export type LogRowInput = {
   exerciseId?: string;
   result?: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
   where?: PlaceInput;
   topics?: Array<string>;
   difficulty?: Rating;
@@ -620,12 +643,16 @@ export type LogsChange = {
 export type NewAttempt = {
   result: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
   date?: string;
 };
 
 export type AttemptChange = {
   result?: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
 };
 
 export type SettingsChange = {

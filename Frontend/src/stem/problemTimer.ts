@@ -239,7 +239,7 @@ export function formOfTimer(timer: ProblemTimer, blank: LogForm, resource: StemR
       offset: index,
       number: hasNumbers ? String(problem.number) : null,
       ...(hasNumbers ? { timed: String(problem.number) } : {}),
-      text: isGone ? [timer.title, problem.sectionName, `exercise ${problem.number}`].filter(Boolean).join(', ') : '', result: problem.result, difficulty: null, topics: null, shares: null, unsure: null, note: null,
+      text: isGone ? [timer.title, problem.sectionName, `exercise ${problem.number}`].filter(Boolean).join(', ') : '', result: problem.result, cause: null, difficulty: null, topics: null, shares: null, unsure: null, note: null,
       timeMinutes: String(Math.floor(seconds / 60)),
       timeSeconds: String(seconds % 60),
     };
