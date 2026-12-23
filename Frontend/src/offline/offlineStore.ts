@@ -3,7 +3,8 @@ import { cacheResponseImages } from './imageCache';
 import { apiCacheStore, migrateLegacyEntries, outboxStore } from './idbStores';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_CACHED_RESPONSES = 400;
+/** The statistics with filters alone can need about 500, see `prefetchFilters`. */
+const MAX_CACHED_RESPONSES = 1000;
 const QUEUE_EVENT = 'nihongo:offline-queue-change';
 
 /**

@@ -1,5 +1,6 @@
 import Spinner from '../components/ui/Spinner';
 import { useRef, useState, useCallback } from 'react';
+import { timelineRange } from '../utils/timelineRange';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DayPicker } from 'react-day-picker';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
@@ -76,6 +77,7 @@ import {
   StatsGroupLayout,
 } from '../types';
 import { numberWithCommas } from '../utils/utils';
+import QueryError from '../components/ui/QueryError';
 import Button from '../components/ui/Button';
 import { useStatsLanguage } from '../store/statsLanguage';
 import LanguageStreaks from '../components/LanguageStreaks';
@@ -754,6 +756,7 @@ function StatsScreen({ hasLanguageChoice = true }: { hasLanguageChoice?: boolean
 
   const {
     data: userStats,
+    error: statsError,
     isLoading,
     refetch: refetchStats,
     isFetching: statsFetching,
@@ -1073,23 +1076,24 @@ function StatsScreen({ hasLanguageChoice = true }: { hasLanguageChoice?: boolean
   }
 
   if (!userStats) {
+    // The filters are not on this page, so without the button the user could not go back.
+    const hasFilters = timeRange !== 'total' || !isAllTypesSelected || includedTags.length + excludedTags.length > 0;
+    const clearFilters = () => {
+      setTimeRange('total');
+      setStartDate('');
+      setEndDate('');
+      setSelectedTypes(LOG_TYPES);
+      setIncludedTags([]);
+      setExcludedTags([]);
+    };
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-base-content/70">We could not retrieve your statistics right now.</p>
-          <p className="text-base-content/70 text-sm mt-2">
-            Try adjusting your filters or refreshing the page.
-          </p>
-          <div className="mt-4">
-            <Button
-              size="sm"
-              loading={statsFetching}
-              onClick={() => void refetchStats()}
-            >
-              Try again
-            </Button>
-          </div>
-        </div>
+      <div className="space-y-4 px-4 py-8 text-center">
+        <QueryError error={statsError} onRetry={() => void refetchStats()} retrying={statsFetching} />
+        {hasFilters && (
+          <Button size="sm" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
       </div>
     );
   }
@@ -2185,47 +2189,6 @@ function StatsScreen({ hasLanguageChoice = true }: { hasLanguageChoice?: boolean
 
 // ─── Lazy Gantt wrapper with its own query ────────────────────────────────────
 
-function computeGanttDateRange(
-  timeFilter: 'week' | 'month' | 'year' | 'all' | 'custom',
-  customStart: string,
-  customEnd: string
-): { start?: string; end?: string } {
-  if (timeFilter === 'all') return {};
-
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const fmt = (d: Date) =>
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-  if (timeFilter === 'week') {
-    const day = now.getDay();
-    const diff = (day + 6) % 7; // Monday start
-    const start = new Date(now);
-    start.setDate(now.getDate() - diff);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    return { start: fmt(start), end: fmt(end) };
-  }
-
-  if (timeFilter === 'month') {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return { start: fmt(start), end: fmt(end) };
-  }
-
-  if (timeFilter === 'year') {
-    const start = new Date(now.getFullYear(), 0, 1);
-    const end = new Date(now.getFullYear(), 11, 31);
-    return { start: fmt(start), end: fmt(end) };
-  }
-
-  // custom
-  return {
-    start: customStart || undefined,
-    end: customEnd || undefined,
-  };
-}
-
 function GanttChartSection({
   username,
   timezone,
@@ -2249,7 +2212,7 @@ function GanttChartSection({
   customStart: string;
   customEnd: string;
 }) {
-  const dateRange = computeGanttDateRange(timeFilter, customStart, customEnd);
+  const dateRange = timelineRange(timeFilter, customStart, customEnd);
 
   const statsLanguage = useStatsLanguage();
   const { data, isLoading, error } = useQuery({

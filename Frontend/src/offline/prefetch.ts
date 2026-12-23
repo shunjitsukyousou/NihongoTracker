@@ -2,29 +2,20 @@ import api from '../api/axiosConfig';
 import { useUserDataStore } from '../store/userData';
 import { isNativeApp } from '../utils/nativeRuntime';
 import type { ILog, SearchResultType } from '../types';
-import { getStemExercisesFn, getStemLogsFn, getStemResourceFn, getStemResourcesFn, getStemReviewsFn, getStemStatsFn, getStemTopicsFn } from '../api/stemApi';
-import { getGanttDataFn, getImmersionListFn, getImmersionListStatsFn, getUserFn, getUserStatsFn } from '../api/trackerApi';
-import { getInsightsFn } from '../api/insightsApi';
+import { getStemExercisesFn, getStemLogsFn, getStemResourceFn, getStemResourcesFn, getStemReviewsFn, getStemTopicsFn } from '../api/stemApi';
 import { getLevelsFn } from '../api/levelsApi';
 import { getStudyFn } from '../api/studyApi';
 import { LOG_PAGE, RECENT_LOGS, weekFilter } from '../stem/filters';
 import { activeResources } from '../stem/resourceProgress';
-import { dayOf } from '../stem/studyDays';
-import { statsLanguageOf } from '../store/statsLanguage';
-import { wholePeriod } from '../utils/period';
 import { rememberMedia } from './mediaCache';
 import { pruneImageCache } from './imageCache';
 import { pruneApiCache } from './offlineStore';
 import { refreshOfflineAccount } from './offlineQueue';
+import { prefetchFilters, prefetchStatistics } from './prefetchStatistics';
 
 const MAX_MEDIA_DETAILS = 10;
 
 const MAX_RESOURCES = 10;
-
-const PERIODS = ['total', 'today', 'week', 'month', 'year'] as const;
-
-/** The months that the insights compare at first. */
-const INSIGHT_MONTHS = 6;
 
 /** Loads what the STEM home and the log form need, so both open away from the computer. */
 async function prefetchStem(sameAccount: () => boolean) {
@@ -49,31 +40,6 @@ async function prefetchStem(sameAccount: () => boolean) {
     if (!sameAccount()) return;
     await Promise.allSettled([getStemResourceFn(id), getStemExercisesFn({ resource: id })]);
   }
-}
-
-/** Loads each period of the statistics pages without filters, in the language of the switcher. */
-async function prefetchStatistics(sameAccount: () => boolean) {
-  const { username, settings } = useUserDataStore.getState().user!;
-  const timezone = settings?.timezone || 'UTC';
-  const dayStartHour = settings?.dayStartHour ?? 0;
-  const weekStartsOn = settings?.weekStartsOn ?? 1;
-  const today = dayOf(new Date(), { timezone, dayStartHour, weekStartsOn });
-  const language = statsLanguageOf(settings?.immersionLanguages ?? []);
-  for (const period of PERIODS) {
-    if (!sameAccount()) return;
-    await Promise.allSettled([
-      getStemStatsFn(wholePeriod(period, today, weekStartsOn)),
-      getUserStatsFn(username, { language, timeRange: period, timezone, dayStartHour }),
-    ]);
-  }
-  if (!sameAccount()) return;
-  await Promise.allSettled([
-    getUserFn(username, language),
-    getGanttDataFn(username, { language, timezone }),
-    getInsightsFn(INSIGHT_MONTHS, language),
-    getImmersionListFn(username),
-    getImmersionListStatsFn(username, language),
-  ]);
 }
 
 let prefetching = false;
@@ -119,12 +85,13 @@ export async function prefetchPersonalData() {
       }
     }
     await prefetchStem(sameAccount);
-    if (sameAccount()) await prefetchStatistics(sameAccount);
+    const saved = sameAccount() ? await prefetchStatistics(sameAccount) : null;
     if (sameAccount()) {
       await refreshOfflineAccount();
       lastAccount = user._id;
       lastFetchedAt = Date.now();
     }
+    if (saved && sameAccount()) await prefetchFilters(saved, sameAccount);
     await pruneImageCache(user._id);
     await pruneApiCache(user._id);
   } finally {
