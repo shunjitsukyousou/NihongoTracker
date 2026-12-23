@@ -97,10 +97,7 @@ const resource = {
 
 it('continues after the last number of a section', () => {
   const state = setSection(presses('10:right 20:right'), { sectionId: 's2', sectionName: 'Two', number: 1 }, at(21));
-  expect([nextNumber(resource, 's1'), nextNumber(resource, 's1', [], state), nextNumber(resource, 's2', [], state)]).toEqual([5, 7, 1]);
-  const place = (resourceId: string, number: number) => ({ where: { resourceId, sectionId: 's2', number, text: null } });
-  const waiting = [{ view: { exercises: [place('book', 3), place('other', 9)] } }] as unknown as Parameters<typeof nextNumber>[2];
-  expect(nextNumber(resource, 's2', waiting)).toBe(4);
+  expect([nextNumber(resource, 's1'), nextNumber(resource, 's1', state), nextNumber(resource, 's2', state)]).toEqual([5, 7, 1]);
 });
 
 describe('the log form', () => {

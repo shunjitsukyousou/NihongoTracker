@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import queryClient from '../queryClient';
-import { clearPersistedQueries } from '../offline/queryCacheStore';
 import { useAchievementRevealStore } from './achievementReveal';
 import { useLogCelebrationStore } from './logCelebration';
 import { stopSessionTimer } from './sessionTimer';
@@ -14,7 +13,6 @@ import {
 
 function clearAccountState() {
   queryClient.clear();
-  void clearPersistedQueries();
   useAchievementRevealStore.setState({ queue: [], suspended: false });
   useLogCelebrationStore.setState({ pending: null });
 }
@@ -109,7 +107,7 @@ export const useUserDataStore = create(
         }
       },
       logout: () => {
-        void stopSessionTimer();
+        stopSessionTimer();
         clearAccountState();
         set({ user: null });
         resetThemesForLoggedOutUser();

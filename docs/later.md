@@ -6,12 +6,9 @@ Work that is decided or known, and not built yet. Take an item out when it is do
 
 Nobody has tried these outside the automatic tests yet.
 
+- [ ] The app in the browser of a real phone: the code, a log, a review, both timers, and the page on the home screen.
 - [ ] A book search with Open Library, and one with Google Books and a key. The tests use answers that follow the documentation.
 - [ ] The Windows build of `stem-screens`.
-- [ ] The Android app on a real phone: the switch in the header, a STEM log away from the computer, and its arrival later.
-- [ ] A review on the phone away from the computer, with an undo, a note, and a retired exercise.
-- [ ] The problem timer on a real phone: the buttons of its notification with the app open and closed, Stop, and a restart of the phone. Also one immersion session, because both share the code. The tests use a copy of the phone parts, not Android.
-- [ ] A new resource with sections, an edit, and a delete with Undo on a real phone away from the computer.
 - [ ] A sync of STEM data between two computers through GitHub.
 - [ ] One pass with real data: a book with a pasted table of contents, exercises 1 to 8 with two wrong, number 3 again, an edit of the log, and the numbers on the resource, topic, and exercise pages.
 
@@ -38,16 +35,12 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 
 ## Smaller things
 
-- [ ] **Two filters of the statistics without the computer:** the phone saves each period with one filter: a kind, one of the 10 newest resources, a subject or a field, a log type, or a tag. Two filters together, topics below a field, excluded tags, and custom dates show only when the phone opened them before.
-- [ ] **Other STEM changes without the computer:** merging and ordering topics, ordering sections, moving or deleting an exercise, tries, the review settings, and bulk changes of logs need the computer.
-- [ ] **Section statuses after an edited or deleted log:** a section that lost a log can go back, but that depends on logs that the phone does not have. It shows the old status until the computer has the change.
-- [ ] **XP of some waiting logs:** the phone shows no XP for a log that has a right try after another waiting try of the same exercise, or with a date before a saved try. The computer gives it.
-- [ ] **Other numbers with waiting logs:** the statistics pages, the streaks of subjects, the home screen widgets, and the XP of a waiting language log or review count only what the computer has. A deleted log takes its time away, but its day stays in the streak.
+- [ ] **Late changes in `Stem/`:** only the Android app, which is gone, sent the header `X-Change-Age` and gave new records their IDs. `times.rs`, `fieldTimes`, and the rules for these IDs can go. First check that the GitHub sync and saved records do not need `fieldTimes`.
 
 ## Not planned
 
 The plan leaves these out. Do not add them unless the owner asks.
 
 - STEM in the app search (Ctrl+K)
-- Achievements, lists, and Android widgets for STEM
+- Achievements and lists for STEM
 - XP for study time in STEM

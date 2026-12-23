@@ -24,10 +24,6 @@ export const FORECAST_UNIT_LABELS = {
   minutes: 'min',
 };
 
-export const OFFLINE_STATUS_LABELS = {
-  pending: 'Pending',
-  failed: 'Needs attention',
-};
 
 export const ROUTE_TYPE_LABELS = {
   common: 'Common route',

@@ -17,7 +17,6 @@ const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
 /**
  * Refresh the goals, the profile stats and the Home totals after a log changes.
  * The goal keys start with the username, so the key ['dailyGoals'] does not match them.
- * The Android widgets read these queries.
  */
 export function invalidateProgressQueries(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ predicate: (query) =>

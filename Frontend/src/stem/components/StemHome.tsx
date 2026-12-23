@@ -5,7 +5,6 @@ import { getStemLogsFn } from '../../api/stemApi';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { SkeletonCard } from '../../components/ui/Skeleton';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { useStemResources, useStemTopics } from '../queries';
 import { RECENT_LOGS } from '../filters';
 import { stemKeys } from '../queryKeys';
@@ -17,20 +16,13 @@ import StemLogCard from './StemLogCard';
 import StemLevels from './StemLevels';
 import StudyNumbers from './StudyNumbers';
 
-const LINKS = [
-  { to: '/stem/resources', label: 'Resources' },
-  { to: '/stem/topics', label: 'Topics' },
-  { to: '/stem/logs', label: 'Logs' },
-];
-
 function useStemHome() {
   const resources = useStemResources();
   const logs = useQuery({ queryKey: stemKeys.logs(RECENT_LOGS), queryFn: () => getStemLogsFn(RECENT_LOGS) });
   const failed = [resources, logs].find((query) => query.isError && !query.data);
   return {
     resources: resources.data,
-    // The phone adds its waiting logs.
-    logs: logs.data?.logs.slice(0, RECENT_LOGS.limit),
+    logs: logs.data?.logs,
     isNew: resources.data?.length === 0 && logs.data?.total === 0,
     error: failed && (
       <QueryError
@@ -40,20 +32,6 @@ function useStemHome() {
       />
     ),
   };
-}
-
-/** The phone has no STEM bar on Home. */
-function StemLinks() {
-  if (!isMobileApp()) return null;
-  return (
-    <nav className="grid grid-cols-3 gap-2" aria-label="STEM">
-      {LINKS.map(({ to, label }) => (
-        <Link key={to} to={to} className="btn btn-outline btn-sm">
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
 }
 
 function FirstUse() {
@@ -102,8 +80,7 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
     <div className="space-y-6">
       {onHome && (
         <div className="space-y-2">
-          <StartTimerButton className={isMobileApp() ? 'btn btn-outline w-full' : 'btn'} />
-          <StemLinks />
+          <StartTimerButton className="btn" />
         </div>
       )}
       {isNew ? (
@@ -158,7 +135,6 @@ export function StemBlock() {
           </Link>
         </div>
       </div>
-      <StemLinks />
       {error ??
         (!resources || !logs ? (
           <div className="skeleton h-28 rounded-box" />

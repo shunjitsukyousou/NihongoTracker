@@ -1,11 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { StemExerciseFilter, StemLogFilter, StemStatsFilter } from '../api/stemApi';
 
-/**
- * The query keys of all STEM data. `offline/queryPersistence.ts` does not save a query whose key
- * has the word "search" or "suggest", so do not use these words in a key. A filter with `search`
- * is not saved for this reason.
- */
+/** The query keys of all STEM data. */
 export const stemKeys = {
   all: ['stem'],
   topics: ['stem', 'topics'],
@@ -15,8 +11,6 @@ export const stemKeys = {
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],
   /** The same logs in pages, for a list that loads more. */
   logPages: (filter: StemLogFilter = {}) => ['stem', 'logPages', filter],
-  /** The logs that wait on the phone. */
-  waiting: ['stem', 'waiting'],
   log: (id: string) => ['stem', 'log', id],
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
   reviews: ['stem', 'reviews'],

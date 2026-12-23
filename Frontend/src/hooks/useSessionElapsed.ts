@@ -1,4 +1,4 @@
-import { sessionElapsedMs, type ImmersionSession } from '../native/sessionTimer';
+import { sessionElapsedMs, type ImmersionSession } from '../utils/sessionTimer';
 import useNow from './useNow';
 
 /** Return the elapsed session seconds. Update every second while the timer runs. */

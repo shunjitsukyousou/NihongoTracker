@@ -7,9 +7,7 @@ import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
-import { useNativeTitle } from '../../native/nativeTitle';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
 import ExerciseGrid from '../components/ExerciseGrid';
 import NumberList from '../components/NumberList';
@@ -19,7 +17,6 @@ import SectionList from '../components/SectionList';
 import StartTimerButton from '../components/StartTimerButton';
 import StemLogList from '../components/StemLogList';
 import TopicChips from '../components/TopicChips';
-import WaitingBadge from '../components/WaitingBadge';
 import {
   accuracyText,
   KIND_LABELS,
@@ -42,7 +39,6 @@ const TABS = [
 export default function ResourceScreen() {
   const { id = '' } = useParams();
   const { data, isError, error, isFetching, refetch } = useStemResource(id);
-  useNativeTitle(data?.title);
   if (!data)
     return isError ? (
       <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
@@ -96,15 +92,13 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
 
   return (
     <div className="space-y-6">
-      {!isMobileApp() && (
-        <Link
-          to="/stem/resources"
-          className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Resources
-        </Link>
-      )}
+      <Link
+        to="/stem/resources"
+        className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Resources
+      </Link>
       <header className="surface p-4 sm:p-6">
         <div className="flex gap-4 sm:gap-6">
           <ResourceCover
@@ -115,11 +109,10 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-start gap-2">
               <h1 className="min-w-0 flex-1 text-xl font-bold sm:text-2xl break-words">
-                {resource.title} <WaitingBadge record={resource} />
+                {resource.title}
               </h1>
               <ActionMenu
                 label="Options for the resource"
-                title={resource.title}
                 actions={[
                   { label: 'Edit', icon: Pencil, onSelect: () => setEditing(true) },
                   {

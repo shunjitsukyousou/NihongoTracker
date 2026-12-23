@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Ellipsis, type LucideIcon } from 'lucide-react';
-import { useNativeDismiss } from '../../native/useNativeDismiss';
-import { isMobileApp } from '../../utils/nativeRuntime';
-import Modal from './Modal';
 import { buttonClass, type ButtonSize } from './buttons';
 
 export interface MenuAction {
@@ -15,10 +12,8 @@ export interface MenuAction {
 }
 
 interface ActionMenuProps {
-  /** Names the button for screen readers, and the sheet of the phone. */
+  /** Names the button for screen readers. */
   label: string;
-  /** The title of the sheet. Without it, the sheet shows the label. */
-  title?: string;
   actions: MenuAction[];
   size?: ButtonSize;
   /** A button of its own in place of the three dots. */
@@ -28,15 +23,12 @@ interface ActionMenuProps {
 const MENU_WIDTH = 224;
 const EDGE = 8;
 
-/** The menu of a row or a page. The phone shows it as a sheet at the bottom. */
-function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuProps) {
+/** The menu of a row or a page. */
+function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
-  const sheet = isMobileApp();
-  const floating = open && !sheet;
-  useNativeDismiss(floating, () => setOpen(false));
 
   const close = () => {
     setOpen(false);
@@ -48,7 +40,7 @@ function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuP
   };
 
   useLayoutEffect(() => {
-    if (!floating) return undefined;
+    if (!open) return undefined;
     const place = () => {
       const trigger = triggerRef.current?.getBoundingClientRect();
       const height = menuRef.current?.offsetHeight ?? 0;
@@ -67,10 +59,10 @@ function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuP
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [floating]);
+  }, [open]);
 
   useEffect(() => {
-    if (!floating) return undefined;
+    if (!open) return undefined;
     menuRef.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -78,7 +70,7 @@ function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuP
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [floating]);
+  }, [open]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
@@ -127,14 +119,7 @@ function ActionMenu({ label, title, actions, size = 'sm', trigger }: ActionMenuP
       >
         {trigger ? trigger.content : <Ellipsis className="h-4 w-4" />}
       </button>
-      {sheet && open && (
-        <Modal open onClose={() => setOpen(false)} title={title ?? label}>
-          <ul role="menu" className="menu menu-lg w-full p-0">
-            {items}
-          </ul>
-        </Modal>
-      )}
-      {floating &&
+      {open &&
         createPortal(
           <ul
             ref={menuRef}

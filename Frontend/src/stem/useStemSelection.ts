@@ -1,6 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { StemLog } from './types';
-import { isWaitingId } from './waitingLogs';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -26,7 +25,7 @@ export function useStemSelection(logs: StemLog[], scope: string): StemSelection 
     selected: new Set(ids),
     setSelected,
     chosen: logs.filter((log) => ids.has(log._id)),
-    selectShown: () => setSelected(new Set(logs.map((log) => log._id).filter((id) => !isWaitingId(id)))),
+    selectShown: () => setSelected(new Set(logs.map((log) => log._id))),
     clear: () => setSelected(new Set()),
   };
 }

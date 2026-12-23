@@ -5,7 +5,6 @@ import { Search } from 'lucide-react';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
 import DropdownSelect from '../ui/DropdownSelect';
-import OfflineImage from '../OfflineImage';
 import type { IMediaDocument, SearchResultType } from '../../types';
 import { searchMediaFn } from '../../api/trackerApi';
 import { getApiErrorMessage } from '../../utils/apiError';
@@ -50,7 +49,6 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
     queryFn: () => searchMediaFn({ type, search, perPage: 6 }),
     enabled: search.length > 0,
     staleTime: 5 * 60_000,
-    meta: { persist: false },
   });
 
   const submit = (event: FormEvent) => {
@@ -97,7 +95,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
                 onClick={() => onPick(media)}
               >
                 {media.contentImage ? (
-                  <OfflineImage
+                  <img
                     src={media.contentImage}
                     alt=""
                     className={`h-14 w-10 shrink-0 rounded-box object-cover ${media.isAdult && blurAdult ? 'blur-sm' : ''}`}

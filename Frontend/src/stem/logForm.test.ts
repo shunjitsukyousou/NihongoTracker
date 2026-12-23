@@ -188,13 +188,4 @@ describe('a saved log', () => {
     expect(Object.keys(parts(changeRow(form, form.rows[0].key, { result: 'right' })))).toEqual(['resourceId', 'sections', 'exercises']);
     expect(parts(removeRow(form, form.rows[0].key)).exercises).toHaveLength(1);
   });
-
-  it('sends a try that waits as a new one', () => {
-    const waiting = { ...log, exercises: [row(14), row(15, { attemptId: 'offline-log-1', exerciseId: 'offline-log-1' })] };
-    const form = formOfLog(waiting, '2026-12-01');
-    const from = { ...data, log: waiting };
-    expect(logOfForm(form, readRows(form, from), from).exercises![1]).toEqual({
-      where: { sectionId: 's1', number: 15 }, result: 'wrong', topics: ['sums'], difficulty: 3, unsure: true, note: 'old', seconds: 75,
-    });
-  });
 });

@@ -37,10 +37,9 @@ export interface Answer {
   exercise: StemExercise;
   result: AttemptResult;
   seconds: number;
-  /** The new try. A try that waits on the phone has an ID that starts with `offline-`. */
+  /** The new try. */
   attemptId: string;
-  /** Null for a try that waits on the phone. */
-  xp: number | null;
+  xp: number;
   date: string;
 }
 
@@ -79,13 +78,7 @@ export const changed = ({ queue, answers }: ReviewSession, id: string, change: P
   answers,
 });
 
-/** The XP of the answers. `waiting` counts the right ones that get their XP from the computer later. */
-export function sessionXp(answers: Answer[]): { xp: number; waiting: number } {
-  return {
-    xp: answers.reduce((sum, answer) => sum + (answer.xp ?? 0), 0),
-    waiting: answers.filter(({ result, xp }) => result === 'right' && xp === null).length,
-  };
-}
+export const sessionXp = (answers: Answer[]) => answers.reduce((sum, answer) => sum + answer.xp, 0);
 
 /** A session with the time of the exercise on the screen. */
 export interface ReviewRunState {

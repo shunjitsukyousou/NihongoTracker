@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
-import { answerReviewFn, changeExerciseFn, undoReviewFn } from '../../api/stemApi';
+import { answerReviewFn, deleteStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
-import { exerciseName, exercisePath, secondsText, xpText } from '../labels';
+import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import {
   answered, changed, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
@@ -50,14 +49,13 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
   const save = useStemChange(
     async (answer: Omit<Answer, 'attemptId' | 'xp'>): Promise<Answer> => {
       const { exercise: of, result, seconds: time, date } = answer;
-      const saved = await answerReviewFn({ exerciseId: of._id, attempt: { result, seconds: time, date }, name: exercisePath(of) });
+      const saved = await answerReviewFn(of._id, { result, seconds: time, date });
       return { ...answer, ...saved };
     },
     { onSuccess: (answer) => next((current) => answered(current, answer)) },
   );
   const undo = useStemChange(
-    (answer: Answer) =>
-      Promise.resolve(undoReviewFn({ exerciseId: answer.exercise._id, attemptId: answer.attemptId, date: answer.date })),
+    (answer: Answer) => deleteStemAttemptFn(answer.attemptId),
     {
       onSuccess: (_, answer) => {
         setSession(undone);
@@ -67,7 +65,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
     },
   );
   const retire = useStemChange(
-    (of: StemExercise) => changeExerciseFn({ exerciseId: of._id, change: { retired: true }, name: exercisePath(of) }),
+    (of: StemExercise) => updateStemExerciseFn(of._id, { retired: true }),
     { onSuccess: (_, of) => next((current) => removed(current, of._id)) },
   );
   const isBusy = save.isPending || undo.isPending || retire.isPending;
@@ -154,7 +152,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
             </p>
           )}
         </div>
-        {!isMobileApp() && answers}
+        {answers}
         <div className="flex justify-center gap-2">
           <Button size="sm" appearance="ghost" disabled={session.queue.length < 2 || isBusy} onClick={press.skip}>
             <SkipForward className="h-4 w-4" />
@@ -165,15 +163,9 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
           </Button>
         </div>
       </article>
-      {isMobileApp() ? (
-        <div className="native-log-submit">
-          <div className="px-4 py-3">{answers}</div>
-        </div>
-      ) : (
-        <p className="text-center text-xs text-base-content/70">
-          Keys: R right, W wrong, Space pause, S skip, Z undo
-        </p>
-      )}
+      <p className="text-center text-xs text-base-content/70">
+        Keys: R right, W wrong, Space pause, S skip, Z undo
+      </p>
       {noteOpen && (
         <NoteModal
           exercise={exercise}
@@ -191,7 +183,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
 function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBusy: boolean; onUndo: () => void; onEnd: () => void }) {
   const { query, today } = useDueReviews();
   const right = answers.filter((answer) => answer.result === 'right').length;
-  const { xp, waiting } = sessionXp(answers);
+  const xp = sessionXp(answers);
   const time = answers.reduce((sum, answer) => sum + answer.seconds, 0);
   return (
     <div className="surface mx-auto flex max-w-2xl flex-col items-center gap-3 px-4 py-10 text-center">
@@ -201,13 +193,7 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBu
           {right} right, {answers.length - right} wrong, {secondsText(time)}
         </p>
       )}
-      {(xp > 0 || waiting > 0) && (
-        <p className="font-semibold tabular-nums">
-          {[xp > 0 && `+${xpText(xp)}`, waiting > 0 && `XP of ${waiting} ${plural(waiting, 'answer', 'answers')} pending`]
-            .filter(Boolean)
-            .join(', ')}
-        </p>
-      )}
+      {xp > 0 && <p className="font-semibold tabular-nums">+{xpText(xp)}</p>}
       <NextReviews next={query.data?.next ?? null} today={today} />
       <div className="flex gap-2">
         {answers.length > 0 && (
@@ -227,7 +213,7 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBu
 function NoteModal({ exercise, onClose, onSaved }: { exercise: StemExercise; onClose: () => void; onSaved: (note: string) => void }) {
   const [note, setNote] = useState(exercise.note);
   const save = useStemChange(
-    () => changeExerciseFn({ exerciseId: exercise._id, change: { note: note.trim() }, name: exercisePath(exercise) }),
+    () => updateStemExerciseFn(exercise._id, { note: note.trim() }),
     { showsError: true, onSuccess: () => onSaved(note.trim()) },
   );
   return (

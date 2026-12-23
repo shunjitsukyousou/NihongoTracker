@@ -5,7 +5,7 @@ import { stemKeys } from './queryKeys';
 import { reviewGroups } from './reviewSession';
 import { dayOf } from './studyDays';
 
-/** The reviews that are due today. A saved answer of the phone can be some days old. */
+/** The reviews that are due today. An open page can have an answer of an earlier day. */
 export function useDueReviews() {
   const { timezone, dayStartHour } = useTimezone();
   const query = useQuery({ queryKey: stemKeys.reviews, queryFn: getStemReviewsFn });

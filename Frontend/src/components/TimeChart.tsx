@@ -1,6 +1,5 @@
 import { minutesText } from '../stem/labels';
 import { chartBuckets } from '../utils/period';
-import { isMobileApp } from '../utils/nativeRuntime';
 import BarChart from './BarChart';
 import { useThemeColors } from '../hooks/useThemeColors';
 
@@ -23,11 +22,10 @@ export default function TimeChart({ series, from, to, label }: { series: TimeSer
   return (
     <div className="h-72 min-w-0" role="img" aria-label={label}>
       <BarChart
-        compact={isMobileApp()}
         data={{ labels: buckets.map((bucket) => bucket.label), datasets }}
         options={{
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { color: baseContent, maxTicksLimit: isMobileApp() ? 5 : 12, maxRotation: 0 } },
+            x: { stacked: true, grid: { display: false }, ticks: { color: baseContent, maxTicksLimit: 12, maxRotation: 0 } },
             y: {
               stacked: true,
               beginAtZero: true,

@@ -19,7 +19,6 @@ export default function ProgramActions({ media }: { media: IMediaDocument }) {
     queryKey: ['programs', media.type, media.contentId],
     queryFn: () => getProgramFn(media.type, media.contentId),
     enabled: Boolean(status),
-    meta: { persist: false },
   });
 
   const launch = useMutation({

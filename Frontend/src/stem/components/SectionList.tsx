@@ -17,7 +17,6 @@ import OutlineField from './OutlineField';
 import SectionModal from './SectionModal';
 import SectionOrder from './SectionOrder';
 import TopicChips from './TopicChips';
-import WaitingBadge from './WaitingBadge';
 
 type Dialog = { kind: 'section'; section?: StemSection; chapter?: string } | { kind: 'bulk'; outline: string };
 
@@ -160,7 +159,7 @@ function SectionRow({
     <li className={section.parent ? 'flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-8' : 'flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pr-2 pl-4'}>
       <div className="min-w-0 flex-1 basis-56 space-y-1">
         <h3 className={section.parent ? 'text-sm break-words' : 'font-semibold break-words'}>
-          {section.name} <WaitingBadge record={section} />
+          {section.name}
         </h3>
         {numbers.length > 0 && <p className="text-xs text-base-content/70 tabular-nums">{numbers.join(' · ')}</p>}
         <TopicChips tree={tree} topics={section.topics} />
@@ -180,7 +179,6 @@ function SectionRow({
         </DropdownSelect>
         <ActionMenu
           label={`Options for ${section.name}`}
-          title={section.name}
           actions={[
             { label: 'Log', icon: NotebookPen, onSelect: onLog },
             { label: timerLabel, icon: Timer, onSelect: onTimer },

@@ -5,9 +5,7 @@ import { Download, Palette, RotateCcw, Share2, Trophy } from 'lucide-react';
 import { getUserFn, getUserStatsFn } from '../api/trackerApi';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useThemeColors } from '../hooks/useThemeColors';
-import { useOfflineImage } from '../hooks/useOfflineImage';
 import { useUserDataStore } from '../store/userData';
-import { isNativeApp } from '../utils/nativeRuntime';
 import {
   DEFAULT_STATS_CARD_DESIGN,
   generateStatsCard,
@@ -21,7 +19,7 @@ import {
   type StatsCardStyle,
   type StatsCardTitleLanguage,
 } from '../utils/statsCard';
-import { downloadStatsImage, shareStatsImage } from '../native/shareStatsImage';
+import { downloadStatsImage, shareStatsImage } from '../utils/shareStatsImage';
 import DatePickerInput from './ui/DatePickerInput';
 import Button from './ui/Button';
 import { BTN } from './ui/buttons';
@@ -240,10 +238,8 @@ export default function ShareStatsModal({
     enabled: open && !!username,
     staleTime: 60 * 1000,
   });
-  const avatar = useOfflineImage(profile?.avatar);
-  const banner = useOfflineImage(
-    effectiveDesign.showBanner ? profile?.banner : undefined
-  );
+  const avatar = profile?.avatar;
+  const banner = effectiveDesign.showBanner ? profile?.banner : undefined;
 
   const {
     data: stats,
@@ -686,16 +682,14 @@ export default function ShareStatsModal({
         </div>
       </div>
       <div className="modal-action sticky -bottom-6 z-10 -mx-6 -mb-6 border-t border-base-300 bg-base-100 px-6 py-4">
-        {!isNativeApp() && (
-          <Button
-            appearance="ghost"
-            onClick={handleDownload}
-            disabled={!ready || isSharing}
-          >
-            <Download className="h-4 w-4" />
-            Download PNG
-          </Button>
-        )}
+        <Button
+          appearance="ghost"
+          onClick={handleDownload}
+          disabled={!ready || isSharing}
+        >
+          <Download className="h-4 w-4" />
+          Download PNG
+        </Button>
         <Button
           variant="primary"
           onClick={handleShare}

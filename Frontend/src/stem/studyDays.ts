@@ -23,10 +23,7 @@ export const dayOf = (date: Date | string, { timezone, dayStartHour }: DayRule) 
 const weekStart = (today: string, { weekStartsOn }: DayRule) =>
   addDays(today, -((parseDateValue(today)!.getDay() - weekStartsOn + 7) % 7));
 
-/**
- * The first moment of this week and of the next one. They stay the same for the whole week, so the
- * phone can use the saved answer of the server.
- */
+/** The first moment of this week and of the next one. */
 export function weekRange(now: Date, rule: DayRule): { from: string; to: string } {
   const start = weekStart(dayOf(now, rule), rule);
   const hour = `${String(rule.dayStartHour).padStart(2, '0')}:00`;

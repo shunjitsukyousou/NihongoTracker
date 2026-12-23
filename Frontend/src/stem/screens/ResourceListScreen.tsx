@@ -1,21 +1,17 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ListFilter, Pencil, Plus, Search } from 'lucide-react';
+import { Pencil, Plus, Search } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
-import Field from '../../components/ui/Field';
-import Modal from '../../components/ui/Modal';
 import QueryError from '../../components/ui/QueryError';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { plural } from '../../utils/plural';
 import ResourceCover from '../components/ResourceCover';
 import ResourceFormModal from '../components/ResourceFormModal';
 import TopicChips from '../components/TopicChips';
 import TopicFilter from '../components/TopicFilter';
-import WaitingBadge from '../components/WaitingBadge';
 import { accuracyText, KIND_LABELS, LEVEL_LABELS, minutesText, STATUS_LABELS } from '../labels';
 import { useStemResources, useStemTopics } from '../queries';
 import { useAddressFilters } from '../useAddressFilters';
@@ -42,8 +38,6 @@ export default function ResourceListScreen() {
   const { tree } = useStemTopics();
   const filters = useFilters();
   const [adding, setAdding] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const phone = isMobileApp();
 
   const words = foldName(filters.text);
   const found = data?.filter(
@@ -53,12 +47,11 @@ export default function ResourceListScreen() {
       (!filters.topic || resource.allTopics.includes(filters.topic)) &&
       (!words || foldName(`${resource.title} ${resource.authors.join(' ')}`).includes(words)),
   );
-  const narrowed = filters.status !== 'active' || filters.kind !== 'all' || Boolean(filters.topic);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className={phone ? 'sr-only' : 'text-3xl font-bold'}>Resources</h1>
+        <h1 className="text-3xl font-bold">Resources</h1>
         <div className="flex flex-wrap gap-2">
           <Link to="/stem/log" className={BTN.action}>
             <Pencil className="h-4 w-4" />
@@ -84,27 +77,13 @@ export default function ResourceListScreen() {
               onChange={(event) => filters.set('q', event.target.value)}
             />
           </label>
-          {phone ? (
-            <Button
-              appearance={narrowed ? 'solid' : 'outline'}
-              variant={narrowed ? 'primary' : 'default'}
-              shape="square"
-              aria-label="Filters"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <ListFilter className="h-5 w-5" />
-            </Button>
-          ) : (
-            <>
-              <StatusFilter filters={filters} />
-              <KindFilter filters={filters} />
-              <TopicFilter
-                topic={filters.topic}
-                tree={tree}
-                onChange={(topic) => filters.set('topic', topic)}
-              />
-            </>
-          )}
+          <StatusFilter filters={filters} />
+          <KindFilter filters={filters} />
+          <TopicFilter
+            topic={filters.topic}
+            tree={tree}
+            onChange={(topic) => filters.set('topic', topic)}
+          />
         </div>
       )}
 
@@ -147,32 +126,6 @@ export default function ResourceListScreen() {
         </div>
       )}
 
-      {filtersOpen && (
-        <Modal
-          open
-          onClose={() => setFiltersOpen(false)}
-          title="Filters"
-          actions={
-            <Button variant="primary" onClick={() => setFiltersOpen(false)}>
-              Done
-            </Button>
-          }
-        >
-          <Field label="Status">
-            <StatusFilter filters={filters} className="w-full" />
-          </Field>
-          <Field label="Kind">
-            <KindFilter filters={filters} className="w-full" />
-          </Field>
-          <Field label="Topic">
-            <TopicFilter
-              topic={filters.topic}
-              tree={tree}
-              onChange={(topic) => filters.set('topic', topic)}
-            />
-          </Field>
-        </Modal>
-      )}
       {adding && (
         <ResourceFormModal
           onClose={() => setAdding(false)}
@@ -246,7 +199,6 @@ function ResourceCard({ resource, tree }: { resource: StemResource; tree: TopicT
             <Link to={`/stem/resources/${resource._id}`} className="after:absolute after:inset-0">
               {resource.title}
             </Link>{' '}
-            <WaitingBadge record={resource} />
           </h2>
           <span className="text-sm text-base-content/70">
             {KIND_LABELS[resource.kind]} · {LEVEL_LABELS[resource.level]}

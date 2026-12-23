@@ -14,8 +14,7 @@ import {
 import { useUserDataStore } from '../store/userData';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getMediaTypeColor } from '../constants/mediaColors';
-import { downloadStatsImage, shareStatsImage } from '../native/shareStatsImage';
-import { isNativeApp } from '../utils/nativeRuntime';
+import { downloadStatsImage, shareStatsImage } from '../utils/shareStatsImage';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
@@ -779,18 +778,16 @@ export default function WrappedScreen() {
             ))}
           </DropdownSelect>
           <div className="flex gap-2">
-            {!isNativeApp() && (
-              <Button
-                size="sm"
-                appearance="outline"
-                onClick={() => setExporting('download')}
-                disabled={exporting !== null}
-                loading={exporting === 'download'}
-              >
-                <Download className="h-4 w-4" />
-                Download
-              </Button>
-            )}
+            <Button
+              size="sm"
+              appearance="outline"
+              onClick={() => setExporting('download')}
+              disabled={exporting !== null}
+              loading={exporting === 'download'}
+            >
+              <Download className="h-4 w-4" />
+              Download
+            </Button>
             <Button
               size="sm"
               variant="primary"

@@ -1,17 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
-import { ensureSessionNotifications } from '../../native/sessionTimer';
 import { startStemTimer } from '../../store/sessionTimer';
 import { useUserDataStore } from '../../store/userData';
 import { MAX_NUMBER, whole } from '../logForm';
 import { nextNumber } from '../problemTimer';
 import { useStemResource, useStemResources, useStemTopics } from '../queries';
-import { useWaitingLogs } from '../useWaitingLogs';
 import TopicChips from './TopicChips';
 import TopicSelectModal from './TopicSelectModal';
 
@@ -31,40 +28,30 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
   // Null follows the last number of the section.
   const [number, setNumber] = useState<string | null>(null);
   const [error, setError] = useState<string>();
-  const [starting, setStarting] = useState(false);
-  const waiting = useWaitingLogs();
   const [topicOpen, setTopicOpen] = useState(false);
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
   const { data: detail = null } = useStemResource(resourceId ?? '', Boolean(resourceId));
-  const shownNumber = number ?? (resourceId && !detail ? '' : String(nextNumber(detail, sectionId, waiting)));
+  const shownNumber = number ?? (resourceId && !detail ? '' : String(nextNumber(detail, sectionId)));
 
-  const begin = async () => {
+  const begin = () => {
     const first = resourceId ? whole(shownNumber, MAX_NUMBER) : 1;
     if (!first) {
       setError(`Enter a number from 1 to ${MAX_NUMBER}.`);
       return;
     }
-    if (!userId || starting) return;
-    setStarting(true);
-    try {
-      const allowed = await ensureSessionNotifications();
-      await startStemTimer({
-        userId,
-        title: resources.find((other) => other._id === resourceId)?.title ?? '',
-        resourceId,
-        sectionId,
-        sectionName: detail?.sections.find((section) => section._id === sectionId)?.name ?? null,
-        topicId,
-        number: first,
-      });
-      if (!allowed) toast.info('Notifications are off, so the timer shows only in the app.');
-      onClose();
-      navigate('/stem/session');
-    } catch {
-      toast.error('The timer did not start. Try again.');
-      setStarting(false);
-    }
+    if (!userId) return;
+    startStemTimer({
+      userId,
+      title: resources.find((other) => other._id === resourceId)?.title ?? '',
+      resourceId,
+      sectionId,
+      sectionName: detail?.sections.find((section) => section._id === sectionId)?.name ?? null,
+      topicId,
+      number: first,
+    });
+    onClose();
+    navigate('/stem/session');
   };
 
   return (
@@ -77,7 +64,7 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
           <Button appearance="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" loading={starting} onClick={() => void begin()}>
+          <Button variant="primary" onClick={() => begin()}>
             Start
           </Button>
         </>

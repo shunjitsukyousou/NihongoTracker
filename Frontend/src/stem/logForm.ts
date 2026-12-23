@@ -1,5 +1,4 @@
 import type { TopicTree } from './topicTree';
-import { isWaitingId } from './waitingLogs';
 import type {
   AttemptResult,
   LogChange,
@@ -116,11 +115,6 @@ export function emptyForm(date: string): LogForm {
 }
 
 const text = (value: number | null | undefined) => (value ? String(value) : '');
-
-/** The form of a log that waits on the phone. The keys of its rows come from an earlier start of the app. */
-export function withNewKeys(form: LogForm): LogForm {
-  return { ...form, rows: form.rows.map((row) => ({ ...row, key: newKey() })) };
-}
 
 /** Fills the form with a saved log. */
 export function formOfLog(log: StemLog, date: string): LogForm {
@@ -267,7 +261,6 @@ export function withSections(
 
 /** After a change of the form, sets the time of the log to the times of the timer and its rows. */
 export function followTime(before: LogForm, after: LogForm): LogForm {
-  // A waiting log of an older version has no such field.
   if (typeof after.extraSeconds !== 'number') return after;
   if (before.hours !== after.hours || before.minutes !== after.minutes) return { ...after, extraSeconds: null };
   return rowSeconds(before) === rowSeconds(after) ? after : withTimedMinutes(after);
@@ -651,14 +644,10 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
     exercises: views.map((view): LogRowInput => {
       const { row, exercise } = view;
       const seconds = readSeconds(row) ?? null;
-      // The log with the first try of a waiting exercise can still be discarded.
       const { saved } = row;
-      // The computer does not have this try yet, so the request needs all of it.
-      const isWaiting = isWaitingId(saved?.attemptId);
-      const isNew = !exercise || isWaiting || isWaitingId(view.before?._id);
       return {
-        ...(saved && !isWaiting ? { attemptId: saved.attemptId } : {}),
-        ...(view.samePlace && !isWaiting
+        ...(saved ? { attemptId: saved.attemptId } : {}),
+        ...(view.samePlace
           ? {}
           : {
               where: form.resourceId
@@ -667,12 +656,12 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
             }),
         // `checkForm` stops a row without a result.
         result: row.result!,
-        ...(isNew || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
-        ...(isNew || row.difficulty ? { difficulty: view.difficulty! } : {}),
-        ...((row.shares || isWaiting) && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
-        ...(row.unsure === null && !isWaiting ? {} : { unsure: view.unsure }),
-        ...(row.note === null && !isWaiting ? {} : { note: view.note.trim() }),
-        ...(seconds === (saved?.seconds ?? null) && !isWaiting ? {} : { seconds }),
+        ...(!exercise || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
+        ...(!exercise || row.difficulty ? { difficulty: view.difficulty! } : {}),
+        ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
+        ...(row.unsure === null ? {} : { unsure: view.unsure }),
+        ...(row.note === null ? {} : { note: view.note.trim() }),
+        ...(seconds === (saved?.seconds ?? null) ? {} : { seconds }),
       };
     }),
   };

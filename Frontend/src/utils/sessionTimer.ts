@@ -1,0 +1,132 @@
+import type { ProblemTimer } from '../stem/problemTimer';
+import type { IMediaDocument } from '../types';
+
+/** The media fields that the session keeps to prefill the log. */
+export type SessionMedia = Pick<
+  IMediaDocument,
+  | 'contentId'
+  | 'type'
+  | 'title'
+  | 'contentImage'
+  | 'coverImage'
+  | 'isAdult'
+  | 'isAdultImage'
+  | 'episodes'
+  | 'episodeDuration'
+  | 'runtime'
+  | 'volumes'
+>;
+
+/** An immersion session. */
+export interface ImmersionSession {
+  /** Sessions of an older version have no kind. */
+  kind?: 'immersion';
+  userId: string;
+  title: string;
+  media: SessionMedia;
+  /** Time counted before the current run, in milliseconds. */
+  accumulatedMs: number;
+  /** Start of the current run (epoch milliseconds), or null while paused. */
+  runningSince: number | null;
+  startedAt: number;
+}
+
+/** The one session of this browser. */
+export type SessionTimerState = ImmersionSession | ProblemTimer;
+
+export const isProblemTimer = (state: SessionTimerState | null): state is ProblemTimer =>
+  state?.kind === 'stem';
+
+/** The screen of a session. */
+export const sessionRoute = (state: SessionTimerState | null) =>
+  isProblemTimer(state) ? '/stem/session' : '/session';
+
+export interface SessionStartInput {
+  userId: string;
+  title: string;
+  media: SessionMedia;
+}
+
+const KEY = 'nihongo:session-timer';
+const listeners = new Set<() => void>();
+
+function parseState(raw: string | null): SessionTimerState | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as SessionTimerState;
+    const isValid = isProblemTimer(value) ? Array.isArray(value.events) : Boolean(value?.media?.contentId);
+    return isValid ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSessionState() {
+  try {
+    return parseState(localStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+}
+
+function write(state: SessionTimerState | null) {
+  try {
+    if (state) localStorage.setItem(KEY, JSON.stringify(state));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* Storage can be unavailable. The timer then lasts until reload. */
+  }
+  listeners.forEach((listener) => listener());
+  return state;
+}
+
+export function sessionElapsedMs(state: ImmersionSession, now = Date.now()) {
+  const accumulated = Math.max(0, state.accumulatedMs || 0);
+  if (!state.runningSince) return accumulated;
+  return accumulated + Math.max(0, now - state.runningSince);
+}
+
+export function startSession(input: SessionStartInput) {
+  const now = Date.now();
+  return write({ ...input, accumulatedMs: 0, runningSince: now, startedAt: now });
+}
+
+export function startProblemTimer(input: Omit<ProblemTimer, 'kind' | 'startedAt' | 'events'>) {
+  return write({ ...input, kind: 'stem', startedAt: Date.now(), events: [] });
+}
+
+/** Changes the problem timer from its newest state, also when another window changed it a moment ago. */
+export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer) {
+  const timer = getSessionState();
+  if (!isProblemTimer(timer)) return timer;
+  const next = update(timer);
+  return next === timer ? timer : write(next);
+}
+
+export function pauseSession() {
+  const state = getSessionState();
+  if (!state || isProblemTimer(state) || !state.runningSince) return state;
+  return write({ ...state, accumulatedMs: sessionElapsedMs(state), runningSince: null });
+}
+
+export function resumeSession() {
+  const state = getSessionState();
+  if (!state || isProblemTimer(state) || state.runningSince) return state;
+  return write({ ...state, runningSince: Date.now() });
+}
+
+export const stopSession = () => write(null);
+
+/** Calls the listener when this or another window changes the session. */
+export function onSessionChange(listener: () => void) {
+  listeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    // The key is null when the whole storage was cleared.
+    if (event.key === KEY || event.key === null) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}

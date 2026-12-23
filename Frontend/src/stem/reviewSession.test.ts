@@ -39,9 +39,9 @@ it('continues a saved session with the exercises that are still due', () => {
   expect(restoredRun(run, [], 9000)).toBeNull();
 });
 
-it('adds the XP, and counts the right answers that wait for it', () => {
+it('adds the XP', () => {
   const one = answer(exercise('1', null));
-  expect(sessionXp([one, { ...one, xp: null }, { ...one, result: 'wrong', xp: null }])).toEqual({ xp: 4, waiting: 1 });
+  expect(sessionXp([one, { ...one, result: 'wrong', xp: 0 }])).toBe(4);
 });
 
 describe('a stopwatch', () => {

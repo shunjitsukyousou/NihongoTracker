@@ -2,14 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Archive, ArrowLeft, MoveRight, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { changeExerciseFn, deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn } from '../../api/stemApi';
+import { deleteStemAttemptFn, deleteStemExerciseFn, getStemExerciseFn, updateStemExerciseFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { useNativeParent, useNativeTitle } from '../../native/nativeTitle';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { zonedDayTimeToUtc } from '../../utils/timezone';
 import { plural } from '../../utils/plural';
 import ExerciseEditModal from '../components/ExerciseEditModal';
@@ -17,7 +15,7 @@ import ExerciseMoveModal from '../components/ExerciseMoveModal';
 import ResultMark from '../components/ResultMark';
 import TopicChips from '../components/TopicChips';
 import TryEditModal from '../components/TryEditModal';
-import { exerciseName, exercisePath, exercisePlace, secondsText, SOURCE_LABELS, xpText } from '../labels';
+import { exerciseName, exercisePlace, secondsText, SOURCE_LABELS, xpText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResources, useStemTopics } from '../queries';
 import type { StemAttempt, StemExerciseDetail } from '../types';
@@ -28,7 +26,6 @@ export default function ExerciseScreen() {
     queryKey: stemKeys.exercise(id),
     queryFn: () => getStemExerciseFn(id),
   });
-  useNativeTitle(data && exerciseName(data.where));
   if (!data)
     return isError ? (
       <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
@@ -44,7 +41,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const navigate = useNavigate();
   const { formatDateOnly, timezone } = useDateFormatting();
   const retire = useStemChange((retired: boolean) =>
-    changeExerciseFn({ exerciseId: exercise._id, change: { retired }, name: exercisePath(exercise) }),
+    updateStemExerciseFn(exercise._id, { retired }),
   );
   const { tree } = useStemTopics();
   const { data: resources } = useStemResources();
@@ -56,7 +53,6 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   // A deleted resource has no page. Until the list arrives, the resource counts as not deleted.
   const hasPage = where.resourceId && (resource || !resources);
   const back = hasPage ? `/stem/resources/${where.resourceId}?tab=exercises` : '/stem/logs';
-  useNativeParent(back);
   const leave = () => navigate(back, { replace: true });
   const remove = useStemChange(() => deleteStemExerciseFn(exercise._id), { onSuccess: leave });
   const removeTry = useStemChange((attempt: StemAttempt) => deleteStemAttemptFn(attempt._id), {
@@ -84,15 +80,13 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const place = exercisePlace(exercise);
   return (
     <div className="space-y-6">
-      {!isMobileApp() && (
-        <Link
-          to={back}
-          className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {resource?.title ?? 'Logs'}
-        </Link>
-      )}
+      <Link
+        to={back}
+        className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        {resource?.title ?? 'Logs'}
+      </Link>
       <header className="surface space-y-3 p-4 sm:p-6">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -101,7 +95,6 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
           </div>
           <ActionMenu
             label="Options for the exercise"
-            title={exerciseName(where)}
             actions={[
               { label: 'Edit', icon: Pencil, onSelect: () => setDialog({ kind: 'edit' }) },
               exercise.retired
@@ -163,7 +156,6 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
               )}
               <ActionMenu
                 label={`Options for the try of ${formatDateOnly(attempt.date)}`}
-                title={formatDateOnly(attempt.date)}
                 actions={[
                   {
                     label: 'Edit',

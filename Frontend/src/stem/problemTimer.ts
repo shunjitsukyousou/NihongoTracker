@@ -1,5 +1,4 @@
 import type { LogForm } from './logForm';
-import type { WaitingLog } from './waitingLogs';
 import type { AttemptResult, StemResourceDetail } from './types';
 
 /**
@@ -196,18 +195,15 @@ export function cutAtLastPress(timer: ProblemTimer): ProblemTimer {
   return { ...timer, events: [...timer.events, { type: 'pause', at: lastPressAt }] };
 }
 
-/** The number after the last one of a section, also of the logs that wait on the phone and of this session. */
+/** The number after the last one of a section, also of this session. */
 export function nextNumber(
   resource: StemResourceDetail | null,
   sectionId: string | null,
-  waiting: Pick<WaitingLog, 'view'>[] = [],
   timer?: ProblemTimer,
 ): number {
   const section = resource?.sections.find((other) => other._id === sectionId);
   const own = timer ? readTimer(timer, timer.startedAt).problems.filter((problem) => problem.sectionId === sectionId) : [];
-  const places = waiting.flatMap(({ view }) => view.exercises.map((row) => row.where));
-  const saved = places.filter((place) => resource && place.resourceId === resource._id && place.sectionId === sectionId);
-  return Math.max((section ?? resource)?.exercises.lastNumber ?? 0, ...saved.map((place) => place.number ?? 0), ...own.map((problem) => problem.number)) + 1;
+  return Math.max((section ?? resource)?.exercises.lastNumber ?? 0, ...own.map((problem) => problem.number)) + 1;
 }
 
 const secondsOf = (ms: number) => Math.round(ms / 1000);

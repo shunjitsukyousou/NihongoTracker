@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { useDueReviews } from '../useDueReviews';
 
 const TABS = [
@@ -17,7 +16,7 @@ export default function StemNavbar() {
   const { pathname } = useLocation();
   const { count } = useDueReviews();
   const barRef = useRef<HTMLElement>(null);
-  // The tabs are wider than the phone, so the open one can be outside.
+  // The tabs are wider than a phone, so the open one can be outside.
   useEffect(() => {
     const bar = barRef.current;
     const tab = bar?.querySelector<HTMLElement>('[aria-current]');
@@ -33,22 +32,6 @@ export default function StemNavbar() {
   const isActive = (path: string) =>
     pathname === path || (path !== '/stem' && pathname.startsWith(`${path}/`));
 
-  if (isMobileApp())
-    return (
-      <nav ref={barRef} className="tabs tabs-border flex-nowrap overflow-x-auto bg-base-100 px-1" aria-label="STEM">
-        {TABS.map(({ path, label }) => (
-          <Link
-            key={path}
-            to={path}
-            aria-current={isActive(path) ? 'page' : undefined}
-            className={isActive(path) ? 'tab tab-active shrink-0 grow gap-1 px-2' : 'tab shrink-0 grow gap-1 px-2'}
-          >
-            {label}
-            {badge(path)}
-          </Link>
-        ))}
-      </nav>
-    );
   return (
     <nav className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100" aria-label="STEM">
       <ul className="menu menu-horizontal mx-auto flex-nowrap gap-2 px-2 md:gap-5">

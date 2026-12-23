@@ -4,7 +4,6 @@ use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use base64::prelude::{Engine, BASE64_URL_SAFE_NO_PAD};
 use chrono::{DateTime, TimeDelta, Utc};
 use rand::{Rng, RngCore};
 use serde_json::{json, Value};
@@ -13,7 +12,6 @@ use sha2::{Digest, Sha256};
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id, parse_date};
 use crate::store::{Change, Kind, Store};
-use crate::user;
 
 const CODE_TIME: Duration = Duration::from_secs(10 * 60);
 const MAX_WRONG_CODES: u8 = 5;
@@ -78,28 +76,20 @@ impl PairingCode {
     }
 }
 
-/// Adds a phone and returns its session. The phone keeps it until the user removes the phone.
-pub fn add_phone(store: &mut Store, name: &str) -> Result<Value> {
-    let (id, now) = (new_id(), Utc::now());
-    // The app reads the ID of the account from the middle part, as it does with a JWT.
-    let account = json!({ "id": user::owner_id(store), "sid": id }).to_string();
-    let token = format!("phone.{}.{}", BASE64_URL_SAFE_NO_PAD.encode(account), secret());
+/// Adds a phone and returns its token. The browser of the phone keeps it until the user removes the phone.
+pub fn add_phone(store: &mut Store, name: &str) -> Result<String> {
+    let (id, token) = (new_id(), secret());
+    let now = date_text(&Utc::now());
     let name: String = name.trim().chars().take(MAX_NAME).collect();
     let phone = json!({
         "_id": id,
-        "name": if name.is_empty() { "Android" } else { &name },
+        "name": if name.is_empty() { "Phone" } else { &name },
         "tokenHash": hash(&token),
-        "createdAt": date_text(&now),
-        "lastUsedAt": date_text(&now),
+        "createdAt": now,
+        "lastUsedAt": now,
     });
-    store.apply(vec![Change::Put(Kind::Phone, id.clone(), phone)])?;
-    Ok(json!({
-        "accessToken": token,
-        // The app expects this field. The token has no end, so nothing refreshes it.
-        "refreshToken": "",
-        "sessionId": id,
-        "expiresAt": date_text(&(now + TimeDelta::days(36_500))),
-    }))
+    store.apply(vec![Change::Put(Kind::Phone, id, phone)])?;
+    Ok(token)
 }
 
 fn find(store: &Store, kind: Kind, field: &str, secret: &str) -> Option<String> {

@@ -13,6 +13,7 @@ use nihongotracker::log::{new_id, parse_date};
 use nihongotracker::sources::Config;
 use nihongotracker::store::{Change, Kind, Store};
 use serde_json::{json, Value};
+use tower::ServiceExt;
 
 #[test]
 fn the_analysis_is_the_same() {
@@ -249,7 +250,7 @@ async fn connects_a_phone_with_a_code() {
     assert_eq!(call(&phone, "GET", "/users/me", json!({})).await.0, 401);
     let pair = |code: String| {
         let phone = phone.clone();
-        async move { call(&phone, "POST", "/auth/mobile/session", json!({ "code": code, "name": "Pixel" })).await }
+        async move { call(&phone, "POST", "/phone/session", json!({ "code": code, "name": "Pixel" })).await }
     };
     assert_eq!(pair(String::new()).await.1["code"], "phone.codeRequired");
     let new_code = || async { call(&computer, "POST", "/phone/code", json!({})).await.1["code"].as_str().unwrap().to_string() };
@@ -261,31 +262,66 @@ async fn connects_a_phone_with_a_code() {
     }
     assert_eq!(pair(code).await.0, 403, "too many wrong codes delete the code");
     let code = new_code().await;
-    let (status, paired) = pair(code.clone()).await;
-    assert_eq!((status, &paired["user"]["username"]), (200, &json!("learner")));
+    let cookie = pair_phone(&phone, &code).await;
     assert_eq!(pair(code).await.0, 403, "a code connects one phone");
 
-    let bearer = format!("Bearer {}", paired["session"]["accessToken"].as_str().unwrap());
-    let auth = ("authorization", bearer.as_str());
+    let auth = ("cookie", cookie.as_str());
     assert_eq!(with(&phone, "GET", "/users/me", auth, json!({})).await.0, 200);
     assert_eq!(with(&phone, "GET", "/phone", auth, json!({})).await.0, 403, "only the computer adds phones");
+    let from = |origin: &str| {
+        let request = Request::patch("/api/users/favorites").header("host", "192.168.0.12:3001").header("origin", origin);
+        request.header("cookie", &cookie).header("content-type", "application/json").body(Body::from(r#"{"favorites":[]}"#)).unwrap()
+    };
+    assert_eq!(send(&phone, from("http://192.168.0.12:3001")).await.0, 200);
+    assert_eq!(send(&phone, from("https://example.com")).await.0, 403, "other sites cannot use the cookie");
     let list = get(&computer, "/phone").await;
     assert_eq!((&list["enabled"], &list["phones"][0]["name"]), (&json!(false), &json!("Pixel")));
     assert!(list["phones"][0].get("tokenHash").is_none());
 
-    // The live rooms need the token too.
-    let address = listen(phone.clone()).await;
-    let stranger = Socket::open(&address, json!({})).await;
-    let answer = stranger.poll().await;
-    assert!(answer.iter().any(|packet| packet.starts_with("44")), "the server refuses a device without a token: {answer:?}");
-    let mut reader = Socket::open(&address, json!({ "token": paired["session"]["accessToken"] })).await;
-    reader.send("join_room", json!({ "roomId": "phone", "role": "host" })).await;
-    reader.next("room_joined").await;
+    // The live rooms need the cookie too.
+    let room = |cookie: &str| {
+        Request::get("/socket.io/?EIO=4&transport=polling").header("cookie", cookie).body(Body::empty()).unwrap()
+    };
+    assert_eq!(phone.clone().oneshot(room("")).await.unwrap().status(), 401);
+    assert_eq!(phone.clone().oneshot(room(&cookie)).await.unwrap().status(), 200);
 
     let id = list["phones"][0]["_id"].as_str().unwrap();
     assert_eq!(call(&computer, "DELETE", &format!("/phone/{id}"), json!({})).await.1["phones"], json!([]));
     assert_eq!(with(&phone, "GET", "/users/me", auth, json!({})).await.0, 401);
-    assert_eq!(call(&computer, "POST", "/auth/mobile/session", json!({})).await.0, 200, "USB needs no code");
+}
+
+/// Connects a phone, and gives the cookie that its browser keeps.
+async fn pair_phone(phone: &Router, code: &str) -> String {
+    let request = Request::post("/api/phone/session").header("content-type", "application/json");
+    let body = json!({ "code": code, "name": "Pixel" }).to_string();
+    let answer = phone.clone().oneshot(request.body(Body::from(body)).unwrap()).await.unwrap();
+    assert_eq!(answer.status(), 200);
+    let cookie = answer.headers()["set-cookie"].to_str().unwrap();
+    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"), "{cookie}");
+    cookie.split(';').next().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn shows_the_app_to_the_browser_of_a_phone() {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-phone-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "the app").unwrap();
+    let app = new_app().with_frontend(Some(folder.clone()));
+    let (computer, phone) = (router(app.clone(), None), phone_router(app));
+    let page = |path: &str| phone.clone().oneshot(Request::get(path).body(Body::empty()).unwrap());
+    // Any address opens the page, which asks for the code. The data stays closed.
+    assert_eq!(page("/stem/reviews").await.unwrap().status(), 200);
+    assert_eq!(page("/api/users/me").await.unwrap().status(), 401);
+    assert_eq!(page("/api/uploads/avatar.png").await.unwrap().status(), 401);
+
+    let code = call(&computer, "POST", "/phone/code", json!({})).await.1["code"].as_str().unwrap().to_string();
+    let cookie = pair_phone(&phone, &code).await;
+    let auth = ("cookie", cookie.as_str());
+    assert_eq!(with(&phone, "GET", "/users/me", auth, json!({})).await.0, 200);
+    assert_eq!(with(&phone, "GET", "/sync", auth, json!({})).await.0, 404, "the sync stays on the computer");
+    assert_eq!(with(&phone, "DELETE", "/phone/session", auth, json!({})).await.0, 204);
+    assert_eq!(with(&phone, "GET", "/users/me", auth, json!({})).await.0, 401, "a phone can remove itself");
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[tokio::test]

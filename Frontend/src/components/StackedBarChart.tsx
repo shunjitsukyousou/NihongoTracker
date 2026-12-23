@@ -344,15 +344,12 @@ const StackedBarChart: React.FC<StackedBarChartProps> = ({
       },
       zoom: {
         pan: {
-          enabled: true,
           mode: 'x',
         },
         zoom: {
           wheel: {
-            enabled: true,
           },
           pinch: {
-            enabled: true,
           },
           mode: 'x',
           onZoomComplete: ({ chart }) => {

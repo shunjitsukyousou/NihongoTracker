@@ -1,8 +1,6 @@
 import { getApiErrorMessage } from '../utils/apiError';
 import Spinner from './ui/Spinner';
-import OfflineImage from './OfflineImage';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useNativeTitle } from '../native/nativeTitle';
 import {
   getAverageColorFn,
   getMediaFn,
@@ -29,8 +27,7 @@ import {
   CalendarClock,
   Timer,
 } from 'lucide-react';
-import { isMobileApp } from '../utils/nativeRuntime';
-import { useStartSession } from '../native/useStartSession';
+import { useStartSession } from '../hooks/useStartSession';
 import { toast } from 'react-toastify';
 import { IMediaDocument, OutletMediaContextType } from '../types';
 import { useEffect, useState } from 'react';
@@ -191,7 +188,6 @@ export default function MediaHeader() {
 
     document.title = `${mediaTitle} • ${section} • NihongoTracker`;
   }, [media, pathname]);
-  useNativeTitle(media && getMediaDisplayTitle(media));
 
   const { mutate: setMediaStatus, isPending: isUpdatingCompletion } =
     useMutation({
@@ -570,7 +566,7 @@ export default function MediaHeader() {
         </dialog>
       )}
       <div
-        className={`native-media-banner h-48 sm:h-64 md:h-96 w-full bg-cover bg-center bg-no-repeat ${
+        className={`h-48 sm:h-64 md:h-96 w-full bg-cover bg-center bg-no-repeat ${
           isLoadingMedia ? 'skeleton' : ''
         } ${shouldBlur ? 'blur-sm' : ''}`}
         style={{
@@ -593,7 +589,7 @@ export default function MediaHeader() {
                 {isLoadingMedia ? (
                   <div className="w-full aspect-[2/3] rounded-lg shadow-sm border-2 border-white/20 skeleton"></div>
                 ) : media?.contentImage ? (
-                  <OfflineImage
+                  <img
                     src={media.contentImage}
                     alt={media.title.contentTitleNative}
                     className={`w-full h-auto rounded-lg shadow-sm border-2 border-white/20 ${
@@ -615,18 +611,18 @@ export default function MediaHeader() {
               {isLoadingMedia ? (
                 <div className="skeleton h-12 w-full max-w-[200px] mt-4 rounded-lg"></div>
               ) : (
-                <div className="native-media-actions w-full max-w-[200px] mt-4 flex flex-col gap-2">
+                <div className="w-full max-w-[200px] mt-4 flex flex-col gap-2">
                   <button
                     className="btn btn-primary w-full"
                     onClick={() => setLogModalOpen(true)}
                   >
                     Log
                   </button>
-                  {user && media && isMobileApp() && (
+                  {/* The computer measures the time of its own programs. */}
+                  {user && media && (
                     <button
                       type="button"
-                      className="btn btn-outline w-full"
-                      disabled={sessionStarter.starting}
+                      className="btn btn-outline w-full md:hidden"
                       onClick={() => sessionStarter.start(media)}
                     >
                       <Timer className="w-4 h-4" />

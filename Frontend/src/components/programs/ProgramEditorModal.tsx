@@ -62,7 +62,6 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
     queryFn: getOpenWindowsFn,
     enabled: open && !program && status.tracking,
     staleTime: 0,
-    meta: { persist: false },
   });
 
   const chooseWindow = (item: IOpenWindow) => {

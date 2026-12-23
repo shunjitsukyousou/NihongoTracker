@@ -477,7 +477,6 @@ export interface ILog {
   _id: string;
   /** Present in profile log lists. Null when the log has no visible feed activity. */
   social?: ILogSocial | null;
-  offlineStatus?: 'pending' | 'failed';
   user: {
     _id: string;
     username: string;

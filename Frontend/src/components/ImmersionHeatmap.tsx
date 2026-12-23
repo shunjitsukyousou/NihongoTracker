@@ -1,7 +1,6 @@
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import React from 'react';
-import { toast } from 'react-toastify';
 import type { StudyDay } from '../api/studyApi';
 import { useLanguageStudy } from '../hooks/useStudy';
 import { minutesText } from '../stem/labels';
@@ -12,7 +11,6 @@ import { getLocale } from '../utils/timezone';
 import { getHeatmapCellColor } from '../utils/customization';
 import type { IUserCustomization } from '../types';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import { isMobileApp } from '../utils/nativeRuntime';
 
 interface HeatmapCell {
   day: StudyDay;
@@ -119,12 +117,6 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
     return `${day.day === todayKey ? `${label} (today)` : label}: ${text}`;
   };
 
-  // Native CSS hides tooltips, so a tap on a day shows its totals in a toast.
-  const showCellHint = (hint: string) => {
-    if (!isMobileApp()) return;
-    toast.info(hint, { toastId: `hint:${hint}`, autoClose: 3000 });
-  };
-
   if (!data && isError) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   if (isLoading) {
     return (
@@ -151,7 +143,6 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
                   className={`w-3 h-3 rounded-sm tooltip tooltip-left md:tooltip-top ${isToday ? 'ring-1 ring-primary ring-offset-1 ring-offset-base-100' : ''}`}
                   style={cellStyle(cell.level)}
                   data-tip={hint}
-                  onClick={() => showCellHint(hint)}
                 />
               );
             })}

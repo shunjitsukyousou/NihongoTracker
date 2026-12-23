@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ListFilter, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { StemLogFilter } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import DatePickerInput from '../../components/ui/DatePickerInput';
@@ -7,7 +7,6 @@ import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { useTimezone } from '../../hooks/useTimezone';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import { parseDateValue } from '../../utils/dateInput';
 import { useStemResources, useStemTopics } from '../queries';
 import { dayRange } from '../studyDays';
@@ -36,15 +35,13 @@ export default function StemLogBrowser() {
   const { params, set, clear: clearFilters } = useAddressFilters();
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const phone = isMobileApp();
+  const [datesOpen, setDatesOpen] = useState(false);
 
   const text = params.get('q') ?? '';
   const [topic, resource, from, to] = FILTERS.slice(1).map((name) =>
     params.get(name),
   );
   const words = useSettled(text.trim());
-  // A missing filter has no key, because the words of the key decide if the phone saves the list.
   const filter: StemLogFilter = {
     ...(resource ? { resource } : {}),
     ...(topic ? { topic } : {}),
@@ -56,7 +53,7 @@ export default function StemLogBrowser() {
   const resourceFilter = (
     <DropdownSelect
       aria-label="Resource"
-      className={phone ? 'w-full min-w-0' : 'max-w-56'}
+      className="max-w-56"
       value={resource ?? ''}
       onChange={(event) => set('resource', event.target.value || null)}
     >
@@ -113,18 +110,16 @@ export default function StemLogBrowser() {
             onChange={(event) => set('q', event.target.value)}
           />
         </label>
-        {!phone && resourceFilter}
-        {!phone && topicFilter}
+        {resourceFilter}
+        {topicFilter}
         <Button
-          appearance={(phone ? narrowed : from || to) ? 'solid' : 'outline'}
-          variant={(phone ? narrowed : from || to) ? 'primary' : 'default'}
-          shape={phone ? 'square' : undefined}
-          aria-label={phone ? 'Filters' : undefined}
-          onClick={() => setFiltersOpen(true)}
+          appearance={from || to ? 'solid' : 'outline'}
+          variant={from || to ? 'primary' : 'default'}
+          onClick={() => setDatesOpen(true)}
         >
-          {phone ? <ListFilter className="h-5 w-5" /> : 'Dates'}
+          Dates
         </Button>
-        {(narrowed || text) && !phone && clear}
+        {(narrowed || text) && clear}
       </div>
 
       <StemLogList
@@ -133,22 +128,19 @@ export default function StemLogBrowser() {
         emptyText={narrowed || words ? 'No log matches these filters.' : 'No logs yet'}
       />
 
-      {filtersOpen && (
+      {datesOpen && (
         <Modal
           open
-          onClose={() => setFiltersOpen(false)}
-          title={phone ? 'Filters' : 'Dates'}
+          onClose={() => setDatesOpen(false)}
+          title="Dates"
           actions={
             <>
-              {phone && narrowed && clear}
-              <Button variant="primary" onClick={() => setFiltersOpen(false)}>
+              <Button variant="primary" onClick={() => setDatesOpen(false)}>
                 Done
               </Button>
             </>
           }
         >
-          {phone && <Field label="Resource">{resourceFilter}</Field>}
-          {phone && <Field label="Topic">{topicFilter}</Field>}
           <div className="grid gap-x-4 sm:grid-cols-2">{dates}</div>
         </Modal>
       )}

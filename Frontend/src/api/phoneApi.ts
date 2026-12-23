@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { ILoginResponse } from '../types';
 import api from './axiosConfig';
 
 export interface IPhoneAccess {
@@ -15,13 +16,13 @@ export interface IPhoneCode {
   expiresAt: string;
 }
 
-/** Gives null when the server cannot connect phones. */
+/** Gives null in the browser of a phone, because only the computer connects phones. */
 export async function getPhoneAccessFn(): Promise<IPhoneAccess | null> {
   try {
     const { data } = await api.get<IPhoneAccess>('phone');
     return data;
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    if (axios.isAxiosError(error) && error.response?.status === 403) return null;
     throw error;
   }
 }
@@ -39,4 +40,15 @@ export async function createPhoneCodeFn() {
 export async function removePhoneFn(id: string) {
   const { data } = await api.delete<IPhoneAccess>(`phone/${id}`);
   return data;
+}
+
+/** Connects this phone with the code that the computer shows. The server answers with a cookie. */
+export async function pairPhoneFn(code: string) {
+  const name = /iPhone|iPad|Android/.exec(navigator.userAgent)?.[0];
+  const { data } = await api.post<ILoginResponse>('phone/session', { code, name });
+  return data;
+}
+
+export async function leavePhoneFn() {
+  await api.delete('phone/session');
 }

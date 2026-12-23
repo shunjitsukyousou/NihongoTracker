@@ -10,8 +10,6 @@ import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
-import { useNativeTitle } from '../../native/nativeTitle';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import ResultMark from '../components/ResultMark';
@@ -31,7 +29,6 @@ export default function TopicScreen() {
   const { id = '' } = useParams();
   const topics = useStemTopics();
   const detail = useQuery({ queryKey: stemKeys.topic(id), queryFn: () => getStemTopicFn(id) });
-  useNativeTitle(detail.data?.name);
   const failed = [detail, topics].find((query) => query.isError && !query.data);
   if (failed)
     return (
@@ -58,15 +55,13 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
   const level = levels?.stem.topics[id];
   return (
     <div className="space-y-6">
-      {!isMobileApp() && (
-        <Link
-          to="/stem/topics"
-          className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Topics
-        </Link>
-      )}
+      <Link
+        to="/stem/topics"
+        className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Topics
+      </Link>
       <header className="surface space-y-4 p-4 sm:p-6">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -86,7 +81,7 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
             <Pencil className="h-4 w-4" />
             Log
           </Link>
-          <ActionMenu label="Options for the topic" title={topic.name} actions={actionsOf(topic)} />
+          <ActionMenu label="Options for the topic" actions={actionsOf(topic)} />
         </div>
         {level && <LevelProgress title="Progress" node={level} />}
         <NumberList

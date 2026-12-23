@@ -2,38 +2,26 @@ import { QueryClient, QueryCache } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { toast } from 'react-toastify';
 import { getApiErrorMessage } from './utils/apiError';
-import { isNativeApp } from './utils/nativeRuntime';
 
 declare module '@tanstack/react-query' {
   interface Register {
     queryMeta: {
       /** Skip the global error toast. The component shows the failure itself. */
       silentError?: boolean;
-      /** Set to false to keep the result out of the saved native cache. */
-      persist?: boolean;
     };
   }
 }
 
 /**
- * Away from the computer, the Android app shows saved data and its offline button.
- * A missing route is a feature that the Rust server does not have yet.
+ * A missing route is a feature that the Rust server does not have, and the page of a phone without
+ * a pairing asks for the code.
  */
 function isExpected(error: unknown) {
   if (!isAxiosError(error)) return false;
-  return error.response
-    ? error.response.data?.code === 'common.routeNotFound'
-    : isNativeApp();
+  return error.response?.status === 401 || error.response?.data?.code === 'common.routeNotFound';
 }
 
 const queryClient = new QueryClient({
-  defaultOptions: isNativeApp()
-    ? {
-        // gcTime must cover the persisted cache lifetime, or restored screens are discarded.
-        queries: { networkMode: 'always', retry: 0, gcTime: 24 * 60 * 60 * 1000 },
-        mutations: { networkMode: 'always' },
-      }
-    : undefined,
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (query.meta?.silentError || isExpected(error)) return;

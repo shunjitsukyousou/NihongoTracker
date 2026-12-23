@@ -28,10 +28,7 @@ import BannerEffectOverlay from '../BannerEffectOverlay';
 import AvatarFrameDecoration from '../AvatarFrame';
 import UserAvatar from '../UserAvatar';
 import Field from '../ui/Field';
-import { isMobileApp } from '../../utils/nativeRuntime';
-import { useNativeUnsavedChanges } from '../../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../UnsavedChangesGuard';
-import Button from '../ui/Button';
 import type {
   AvatarFrame,
   BannerEffect,
@@ -115,8 +112,7 @@ const DEFAULT_ACCENT_COLOR = '#7c3aed';
  * changing a tier rule) needs no change here.
  */
 export default function CustomizationSettings() {
-  const [nativeDirty, setNativeDirty] = useState(false);
-  const clearNativeDirty = useNativeUnsavedChanges(nativeDirty);
+  const [edited, setEdited] = useState(false);
   const queryClient = useQueryClient();
   const { user, setUser } = useUserDataStore();
   const prefersReducedMotion = useReducedMotion();
@@ -153,8 +149,7 @@ export default function CustomizationSettings() {
   const { mutate: save, isPending } = useMutation({
     mutationFn: updateCustomizationFn,
     onSuccess: (result) => {
-      clearNativeDirty();
-      setNativeDirty(false);
+      setEdited(false);
       toast.success('Customization updated');
       if (user) {
         setUser({ ...user, customization: result.customization });
@@ -243,7 +238,6 @@ export default function CustomizationSettings() {
     );
   }
 
-  if (isMobileApp() && !isLoading && !options) return <div className="alert flex flex-col items-start" role="alert"><p>{navigator.onLine ? 'This screen could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetch()}>Retry</Button></div>;
   if (!isLoading && !options && error) {
     return (
       <QueryError
@@ -262,7 +256,7 @@ export default function CustomizationSettings() {
   }
 
   return (
-    <div className="native-customization space-y-6" onChangeCapture={() => setNativeDirty(true)} onClickCapture={(e) => { if ((e.target as HTMLElement).closest('button')) setNativeDirty(true); }}><UnsavedChangesGuard dirty={nativeDirty} />
+    <div className="space-y-6" onChangeCapture={() => setEdited(true)} onClickCapture={(e) => { if ((e.target as HTMLElement).closest('button')) setEdited(true); }}><UnsavedChangesGuard dirty={edited} />
       {prefersReducedMotion && (
         <div className="alert alert-info">
           <Info className="h-5 w-5 shrink-0" />
@@ -330,7 +324,7 @@ export default function CustomizationSettings() {
         </div>
       </div>
 
-      <CustomizationGroup title="Name effect">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
             Name effect
@@ -455,7 +449,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title="Avatar frame">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
             Avatar frame
@@ -560,7 +554,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title="Equipped title">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">Equipped title</h2>
           {titleOptions.length === 0 ? (
@@ -589,7 +583,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title="Signature stat">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
             Signature stat
@@ -611,7 +605,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title="Profile accent">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
             Profile accent
@@ -729,7 +723,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <CustomizationGroup title="Banner effect">
+      <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
             Banner effect
@@ -748,7 +742,7 @@ export default function CustomizationSettings() {
         </div>
       </CustomizationGroup>
 
-      <div className="native-customization-save flex justify-end">
+      <div className="flex justify-end">
         <button
           type="button"
           className="btn btn-primary"
@@ -769,7 +763,6 @@ export default function CustomizationSettings() {
   );
 }
 
-function CustomizationGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  if (!isMobileApp()) return <div className="card surface">{children}</div>;
-  return <details className="collapse collapse-arrow surface" name="native-customization"><summary className="collapse-title font-semibold">{title}</summary><div className="collapse-content">{children}</div></details>;
+function CustomizationGroup({ children }: { children: React.ReactNode }) {
+  return <div className="card surface">{children}</div>;
 }

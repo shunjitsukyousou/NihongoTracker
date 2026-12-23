@@ -8,7 +8,6 @@ import { PageLoader } from '../../components/ui/Spinner';
 import useNow from '../../hooks/useNow';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { changeStemTimer, stopSessionTimer, useProblemTimer, useSessionTimerStore } from '../../store/sessionTimer';
-import { isMobileApp } from '../../utils/nativeRuntime';
 import StartTimerButton from '../components/StartTimerButton';
 import { MAX_NUMBER, whole } from '../logForm';
 import {
@@ -18,7 +17,6 @@ import {
 import { useStemResource } from '../queries';
 import { confirmDiscard, pressTimer } from '../timerActions';
 import { useKeys } from '../useKeys';
-import { useWaitingLogs } from '../useWaitingLogs';
 import LogFormScreen from './LogFormScreen';
 
 const timeText = (ms: number) => formatSessionTime(Math.floor(ms / 1000));
@@ -39,14 +37,14 @@ export default function TimerScreen() {
 
   // The form reads a timer that stands still.
   useEffect(() => {
-    if (wantsLog && !isPaused) void pressTimer('pause');
+    if (wantsLog && !isPaused) pressTimer('pause');
   }, [wantsLog, isPaused]);
 
   if (!ready || (wantsLog && !showsLog)) return <PageLoader />;
   if (wantsLog) return <LogFormScreen key={timer.startedAt} timer={timer} />;
   return (
-    <div className={isMobileApp() ? undefined : 'min-h-screen bg-base-200 pt-20'}>
-      <div className={isMobileApp() ? 'container mx-auto px-4' : 'container mx-auto max-w-2xl px-4 py-8'}>
+    <div className="min-h-screen bg-base-200 pt-20">
+      <div className="container mx-auto max-w-2xl px-4 py-8">
         {timer ? (
           <Run timer={timer} />
         ) : (
@@ -67,22 +65,24 @@ function Run({ timer }: { timer: ProblemTimer }) {
   const view = readTimer(timer, now);
   const { isReading, isPaused, problems } = view;
   const { data: resource = null } = useStemResource(timer.resourceId ?? '', Boolean(timer.resourceId));
-  const waiting = useWaitingLogs();
   const sections = resource?.sections ?? [];
   const name = problemName(timer, view.number);
 
-  const undo = () => void changeStemTimer(undoPress);
-  const pause = () => void pressTimer(isPaused ? 'resume' : 'pause');
-  const read = () => void pressTimer(isReading ? 'problem' : 'reading');
+  const undo = () => changeStemTimer(undoPress);
+  const pause = () => pressTimer(isPaused ? 'resume' : 'pause');
+  const read = () => pressTimer(isReading ? 'problem' : 'reading');
   const discard = async () => {
-    if (await confirmDiscard()) void stopSessionTimer();
+    if (await confirmDiscard()) stopSessionTimer();
   };
-  const stop = () => void pressTimer('pause').then(() => navigate('/stem/session?log=1'));
+  const stop = () => {
+    pressTimer('pause');
+    navigate('/stem/session?log=1');
+  };
   useKeys({
-    r: () => void pressTimer('right'),
-    w: () => void pressTimer('wrong'),
+    r: () => pressTimer('right'),
+    w: () => pressTimer('wrong'),
     ' ': pause,
-    s: () => void pressTimer('skip'),
+    s: () => pressTimer('skip'),
     d: read,
     z: undo,
   });
@@ -93,11 +93,11 @@ function Run({ timer }: { timer: ProblemTimer }) {
     </Button>
   ) : (
     <div className="grid grid-cols-2 gap-3">
-      <Button variant="error" size="lg" onClick={() => void pressTimer('wrong')}>
+      <Button variant="error" size="lg" onClick={() => pressTimer('wrong')}>
         <X className="h-5 w-5" aria-hidden="true" />
         Wrong
       </Button>
-      <Button variant="success" size="lg" onClick={() => void pressTimer('right')}>
+      <Button variant="success" size="lg" onClick={() => pressTimer('right')}>
         <Check className="h-5 w-5" aria-hidden="true" />
         Right
       </Button>
@@ -105,7 +105,7 @@ function Run({ timer }: { timer: ProblemTimer }) {
   );
   return (
     <div className="space-y-4">
-      {!isMobileApp() && <h1 className="text-3xl font-bold">Problem timer</h1>}
+      <h1 className="text-3xl font-bold">Problem timer</h1>
       {isForgotten(view, now) && (
         <div role="alert" className="surface space-y-3 border-warning p-4">
           <p>The last press was at {clockText(view.lastPressAt)}. Did you forget the timer?</p>
@@ -113,12 +113,15 @@ function Run({ timer }: { timer: ProblemTimer }) {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => void changeStemTimer(cutAtLastPress).then(() => navigate('/stem/session?log=1'))}
+              onClick={() => {
+                changeStemTimer(cutAtLastPress);
+                navigate('/stem/session?log=1');
+              }}
             >
               End it at {clockText(view.lastPressAt)}
             </Button>
             {/* The same number again is a press, so the question goes away. */}
-            <Button size="sm" onClick={() => void changeStemTimer((current) => setNumber(current, view.number, Date.now()))}>
+            <Button size="sm" onClick={() => changeStemTimer((current) => setNumber(current, view.number, Date.now()))}>
               Keep the time
             </Button>
           </div>
@@ -136,10 +139,10 @@ function Run({ timer }: { timer: ProblemTimer }) {
                 onChange={(event) => {
                   const section = sections.find((other) => other._id === event.target.value);
                   const sectionId = section?._id ?? null;
-                  void changeStemTimer((current) =>
+                  changeStemTimer((current) =>
                     setSection(
                       current,
-                      { sectionId, sectionName: section?.name ?? null, number: nextNumber(resource, sectionId, waiting, current) },
+                      { sectionId, sectionName: section?.name ?? null, number: nextNumber(resource, sectionId, current) },
                       Date.now(),
                     ),
                   );
@@ -170,13 +173,13 @@ function Run({ timer }: { timer: ProblemTimer }) {
           </p>
           {isPaused && <span className="badge badge-warning">Paused</span>}
         </div>
-        {!isMobileApp() && answers}
+        {answers}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Button size="sm" disabled={isReading} onClick={read}>
             <BookOpen className="h-4 w-4" />
             Reading
           </Button>
-          <Button size="sm" disabled={isReading} onClick={() => void pressTimer('skip')}>
+          <Button size="sm" disabled={isReading} onClick={() => pressTimer('skip')}>
             <SkipForward className="h-4 w-4" />
             Skip
           </Button>
@@ -227,15 +230,9 @@ function Run({ timer }: { timer: ProblemTimer }) {
           </ol>
         </section>
       )}
-      {isMobileApp() ? (
-        <div className="native-log-submit">
-          <div className="px-4 py-3">{answers}</div>
-        </div>
-      ) : (
-        <p className="text-center text-xs text-base-content/70">
-          Keys: R right, W wrong, D reading, Space pause, S skip, Z undo
-        </p>
-      )}
+      <p className="text-center text-xs text-base-content/70">
+        Keys: R right, W wrong, D reading, Space pause, S skip, Z undo
+      </p>
     </div>
   );
 }
@@ -267,7 +264,7 @@ function ProblemNumber({ name, number, canChange }: { name: string; number: numb
         const next = whole(draft, MAX_NUMBER);
         setWrong(!next);
         if (!next) return;
-        if (next !== number) void changeStemTimer((timer) => setNumber(timer, next, Date.now()));
+        if (next !== number) changeStemTimer((timer) => setNumber(timer, next, Date.now()));
         setDraft(null);
       }}
     >

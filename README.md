@@ -10,7 +10,7 @@
 
 An immersion tracker that turns your reading, watching, and listening into XP, levels, streaks, and goals. It tracks Japanese and other languages, such as Chinese, with statistics for each language and for all of them.
 
-This is a fork of [HitogiDev/NihongoTracker](https://github.com/HitogiDev/NihongoTracker) for one person. It is a desktop app with a local database: it has no sign-in, no public site, and no social features. A Rust server keeps all data in one SQLite file, and an Android app can connect to it.
+This is a fork of [HitogiDev/NihongoTracker](https://github.com/HitogiDev/NihongoTracker) for one person. It is a desktop app with a local database: it has no sign-in, no public site, and no social features. A Rust server keeps all data in one SQLite file, and the browser of your phone can open the app from it.
 
 ---
 
@@ -18,7 +18,7 @@ This is a fork of [HitogiDev/NihongoTracker](https://github.com/HitogiDev/Nihong
 
 - [Use the App](#use-the-app)
   - [Desktop App](#desktop-app)
-  - [Android App](#android-app)
+  - [On Your Phone](#on-your-phone)
   - [Data Folder](#data-folder)
   - [Backups](#backups)
   - [Stored Media](#stored-media)
@@ -44,9 +44,15 @@ The app opens straight into your account, because it has no sign-in. On the firs
 
 The app plays the role of the server for the phone and the browser on the same computer. Only the app on this computer can start programs, track play time, and download or restore a backup.
 
-### Android App
+### On Your Phone
 
-The Android app works with the desktop app on your computer. In the desktop app, open **Settings > Data Management > Android app** and connect the phone with the code. Away from the computer, the phone shows saved data and keeps new logs until it can send them. [Mobile/README.md](Mobile/README.md) shows how to build it.
+The browser of your phone opens the app from your computer. There is nothing to install.
+
+1. In the desktop app, open **Settings > Data Management** and turn on **Phone**. If Windows asks, allow access on private networks.
+2. Open the address that it shows, such as `http://192.168.0.12:3001`, in the browser of the phone.
+3. Press **Show code** on the computer, and type the code on the phone. The phone stays connected.
+
+Add the page to the home screen of the phone to open it like an app. The computer must be on, and both devices must be in the same network. A VPN such as Tailscale also works, for example away from home. The connection uses HTTP without encryption, so use it only on a network that you trust.
 
 ### Data Folder
 
@@ -105,10 +111,9 @@ The repository does not hold these files, so keep your own copies:
 | File | Where it is | Why you need it |
 | --- | --- | --- |
 | Desktop update key | `%USERPROFILE%\.tauri\nihongotracker.key` and `nihongotracker.key.pub` | Installed apps accept only updates signed with this key. |
-| Android keystore | `release.keystore`, wherever you keep it | Android installs an update only when its signature matches. |
 | Your data | `%APPDATA%\NihongoTracker` | The database, uploaded images, and `settings.txt` with your API keys. A [backup](#backups) file holds the database and the images. |
 
-Without the update key, each computer needs one new install by hand, and then updates work again with a new key. Without the keystore, each phone needs the app removed and installed again, which deletes its offline data.
+Without the update key, each computer needs one new install by hand, and then updates work again with a new key.
 
 ### With the script
 
@@ -116,11 +121,10 @@ Double-click `setup-repo.bat` in the project folder. It asks before each change 
 
 1. It installs Git, GitHub CLI, and Node.js with winget when they are missing.
 2. It opens GitHub in the browser to sign you in.
-3. It commits the files. It stops if a key, keystore, or `.env` file would go into the commit.
+3. It commits the files. It stops if a key or `.env` file would go into the commit.
 4. It pushes the files to the old repository, or it makes a new public repository. Updates need a public repository, because the app downloads them without a sign-in.
 5. It adds the desktop update key as the secret `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when the key has a password) and the variable `NT_UPDATE_PUBKEY`. When the key is missing, it can make a new one.
-6. Optional: it adds the Android signing secrets from your `release.keystore`.
-7. Optional: it builds the Windows installer on your computer.
+6. Optional: it builds the Windows installer on your computer.
 
 You can run it again at any time, for example to change a key. It does not push tags, because each tag starts a release build.
 
@@ -146,12 +150,6 @@ You can run it again at any time, for example to change a key. It does not push 
    gh variable set NT_UPDATE_PUBKEY --body (Get-Content -Raw "$HOME\.tauri\nihongotracker.key.pub").Trim()
    ```
 
-5. Optional: add the Android secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. [Mobile/README.md](Mobile/README.md) describes them. To get the Base64 text of the keystore:
-
-   ```powershell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\release.keystore")) | Set-Clipboard
-   ```
-
 ### Release a version
 
 Push a tag. The **Desktop release** workflow builds the installer and publishes the update:
@@ -161,7 +159,7 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. Android releases use tags such as `android-v1.2.0`. You can also run each workflow by hand in the **Actions** tab. An empty version gives the next patch version after its newest tag. A merge into `main` makes no release. Both workflows run all tests first, and a failed test stops the release.
+The workflow runs from the files of the tagged commit. Commit and push your changes first, then make the tag. You can also run the workflow by hand in the **Actions** tab. An empty version gives the next patch version after the newest tag. A merge into `main` makes no release. The workflow runs all tests first, and a failed test stops the release.
 
 ---
 
@@ -201,7 +199,6 @@ All screenshots below are in the dark theme.
 - **Server:** Rust, axum, SQLite (rusqlite), Socket.IO (socketioxide)
 - **Desktop app:** Tauri
 - **Frontend:** React 19, TypeScript, Vite, React Router, TanStack Query, Zustand, Tailwind CSS v4, daisyUI v5, Chart.js and Recharts
-- **Android app:** Capacitor
 - **Sources:** AniList (GraphQL), VNDB, Jiten, TVmaze, IGDB, Open Library, Google Books, YouTube
 
 ## Acknowledgements

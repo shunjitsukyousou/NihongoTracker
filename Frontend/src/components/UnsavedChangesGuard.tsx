@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { isMobileApp } from '../utils/nativeRuntime';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
 
@@ -66,6 +65,5 @@ function WebUnsavedChangesGuard({ dirty, bypassRef }: GuardProps) {
  * The router supports one blocker at a time.
  */
 export default function UnsavedChangesGuard(props: GuardProps) {
-  if (isMobileApp()) return null;
   return <WebUnsavedChangesGuard {...props} />;
 }

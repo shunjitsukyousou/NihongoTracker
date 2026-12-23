@@ -29,7 +29,6 @@ import {
   Eye,
   LayoutGrid,
   List,
-  Timer,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import QuickLog from './QuickLog';
@@ -39,7 +38,6 @@ import {
   ILoginResponse,
 } from '../types';
 import Modal from './ui/Modal';
-import InfiniteScrollSentinel from './ui/InfiniteScrollSentinel';
 import Button from './ui/Button';
 import Field from './ui/Field';
 import {
@@ -47,13 +45,9 @@ import {
 } from '../api/activitiesApi';
 import ActivityCard from './social/ActivityCard';
 import GettingStartedModal from './GettingStartedModal';
-import ImmersionGoals from './ImmersionGoals';
 import LevelRecommendations from './LevelRecommendations';
 import PlaySessions from './programs/PlaySessions';
 import DetectedGames from './programs/DetectedGames';
-import { isMobileApp } from '../utils/nativeRuntime';
-import { useStartSession } from '../native/useStartSession';
-import StartSessionModal from './StartSessionModal';
 import { displayNameOf } from '../utils/displayName';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
@@ -78,7 +72,6 @@ const COMPACT_MEDIA_LIMIT_STORAGE_KEY = 'dashboard:compactMediaLimit';
 const DASHBOARD_LAYOUT_STORAGE_KEY = 'dashboard:layout';
 const DEFAULT_RECENT_MEDIA_LIMIT = 4;
 const DEFAULT_COMPACT_MEDIA_LIMIT = 7;
-const NATIVE_ACTIVITY_PREVIEW = 5;
 const MAX_RECENT_MEDIA_LIMIT = 12;
 const DASHBOARD_CARD_EYEBROW_CLASS =
   'text-xs uppercase tracking-[0.2em] text-base-content/70';
@@ -114,9 +107,6 @@ function getStoredDashboardLayout(): DashboardLayout {
 }
 
 function Dashboard() {
-  const [startSessionOpen, setStartSessionOpen] = useState(false);
-  const [showAllActivity, setShowAllActivity] = useState(false);
-  const sessionStarter = useStartSession();
   const { user, setUser } = useUserDataStore();
   const username = user?.username;
   const [searchParams] = useSearchParams();
@@ -162,7 +152,7 @@ function Dashboard() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
 
   useEffect(() => {
-    if (!username || isMobileApp()) return;
+    if (!username) return;
     try {
       if (sessionStorage.getItem('nihongoTracker:onboardingPending') === username) {
         sessionStorage.removeItem('nihongoTracker:onboardingPending');
@@ -185,9 +175,7 @@ function Dashboard() {
 
   const scope = useStudyScope();
   const statsLanguage = useStatsLanguage();
-  // A linked activity can be past the first entries, so a link shows them all.
-  const activityExpanded = showAllActivity || Boolean(focusedActivityId);
-  const { data: hours, isPending: hoursPending, isError: hoursError, refetch: refetchHours } = useQuery({
+  const { data: hours } = useQuery({
     queryKey: ['logsHero', username, statsLanguage],
     queryFn: () => getDashboardHoursFn(username, statsLanguage),
     // Logs can arrive from the other computers through the sync, so read again after a minute.
@@ -454,11 +442,6 @@ function Dashboard() {
   const streak =
     liveUserProfile?.stats?.currentStreak ?? user.stats?.currentStreak ?? 0;
 
-  const recentSessionMedia = recentMediaHighlights
-    .map((log) => transformMediaToDocument(log.media))
-    .filter((media): media is IMediaDocument => Boolean(media))
-    .slice(0, 8);
-
   const closeQuickLog = () => {
     setQuickLogOpen(false);
     setSelectedMedia(undefined);
@@ -501,44 +484,8 @@ function Dashboard() {
         }}
       />
 
-      {isMobileApp() && <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="text-sm text-base-content/70">Welcome back</p><h2 className="truncate text-2xl font-bold">{displayNameOf(user)}</h2></div>
-          {scope !== 'stem' && <span className="badge badge-secondary gap-1"><Flame className="h-4 w-4" />{streak}</span>}
-        </div>
-        {scope !== 'stem' && <StatsLanguageSwitcher className="w-full overflow-x-auto" />}
-        <div className="space-y-2">
-          <CreateLogButton nativeFrom="/" className="btn btn-primary w-full"><Plus className="h-5 w-5" />Create log</CreateLogButton>
-          {scope !== 'stem' && <Button appearance="outline" block onClick={() => setStartSessionOpen(true)}><Timer className="h-5 w-5" />Start session</Button>}
-        </div>
-        {scope === 'stem' && <StemHome onHome />}
-        {scope === 'both' && <><StudyTotals /><StemBlock /></>}
-        {scope !== 'stem' && <>
-        <StartSessionModal
-          open={startSessionOpen}
-          onClose={() => setStartSessionOpen(false)}
-          recent={recentSessionMedia}
-          onPick={(media) => sessionStarter.start(media, () => setStartSessionOpen(false))}
-        />
-        {sessionStarter.dialog}
-        <section className="card surface"><div className="card-body space-y-3">
-          <h2 className="font-semibold">This month</h2>
-          {hoursPending ? <div className="skeleton h-16" /> : hoursError ? <div role="alert" className="text-sm space-y-2"><p>{navigator.onLine ? 'This screen could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetchHours()}>Retry</Button></div> : <div className="grid grid-cols-3 gap-2">
-            {(['reading', 'listening', 'total'] as const).map((key) => <div key={key} className="min-w-0"><p className="text-xs text-base-content/70">{DASHBOARD_STATS_LABELS[key]}</p><p className="text-xl font-bold">{immersionStats.currentMonth[key]}<span className="text-sm font-normal text-base-content/70"> h</span></p></div>)}
-          </div>}
-        </div></section>
-        <ImmersionGoals username={user.username} />
-        <RecentMediaRail allLogs={recentMediaHighlights} limit={recentMediaLimit} onQuickLog={handleQuickLogOpen} onRemove={handleRemoveMedia} onManage={() => setManageHiddenOpen(true)} />
-        <LevelRecommendations limit={6} compact />
-        <section className="space-y-3">
-          <h2 className="font-semibold">Activity</h2>
-          {activityLoading ? <div className="skeleton h-28" /> : activityError ? <div role="alert" className="alert flex flex-col items-start"><p>{navigator.onLine ? 'The activity feed could not be loaded.' : 'Offline. You can view data already saved by the app.'}</p><Button onClick={() => void refetchActivity()}>Retry</Button></div> : socialActivities.length ? (activityExpanded ? socialActivities : socialActivities.slice(0, NATIVE_ACTIVITY_PREVIEW)).map((activity) => <ActivityCard key={activity._id} activity={activity} highlighted={activity._id === focusedActivityId} />) : <p className="surface-muted p-4 text-sm text-base-content/70">There is no activity yet.</p>}
-          {activityExpanded ? <InfiniteScrollSentinel hasNextPage={Boolean(hasNextActivityPage)} isFetchingNextPage={isFetchingNextActivityPage} onLoadMore={() => void fetchNextActivityPage()} /> : !activityLoading && !activityError && (socialActivities.length > NATIVE_ACTIVITY_PREVIEW || hasNextActivityPage) && <Button block onClick={() => setShowAllActivity(true)}>Show all</Button>}
-        </section>
-        </>}
-      </div>}
 
-      {!isMobileApp() && <><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm uppercase tracking-wide text-primary font-semibold">
             Welcome back
@@ -877,8 +824,6 @@ function Dashboard() {
 
         </div>
       </div>
-      </>}
-
       </>}
       <dialog
         className="modal modal-bottom sm:modal-middle"

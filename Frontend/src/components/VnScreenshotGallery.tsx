@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, EyeOff, Images } from 'lucide-react';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
-import OfflineImage from './OfflineImage';
 import { IMediaScreenshot } from '../types';
 
 interface VnScreenshotGalleryProps {
@@ -48,7 +47,7 @@ export default function VnScreenshotGallery({
                 onClick={() => setOpenIndex(index)}
                 aria-label={`Open screenshot ${index + 1}`}
               >
-                <OfflineImage
+                <img
                   src={shot.thumbnailUrl}
                   alt=""
                   loading="lazy"
@@ -80,7 +79,7 @@ export default function VnScreenshotGallery({
       >
         {current && (
           <div className="flex flex-col gap-3">
-            <OfflineImage
+            <img
               src={current.url}
               alt=""
               className="w-full h-auto rounded-box"

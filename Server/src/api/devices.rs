@@ -1,11 +1,11 @@
 //! The phone port, the pairing of phones, API keys, and the session that other programs share.
 use std::net::Ipv4Addr;
-use std::sync::MutexGuard;
+use std::path::PathBuf;
+use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
-use axum::body::Bytes;
 use axum::extract::{Path, Request, State};
-use axum::http::{header, HeaderMap, Method, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -17,10 +17,14 @@ use super::{App, Body, FromPhone, PhoneId};
 use crate::error::{ApiError, Result};
 use crate::store::{Change, Kind};
 use crate::notifications::{self, New};
-use crate::{devices, uploads, user};
+use crate::{devices, user};
 
 /// The time between two tries to open the phone port.
 const PORT_RETRY: Duration = Duration::from_secs(20);
+/// The cookie with the token of a paired phone. Scripts of the page cannot read it.
+const COOKIE: &str = "nihongotracker_phone";
+/// Browsers keep no cookie for longer than 400 days, so each start of the app on the phone sends it again.
+const COOKIE_DAYS: u32 = 400;
 /// The kind of the notification about a phone port that does not open.
 const PORT_PROBLEM: &str = "phone_port";
 
@@ -35,7 +39,30 @@ fn not_paired() -> ApiError {
 }
 
 fn token(headers: &HeaderMap) -> Option<&str> {
-    headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix("Bearer ")
+    let cookies = headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok());
+    cookies.flat_map(|text| text.split(';')).find_map(|cookie| {
+        cookie.trim().strip_prefix(COOKIE)?.strip_prefix('=').filter(|token| !token.is_empty())
+    })
+}
+
+/// `SameSite=Strict` keeps the pages of other sites from using the token.
+fn cookie(token: &str, days: u32) -> Option<HeaderValue> {
+    let seconds = days * 24 * 60 * 60;
+    HeaderValue::from_str(&format!("{COOKIE}={token}; Path=/; Max-Age={seconds}; HttpOnly; SameSite=Strict")).ok()
+}
+
+fn with_cookie(mut response: Response, token: &str, days: u32) -> Response {
+    if let Some(cookie) = cookie(token, days) {
+        response.headers_mut().insert(header::SET_COOKIE, cookie);
+    }
+    response
+}
+
+/// A browser names the page that sends a change or opens a live room.
+fn is_other_site(headers: &HeaderMap) -> bool {
+    let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
+    let origin = text(header::ORIGIN).map(|origin| origin.split_once("://").map_or(origin, |(_, host)| host));
+    origin.is_some_and(|origin| text(header::HOST) != Some(origin))
 }
 
 /// An API key lets another program use the account.
@@ -44,31 +71,39 @@ pub(super) fn has_key(app: &App, headers: &HeaderMap) -> bool {
     key.is_some_and(|key| devices::is_key(&mut app.store(), key))
 }
 
-/// Everybody in the network reaches the phone port, so each request needs the token of a paired
-/// phone or an API key.
+/// Everybody in the network reaches the phone port, so all data needs the cookie of a paired phone
+/// or an API key. The files of the frontend contain no data, and they show the form for the code.
 pub(super) async fn only_paired(State(app): State<App>, mut request: Request, next: Next) -> Response {
-    let path = request.uri().path();
-    let is_open = match path {
-        "/api/auth/mobile/session" => request.method() == Method::POST,
-        // The connection itself checks the token, because a WebSocket has no such header.
-        "/socket.io" | "/socket.io/" => true,
-        // Image tags cannot send the token. Nobody can guess the file names.
-        path => path.strip_prefix(uploads::URL).is_some_and(|rest| rest.starts_with('/')),
-    };
+    let path = request.uri().path().to_string();
+    let is_in = |folder: &str| path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    if !is_in("/api") && !is_in("/socket.io") {
+        return next.run(request).await;
+    }
+    let has_key = has_key(&app, request.headers());
+    // A program with a key has no page, and the browser extension has an address of its own.
+    if !has_key && is_other_site(request.headers()) {
+        return ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response();
+    }
+    let is_session = path == "/api/phone/session";
     // Only the computer itself connects and removes phones.
-    let is_closed = path == "/api/phone" || path.starts_with("/api/phone/");
-    let phone = token(request.headers()).and_then(|token| devices::phone(&mut app.store(), token));
-    if is_closed {
+    if is_in("/api/phone") && !is_session {
         return ApiError::new("auth.forbidden", 403, "Use the computer for this change").into_response();
     }
-    if !is_open && phone.is_none() && !has_key(&app, request.headers()) {
+    let token = token(request.headers()).map(str::to_string);
+    let phone = token.as_deref().and_then(|token| devices::phone(&mut app.store(), token));
+    if !is_session && phone.is_none() && !has_key {
         return not_paired().into_response();
     }
     request.extensions_mut().insert(FromPhone);
+    let is_paired = phone.is_some();
     if let Some(id) = phone {
         request.extensions_mut().insert(PhoneId(id));
     }
-    next.run(request).await
+    let response = next.run(request).await;
+    match token.filter(|_| is_paired && path == "/api/users/me") {
+        Some(token) => with_cookie(response, &token, COOKIE_DAYS),
+        None => response,
+    }
 }
 
 impl App {
@@ -78,6 +113,12 @@ impl App {
 
     fn phone_problem(&self) -> MutexGuard<'_, Option<String>> {
         self.phone_problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Sets the folder of the built frontend, which the phone port serves too.
+    pub fn with_frontend(mut self, folder: Option<PathBuf>) -> Self {
+        self.frontend = folder.map(Arc::new);
+        self
     }
 
     fn allows_phones(&self) -> bool {
@@ -250,34 +291,27 @@ pub async fn remove_phone(State(app): State<App>, Path(id): Path<String>) -> Res
     Ok(Json(app.phone_access()))
 }
 
-/// Connects a phone. The address of this computer itself needs no code, which is the case for a
-/// phone on a USB cable.
-pub async fn pair(State(app): State<App>, from_phone: Option<Extension<FromPhone>>, body: Bytes) -> Result<Json<Value>> {
-    let body: Value = serde_json::from_slice(&body).unwrap_or_default();
-    if from_phone.is_some() {
-        let Some(code) = body["code"].as_str().filter(|code| !code.trim().is_empty()) else {
-            return Err(ApiError::new("phone.codeRequired", 403, "Enter the code that the computer shows"));
-        };
-        app.pairing.accept(code)?;
+/// Connects the browser of a phone with the code that the computer shows.
+pub async fn pair(State(app): State<App>, from_phone: Option<Extension<FromPhone>>, Body(body): Body) -> Result<Response> {
+    if from_phone.is_none() {
+        return Err(ApiError::invalid("Only a phone needs a code"));
     }
+    let Some(code) = body["code"].as_str().filter(|code| !code.trim().is_empty()) else {
+        return Err(ApiError::new("phone.codeRequired", 403, "Enter the code that the computer shows"));
+    };
+    app.pairing.accept(code)?;
     let mut store = app.store();
-    let session = devices::add_phone(&mut store, body["name"].as_str().unwrap_or_default())?;
-    Ok(Json(json!({ "user": user::authenticated(&store, app.stem_xp()), "session": session })))
-}
-
-/// The app asks for a new token only after the server refused the old one.
-pub async fn refresh() -> ApiError {
-    not_paired()
+    let token = devices::add_phone(&mut store, body["name"].as_str().unwrap_or_default())?;
+    let owner = user::authenticated(&store, app.stem_xp());
+    Ok(with_cookie(Json(owner).into_response(), &token, COOKIE_DAYS))
 }
 
 /// The phone removes itself.
-pub async fn leave(State(app): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
-    let mut store = app.store();
-    let id = token(&headers).and_then(|token| devices::phone(&mut store, token)).ok_or_else(not_paired)?;
-    devices::remove_phone(&mut store, &id)?;
-    drop(store);
+pub async fn leave(State(app): State<App>, phone: Option<Extension<PhoneId>>) -> Result<Response> {
+    let Some(Extension(PhoneId(id))) = phone else { return Err(not_paired()) };
+    devices::remove_phone(&mut app.store(), &id)?;
     app.close_phones(Some(&id));
-    Ok(Json(json!({ "message": "User logged out" })))
+    Ok(with_cookie(StatusCode::NO_CONTENT.into_response(), "", 0))
 }
 
 pub async fn keys(State(app): State<App>) -> Json<Value> {

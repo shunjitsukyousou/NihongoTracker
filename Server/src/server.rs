@@ -96,7 +96,8 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let phone_port = setting("PHONE_PORT").and_then(|port| port.parse().ok()).unwrap_or(DEFAULT_PHONE_PORT);
     let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue)
         .with_stem(stem)
-        .with_phone_port(phone_port);
+        .with_phone_port(phone_port)
+        .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
 

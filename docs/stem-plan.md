@@ -1,5 +1,7 @@
 # Plan: STEM study tracking
 
+> The Android app is gone (December 2026). The browser of the phone opens the app from the computer instead, with the screens of a narrow browser. The parts about Android, the native screens, and the phone without the computer are history.
+
 Status: phase 1 (the server part) and phase 2 (the screens and the phone without the computer) are built. Phase 3 (reviews and the problem timer), phase 4 (XP and levels), and phase 5 (statistics, streaks, and combined views) are built too. [later.md](later.md) lists all open work. The part "Changes during phase 1" lists where the code differs from the ninth version of this plan. [stem-screens.md](stem-screens.md) plans the screens in detail.
 
 ## Goal

@@ -1,15 +1,5 @@
 import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
-import { isNativeApp } from '../utils/nativeRuntime';
-import {
-  getPendingOfflineLogs,
-  isOfflineMutationError,
-  queueOfflineMutation,
-  saveOfflineSetting,
-} from '../offline/offlineQueue';
-import { useUserDataStore } from '../store/userData';
-import { readCachedApiResponse } from '../offline/offlineStore';
-import { queuedLog, matchesLog, profileFields, overlayUser } from '../offline/offlineViews';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
 import {
@@ -64,43 +54,16 @@ export async function loadLocalOwnerFn(): Promise<ILoginResponse> {
 /** `language` limits the statistics of the profile to one language. */
 export async function getUserFn(username: string, language?: string): Promise<IUser> {
   const { data } = await api.get<IUser>(`users/${username}`, { params: language ? { language } : undefined });
-  return overlayUser(data);
+  return data;
 }
 
 export async function updateUserFn(updateValues: FormData): Promise<ILoginResponse> {
-  const allowed = new Set(['about', 'timezone', 'weekStartsOn', 'dayStartHour', 'blurAdultContent', 'hideAdultFromSearch']);
-  const safeFields: Record<string, string> = {};
-  let safe = true;
-  for (const [key, value] of updateValues.entries()) {
-    if (!allowed.has(key) || typeof value !== 'string') safe = false;
-    else safeFields[key] = value;
-  }
-  const owner = useUserDataStore.getState().user;
-  if (isNativeApp() && safe && owner) {
-    return queueOfflineMutation('profile', { fields: safeFields }, () => profileFields(owner, safeFields));
-  }
-  try {
-    const { data } = await api.put<ILoginResponse>(`/users`, updateValues, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return data;
-  } catch (error) {
-    if (!isOfflineMutationError(error)) throw error;
-    const fields: Record<string, string> = {};
-    for (const [key, value] of updateValues.entries()) {
-      if (typeof value !== 'string' || !allowed.has(key)) {
-        throw error;
-      }
-      fields[key] = value;
-    }
-    const currentUser = useUserDataStore.getState().user;
-    if (!currentUser) throw error;
-    return queueOfflineMutation('profile', { fields }, () => {
-      return profileFields(currentUser, fields);
-    });
-  }
+  const { data } = await api.put<ILoginResponse>(`/users`, updateValues, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return data;
 }
 
 export const updateLogFn = async (id: string, data: IUpdateLogRequest) => {
@@ -160,22 +123,8 @@ export async function getMediaFn(
 }
 
 export async function getUserLogsFn(username: string, params?: ILogsParams) {
-  const currentUser = useUserDataStore.getState().user;
-  let data: ILog[];
-  try { data = (await api.get<ILog[]>(`users/${username}/logs`, { params })).data; }
-  catch (error) {
-    if (!isOfflineMutationError(error) || !currentUser || currentUser.username.toLowerCase() !== username.toLowerCase() || (params?.page ?? 1) !== 1) throw error;
-    const cached = await readCachedApiResponse(currentUser._id, api.getUri({ url: `users/${username}/logs`, params: { page: 1, limit: 20 } }));
-    data = Array.isArray(cached) ? (cached as ILog[]).filter((log) => matchesLog(log, params)) : [];
-  }
-  if (!isNativeApp() || !currentUser || currentUser.username.toLowerCase() !== username.toLowerCase()) {
-    return data;
-  }
-  const queuedLogs = await getPendingOfflineLogs(currentUser._id);
-  return [
-    ...queuedLogs.map((operation) => queuedLog(operation, currentUser)).filter((log) => matchesLog(log, params)),
-    ...data,
-  ];
+  const { data } = await api.get<ILog[]>(`users/${username}/logs`, { params });
+  return data;
 }
 
 export async function createLogFn(logValues: ICreateLog) {
@@ -188,30 +137,12 @@ export async function createLogFn(logValues: ICreateLog) {
         : logValues.date
       : new Date().toISOString(),
   };
-  const operationId = isNativeApp() ? crypto.randomUUID() : undefined;
-  if (operationId) {
-    const result = await queueOfflineMutation('log', { log: logData },
-      (id) => queuedLog({ id, userId: useUserDataStore.getState().user!._id, type: 'log', payload: { log: logData }, createdAt: Date.now(), status: 'pending' }, useUserDataStore.getState().user!), operationId);
-    celebrateLog((result as ILog & { celebration?: ILogCelebration }).celebration);
-    revealAchievements((result as ILog & { newAchievements?: IAchievement[] }).newAchievements);
-    return result;
-  }
-  let data: ILog & {
-    newAchievements?: IAchievement[];
-    celebration?: ILogCelebration;
-  };
-  try {
-    const response = await api.post<typeof data>(`logs`, logData);
-    data = response.data;
-  } catch (error) {
-    if (!isOfflineMutationError(error)) throw error;
-    return queueOfflineMutation(
-      'log',
-      { log: logData },
-      (queuedId) => queuedLog({ id: queuedId, userId: useUserDataStore.getState().user!._id, type: 'log', payload: { log: logData }, createdAt: Date.now(), status: 'pending' }, useUserDataStore.getState().user!),
-      operationId
-    );
-  }
+  const { data } = await api.post<
+    ILog & {
+      newAchievements?: IAchievement[];
+      celebration?: ILogCelebration;
+    }
+  >(`logs`, logData);
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
@@ -419,14 +350,8 @@ export async function getRecentLogsFn(username: string | undefined) {
   if (!username) {
     throw new Error('Username is required to fetch recent logs');
   }
-  const currentUser = useUserDataStore.getState().user;
-  const owner = isNativeApp() && currentUser?.username.toLowerCase() === username.toLowerCase();
-  let data: ILog[];
-  try { data = (await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit: 10 } })).data; }
-  catch (error) { if (!owner || !isOfflineMutationError(error)) throw error; data = []; }
-  if (!owner || !currentUser) return data;
-  const operations = await getPendingOfflineLogs(currentUser._id);
-  return [...operations.map((operation) => queuedLog(operation, currentUser)), ...data].slice(0, 10);
+  const { data } = await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit: 10 } });
+  return data;
 }
 
 export async function getUserStatsFn(
@@ -782,25 +707,21 @@ export async function deleteApiKeyFn(id: string): Promise<{ message: string }> {
 export async function updateStatsLayoutFn(
   layout: StatsGroupLayout[]
 ): Promise<{ message: string; statsLayout: StatsGroupLayout[] }> {
-  return saveOfflineSetting('statsLayout', { layout }, async () => {
   const { data } = await api.patch<{
     message: string;
     statsLayout: StatsGroupLayout[];
   }>('users/settings/stats-layout', { layout });
   return data;
-  }, { message: 'Saved for sync', statsLayout: layout });
 }
 
 export async function updateProfileLayoutFn(
   layout: ProfileWidgetLayout[]
 ): Promise<{ message: string; profileLayout: ProfileWidgetLayout[] }> {
-  return saveOfflineSetting('profileLayout', { layout }, async () => {
   const { data } = await api.patch<{
     message: string;
     profileLayout: ProfileWidgetLayout[];
   }>('users/settings/profile-layout', { layout });
   return data;
-  }, { message: 'Saved for sync', profileLayout: layout });
 }
 
 export interface IFavoriteInput {
@@ -830,13 +751,11 @@ export async function getCustomizationFn(): Promise<ICustomizationOptionsRespons
 export async function updateCustomizationFn(
   patch: IUserCustomization
 ): Promise<{ customization: IUserCustomization }> {
-  return saveOfflineSetting('customization', { ...patch }, async () => {
   const { data } = await api.patch<{ customization: IUserCustomization }>(
     'users/me/customization',
     patch
   );
   return data;
-  }, { customization: { ...useUserDataStore.getState().user?.customization, ...patch } });
 }
 
 export async function getGanttDataFn(

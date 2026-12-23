@@ -24,7 +24,6 @@ import {
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import Spinner from '../ui/Spinner';
 import MentionPickerModal from './MentionPickerModal';
-import { useNativeDismiss } from '../../native/useNativeDismiss';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
 /**
@@ -169,7 +168,6 @@ export default function MentionAutocomplete({
   }, [mediaQuery.data, canSearch, query, blurAdult]);
 
   const close = useCallback(() => setTrigger(null), []);
-  useNativeDismiss(trigger !== null, close);
 
   const refresh = useCallback(() => {
     const textarea = textareaRef.current;

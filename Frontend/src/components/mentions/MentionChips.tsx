@@ -8,7 +8,6 @@ import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import {
   type MentionableMediaType,
 } from '../../utils/markdown';
-import OfflineImage from '../OfflineImage';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
 export type MentionVariant = 'inline' | 'card';
@@ -39,7 +38,7 @@ function MediaCover({
   const isAdultImage =
     media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult;
   return (
-    <OfflineImage
+    <img
       src={media.contentImage}
       alt=""
       loading="lazy"

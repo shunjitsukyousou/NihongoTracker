@@ -32,10 +32,7 @@ export function periodRange(name: Exclude<PeriodName, 'custom'>, today: string, 
   }
 }
 
-/**
- * The whole period of today, also the days to come. Its days stay the same for the whole period, so
- * the phone finds an answer that it saved on an earlier day.
- */
+/** The whole period of today, also the days to come. */
 export function wholePeriod(name: Exclude<PeriodName, 'custom'>, today: string, weekStartsOn: number): DayRange {
   const { from, to } = periodRange(name, today, weekStartsOn);
   if (name === 'week') return { from, to: addDays(from!, 6) };

@@ -64,7 +64,6 @@ export default function AnkiScreen() {
     queryKey: QUERY_KEY,
     queryFn: getAnkiOverviewFn,
     refetchInterval: 60_000,
-    meta: { persist: false },
   });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });

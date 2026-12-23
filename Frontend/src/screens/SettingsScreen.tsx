@@ -10,9 +10,6 @@ import React, {
 } from 'react';
 import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
-import NativeSettingsIndex from '../native/NativeSettingsIndex';
-import { isMobileApp } from '../utils/nativeRuntime';
-import { useNativeUnsavedChanges } from '../native/NativeDirtyContext';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -363,7 +360,7 @@ function SettingsScreen() {
       ? searchParams.get('tab') as SettingsTab
       : 'profile',
   );
-  const [nativeDirty, setNativeDirty] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [apiKeys, setApiKeys] = useState<IApiKey[]>([]);
   const [apiKeyName, setApiKeyName] = useState('');
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<ICreatedApiKey | null>(
@@ -376,7 +373,7 @@ function SettingsScreen() {
   const [aboutPreviewText, setAboutPreviewText] = useState(user?.about || '');
   const [aboutViewMode, setAboutViewMode] = useState<
     'edit' | 'preview' | 'split'
-  >(isMobileApp() ? 'edit' : 'split');
+  >('split');
   const [blurAdult, setBlurAdult] = useState(
     user?.settings?.blurAdultContent || false,
   );
@@ -441,8 +438,7 @@ function SettingsScreen() {
   const { mutate: updateUser, isPending } = useMutation({
     mutationFn: updateUserFn,
     onSuccess: (data: ILoginResponse) => {
-      clearNativeDirty();
-      setNativeDirty(false);
+      setEdited(false);
       toast.success('User updated');
 
       setUser(data);
@@ -1504,15 +1500,13 @@ function SettingsScreen() {
      canvas already takes no space. */
   const showAvatarPreview =
     avatarHasPendingCrop || (Boolean(user?.avatar) && !avatarMarkedForRemoval);
-  const clearNativeDirty = useNativeUnsavedChanges(nativeDirty || avatarHasPendingCrop || bannerHasPendingCrop || avatarMarkedForRemoval || bannerMarkedForRemoval, activeTab !== 'customization');
 
-  if (isMobileApp() && !TAB_CONFIG.some(({ id }) => id === searchParams.get('tab'))) return <NativeSettingsIndex />;
   return (
     <div className="min-h-screen bg-base-200 pt-20">
       <UnsavedChangesGuard
         dirty={
           activeTab !== 'customization' &&
-          (nativeDirty ||
+          (edited ||
             avatarHasPendingCrop ||
             bannerHasPendingCrop ||
             avatarMarkedForRemoval ||
@@ -1550,14 +1544,14 @@ function SettingsScreen() {
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         {/* Page Header: same block every other screen uses. A full-bleed
             bg-base-100 band here was the only one in the app. */}
-        <div className="native-web-only mb-8">
+        <div className="mb-8">
           <h1 className="text-3xl font-bold text-base-content mb-2">
             Settings
           </h1>
         </div>
 
         <div className="flex flex-col lg:flex-row gap-6">
-          <aside className="native-web-only lg:w-64 flex-shrink-0">
+          <aside className="lg:w-64 flex-shrink-0">
             <div className="card surface sticky top-[calc(var(--site-header-offset)+1.5rem)] follow-site-header">
               <div className="card-body p-2">
                 <nav className="flex flex-row lg:flex-col gap-1">
@@ -1596,7 +1590,7 @@ function SettingsScreen() {
             </div>
           </aside>
 
-          <main className="flex-1 min-w-0 space-y-6" onInputCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setNativeDirty(true); }} onChangeCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setNativeDirty(true); }}>
+          <main className="flex-1 min-w-0 space-y-6" onInputCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setEdited(true); }} onChangeCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setEdited(true); }}>
             {activeTab === 'profile' && (
               <div className="space-y-6">
                 <div className="card surface">
@@ -2189,13 +2183,9 @@ function SettingsScreen() {
                         </button>
                       </div>
 
-                      <div className="divider"></div>
-
                       <BackupSection />
-
-                      <div className="divider"></div>
-
                       <SyncSection />
+                      <div className="divider"></div>
 
                       <div>
                         <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">

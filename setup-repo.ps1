@@ -1,6 +1,6 @@
 # Sets up a GitHub repository for this folder, for example after the old repository is lost.
 # It installs the tools, signs in to GitHub, pushes the files to a new or existing repository,
-# and adds the secrets that the desktop and Android releases need.
+# and adds the secrets that the desktop releases need.
 # Run it with setup-repo.bat, or in PowerShell: .\setup-repo.ps1
 # You can run it again at any time. Steps that are already done are skipped or only updated.
 
@@ -145,7 +145,7 @@ if (-not $repo) {
     Invoke-Native 'gh' @('repo', 'create', $name, '--public', '--source', '.', '--remote', 'origin')
     $repo = $name
 }
-# Tags are not pushed: each desktop-v and android-v tag would start a release build.
+# Tags are not pushed: each desktop-v tag would start a release build.
 Invoke-Native 'git' @('push', '--set-upstream', 'origin', $branch)
 $visibility = (& gh repo view $repo --json visibility --jq .visibility).Trim()
 if ($visibility -ne 'PUBLIC') {
@@ -186,23 +186,6 @@ if ($password) {
 }
 Invoke-Native 'gh' @('variable', 'set', 'NT_UPDATE_PUBKEY', '--repo', $repo, '--body', (Get-Content -Raw -LiteralPath "$UpdateKey.pub" -ErrorAction Stop).Trim())
 Write-Host 'The desktop release workflow can sign updates now.'
-
-Write-Step 'Android signing (optional)'
-$keystore = Read-Text 'Path of your Android release.keystore, or Enter to skip'
-if ($keystore) {
-    $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $keystore -ErrorAction Stop).Path)
-    $storePassword = Read-Secret 'Keystore password'
-    $alias = Read-Text 'Key alias' 'nihongo'
-    $keyPassword = Read-Secret 'Key password (Enter if it is the keystore password)'
-    if (-not $keyPassword) { $keyPassword = $storePassword }
-    Set-RepoSecret $repo 'ANDROID_KEYSTORE_BASE64' ([Convert]::ToBase64String($bytes))
-    Set-RepoSecret $repo 'ANDROID_KEYSTORE_PASSWORD' $storePassword
-    Set-RepoSecret $repo 'ANDROID_KEY_ALIAS' $alias
-    Set-RepoSecret $repo 'ANDROID_KEY_PASSWORD' $keyPassword
-    Write-Host 'The Android release workflow can sign APKs now.'
-} else {
-    Write-Host 'Skipped. Android releases give a test APK until these secrets exist.'
-}
 
 Write-Step 'Windows installer (optional)'
 if (Test-Yes 'Build the installer on this computer now? It needs Rust and takes some minutes.' $false) {
