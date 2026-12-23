@@ -23,16 +23,29 @@ test('shows the year of languages, of STEM, and of both', async ({ page, request
   const scope = (name: string) =>
     page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name, exact: true }).click();
   const card = (name: string) => page.getByRole('article', { name: `${name} Wrapped` });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', date: at('03-10') });
   await page.goto('/user/learner/wrapped');
-  await expect(card('Nihongo')).toBeVisible();
+  const both = page.getByRole('article');
+  await expect(both).toHaveAccessibleName(`Wrapped ${year}`);
   await choose(page, 'Year', String(year - 1));
-  await expect(card('Nihongo')).toContainText('2 hours of immersion');
+  await expect(both).toHaveAccessibleName(`Wrapped ${year - 1}`);
+  await expect(both).toContainText('7 hours of study');
+  await expect(both).toContainText('Languages · 3hSTEM · 4h');
+  await expect(both).toContainText(/Days active4\/36[56]/);
+  await expect(both).toContainText('Days with both1');
+  await expect(both).toContainText('Longest streak of both1 day');
+  await expect(both).toContainText('Most active dayMar 10');
+  await expect(both).toContainText('Achievements');
+  await expect(both).toContainText('Calculus3 h · 2 new exercises');
+
+  await scope('Languages');
+  await expect(card('Nihongo')).toContainText('3 hours of immersion');
   await expect(card('Nihongo')).toContainText('Achievements');
   await expect(card('Nihongo')).not.toContainText('Percentile');
-  await expect(card('STEM')).toContainText('4 hours of study');
 
   await scope('STEM');
   await expect(card('Nihongo')).toHaveCount(0);
+  await expect(card('STEM')).toContainText('4 hours of study');
   await expect(card('STEM')).toContainText('Longest streak2 days');
   await expect(card('STEM')).toContainText('Most active dayMar 10');
   await expect(card('STEM')).toContainText('Right first try');

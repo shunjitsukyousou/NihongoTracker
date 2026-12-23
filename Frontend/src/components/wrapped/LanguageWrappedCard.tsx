@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { getMediaTypeColor } from '../../constants/mediaColors';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { IWrappedMedia, IWrappedStats } from '../../types';
@@ -8,11 +7,13 @@ import { getMediaDisplayTitle } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { getLocale } from '../../utils/timezone';
 import { hours } from '../../utils/yearText';
+import { Cover, TopMedia } from './TopMedia';
 import {
   BigNumber,
   LastYearPanel,
   MonthlyChart,
   Panel,
+  SplitBar,
   StatPill,
   TimeBreakdown,
   WrappedFrame,
@@ -27,98 +28,6 @@ const GENRE_CLASSES = [
   'text-base-content',
   'text-info',
 ];
-
-function Cover({
-  media,
-  blurAdult,
-  rank,
-  className = 'w-16',
-}: {
-  media: IWrappedMedia;
-  blurAdult: boolean;
-  rank?: number;
-  /** Width utilities. The cover keeps a 3:4 ratio. */
-  className?: string;
-}) {
-  const src = media.contentImage;
-  const blur =
-    blurAdult && (media.type === 'vn' ? media.isAdultImage : media.isAdult);
-  const title = getMediaDisplayTitle(media, media.mediaId);
-  return (
-    <Link
-      to={`/${media.type}/${media.mediaId}`}
-      title={title}
-      className={`relative block shrink-0 overflow-hidden rounded-box bg-base-300 aspect-[3/4] ${className}`}
-    >
-      {src && (
-        <img
-          src={src}
-          alt={title}
-          className={`h-full w-full object-cover ${blur ? 'blur-md' : ''}`}
-        />
-      )}
-      {rank !== undefined && (
-        <span className="badge badge-primary badge-sm absolute left-1 top-1 font-bold">
-          {rank}
-        </span>
-      )}
-    </Link>
-  );
-}
-
-function TopMedia({
-  title,
-  items,
-  blurAdult,
-  empty,
-}: {
-  title: ReactNode;
-  items: IWrappedMedia[];
-  blurAdult: boolean;
-  empty: ReactNode;
-}) {
-  const { formatNumber } = useDateFormatting();
-  const [first, ...rest] = items;
-  return (
-    <Panel title={title}>
-      {first ? (
-        <>
-          <div className="flex items-end gap-3">
-            <Cover
-              media={first}
-              blurAdult={blurAdult}
-              rank={1}
-              className="w-24"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-3 font-semibold leading-tight">
-                {getMediaDisplayTitle(first, first.mediaId)}
-              </p>
-              <p className="mt-1 text-xs text-base-content/70">
-                {formatNumber(hours(first.time), { maximumFractionDigits: 1 })}h
-              </p>
-            </div>
-          </div>
-          {rest.length > 0 && (
-            <div className="grid grid-cols-4 gap-2">
-              {rest.map((media, index) => (
-                <Cover
-                  key={`${media.type}:${media.mediaId}`}
-                  media={media}
-                  blurAdult={blurAdult}
-                  rank={index + 2}
-                  className="w-full"
-                />
-              ))}
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="py-6 text-center text-sm text-base-content/70">{empty}</p>
-      )}
-    </Panel>
-  );
-}
 
 const CHAR_TYPES = new Set(['vn', 'game', 'light-novel', 'reading', 'book']);
 /** Return the natural amount for a media type, or null when only time applies. */
@@ -204,7 +113,6 @@ export default function LanguageWrappedCard({
   const { formatNumber } = useDateFormatting();
   const number = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
   const { totals } = stats;
-  const readingShare = totals.time > 0 ? (totals.readingTime / totals.time) * 100 : 0;
   const named = (format: Intl.DateTimeFormatOptions, date: number) =>
     new Intl.DateTimeFormat(getLocale(), { ...format, timeZone: 'UTC' }).format(new Date(date));
   // January 4, 1970 was a Sunday.
@@ -244,16 +152,10 @@ export default function LanguageWrappedCard({
           <BigNumber size="small" label="Characters" value={number(totals.chars)} />
           <BigNumber size="small" label="Episodes" value={number(totals.episodes)} />
         </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-base-300">
-            <span className="bg-primary" style={{ width: `${readingShare}%` }} />
-            <span className="bg-secondary" style={{ width: `${100 - readingShare}%` }} />
-          </div>
-          <div className="flex justify-between text-xs text-base-content/70">
-            <span>Reading · {number(hours(totals.readingTime))}h</span>
-            <span>Listening · {number(hours(totals.listeningTime))}h</span>
-          </div>
-        </div>
+        <SplitBar
+          left={{ label: 'Reading', minutes: totals.readingTime }}
+          right={{ label: 'Listening', minutes: totals.listeningTime }}
+        />
       </Panel>
       <LastYearPanel minutes={totals.time} previous={stats.previousYear?.time ?? null} label="Change in immersion hours" />
 

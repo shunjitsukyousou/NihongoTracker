@@ -66,6 +66,7 @@ export function YearPills({
   monthsActive,
   longestStreak,
   mostActiveDay,
+  streakLabel = 'Longest streak',
 }: {
   level: { start: number; end: number };
   daysActive: number;
@@ -73,13 +74,14 @@ export function YearPills({
   monthsActive: number;
   longestStreak: number;
   mostActiveDay: string | null;
+  streakLabel?: string;
 }) {
   return (
     <>
       <StatPill label="Level" value={level.start === level.end ? level.end : `${level.start} → ${level.end}`} />
       <StatPill label="Days active" value={`${daysActive}/${daysInYear}`} />
       <StatPill label="Months active" value={`${monthsActive}/12`} />
-      <StatPill label="Longest streak" value={`${longestStreak} ${plural(longestStreak, 'day', 'days')}`} />
+      <StatPill label={streakLabel} value={`${longestStreak} ${plural(longestStreak, 'day', 'days')}`} />
       <StatPill label="Most active day" value={mostActiveDay ? dayText(mostActiveDay) : '-'} />
     </>
   );
@@ -171,6 +173,30 @@ export function BigNumber({ value, label, size }: { value: string; label: string
     <div>
       <p className={className}>{value}</p>
       <p className="text-xs text-base-content/70">{label}</p>
+    </div>
+  );
+}
+
+interface SplitSide {
+  label: string;
+  minutes: number;
+}
+
+/** A bar with the parts of two sides. */
+export function SplitBar({ left, right }: { left: SplitSide; right: SplitSide }) {
+  const { formatNumber } = useDateFormatting();
+  const total = left.minutes + right.minutes;
+  const text = ({ label, minutes }: SplitSide) => `${label} · ${formatNumber(hours(minutes), { maximumFractionDigits: 0 })}h`;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-base-300">
+        <span className="bg-primary" style={{ width: total ? `${(left.minutes / total) * 100}%` : 0 }} />
+        <span className="bg-secondary" style={{ width: total ? `${(right.minutes / total) * 100}%` : 0 }} />
+      </div>
+      <div className="flex justify-between text-xs text-base-content/70">
+        <span>{text(left)}</span>
+        <span>{text(right)}</span>
+      </div>
     </div>
   );
 }

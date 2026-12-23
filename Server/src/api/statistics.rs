@@ -71,14 +71,18 @@ pub async fn timeline(
     Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
 }
 
+/// The year that the request names. `wrapped.rs` checks its range.
+pub fn year(params: &Params) -> Result<Option<f64>> {
+    match params.one("year") {
+        None => Ok(None),
+        Some(_) => params.number("year").map(Some).ok_or_else(|| ApiError::invalid("Invalid year")),
+    }
+}
+
 pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
-    let year = match params.one("year") {
-        None => None,
-        Some(_) => Some(params.number("year").ok_or_else(|| ApiError::invalid("Invalid year"))?),
-    };
-    let report = wrapped::report(&store, year, Utc::now());
+    let report = wrapped::report(&store, year(&params)?, Utc::now());
     report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
 }
 

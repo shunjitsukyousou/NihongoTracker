@@ -109,6 +109,50 @@ async fn a_combined_goal_counts_the_time_of_both_sides() {
 }
 
 #[tokio::test]
+async fn a_year_joins_both_sides() {
+    let app = router(new_app(), None);
+    let year = chrono::Datelike::year(&chrono::Utc::now()) - 1;
+    let at = |year: i32, day: &str| format!("{year}-{day}T12:00:00.000Z");
+    let topic = algebra(&app).await;
+    let study = async |minutes: i64, date: String| {
+        let row = json!({ "where": { "text": "A" }, "topics": [topic], "difficulty": 5, "result": "right" });
+        let log = json!({ "topics": [topic], "minutes": minutes, "date": date, "exercises": [row] });
+        assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    };
+    let listen = async |minutes: i64, date: String| add(&app, json!({ "type": "audio", "time": minutes, "date": date })).await;
+    study(20, at(year - 1, "12-31")).await;
+    listen(10, at(year - 1, "12-31")).await;
+    study(60, at(year, "01-01")).await;
+    listen(30, at(year, "01-01")).await;
+    listen(45, at(year, "01-02")).await;
+    study(15, at(year, "01-02")).await;
+    study(80, at(year, "01-03")).await;
+    listen(95, at(year, "06-05")).await;
+
+    let found = get(&app, &format!("/study/wrapped?year={year}")).await;
+    let expected = json!({
+        "minutes": { "languages": 170, "stem": 155 }, "previousMinutes": 30, "daysActive": 4, "daysWithBoth": 2, "monthsActive": 2,
+        "longestStreak": 2, "mostActiveDay": { "date": format!("{year}-06-05"), "minutes": 95 },
+        "availableYears": [year + 1, year, year - 1],
+    });
+    for (field, value) in expected.as_object().unwrap() {
+        assert_eq!(&found[field], value, "{field}");
+    }
+    assert_eq!((&found["monthly"][0], &found["monthly"][5]), (&json!({ "languages": 75, "stem": 155 }), &json!({ "languages": 95, "stem": 0 })));
+    // Three right first tries with difficulty 5.
+    assert_eq!(found["xp"]["stem"], 30);
+    let levels = get(&app, "/levels").await;
+    assert_eq!(found["level"]["end"], levels["total"]["level"]);
+    assert!(found["level"]["start"].as_i64() < found["level"]["end"].as_i64());
+
+    let empty = get(&app, "/study/wrapped").await;
+    assert_eq!((&empty["year"], &empty["daysActive"], &empty["mostActiveDay"]), (&json!(year + 1), &json!(0), &Value::Null));
+    for wrong in ["1999", "x"] {
+        assert_eq!(call(&app, "GET", &format!("/study/wrapped?year={wrong}"), json!({})).await.0, 400);
+    }
+}
+
+#[tokio::test]
 async fn a_backup_holds_both_databases() {
     let folder = folder();
     let uploads = folder.join("uploads");
