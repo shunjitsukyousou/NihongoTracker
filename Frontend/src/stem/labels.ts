@@ -6,6 +6,7 @@ import type {
   ResourceKind,
   ResourceStatus,
   SectionStatus,
+  WrongCause,
 } from './types';
 
 export const KIND_LABELS: Record<ResourceKind, string> = {
@@ -74,6 +75,12 @@ export function secondsText(seconds: number): string {
 
 /** The XP of one try. A multiplier can give a part of a point. */
 export const xpText = (xp: number) => `${Number(xp.toFixed(2))} XP`;
+
+export const CAUSE_LABELS: Record<WrongCause, string> = {
+  concept: 'Concept',
+  calculation: 'Calculation',
+  misread: 'Misread',
+};
 
 export const SOURCE_LABELS: Record<AttemptSource, string> = {
   first: 'First try',

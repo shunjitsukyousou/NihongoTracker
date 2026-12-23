@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
-import { answerReviewFn, deleteStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
+import { answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
@@ -10,13 +10,14 @@ import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import {
-  answered, changed, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
+  answered, changed, explained, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
 } from '../reviewSession';
 import { forgetReviewRun, saveReviewRun } from '../savedReviewRun';
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
-import type { AttemptResult, StemExercise } from '../types';
+import { WRONG_CAUSES, type AttemptResult, type StemExercise, type WrongCause } from '../types';
 import { useDueReviews } from '../useDueReviews';
 import { useKeys } from '../useKeys';
+import CausePicker from './CausePicker';
 import NextReviews from './NextReviews';
 import TopicChips from './TopicChips';
 import WatchTime from './WatchTime';
@@ -68,7 +69,12 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
     (of: StemExercise) => updateStemExerciseFn(of._id, { retired: true }),
     { onSuccess: (_, of) => next((current) => removed(current, of._id)) },
   );
-  const isBusy = save.isPending || undo.isPending || retire.isPending;
+  const explain = useStemChange(
+    ({ attemptId, cause }: { attemptId: string; cause: WrongCause | null }) => updateStemAttemptFn(attemptId, { cause }),
+    { onSuccess: (_, { attemptId, cause }) => setSession((current) => explained(current, attemptId, cause)) },
+  );
+  const isBusy = save.isPending || undo.isPending || retire.isPending || explain.isPending;
+  const last = session.answers[session.answers.length - 1];
 
   const press = {
     answer: (result: AttemptResult) => {
@@ -78,7 +84,10 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
     },
     pause: () => setClock((current) => (current.since === null ? resumeWatch : pauseWatch)(current, Date.now())),
     skip: () => session.queue.length > 1 && !isBusy && next(skipped),
-    undo: () => session.answers.length && !isBusy && undo.mutate(session.answers[session.answers.length - 1]),
+    undo: () => last && !isBusy && undo.mutate(last),
+    explain: (cause: WrongCause | null) => {
+      if (last?.result === 'wrong' && !isBusy) explain.mutate({ attemptId: last.attemptId, cause });
+    },
   };
   useKeys({
     r: () => press.answer('right'),
@@ -86,9 +95,24 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
     ' ': press.pause,
     s: press.skip,
     z: press.undo,
+    ...Object.fromEntries(WRONG_CAUSES.map((cause, index) => [String(index + 1), () => press.explain(cause)])),
   });
 
-  if (!exercise) return <ReviewEnd answers={session.answers} isBusy={isBusy} onUndo={press.undo} onEnd={onEnd} />;
+  // The session goes on at once after a wrong answer, so the question about it stays beside the next exercise.
+  const why = last?.result === 'wrong' && (
+    <section aria-label="The last answer" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="text-sm">Why did you get {exerciseName(last.exercise.where)} wrong?</p>
+      <CausePicker label="Why it went wrong" value={last.cause ?? null} disabled={isBusy} onChange={press.explain} />
+    </section>
+  );
+
+  if (!exercise) {
+    return (
+      <ReviewEnd answers={session.answers} isBusy={isBusy} onUndo={press.undo} onEnd={onEnd}>
+        {why}
+      </ReviewEnd>
+    );
+  }
 
   const { where, tries, lastResult, lastDate, note } = exercise;
   const done = session.answers.length;
@@ -118,6 +142,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
           End
         </Button>
       </div>
+      {why}
       <article className="surface space-y-5 p-4 sm:p-6" aria-label="Review">
         <header className="space-y-1">
           {exercise.resourceTitle && <p className="text-lg break-words">{exercise.resourceTitle}</p>}
@@ -164,7 +189,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
         </div>
       </article>
       <p className="text-center text-xs text-base-content/70">
-        Keys: R right, W wrong, Space pause, S skip, Z undo
+        Keys: R right, W wrong, Space pause, S skip, Z undo{why && ', 1 to 3 why it went wrong'}
       </p>
       {noteOpen && (
         <NoteModal
@@ -180,7 +205,13 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
   );
 }
 
-function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBusy: boolean; onUndo: () => void; onEnd: () => void }) {
+function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
+  answers: Answer[];
+  isBusy: boolean;
+  onUndo: () => void;
+  onEnd: () => void;
+  children: ReactNode;
+}) {
   const { query, today } = useDueReviews();
   const right = answers.filter((answer) => answer.result === 'right').length;
   const xp = sessionXp(answers);
@@ -194,6 +225,7 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd }: { answers: Answer[]; isBu
         </p>
       )}
       {xp > 0 && <p className="font-semibold tabular-nums">+{xpText(xp)}</p>}
+      {children}
       <NextReviews next={query.data?.next ?? null} today={today} />
       <div className="flex gap-2">
         {answers.length > 0 && (

@@ -16,6 +16,7 @@ pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
 pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];
 pub const GOAL_PERIODS: [&str; 3] = ["daily", "weekly", "dated"];
+pub const WRONG_CAUSES: [&str; 3] = ["concept", "calculation", "misread"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
 fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
@@ -417,6 +418,9 @@ pub struct AttemptView {
     pub origin: Origin,
     pub source: Source,
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. Null for a right one, and when the user did not say it.
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
     #[serde(serialize_with = "number")]
     #[cfg_attr(test, ts(type = "number"))]
     pub xp: f64,
@@ -432,6 +436,9 @@ pub struct LogRow {
     pub result: Outcome,
     pub source: Source,
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. Null for a right one, and when the user did not say it.
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
     #[serde(serialize_with = "number")]
     #[cfg_attr(test, ts(type = "number"))]
     pub xp: f64,
@@ -520,6 +527,8 @@ pub struct StemStats {
     pub resources: Vec<ResourceStats>,
     pub weak_sections: Vec<WeakSection>,
     pub hardest: Vec<HardExercise>,
+    /// The most frequent one comes first. Null, for the tries without a cause, comes last.
+    pub causes: Vec<CauseStats>,
     /// The topics without study in the last 30 days, in no matter which period.
     pub neglected: Vec<NeglectedTopic>,
 }
@@ -616,6 +625,19 @@ pub struct WeakSection {
     pub resource_title: String,
     pub exercises: usize,
     pub right: usize,
+}
+
+/// The wrong tries of a period that went wrong for one reason.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct CauseStats {
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
+    pub wrong: usize,
+    /// The time of these tries. A try without a time gives nothing.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
 }
 
 #[derive(Debug, Serialize)]

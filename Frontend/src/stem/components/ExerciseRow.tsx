@@ -6,6 +6,7 @@ import Field from '../../components/ui/Field';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { FormRow, RowView } from '../logForm';
 import type { TopicTree } from '../topicTree';
+import CausePicker from './CausePicker';
 import DifficultyButtons from './DifficultyButtons';
 import SubjectRatio from './SubjectRatio';
 import TopicChips from './TopicChips';
@@ -129,6 +130,13 @@ export default function ExerciseRow({
         <p role="alert" className="text-sm text-error">
           {error}
         </p>
+      )}
+      {row.result === 'wrong' && (
+        <CausePicker
+          label={`Why exercise ${label} went wrong`}
+          value={row.cause}
+          onChange={(cause) => change({ cause })}
+        />
       )}
       {hints.length > 0 && <p className="text-xs text-base-content/70">{hints.join(' ')}</p>}
       {!open && hasOwnTopics && <TopicChips tree={tree} topics={topics} />}

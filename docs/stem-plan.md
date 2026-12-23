@@ -350,7 +350,7 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 1. A "Reviews" card on Home (scope STEM or Both) and on the STEM home shows how many are due today.
 2. The review screen shows one exercise: where it is (resource, section, and number, for example "Concrete Mathematics, 5.1 Binomial coefficients, exercise 14", or the text), its topics, its note, how many times you tried it, and the last result. The problem itself is not in the app.
 3. A timer runs while the exercise is on screen. You can pause it, and you can tap the time to change it before you answer, for example after you left the computer.
-4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step.
+4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step. After a wrong answer, the next screen also asks why (concept, calculation, or misread), and you can ignore it.
 5. An Undo button takes back the last answer, and pressing it again takes back the one before, until you leave the screen.
 
 ## 4. Logging flow and UI

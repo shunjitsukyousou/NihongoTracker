@@ -15,7 +15,7 @@ use crate::reviews::Schedule;
 use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
-use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts, WRONG_CAUSES};
 use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
@@ -142,6 +142,7 @@ fn row(store: &Store, tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
         result: attempt.result,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        cause: attempt.cause.clone(),
         xp: tried.xp_of(attempt),
         fields: fields(store, tree, tried.exercise),
     }
@@ -202,6 +203,7 @@ pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<Exercise
         origin: attempt.origin,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        cause: attempt.cause.clone(),
         xp: tried.xp_of(attempt),
     });
     Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
@@ -306,6 +308,15 @@ fn read_seconds(value: &Value) -> Result<Option<i64>> {
     input::whole(value, "seconds", 0, MAX_SECONDS)
 }
 
+/// Reads why a try went wrong. A right try has no cause, so a change to right removes it.
+fn read_cause(value: &Value, result: Outcome) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let cause = input::choice(value, "cause", &WRONG_CAUSES)?;
+    Ok((result == Outcome::Wrong).then_some(cause))
+}
+
 /// The rows of a log request, as changes of exercises and attempts.
 pub struct Rows {
     pub changes: Vec<Change>,
@@ -407,6 +418,10 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
             (None, Some(old)) => old.seconds,
             _ => read_seconds(&row["seconds"])?,
         };
+        let cause = match (row.get("cause"), old) {
+            (None, Some(old)) => old.cause.clone().filter(|_| result == Outcome::Wrong),
+            _ => read_cause(&row["cause"], result)?,
+        };
         check_text(&exercise, result == Outcome::Wrong)?;
         attempts.push(Attempt {
             id,
@@ -417,6 +432,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
             result,
             origin: Origin::Log,
             seconds,
+            cause,
             other: old.map(|old| old.other.clone()).unwrap_or_default(),
         });
         exercises.insert(exercise_id, exercise);
@@ -502,13 +518,14 @@ pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<
         result,
         origin: Origin::Review,
         seconds: read_seconds(&body["seconds"])?,
+        cause: read_cause(&body["cause"], result)?,
         other: Default::default(),
     };
     store.apply(vec![Change::put(attempt)])?;
     Ok(attempt_id)
 }
 
-/// Changes the result or the time of an attempt. Returns its exercise.
+/// Changes the result, the time, or the cause of an attempt. Returns its exercise.
 pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let mut attempt = store.attempts().get(id).cloned().ok_or_else(attempt_not_found)?;
     if let Some(value) = body.get("result") {
@@ -517,6 +534,10 @@ pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<Strin
     if let Some(value) = body.get("seconds") {
         attempt.seconds = read_seconds(value)?;
     }
+    attempt.cause = match body.get("cause") {
+        Some(value) => read_cause(value, attempt.result)?,
+        None => attempt.cause.filter(|_| attempt.result == Outcome::Wrong),
+    };
     let exercise = store.exercises().get(&attempt.exercise_id).ok_or_else(not_found)?;
     check_text(exercise, attempt.result == Outcome::Wrong)?;
     let exercise = exercise.id.clone();
