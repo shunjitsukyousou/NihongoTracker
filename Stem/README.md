@@ -28,7 +28,7 @@ cargo clippy --all-targets
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
 | `reviews.rs` | The exercises that are due, and the settings |
-| `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
+| `scheduler.rs` | The trait of a scheduler, and FSRS-7 from the crate `fsrs` |
 | `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |

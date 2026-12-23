@@ -26,23 +26,23 @@ async fn a_right_try_gives_xp_and_the_level_of_the_resource_multiplies_it() {
     assert_eq!(solve(&app, 1, row(1, "right")).await, 8.0, "2 XP for each point of difficulty");
     assert_eq!(solve(&app, 1, row(2, "wrong")).await, 0.0);
     assert_eq!(solve(&app, 2, row(2, "right")).await, 6.0, "a later try gives the difficulty of FSRS");
-    assert_eq!(solve(&app, 2, row(1, "right")).await, 2.0, "a first try counts only once");
+    assert_eq!(solve(&app, 2, row(1, "right")).await, 4.0, "a first try counts only once");
 
     let list = app.get("/resources").await;
     assert_eq!(list[0]["xpMultiplier"], 1.0);
-    assert_eq!(list[0]["xpAtLevels"], json!([8.0, 12.0, 16.0, 24.0, 32.0]));
+    assert_eq!(list[0]["xpAtLevels"], json!([9.0, 13.5, 18.0, 27.0, 36.0]));
     app.call("PATCH", &format!("/resources/{book}"), json!({ "level": 5 })).await;
-    near(app.stem.xp().total, 32.0);
+    near(app.stem.xp().total, 36.0);
     let logs = app.get("/logs").await;
     let xp: f64 = logs["logs"].as_array().unwrap().iter().map(|log| log["xp"].as_f64().unwrap()).sum();
-    near(xp, 32.0);
+    near(xp, 36.0);
 
     // An older log becomes the first try, and an exercise without a resource has no multiplier.
     assert_eq!(solve(&app, 20, json!({ "topics": [algebra], "difficulty": 1, "result": "right" })).await, 2.0);
     let exercise = app.get(&format!("/exercises?resource={book}")).await[0].clone();
     let detail = app.get(&format!("/exercises/{}", id(&exercise))).await;
     let of = |index: usize| (detail["attempts"][index]["source"].clone(), detail["attempts"][index]["xp"].clone());
-    assert_eq!((of(0), of(1)), ((json!("first"), json!(16)), (json!("redo"), json!(4))));
+    assert_eq!((of(0), of(1)), ((json!("first"), json!(16)), (json!("redo"), json!(8))));
 }
 
 #[tokio::test]
