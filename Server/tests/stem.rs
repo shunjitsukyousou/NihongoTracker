@@ -153,6 +153,39 @@ async fn a_year_joins_both_sides() {
 }
 
 #[tokio::test]
+async fn a_digest_counts_both_sides() {
+    let state = new_app();
+    let app = router(state.clone(), None);
+    let date = |text: &str| text.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+    let topic = algebra(&app).await;
+    let study = async |minutes: i64, day: &str| {
+        let row = json!({ "where": { "text": "A" }, "topics": [topic], "difficulty": 5, "result": "right" });
+        let log = json!({ "topics": [topic], "minutes": minutes, "date": format!("{day}T12:00:00.000Z"), "exercises": [row] });
+        assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    };
+    call(&app, "PUT", "/insights/digest", json!({ "weekly": true })).await;
+    let latest = async || get(&app, "/notifications/list?page=1&limit=1").await["items"][0].clone();
+    let send = |day: &str| state.send_digests(date(&format!("{day}T10:00:00Z"))).unwrap();
+
+    study(90, "2026-12-02").await;
+    assert_eq!(send("2026-12-07"), 1, "a week with only STEM sends a digest");
+    let first = latest().await;
+    assert_eq!((&first["label"], &first["labelKey"]), (&json!("Your week: 1.5 h of STEM study and 10 XP"), &json!("insights.weeklyStemTitle")));
+    assert_eq!(first["link"], "/user/learner/stats?tab=insights&side=stem");
+
+    study(60, "2026-12-08").await;
+    add(&app, json!({ "type": "audio", "time": 120, "date": "2026-12-09T12:00:00.000Z" })).await;
+    assert_eq!(send("2026-12-14"), 1);
+    let both = latest().await;
+    assert_eq!(both["label"], "Your week: 3 h of study, 2 h languages and 1 h STEM");
+    assert_eq!((&both["labelKey"], &both["meta"]["stem"]), (&json!("insights.weeklyBothTitle"), &json!("1")));
+    assert_eq!(both["link"], "/user/learner/stats?tab=insights");
+    assert_eq!((&both["bodyKey"], &both["meta"]["change"]), (&json!("insights.trendUp"), &json!("100")));
+    // The week before had study, and this one has none.
+    assert_eq!((send("2026-12-21"), send("2026-12-28")), (1, 0));
+}
+
+#[tokio::test]
 async fn a_backup_holds_both_databases() {
     let folder = folder();
     let uploads = folder.join("uploads");

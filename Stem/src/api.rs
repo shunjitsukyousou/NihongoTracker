@@ -12,13 +12,13 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, goals, input, logs, resources, topics, wrapped};
+use crate::{exercises, goals, input, insights, logs, resources, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -339,6 +339,11 @@ async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answ
     Ok(Json(stats::report(&store, &schedule, &query)))
 }
 
+async fn recent_months(State(stem): State<Stem>) -> Json<Vec<InsightMonth>> {
+    let (store, schedule) = stem.with_schedule();
+    Json(insights::months(&store, &schedule))
+}
+
 async fn year_summary(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemWrapped> {
     let params = Params::new(query);
     let year = params.one("year").map(|year| year.parse().map_err(|_| Error::invalid("year"))).transpose()?;
@@ -406,6 +411,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/insights", get(recent_months))
         .route("/wrapped", get(year_summary))
         .route("/goals", get(goal_list).post(add_goal))
         .route("/goals/{id}", patch(change_goal).delete(delete_goal))

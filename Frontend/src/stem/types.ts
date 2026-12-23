@@ -638,6 +638,19 @@ export type SettingsChange = {
   desiredRetention?: number;
 };
 
+export type InsightMonth = {
+  /** Such as `2026-12`. */
+  month: string;
+  /** The first tries. */
+  exercises: number;
+  right: number;
+  /** All later tries. */
+  reviews: number;
+  reviewsRight: number;
+  /** All tries of the logs that have a time. */
+  exercisesPerHour: number | null;
+};
+
 export type WrappedDay = {
   day: string;
   minutes: number;

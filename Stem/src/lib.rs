@@ -8,6 +8,7 @@ mod error;
 mod exercises;
 mod goals;
 mod input;
+mod insights;
 mod logs;
 mod model;
 mod resources;

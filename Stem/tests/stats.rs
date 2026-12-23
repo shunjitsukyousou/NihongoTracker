@@ -106,3 +106,18 @@ async fn gives_the_days_to_the_host() {
     assert_eq!((today.minutes, today.review_minutes, today.reviews, today.reviews_right), (36.0, 6.0, 1, 0));
     assert_eq!(today.subjects, [math, physics].into());
 }
+
+#[tokio::test]
+async fn has_the_right_answers_and_the_speed_of_each_month() {
+    let Study { app, .. } = study().await;
+    let months = app.get("/insights").await;
+    let months = months.as_array().unwrap();
+    assert_eq!(months.len(), 12);
+    assert_eq!(months[11]["month"], day(0)[..7]);
+    // The study of two days ago can be in the month before.
+    let of = |days_ago: i64| months.iter().find(|month| month["month"] == day(days_ago)[..7]).unwrap();
+    let log = of(2);
+    assert_eq!((&log["exercises"], &log["right"], &log["exercisesPerHour"]), (&json!(4), &json!(2), &json!(6)));
+    assert_eq!((&of(0)["reviews"], &of(0)["reviewsRight"]), (&json!(1), &json!(0)));
+    assert_eq!((&of(60)["exercises"], &of(60)["exercisesPerHour"]), (&json!(0), &Value::Null), "a log without exercises has no speed");
+}

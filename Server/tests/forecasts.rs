@@ -2,7 +2,6 @@ use chrono::{DateTime, Days, Utc};
 use crate::common::{add, app_with, call, get};
 use nihongotracker::api::router;
 use nihongotracker::catalogue::Catalogue;
-use nihongotracker::digest;
 use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use serde_json::json;
@@ -76,16 +75,16 @@ async fn sends_each_digest_once() {
         add(&server, json!({ "type": "audio", "time": time, "date": day })).await;
     }
     let monday = date("2026-12-14T10:00:00Z");
-    assert_eq!(digest::run(&mut app.store(), monday).unwrap(), 0, "the digests are off");
+    assert_eq!(app.send_digests(monday).unwrap(), 0, "the digests are off");
 
     call(&server, "PUT", "/insights/digest", json!({ "weekly": true, "monthly": true })).await;
-    assert_eq!(digest::run(&mut app.store(), date("2026-12-14T08:00:00Z")).unwrap(), 0, "before 09:00");
+    assert_eq!(app.send_digests(date("2026-12-14T08:00:00Z")).unwrap(), 0, "before 09:00");
     // The week of 7 December has 150 minutes, and the week before has 60. November has 60 minutes.
-    assert_eq!(digest::run(&mut app.store(), monday).unwrap(), 2);
-    assert_eq!(digest::run(&mut app.store(), monday).unwrap(), 0, "each period sends once");
+    assert_eq!(app.send_digests(monday).unwrap(), 2);
+    assert_eq!(app.send_digests(monday).unwrap(), 0, "each period sends once");
     call(&server, "PUT", "/insights/digest", json!({ "monthly": false })).await;
     call(&server, "PUT", "/insights/digest", json!({ "monthly": true })).await;
-    assert_eq!(digest::run(&mut app.store(), monday).unwrap(), 0, "a toggle does not send again");
+    assert_eq!(app.send_digests(monday).unwrap(), 0, "a toggle does not send again");
 
     let summary = get(&server, "/notifications/summary").await;
     assert_eq!(summary["totalCount"], 2);
@@ -104,7 +103,7 @@ async fn sends_each_digest_once() {
     assert_eq!(get(&server, "/notifications/list").await["total"], 1);
 
     // A digest notification ends after 60 days.
-    digest::run(&mut app.store(), date("2027-03-01T10:00:00Z")).unwrap();
+    app.send_digests(date("2027-03-01T10:00:00Z")).unwrap();
     let left = get(&server, "/notifications/list").await;
     assert!(left["items"].as_array().unwrap().iter().all(|item| item["meta"]["entityId"] != "weekly:2026-12-07"));
 }

@@ -16,7 +16,6 @@ Nobody has tried these outside the automatic tests yet.
 
 - [ ] CSV export of STEM data
 - [ ] Programming as a subject
-- [ ] **STEM in Insights:** a STEM table in "Compare periods" (time, exercises, share right, exercises per hour, reviews, active days, XP, and the time of each subject), and a card with the share right and the exercises per hour of the last 12 months. The weekly and monthly digest stays one notification with the same settings, and it counts both sides. The owner agreed (2026-12-23)
 - [ ] FSRS parameters from your own reviews
 - [ ] FSRS-7. The `fsrs` crate has it, and the plan names FSRS-6. A change is one line in `Stem/src/scheduler.rs`, and it moves all due days
 - [ ] RWKV as a second scheduler, when a trained model with a license exists

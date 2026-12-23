@@ -38,7 +38,7 @@ pub struct StudyDay {
     pub subjects: BTreeSet<String>,
 }
 
-fn is_right(attempt: &Attempt) -> bool {
+pub fn is_right(attempt: &Attempt) -> bool {
     attempt.result == Outcome::Right
 }
 
@@ -132,7 +132,7 @@ fn pages_of(log: &Log) -> i64 {
     log.pages.map(|pages| pages.to - pages.from + 1).or(log.page_count).unwrap_or(0)
 }
 
-fn per_hour(count: f64, minutes: f64) -> Option<f64> {
+pub fn per_hour(count: f64, minutes: f64) -> Option<f64> {
     (count > 0.0 && minutes > 0.0).then(|| count * 60.0 / minutes)
 }
 

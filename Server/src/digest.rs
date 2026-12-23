@@ -1,6 +1,9 @@
-//! The weekly and monthly digests of Insights. A digest is due after `LOCAL_HOUR` on the first day
-//! of the next period, in the calendar of the user. The user settings keep the key of the last sent
-//! period, so each period sends once, also when the server was off at the due time.
+//! The weekly and monthly digests of Insights, for the languages and STEM together. A digest is due
+//! after `LOCAL_HOUR` on the first day of the next period, in the calendar of the user. The user
+//! settings keep the key of the last sent period, so each period sends once, also when the server
+//! was off at the due time.
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Datelike, Days, Duration, Months, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
@@ -8,6 +11,7 @@ use crate::error::Result;
 use crate::goals::week_start;
 use crate::insights::{percent_change, summary};
 use crate::notifications::{self, New};
+use crate::stem::{Stem, Study};
 use crate::store::Store;
 use crate::user::{self, day_rule, owner};
 
@@ -66,7 +70,7 @@ fn last_month(today: NaiveDate) -> Period {
     }
 }
 
-/// The trend of the immersion time and its change in whole percent.
+/// The trend of the study time and its change in whole percent.
 fn trend(current: f64, previous: f64) -> (&'static str, i64) {
     let Some(change) = percent_change(current, previous).and_then(|change| change.as_f64()) else {
         return ("new", 0);
@@ -82,41 +86,88 @@ fn trend(current: f64, previous: f64) -> (&'static str, i64) {
     }
 }
 
-fn content(frequency: Frequency, current: &Value, previous: &Value) -> (String, String, String, Map<String, Value>) {
-    let time = |summary: &Value| summary["time"].as_f64().unwrap_or(0.0);
-    let (trend, change) = trend(time(current), time(previous));
-    let hours = (time(current) / 60.0 * 10.0).round() / 10.0;
-    let xp = current["xp"].as_f64().unwrap_or(0.0).round() as i64;
+/// The time and the XP of a period on both sides.
+struct Sums {
+    languages: f64,
+    stem: f64,
+    xp: f64,
+    has_study: bool,
+}
+
+impl Sums {
+    fn total(&self) -> f64 {
+        self.languages + self.stem
+    }
+}
+
+/// Reads STEM only once for all periods.
+struct Reader {
+    study: Study,
+    stem_xp: BTreeMap<NaiveDate, f64>,
+}
+
+impl Reader {
+    fn sums(&self, store: &Store, first: NaiveDate, last: NaiveDate) -> Sums {
+        let languages = summary(store, first, last);
+        let field = |name: &str| languages[name].as_f64().unwrap_or(0.0);
+        let mut stem = self.study.range(first..=last).peekable();
+        let has_study = languages["logs"] != 0 || stem.peek().is_some();
+        let stem_xp: f64 = self.stem_xp.range(first..=last).map(|(_, xp)| xp).sum();
+        Sums { languages: field("time"), stem: stem.map(|(_, day)| day.minutes).sum(), xp: field("xp") + stem_xp, has_study }
+    }
+}
+
+/// The title with its key. It names the sides that have time.
+fn title(frequency: Frequency, sums: &Sums) -> (String, String) {
     let period = if frequency == Frequency::Weekly { "week" } else { "month" };
-    let body = match trend {
-        "up" => format!("{change}% more immersion than the period before."),
-        "down" => format!("{change}% less immersion than the period before."),
-        "flat" => "About the same immersion as the period before.".to_string(),
-        _ => "A fresh start. Keep it going!".to_string(),
+    let (total, languages, stem) = (hours(sums.total()), hours(sums.languages), hours(sums.stem));
+    let xp = sums.xp.round() as i64;
+    let (text, form) = match (sums.languages > 0.0, sums.stem > 0.0) {
+        (true, true) => (format!("{total} h of study, {languages} h languages and {stem} h STEM"), "Both"),
+        (false, true) => (format!("{total} h of STEM study and {xp} XP"), "Stem"),
+        _ => (format!("{total} h of immersion and {xp} XP"), ""),
     };
-    let body_key = match trend {
-        "up" => "trendUp",
-        "down" => "trendDown",
-        "flat" => "trendFlat",
-        _ => "trendNew",
+    (format!("Your {period}: {text}"), format!("{TEXTS}.{}{form}Title", frequency.name()))
+}
+
+fn hours(minutes: f64) -> f64 {
+    (minutes / 60.0 * 10.0).round() / 10.0
+}
+
+fn content(current: &Sums, previous: &Sums) -> (String, String, Map<String, Value>) {
+    let (trend, change) = trend(current.total(), previous.total());
+    let (body, body_key) = match trend {
+        "up" => (format!("{change}% more study than the period before."), "trendUp"),
+        "down" => (format!("{change}% less study than the period before."), "trendDown"),
+        "flat" => ("About the same study as the period before.".to_string(), "trendFlat"),
+        _ => ("A fresh start. Keep it going!".to_string(), "trendNew"),
     };
     let mut meta = Map::new();
-    for (key, value) in [("hours", hours.to_string()), ("xp", xp.to_string()), ("change", change.to_string())] {
+    let values = [
+        ("hours", hours(current.total()).to_string()),
+        ("languages", hours(current.languages).to_string()),
+        ("stem", hours(current.stem).to_string()),
+        ("xp", (current.xp.round() as i64).to_string()),
+        ("change", change.to_string()),
+    ];
+    for (key, value) in values {
         meta.insert(key.into(), json!(value));
     }
     // This server has no achievements.
     meta.insert("count".into(), json!("0"));
-    (format!("Your {period}: {hours} h of immersion and {xp} XP"), body, format!("{TEXTS}.{body_key}"), meta)
+    (body, format!("{TEXTS}.{body_key}"), meta)
 }
 
-fn link(store: &Store) -> String {
+/// The page of Insights. A period with only STEM opens the side of STEM.
+fn link(store: &Store, sums: &Sums) -> String {
     let name = owner(store)["username"].as_str().unwrap_or_default();
     let name: String = form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>().replace('+', "%20");
-    format!("/user/{name}/stats?tab=insights")
+    let side = if sums.languages == 0.0 && sums.stem > 0.0 { "&side=stem" } else { "" };
+    format!("/user/{name}/stats?tab=insights{side}")
 }
 
 /// Sends the digests that are due and deletes the expired notifications. Returns the number sent.
-pub fn run(store: &mut Store, now: DateTime<Utc>) -> Result<usize> {
+pub fn run(store: &mut Store, stem: &Stem, now: DateTime<Utc>) -> Result<usize> {
     notifications::delete_expired(store, now)?;
     let settings = owner(store)["settings"]["insightsDigest"].clone();
     let rule = day_rule(store);
@@ -124,6 +175,7 @@ pub fn run(store: &mut Store, now: DateTime<Utc>) -> Result<usize> {
         return Ok(0);
     }
     let today = rule.day_of(now);
+    let mut reader = None;
     let mut sent = 0;
     for frequency in [Frequency::Weekly, Frequency::Monthly] {
         if settings[frequency.name()] != true {
@@ -136,20 +188,22 @@ pub fn run(store: &mut Store, now: DateTime<Utc>) -> Result<usize> {
         if settings[frequency.sent_field()] == period.key.as_str() {
             continue;
         }
-        let current = summary(store, period.first, period.last);
-        let previous = summary(store, period.previous_first, period.first - Days::new(1));
+        let reader = reader.get_or_insert_with(|| Reader { study: stem.study(rule), stem_xp: stem.xp_by_day(rule) });
+        let current = reader.sums(store, period.first, period.last);
+        let previous = reader.sums(store, period.previous_first, period.first - Days::new(1));
         let key = period.key.clone();
         let mut changes = vec![user::change(store, |user| user["settings"]["insightsDigest"][frequency.sent_field()] = json!(key))];
         // An empty period is marked as sent, but it sends nothing.
-        if current["logs"] != 0 || previous["logs"] != 0 {
-            let (title, body, body_key, meta) = content(frequency, &current, &previous);
+        if current.has_study || previous.has_study {
+            let (title, title_key) = title(frequency, &current);
+            let (body, body_key, meta) = content(&current, &previous);
             let new = New {
                 kind: "insights_digest",
                 title,
-                title_key: Some(format!("{TEXTS}.{}Title", frequency.name())),
+                title_key: Some(title_key),
                 body: Some(body),
                 body_key: Some(body_key),
-                link: Some(link(store)),
+                link: Some(link(store, &current)),
                 entity_type: Some("insights_digest"),
                 entity_id: Some(format!("{}:{}", frequency.name(), period.key)),
                 meta,
