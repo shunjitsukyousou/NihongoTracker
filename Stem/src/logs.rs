@@ -10,15 +10,12 @@ use crate::input;
 use crate::model::{date_text, id_of, new_id, Attempt, Log};
 use crate::resources;
 use crate::store::{Change, Kind, Store};
-use crate::times::{self, MadeAt};
 use crate::topics::{self, Tree};
 use crate::views::{LogPage, LogResource, LogView};
 
 /// One day, as for the time of an exercise.
 const MAX_MINUTES: f64 = 24.0 * 60.0;
 const MAX_AMOUNT: i64 = 100_000;
-/// The name for the time of the resource, the sections, and the exercises of a log.
-const STUDY: &str = "study";
 
 fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Log> {
     store.logs().get(id).ok_or_else(|| Error::new("stem.logNotFound", 404, "Log not found"))
@@ -205,22 +202,10 @@ fn change(store: &Store, log: &mut Log, body: &Value) -> Result<()> {
     Ok(())
 }
 
-/// The fields that have one time together, because one of them says little without the others.
-fn time_group(field: &str) -> &str {
-    match field {
-        "resourceId" | "sections" | "doneSections" | "exercises" => STUDY,
-        "pages" | "pageCount" => "pages",
-        _ => field,
-    }
-}
-
 /// Reads the fields and the rows of a request, checks the whole log, and saves everything together.
-fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>, made: MadeAt) -> Result<()> {
-    let before = log.clone();
-    let is_known = store.logs().contains_key(&log.id);
-    let body = &times::newer(&log.field_times, body, made, time_group);
+fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) -> Result<()> {
     change(store, &mut log, body)?;
-    let of = RowsOf { log: &log.id, date: log.date, resource: log.resource_id.as_deref(), operation, made };
+    let of = RowsOf { log: &log.id, date: log.date, resource: log.resource_id.as_deref(), operation };
     let rows = match body.get("exercises").filter(|rows| !rows.is_null()) {
         Some(rows) => exercises::read_rows(store, &of, rows)?,
         None => keep_rows(store, &log),
@@ -236,15 +221,7 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>, 
     if done.iter().flatten().any(|section| !log.sections.contains(section)) {
         return Err(Error::invalid("doneSections"));
     }
-    let mut changes = resources::save_log(store, &mut log, done.as_deref(), made);
-    if is_known {
-        let mut field_times = log.field_times.clone();
-        times::mark(&mut field_times, &before, &log, body, made, time_group);
-        if log.done_sections != before.done_sections || (body.get("exercises").is_some() && !rows.changes.is_empty()) {
-            times::set(&mut field_times, STUDY, made);
-        }
-        log.field_times = field_times;
-    }
+    let mut changes = resources::save_log(store, &mut log, done.as_deref());
     changes.push(Change::put(log));
     changes.extend(rows.changes);
     store.apply(changes)
@@ -266,7 +243,7 @@ fn keep_rows(store: &Store, log: &Log) -> Rows {
 }
 
 /// Adds a log with its exercises and returns its ID. The same `operation` again gives the same log.
-pub fn create(store: &mut Store, body: &Value, operation: Option<&str>, made: MadeAt) -> Result<String> {
+pub fn create(store: &mut Store, body: &Value, operation: Option<&str>) -> Result<String> {
     let id = operation.map_or_else(new_id, |key| id_of(&format!("log/{key}")));
     if store.logs().contains_key(&id) {
         return Ok(id);
@@ -287,16 +264,15 @@ pub fn create(store: &mut Store, body: &Value, operation: Option<&str>, made: Ma
         operation_id: operation.map(String::from),
         created_at: now,
         updated_at: now,
-        field_times: Default::default(),
         other: Default::default(),
     };
-    save(store, log, body, operation, made)?;
+    save(store, log, body, operation)?;
     Ok(id)
 }
 
-pub fn update(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<()> {
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<()> {
     let log = find(store, id)?.clone();
-    save(store, log, body, None, made)
+    save(store, log, body, None)
 }
 
 /// The logs that a request names. A missing one stops the request, so it changes all or none.
@@ -320,11 +296,6 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
     let count = logs.len();
     let mut changes = Vec::new();
     for mut log in logs {
-        for (field, is_set) in [("date", date.is_some()), ("topics", !topics.is_empty())] {
-            if is_set {
-                times::set(&mut log.field_times, field, None);
-            }
-        }
         log.date = date.unwrap_or(log.date);
         let new: Vec<String> = topics.iter().filter(|topic| !log.topics.contains(topic)).cloned().collect();
         log.topics.extend(new);

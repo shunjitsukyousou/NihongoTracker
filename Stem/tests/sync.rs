@@ -331,7 +331,7 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     let app = computer();
     let algebra = app.topic("Math/Algebra").await;
     let entry = |kind: &str, id: &str, body: Value| json!({ "kind": kind, "id": id, "s": "8999999999999999-x", "b": body });
-    let body = json!({ "_id": algebra, "name": "Algebra", "parents": [app.topic("Math").await], "icon": "sigma" });
+    let body = json!({ "_id": algebra, "name": "Algebra", "parents": [app.topic("Math").await], "icon": "sigma", "fieldTimes": { "name": "2026-12-22T00:00:00Z" } });
     let entries = [
         entry("topic", &algebra, body),
         entry("goal", "g", json!({ "_id": "g" })),
@@ -347,6 +347,8 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     let sent = store.pending(100).unwrap().into_iter().map(|(_, text)| serde_json::from_str::<Value>(&text).unwrap());
     let sent = sent.into_iter().find(|entry| entry["id"] == algebra.as_str()).unwrap();
     assert_eq!((&sent["b"]["icon"], &sent["b"]["order"]), (&json!("sigma"), &json!(9)));
+    // An older version saved this field, and no version reads it now.
+    assert!(sent["b"]["fieldTimes"].is_object());
     assert!(sent["s"].as_str().unwrap() > "8999999999999999-x", "a change is newer than all known changes");
 }
 

@@ -136,7 +136,7 @@ async fn merges_two_topics() {
     let itself = json!({ "into": algebra });
     assert_eq!(app.fails("POST", &format!("/topics/{algebra}/merge"), itself).await.1, "stem.topicLoop");
 
-    // A phone can send a log that names the topic from before the merge.
+    // An older copy of the form can name the topic from before the merge.
     let late = app.call("POST", "/logs", json!({ "topics": [sequences], "minutes": 5 })).await;
     assert_eq!(late["topics"], json!([functions]));
     let unknown = json!({ "topics": ["nope"], "minutes": 5 });
