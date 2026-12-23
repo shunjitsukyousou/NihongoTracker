@@ -75,7 +75,7 @@ test('reviews exercises, takes answers back, and shows the end', async ({ page, 
   await expect(page.getByRole('heading', { name: 'Reviews done' })).toBeVisible();
   await expect(page.getByText('2 right, 1 wrong')).toBeVisible();
   await expect(page.getByText(/^\+\d+(\.\d+)? XP$/)).toBeVisible();
-  await expect(page.getByText('Next: 1 tomorrow')).toBeVisible();
+  await expect(page.getByText('Next: 3 tomorrow')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('No reviews due today')).toBeVisible();
 });

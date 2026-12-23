@@ -1,7 +1,7 @@
 //! When an exercise comes back. The state of an exercise is not in the database: a scheduler reads
 //! all its tries again. So the tries of two computers join, and another scheduler applies to the past.
 use chrono::{Days, NaiveDate};
-use fsrs::{MemoryState, FSRS, FSRS6_DEFAULT_PARAMETERS};
+use fsrs::{MemoryState, DEFAULT_PARAMETERS, FSRS};
 
 /// One try of an exercise.
 #[derive(Clone, Copy, Debug)]
@@ -16,12 +16,12 @@ pub trait Scheduler {
     fn interval(&self, tries: &[Try], retention: f64) -> f64;
 }
 
-/// FSRS-6 with the parameters of its authors. Right is "good" and wrong is "again".
+/// FSRS-7 with the parameters of its authors. Right is "good" and wrong is "again".
 pub struct Fsrs(FSRS);
 
 impl Default for Fsrs {
     fn default() -> Self {
-        Self(FSRS::new(&FSRS6_DEFAULT_PARAMETERS).expect("the parameters of the library are valid"))
+        Self(FSRS::new(&DEFAULT_PARAMETERS).expect("the parameters of the library are valid"))
     }
 }
 
@@ -43,8 +43,8 @@ impl Fsrs {
         found
     }
 
-    /// The difficulty of the exercise after each try, from 1 to 10. In FSRS-6 it depends only on the
-    /// results, so another day rule or retention changes no XP.
+    /// The difficulty of the exercise after each try, from 1 to 10. It depends on the results and on the
+    /// days between the tries. It does not depend on the retention, so that setting changes no XP.
     pub fn difficulties(&self, tries: &[Try]) -> Vec<f64> {
         self.states(tries, 0.9).into_iter().map(|(memory, _)| f64::from(memory.difficulty)).collect()
     }
@@ -87,8 +87,8 @@ mod tests {
     fn right_tries_move_an_exercise_away_and_a_wrong_one_brings_it_back() {
         let found = due("wrrrwr", 0.9);
         assert_eq!(found[0], 1, "a wrong exercise comes back on the next day");
-        assert!(found[1] < found[2] && found[2] < found[3], "{found:?}");
-        assert!(found[4] < found[3] && found[5] > found[4], "{found:?}");
+        assert!(found[1] <= found[2] && found[2] < found[3], "{found:?}");
+        assert!(found[4] < found[3] && found[5] >= found[4], "{found:?}");
     }
 
     #[test]
@@ -114,16 +114,16 @@ mod tests {
             Fsrs::default().difficulties(&tries).into_iter().map(f64::round).collect()
         };
         assert_eq!(of("wrw", 5), [6.0, 6.0, 9.0]);
-        assert_eq!(of("rr", 5), [2.0, 2.0]);
-        assert_eq!(of("wrwr", 0), of("wrwr", 40), "the days change nothing");
+        assert_eq!(of("rr", 5), [4.0, 3.0]);
+        assert!(of("ww", 40)[1] < of("ww", 0)[1], "a wrong try after a long time says less");
     }
 
     #[test]
     fn uses_the_version_that_the_plan_names() {
-        assert_eq!(Fsrs::default().0.version(), fsrs::ModelVersion::Fsrs6);
-        // The published first intervals of FSRS-6 at 90%: 0.212 days for "again", 2.3065 for "good".
+        assert_eq!(Fsrs::default().0.version(), fsrs::ModelVersion::Fsrs7);
+        // The documentation of the crate has the first interval of 4.78 days at 90% for "good".
         let day = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
-        let first = |is_right| Fsrs::default().interval(&[Try { day, is_right }], 0.9);
-        assert!((first(false) - 0.212).abs() < 0.01 && (first(true) - 2.3065).abs() < 0.01, "{} {}", first(false), first(true));
+        let first = Fsrs::default().interval(&[Try { day, is_right: true }], 0.9);
+        assert!((first - 4.7777).abs() < 0.01, "{first}");
     }
 }

@@ -4,18 +4,13 @@ Work that is decided or known, and not built yet. Take an item out when it is do
 
 ## Check by hand first
 
-Nobody has tried these outside the automatic tests yet.
+Nobody has tried this outside the automatic tests yet. The owner did the other checks on 2026-12-23 and found no problems.
 
 - [ ] The app in the browser of a real phone: the code, a log, a review, both timers, and the page on the home screen.
-- [ ] A book search with Open Library, and one with Google Books and a key. The tests use answers that follow the documentation.
-- [ ] The Windows build of `stem-screens`.
-- [ ] A sync of STEM data between two computers through GitHub.
-- [ ] One pass with real data: a book with a pasted table of contents, exercises 1 to 8 with two wrong, number 3 again, an edit of the log, and the numbers on the resource, topic, and exercise pages.
 
 ## After phase 5
 
 - [ ] FSRS parameters from your own reviews
-- [ ] FSRS-7. The `fsrs` crate has it, and the plan names FSRS-6. A change is one line in `Stem/src/scheduler.rs`, and it moves all due days
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
 
 ## Ideas to build

@@ -50,7 +50,7 @@ The numbers are the ones of the second list of questions.
 | 13 | Results | Right or wrong. "Used the solution" counts as wrong |
 | 15 | Editing later | You can change a result after saving |
 | 16 | Session timer | Later (replaced in the sixth round by the problem timer, part 4) |
-| 17 | Scheduler | FSRS-6 now. RWKV later, when it can run (part 3) |
+| 17 | Scheduler | FSRS-7 since 2026-12-23, FSRS-6 before. RWKV later, when it can run (part 3) |
 | 18 | Swappable scheduler | The review state comes from the attempts, so a new scheduler changes past intervals |
 | 19 | Unsure | An "unsure" toggle puts a right exercise in reviews |
 | 20 | Grades | Right and Wrong only |
@@ -328,7 +328,7 @@ A redo in a log counts as a review. So a due exercise that you solve again durin
 
 ### Scheduler
 
-- **FSRS-6**, through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). Right maps to Good, and wrong maps to Again. Desired retention is a setting, default 0.9. Default parameters apply until there are enough reviews to fit your own.
+- **FSRS-7** (FSRS-6 until 2026-12-23), through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). Right maps to Good, and wrong maps to Again. Desired retention is a setting, default 0.9. Default parameters apply until there are enough reviews to fit your own.
 - The scheduler is behind one Rust trait: it gets the attempts of an exercise and gives the probability of recall now and the next due date. A second scheduler only needs a new implementation of this trait.
 
 ### RWKV (anki-rwkv)
