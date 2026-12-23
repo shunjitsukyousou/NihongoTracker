@@ -37,7 +37,7 @@ pub fn of_tries(store: &Store, scheduler: &Fsrs, exercise: &Exercise, attempts: 
     attempts.iter().zip(base).map(|(attempt, base)| if is_right(attempt) { base as f64 * multiplier } else { 0.0 }).collect()
 }
 
-/// The XP of a right try after the tries that an exercise has, so the phone can show it at once.
+/// The XP that the next try of an exercise gives when it is right.
 pub fn of_next_try(store: &Store, scheduler: &Fsrs, tried: &Tried) -> f64 {
     let tries = tried.attempts.iter().map(|attempt| Try { day: attempt.date.date_naive(), is_right: attempt.result == Outcome::Right });
     let difficulty = scheduler.difficulties(&tries.collect::<Vec<_>>()).last().map_or(0.0, |value| value.round());

@@ -21,7 +21,6 @@ pub type DayOf = Box<dyn Fn(DateTime<Utc>) -> NaiveDate>;
 const RETENTION: f64 = 0.9;
 /// Below 80%, most reviews fail. Above 95%, the number of reviews grows very fast.
 const RETENTION_RANGE: std::ops::RangeInclusive<f64> = 0.8..=0.95;
-/// The phone keeps the reviews of the coming days for a time without the computer.
 const MAX_DAYS: usize = 30;
 
 /// Finds the due day of an exercise.

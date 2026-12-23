@@ -25,17 +25,9 @@ pub fn with(store: Store) -> Computer {
 
 impl Computer {
     pub async fn send(&self, method: &str, path: &str, key: Option<&str>, body: Value) -> (u16, Value) {
-        self.send_late(method, path, key, None, body).await
-    }
-
-    /// Sends a change that the user made some minutes ago on a phone.
-    pub async fn send_late(&self, method: &str, path: &str, key: Option<&str>, minutes: Option<i64>, body: Value) -> (u16, Value) {
         let mut request = Request::builder().method(method).uri(path).header("content-type", "application/json");
         if let Some(key) = key {
             request = request.header("idempotency-key", key);
-        }
-        if let Some(minutes) = minutes {
-            request = request.header("x-change-age", minutes * 60_000);
         }
         let response = self.app.clone().oneshot(request.body(Body::from(body.to_string())).unwrap()).await.unwrap();
         let status = response.status().as_u16();

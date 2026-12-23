@@ -8,8 +8,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::times::Times;
-
 type Other = Map<String, Value>;
 
 /// A 24 digit hex ID with the time first, as in `Server/`.
@@ -85,9 +83,6 @@ pub struct Topic {
     pub deleted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merged_into: Option<String>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -124,9 +119,6 @@ pub struct Resource {
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
     pub updated_at: DateTime<Utc>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -162,9 +154,6 @@ pub struct Section {
     /// Hides the section. Its logs and exercises keep it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deleted: bool,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -202,9 +191,6 @@ pub struct Log {
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
     pub updated_at: DateTime<Utc>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -295,9 +281,6 @@ pub struct Exercise {
     pub retired: bool,
     #[serde(default)]
     pub note: String,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }

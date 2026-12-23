@@ -16,7 +16,6 @@ mod scheduler;
 mod seeds;
 mod stats;
 mod store;
-mod times;
 mod topics;
 mod views;
 mod xp;

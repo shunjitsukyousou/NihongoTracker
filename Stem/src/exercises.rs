@@ -14,7 +14,6 @@ use crate::resources;
 use crate::reviews::Schedule;
 use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
-use crate::times::{self, MadeAt};
 use crate::topics::{self, Tree};
 use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
 use crate::xp;
@@ -308,17 +307,6 @@ fn read_seconds(value: &Value) -> Result<Option<i64>> {
     input::whole(value, "seconds", 0, MAX_SECONDS)
 }
 
-/// Sets the fields of a request, without the ones that a later change set.
-fn merge(store: &Store, exercise: &mut Exercise, body: &Value, made: MadeAt) -> Result<()> {
-    let before = exercise.clone();
-    let mut field_times = before.field_times.clone();
-    let body = times::newer(&field_times, body, made, |field| field);
-    change(store, exercise, &body)?;
-    times::mark(&mut field_times, &before, exercise, &body, made, |field| field);
-    exercise.field_times = field_times;
-    Ok(())
-}
-
 /// The rows of a log request, as changes of exercises and attempts.
 pub struct Rows {
     pub changes: Vec<Change>,
@@ -334,7 +322,6 @@ pub struct RowsOf<'a> {
     pub resource: Option<&'a str>,
     /// Gives the attempts of a repeated save the same IDs.
     pub operation: Option<&'a str>,
-    pub made: MadeAt,
 }
 
 /// The exercise of a row. A row names it by its place, by its ID, or by the attempt that it had.
@@ -369,12 +356,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
     let mut attempts: Vec<Attempt> = Vec::new();
     for (order, row) in (0..).zip(rows) {
         let old = match row["attemptId"].as_str() {
-            Some(id) => match before.iter().find(|attempt| attempt.id == id) {
-                Some(attempt) => Some(*attempt),
-                // The attempt went while the change waited on a phone, so the row is a new one.
-                None if of.made.is_some() => None,
-                None => return Err(attempt_not_found()),
-            },
+            Some(id) => Some(*before.iter().find(|attempt| attempt.id == id).ok_or_else(attempt_not_found)?),
             None => None,
         };
         let id = match (old, of.operation) {
@@ -410,7 +392,6 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
                     unsure: false,
                     retired: false,
                     note: String::new(),
-                    field_times: Default::default(),
                     other: Default::default(),
                 }
             }
@@ -418,11 +399,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         if let Some(place) = place {
             exercise.place = place;
         }
-        if exercise.difficulty == 0 {
-            change(store, &mut exercise, &fields)?;
-        } else {
-            merge(store, &mut exercise, &fields, of.made)?;
-        }
+        change(store, &mut exercise, &fields)?;
         let result = match (row.get("result"), old) {
             (None, Some(old)) => old.result,
             _ => read_result(&row["result"])?,
@@ -461,13 +438,13 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
 
 /// Changes an exercise and returns its ID. Another place gives another ID, and the attempts move
 /// with it. With `join`, the exercise at the new place gets the attempts.
-pub fn update(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<String> {
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let (exercise, attempts): (Exercise, Vec<Attempt>) = {
         let tried = find(store, id)?;
         (tried.exercise.clone(), tried.attempts.into_iter().cloned().collect())
     };
     let mut changed = exercise.clone();
-    merge(store, &mut changed, body, made)?;
+    change(store, &mut changed, body)?;
     let place = match body.get("where").filter(|place| !place.is_null()) {
         Some(value) => read_place(store, value, exercise.place.resource_id.as_deref())?,
         None => exercise.place.clone(),

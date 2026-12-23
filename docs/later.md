@@ -34,7 +34,7 @@ Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead y
 
 ## Smaller things
 
-- [ ] **Late changes in `Stem/`:** only the Android app, which is gone, sent the header `X-Change-Age` and gave new records their IDs. `times.rs`, `fieldTimes`, and the rules for these IDs can go. First check that the GitHub sync and saved records do not need `fieldTimes`.
+- [ ] **`nextXp` in `Stem/`:** the server still sends the XP of the next try with each exercise. Only the Android app, which is gone, used it, so the field and `xp::of_next_try` can go.
 
 ## Not planned
 
