@@ -39,6 +39,62 @@ export interface Study {
   };
 }
 
+type Sides = Record<'languages' | 'stem', number>;
+
+/** What both sides have together in a year. Keep the fields equal to `both` in Server/src/wrapped.rs. */
+export interface StudyWrapped {
+  year: number;
+  availableYears: number[];
+  daysInYear: number;
+  minutes: Sides;
+  xp: Sides;
+  /** Null when the year before had no study. */
+  previousMinutes: number | null;
+  daysActive: number;
+  daysWithBoth: number;
+  monthsActive: number;
+  /** The longest row of days with study on both sides. */
+  longestStreak: number;
+  mostActiveDay: { date: string; minutes: number } | null;
+  level: { start: number; end: number };
+  /** The minutes of the twelve months. */
+  monthly: Sides[];
+}
+
+export async function getStudyWrappedFn(year?: number) {
+  return (await api.get<StudyWrapped>('study/wrapped', { params: { year } })).data;
+}
+
+/** A goal for the time of both sides. Keep the fields equal to Server/src/study_goals.rs. */
+export interface StudyGoal {
+  _id: string;
+  period: 'daily' | 'weekly';
+  /** All times are in minutes. */
+  target: number;
+  languages: number;
+  stem: number;
+  progress: number;
+}
+
+export type StudyGoalChange = Pick<StudyGoal, 'period' | 'target'>;
+
+export async function getStudyGoalsFn() {
+  const { data } = await api.get<StudyGoal[]>('study/goals');
+  return data;
+}
+
+export async function addStudyGoalFn(goal: StudyGoalChange) {
+  await api.post('study/goals', goal);
+}
+
+export async function updateStudyGoalFn(id: string, goal: StudyGoalChange) {
+  await api.patch(`study/goals/${id}`, goal);
+}
+
+export async function deleteStudyGoalFn(id: string) {
+  await api.delete(`study/goals/${id}`);
+}
+
 export async function getStudyFn() {
   const { data } = await api.get<Study>('study');
   return data;

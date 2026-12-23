@@ -28,13 +28,16 @@ cargo clippy --all-targets
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
 | `reviews.rs` | The exercises that are due, and the settings |
-| `scheduler.rs` | The trait of a scheduler, and FSRS-6 from the crate `fsrs` |
+| `scheduler.rs` | The trait of a scheduler, and FSRS-7 from the crate `fsrs` |
+| `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
+| `export.rs` | The CSV files of the logs and of the tries. No import reads them, because a backup has all data |
+| `insights.rs` | The right answers and the speed of the last twelve months |
+| `wrapped.rs` | The summary of a year |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
-| `times.rs` | The moments of the changes of each field, for changes that arrive late |
 | `input.rs`, `error.rs` | Reading of request fields, and errors |
 
 ## Rules
@@ -63,18 +66,15 @@ cargo clippy --all-targets
 - `Place::exercise_id` makes the ID of an exercise from its resource, section, and number. So the same number is the same exercise on all computers. Never change this function.
 - An exercise without a number has a text. A later try of it names `exerciseId`.
 - An attempt names its log in `logId`. An attempt from the review screen has none.
+- A wrong attempt can have a `cause`: `concept`, `calculation`, or `misread`. A change to right removes it. `/stats` counts the wrong tries and their time by cause, and it gives the tries without one as null.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
 
-### Late changes
+### The year
 
-The Android app used these rules to send changes that had waited on the phone. The app is gone, and nothing sends the header now.
-
-- A client sends a change with its age in `X-Change-Age` (milliseconds). `fieldTimes` of a record has the moment of the newest change of each field. A field keeps the change that the user made last, also when an older one arrives after it (`times.rs`). A change without the header is a change of now.
-- The status of a section uses `statusAt` for this. The resource, sections, and exercises of a log have one time together (`study`), and its two page fields too.
-- A record that was deleted stays deleted. A late change of it gets 404.
-- A client can give its new records an `_id` of 24 hex digits (`ids` for a table of contents), so a log can name them before the server has them. The same ID again adds nothing.
-- A new topic with an ID joins a topic with the same name at the same place (`mergedInto`).
+- `finishedAt` of a resource is the moment when its status changed to `finished`. A resource without it (from an older version, or new and finished at once) was finished on the day of its last log.
+- A section was done on the day of the last log that finished it, or at `statusAt`.
+- The levels of the year use the level curve of the host (`Stem::with_levels`), because this crate has none.
 
 ### Reviews
 
@@ -82,6 +82,15 @@ The Android app used these rules to send changes that had waited on the phone. T
 - The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
 - A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
 - The desired retention is one record (`settings`), which all computers share.
+
+### Goals
+
+- A goal has a metric (`minutes` or `exercises`), a period (`daily`, `weekly`, or `dated`), a target, and an optional topic. Only one daily and one weekly goal of each metric exists for a topic.
+- A goal with a date has a first and a last day, which both count. It can have a resource in place of a topic. The goal stays when the resource is deleted.
+- `perDay` divides what was missing at the start of today by the days that are left, so study of today does not change it. A goal is on track when it has the even part of the days before today.
+- The minutes are the time of the logs and of the reviews without a log. The exercises are all tries, also repeated ones and reviews.
+- A goal of a topic counts the topics below it. When the topic goes, the goal follows the tree: to the target of a merge, or to the parent.
+- The progress is not in the database. The day follows the day rule of the user, and `Server/` gives the first day of the week with `Stem::with_week`.
 
 ### XP
 
@@ -147,6 +156,9 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/export/logs`, `/export/tries` | `GET`, as CSV |
+| `/insights` | `GET` |
+| `/wrapped` | `GET` with `year`. Without it, the year of now |
 | `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
 | `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 

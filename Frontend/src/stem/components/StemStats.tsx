@@ -8,6 +8,7 @@ import PeriodPicker from '../../components/PeriodPicker';
 import StreakList from '../../components/StreakList';
 import TimeChart from '../../components/TimeChart';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
@@ -19,20 +20,45 @@ import { numberText } from '../../utils/numberText';
 import { chartBuckets, type DayRange } from '../../utils/period';
 import { plural } from '../../utils/plural';
 import { zonedDayTimeToUtc } from '../../utils/timezone';
-import { accuracyText, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
+import { accuracyText, CAUSE_LABELS, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemResources, useStemTopics } from '../queries';
 import type { TopicTree } from '../topicTree';
-import { RESOURCE_KINDS, type StatsDay, type StemStats as Stats, type StemTopic, type TopicStats } from '../types';
+import { RESOURCE_KINDS, type CauseStats, type StatsDay, type StemStats as Stats, type StemTopic, type TopicStats } from '../types';
 import { useAddressFilters } from '../useAddressFilters';
+import StemInsights from './StemInsights';
 import TopicDot from './TopicDot';
 import TopicFilter from './TopicFilter';
 
 const SHOWN_ROWS = 8;
 const partText = (part: number, all: number) => accuracyText({ tried: all, right: part }) ?? '-';
 
-/** The STEM statistics of a period, with filters in the address. */
+/** The STEM statistics, and the insights. The address has the open part, as for the languages. */
 export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean }) {
+  const { params, set } = useAddressFilters();
+  const isInsights = params.get('tab') === 'insights';
+  return (
+    <div className="space-y-6">
+      <div className="join" role="group" aria-label="Part of the statistics">
+        {[false, true].map((insights) => (
+          <button
+            key={String(insights)}
+            type="button"
+            aria-pressed={insights === isInsights}
+            className={insights === isInsights ? BTN.segmentActive : BTN.segment}
+            onClick={() => set('tab', insights ? 'insights' : null)}
+          >
+            {insights ? 'Insights' : 'Overview'}
+          </button>
+        ))}
+      </div>
+      {isInsights ? <StemInsights /> : <Overview hasPeriod={hasPeriod} />}
+    </div>
+  );
+}
+
+/** The numbers of a period, with filters in the address. */
+function Overview({ hasPeriod }: { hasPeriod: boolean }) {
   const { today, period, range, requested, typed, setPeriod } = usePeriod();
   const { params, set } = useAddressFilters();
   const { data: resources = [] } = useStemResources();
@@ -93,7 +119,7 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
 }
 
 function Report({ stats, tree, range, today }: { stats: Stats; tree: TopicTree; range: DayRange; today: string }) {
-  const { totals, days, due, resources, weakSections, hardest, neglected } = stats;
+  const { totals, days, due, resources, weakSections, hardest, causes, neglected } = stats;
   const { formatDateOnly, timezone } = useDateFormatting();
   const { primary } = useThemeColors(1);
   const cards = [
@@ -172,6 +198,7 @@ function Report({ stats, tree, range, today }: { stats: Stats; tree: TopicTree; 
             ],
           }))}
         />
+        <Causes causes={causes} />
         <Table
           title="Hardest sections"
           rows={weakSections.map((section) => ({
@@ -253,6 +280,38 @@ function AccuracyChart({ days, from, to }: { days: StatsDay[]; from: string; to:
         }}
       />
     </div>
+  );
+}
+
+/** The wrong tries by their reason, with the part of the marked ones that each reason has. */
+function Causes({ causes }: { causes: CauseStats[] }) {
+  const marked = causes.filter(({ cause }) => cause);
+  const all = marked.reduce((sum, { wrong }) => sum + wrong, 0);
+  if (!all) return null;
+  const unmarked = causes.find(({ cause }) => !cause)?.wrong ?? 0;
+  return (
+    <Box title="Why it went wrong">
+      <ul className="space-y-3">
+        {marked.map(({ cause, wrong, minutes }) => (
+          <li key={cause} className="space-y-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+              <span className="font-medium">{CAUSE_LABELS[cause!] ?? cause}</span>
+              <span className="text-xs text-base-content/70 tabular-nums">
+                {[`${wrong} ${plural(wrong, 'try', 'tries')}`, partText(wrong, all), minutes > 0 && minutesText(minutes)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+            <progress className="progress progress-error w-full" value={wrong} max={all} aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+      {unmarked > 0 && (
+        <p className="text-xs text-base-content/70">
+          {unmarked} wrong {plural(unmarked, 'try has', 'tries have')} no reason yet.
+        </p>
+      )}
+    </Box>
   );
 }
 

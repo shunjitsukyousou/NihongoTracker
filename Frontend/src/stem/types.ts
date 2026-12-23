@@ -40,6 +40,26 @@ export const SECTION_STATUSES = [
 ] as const;
 export type SectionStatus = (typeof SECTION_STATUSES)[number];
 
+export const WRONG_CAUSES = [
+  'concept',
+  'calculation',
+  'misread',
+] as const;
+export type WrongCause = (typeof WRONG_CAUSES)[number];
+
+export const GOAL_METRICS = [
+  'minutes',
+  'exercises',
+] as const;
+export type GoalMetric = (typeof GOAL_METRICS)[number];
+
+export const GOAL_PERIODS = [
+  'daily',
+  'weekly',
+  'dated',
+] as const;
+export type GoalPeriod = (typeof GOAL_PERIODS)[number];
+
 export type Pages = {
   from: number;
   to: number;
@@ -248,8 +268,6 @@ export type StemExercise = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -273,6 +291,8 @@ export type StemAttempt = {
   origin: AttemptOrigin;
   source: AttemptSource;
   seconds: number | null;
+  /** Why a wrong try went wrong. Null for a right one, and when the user did not say it. */
+  cause: WrongCause | null;
   xp: number;
 };
 
@@ -286,8 +306,6 @@ export type StemExerciseDetail = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -311,8 +329,6 @@ export type AddedAttempt = {
   lastDate: string;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
-  /** The XP of a right try now. */
-  nextXp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
   sectionName: string | null;
@@ -354,6 +370,8 @@ export type StemLogRow = {
   result: AttemptResult;
   source: AttemptSource;
   seconds: number | null;
+  /** Why a wrong try went wrong. Null for a right one, and when the user did not say it. */
+  cause: WrongCause | null;
   xp: number;
   where: ExercisePlace;
   resourceTitle: string | null;
@@ -461,6 +479,14 @@ export type WeakSection = {
   right: number;
 };
 
+/** The wrong tries of a period that went wrong for one reason. */
+export type CauseStats = {
+  cause: WrongCause | null;
+  wrong: number;
+  /** The time of these tries. A try without a time gives nothing. */
+  minutes: number;
+};
+
 export type HardExercise = {
   /** The wrong tries of the period. */
   wrong: number;
@@ -485,6 +511,8 @@ export type StemStats = {
   resources: Array<ResourceStats>;
   weakSections: Array<WeakSection>;
   hardest: Array<HardExercise>;
+  /** The most frequent one comes first. Null, for the tries without a cause, comes last. */
+  causes: Array<CauseStats>;
   /** The topics without study in the last 30 days, in no matter which period. */
   neglected: Array<NeglectedTopic>;
 };
@@ -574,6 +602,8 @@ export type LogRowInput = {
   exerciseId?: string;
   result?: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
   where?: PlaceInput;
   topics?: Array<string>;
   difficulty?: Rating;
@@ -613,14 +643,120 @@ export type LogsChange = {
 export type NewAttempt = {
   result: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
   date?: string;
 };
 
 export type AttemptChange = {
   result?: AttemptResult;
   seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
 };
 
 export type SettingsChange = {
   desiredRetention?: number;
+};
+
+export type InsightMonth = {
+  /** Such as `2026-12`. */
+  month: string;
+  /** The first tries. */
+  exercises: number;
+  right: number;
+  /** All later tries. */
+  reviews: number;
+  reviewsRight: number;
+  /** All tries of the logs that have a time. */
+  exercisesPerHour: number | null;
+};
+
+export type WrappedDay = {
+  day: string;
+  minutes: number;
+};
+
+export type WrappedMonth = {
+  minutes: number;
+  /** The time of each subject. A log on two subjects gives a half to each. */
+  subjects: Record<string, number>;
+};
+
+export type WrappedLevel = {
+  start: number;
+  end: number;
+};
+
+export type WrappedFinished = {
+  _id: string;
+  title: string;
+};
+
+/** The STEM study of one year. */
+export type StemWrapped = {
+  year: number;
+  /** The years since the first study, newest first. */
+  availableYears: Array<number>;
+  daysInYear: number;
+  totals: StatsTotals;
+  /** The time of the year before. Null when it had no study. */
+  previousMinutes: number | null;
+  daysActive: number;
+  monthsActive: number;
+  longestStreak: number;
+  mostActiveDay: WrappedDay | null;
+  /** The levels of STEM before the first day and after the last day. */
+  level: WrappedLevel;
+  /** The twelve months. */
+  monthly: Array<WrappedMonth>;
+  /** The fields with the most time. */
+  topics: Array<TopicStats>;
+  resources: Array<ResourceStats>;
+  hardest: HardExercise | null;
+  sectionsDone: number;
+  /** The resources that the user finished, in this order. */
+  finished: Array<WrappedFinished>;
+};
+
+/** The dates of a goal, and the pace that the user needs. All days include the last one. */
+export type GoalDates = {
+  start: string;
+  end: string;
+  hasStarted: boolean;
+  /** The days from today, or from the first day when that is later. 0 after the last day. */
+  daysLeft: number;
+  /** What each of these days needs, computed at the start of today, so study of today does not change it. */
+  perDay: number;
+  today: number;
+  /** Whether the progress has the even part of the days before today. */
+  isOnTrack: boolean;
+};
+
+/** A goal with its progress of today, of this week, or of its dates. */
+export type StemGoal = {
+  _id: string;
+  metric: GoalMetric;
+  /** Null counts all STEM study, or only the resource when the goal has one. */
+  topic: string | null;
+  resource: string | null;
+  resourceTitle: string | null;
+  /** Null for a daily or a weekly goal. */
+  dates: GoalDates | null;
+  period: GoalPeriod;
+  target: number;
+  progress: number;
+};
+
+/** The fields of a goal. A new goal needs `metric`, `period`, and `target`. */
+export type GoalChange = {
+  metric?: GoalMetric;
+  period?: GoalPeriod;
+  topic?: string | null;
+  /** Only for a goal with a date. The goal has no topic then. */
+  resource?: string | null;
+  /** The first and the last day, such as `2027-03-01`. */
+  start?: string | null;
+  end?: string | null;
+  target?: number;
 };

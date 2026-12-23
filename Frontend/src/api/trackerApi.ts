@@ -306,6 +306,23 @@ export async function downloadBackupFn() {
   return data;
 }
 
+/** A backup that the server made by itself. */
+export interface SavedBackup {
+  name: string;
+  kind: 'weekly' | 'update';
+  /** Such as `2026-12-31`. */
+  day: string;
+  bytes: number;
+}
+
+export async function getSavedBackupsFn() {
+  return (await api.get<SavedBackup[]>('backup/saved')).data;
+}
+
+export async function restoreSavedBackupFn(name: string) {
+  await api.post(`backup/saved/${name}`);
+}
+
 export async function restoreBackupFn(file: File) {
   const form = new FormData();
   form.append('backup', file);
@@ -316,7 +333,7 @@ export async function restoreBackupFn(file: File) {
 }
 
 export async function exportLogsCSVFn() {
-  const { data } = await api.get(`users/export/csv`, {
+  const { data } = await api.get<Blob>(`users/export/csv`, {
     responseType: 'blob',
   });
   return data;

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
+  getStemGoalsFn,
   getStemLogsFn,
   getStemResourceFn,
   getStemResourcesFn,
@@ -34,6 +35,15 @@ export function useStemResource(id: string, enabled = true) {
     queryKey: stemKeys.resource(id),
     queryFn: () => getStemResourceFn(id),
     enabled,
+  });
+}
+
+export function useStemGoals() {
+  return useQuery({
+    queryKey: stemKeys.goals,
+    queryFn: getStemGoalsFn,
+    // The day can end while the page is open.
+    refetchInterval: 10 * 60_000,
   });
 }
 

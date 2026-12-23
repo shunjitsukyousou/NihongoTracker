@@ -331,7 +331,7 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     let app = computer();
     let algebra = app.topic("Math/Algebra").await;
     let entry = |kind: &str, id: &str, body: Value| json!({ "kind": kind, "id": id, "s": "8999999999999999-x", "b": body });
-    let body = json!({ "_id": algebra, "name": "Algebra", "parents": [app.topic("Math").await], "icon": "sigma" });
+    let body = json!({ "_id": algebra, "name": "Algebra", "parents": [app.topic("Math").await], "icon": "sigma", "fieldTimes": { "name": "2026-12-22T00:00:00Z" } });
     let entries = [
         entry("topic", &algebra, body),
         entry("goal", "g", json!({ "_id": "g" })),
@@ -347,6 +347,8 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     let sent = store.pending(100).unwrap().into_iter().map(|(_, text)| serde_json::from_str::<Value>(&text).unwrap());
     let sent = sent.into_iter().find(|entry| entry["id"] == algebra.as_str()).unwrap();
     assert_eq!((&sent["b"]["icon"], &sent["b"]["order"]), (&json!("sigma"), &json!(9)));
+    // An older version saved this field, and no version reads it now.
+    assert!(sent["b"]["fieldTimes"].is_object());
     assert!(sent["s"].as_str().unwrap() > "8999999999999999-x", "a change is newer than all known changes");
 }
 
@@ -454,6 +456,28 @@ async fn settings_sync_and_an_update_reads_the_old_files_again() {
     repository.sync(&updated);
     assert_eq!(updated.get("/settings").await["desiredRetention"], 0.85);
     drop(updated);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
+async fn an_update_finds_the_goals_that_the_last_version_skipped() {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-stem-goals-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("stem.db");
+    let mut store = Store::open(&path).unwrap();
+    let goal = json!({ "_id": "g", "metric": "minutes", "period": "daily", "target": 30, "createdAt": "2026-12-22T00:00:00.000Z" });
+    let file = [json!({ "kind": "goal", "id": "g", "s": "0000000000000001-x", "b": goal })];
+    store.apply_file("other/1", &file).unwrap();
+    drop(store);
+    // Version 2 did not know the goals.
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch("DELETE FROM documents WHERE kind = 'goal'; DELETE FROM sync_stamps WHERE key = 'goal/g'; PRAGMA user_version = 2;").unwrap();
+    drop(db);
+    let mut store = Store::open(&path).unwrap();
+    assert!(store.applied().unwrap().is_empty());
+    store.apply_file("other/1", &file).unwrap();
+    assert_eq!(common::with(store).get("/goals").await[0]["target"], 30);
     let _ = std::fs::remove_dir_all(&folder);
 }
 

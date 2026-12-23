@@ -590,7 +590,7 @@ mod tests {
             use tower::ServiceExt;
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
-            let response = stem.routes::<()>(|| crate::day::DayRule::new("UTC", 0)).oneshot(request).await.unwrap();
+            let response = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1)).oneshot(request).await.unwrap();
             serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
         }
         let remote = Memory::default();
@@ -827,7 +827,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(5)).await;
         // The digest of a computer that was off changes the owner before the first sync.
         let noon = Utc::now().date_naive().and_hms_opt(12, 0, 0).unwrap().and_utc();
-        crate::digest::run(&mut lock(&three), noon).unwrap();
+        crate::digest::run(&mut lock(&three), &crate::stem::Stem::in_memory(), noon).unwrap();
         for store in [&three, &two, &one, &two, &three] {
             run(store, &folder(), &remote).await.unwrap();
         }

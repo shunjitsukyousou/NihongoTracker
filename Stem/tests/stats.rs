@@ -106,3 +106,54 @@ async fn gives_the_days_to_the_host() {
     assert_eq!((today.minutes, today.review_minutes, today.reviews, today.reviews_right), (36.0, 6.0, 1, 0));
     assert_eq!(today.subjects, [math, physics].into());
 }
+
+#[tokio::test]
+async fn has_the_right_answers_and_the_speed_of_each_month() {
+    let Study { app, .. } = study().await;
+    let months = app.get("/insights").await;
+    let months = months.as_array().unwrap();
+    assert_eq!(months.len(), 12);
+    assert_eq!(months[11]["month"], day(0)[..7]);
+    // The study of two days ago can be in the month before.
+    let of = |days_ago: i64| months.iter().find(|month| month["month"] == day(days_ago)[..7]).unwrap();
+    let log = of(2);
+    assert_eq!((&log["exercises"], &log["right"], &log["exercisesPerHour"]), (&json!(4), &json!(2), &json!(6)));
+    assert_eq!((&of(0)["reviews"], &of(0)["reviewsRight"]), (&json!(1), &json!(0)));
+    assert_eq!((&of(60)["exercises"], &of(60)["exercisesPerHour"]), (&json!(0), &Value::Null), "a log without exercises has no speed");
+}
+
+#[tokio::test]
+async fn counts_why_the_wrong_tries_went_wrong() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let book = app.add_book(&[&algebra]).await;
+    let row = |number: i64, result: &str, cause: Value| json!({
+        "where": { "number": number }, "topics": [algebra], "difficulty": 3, "result": result, "seconds": 120, "cause": cause,
+    });
+    let rows = [
+        row(1, "wrong", json!("misread")), row(2, "wrong", json!("concept")), row(3, "wrong", json!("concept")),
+        row(4, "wrong", Value::Null), row(5, "right", json!("concept")),
+    ];
+    let log = app.call("POST", "/logs", json!({ "resourceId": book, "minutes": 10, "exercises": rows })).await;
+    assert_eq!(log["exercises"][4]["cause"], Value::Null, "a right try has no cause");
+    let causes = app.get("/stats").await["causes"].clone();
+    assert_eq!(causes, json!([
+        { "cause": "concept", "wrong": 2, "minutes": 4 },
+        { "cause": "misread", "wrong": 1, "minutes": 2 },
+        { "cause": null, "wrong": 1, "minutes": 2 },
+    ]));
+
+    let first = log["exercises"][0]["attemptId"].as_str().unwrap();
+    let path = format!("/attempts/{first}");
+    let after = app.call("PATCH", &path, json!({ "seconds": 60 })).await;
+    assert_eq!(after["attempts"][0]["cause"], "misread", "a missing field stays");
+    app.call("PATCH", &path, json!({ "result": "right" })).await;
+    let after = app.call("PATCH", &path, json!({ "result": "wrong" })).await;
+    assert_eq!(after["attempts"][0]["cause"], Value::Null, "a change to right removes it");
+    assert_eq!(app.fails("PATCH", &path, json!({ "cause": "other" })).await.0, 400);
+
+    // A change of the log that does not name the cause keeps it.
+    let ids: Vec<Value> = log["exercises"].as_array().unwrap().iter().map(|row| json!({ "attemptId": row["attemptId"] })).collect();
+    let saved = app.call("PATCH", &format!("/logs/{}", id(&log)), json!({ "exercises": ids })).await;
+    assert_eq!(saved["exercises"][1]["cause"], "concept");
+}

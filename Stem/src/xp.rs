@@ -3,6 +3,8 @@
 //! resources, and the tries of all computers.
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, NaiveDate, Utc};
+
 use crate::exercises::{self, Tried};
 use crate::model::{Attempt, Exercise, Outcome};
 use crate::scheduler::{Fsrs, Try};
@@ -35,13 +37,6 @@ pub fn of_tries(store: &Store, scheduler: &Fsrs, exercise: &Exercise, attempts: 
     }
     let multiplier = multiplier(store, exercise);
     attempts.iter().zip(base).map(|(attempt, base)| if is_right(attempt) { base as f64 * multiplier } else { 0.0 }).collect()
-}
-
-/// The XP of a right try after the tries that an exercise has, so the phone can show it at once.
-pub fn of_next_try(store: &Store, scheduler: &Fsrs, tried: &Tried) -> f64 {
-    let tries = tried.attempts.iter().map(|attempt| Try { day: attempt.date.date_naive(), is_right: attempt.result == Outcome::Right });
-    let difficulty = scheduler.difficulties(&tries.collect::<Vec<_>>()).last().map_or(0.0, |value| value.round());
-    difficulty * multiplier(store, tried.exercise)
 }
 
 /// The XP of some exercises of one resource at each level that the resource can have.
@@ -98,6 +93,17 @@ impl Xp {
 pub fn read(store: &Store) -> Xp {
     let tried = exercises::tried(store);
     Xp::new(&Tree::new(store.topics()), tried.iter().map(|tried| (tried.exercise, tried.xp.iter().sum())))
+}
+
+/// The XP of the tries of each day.
+pub fn by_day(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTreeMap<NaiveDate, f64> {
+    let mut days: BTreeMap<NaiveDate, f64> = BTreeMap::new();
+    for tried in exercises::tried(store) {
+        for (attempt, xp) in tried.attempts.iter().zip(&tried.xp) {
+            *days.entry(day_of(attempt.date)).or_default() += xp;
+        }
+    }
+    days
 }
 
 /// Adds XP to a topic and to the topics between it and its subject.

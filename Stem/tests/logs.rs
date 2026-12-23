@@ -196,7 +196,7 @@ async fn adds_changes_and_undoes_attempts() {
     let path = format!("/exercises/{}", log["exercises"][0]["exerciseId"].as_str().unwrap());
     let review = json!({ "result": "right", "seconds": 200 });
     for _ in 0..2 {
-        // A phone sends the same answer again when it got no response.
+        // The browser sends the same answer again when it got no response.
         let (status, exercise) = app.send("POST", &format!("{path}/attempts"), Some("review-1"), review.clone()).await;
         assert_eq!(status, 201);
         assert_eq!(names(&exercise["attempts"], "source"), ["first", "review"]);

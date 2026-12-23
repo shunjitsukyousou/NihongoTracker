@@ -8,8 +8,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::times::Times;
-
 type Other = Map<String, Value>;
 
 /// A 24 digit hex ID with the time first, as in `Server/`.
@@ -85,9 +83,6 @@ pub struct Topic {
     pub deleted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merged_into: Option<String>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -117,6 +112,9 @@ pub struct Resource {
     pub topics: Vec<String>,
     pub level: i64,
     pub status: String,
+    /// The moment when the status changed to `finished`. It says nothing with another status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<DateTime<Utc>>,
     /// Hides the resource. Its logs and exercises keep it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deleted: bool,
@@ -124,9 +122,6 @@ pub struct Resource {
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
     pub updated_at: DateTime<Utc>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -162,9 +157,6 @@ pub struct Section {
     /// Hides the section. Its logs and exercises keep it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deleted: bool,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -202,9 +194,6 @@ pub struct Log {
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
     pub updated_at: DateTime<Utc>,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -247,6 +236,34 @@ pub struct Settings {
     pub other: Other,
 }
 
+/// An amount of STEM study that the user wants to reach each day, each week, or until a date.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Goal {
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// `minutes` or `exercises`.
+    pub metric: String,
+    /// `None` counts all STEM study.
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// Only a goal with a date can have a resource. It has no topic then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource: Option<String>,
+    /// `daily`, `weekly`, or `dated`.
+    pub period: String,
+    /// The first and the last day of a goal with a date. Both count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<NaiveDate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<NaiveDate>,
+    pub target: i64,
+    #[serde(with = "date")]
+    pub created_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 /// A problem that the user tried. It exists for the user only while it has an attempt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -267,9 +284,6 @@ pub struct Exercise {
     pub retired: bool,
     #[serde(default)]
     pub note: String,
-    /// The moments of the newest changes of the fields, see `times.rs`.
-    #[serde(default, skip_serializing_if = "Times::is_empty")]
-    pub field_times: Times,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -307,6 +321,9 @@ pub struct Attempt {
     pub origin: Origin,
     #[serde(default)]
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. A right try has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
     #[serde(flatten)]
     pub other: Other,
 }

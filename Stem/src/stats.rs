@@ -5,16 +5,16 @@
 //! splits as in `xp.rs`.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{Days, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, Utc};
 
 use crate::exercises::{self, Tried};
 use crate::logs;
 use crate::model::{Attempt, Log, Outcome};
 use crate::resources;
-use crate::reviews::{self, DayOf, Schedule};
+use crate::reviews::{self, Schedule};
 use crate::store::Store;
 use crate::topics::Tree;
-use crate::views::{DueDay, HardExercise, NeglectedTopic, ResourceStats, StatsDay, StatsTotals, StemStats, TopicStats, WeakSection};
+use crate::views::{CauseStats, DueDay, HardExercise, NeglectedTopic, ResourceStats, StatsDay, StatsTotals, StemStats, TopicStats, WeakSection};
 use crate::xp;
 
 const DUE_DAYS: u64 = 30;
@@ -38,16 +38,16 @@ pub struct StudyDay {
     pub subjects: BTreeSet<String>,
 }
 
-fn is_right(attempt: &Attempt) -> bool {
+pub fn is_right(attempt: &Attempt) -> bool {
     attempt.result == Outcome::Right
 }
 
-fn review_minutes(attempt: &Attempt) -> f64 {
+fn minutes_of(attempt: &Attempt) -> f64 {
     attempt.seconds.unwrap_or(0) as f64 / 60.0
 }
 
 /// All days with a log or a review.
-pub fn days(store: &Store, day_of: &DayOf) -> BTreeMap<NaiveDate, StudyDay> {
+pub fn days(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTreeMap<NaiveDate, StudyDay> {
     let (tree, tried) = (Tree::new(store.topics()), exercises::tried(store));
     let mut found: BTreeMap<NaiveDate, StudyDay> = BTreeMap::new();
     for (log, topics) in logs::with_topics(store, &tree, &tried) {
@@ -58,8 +58,8 @@ pub fn days(store: &Store, day_of: &DayOf) -> BTreeMap<NaiveDate, StudyDay> {
     for tried in &tried {
         for attempt in tried.attempts.iter().filter(|attempt| attempt.log_id.is_none()) {
             let day = found.entry(day_of(attempt.date)).or_default();
-            day.minutes += review_minutes(attempt);
-            day.review_minutes += review_minutes(attempt);
+            day.minutes += minutes_of(attempt);
+            day.review_minutes += minutes_of(attempt);
             day.reviews += 1;
             day.reviews_right += usize::from(is_right(attempt));
             day.subjects.extend(tree.subjects(&tried.exercise.topics).into_iter().map(String::from));
@@ -132,7 +132,7 @@ fn pages_of(log: &Log) -> i64 {
     log.pages.map(|pages| pages.to - pages.from + 1).or(log.page_count).unwrap_or(0)
 }
 
-fn per_hour(count: f64, minutes: f64) -> Option<f64> {
+pub fn per_hour(count: f64, minutes: f64) -> Option<f64> {
     (count > 0.0 && minutes > 0.0).then(|| count * 60.0 / minutes)
 }
 
@@ -197,6 +197,7 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
     let mut log_tries: HashMap<&str, usize> = HashMap::new();
     let mut in_period: Vec<(&Tried, f64)> = Vec::new();
     let mut hardest: Vec<(usize, &Tried)> = Vec::new();
+    let mut causes: BTreeMap<Option<&str>, (usize, f64)> = BTreeMap::new();
     for (tried, topics) in &tried {
         let (mut xp, mut wrong) = (0.0, 0);
         for (index, attempt) in tried.attempts.iter().enumerate() {
@@ -206,10 +207,15 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
             }
             sums.add_try(day, tried, index, topics);
             xp += tried.xp[index];
-            wrong += usize::from(!is_right(attempt));
+            if !is_right(attempt) {
+                wrong += 1;
+                let (count, minutes) = causes.entry(attempt.cause.as_deref()).or_default();
+                *count += 1;
+                *minutes += minutes_of(attempt);
+            }
             match &attempt.log_id {
                 Some(log) => *log_tries.entry(log).or_default() += 1,
-                None => sums.add_time(&tree, day, review_minutes(attempt), topics, tried.exercise.place.resource_id.as_deref()),
+                None => sums.add_time(&tree, day, minutes_of(attempt), topics, tried.exercise.place.resource_id.as_deref()),
             }
         }
         in_period.push((tried, xp));
@@ -275,9 +281,19 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
             wrong: *wrong,
             exercise: exercises::view(store, &tree, schedule, tried),
         }).collect(),
+        causes: cause_stats(causes),
         neglected,
         today: today.to_string(),
     }
+}
+
+fn cause_stats(causes: BTreeMap<Option<&str>, (usize, f64)>) -> Vec<CauseStats> {
+    let of = |(cause, (wrong, minutes)): (Option<&str>, _)| CauseStats { cause: cause.map(String::from), wrong, minutes };
+    let mut found: Vec<CauseStats> = causes.into_iter().map(of).collect();
+    found.sort_by(|a, b| {
+        a.cause.is_none().cmp(&b.cause.is_none()).then(b.wrong.cmp(&a.wrong)).then(b.minutes.total_cmp(&a.minutes))
+    });
+    found
 }
 
 /// The number of reviews on each of the coming days. Today has the overdue ones too.

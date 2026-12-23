@@ -68,14 +68,25 @@ test('reviews exercises, takes answers back, and shows the end', async ({ page, 
   await expect(review).toContainText('Square it');
   await review.getByRole('button', { name: 'Retire' }).click();
   await expect(title).toHaveText('Exercise 7');
+  await expect(page.getByRole('region', { name: 'The last answer' })).toHaveCount(0);
   await page.keyboard.press('w');
   await expect(title).toHaveText('Exercise 2');
+
+  // The reason of the wrong answer comes after it, with a button or a key.
+  const why = page.getByRole('region', { name: 'The last answer' });
+  await expect(why).toContainText('Why did you get Exercise 7 wrong?');
+  await why.getByRole('button', { name: 'Concept' }).click();
+  await expect(why.getByRole('button', { name: 'Concept', pressed: true })).toBeVisible();
+  await page.keyboard.press('3');
+  await expect(why.getByRole('button', { name: 'Misread', pressed: true })).toBeVisible();
+  const { causes } = await (await request.get('/api/stem/stats')).json();
+  expect(causes[0]).toMatchObject({ cause: 'misread', wrong: 1 });
   await page.keyboard.press('r');
 
   await expect(page.getByRole('heading', { name: 'Reviews done' })).toBeVisible();
   await expect(page.getByText('2 right, 1 wrong')).toBeVisible();
   await expect(page.getByText(/^\+\d+(\.\d+)? XP$/)).toBeVisible();
-  await expect(page.getByText('Next: 1 tomorrow')).toBeVisible();
+  await expect(page.getByText('Next: 3 tomorrow')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('No reviews due today')).toBeVisible();
 });
@@ -94,4 +105,28 @@ test('reviews one resource, and changes the retention', async ({ page, request }
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await (await request.get('/api/stem/settings')).json()).toEqual({ desiredRetention: 0.85 });
+});
+
+test('shows why the exercises went wrong', async ({ page, request }) => {
+  const { calculus } = await addWrong(request);
+  const { logs } = await (await request.get(`/api/stem/logs?resource=${calculus}`)).json();
+  await page.goto(`/stem/logs/${logs[0]._id}`);
+  for (const [number, cause] of [[1, 'Calculation'], [2, 'Calculation'], [3, 'Concept']]) {
+    await page.getByRole('group', { name: `Why exercise ${number} went wrong` }).getByRole('button', { name: String(cause) }).click();
+  }
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('group', { name: 'Why exercise 1 went wrong' })).toHaveCount(0);
+
+  await page.goto('/stem/stats');
+  const causes = page.getByRole('region', { name: 'Why it went wrong' });
+  await expect(causes.getByRole('listitem')).toHaveText([/Calculation2 tries · 67%/, /Concept1 try · 33%/]);
+  await expect(causes).toContainText('1 wrong try has no reason yet.');
+
+  // The page of the exercise changes one try.
+  await page.goto(`/stem/exercises/${logs[0].exercises[2].exerciseId}`);
+  await page.getByRole('button', { name: /^Options for the try/ }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Misread' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Misread · First try')).toBeVisible();
 });

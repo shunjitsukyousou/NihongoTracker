@@ -43,7 +43,7 @@ async fn wrong_and_unsure_exercises_come_back() {
     let reviews = app.get("/reviews").await;
     assert_eq!((numbers(&reviews).len(), &reviews["today"], &reviews["inReviews"]), (0, &json!(day(0)), &json!(2)));
     assert_eq!(reviews["next"], json!({ "day": day(1), "count": 2 }));
-    assert_eq!(numbers(&app.get("/reviews?days=7").await), [1, 4], "the phone asks for the coming days");
+    assert_eq!(numbers(&app.get("/reviews?days=7").await), [1, 4], "the screen asks for the coming days");
 
     // An unsure exercise comes back, and a retired one does not.
     app.call("PATCH", &format!("/exercises/{}", id(&list[1])), json!({ "unsure": true })).await;
@@ -65,7 +65,7 @@ async fn an_answer_moves_the_exercise_and_an_undo_brings_it_back() {
     let answer = app.send("POST", &path, Some("answer-1"), json!({ "result": "right", "seconds": 90 })).await.1;
     assert!(answer["dueOn"].as_str().unwrap() > day(0).as_str());
     assert_eq!(answer["attempts"][1]["_id"], answer["attemptId"]);
-    // The phone can send an answer twice.
+    // The browser can send an answer twice.
     let again = app.send("POST", &path, Some("answer-1"), json!({ "result": "right", "seconds": 90 })).await.1;
     assert_eq!((&again["attemptId"], &again["tries"]), (&answer["attemptId"], &json!(2)));
     assert_eq!(numbers(&app.get("/reviews").await), [2]);

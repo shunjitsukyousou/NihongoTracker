@@ -7,6 +7,8 @@ import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import ProfileLevels from '../components/ProfileLevels';
 import ProfileStatsBand from '../components/ProfileStatsBand';
 import ImmersionGoals from '../components/ImmersionGoals';
+import StudyGoals from '../components/StudyGoals';
+import StemGoals from '../stem/components/StemGoals';
 import ImmersionHeatmap from '../components/ImmersionHeatmap';
 import FavoriteMedia from '../components/FavoriteMedia';
 import CurrentMedia from '../components/CurrentMedia';
@@ -835,7 +837,13 @@ function ProfileScreen() {
         </div>
       </div>
     ),
-    immersionGoals: username ? <ImmersionGoals username={username} /> : null,
+    immersionGoals: username ? (
+      <div className="space-y-5">
+        {scope === 'both' && <StudyGoals />}
+        {scope !== 'stem' && <ImmersionGoals username={username} />}
+        {scope !== 'languages' && <StemGoals title="STEM goals" />}
+      </div>
+    ) : null,
     achievements: username ? (
       <AchievementShowcaseWidget username={username} />
     ) : null,

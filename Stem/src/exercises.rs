@@ -14,9 +14,8 @@ use crate::resources;
 use crate::reviews::Schedule;
 use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
-use crate::times::{self, MadeAt};
 use crate::topics::{self, Tree};
-use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts, WRONG_CAUSES};
 use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
@@ -132,7 +131,6 @@ pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> E
         last_result: last.result,
         last_date: date_text(&last.date),
         due_on: schedule.due_on(tried).map(|day| day.to_string()),
-        next_xp: schedule.next_xp(store, tried),
     }
 }
 
@@ -144,6 +142,7 @@ fn row(store: &Store, tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
         result: attempt.result,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        cause: attempt.cause.clone(),
         xp: tried.xp_of(attempt),
         fields: fields(store, tree, tried.exercise),
     }
@@ -204,6 +203,7 @@ pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<Exercise
         origin: attempt.origin,
         source: tried.source(attempt),
         seconds: attempt.seconds,
+        cause: attempt.cause.clone(),
         xp: tried.xp_of(attempt),
     });
     Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
@@ -308,15 +308,13 @@ fn read_seconds(value: &Value) -> Result<Option<i64>> {
     input::whole(value, "seconds", 0, MAX_SECONDS)
 }
 
-/// Sets the fields of a request, without the ones that a later change set.
-fn merge(store: &Store, exercise: &mut Exercise, body: &Value, made: MadeAt) -> Result<()> {
-    let before = exercise.clone();
-    let mut field_times = before.field_times.clone();
-    let body = times::newer(&field_times, body, made, |field| field);
-    change(store, exercise, &body)?;
-    times::mark(&mut field_times, &before, exercise, &body, made, |field| field);
-    exercise.field_times = field_times;
-    Ok(())
+/// Reads why a try went wrong. A right try has no cause, so a change to right removes it.
+fn read_cause(value: &Value, result: Outcome) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let cause = input::choice(value, "cause", &WRONG_CAUSES)?;
+    Ok((result == Outcome::Wrong).then_some(cause))
 }
 
 /// The rows of a log request, as changes of exercises and attempts.
@@ -334,7 +332,6 @@ pub struct RowsOf<'a> {
     pub resource: Option<&'a str>,
     /// Gives the attempts of a repeated save the same IDs.
     pub operation: Option<&'a str>,
-    pub made: MadeAt,
 }
 
 /// The exercise of a row. A row names it by its place, by its ID, or by the attempt that it had.
@@ -369,12 +366,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
     let mut attempts: Vec<Attempt> = Vec::new();
     for (order, row) in (0..).zip(rows) {
         let old = match row["attemptId"].as_str() {
-            Some(id) => match before.iter().find(|attempt| attempt.id == id) {
-                Some(attempt) => Some(*attempt),
-                // The attempt went while the change waited on a phone, so the row is a new one.
-                None if of.made.is_some() => None,
-                None => return Err(attempt_not_found()),
-            },
+            Some(id) => Some(*before.iter().find(|attempt| attempt.id == id).ok_or_else(attempt_not_found)?),
             None => None,
         };
         let id = match (old, of.operation) {
@@ -410,7 +402,6 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
                     unsure: false,
                     retired: false,
                     note: String::new(),
-                    field_times: Default::default(),
                     other: Default::default(),
                 }
             }
@@ -418,11 +409,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         if let Some(place) = place {
             exercise.place = place;
         }
-        if exercise.difficulty == 0 {
-            change(store, &mut exercise, &fields)?;
-        } else {
-            merge(store, &mut exercise, &fields, of.made)?;
-        }
+        change(store, &mut exercise, &fields)?;
         let result = match (row.get("result"), old) {
             (None, Some(old)) => old.result,
             _ => read_result(&row["result"])?,
@@ -430,6 +417,10 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         let seconds = match (row.get("seconds"), old) {
             (None, Some(old)) => old.seconds,
             _ => read_seconds(&row["seconds"])?,
+        };
+        let cause = match (row.get("cause"), old) {
+            (None, Some(old)) => old.cause.clone().filter(|_| result == Outcome::Wrong),
+            _ => read_cause(&row["cause"], result)?,
         };
         check_text(&exercise, result == Outcome::Wrong)?;
         attempts.push(Attempt {
@@ -441,6 +432,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
             result,
             origin: Origin::Log,
             seconds,
+            cause,
             other: old.map(|old| old.other.clone()).unwrap_or_default(),
         });
         exercises.insert(exercise_id, exercise);
@@ -461,13 +453,13 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
 
 /// Changes an exercise and returns its ID. Another place gives another ID, and the attempts move
 /// with it. With `join`, the exercise at the new place gets the attempts.
-pub fn update(store: &mut Store, id: &str, body: &Value, made: MadeAt) -> Result<String> {
+pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let (exercise, attempts): (Exercise, Vec<Attempt>) = {
         let tried = find(store, id)?;
         (tried.exercise.clone(), tried.attempts.into_iter().cloned().collect())
     };
     let mut changed = exercise.clone();
-    merge(store, &mut changed, body, made)?;
+    change(store, &mut changed, body)?;
     let place = match body.get("where").filter(|place| !place.is_null()) {
         Some(value) => read_place(store, value, exercise.place.resource_id.as_deref())?,
         None => exercise.place.clone(),
@@ -526,13 +518,14 @@ pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<
         result,
         origin: Origin::Review,
         seconds: read_seconds(&body["seconds"])?,
+        cause: read_cause(&body["cause"], result)?,
         other: Default::default(),
     };
     store.apply(vec![Change::put(attempt)])?;
     Ok(attempt_id)
 }
 
-/// Changes the result or the time of an attempt. Returns its exercise.
+/// Changes the result, the time, or the cause of an attempt. Returns its exercise.
 pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let mut attempt = store.attempts().get(id).cloned().ok_or_else(attempt_not_found)?;
     if let Some(value) = body.get("result") {
@@ -541,6 +534,10 @@ pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<Strin
     if let Some(value) = body.get("seconds") {
         attempt.seconds = read_seconds(value)?;
     }
+    attempt.cause = match body.get("cause") {
+        Some(value) => read_cause(value, attempt.result)?,
+        None => attempt.cause.filter(|_| attempt.result == Outcome::Wrong),
+    };
     let exercise = store.exercises().get(&attempt.exercise_id).ok_or_else(not_found)?;
     check_text(exercise, attempt.result == Outcome::Wrong)?;
     let exercise = exercise.id.clone();

@@ -15,7 +15,10 @@ export const stemKeys = {
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
   reviews: ['stem', 'reviews'],
   settings: ['stem', 'settings'],
+  goals: ['stem', 'goals'],
   stats: (filter: StemStatsFilter) => ['stem', 'stats', filter],
+  insights: ['stem', 'insights'],
+  wrapped: (year?: number) => ['stem', 'wrapped', year ?? 'current'],
   exercise: (id: string) => ['stem', 'exercise', id],
 } as const;
 

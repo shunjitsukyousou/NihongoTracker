@@ -1,12 +1,22 @@
 import { useRef, type ChangeEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { DatabaseBackup, Download, Upload } from 'lucide-react';
 import Spinner from '../ui/Spinner';
-import { downloadBackupFn, restoreBackupFn } from '../../api/trackerApi';
+import { downloadBackupFn, getSavedBackupsFn, restoreBackupFn, restoreSavedBackupFn, type SavedBackup } from '../../api/trackerApi';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { downloadFile } from '../../utils/downloadFile';
+import { formatDateInTimezone } from '../../utils/timezone';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
+import QueryError from '../ui/QueryError';
+
+const dayText = (day: string) =>
+  formatDateInTimezone(`${day}T00:00:00Z`, 'UTC', { year: 'numeric', month: 'short', day: 'numeric' });
+
+const sizeText = (bytes: number) => `${Math.max(bytes / 1024 / 1024, 0.1).toFixed(1)} MB`;
+
+const kindText = { weekly: 'Weekly', update: 'Before an update, without images' };
 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
@@ -16,14 +26,7 @@ export default function BackupSection() {
   const download = useMutation({
     mutationFn: downloadBackupFn,
     onSuccess: (data) => {
-      const url = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `nihongotracker-backup-${new Date().toISOString().split('T')[0]}.ntbackup`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      downloadFile(data, `nihongotracker-backup-${new Date().toISOString().split('T')[0]}.ntbackup`);
       toast.success('Backup downloaded');
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -36,15 +39,34 @@ export default function BackupSection() {
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
+  const saved = useQuery({ queryKey: ['savedBackups'], queryFn: getSavedBackupsFn, enabled: !!computer });
+
+  const restoreSaved = useMutation({
+    mutationFn: restoreSavedBackupFn,
+    onSuccess: () => window.location.reload(),
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+      void saved.refetch();
+    },
+  });
+
+  const busy = download.isPending || restore.isPending || restoreSaved.isPending;
+
+  const confirmRestore = (from: string) =>
+    confirmDialog(`Replace all your logs, settings, and images with ${from}? A copy of the current data stays in the data folder as nihongotracker-before-restore.db.`, {
+      destructive: true,
+      confirmLabel: 'Replace my data',
+    });
+
+  const chooseSaved = async (backup: SavedBackup) => {
+    if (await confirmRestore(`the backup of ${dayText(backup.day)}`)) restoreSaved.mutate(backup.name);
+  };
+
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const confirmed = await confirmDialog(`Replace all your logs, settings, and images with the backup "${file.name}"? A copy of the current data stays in the data folder as nihongotracker-before-restore.db.`, {
-      destructive: true,
-      confirmLabel: 'Replace my data',
-    });
-    if (confirmed) restore.mutate(file);
+    if (await confirmRestore(`the backup "${file.name}"`)) restore.mutate(file);
   };
 
   if (!computer) return null;
@@ -59,7 +81,7 @@ export default function BackupSection() {
         <button
           type="button"
           className="btn btn-primary btn-outline flex-1"
-          disabled={download.isPending || restore.isPending}
+          disabled={busy}
           onClick={() => download.mutate()}
         >
           {download.isPending ? (
@@ -77,7 +99,7 @@ export default function BackupSection() {
         <button
           type="button"
           className="btn btn-outline flex-1"
-          disabled={download.isPending || restore.isPending}
+          disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
           {restore.isPending ? (
@@ -101,6 +123,37 @@ export default function BackupSection() {
           onChange={chooseFile}
         />
       </div>
+      <section aria-labelledby="saved-backups" className="mt-4">
+        <h4 id="saved-backups" className="text-sm font-semibold">Automatic backups</h4>
+        {saved.isError ? (
+          <QueryError error={saved.error} onRetry={() => void saved.refetch()} retrying={saved.isFetching} />
+        ) : saved.data?.length === 0 ? (
+          <p className="mt-1 text-sm text-base-content/70">None yet. The app makes one each week and keeps the newest four.</p>
+        ) : (
+          <ul className="mt-1 divide-y divide-base-300">
+            {saved.data?.map((backup) => (
+              <li key={backup.name} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-sm">{dayText(backup.day)}</p>
+                  <p className="text-xs text-base-content/70">
+                    {kindText[backup.kind]}, {sizeText(backup.bytes)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  aria-label={`Restore the backup of ${dayText(backup.day)}`}
+                  disabled={busy}
+                  onClick={() => void chooseSaved(backup)}
+                >
+                  {restoreSaved.isPending && restoreSaved.variables === backup.name && <Spinner size="sm" />}
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export const PROFILE_WIDGETS: ProfileWidgetMeta[] = [
   },
   {
     id: 'immersionGoals',
-    label: 'Immersion Goals',
+    label: 'Goals',
 
   },
   {

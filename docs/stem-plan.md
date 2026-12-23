@@ -50,7 +50,7 @@ The numbers are the ones of the second list of questions.
 | 13 | Results | Right or wrong. "Used the solution" counts as wrong |
 | 15 | Editing later | You can change a result after saving |
 | 16 | Session timer | Later (replaced in the sixth round by the problem timer, part 4) |
-| 17 | Scheduler | FSRS-6 now. RWKV later, when it can run (part 3) |
+| 17 | Scheduler | FSRS-7 since 2026-12-23, FSRS-6 before. RWKV later, when it can run (part 3) |
 | 18 | Swappable scheduler | The review state comes from the attempts, so a new scheduler changes past intervals |
 | 19 | Unsure | An "unsure" toggle puts a right exercise in reviews |
 | 20 | Grades | Right and Wrong only |
@@ -328,7 +328,7 @@ A redo in a log counts as a review. So a due exercise that you solve again durin
 
 ### Scheduler
 
-- **FSRS-6**, through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). Right maps to Good, and wrong maps to Again. Desired retention is a setting, default 0.9. Default parameters apply until there are enough reviews to fit your own.
+- **FSRS-7** (FSRS-6 until 2026-12-23), through the Rust `fsrs` crate of the open-spaced-repetition project (the crate that Anki uses). Right maps to Good, and wrong maps to Again. Desired retention is a setting, default 0.9. Default parameters apply until there are enough reviews to fit your own.
 - The scheduler is behind one Rust trait: it gets the attempts of an exercise and gives the probability of recall now and the next due date. A second scheduler only needs a new implementation of this trait.
 
 ### RWKV (anki-rwkv)
@@ -350,7 +350,7 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 1. A "Reviews" card on Home (scope STEM or Both) and on the STEM home shows how many are due today.
 2. The review screen shows one exercise: where it is (resource, section, and number, for example "Concrete Mathematics, 5.1 Binomial coefficients, exercise 14", or the text), its topics, its note, how many times you tried it, and the last result. The problem itself is not in the app.
 3. A timer runs while the exercise is on screen. You can pause it, and you can tap the time to change it before you answer, for example after you left the computer.
-4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step.
+4. You go to the book, solve the exercise, change the note if you want, and press Right or Wrong. There is no second step. After a wrong answer, the next screen also asks why (concept, calculation, or misread), and you can ignore it.
 5. An Undo button takes back the last answer, and pressing it again takes back the one before, until you leave the screen.
 
 ## 4. Logging flow and UI

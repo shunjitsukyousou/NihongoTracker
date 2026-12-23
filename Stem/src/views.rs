@@ -14,6 +14,9 @@ pub const RESOURCE_KINDS: [&str; 8] =
     ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
 pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
+pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];
+pub const GOAL_PERIODS: [&str; 3] = ["daily", "weekly", "dated"];
+pub const WRONG_CAUSES: [&str; 3] = ["concept", "calculation", "misread"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
 fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
@@ -222,8 +225,6 @@ pub struct ExerciseView {
     pub last_date: String,
     /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
     pub due_on: Option<String>,
-    /// The XP of a right try now.
-    pub next_xp: f64,
 }
 
 /// An exercise with its attempts, oldest first.
@@ -269,6 +270,133 @@ pub struct ReviewList {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct InsightMonth {
+    /// Such as `2026-12`.
+    pub month: String,
+    /// The first tries.
+    pub exercises: usize,
+    pub right: usize,
+    /// All later tries.
+    pub reviews: usize,
+    pub reviews_right: usize,
+    /// All tries of the logs that have a time.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub exercises_per_hour: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedDay {
+    pub day: String,
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedMonth {
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
+    /// The time of each subject. A log on two subjects gives a half to each.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub subjects: BTreeMap<String, f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedLevel {
+    pub start: i64,
+    pub end: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct WrappedFinished {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub title: String,
+}
+
+/// The STEM study of one year.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct StemWrapped {
+    pub year: i32,
+    /// The years since the first study, newest first.
+    pub available_years: Vec<i32>,
+    pub days_in_year: i64,
+    pub totals: StatsTotals,
+    /// The time of the year before. Null when it had no study.
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub previous_minutes: Option<f64>,
+    pub days_active: usize,
+    pub months_active: usize,
+    pub longest_streak: usize,
+    pub most_active_day: Option<WrappedDay>,
+    /// The levels of STEM before the first day and after the last day.
+    pub level: WrappedLevel,
+    /// The twelve months.
+    pub monthly: Vec<WrappedMonth>,
+    /// The fields with the most time.
+    pub topics: Vec<TopicStats>,
+    pub resources: Vec<ResourceStats>,
+    pub hardest: Option<HardExercise>,
+    pub sections_done: usize,
+    /// The resources that the user finished, in this order.
+    pub finished: Vec<WrappedFinished>,
+}
+
+/// The dates of a goal, and the pace that the user needs. All days include the last one.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "GoalDates"))]
+pub struct GoalDates {
+    pub start: String,
+    pub end: String,
+    pub has_started: bool,
+    /// The days from today, or from the first day when that is later. 0 after the last day.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub days_left: i64,
+    /// What each of these days needs, computed at the start of today, so study of today does not change it.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub per_day: i64,
+    #[serde(serialize_with = "number")]
+    pub today: f64,
+    /// Whether the progress has the even part of the days before today.
+    pub is_on_track: bool,
+}
+
+/// A goal with its progress of today, of this week, or of its dates.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemGoal"))]
+pub struct GoalView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[cfg_attr(test, ts(type = "GoalMetric"))]
+    pub metric: String,
+    /// Null counts all STEM study, or only the resource when the goal has one.
+    pub topic: Option<String>,
+    pub resource: Option<String>,
+    pub resource_title: Option<String>,
+    /// Null for a daily or a weekly goal.
+    pub dates: Option<GoalDates>,
+    #[cfg_attr(test, ts(type = "GoalPeriod"))]
+    pub period: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub target: i64,
+    #[serde(serialize_with = "number")]
+    pub progress: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(TS), ts(rename = "StemSettings"))]
 pub struct SettingsView {
     /// The chance to solve an exercise on the day when it comes back, from 0.8 to 0.95.
@@ -290,6 +418,9 @@ pub struct AttemptView {
     pub origin: Origin,
     pub source: Source,
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. Null for a right one, and when the user did not say it.
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
     #[serde(serialize_with = "number")]
     #[cfg_attr(test, ts(type = "number"))]
     pub xp: f64,
@@ -305,6 +436,9 @@ pub struct LogRow {
     pub result: Outcome,
     pub source: Source,
     pub seconds: Option<i64>,
+    /// Why a wrong try went wrong. Null for a right one, and when the user did not say it.
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
     #[serde(serialize_with = "number")]
     #[cfg_attr(test, ts(type = "number"))]
     pub xp: f64,
@@ -393,6 +527,8 @@ pub struct StemStats {
     pub resources: Vec<ResourceStats>,
     pub weak_sections: Vec<WeakSection>,
     pub hardest: Vec<HardExercise>,
+    /// The most frequent one comes first. Null, for the tries without a cause, comes last.
+    pub causes: Vec<CauseStats>,
     /// The topics without study in the last 30 days, in no matter which period.
     pub neglected: Vec<NeglectedTopic>,
 }
@@ -489,6 +625,19 @@ pub struct WeakSection {
     pub resource_title: String,
     pub exercises: usize,
     pub right: usize,
+}
+
+/// The wrong tries of a period that went wrong for one reason.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct CauseStats {
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
+    pub wrong: usize,
+    /// The time of these tries. A try without a time gives nothing.
+    #[serde(serialize_with = "number")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub minutes: f64,
 }
 
 #[derive(Debug, Serialize)]

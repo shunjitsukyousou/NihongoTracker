@@ -48,11 +48,13 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, uploads, user};
+use crate::{goals, languages, level, long_term_goals, stats, study, study_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
 const DIGEST_INTERVAL: Duration = Duration::from_secs(15 * 60);
+const BACKUP_DELAY: Duration = Duration::from_secs(60);
+const BACKUP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// A restored session can send many lines in one message.
 const MAX_SOCKET_MESSAGE: usize = 8 * 1024 * 1024;
 /// The events that wait for a slow device.
@@ -146,16 +148,19 @@ impl App {
         self
     }
 
-    /// Starts the work that needs no request: the GitHub sync, the digests, and the catalogue of
+    /// Starts the work that needs no request: the GitHub sync, the weekly backup, the digests, and the catalogue of
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
         self.start_sync();
         self.start_repairs();
+        self.start_backups();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
-                app.send_digests();
+                if let Err(error) = app.send_digests(Utc::now()) {
+                    crate::problems::report(format!("Insights digests failed: {error}"));
+                }
                 tokio::time::sleep(DIGEST_INTERVAL).await;
             }
         });
@@ -171,10 +176,35 @@ impl App {
         });
     }
 
-    fn send_digests(&self) {
-        if let Err(error) = crate::digest::run(&mut self.store(), Utc::now()) {
-            crate::problems::report(format!("Insights digests failed: {error}"));
-        }
+    /// The folder with the databases and the backups.
+    fn data_folder(&self) -> PathBuf {
+        self.uploads.parent().map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// Makes the weekly backup when it is due. Returns its file.
+    pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
+        crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today)
+    }
+
+    /// The start of the app stays fast, because the first check comes later.
+    fn start_backups(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(BACKUP_DELAY).await;
+            loop {
+                let own = app.clone();
+                let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
+                if let Ok(Err(error)) = made {
+                    crate::problems::report(format!("The weekly backup failed: {error}"));
+                }
+                tokio::time::sleep(BACKUP_INTERVAL).await;
+            }
+        });
+    }
+
+    /// Sends the digests that are due at a moment. Returns the number sent.
+    pub fn send_digests(&self, now: chrono::DateTime<Utc>) -> Result<usize> {
+        crate::digest::run(&mut self.store(), &self.stem, now)
     }
 
     pub async fn refresh_catalogue(&self) {
@@ -306,6 +336,40 @@ async fn study_report(State(app): State<App>) -> Json<Value> {
     Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
 }
 
+async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = params::Params::new(query);
+    let store = app.store();
+    let rule = user::day_rule(&store);
+    let (stem, stem_xp) = (app.stem.study(rule), app.stem.xp_by_day(rule));
+    let report = wrapped::both(&store, &stem, &stem_xp, statistics::year(&params)?, Utc::now());
+    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
+}
+
+fn study_goal_list(app: &App, store: &Store) -> Json<Value> {
+    Json(study_goals::list(store, &app.stem.study(user::day_rule(store)), Utc::now()))
+}
+
+async fn study_goals(State(app): State<App>) -> Json<Value> {
+    study_goal_list(&app, &app.store())
+}
+
+async fn create_study_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    let mut store = app.store();
+    study_goals::create(&mut store, &body)?;
+    Ok((StatusCode::CREATED, study_goal_list(&app, &store)))
+}
+
+async fn update_study_goal(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    study_goals::update(&mut store, &id, &body)?;
+    Ok(study_goal_list(&app, &store))
+}
+
+async fn delete_study_goal(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    study_goals::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &params::Params::new(query))?;
     Ok(Json(stats::dashboard(&store, user::day_rule(&store), Utc::now())))
@@ -401,6 +465,9 @@ fn api() -> Router<App> {
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/levels", get(level_tree))
         .route("/study", get(study_report))
+        .route("/study/wrapped", get(study_wrapped))
+        .route("/study/goals", get(study_goals).post(create_study_goal))
+        .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
@@ -513,8 +580,11 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
         api()
     };
     let store = app.store.clone();
-    let days = move || user::day_rule(&store.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(days)))
+    let calendar = move || {
+        let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        (user::day_rule(&store), goals::week_starts_on(&store))
+    };
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

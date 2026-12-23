@@ -82,6 +82,110 @@ async fn languages_and_stem_do_not_mix() {
 }
 
 #[tokio::test]
+async fn a_combined_goal_counts_the_time_of_both_sides() {
+    let app = router(new_app(), None);
+    let goal = |period: &str, target: Value| json!({ "period": period, "target": target });
+    for target in [json!(0), json!(1441), json!(2.5), Value::Null] {
+        assert_eq!(call(&app, "POST", "/study/goals", goal("daily", target)).await.1["code"], "goal.studyTarget");
+    }
+    assert_eq!(call(&app, "POST", "/study/goals", goal("dated", json!(60))).await.1["code"], "goal.invalidTimeframe");
+    assert_eq!(call(&app, "POST", "/study/goals", goal("daily", json!(180))).await.0, 201);
+    assert_eq!(call(&app, "POST", "/study/goals", goal("daily", json!(60))).await.0, 409);
+    assert_eq!(call(&app, "POST", "/study/goals", goal("weekly", json!(10080))).await.0, 201);
+
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    add(&app, json!({ "type": "audio", "time": 90, "date": "2020-01-01T12:00:00.000Z" })).await;
+    add_study(&app, 45).await;
+    let goals = get(&app, "/study/goals").await;
+    for goal in goals.as_array().unwrap() {
+        assert_eq!([&goal["languages"], &goal["stem"], &goal["progress"]], [30, 45, 75], "{goal}");
+    }
+    let path = format!("/study/goals/{}", goals[0]["_id"].as_str().unwrap());
+    let (status, changed) = call(&app, "PATCH", &path, json!({ "target": 200 })).await;
+    assert_eq!((status, &changed[0]["target"], &changed[0]["period"]), (200, &json!(200), &json!("daily")));
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 204);
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.1["code"], "goal.notFound");
+    assert_eq!(get(&app, "/study/goals").await.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_year_joins_both_sides() {
+    let app = router(new_app(), None);
+    let year = chrono::Datelike::year(&chrono::Utc::now()) - 1;
+    let at = |year: i32, day: &str| format!("{year}-{day}T12:00:00.000Z");
+    let topic = algebra(&app).await;
+    let study = async |minutes: i64, date: String| {
+        let row = json!({ "where": { "text": "A" }, "topics": [topic], "difficulty": 5, "result": "right" });
+        let log = json!({ "topics": [topic], "minutes": minutes, "date": date, "exercises": [row] });
+        assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    };
+    let listen = async |minutes: i64, date: String| add(&app, json!({ "type": "audio", "time": minutes, "date": date })).await;
+    study(20, at(year - 1, "12-31")).await;
+    listen(10, at(year - 1, "12-31")).await;
+    study(60, at(year, "01-01")).await;
+    listen(30, at(year, "01-01")).await;
+    listen(45, at(year, "01-02")).await;
+    study(15, at(year, "01-02")).await;
+    study(80, at(year, "01-03")).await;
+    listen(95, at(year, "06-05")).await;
+
+    let found = get(&app, &format!("/study/wrapped?year={year}")).await;
+    let expected = json!({
+        "minutes": { "languages": 170, "stem": 155 }, "previousMinutes": 30, "daysActive": 4, "daysWithBoth": 2, "monthsActive": 2,
+        "longestStreak": 2, "mostActiveDay": { "date": format!("{year}-06-05"), "minutes": 95 },
+        "availableYears": [year + 1, year, year - 1],
+    });
+    for (field, value) in expected.as_object().unwrap() {
+        assert_eq!(&found[field], value, "{field}");
+    }
+    assert_eq!((&found["monthly"][0], &found["monthly"][5]), (&json!({ "languages": 75, "stem": 155 }), &json!({ "languages": 95, "stem": 0 })));
+    // Three right first tries with difficulty 5.
+    assert_eq!(found["xp"]["stem"], 30);
+    let levels = get(&app, "/levels").await;
+    assert_eq!(found["level"]["end"], levels["total"]["level"]);
+    assert!(found["level"]["start"].as_i64() < found["level"]["end"].as_i64());
+
+    let empty = get(&app, "/study/wrapped").await;
+    assert_eq!((&empty["year"], &empty["daysActive"], &empty["mostActiveDay"]), (&json!(year + 1), &json!(0), &Value::Null));
+    for wrong in ["1999", "x"] {
+        assert_eq!(call(&app, "GET", &format!("/study/wrapped?year={wrong}"), json!({})).await.0, 400);
+    }
+}
+
+#[tokio::test]
+async fn a_digest_counts_both_sides() {
+    let state = new_app();
+    let app = router(state.clone(), None);
+    let date = |text: &str| text.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+    let topic = algebra(&app).await;
+    let study = async |minutes: i64, day: &str| {
+        let row = json!({ "where": { "text": "A" }, "topics": [topic], "difficulty": 5, "result": "right" });
+        let log = json!({ "topics": [topic], "minutes": minutes, "date": format!("{day}T12:00:00.000Z"), "exercises": [row] });
+        assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    };
+    call(&app, "PUT", "/insights/digest", json!({ "weekly": true })).await;
+    let latest = async || get(&app, "/notifications/list?page=1&limit=1").await["items"][0].clone();
+    let send = |day: &str| state.send_digests(date(&format!("{day}T10:00:00Z"))).unwrap();
+
+    study(90, "2026-12-02").await;
+    assert_eq!(send("2026-12-07"), 1, "a week with only STEM sends a digest");
+    let first = latest().await;
+    assert_eq!((&first["label"], &first["labelKey"]), (&json!("Your week: 1.5 h of STEM study and 10 XP"), &json!("insights.weeklyStemTitle")));
+    assert_eq!(first["link"], "/user/learner/stats?tab=insights&side=stem");
+
+    study(60, "2026-12-08").await;
+    add(&app, json!({ "type": "audio", "time": 120, "date": "2026-12-09T12:00:00.000Z" })).await;
+    assert_eq!(send("2026-12-14"), 1);
+    let both = latest().await;
+    assert_eq!(both["label"], "Your week: 3 h of study, 2 h languages and 1 h STEM");
+    assert_eq!((&both["labelKey"], &both["meta"]["stem"]), (&json!("insights.weeklyBothTitle"), &json!("1")));
+    assert_eq!(both["link"], "/user/learner/stats?tab=insights");
+    assert_eq!((&both["bodyKey"], &both["meta"]["change"]), (&json!("insights.trendUp"), &json!("100")));
+    // The week before had study, and this one has none.
+    assert_eq!((send("2026-12-21"), send("2026-12-28")), (1, 0));
+}
+
+#[tokio::test]
 async fn a_backup_holds_both_databases() {
     let folder = folder();
     let uploads = folder.join("uploads");

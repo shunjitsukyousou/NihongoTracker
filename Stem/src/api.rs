@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use chrono::NaiveDate;
@@ -11,36 +12,49 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::store::Store;
-use crate::times::MadeAt;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, ReviewList, SettingsView, StemStats, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, input, logs, resources, topics};
+use crate::{exercises, export, goals, input, insights, logs, resources, topics, wrapped};
+use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
-/// Ten years, in milliseconds.
-const MAX_AGE: i64 = 10 * 366 * 86_400_000;
 
 /// The store of the server. All copies share the same data.
 #[derive(Clone)]
 pub struct Stem {
     store: Arc<Mutex<Store>>,
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
+    week: Arc<dyn Fn() -> u32 + Send + Sync>,
+    level_of: LevelOf,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())) }
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0 }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
     pub fn with_days(mut self, days: impl Fn() -> DayOf + Send + Sync + 'static) -> Self {
         self.days = Arc::new(days);
+        self
+    }
+
+    /// Sets the first day of a week of the host: 0 for Sunday, 1 for Monday. Without it, a week starts
+    /// on Monday.
+    pub fn with_week(mut self, starts_on: impl Fn() -> u32 + Send + Sync + 'static) -> Self {
+        self.week = Arc::new(starts_on);
+        self
+    }
+
+    /// Sets the level curve of the host. Without it, all levels are 0.
+    pub fn with_levels(mut self, level_of: LevelOf) -> Self {
+        self.level_of = level_of;
         self
     }
 
@@ -63,9 +77,14 @@ impl Stem {
         xp::read(&self.store())
     }
 
+    /// The XP of the tries of each day, for the levels of the host at an earlier time.
+    pub fn xp_by_day(&self, day_of: DayOf) -> BTreeMap<NaiveDate, f64> {
+        xp::by_day(&self.store(), day_of)
+    }
+
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
-        stats::days(&self.store(), &day_of)
+        stats::days(&self.store(), day_of)
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
@@ -111,22 +130,13 @@ impl Params {
     }
 }
 
-/// The key of one save, which a phone sends again when it got no answer.
+/// The key of one save. The browser sends it again when it got no answer.
 fn operation(headers: &HeaderMap) -> Result<Option<&str>> {
     let Some(key) = headers.get("idempotency-key") else { return Ok(None) };
     let valid = |key: &&str| {
         !key.is_empty() && key.len() <= 128 && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
     };
     key.to_str().ok().filter(valid).map(Some).ok_or_else(|| Error::invalid("idempotency key"))
-}
-
-/// The moment of a change that waited on a phone. The phone sends the age in milliseconds, so a wrong
-/// clock of the phone does no harm.
-fn made_at(headers: &HeaderMap) -> Result<MadeAt> {
-    let Some(age) = headers.get("x-change-age") else { return Ok(None) };
-    let age = age.to_str().ok().and_then(|age| age.parse::<i64>().ok()).filter(|age| (0..=MAX_AGE).contains(age));
-    let age = age.ok_or_else(|| Error::invalid("change age"))?;
-    Ok(Some(chrono::Utc::now() - chrono::TimeDelta::milliseconds(age)))
 }
 
 type Answer<T> = Result<Json<T>>;
@@ -139,13 +149,12 @@ async fn topic_list(State(stem): State<Stem>) -> Json<Vec<TopicView>> {
 async fn add_topic(State(stem): State<Stem>, Body(body): Body) -> Created<TopicView> {
     let mut store = stem.store();
     let id = topics::create(&mut store, &body)?;
-    let id = topics::current(&store, &id)?;
     Ok((StatusCode::CREATED, Json(topics::read_one(&store, &id)?)))
 }
 
-async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Answer<TopicView> {
+async fn change_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<TopicView> {
     let mut store = stem.store();
-    let id = topics::update(&mut store, &id, &body, made_at(&headers)?)?;
+    topics::update(&mut store, &id, &body)?;
     Ok(Json(topics::read_one(&store, &id)?))
 }
 
@@ -174,9 +183,9 @@ async fn resource_list(State(stem): State<Stem>) -> Json<Vec<ResourceView>> {
     Json(resources::list(&stem.store()))
 }
 
-async fn add_resource(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created<ResourceDetail> {
+async fn add_resource(State(stem): State<Stem>, Body(body): Body) -> Created<ResourceDetail> {
     let mut store = stem.store();
-    let id = resources::create(&mut store, &body, made_at(&headers)?)?;
+    let id = resources::create(&mut store, &body)?;
     Ok((StatusCode::CREATED, Json(resources::read_one(&store, &id)?)))
 }
 
@@ -184,9 +193,9 @@ async fn resource(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<Re
     Ok(Json(resources::read_one(&stem.store(), &id)?))
 }
 
-async fn change_resource(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Answer<ResourceDetail> {
+async fn change_resource(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
-    resources::update(&mut store, &id, &body, made_at(&headers)?)?;
+    resources::update(&mut store, &id, &body)?;
     Ok(Json(resources::read_one(&store, &id)?))
 }
 
@@ -195,9 +204,9 @@ async fn delete_resource(State(stem): State<Stem>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn add_section(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created<AddedSection> {
+async fn add_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Created<AddedSection> {
     let mut store = stem.store();
-    let section_id = resources::add_section(&mut store, &id, &body, made_at(&headers)?)?;
+    let section_id = resources::add_section(&mut store, &id, &body)?;
     Ok((StatusCode::CREATED, Json(AddedSection { resource: resources::read_one(&store, &id)?, section_id })))
 }
 
@@ -213,9 +222,9 @@ async fn order_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(b
     Ok(Json(resources::read_one(&store, &id)?))
 }
 
-async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Answer<ResourceDetail> {
+async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
-    let resource = resources::update_section(&mut store, &id, &body, made_at(&headers)?)?;
+    let resource = resources::update_section(&mut store, &id, &body)?;
     Ok(Json(resources::read_one(&store, &resource)?))
 }
 
@@ -242,7 +251,7 @@ async fn log_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer
 
 async fn add_log(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created<LogView> {
     let mut store = stem.store();
-    let id = logs::create(&mut store, &body, operation(&headers)?, made_at(&headers)?)?;
+    let id = logs::create(&mut store, &body, operation(&headers)?)?;
     Ok((StatusCode::CREATED, Json(logs::read_one(&store, &id)?)))
 }
 
@@ -250,9 +259,9 @@ async fn log(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<LogView
     Ok(Json(logs::read_one(&stem.store(), &id)?))
 }
 
-async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Answer<LogView> {
+async fn change_log(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<LogView> {
     let mut store = stem.store();
-    logs::update(&mut store, &id, &body, made_at(&headers)?)?;
+    logs::update(&mut store, &id, &body)?;
     Ok(Json(logs::read_one(&store, &id)?))
 }
 
@@ -285,9 +294,9 @@ async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<Ex
     Ok(Json(exercises::read_one(&store, &schedule, &id)?))
 }
 
-async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Answer<ExerciseDetail> {
+async fn change_exercise(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ExerciseDetail> {
     let (mut store, schedule) = stem.with_schedule();
-    let id = exercises::update(&mut store, &id, &body, made_at(&headers)?)?;
+    let id = exercises::update(&mut store, &id, &body)?;
     Ok(Json(exercises::read_one(&store, &schedule, &id)?))
 }
 
@@ -331,6 +340,31 @@ async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answ
     Ok(Json(stats::report(&store, &schedule, &query)))
 }
 
+/// The client chooses the name of the file.
+fn csv_answer(text: String) -> Response {
+    ([(header::CONTENT_TYPE, "text/csv; charset=utf-8")], text).into_response()
+}
+
+async fn log_file(State(stem): State<Stem>) -> Result<Response> {
+    export::log_file(&stem.store()).map(csv_answer)
+}
+
+async fn try_file(State(stem): State<Stem>) -> Result<Response> {
+    export::try_file(&stem.store()).map(csv_answer)
+}
+
+async fn recent_months(State(stem): State<Stem>) -> Json<Vec<InsightMonth>> {
+    let (store, schedule) = stem.with_schedule();
+    Json(insights::months(&store, &schedule))
+}
+
+async fn year_summary(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemWrapped> {
+    let params = Params::new(query);
+    let year = params.one("year").map(|year| year.parse().map_err(|_| Error::invalid("year"))).transpose()?;
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(wrapped::report(&store, &schedule, stem.level_of, year)?))
+}
+
 async fn settings(State(stem): State<Stem>) -> Json<SettingsView> {
     Json(reviews::read_settings(&stem.store()))
 }
@@ -339,6 +373,35 @@ async fn change_settings(State(stem): State<Stem>, Body(body): Body) -> Answer<S
     let mut store = stem.store();
     reviews::update_settings(&mut store, &body)?;
     Ok(Json(reviews::read_settings(&store)))
+}
+
+/// The host can lock its own store for the first day of the week, so that comes before this store.
+async fn goal_list(State(stem): State<Stem>) -> Json<Vec<GoalView>> {
+    let starts_on = (stem.week)();
+    let (store, schedule) = stem.with_schedule();
+    Json(goals::list(&store, &schedule, starts_on))
+}
+
+/// The goal after a change, with its progress.
+fn goal_answer(stem: &Stem, change: impl FnOnce(&mut Store, NaiveDate) -> Result<String>) -> Result<Json<GoalView>> {
+    let starts_on = (stem.week)();
+    let (mut store, schedule) = stem.with_schedule();
+    let id = change(&mut store, schedule.day_of(chrono::Utc::now()))?;
+    let goal = goals::list(&store, &schedule, starts_on).into_iter().find(|goal| goal.id == id);
+    goal.map(Json).ok_or_else(|| Error::internal("The saved goal is missing"))
+}
+
+async fn add_goal(State(stem): State<Stem>, Body(body): Body) -> Created<GoalView> {
+    Ok((StatusCode::CREATED, goal_answer(&stem, |store, today| goals::create(store, &body, today))?))
+}
+
+async fn change_goal(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<GoalView> {
+    goal_answer(&stem, |store, today| goals::update(store, &id, &body, today).map(|()| id.clone()))
+}
+
+async fn delete_goal(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    goals::delete(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub fn router<S>(stem: Stem) -> Router<S> {
@@ -362,6 +425,12 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/export/logs", get(log_file))
+        .route("/export/tries", get(try_file))
+        .route("/insights", get(recent_months))
+        .route("/wrapped", get(year_summary))
+        .route("/goals", get(goal_list).post(add_goal))
+        .route("/goals/{id}", patch(change_goal).delete(delete_goal))
         .route("/settings", get(settings).patch(change_settings))
         .with_state(stem)
 }

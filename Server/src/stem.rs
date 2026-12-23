@@ -35,11 +35,12 @@ impl Xp {
 
 #[cfg(feature = "stem")]
 mod on {
-    use std::collections::{HashMap, HashSet};
+    use std::collections::{BTreeMap, HashMap, HashSet};
     use std::fs;
     use std::path::Path;
 
     use axum::Router;
+    use chrono::NaiveDate;
     use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
     use serde_json::Value;
 
@@ -47,6 +48,7 @@ mod on {
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
     use super::{Study, StudyDay, Xp};
+    use crate::level::continuous_level;
     use crate::sync::{is_new_remote, receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -108,10 +110,12 @@ mod on {
             Self(nihongotracker_stem::Stem::new(Store::in_memory().expect("SQLite works in memory")))
         }
 
-        /// `days` gives the day rule of the user, which decides when a review is due.
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
-            let stem = self.0.clone().with_days(move || {
-                let rule = days();
+        /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
+        /// review is due, and what a goal counts.
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+            let week = calendar.clone();
+            let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
+                let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
             });
             Router::new().nest("/stem", router(stem))
@@ -130,6 +134,11 @@ mod on {
             let xp = self.0.xp();
             let topics = xp.topics.into_iter().map(|(id, topic)| (id, (topic.total, topic.own)));
             Some(Xp { total: xp.total, topics: topics.collect() })
+        }
+
+        /// The XP of the tries of each day.
+        pub fn xp_by_day(&self, rule: DayRule) -> BTreeMap<NaiveDate, f64> {
+            self.0.xp_by_day(Box::new(move |date| rule.day_of(date)))
         }
 
         pub fn checkpoint(&self) {
@@ -198,10 +207,11 @@ mod on {
 
 #[cfg(not(feature = "stem"))]
 mod off {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     use std::path::Path;
 
     use axum::Router;
+    use chrono::NaiveDate;
 
     use crate::day::DayRule;
     use crate::error::Result;
@@ -228,7 +238,7 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _days: impl Fn() -> DayRule + Send + Sync + 'static) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
             Router::new()
         }
 
@@ -238,6 +248,10 @@ mod off {
 
         pub fn xp(&self) -> Option<Xp> {
             None
+        }
+
+        pub fn xp_by_day(&self, _rule: DayRule) -> BTreeMap<NaiveDate, f64> {
+            BTreeMap::new()
         }
 
         pub fn checkpoint(&self) {}

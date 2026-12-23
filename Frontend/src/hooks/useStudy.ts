@@ -1,12 +1,22 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getStudyFn } from '../api/studyApi';
+import { getStudyFn, getStudyGoalsFn } from '../api/studyApi';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
 import { studyOfLanguage } from '../utils/studyLanguage';
 
 export function useStudy(enabled = true) {
   return useQuery({ queryKey: ['study'], queryFn: getStudyFn, enabled });
+}
+
+export function useStudyGoals() {
+  return useQuery({
+    // A change of ['study'] also loads the goals again.
+    queryKey: ['study', 'goals'],
+    queryFn: getStudyGoalsFn,
+    // The progress starts again with a new day.
+    refetchInterval: 10 * 60 * 1000,
+  });
 }
 
 /** The study with the language of the statistics switcher. STEM keeps its numbers. */

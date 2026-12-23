@@ -13,7 +13,6 @@ use crate::scheduler::{due_on, Fsrs, Try};
 use crate::store::{Change, Store};
 use crate::topics::Tree;
 use crate::views::{DueDay, ReviewList, SettingsView};
-use crate::xp;
 
 /// Tells the local day of a moment. The host knows the time zone and the hour when a day starts.
 pub type DayOf = Box<dyn Fn(DateTime<Utc>) -> NaiveDate>;
@@ -21,7 +20,6 @@ pub type DayOf = Box<dyn Fn(DateTime<Utc>) -> NaiveDate>;
 const RETENTION: f64 = 0.9;
 /// Below 80%, most reviews fail. Above 95%, the number of reviews grows very fast.
 const RETENTION_RANGE: std::ops::RangeInclusive<f64> = 0.8..=0.95;
-/// The phone keeps the reviews of the coming days for a time without the computer.
 const MAX_DAYS: usize = 30;
 
 /// Finds the due day of an exercise.
@@ -38,11 +36,6 @@ impl Schedule {
 
     pub fn day_of(&self, date: DateTime<Utc>) -> NaiveDate {
         (self.day_of)(date)
-    }
-
-    /// The XP of a right try now.
-    pub fn next_xp(&self, store: &Store, tried: &Tried) -> f64 {
-        xp::of_next_try(store, &self.scheduler, tried)
     }
 
     /// The day when an exercise comes back. `None` means that it is not in the reviews.

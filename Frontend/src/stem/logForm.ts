@@ -9,6 +9,7 @@ import type {
   StemLogRow,
   StemResourceDetail,
   StemSection,
+  WrongCause,
 } from './types';
 
 export const MAX_NUMBER = 10_000;
@@ -29,6 +30,8 @@ export interface FormRow {
   text: string;
   /** Null for a problem that the timer measured without a result. */
   result: AttemptResult | null;
+  /** Why the try went wrong. A right try does not send it. */
+  cause: WrongCause | null;
   difficulty: Rating | null;
   topics: string[] | null;
   shares: Record<string, number> | null;
@@ -133,6 +136,7 @@ export function formOfLog(log: StemLog, date: string): LogForm {
       number: number === null ? null : String(number),
       text: saved.where.text ?? '',
       result: saved.result,
+      cause: saved.cause,
       timeMinutes: text(Math.floor((saved.seconds ?? 0) / 60)),
       timeSeconds: text((saved.seconds ?? 0) % 60),
       saved,
@@ -167,6 +171,7 @@ function newRow(group: string, offset: number): FormRow {
     number: null,
     text: '',
     result: 'right',
+    cause: null,
     difficulty: null,
     topics: null,
     shares: null,
@@ -662,6 +667,8 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
         ...(row.unsure === null ? {} : { unsure: view.unsure }),
         ...(row.note === null ? {} : { note: view.note.trim() }),
         ...(seconds === (saved?.seconds ?? null) ? {} : { seconds }),
+        // The server removes the cause of a try that becomes right.
+        ...(row.result === 'right' || row.cause === (saved?.cause ?? null) ? {} : { cause: row.cause }),
       };
     }),
   };

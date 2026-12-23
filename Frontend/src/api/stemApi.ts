@@ -5,6 +5,7 @@ import type {
   AttemptChange,
   DeletedLogs,
   ExerciseChange,
+  GoalChange,
   LogChange,
   LogsChange,
   NewAttempt,
@@ -13,13 +14,16 @@ import type {
   SettingsChange,
   StemExercise,
   StemExerciseDetail,
+  StemGoal,
   StemLog,
   StemLogPage,
   StemResource,
   StemResourceDetail,
   StemReviews,
   StemSettings,
+  InsightMonth,
   StemStats,
+  StemWrapped,
   StemTopic,
   StemTopicDetail,
   TopicChange,
@@ -238,6 +242,20 @@ export async function getStemStatsFn(params: StemStatsFilter) {
   return (await api.get<StemStats>('stem/stats', { params })).data;
 }
 
+/** The CSV file of the logs, or of all tries of the exercises. */
+export async function exportStemFn(file: 'logs' | 'tries') {
+  return (await api.get<Blob>(`stem/export/${file}`, { responseType: 'blob' })).data;
+}
+
+/** The last twelve months. */
+export async function getStemInsightsFn() {
+  return (await api.get<InsightMonth[]>('stem/insights')).data;
+}
+
+export async function getStemWrappedFn(year?: number) {
+  return (await api.get<StemWrapped>('stem/wrapped', { params: { year } })).data;
+}
+
 export async function getStemSettingsFn() {
   return (await api.get<StemSettings>('stem/settings')).data;
 }
@@ -279,4 +297,22 @@ export async function updateStemAttemptFn(id: string, change: AttemptChange) {
 
 export async function deleteStemAttemptFn(id: string) {
   await api.delete(`stem/attempts/${id}`);
+}
+
+// Goals
+
+export async function getStemGoalsFn() {
+  return (await api.get<StemGoal[]>('stem/goals')).data;
+}
+
+export async function addStemGoalFn(goal: GoalChange) {
+  return (await api.post<StemGoal>('stem/goals', goal)).data;
+}
+
+export async function updateStemGoalFn(id: string, change: GoalChange) {
+  return (await api.patch<StemGoal>(`stem/goals/${id}`, change)).data;
+}
+
+export async function deleteStemGoalFn(id: string) {
+  await api.delete(`stem/goals/${id}`);
 }

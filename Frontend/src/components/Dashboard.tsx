@@ -54,6 +54,7 @@ import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import { useStudyScope } from '../store/studyScope';
 import StudyScopeSwitch from './StudyScopeSwitch';
 import StudyTotals from './StudyTotals';
+import { StudyGoalTiles } from './StudyGoals';
 import CreateLogButton from './CreateLogButton';
 import StemHome, { StemBlock } from '../stem/components/StemHome';
 import { plural } from '../utils/plural';
@@ -541,7 +542,7 @@ function Dashboard() {
       </div>
 
       {scope === 'stem' && <StemHome onHome />}
-      {scope === 'both' && <><StudyTotals /><StemBlock /></>}
+      {scope === 'both' && <><StudyTotals /><StudyGoalTiles /><StemBlock /></>}
       {scope !== 'stem' && <>
       <DetectedGames />
       <PlaySessions />

@@ -1,5 +1,5 @@
-//! The summary of one year.
-use std::collections::{BTreeMap, HashMap};
+//! The summary of one year of the languages, and what both sides have together.
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
@@ -8,6 +8,7 @@ use crate::day::streaks;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
 use crate::stats::{minutes, number};
+use crate::stem::Study;
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
 use crate::xp::round;
@@ -110,15 +111,96 @@ fn peak(times: &[f64]) -> Option<usize> {
     times.iter().position(|time| *time > 0.0 && *time == best)
 }
 
-/// The summary of a year. `None` means that the year is not valid.
+/// The wanted year, or the one of now. `None` means that the year is not valid.
+fn read_year(year: Option<f64>, this_year: i32) -> Option<i32> {
+    let year = year.unwrap_or(f64::from(this_year));
+    let is_valid = year.fract() == 0.0 && (f64::from(FIRST_YEAR)..=f64::from(this_year)).contains(&year);
+    is_valid.then_some(year as i32)
+}
+
+/// The study of one day on both sides.
+#[derive(Clone, Copy, Default)]
+struct BothDay {
+    languages: Option<Sum>,
+    stem: Option<f64>,
+}
+
+impl BothDay {
+    fn minutes(&self) -> (f64, f64) {
+        (self.languages.map_or(0.0, |sum| sum.time), self.stem.unwrap_or(0.0))
+    }
+
+    fn total(&self) -> f64 {
+        let (languages, stem) = self.minutes();
+        languages + stem
+    }
+}
+
+/// What the languages and STEM have together in a year. The rest of the year is in the summary of
+/// each side. A day counts for the streak only when both sides have study, as in `study.rs`.
+pub fn both(store: &Store, stem: &Study, stem_xp: &BTreeMap<NaiveDate, f64>, year: Option<f64>, now: DateTime<Utc>) -> Option<Value> {
+    let rule = day_rule(store);
+    let this_year = rule.day_of(now).year();
+    let year = read_year(year, this_year)?;
+    let (first, next) = (january(year), january(year + 1));
+
+    let mut days: BTreeMap<NaiveDate, BothDay> = BTreeMap::new();
+    for log in store.logs() {
+        days.entry(rule.day_of(log.date)).or_default().languages.get_or_insert_default().add(log);
+    }
+    for (day, study) in stem {
+        days.entry(*day).or_default().stem = Some(study.minutes);
+    }
+    let in_year: Vec<(NaiveDate, BothDay)> = days.range(first..next).map(|(day, study)| (*day, *study)).collect();
+    let before: Vec<f64> = days.range(january(year - 1)..first).map(|(_, study)| study.total()).collect();
+    let shared: Vec<NaiveDate> =
+        in_year.iter().filter(|(_, study)| study.languages.is_some() && study.stem.is_some()).map(|(day, _)| *day).collect();
+
+    let mut monthly = [(0.0, 0.0); 12];
+    let mut busiest: Option<(NaiveDate, f64)> = None;
+    for (day, study) in &in_year {
+        let (languages, stem) = study.minutes();
+        let month = &mut monthly[day.month0() as usize];
+        *month = (month.0 + languages, month.1 + stem);
+        if study.total() > busiest.map_or(0.0, |(_, minutes)| minutes) {
+            busiest = Some((*day, study.total()));
+        }
+    }
+    let months: BTreeSet<u32> = in_year.iter().map(|(day, _)| day.month()).collect();
+    let sides = |(languages, stem): (f64, f64)| json!({ "languages": whole(languages), "stem": whole(stem) });
+    let minutes = monthly.iter().fold((0.0, 0.0), |sum, month| (sum.0 + month.0, sum.1 + month.1));
+
+    let language_xp = |from: NaiveDate, to: NaiveDate| -> i64 {
+        days.range(from..to).filter_map(|(_, study)| study.languages).map(|sum| sum.xp).sum()
+    };
+    let stem_xp = |from: NaiveDate, to: NaiveDate| -> f64 { stem_xp.range(from..to).map(|(_, xp)| xp).sum() };
+    let level_before = |day: NaiveDate| {
+        let xp = language_xp(NaiveDate::MIN, day) + stem_xp(NaiveDate::MIN, day).round() as i64;
+        level_for_xp(xp).max(1)
+    };
+    let first_year = days.keys().next().map_or(year, |day| day.year()).min(this_year).max(FIRST_YEAR);
+    Some(json!({
+        "year": year,
+        "availableYears": (first_year..=this_year).rev().collect::<Vec<_>>(),
+        "daysInYear": (next - first).num_days(),
+        "minutes": sides(minutes),
+        "xp": { "languages": language_xp(first, next), "stem": whole(stem_xp(first, next)) },
+        "previousMinutes": (!before.is_empty()).then(|| whole(before.iter().sum())),
+        "daysActive": in_year.len(),
+        "daysWithBoth": shared.len(),
+        "monthsActive": months.len(),
+        "longestStreak": streaks(&shared, next).1,
+        "mostActiveDay": busiest.map(|(day, minutes)| json!({ "date": day.to_string(), "minutes": whole(minutes) })),
+        "level": { "start": level_before(first), "end": level_before(next) },
+        "monthly": monthly.map(sides),
+    }))
+}
+
+/// The summary of a year of the languages. `None` means that the year is not valid.
 pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Value> {
     let rule = day_rule(store);
     let this_year = rule.day_of(now).year();
-    let year = year.unwrap_or(f64::from(this_year));
-    if year.fract() != 0.0 || year < f64::from(FIRST_YEAR) || year > f64::from(this_year) {
-        return None;
-    }
-    let year = year as i32;
+    let year = read_year(year, this_year)?;
     let (start, end) = (rule.start_of(january(year)), rule.start_of(january(year + 1)));
     let last_year = rule.start_of(january(year - 1));
     let mut logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();
@@ -234,7 +316,5 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         "genres": genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
         "achievementsUnlocked": 0,
-        // There are no other users to compare with.
-        "percentile": null,
     }))
 }

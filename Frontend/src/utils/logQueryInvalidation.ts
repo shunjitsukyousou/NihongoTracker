@@ -15,7 +15,7 @@ const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
 };
 
 /**
- * Refresh the goals, the profile stats and the Home totals after a log changes.
+ * Refresh the goals, the profile stats, Wrapped, and the Home totals after a log changes.
  * The goal keys start with the username, so the key ['dailyGoals'] does not match them.
  */
 export function invalidateProgressQueries(queryClient: QueryClient) {
@@ -27,6 +27,7 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['user'] });
   void queryClient.invalidateQueries({ queryKey: ['levels'] });
   void queryClient.invalidateQueries({ queryKey: ['study'] });
+  void queryClient.invalidateQueries({ queryKey: ['wrapped'] });
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
   });

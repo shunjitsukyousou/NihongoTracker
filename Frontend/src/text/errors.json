@@ -40,6 +40,8 @@
     "tooMany": "You can save at most {{max}} favorites"
   },
   "goal": {
+    "studyExists": "You already have a combined goal for this period. Change that one.",
+    "studyTarget": "Enter a whole number from 1 to {{max}}.",
     "alreadyActive": "You already have an active {{type}} goal. Deactivate it first.",
     "invalidTimeframe": "That display timeframe is not valid",
     "invalidType": "That goal type is not valid",
@@ -214,6 +216,7 @@
     "nameRequired": "Enter a name for the program."
   },
   "backup": {
+    "notFound": "This backup does not exist anymore",
     "invalidFile": "This file is not a NihongoTracker backup",
     "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
   },
@@ -234,6 +237,10 @@
     "exerciseNumberRequired": "Enter the number of each exercise of the resource.",
     "exerciseTextRequired": "Write where each wrong or unsure exercise is, so you can find it for a review.",
     "exerciseTopicRequired": "Select a topic for each exercise.",
+    "goalDates": "The last day must be today or later, and not before the first day.",
+    "goalExists": "You already have a goal of this kind. Change that one.",
+    "goalNotFound": "Goal not found.",
+    "goalTarget": "Enter a whole number from 1 to {{max}}.",
     "invalidLink": "A link must start with https:// or http://.",
     "invalidMinutes": "The time must be at most one day.",
     "invalidPages": "Enter a page range from the first to the last page, or only a number of pages.",
