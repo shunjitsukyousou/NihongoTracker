@@ -56,7 +56,11 @@ test('times a session, and logs it', async ({ page, request }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: 'Open session' })).toBeVisible();
   await page.getByRole('link', { name: 'Log session' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^(Log|Create log|Save)/i }).last().click();
+  // The form gets the title and the time after it opens, and its buttons move then.
+  const form = page.getByRole('dialog');
+  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
+  await expect(form.getByRole('button', { name: 'Book', exact: true })).toBeVisible();
+  await form.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(0);
   await expect.poll(async () => (await (await request.get('/api/users/learner/logs')).json()).length).toBe(2);
 });
