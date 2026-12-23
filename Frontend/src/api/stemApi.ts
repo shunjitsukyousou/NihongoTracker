@@ -22,6 +22,7 @@ import type {
   StemReviews,
   StemSettings,
   StemStats,
+  StemWrapped,
   StemTopic,
   StemTopicDetail,
   TopicChange,
@@ -238,6 +239,10 @@ export interface StemStatsFilter {
 
 export async function getStemStatsFn(params: StemStatsFilter) {
   return (await api.get<StemStats>('stem/stats', { params })).data;
+}
+
+export async function getStemWrappedFn(year?: number) {
+  return (await api.get<StemWrapped>('stem/wrapped', { params: { year } })).data;
 }
 
 export async function getStemSettingsFn() {

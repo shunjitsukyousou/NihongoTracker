@@ -18,6 +18,7 @@ use crate::views::{
 const NOT_STARTED: &str = SECTION_STATUSES[0];
 const IN_PROGRESS: &str = SECTION_STATUSES[1];
 const DONE: &str = SECTION_STATUSES[2];
+pub const FINISHED: &str = RESOURCE_STATUSES[3];
 
 const MAX_TITLE: usize = 300;
 const MAX_LINK: usize = 2000;
@@ -78,12 +79,20 @@ fn ordered<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
     of(None).into_iter().flat_map(|chapter| std::iter::once(chapter).chain(of(Some(&chapter.id)))).collect()
 }
 
-/// The number of done sections and of all sections. A chapter with sections does not count.
-pub fn progress(store: &Store, resource: &str) -> (usize, usize) {
+/// The sections without the chapters that have sections.
+fn lowest<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
     let sections = ordered(store, resource);
     let parents: BTreeSet<&str> = sections.iter().filter_map(|section| parent_of(store, section)).collect();
-    let lowest: Vec<_> = sections.iter().filter(|section| !parents.contains(section.id.as_str())).collect();
-    (lowest.iter().filter(|section| section.status == DONE).count(), lowest.len())
+    sections.into_iter().filter(|section| !parents.contains(section.id.as_str())).collect()
+}
+
+pub fn done_sections<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
+    lowest(store, resource).into_iter().filter(|section| section.status == DONE).collect()
+}
+
+/// The number of done sections and of all sections. A chapter with sections does not count.
+pub fn progress(store: &Store, resource: &str) -> (usize, usize) {
+    (done_sections(store, resource).len(), lowest(store, resource).len())
 }
 
 /// The place of each section in the order of its book.
@@ -253,7 +262,11 @@ fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
         resource.level = read_level(value)?;
     }
     if let Some(value) = body.get("status") {
-        resource.status = input::choice(value, "status", &RESOURCE_STATUSES)?;
+        let status = input::choice(value, "status", &RESOURCE_STATUSES)?;
+        if status != resource.status {
+            resource.finished_at = (status == FINISHED).then(Utc::now);
+        }
+        resource.status = status;
     }
     resource.updated_at = Utc::now();
     Ok(())
@@ -272,12 +285,15 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
         topics: Vec::new(),
         level: read_level(&body["level"])?,
         status: "active".into(),
+        finished_at: None,
         deleted: false,
         created_at: now,
         updated_at: now,
         other: Default::default(),
     };
     change(store, &mut resource, body)?;
+    // The user can add a book of the past, so this moment is not the one when it was finished.
+    resource.finished_at = None;
     let id = resource.id.clone();
     store.apply(vec![Change::put(resource)])?;
     Ok(id)

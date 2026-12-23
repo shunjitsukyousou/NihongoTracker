@@ -638,6 +638,53 @@ export type SettingsChange = {
   desiredRetention?: number;
 };
 
+export type WrappedDay = {
+  day: string;
+  minutes: number;
+};
+
+export type WrappedMonth = {
+  minutes: number;
+  /** The time of each subject. A log on two subjects gives a half to each. */
+  subjects: Record<string, number>;
+};
+
+export type WrappedLevel = {
+  start: number;
+  end: number;
+};
+
+export type WrappedFinished = {
+  _id: string;
+  title: string;
+};
+
+/** The STEM study of one year. */
+export type StemWrapped = {
+  year: number;
+  /** The years since the first study, newest first. */
+  availableYears: Array<number>;
+  daysInYear: number;
+  totals: StatsTotals;
+  /** The time of the year before. Null when it had no study. */
+  previousMinutes: number | null;
+  daysActive: number;
+  monthsActive: number;
+  longestStreak: number;
+  mostActiveDay: WrappedDay | null;
+  /** The levels of STEM before the first day and after the last day. */
+  level: WrappedLevel;
+  /** The twelve months. */
+  monthly: Array<WrappedMonth>;
+  /** The fields with the most time. */
+  topics: Array<TopicStats>;
+  resources: Array<ResourceStats>;
+  hardest: HardExercise | null;
+  sectionsDone: number;
+  /** The resources that the user finished, in this order. */
+  finished: Array<WrappedFinished>;
+};
+
 /** The dates of a goal, and the pace that the user needs. All days include the last one. */
 export type GoalDates = {
   start: string;

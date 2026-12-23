@@ -627,8 +627,6 @@ export interface IWrappedStats {
   genres: { genre: string; time: number }[];
   completed: { total: number; byType: Record<string, number> };
   achievementsUnlocked: number;
-  /** Share of active users with less XP this year, from 0 to 100. */
-  percentile: number | null;
 }
 
 export interface IImmersionList {

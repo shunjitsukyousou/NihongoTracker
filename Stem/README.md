@@ -32,6 +32,7 @@ cargo clippy --all-targets
 | `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
+| `wrapped.rs` | The summary of a year |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -65,6 +66,12 @@ cargo clippy --all-targets
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
+
+### The year
+
+- `finishedAt` of a resource is the moment when its status changed to `finished`. A resource without it (from an older version, or new and finished at once) was finished on the day of its last log.
+- A section was done on the day of the last log that finished it, or at `statusAt`.
+- The levels of the year use the level curve of the host (`Stem::with_levels`), because this crate has none.
 
 ### Reviews
 
@@ -146,6 +153,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/wrapped` | `GET` with `year`. Without it, the year of now |
 | `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
 | `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 
