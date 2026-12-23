@@ -6,12 +6,14 @@ import { toPng } from 'html-to-image';
 import { toast } from 'react-toastify';
 import { Download, Share2 } from 'lucide-react';
 import { getStemWrappedFn } from '../api/stemApi';
+import { getStudyWrappedFn } from '../api/studyApi';
 import { getCardImageFn, getWrappedFn } from '../api/trackerApi';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
+import BothWrappedCard from '../components/wrapped/BothWrappedCard';
 import LanguageWrappedCard from '../components/wrapped/LanguageWrappedCard';
 import StemWrappedCard from '../stem/components/StemWrappedCard';
 import { stemKeys } from '../stem/queryKeys';
@@ -68,7 +70,9 @@ export default function WrappedScreen() {
   const exportRef = useRef<HTMLDivElement | null>(null);
 
   const scope = useStudyScope();
-  const statsLanguage = useStatsLanguage();
+  const chosenLanguage = useStatsLanguage();
+  // The numbers of both sides together count all languages.
+  const statsLanguage = scope === 'both' ? undefined : chosenLanguage;
   const options = { staleTime: 5 * 60_000, retry: false, meta: { silentError: true } };
   const languages = useQuery({
     ...options,
@@ -82,10 +86,16 @@ export default function WrappedScreen() {
     queryFn: () => getStemWrappedFn(yearParam),
     enabled: scope !== 'languages',
   });
-  const queries = [...(scope === 'stem' ? [] : [languages]), ...(scope === 'languages' ? [] : [stem])];
+  const both = useQuery({
+    ...options,
+    queryKey: ['study', 'wrapped', yearParam ?? 'current'],
+    queryFn: () => getStudyWrappedFn(yearParam),
+    enabled: scope === 'both',
+  });
+  const queries = { languages: [languages], stem: [stem], both: [both, languages, stem] }[scope];
 
-  const year = queries.find((query) => query.data)?.data?.year;
-  const years = [...new Set(queries.flatMap((query) => query.data?.availableYears ?? []))].sort((a, b) => b - a);
+  const year = queries[0].data?.year;
+  const years = queries[0].data?.availableYears ?? [];
   const texts = TEXTS[scope];
   const fileName = `${texts.file}-wrapped-${username}-${year ?? ''}.png`;
   const shareTitle = `${username}'s ${texts.title} ${year ?? ''}`;
@@ -133,20 +143,18 @@ export default function WrappedScreen() {
   }, [exporting, fileName, shareTitle, shareText]);
 
   const failed = queries.find((query) => query.isError);
-  const isReady = queries.every((query) => query.data);
   const owner = { username, avatar: user?.avatar, banner: user?.banner };
-  const cards = (
-    <div className="flex flex-col gap-6">
-      {scope !== 'stem' && languages.data && (
-        <LanguageWrappedCard
-          stats={languages.data}
-          owner={owner}
-          blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
-        />
-      )}
-      {scope !== 'languages' && stem.data && <StemWrappedCard stats={stem.data} owner={owner} />}
-    </div>
-  );
+  const blurAdult = loggedUser?.settings?.blurAdultContent ?? false;
+  const card =
+    scope === 'both'
+      ? both.data &&
+        languages.data &&
+        stem.data && (
+          <BothWrappedCard stats={both.data} languages={languages.data} stem={stem.data} owner={owner} blurAdult={blurAdult} />
+        )
+      : scope === 'stem'
+        ? stem.data && <StemWrappedCard stats={stem.data} owner={owner} />
+        : languages.data && <LanguageWrappedCard stats={languages.data} owner={owner} blurAdult={blurAdult} />;
 
   return (
     <div className="flex justify-center px-4 py-4 sm:px-6 sm:py-8">
@@ -154,7 +162,7 @@ export default function WrappedScreen() {
         <StudyScopeSwitch />
         {failed ? (
           <QueryError error={failed.error} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />
-        ) : !isReady ? (
+        ) : !card ? (
           <PageLoader />
         ) : (
           <>
@@ -194,7 +202,7 @@ export default function WrappedScreen() {
                 </Button>
               </div>
             </div>
-            {cards}
+            {card}
           </>
         )}
       </div>
@@ -206,7 +214,7 @@ export default function WrappedScreen() {
             style={{ width: EXPORT_WIDTH }}
           >
             <div ref={exportRef} className="bg-base-200 p-6">
-              {cards}
+              {card}
             </div>
           </div>,
           document.body

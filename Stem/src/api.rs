@@ -76,6 +76,11 @@ impl Stem {
         xp::read(&self.store())
     }
 
+    /// The XP of the tries of each day, for the levels of the host at an earlier time.
+    pub fn xp_by_day(&self, day_of: DayOf) -> BTreeMap<NaiveDate, f64> {
+        xp::by_day(&self.store(), day_of)
+    }
+
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
         stats::days(&self.store(), day_of)

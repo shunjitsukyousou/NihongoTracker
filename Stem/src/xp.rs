@@ -3,6 +3,8 @@
 //! resources, and the tries of all computers.
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, NaiveDate, Utc};
+
 use crate::exercises::{self, Tried};
 use crate::model::{Attempt, Exercise, Outcome};
 use crate::scheduler::{Fsrs, Try};
@@ -98,6 +100,17 @@ impl Xp {
 pub fn read(store: &Store) -> Xp {
     let tried = exercises::tried(store);
     Xp::new(&Tree::new(store.topics()), tried.iter().map(|tried| (tried.exercise, tried.xp.iter().sum())))
+}
+
+/// The XP of the tries of each day.
+pub fn by_day(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTreeMap<NaiveDate, f64> {
+    let mut days: BTreeMap<NaiveDate, f64> = BTreeMap::new();
+    for tried in exercises::tried(store) {
+        for (attempt, xp) in tried.attempts.iter().zip(&tried.xp) {
+            *days.entry(day_of(attempt.date)).or_default() += xp;
+        }
+    }
+    days
 }
 
 /// Adds XP to a topic and to the topics between it and its subject.

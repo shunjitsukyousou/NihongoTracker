@@ -8,7 +8,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/lists', 'Lists'],
   ['/user/learner', 'Profile Stats'],
   ['/user/learner/stats', "learner's Statistics"],
-  ['/user/learner/wrapped', /immersion/i],
+  ['/user/learner/wrapped', 'All study'],
   ['/user/learner/list', '猫の本'],
   ['/user/learner/lists', 'Lists'],
   ['/user/learner/goals', "learner's Goals"],

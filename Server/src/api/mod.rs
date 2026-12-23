@@ -48,7 +48,7 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, study_goals, uploads, user};
+use crate::{goals, languages, level, long_term_goals, stats, study, study_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -306,6 +306,15 @@ async fn study_report(State(app): State<App>) -> Json<Value> {
     Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
 }
 
+async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = params::Params::new(query);
+    let store = app.store();
+    let rule = user::day_rule(&store);
+    let (stem, stem_xp) = (app.stem.study(rule), app.stem.xp_by_day(rule));
+    let report = wrapped::both(&store, &stem, &stem_xp, statistics::year(&params)?, Utc::now());
+    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
+}
+
 fn study_goal_list(app: &App, store: &Store) -> Json<Value> {
     Json(study_goals::list(store, &app.stem.study(user::day_rule(store)), Utc::now()))
 }
@@ -426,6 +435,7 @@ fn api() -> Router<App> {
         .route("/users/media/{type}/{id}", delete(media::unlist))
         .route("/levels", get(level_tree))
         .route("/study", get(study_report))
+        .route("/study/wrapped", get(study_wrapped))
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))

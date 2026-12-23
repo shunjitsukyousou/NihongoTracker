@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 
 use crate::error::{Error, Result};
-use crate::exercises;
 use crate::model::{Resource, Section};
 use crate::resources;
 use crate::reviews::Schedule;
@@ -12,6 +11,7 @@ use crate::stats::{self, Query};
 use crate::store::Store;
 use crate::topics::Tree;
 use crate::views::{ResourceStats, StatsDay, TopicStats, WrappedDay, WrappedFinished, WrappedLevel, WrappedMonth, StemWrapped};
+use crate::xp;
 
 const FIRST_YEAR: i32 = 2000;
 const TOP: usize = 5;
@@ -97,11 +97,8 @@ pub fn report(store: &Store, schedule: &Schedule, level_of: LevelOf, year: Optio
         }
     }
 
-    let tried = exercises::tried(store);
-    let xp_before = |day: NaiveDate| -> f64 {
-        let tries = tried.iter().flat_map(|tried| tried.attempts.iter().zip(&tried.xp));
-        tries.filter(|(attempt, _)| schedule.day_of(attempt.date) < day).map(|(_, xp)| xp).sum()
-    };
+    let xp_days = xp::by_day(store, |date| schedule.day_of(date));
+    let xp_before = |day: NaiveDate| -> f64 { xp_days.range(..day).map(|(_, xp)| xp).sum() };
 
     let visible = store.resources().values().filter(|resource| !resource.deleted);
     let done = visible.clone().flat_map(|resource| resources::done_sections(store, &resource.id));

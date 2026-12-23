@@ -35,11 +35,12 @@ impl Xp {
 
 #[cfg(feature = "stem")]
 mod on {
-    use std::collections::{HashMap, HashSet};
+    use std::collections::{BTreeMap, HashMap, HashSet};
     use std::fs;
     use std::path::Path;
 
     use axum::Router;
+    use chrono::NaiveDate;
     use nihongotracker_stem::{router, Store, SCHEMA_VERSION};
     use serde_json::Value;
 
@@ -135,6 +136,11 @@ mod on {
             Some(Xp { total: xp.total, topics: topics.collect() })
         }
 
+        /// The XP of the tries of each day.
+        pub fn xp_by_day(&self, rule: DayRule) -> BTreeMap<NaiveDate, f64> {
+            self.0.xp_by_day(Box::new(move |date| rule.day_of(date)))
+        }
+
         pub fn checkpoint(&self) {
             self.0.store().checkpoint();
         }
@@ -201,10 +207,11 @@ mod on {
 
 #[cfg(not(feature = "stem"))]
 mod off {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     use std::path::Path;
 
     use axum::Router;
+    use chrono::NaiveDate;
 
     use crate::day::DayRule;
     use crate::error::Result;
@@ -241,6 +248,10 @@ mod off {
 
         pub fn xp(&self) -> Option<Xp> {
             None
+        }
+
+        pub fn xp_by_day(&self, _rule: DayRule) -> BTreeMap<NaiveDate, f64> {
+            BTreeMap::new()
         }
 
         pub fn checkpoint(&self) {}
