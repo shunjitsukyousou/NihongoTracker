@@ -9,7 +9,7 @@ use crate::languages;
 use crate::error::Result;
 
 const ID_PREFIX: &str = "igdb-";
-const FIELDS: &str = "name, game_type, category, cover.image_id, alternative_names.name, alternative_names.comment, \
+const FIELDS: &str = "name, url, game_type, category, cover.image_id, alternative_names.name, alternative_names.comment, \
     summary, platforms.name, genres.name, screenshots.image_id, language_supports.language.locale, \
     language_supports.language.name, release_dates.region, release_dates.release_region.region";
 /// Main game, standalone expansion, remake, remaster, expanded game, and port.
@@ -102,6 +102,7 @@ pub fn convert_for(game: &Value, wanted: &[String]) -> Option<Value> {
         "coverImage": image(&game["screenshots"][0], "720p"),
         "description": description(text(game, "summary"), "eng"),
         "type": "game",
+        "igdbUrl": text(game, "url"),
         "platforms": names(&game["platforms"]),
         "genres": names(&game["genres"]),
         "synonyms": names(&game["alternative_names"]),
@@ -146,6 +147,13 @@ impl Sources {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_the_address_of_a_game() {
+        let url = "https://www.igdb.com/games/shin-megami-tensei-persona-4";
+        let game = json!({ "id": 9, "name": "Persona 4", "game_type": 0, "url": url });
+        assert_eq!(convert_for(&game, &[]).unwrap()["igdbUrl"], url);
+    }
 
     #[test]
     fn keeps_games_of_the_wanted_language() {

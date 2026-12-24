@@ -739,6 +739,8 @@ export interface IMediaDocument {
   screenshots?: IMediaScreenshot[];
   jitenDifficulty?: number | null;
   jitenDeckId?: number | null;
+  /** The page of a game on IGDB. */
+  igdbUrl?: string;
   lastLogDate?: string;
   /** Date of the first log of the requesting user for this media (immersion list only). */
   firstLogDate?: string;

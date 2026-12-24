@@ -126,11 +126,12 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     Ok(Found { media: found.titles.into_iter().map(|(_, media)| media).collect(), failed: found.failed })
 }
 
-/// Details that AniList can add later, such as the number of volumes of a series that ended.
+/// Details that a source can add later, such as the number of volumes of a series that ended.
 fn is_incomplete(media: &Value) -> bool {
     let fields: &[&str] = match media_type(media) {
         "anime" => &["episodes", "episodeDuration", "airingStartDate"],
         "manga" | "light-novel" => &["chapters", "volumes"],
+        "game" if media["contentId"].as_str().is_some_and(|id| id.starts_with("igdb-")) => &["igdbUrl"],
         _ => &[],
     };
     fields.iter().any(|field| media[*field].is_null())
