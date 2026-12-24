@@ -103,7 +103,7 @@ cargo clippy --all-targets
 
 ### Statistics
 
-- Time and exercises do not split between topics, so a log on two topics shows its full time on each. Two parts split: XP, and the time of a day between its subjects, because a chart stacks it.
+- Time and exercises do not split between topics, so a log on two topics shows its full time on each. Two parts split: XP, and the time of a day between its subjects, because a chart stacks it. `subjects` and `subjectXp` of a day have them.
 - Time is the time of the logs and of the reviews without a log.
 - `exercises` counts first tries, and only they give the accuracy. `reviews` counts all later tries, on the review screen or in a log.
 - `exercisesPerHour` reads only the logs that have a time and an exercise. It counts all their tries.

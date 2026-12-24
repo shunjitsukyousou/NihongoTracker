@@ -81,11 +81,12 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     let rule = query.rule;
     let today = rule.day_of(now);
     let count = |from: NaiveDate, to: NaiveDate| ((to - from).num_days() + 1).max(1);
+    let first_log = || store.logs().map(|log| log.date).min().map(|date| rule.day_of(date));
     if query.start.is_some() || query.end.is_some() {
         return Period {
             from: query.start.map(|day| rule.start_of(day)),
             to: query.end.map(|day| rule.start_of(day + Days::new(1))),
-            days: query.start.map_or(1, |start| count(start, query.end.unwrap_or(today))),
+            days: query.start.or_else(first_log).map_or(1, |start| count(start, query.end.unwrap_or(today))),
         };
     }
     let first = match query.range {
@@ -94,8 +95,7 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
         Range::Month => today.with_day(1).unwrap_or(today),
         Range::Year => today.with_ordinal(1).unwrap_or(today),
         Range::Total => {
-            let first = store.logs().map(|log| log.date).min();
-            return Period { from: None, to: None, days: first.map_or(1, |date| count(rule.day_of(date), today)) };
+            return Period { from: None, to: None, days: first_log().map_or(1, |first| count(first, today)) };
         }
         Range::Custom => return Period { from: None, to: None, days: 1 },
     };
@@ -144,7 +144,10 @@ fn type_report(rule: DayRule, kind: &str, logs: &[&Log]) -> Value {
     let mut sums = Sums::default();
     logs.iter().for_each(|log| sums.add(log));
     let dates = logs.iter().map(|log| {
-        let mut entry = json!({ "date": date_text(&log.date), "unknownDate": log.unknown_date, "xp": log.xp });
+        let mut entry = json!({
+            "date": date_text(&log.date), "unknownDate": log.unknown_date, "xp": log.xp,
+            "minutes": number(minutes(log)), "chars": number(log.chars.unwrap_or(0.0)),
+        });
         for (field, value) in [("time", log.time), ("episodes", log.episodes)] {
             if let Some(value) = value {
                 entry[field] = number(value);

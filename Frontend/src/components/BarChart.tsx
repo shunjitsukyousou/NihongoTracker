@@ -53,6 +53,7 @@ function BarChart({ data, options, compact = false, valueText }: BarChartProps) 
       tooltip: {
         ...pluginOptions?.tooltip,
         callbacks: {
+          ...pluginOptions?.tooltip?.callbacks,
           label: (context: TooltipItem<'bar'>) => {
             const label = context.dataset.label || '';
             const value = context.parsed.y;

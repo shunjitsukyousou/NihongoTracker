@@ -9,7 +9,7 @@ use chrono::{DateTime, Days, NaiveDate, Utc};
 
 use crate::exercises::{self, Tried};
 use crate::logs;
-use crate::model::{Attempt, Log, Outcome};
+use crate::model::{Attempt, Exercise, Log, Outcome};
 use crate::resources;
 use crate::reviews::{self, Schedule};
 use crate::store::Store;
@@ -196,6 +196,7 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
     // The tries of each log, for the exercises per hour.
     let mut log_tries: HashMap<&str, usize> = HashMap::new();
     let mut in_period: Vec<(&Tried, f64)> = Vec::new();
+    let mut day_xp: BTreeMap<NaiveDate, Vec<(&Exercise, f64)>> = BTreeMap::new();
     let mut hardest: Vec<(usize, &Tried)> = Vec::new();
     let mut causes: BTreeMap<Option<&str>, (usize, f64)> = BTreeMap::new();
     for (tried, topics) in &tried {
@@ -207,6 +208,7 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
             }
             sums.add_try(day, tried, index, topics);
             xp += tried.xp[index];
+            day_xp.entry(day).or_default().push((tried.exercise, tried.xp[index]));
             if !is_right(attempt) {
                 wrong += 1;
                 let (count, minutes) = causes.entry(attempt.cause.as_deref()).or_default();
@@ -268,6 +270,7 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
             day: day.to_string(),
             minutes: counts.minutes,
             subjects: subjects.iter().map(|(id, minutes)| (id.to_string(), *minutes)).collect(),
+            subject_xp: day_xp.get(day).map(|tries| subject_xp(&tree, tries)).unwrap_or_default(),
             exercises: counts.first,
             right: counts.first_right,
             reviews: counts.again,
@@ -285,6 +288,11 @@ pub fn report(store: &Store, schedule: &Schedule, query: &Query) -> StemStats {
         neglected,
         today: today.to_string(),
     }
+}
+
+fn subject_xp(tree: &Tree, tries: &[(&Exercise, f64)]) -> BTreeMap<String, f64> {
+    let topics = xp::Xp::new(tree, tries.iter().copied()).topics;
+    topics.into_iter().filter(|(id, _)| tree.parents(id).is_empty()).map(|(id, xp)| (id, xp.total)).collect()
 }
 
 fn cause_stats(causes: BTreeMap<Option<&str>, (usize, f64)>) -> Vec<CauseStats> {

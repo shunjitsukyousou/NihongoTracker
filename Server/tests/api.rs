@@ -234,6 +234,11 @@ async fn reports_statistics() {
     });
     assert_eq!(all["totals"], expected);
     assert_eq!(all["readingSpeedData"][0]["charsPerHour"], 9000);
+    let day_of = |kind: &str| all["statsByType"].as_array().unwrap().iter().find(|report| report["type"] == kind).unwrap()["dates"][0].clone();
+    assert_eq!((&day_of("vn")["minutes"], &day_of("vn")["chars"]), (&json!(60), &json!(9000)));
+    assert_eq!(day_of("anime")["minutes"], 120, "episodes without a time count 24 minutes each");
+    let until_today = get(&app, &format!("/users/learner/stats?end={}", day(0))).await;
+    assert_eq!(until_today["totals"]["dayCount"], 8, "a period without a first day starts with the first log");
     assert_eq!(all["readingSpeedByDifficultyData"][0]["difficulty"], 50);
     assert_eq!((&all["topMedia"][0]["mediaId"], &all["topMedia"][0]["image"]), (&json!("v1"), &json!("a.jpg")));
     let id = tag["_id"].as_str().unwrap();

@@ -1,45 +1,3 @@
-export type StatsCardId =
-  | 'totalXp'
-  | 'timeSpent'
-  | 'logCount'
-  | 'dailyAverage'
-  | 'currentStreak'
-  | 'longestStreak'
-  | 'readingHours'
-  | 'listeningHours'
-  | 'readingListeningBalance'
-  | 'episodeTotals'
-  | 'avgReadingSpeed'
-  | 'dailyAvgChars'
-  | 'charsRead'
-  | 'pagesRead'
-  | 'logCountChart'
-  | 'timeDistributionChart'
-  | 'xpDistributionChart'
-  | 'readingSpeedChart'
-  | 'readingSpeedByDifficultyChart'
-  | 'progressTimelineChart';
-
-export type StatsGroupId =
-  | 'totals'
-  | 'streaks'
-  | 'timeBreakdown'
-  | 'readingMetrics'
-  | 'chartDistribution'
-  | 'chartProgress'
-  | 'chartReading';
-
-export interface StatsLayoutItem {
-  id: StatsCardId;
-  visible: boolean;
-}
-
-export interface StatsGroupLayout {
-  id: StatsGroupId;
-  visible: boolean;
-  cards: StatsLayoutItem[];
-}
-
 export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
@@ -83,11 +41,9 @@ export interface IUser {
     dayStartHour?: number;
     /** The languages that the user learns. The first one is the default of new logs. */
     immersionLanguages?: string[];
-    statsLayout?: StatsGroupLayout[];
     profileLayout?: ProfileWidgetLayout[];
     notificationsLastViewedAt?: string | Date | null;
   };
-  statsLayout?: StatsGroupLayout[];
   profileLayout?: ProfileWidgetLayout[];
   favorites?: IFavoriteEntry[];
   customization?: IUserCustomization;
@@ -883,6 +839,9 @@ interface IUserStats {
       xp: number;
       time?: number;
       episodes?: number;
+      /** The time in minutes, also the one that the server counts for episodes. */
+      minutes: number;
+      chars: number;
       localDate?: {
         iso: string;
         year: number;

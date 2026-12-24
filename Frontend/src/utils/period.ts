@@ -42,6 +42,27 @@ export function wholePeriod(name: Exclude<PeriodName, 'custom'>, today: string, 
   return { from, to };
 }
 
+/** The same days of the period before. Null when the period has none to compare with. */
+export function previousRange(period: PeriodName, { from, to }: DayRange): Required<DayRange> | null {
+  if (!from || !to) return null;
+  if (period === 'week') return { from: addDays(from, -7), to: addDays(to, -7) };
+  if (period !== 'month' && period !== 'year') return null;
+  const back = (day: string) => {
+    const date = parseDateValue(day)!;
+    const [year, month] = period === 'year' ? [date.getFullYear() - 1, date.getMonth()] : [date.getFullYear(), date.getMonth() - 1];
+    // The month before can be shorter.
+    const last = new Date(year, month + 1, 0).getDate();
+    return formatDateValue(new Date(year, month, Math.min(date.getDate(), last)));
+  };
+  return { from: back(from), to: back(to) };
+}
+
+/** The number of days, with the first and the last one. */
+export function countDays(from: string, to: string): number {
+  const [first, last] = [from, to].map((day) => Date.parse(`${day}T00:00:00Z`));
+  return Math.max(0, Math.round((last - first) / 86_400_000) + 1);
+}
+
 export const isInRange = (day: string, { from, to }: DayRange) => (!from || day >= from) && (!to || day <= to);
 
 /** A longer range shows months in place of days. */

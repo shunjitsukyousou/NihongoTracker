@@ -33,8 +33,8 @@ export default function StemNavbar() {
     pathname === path || (path !== '/stem' && pathname.startsWith(`${path}/`));
 
   return (
-    <nav className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100" aria-label="STEM">
-      <ul className="menu menu-horizontal mx-auto flex-nowrap gap-2 px-2 md:gap-5">
+    <nav className="navbar min-h-12 w-full min-w-0 bg-base-100" aria-label="STEM">
+      <ul className="menu menu-horizontal mx-auto justify-center gap-1 px-0 md:gap-5 md:px-2">
         {TABS.map(({ path, label }) => (
           <li key={path}>
             <Link

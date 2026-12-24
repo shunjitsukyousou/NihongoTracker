@@ -10,7 +10,7 @@ export default function StatsLanguageSwitcher({ className = '' }: { className?: 
   if (languages.length < 2) return null;
   const choices = [ALL_LANGUAGES, ...languages];
   return (
-    <div className={`join ${className}`} role="group" aria-label="Language of the statistics">
+    <div className={`join flex-wrap ${className}`} role="group" aria-label="Language of the statistics">
       {choices.map((code) => (
         <button
           key={code}

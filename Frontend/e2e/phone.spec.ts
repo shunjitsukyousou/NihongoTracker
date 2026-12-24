@@ -1,5 +1,5 @@
 import { devices } from '@playwright/test';
-import { addLog, expect, test } from './test';
+import { addLog, choose, expect, test } from './test';
 
 const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices['Pixel 7'];
 test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor });
@@ -66,13 +66,48 @@ test('times a session, and logs it', async ({ page, request }) => {
 });
 
 test('has no page that is wider than a phone', async ({ page, request }) => {
+  // It opens many pages.
+  test.slow();
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=insights'];
+  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect.soft(extra, path).toBeLessThanOrEqual(0);
+    // The page hides what is past its edge, so its own width does not show it. A part that scrolls is fine.
+    const outside = await page.evaluate(() => {
+      const isClipped = (element: Element) => {
+        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement)
+          if (getComputedStyle(parent).overflowX !== 'visible') return true;
+        return false;
+      };
+      return [...document.querySelectorAll('body *')]
+        .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !isClipped(element))
+        .map((element) => `${element.tagName} ${element.getAttribute('class')}`);
+    });
+    expect.soft(outside, path).toEqual([]);
+  }
+});
+
+test('shows all tabs and choices of the statistics on a small phone', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', time: 60, chars: 9000, description: 'Novel' });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/user/learner/stats');
+  await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Languages', exact: true }).click();
+  const tabs = page.getByRole('group', { name: 'Part of the statistics' }).getByRole('button');
+  await expect(tabs).toHaveText([/Overview/, /Reading/, /Timeline/, /List/, /Insights/]);
+  for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Achievements', exact: true }), page.getByRole('button', { name: 'Filters' })]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  }
+  await choose(page, 'Period', 'All time');
+  await expect(page).toHaveURL(/period=total/);
+
+  await page.goto('/stem/stats');
+  await expect(tabs).toHaveText([/Overview/, /Exercises/, /Topics/, /Insights/]);
+  for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Statistics', exact: true })]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
 });

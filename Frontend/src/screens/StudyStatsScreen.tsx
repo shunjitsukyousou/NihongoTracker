@@ -26,39 +26,37 @@ export default function StudyStatsScreen() {
       KEEP_SCROLL,
     );
   return (
-    <>
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6">
+    <div className="mx-auto w-full max-w-7xl min-w-0 space-y-5 px-4 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Statistics</h1>
         <StudyScopeSwitch />
-        {scope === 'both' && (
-          <>
-            <StudyTimeChart />
-            <div className="join" role="group" aria-label="Statistics of">
-              {(['languages', 'stem'] as const).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={side === name}
-                  className={side === name ? BTN.segmentActive : BTN.segment}
-                  onClick={() => showSide(name)}
-                >
-                  {name === 'stem' ? 'STEM' : 'Languages'}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {side === 'stem' && (
-          <div className="pb-8">
-            {/* With both, the chart above has the choice of the period for the whole page. */}
-            <StemStats hasPeriod={scope !== 'both'} />
-          </div>
-        )}
       </div>
-      {side === 'languages' && (
+      {scope === 'both' && (
+        <>
+          <StudyTimeChart />
+          <div className="join" role="group" aria-label="Statistics of">
+            {(['languages', 'stem'] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={side === name}
+                className={side === name ? BTN.segmentActive : BTN.segment}
+                onClick={() => showSide(name)}
+              >
+                {name === 'stem' ? 'STEM' : 'Languages'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {/* With both, the chart above has the choice of the period for the whole page. */}
+      {side === 'stem' ? (
+        <StemStats hasPeriod={scope !== 'both'} />
+      ) : (
         <Suspense fallback={<PageLoader />}>
-          <StatsScreen hasLanguageChoice={scope !== 'both'} />
+          <StatsScreen hasChoices={scope !== 'both'} />
         </Suspense>
       )}
-    </>
+    </div>
   );
 }

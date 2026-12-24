@@ -442,6 +442,8 @@ export type StatsDay = {
   minutes: number;
   /** The time of each subject. A log on two subjects gives a half to each. */
   subjects: Record<string, number>;
+  /** The XP of each subject, which splits as in `xp.rs`. */
+  subjectXp: Record<string, number>;
   exercises: number;
   right: number;
   reviews: number;
