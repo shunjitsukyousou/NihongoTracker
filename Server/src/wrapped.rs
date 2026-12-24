@@ -46,22 +46,27 @@ struct Title<'a> {
 
 impl Title<'_> {
     fn report(&self, store: &Store) -> Value {
-        let id = self.media["contentId"].as_str().unwrap_or_default();
-        let mut report = json!({
-            "mediaId": self.media["contentId"],
-            "type": self.kind,
-            "title": self.media["title"],
-            "isAdult": self.media["isAdult"] == true,
-            "isAdultImage": self.media["isAdultImage"] == true,
-            "originalLanguage": languages::to_show(store, self.kind, id),
-            "time": whole(self.sum.time),
-            "xp": self.sum.xp,
-        });
-        if self.media["contentImage"].is_string() {
-            report["contentImage"] = self.media["contentImage"].clone();
-        }
+        let mut report = title_report(store, self.kind, self.media);
+        report["time"] = json!(whole(self.sum.time));
+        report["xp"] = json!(self.sum.xp);
         report
     }
+}
+
+/// What a card needs to show a title.
+pub fn title_report(store: &Store, kind: &str, media: &Value) -> Value {
+    let mut report = json!({
+        "mediaId": media["contentId"],
+        "type": kind,
+        "title": media["title"],
+        "isAdult": media["isAdult"] == true,
+        "isAdultImage": media["isAdultImage"] == true,
+        "originalLanguage": languages::to_show(store, kind, media["contentId"].as_str().unwrap_or_default()),
+    });
+    if media["contentImage"].is_string() {
+        report["contentImage"] = media["contentImage"].clone();
+    }
+    report
 }
 
 fn whole(value: f64) -> i64 {

@@ -554,6 +554,17 @@ export interface IWrappedMedia {
   xp: number;
 }
 
+/** What a card needs to show a title. */
+export type StoryMedia = Omit<IWrappedMedia, 'time' | 'xp'>;
+
+/** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
+export type StoryMoment = { day: string } & (
+  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: StoryMedia | null }
+  | { kind: 'firstFinished'; type: ILog['type']; media: StoryMedia }
+  /** The highest new level of the day. */
+  | { kind: 'level'; level: number }
+);
+
 /** Summary of a year or a month from `GET /users/:username/wrapped`. Times are in minutes. */
 export interface IWrappedStats {
   year: number;

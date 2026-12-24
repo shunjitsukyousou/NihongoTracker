@@ -87,6 +87,7 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
 const USER_SECTION_TITLES: Record<string, string> = {
   stats: 'stats',
   wrapped: 'Wrapped',
+  story: 'story',
   list: 'immersion list',
   lists: 'lists',
   goals: 'goals',

@@ -9,7 +9,7 @@ use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::log::is_id;
 use crate::statistics::{self, Query, Range, TYPES};
-use crate::{immersion_list, insights, user, wrapped};
+use crate::{immersion_list, insights, story, user, wrapped};
 
 const MAX_TOP_MEDIA: usize = 5;
 
@@ -85,6 +85,11 @@ pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(
     let store = app.owner_in(&name, &params)?;
     let report = wrapped::report(&store, wrapped_period(&params)?, Utc::now());
     report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
+}
+
+pub async fn story(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let store = app.owner_in(&name, &Params::new(query))?;
+    Ok(Json(story::report(&store)))
 }
 
 pub async fn immersion_list(

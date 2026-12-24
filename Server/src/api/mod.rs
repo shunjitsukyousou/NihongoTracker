@@ -500,6 +500,7 @@ fn api() -> Router<App> {
         .route("/users/{name}/stats", get(statistics::report))
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
+        .route("/users/{name}/story", get(statistics::story))
         .route("/users/{name}/immersionlist", get(statistics::immersion_list))
         .route("/users/{name}/current-media", get(statistics::current_media))
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
