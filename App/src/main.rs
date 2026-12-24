@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, PoisonError};
+use std::sync::OnceLock;
 use std::{env, fs};
 
 use nihongotracker::{paths, problems};
@@ -13,7 +13,7 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::Mutex;
 use url::Url;
 
 const WINDOW: &str = "main";
@@ -53,19 +53,7 @@ struct Server(Mutex<Option<Running>>);
 
 /// Set when the user opens the app while the closed one still stops. The app then starts again.
 #[derive(Default)]
-struct Reopen {
-    is_wanted: AtomicBool,
-    skip_last_sync: std::sync::Mutex<Option<Arc<Notify>>>,
-}
-
-fn reopen(app: &AppHandle) {
-    let reopen = app.state::<Reopen>();
-    reopen.is_wanted.store(true, Ordering::SeqCst);
-    let skip = reopen.skip_last_sync.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(skip) = skip.as_ref() {
-        skip.notify_one();
-    }
-}
+struct Reopen(AtomicBool);
 
 fn settings_file() -> PathBuf {
     paths::data_folder().join("settings.txt")
@@ -312,11 +300,6 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
 async fn stop_server(app: &AppHandle) {
     let running = app.state::<Server>().0.lock().await.take();
     if let Some(running) = running {
-        let reopen = app.state::<Reopen>();
-        *reopen.skip_last_sync.lock().unwrap_or_else(PoisonError::into_inner) = Some(running.skip_last_sync.clone());
-        if reopen.is_wanted.load(Ordering::SeqCst) {
-            running.skip_last_sync.notify_one();
-        }
         running.stop().await;
     }
 }
@@ -382,7 +365,7 @@ fn main() {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             } else {
-                reopen(app);
+                app.state::<Reopen>().0.store(true, Ordering::SeqCst);
             }
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
@@ -419,7 +402,7 @@ fn main() {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
                     stop_server(&app).await;
-                    if app.state::<Reopen>().is_wanted.load(Ordering::SeqCst) {
+                    if app.state::<Reopen>().0.load(Ordering::SeqCst) {
                         app.request_restart();
                     } else {
                         app.exit(0);

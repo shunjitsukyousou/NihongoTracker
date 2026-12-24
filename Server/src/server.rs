@@ -1,10 +1,9 @@
 //! Starts the whole server. The command-line program and the desktop app share this code.
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::{env, fs};
 
-use tokio::sync::{oneshot, Notify};
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
@@ -44,8 +43,6 @@ pub struct Running {
     pub address: SocketAddr,
     pub folder: PathBuf,
     pub database: PathBuf,
-    /// A notification ends the last sync of `stop` early.
-    pub skip_last_sync: Arc<Notify>,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -101,7 +98,6 @@ pub async fn start(options: Options) -> Result<Running, String> {
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
 
-    let skip_last_sync = app.skip_last_sync.clone();
     let (stop, stopped) = oneshot::channel::<()>();
     let routes = router(app.clone(), options.frontend);
     let task = tokio::spawn(async move {
@@ -115,5 +111,5 @@ pub async fn start(options: Options) -> Result<Running, String> {
         }
         app.close().await;
     });
-    Ok(Running { address, folder, database, skip_last_sync, stop, task })
+    Ok(Running { address, folder, database, stop, task })
 }
