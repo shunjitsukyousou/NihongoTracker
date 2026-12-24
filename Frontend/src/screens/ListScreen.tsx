@@ -294,6 +294,7 @@ function ListScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ImmersionList'] });
+      queryClient.invalidateQueries({ queryKey: ['currentMedia'] });
       if (username) {
         queryClient.invalidateQueries({ queryKey: ['recentLogs', username] });
       }

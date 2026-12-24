@@ -1,5 +1,5 @@
 //! Covers from the sources. The frontend needs their bytes for images that the user exports, and
-//! their average color for the header of a title.
+//! their colors for the header of a title, the bookshelf, and the colors of the app.
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
@@ -24,6 +24,14 @@ const ARCHIVE_SERVERS: &str = ".us.archive.org";
 const MAX_BYTES: usize = 5 * 1024 * 1024;
 const MAX_SIDE: u32 = 5000;
 const MAX_REDIRECTS: usize = 3;
+
+/// A cover has far more pixels than its hue needs.
+const HUE_SAMPLES: usize = 100_000;
+/// The least strength in OKLCH that counts as a color and not as gray.
+const COLORFUL: f64 = 0.05;
+const MIN_COLORFUL_PART: f64 = 0.03;
+/// Hues this near count together, in degrees.
+const HUE_REACH: usize = 12;
 
 fn failed(message: &str) -> ApiError {
     ApiError::new("media.imageFailed", 400, message)
@@ -95,6 +103,40 @@ impl Images {
     }
 }
 
+/// The hue and the strength of a color in OKLCH, which the themes of the frontend use.
+fn oklch(pixel: &image::Rgba<u8>) -> (f64, f64) {
+    let [red, green, blue] = [pixel[0], pixel[1], pixel[2]].map(|part| {
+        let value = f64::from(part) / 255.0;
+        if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+    });
+    let long = (0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue).cbrt();
+    let medium = (0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue).cbrt();
+    let short = (0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue).cbrt();
+    let a = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short;
+    let b = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short;
+    (b.atan2(a).to_degrees().rem_euclid(360.0), a.hypot(b))
+}
+
+/// The hue that stands out most, in degrees of OKLCH. `None` for an image that is almost gray.
+fn strong_hue(image: &image::RgbaImage) -> Option<u32> {
+    let count = image.width() as usize * image.height() as usize;
+    let (mut seen, mut colorful, mut strengths) = (0, 0, [0.0; 360]);
+    for pixel in image.pixels().step_by((count / HUE_SAMPLES).max(1)).filter(|pixel| pixel[3] >= 128) {
+        seen += 1;
+        let (hue, strength) = oklch(pixel);
+        if strength >= COLORFUL {
+            colorful += 1;
+            // The square lets a small strong color win over a large pale one, such as skin or paper.
+            strengths[hue as usize % 360] += strength * strength;
+        }
+    }
+    if colorful == 0 || f64::from(colorful) < f64::from(seen) * MIN_COLORFUL_PART {
+        return None;
+    }
+    let around = |hue: usize| (0..=2 * HUE_REACH).map(|step| strengths[(hue + 360 - HUE_REACH + step) % 360]).sum::<f64>();
+    (0..360).max_by(|a, b| around(*a).total_cmp(&around(*b))).map(|hue| hue as u32)
+}
+
 pub fn average_color(bytes: &[u8]) -> Result<Value> {
     let invalid = |_| failed("Invalid image");
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| failed("Invalid image"))?;
@@ -121,5 +163,6 @@ pub fn average_color(bytes: &[u8]) -> Result<Value> {
         "hexa": format!("#{red:02x}{green:02x}{blue:02x}{alpha:02x}"),
         "isDark": is_dark,
         "isLight": !is_dark,
+        "hue": strong_hue(&image),
     }))
 }

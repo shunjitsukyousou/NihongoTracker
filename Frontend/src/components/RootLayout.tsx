@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom';
 import AchievementRevealHost from './achievements/AchievementRevealHost';
+import CoverColorsSync from './CoverColorsSync';
 import LogCelebrationHost from './LogCelebrationHost';
 import { ConfirmDialogHost } from './ui/ConfirmDialog';
 import SessionTimerSync from './SessionTimerSync';
@@ -14,6 +15,7 @@ export default function RootLayout() {
       <LogCelebrationHost />
       <AchievementRevealHost />
       <SessionTimerSync />
+      <CoverColorsSync />
       <Outlet />
       <ConfirmDialogHost />
     </>

@@ -478,6 +478,26 @@ fn averages_the_colors_of_an_image() {
     assert!(nihongotracker::images::average_color(b"text").is_err());
 }
 
+#[test]
+fn finds_the_strongest_hue_of_an_image() {
+    let hue = |color: fn(u32) -> [u8; 3]| {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let image = image::RgbImage::from_fn(100, 4, |x, _| image::Rgb(color(x)));
+        image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        nihongotracker::images::average_color(bytes.get_ref()).unwrap()["hue"].clone()
+    };
+    let near = |found: Value, expected: i64| {
+        let distance = (found.as_i64().unwrap() - expected).rem_euclid(360);
+        assert!(distance.min(360 - distance) <= 12, "{found} is not near {expected}");
+    };
+    near(hue(|_| [255, 0, 0]), 29);
+    near(hue(|_| [0, 0, 255]), 264);
+    // Skin and paper cover more of the image than the blue.
+    near(hue(|x| if x < 20 { [0, 60, 255] } else if x < 60 { [245, 215, 195] } else { [250, 248, 240] }), 264);
+    assert_eq!(hue(|x| [x as u8 * 2; 3]), Value::Null, "gray has no hue");
+    assert_eq!(hue(|x| if x < 1 { [255, 0, 0] } else { [30, 30, 30] }), Value::Null, "one spot is not enough");
+}
+
 /// The frontend shows its own text for each error code.
 #[test]
 fn has_a_text_for_each_error_code() {

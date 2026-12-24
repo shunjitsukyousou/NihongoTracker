@@ -471,6 +471,21 @@ html {
   color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
 }
 
+/* The colors of the current title (store/coverColors.ts). Only the hue comes from the cover, so
+   each cover keeps the contrast of these values. Unlayered, to win over the theme of daisyUI. */
+[data-theme='dark'][data-cover-colors] {
+  --color-base-100: oklch(25.33% 0.022 var(--cover-hue));
+  --color-base-200: oklch(23.26% 0.02 var(--cover-hue));
+  --color-base-300: oklch(21.15% 0.018 var(--cover-hue));
+  --color-base-content: oklch(97.8% 0.012 var(--cover-hue));
+  --color-primary: oklch(74% 0.13 var(--cover-hue));
+  --color-primary-content: oklch(20% 0.04 var(--cover-hue));
+  --color-secondary: oklch(74% 0.13 var(--cover-hue-secondary));
+  --color-secondary-content: oklch(20% 0.04 var(--cover-hue-secondary));
+  --color-accent: oklch(80% 0.11 var(--cover-hue-accent));
+  --color-accent-content: oklch(20% 0.04 var(--cover-hue-accent));
+}
+
 /* The board of each row is part of the background, so it also goes on after the last book. */
 .bookshelf {
   --book-height: 14rem;

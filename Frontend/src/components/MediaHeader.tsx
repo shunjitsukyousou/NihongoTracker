@@ -229,6 +229,7 @@ export default function MediaHeader() {
               : prev
         );
         queryClient.invalidateQueries({ queryKey: ['ImmersionList'] });
+        queryClient.invalidateQueries({ queryKey: ['currentMedia'] });
         if (targetUsername) {
           queryClient.invalidateQueries({
             queryKey: ['ImmersionList', targetUsername],

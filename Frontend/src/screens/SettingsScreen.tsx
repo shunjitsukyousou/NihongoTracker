@@ -55,6 +55,7 @@ import {
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
+import CoverColorsSetting from '../components/settings/CoverColorsSetting';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
@@ -2004,6 +2005,8 @@ function SettingsScreen() {
                           disabled={isPending || isPreferencesPending}
                         />
                       </fieldset>
+
+                      <CoverColorsSetting />
 
                       <div>
                         <label className="flex w-full cursor-pointer items-center justify-between gap-4">

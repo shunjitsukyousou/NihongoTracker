@@ -243,12 +243,6 @@ The goals share one page, and the rewards share one animation.
 - [ ] **Real achievements:** give achievements for the language logs, not for STEM. The server has no achievements and no route for them, so the Achievements page shows an error. The page, the icons, and the names and descriptions of 123 achievements are still in the frontend. The rules, points, and rarities are missing. Two are about duels, which are gone. The main level and its XP include STEM, so decide what the level and XP achievements count. The titles beside the name come from achievements too.
   - Goes well with "Big milestones". The owner must decide if STEM counts for the achievements of the level and the XP.
 
-### Step 15: Look back and enjoy
-
-These depend on nothing urgent, and they get better with more data.
-
-- [ ] **Colors from the cover:** the app takes its colors from the title that the owner reads now, with a switch to turn it off. The server already computes the average color of a cover for the title page, and a custom theme already sets the colors of the app from five values. An average is often gray, so the theme needs a stronger color of the cover, with enough contrast for the text. The profile already knows the current titles.
-
 ## Not planned
 
 The plan leaves these out. Do not add them unless the owner asks.

@@ -830,6 +830,8 @@ export interface IAverageColor {
   value: [number, number, number, number];
   isDark: boolean;
   isLight: boolean;
+  /** The strongest hue in degrees of OKLCH. Null for an image that is almost gray. */
+  hue?: number | null;
   error?: Error;
 }
 
