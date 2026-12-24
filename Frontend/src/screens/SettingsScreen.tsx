@@ -1656,7 +1656,7 @@ function SettingsScreen() {
                                 type="file"
                                 id="avatar"
                                 ref={avatarInputRef}
-                                className="file-input file-input-primary join-item flex-1"
+                                className="file-input file-input-primary join-item min-w-0 flex-1"
                                 accept="image/*"
                                 onChange={onSelectAvatarFile}
                               />
@@ -1683,7 +1683,7 @@ function SettingsScreen() {
                                   </button>
                                 ))}
                             </div>
-                            <label className="label pt-1 flex flex-col items-start gap-1">
+                            <label className="label pt-1 flex flex-col items-start gap-1 whitespace-normal">
                               <span className="text-base-content/70 leading-relaxed">
                                 {`Allowed Formats: JPEG, PNG, WebP, GIF. Max size: ${avatarMaxSizeMb} MB. Optimal dimensions: ${AVATAR_DIMENSIONS}`}
                               </span>
@@ -1749,7 +1749,7 @@ function SettingsScreen() {
                                 type="file"
                                 id="banner"
                                 ref={bannerInputRef}
-                                className="file-input file-input-primary join-item flex-1"
+                                className="file-input file-input-primary join-item min-w-0 flex-1"
                                 accept="image/*"
                                 onChange={onSelectBannerFile}
                               />
@@ -1776,7 +1776,7 @@ function SettingsScreen() {
                                   </button>
                                 ))}
                             </div>
-                            <label className="label pt-1 flex flex-col items-start gap-1">
+                            <label className="label pt-1 flex flex-col items-start gap-1 whitespace-normal">
                               <span className="text-base-content/70 leading-relaxed">
                                 {`Allowed Formats: JPEG, PNG, WebP, GIF. Max size: ${bannerMaxSizeMb} MB. Optimal dimensions: ${BANNER_DIMENSIONS}`}
                               </span>

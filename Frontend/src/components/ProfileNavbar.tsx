@@ -18,9 +18,9 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
       : 'flex min-h-11 items-center justify-center whitespace-nowrap';
 
   return (
-    <div className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100">
-      <div className="mx-auto min-w-max md:min-w-0">
-        <ul className="menu menu-horizontal flex-nowrap gap-2 px-2 md:gap-5">
+    <div className="navbar min-h-12 w-full min-w-0 bg-base-100">
+      <div className="mx-auto min-w-0">
+        <ul className="menu menu-horizontal justify-center gap-1 px-0 md:gap-5 md:px-2">
           <li>
             <Link
               to={`/user/${username}/`}

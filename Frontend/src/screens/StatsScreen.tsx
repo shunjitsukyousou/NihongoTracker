@@ -27,7 +27,7 @@ const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'reading', label: 'Reading' },
   { id: 'timeline', label: 'Timeline' },
-  { id: 'list', label: 'Immersion list' },
+  { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
 ] as const;
 
@@ -79,19 +79,26 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   return (
     <div className="space-y-5">
       <div
-        className="tabs tabs-border flex-nowrap overflow-x-auto border-b border-base-300 [scrollbar-width:none]"
+        className="tabs tabs-border flex-nowrap border-b border-base-300"
         role="group"
         aria-label="Part of the statistics"
       >
-        {TABS.map(({ id, label }) => (
+        {TABS.map(({ id, label, ...tabNames }) => (
           <button
             key={id}
             type="button"
             aria-pressed={tab === id}
-            className={tab === id ? 'tab tab-active font-semibold whitespace-nowrap' : 'tab font-medium whitespace-nowrap text-base-content/70'}
+            className={tab === id ? 'tab tab-active flex-auto px-1 font-semibold whitespace-nowrap sm:flex-none sm:px-3' : 'tab flex-auto px-1 font-medium whitespace-nowrap text-base-content/70 sm:flex-none sm:px-3'}
             onClick={() => set('tab', id === 'overview' ? null : id)}
           >
-            {label}
+            {'shortLabel' in tabNames ? (
+              <>
+                <span className="sm:hidden">{tabNames.shortLabel}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </div>
@@ -104,7 +111,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
               Filters{filterCount > 0 && ` (${filterCount})`}
             </Button>
           )}
-          {hasChoices && <StatsLanguageSwitcher className="max-w-full overflow-x-auto sm:ml-auto" />}
+          {hasChoices && <StatsLanguageSwitcher className="sm:ml-auto" />}
         </div>
       )}
       {hasFilters && showsFilters && (

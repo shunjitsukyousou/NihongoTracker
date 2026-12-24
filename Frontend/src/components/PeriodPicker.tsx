@@ -17,7 +17,7 @@ interface PeriodPickerProps {
   /** The days of a custom period, also while the user types them. */
   range: DayRange;
   onChange: (period: PeriodName, range?: DayRange) => void;
-  /** Shows all periods beside each other in place of a list. */
+  /** Shows all periods beside each other. A narrow window keeps the list. */
   asButtons?: boolean;
 }
 
@@ -26,8 +26,8 @@ export default function PeriodPicker({ period, range, onChange, asButtons = fals
   const names = Object.entries(LABELS) as [PeriodName, string][];
   return (
     <>
-      {asButtons ? (
-        <div className="join max-w-full overflow-x-auto" role="group" aria-label="Period">
+      {asButtons && (
+        <div className="join hidden sm:inline-flex" role="group" aria-label="Period">
           {names.map(([name, label]) => (
             <button
               key={name}
@@ -40,7 +40,8 @@ export default function PeriodPicker({ period, range, onChange, asButtons = fals
             </button>
           ))}
         </div>
-      ) : (
+      )}
+      <div className={asButtons ? 'sm:hidden' : ''}>
         <DropdownSelect
           aria-label="Period"
           value={period}
@@ -52,7 +53,7 @@ export default function PeriodPicker({ period, range, onChange, asButtons = fals
             </option>
           ))}
         </DropdownSelect>
-      )}
+      </div>
       {period === 'custom' && (
         <>
           <DatePickerInput
