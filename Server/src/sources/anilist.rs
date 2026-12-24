@@ -3,10 +3,11 @@ use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
 use reqwest::header;
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, Failure, Sources};
+use super::{description, items, request, text, title, Failure, Related, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
+use crate::media::card;
 use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
 
@@ -34,6 +35,26 @@ query ($search: String, $ids: [Int], $type: MediaType, $format: MediaFormat, $pe
   }
 }";
 pub const PAGE_SIZE: usize = 50;
+
+/// A page of titles gives no error for an unknown ID, but one title does.
+const RELATED_QUERY: &str = "
+query ($ids: [Int]) {
+  Page(perPage: 1) {
+    media(id_in: $ids) {
+      relations { edges { relationType(version: 2) node { ...card } } }
+      recommendations(perPage: 25, sort: [RATING_DESC, ID]) { nodes { rating mediaRecommendation { ...card } } }
+    }
+  }
+}
+fragment card on Media {
+  id
+  type
+  format
+  title { romaji english native }
+  coverImage { large }
+  bannerImage
+  isAdult
+}";
 
 const TASTE_FIELDS: &str = "
   id
@@ -163,6 +184,28 @@ fn as_kind(mut media: Value, kind: &str) -> Value {
     title(media)
 }
 
+/// A title that another title refers to. Browse has movies as their own type, so this has them too.
+fn linked(node: &Value) -> Value {
+    let media = convert(node);
+    card(&if node["format"] == "MOVIE" { as_kind(media, "movie") } else { media })
+}
+
+/// The related titles of a title, and the recommendations of the AniList users with their votes.
+pub fn related(media: &Value) -> Related {
+    let relations = items(&media["relations"]["edges"]).filter(|edge| edge["node"].is_object()).map(|edge| {
+        let mut item = linked(&edge["node"]);
+        item["relation"] = json!(edge["relationType"].as_str().unwrap_or("OTHER").to_lowercase());
+        item
+    });
+    let is_liked = |node: &&Value| node["mediaRecommendation"].is_object() && node["rating"].as_i64().unwrap_or(0) > 0;
+    let recommendations = items(&media["recommendations"]["nodes"]).filter(is_liked).map(|node| {
+        let mut item = linked(&node["mediaRecommendation"]);
+        item["votes"] = node["rating"].clone();
+        item
+    });
+    Related::new(relations.collect(), recommendations.collect())
+}
+
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
 fn plain_role(role: &str) -> String {
     let mut plain = String::new();
@@ -220,6 +263,7 @@ pub fn entry(media: &Value, list: &List, trending: Option<i64>) -> Entry {
     Entry {
         source: Source::Anilist,
         languages: vec![list.language.into()],
+        voiced: None,
         media: as_kind(convert(media), list.kind),
         votes: media["popularity"].as_i64(),
         // AniList uses 0 for a title without a score.
@@ -267,6 +311,11 @@ impl Sources {
         let query = format!("query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ {TASTE_FIELDS} }} }} }}");
         let data = self.graphql(&query, json!({ "ids": ids })).await?;
         Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), features(media))).collect())
+    }
+
+    pub async fn anilist_related(&self, id: u32) -> std::result::Result<Related, Failure> {
+        let data = self.graphql(RELATED_QUERY, json!({ "ids": [id] })).await?;
+        Ok(related(&data["Page"]["media"][0]))
     }
 
     async fn anilist(&self, variables: Value) -> Result<Vec<Value>> {

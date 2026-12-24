@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use reqwest::{header, Client, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
+use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
@@ -124,6 +125,32 @@ impl Sources {
                 answer => return answer,
             }
         }
+    }
+}
+
+/// The titles that the users of a source connected to a title.
+#[derive(Clone, Default, Serialize)]
+pub struct Related {
+    /// Cards with `relation`. The closest relations come first.
+    pub relations: Vec<Value>,
+    /// Cards with `votes`. The one with the most votes comes first.
+    pub recommendations: Vec<Value>,
+}
+
+/// Other relations come after these, in the order of the source.
+const CLOSEST_RELATIONS: [&str; 9] = [
+    "source", "adaptation", "original_game", "prequel", "sequel", "parent", "side_story", "fandisc", "same_series",
+];
+const LOOSEST_RELATIONS: [&str; 2] = ["character", "other"];
+
+impl Related {
+    fn new(mut relations: Vec<Value>, recommendations: Vec<Value>) -> Self {
+        relations.sort_by_key(|item| {
+            let place = |names: &[&str]| names.iter().position(|name| item["relation"] == *name);
+            let last = place(&LOOSEST_RELATIONS).map(|place| CLOSEST_RELATIONS.len() + 1 + place);
+            place(&CLOSEST_RELATIONS).or(last).unwrap_or(CLOSEST_RELATIONS.len())
+        });
+        Self { relations, recommendations }
     }
 }
 

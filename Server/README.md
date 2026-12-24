@@ -40,6 +40,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   3. The YouTube Data API, only when `YOUTUBE_API_KEY` is set.
   - An error comes only when no way answers. When a way answers that the item does not exist, the result is "not found".
   - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
+- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The server keeps an answer in memory for a day.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log or a list.
@@ -126,7 +127,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `GET /api/media/search` takes a `source` for books: `open-library`, `google-books`, or `auto`. A chosen source answers alone, next to the titles of the user, and the search fails when it does not answer. Google Books without a key fails with `media.googleBooksKey`.
 - `GET /api/media/search` and `GET /api/media/multi-search` fail with `media.sourceUnavailable` when a source does not answer and no other title fits. When other titles fit, the header `x-failed-sources` names the sources that did not answer, and the screens show them (`FailedSources`).
 - Until the owner chooses a time zone, a start of the server replaces UTC with the zone of the computer (`user::take_time_zone`). `settings.timezoneChosen` keeps the choice, so UTC can also be a choice.
-- Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
+- Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. The Japanese list has VNs with a Japanese release. The Chinese list has only VNs whose original language is Chinese (`ORIGINAL_ONLY` in `vndb.rs`), and a search in Browse does the same. The search of the log form also finds translations. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
+- `voiced` of Browse (`full`, `partial`, `ero`, `none`, or `any`) filters VNs by the best voicing of their releases on VNDB. Other types ignore it. The page asks for `full` by default. Without a search, a logged VN outside the catalogue has no known voicing, so only `any` shows it.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 
 ### Differences from the old TypeScript server

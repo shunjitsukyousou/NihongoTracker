@@ -213,6 +213,7 @@ impl Sources {
         let decks = items(&found["data"]).zip(offset as i64..).filter(|(deck, _)| type_of(deck) == Some(kind));
         let entry = |(deck, place): (&Value, i64)| Entry {
             languages: vec![crate::languages::JAPANESE.into()],
+            voiced: None,
             source: Source::Jiten,
             media: convert(deck, kind),
             // Jiten gives the order but no number of votes.

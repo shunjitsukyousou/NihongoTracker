@@ -85,11 +85,11 @@ The component is `StudyScopeSwitch`, a segmented control like `StatsLanguageSwit
 
 | Place | Desktop | Phone |
 | --- | --- | --- |
-| Home | In the row with Classic/Compact and the language switcher, first in the row | In the header, in place of the word "Home" |
+| Home | Beside the date, before the language switcher | In the header, in place of the word "Home" |
 | Logs | Above the activity list on the profile | In the header of the Logs tab (`/records`), in place of the word "Logs" |
 | Statistics (phase 5) | At the top, before the language switcher | Under the header |
 
-- With STEM, hide the language switcher and Classic/Compact, because they change only the language side.
+- With STEM, hide the language switcher, because it changes only the language side.
 - All controls of the row have the same height and line up.
 - On the phone, the header is 56 px high with a title, search, and the bell. The control takes about 205 px of the 256 px that remain on a 360 px screen, so it fits only in place of the title. Keep the title for screen readers. The tab bar below still says Home and Logs.
 - The switch changes what a screen shows. It never moves you to another route. The `/stem` screens have no switch, because they always show STEM.
@@ -98,7 +98,7 @@ What each choice shows, by phase:
 
 | Screen | Languages | STEM | Both, phase 2 | Both, from phase 5 |
 | --- | --- | --- | --- | --- |
-| Home | Today's Home | STEM home | STEM block and today's Home | Shared totals too |
+| Home | Language study | STEM study | STEM block and the language Home | One Home for both sides, with the same parts for each choice |
 | Log lists | Language logs | STEM logs | Both, mixed by date | Same |
 | Statistics | Today's page | No switch yet | No switch yet | Shared time chart, then both sides |
 | Profile cards | Today's profile | No switch yet | No switch yet | Total level, both bands, one heatmap |
@@ -180,7 +180,7 @@ Desktop                                                  Phone
 
 **First use:** no logs and no resources. Show two buttons, "Add a resource" and "Log without a resource".
 
-**With Both** (decision 3): the STEM block is Today, This week, Reviews due, and at most three active resources in one card. The language Home follows without changes.
+**With Both** (decision 3, replaced on 2026-12-24 by one Home for both sides): the STEM block was Today, This week, Reviews due, and at most three active resources in one card. The language Home followed without changes.
 
 ### 2.2 Resource list
 

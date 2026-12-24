@@ -741,6 +741,8 @@ export interface IMediaDocument {
   screenshots?: IMediaScreenshot[];
   jitenDifficulty?: number | null;
   jitenDeckId?: number | null;
+  /** The page of a game on IGDB. */
+  igdbUrl?: string;
   lastLogDate?: string;
   /** Date of the first log of the requesting user for this media (immersion list only). */
   firstLogDate?: string;
@@ -1376,6 +1378,23 @@ export interface ITasteRecommendationsResponse {
   items: ITasteRecommendationItem[];
   /** Genres that the filter offers for this type, most common first. */
   availableGenres: string[];
+}
+
+/** A title that the users of AniList or VNDB connected to another title. */
+export interface IRelatedTitle {
+  contentId: string;
+  type: IMediaDocument['type'];
+  title: IMediaDocument['title'];
+  contentImage: string | null;
+  coverImage: string | null;
+  isAdult: boolean;
+  isAdultImage: boolean;
+}
+
+export interface IRelatedTitlesResponse {
+  /** `relation` is a key of `RELATION_LABELS`. Only VNDB marks unofficial titles. */
+  relations: (IRelatedTitle & { relation: string; isUnofficial?: boolean })[];
+  recommendations: (IRelatedTitle & { votes: number })[];
 }
 
 export interface IMediaListEntry {

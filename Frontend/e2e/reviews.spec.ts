@@ -22,6 +22,18 @@ async function addWrong(request: APIRequestContext) {
   return { calculus: await add('Calculus', 5, [1, 2, 3]), physics: await add('Physics', 2, [7]) };
 }
 
+test('shows the due reviews on Home, except with Languages', async ({ page, request }) => {
+  await addWrong(request);
+  await page.goto('/');
+  const due = page.getByRole('region', { name: 'Reviews due' });
+  await expect(due).toContainText('4 reviews due');
+  await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Languages' }).click();
+  await expect(due).toBeHidden();
+  await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Both' }).click();
+  await due.getByRole('link', { name: 'Review' }).click();
+  await expect(page).toHaveURL(/\/stem\/reviews$/);
+});
+
 test('reviews exercises, takes answers back, and shows the end', async ({ page, request }) => {
   await addWrong(request);
   await page.goto('/stem');

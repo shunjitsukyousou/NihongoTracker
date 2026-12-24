@@ -189,6 +189,38 @@ async fn lists_the_characters_of_a_vn() {
 }
 
 #[tokio::test]
+async fn shows_the_relations_and_recommendations_of_a_title() {
+    let (sources, app) = online().await;
+    let found = get(&app, "/media/anime/1/related").await;
+    let types = |list: &Value| ids(list, "type");
+    assert_eq!(ids(&found["relations"], "relation"), ["source", "summary", "character"], "the closest one comes first");
+    assert_eq!(ids(&found["relations"], "contentId"), ["21", "30", "3"]);
+    assert_eq!(types(&found["relations"]), ["light-novel", "movie", "anime"]);
+    assert_eq!(ids(&found["recommendations"], "contentId"), ["2"], "a title that the users vote down does not show");
+    assert_eq!(found["recommendations"][0]["votes"], 40);
+    // The user has the movie as an anime.
+    let movie = json!({ "type": "anime", "episodes": 1, "mediaId": "30", "mediaData": { "contentTitleNative": "猫の映画" } });
+    add(&app, movie).await;
+    sources.take("");
+    assert_eq!(types(&get(&app, "/media/anime/1/related").await["relations"]), ["light-novel", "anime", "anime"]);
+    assert_eq!(sources.take("/anilist"), 0, "the server keeps the answer");
+
+    let found = get(&app, "/media/vn/v1/related").await;
+    assert_eq!(ids(&found["relations"], "relation"), ["sequel", "character"]);
+    let first = &found["relations"][0];
+    assert_eq!((&first["contentId"], &first["isUnofficial"], &first["isAdultImage"]), (&json!("v2"), &json!(true), &json!(true)));
+    assert_eq!(found["recommendations"], json!([]));
+
+    let nothing = json!({ "relations": [], "recommendations": [] });
+    assert_eq!(get(&app, "/media/anime/999/related").await, nothing);
+    sources.set_down(true);
+    assert_eq!(get(&app, "/media/book/olib-OL5W/related").await, nothing, "only AniList and VNDB have relations");
+    assert_eq!(get(&app, "/media/movie/jiten-70/related").await, nothing);
+    let failed = error(&app, "GET", "/media/manga/20/related", json!({})).await;
+    assert_eq!(failed, (502, "media.sourceUnavailable".into()));
+}
+
+#[tokio::test]
 async fn reads_youtube_videos() {
     let (_sources, app) = online().await;
     let found = get(&app, "/media/youtube/video?url=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ").await;

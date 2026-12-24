@@ -68,6 +68,37 @@ async fn fills_the_catalogue_once_a_week() {
 }
 
 #[tokio::test]
+async fn browses_vns_by_original_language_and_voicing() {
+    let (sources, app, page) = online().await;
+    app.refresh_catalogue().await;
+    let requests = sources.all();
+    let lists: Vec<&String> = requests.iter().filter(|request| request.contains("\"sort\":\"votecount\"")).collect();
+    assert!(lists[0].contains(r#"["release","=",["lang","=","ja"]]"#), "{}", lists[0]);
+    assert!(lists[1].contains(r#"["olang","=","zh-Hans"]"#) && !lists[1].contains("release"), "{}", lists[1]);
+
+    let shown = |query: &'static str| {
+        let page = page.clone();
+        async move { get(&page, &format!("/media/browse?{query}")).await }
+    };
+    assert_eq!(ids(&shown("types=vn&voiced=full").await["items"]), ["v1"]);
+    assert_eq!(ids(&shown("types=vn&voiced=partial").await["items"]), ["v2"]);
+    assert_eq!(ids(&shown("types=vn&voiced=none").await["items"]), [] as [&str; 0]);
+    assert_eq!(ids(&shown("types=vn&voiced=any").await["items"]), ["v1", "v2"]);
+    assert_eq!(ids(&shown("types=anime&voiced=full").await["items"]), ["3", "1"], "only VNs have this filter");
+    assert_eq!(call(&page, "GET", "/media/browse?voiced=x", json!({})).await.0, 400);
+
+    // VNDB checks the voicing of a live search. The log form still finds translations.
+    sources.all();
+    shown("types=vn&q=x&language=zh&voiced=partial").await;
+    let request = sources.all().into_iter().find(|request| request.contains("searchrank")).unwrap();
+    assert!(request.contains(r#"["olang","=","zh-Hans"]"#) && !request.contains("\"lang\""), "{request}");
+    assert!(request.contains(r#"["release","=",["voiced","=",3]],["release","!=",["voiced","=",4]]"#), "{request}");
+    get(&page, "/media/search?type=vn&search=x&language=zh").await;
+    let request = sources.all().into_iter().find(|request| request.contains("searchrank")).unwrap();
+    assert!(request.contains(r#"["lang","=","zh-Hans"]"#) && !request.contains("olang\",\"="), "{request}");
+}
+
+#[tokio::test]
 async fn a_source_that_fails_does_not_stop_the_others() {
     let (sources, app, page) = online().await;
     (0..5).for_each(|_| sources.refuse("/vndb/vn", 503));

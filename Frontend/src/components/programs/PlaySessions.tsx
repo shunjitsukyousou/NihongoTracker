@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { MonitorPlay, NotebookPen, Trash2 } from 'lucide-react';
+import { NotebookPen, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Button from '../ui/Button';
 import QuickLog, { type QuickLogInitialValues } from '../QuickLog';
@@ -59,60 +59,56 @@ export default function PlaySessions() {
   if (!status?.tracking || list.length === 0) return null;
 
   return (
-    <section className="card surface">
-      <div className="card-body gap-3">
-        <h2 className="card-title text-base">
-          <MonitorPlay className="size-5 text-primary" />
-          Tracked play time
-        </h2>
-        <ul className="space-y-2">
-          {list.map((session) => (
-            <li key={session._id} className="surface-muted flex items-center gap-3 p-3">
-              {session.media.contentImage ? (
-                <img
-                  src={session.media.contentImage}
-                  alt=""
-                  className="h-14 w-10 shrink-0 rounded-box object-cover"
-                />
+    <>
+      {list.map((session) => (
+        <section
+          key={session._id}
+          className="surface flex min-w-0 items-center gap-3 px-4 py-3"
+          aria-label={`Tracked time of ${session.media.title.contentTitleNative}`}
+        >
+          {session.media.contentImage ? (
+            <img
+              src={session.media.contentImage}
+              alt=""
+              className="h-14 w-10 shrink-0 rounded-box object-cover"
+            />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <Link
+              to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
+              className="link-hover block truncate font-medium"
+            >
+              {session.media.title.contentTitleNative}
+            </Link>
+            <p className="text-xs text-base-content/70">
+              {formatPlayTime(session.seconds)} played, not logged ·{' '}
+              {session.characters ? (
+                <>
+                  {`${session.characters.toLocaleString()} ${plural(session.characters, 'character', 'characters')} read`}{' '}
+                  ·{' '}
+                </>
               ) : null}
-              <div className="min-w-0 flex-1">
-                <Link
-                  to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
-                  className="link-hover block truncate font-medium"
-                >
-                  {session.media.title.contentTitleNative}
-                </Link>
-                <p className="text-xs text-base-content/70">
-                  {formatPlayTime(session.seconds)} ·{' '}
-                  {session.characters ? (
-                    <>
-                      {`${session.characters.toLocaleString()} ${plural(session.characters, 'character', 'characters')} read`}{' '}
-                      ·{' '}
-                    </>
-                  ) : null}
-                  {`Started ${formatDateTime(session.startedAt)}`}
-                </p>
-              </div>
-              {session.open && <span className="badge badge-success badge-sm">Tracking</span>}
-              <Button size="sm" variant="primary" onClick={() => setLogging(session)}>
-                <NotebookPen className="size-4" />
-                Log
-              </Button>
-              <Button
-                size="sm"
-                appearance="ghost"
-                shape="square"
-                aria-label="Discard"
-                title="Discard"
-                disabled={discard.isPending}
-                onClick={() => void confirmDiscard(session)}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
+              {`Started ${formatDateTime(session.startedAt)}`}
+            </p>
+          </div>
+          {session.open && <span className="badge badge-success badge-sm">Tracking</span>}
+          <Button size="sm" variant="primary" onClick={() => setLogging(session)}>
+            <NotebookPen className="size-4" />
+            Log
+          </Button>
+          <Button
+            size="sm"
+            appearance="ghost"
+            shape="square"
+            aria-label="Discard"
+            title="Discard"
+            disabled={discard.isPending}
+            onClick={() => void confirmDiscard(session)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </section>
+      ))}
       <QuickLog
         open={logging !== null}
         onClose={() => setLogging(null)}
@@ -124,6 +120,6 @@ export default function PlaySessions() {
           await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
         }}
       />
-    </section>
+    </>
   );
 }

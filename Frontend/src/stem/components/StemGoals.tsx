@@ -60,7 +60,7 @@ function Pace({ metric, dates }: { metric: StemGoal['metric']; dates: GoalDates 
 }
 
 /** The goals with their progress, without a title. Nothing shows when there are none. */
-export function GoalTiles({ boxClass }: { boxClass: 'surface' | 'surface-muted' }) {
+function GoalTiles() {
   const { data: goals = [] } = useStemGoals();
   const { tree } = useStemTopics();
   const [editing, setEditing] = useState<StemGoal | null>(null);
@@ -85,7 +85,6 @@ export function GoalTiles({ boxClass }: { boxClass: 'surface' | 'surface-muted' 
             target={goal.target}
             progressText={goal.metric === 'minutes' ? minutesText(goal.progress) : numberText(goal.progress)}
             targetText={amountText(goal.metric, goal.target)}
-            boxClass={boxClass}
             onEdit={() => setEditing(goal)}
             onDelete={() => remove.mutate(goal._id)}
           >
@@ -113,7 +112,7 @@ export default function StemGoals({ title = 'Goals' }: { title?: string }) {
       </div>
       {data ? (
         data.length ? (
-          <GoalTiles boxClass="surface" />
+          <GoalTiles />
         ) : (
           <p className="surface px-4 py-6 text-center text-base-content/70">No STEM goals yet</p>
         )

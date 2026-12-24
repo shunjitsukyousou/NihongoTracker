@@ -18,7 +18,7 @@ use crate::store::media_type;
 use crate::taste::Features;
 
 /// A file with another version starts empty. Change it when the format of an entry changes.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 const SCHEMA: &str = "
 DROP TABLE IF EXISTS titles;
 DROP TABLE IF EXISTS refreshes;
@@ -31,7 +31,7 @@ const REFRESH_AFTER: i64 = 7 * 24 * 60 * 60 * 1000;
 const ANILIST_PAUSE: Duration = Duration::from_secs(4);
 /// VNDB allows 200 requests in 5 minutes, and one batch needs at least three.
 const VNDB_PAUSE: Duration = Duration::from_secs(5);
-/// The languages of the VN lists, with their number of pages. Fewer VNs have a Chinese release.
+/// The languages of the VN lists, with their number of pages. Fewer VNs are Chinese.
 const VNDB_LANGUAGES: [(&str, usize); 2] = [("ja", 10), ("zh", 4)];
 const VNDB_BATCH: usize = 25;
 /// Jiten allows 120 requests in a minute.
@@ -71,6 +71,9 @@ pub struct Entry {
     /// Entries from before this field are Japanese.
     #[serde(default = "japanese")]
     pub languages: Vec<String>,
+    /// The best voicing of the releases of a VN, from 1 (not voiced) to 4 (fully voiced).
+    #[serde(default)]
+    pub voiced: Option<i64>,
 }
 
 fn japanese() -> Vec<String> {
@@ -325,10 +328,15 @@ impl Catalogue {
         for (language, pages) in VNDB_LANGUAGES {
             for page in 1..=pages {
                 let (ids, has_more) = sources.patiently(|| sources.popular_vns(page, language)).await?;
+                let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+                let voicing = sources.patiently(|| sources.voicing(&ids)).await?;
+                sources.pause(VNDB_PAUSE).await;
                 for ids in ids.chunks(VNDB_BATCH) {
-                    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
-                    let mut entries = sources.patiently(|| sources.vn_entries(&ids)).await?;
-                    entries.iter_mut().for_each(|entry| entry.languages = vec![language.into()]);
+                    let mut entries = sources.patiently(|| sources.vn_entries(ids)).await?;
+                    for entry in &mut entries {
+                        entry.languages = vec![language.into()];
+                        entry.voiced = voicing.get(entry.id()).copied();
+                    }
                     self.collect(entries, added);
                     sources.pause(VNDB_PAUSE).await;
                 }
