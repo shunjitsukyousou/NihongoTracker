@@ -16,8 +16,8 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Anki cards per title:** show how many cards came from each VN or book. (2026-12-24)
 - **Speaking and writing:** log conversations, essays, and handwriting with their own hours and level. (2026-12-24)
 - **Texthooker sessions on every computer:** sync the sessions and their lines, as the logs do. (2026-12-24)
-
-## Titles
+- **Bookshelf show the finished titles as spines on a shelf, thicker for a longer title.**
+- **Colors from the cover:** the app takes its colors from the title that the owner reads now, with a switch to turn it off.
 
 - **Why you dropped it:** keep a short reason for a dropped title. "What you drop" is saved, and it shows how far the owner got, not the reason. (2026-12-24)
 - **Path to a hard title:** a few titles that build up to one that is too hard now. (2026-12-24)
