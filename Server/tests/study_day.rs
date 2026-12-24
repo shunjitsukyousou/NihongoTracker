@@ -88,7 +88,7 @@ async fn joins_stem_logs_and_review_sessions() {
     let study = json!({
         "topics": [topics[0]["_id"]],
         "note": "algebra", "minutes": 50, "date": "2026-03-01T17:00:00.000Z",
-        "startedAt": "2026-03-01T16:00:00.000Z", "endedAt": "2026-03-01T17:00:00.000Z", "exercises": [{ "topics": [topics[0]["_id"]], "where": { "number": 1 }, "difficulty": 3, "result": "right" }],
+        "startedAt": "2026-03-01T16:00:00.000Z", "endedAt": "2026-03-01T17:00:00.000Z", "exercises": [{ "topics": [topics[0]["_id"]], "where": { "text": "Page 3" }, "difficulty": 3, "result": "right" }],
     });
     let (status, saved) = call(&app, "POST", "/stem/logs", study).await;
     assert_eq!(status, 201, "{saved}");
