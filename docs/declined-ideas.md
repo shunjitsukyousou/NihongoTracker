@@ -68,3 +68,4 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Copy your week:** a button that gives the week as a short text to paste. (2026-12-24)
 - **Yearbook:** a PDF of the year to keep or print, with covers, records, lines, and statistics. "Cover poster" and "Monthly recap" are saved. (2026-12-24)
 - **Text size:** make all text larger or smaller, on the computer and on the phone. (2026-12-24)
+- **Do anything from Ctrl+K:** type a command, such as "start timer" or "backup", in the search. "Log from the search" is saved, and it only logs a title. (2026-12-24)
