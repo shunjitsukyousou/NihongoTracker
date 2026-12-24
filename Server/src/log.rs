@@ -163,6 +163,10 @@ pub struct Log {
     /// The route of a VN log. `vn_routes::belongs` tells whether it is still valid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vn_route: Option<String>,
+    /// The watch or read of the title that this log belongs to. A missing value means the first
+    /// one. Use `Log::pass` to read it.
+    #[serde(default, rename = "pass", skip_serializing_if = "Option::is_none")]
+    pub later_pass: Option<i64>,
     #[serde(with = "date")]
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]
@@ -178,6 +182,14 @@ pub fn positive(value: Option<f64>) -> Option<f64> {
 }
 
 impl Log {
+    pub fn pass(&self) -> i64 {
+        self.later_pass.unwrap_or(1)
+    }
+
+    pub fn set_pass(&mut self, pass: i64) {
+        self.later_pass = Some(pass).filter(|pass| *pass > 1);
+    }
+
     /// Each type needs at least one amount, or the log has no immersion to count.
     pub fn validate(&mut self) -> Result<()> {
         let kind = self.kind.as_str();

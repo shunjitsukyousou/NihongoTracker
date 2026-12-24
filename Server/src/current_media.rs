@@ -57,12 +57,16 @@ pub fn candidates(store: &Store, now: DateTime<Utc>) -> Vec<Candidate> {
     let since = now - Duration::days(RECENT_DAYS);
     let mut last: HashMap<(String, String), DateTime<Utc>> = HashMap::new();
     let mut totals: HashMap<(String, String), Totals> = HashMap::new();
+    let passes = status::Passes::read(store);
     for log in store.logs().filter(|log| TYPES.contains(&log.kind.as_str())) {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
         let key = (log.kind.clone(), id.to_string());
         if log.date >= since && log.date <= now {
             let newest = last.entry(key.clone()).or_insert(log.date);
             *newest = (*newest).max(log.date);
+        }
+        if !passes.has_current(log) {
+            continue;
         }
         let sum = totals.entry(key).or_default();
         sum.episodes += log.episodes.unwrap_or(0.0);

@@ -60,6 +60,7 @@ import {
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { plural } from '../utils/plural';
+import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
 type ViewMode = 'grid' | 'list';
@@ -1413,7 +1414,7 @@ function MediaCard({
         {statusCfg && (
           <div className="absolute bottom-2 left-2">
             <div className={`badge ${statusCfg.badgeClass} badge-sm gap-1`}>
-              <statusCfg.icon className="w-3 h-3" /> {statusCfg.label}
+              <statusCfg.icon className="w-3 h-3" /> {repeatingLabel(media) ?? statusCfg.label}
             </div>
           </div>
         )}
@@ -1666,9 +1667,14 @@ function MediaListItem({
                     className={`badge ${statusCfg.badgeClass} badge-sm shrink-0 gap-1`}
                   >
                     <statusCfg.icon className="h-3 w-3" />{' '}
-                    {statusCfg.label}
+                    {repeatingLabel(media) ?? statusCfg.label}
                   </span>
                 )}
+                {media.repeatCount ? (
+                  <span className="badge badge-ghost badge-sm shrink-0">
+                    {repeatCountText(media.type, media.repeatCount)}
+                  </span>
+                ) : null}
               </div>
 
               <div className="mb-2 flex flex-wrap items-center gap-1.5">

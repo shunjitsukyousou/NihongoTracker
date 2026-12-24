@@ -1,3 +1,4 @@
+import { repeatWords } from '../utils/repeats';
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import FeedCard from './social/FeedCard';
@@ -790,6 +791,9 @@ function LogCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
               {languageBadge}
+              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'other' && (
+                <span className="badge badge-ghost badge-sm capitalize">{repeatWords(log.type).name}</span>
+              )}
               <div
                 className="tooltip tooltip-right md:tooltip-top"
                 data-tip={xpTooltip}

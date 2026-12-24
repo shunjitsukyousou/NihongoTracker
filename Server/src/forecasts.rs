@@ -8,6 +8,7 @@ use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log};
 use crate::stats::number;
+use crate::status::{current_pass, pass_of};
 use crate::store::{Change, Kind, Store};
 use crate::user::{owner, owner_id};
 use crate::xp::{median, title_reading_speed};
@@ -128,9 +129,9 @@ fn logs_of<'a>(store: &'a Store, id: &'a str, kind: &'a str) -> impl Iterator<It
     store.logs().filter(move |log| log.kind == kind && log.media_id.as_deref() == Some(id))
 }
 
-/// The amount of a title in the logs up to now. Volumes count the highest one.
-pub fn progress_total(store: &Store, id: &str, kind: &str, metric: &str, now: DateTime<Utc>) -> f64 {
-    let logs = logs_of(store, id, kind).filter(|log| log.date <= now);
+/// The amount of one pass of a title in the logs up to now. Volumes count the highest one.
+pub fn progress_total(store: &Store, id: &str, kind: &str, pass: i64, metric: &str, now: DateTime<Utc>) -> f64 {
+    let logs = logs_of(store, id, kind).filter(|log| log.date <= now && log.pass() == pass);
     let value = |log: &Log| match metric {
         "chars" => log.chars,
         "pages" => log.pages,
@@ -187,7 +188,7 @@ fn date(plan: &Value, field: &str) -> Option<DateTime<Utc>> {
 
 fn progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let field = |name: &str| plan[name].as_str().unwrap_or_default();
-    let current = progress_total(store, field("mediaId"), field("mediaType"), field("metric"), now);
+    let current = progress_total(store, field("mediaId"), field("mediaType"), pass_of(Some(plan)), field("metric"), now);
     let target = plan["targetTotal"].as_f64().unwrap_or(1.0);
     let remaining = (target - current).max(0.0);
     let estimated = estimate_minutes(store, plan, remaining);
@@ -248,7 +249,7 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
 pub fn preview(store: &Store, id: &str, kind: &str, target: &Target, body: &Value, now: DateTime<Utc>) -> Result<Value> {
     let zone = owner_time_zone(store);
     let target_date = read_target_date(&body["targetDate"], &zone, now)?;
-    let remaining = (target.total - progress_total(store, id, kind, &target.metric, now)).max(0.0);
+    let remaining = (target.total - progress_total(store, id, kind, current_pass(store, kind, id), &target.metric, now)).max(0.0);
     let plan = json!({
         "mediaId": id, "mediaType": kind, "metric": target.metric, "episodeDuration": target.episode_duration,
     });
@@ -268,10 +269,12 @@ pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Ta
     let now = Utc::now();
     let zone = owner_time_zone(store);
     let target_date = read_target_date(&body["targetDate"], &zone, now)?;
-    if find_of_title(store, id, kind).is_some() {
+    let pass = current_pass(store, kind, id);
+    let existing = find_of_title(store, id, kind);
+    if existing.is_some_and(|plan| pass_of(Some(plan)) == pass) {
         return Err(ApiError::new("forecast.alreadyExists", 409, "A forecast already exists for this media"));
     }
-    let starting = progress_total(store, id, kind, &target.metric, now);
+    let starting = progress_total(store, id, kind, pass, &target.metric, now);
     if starting >= target.total {
         return Err(ApiError::new("forecast.alreadyComplete", 400, "This media is already complete"));
     }
@@ -282,6 +285,7 @@ pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Ta
         "user": owner_id(store),
         "mediaId": id,
         "mediaType": kind,
+        "pass": pass,
         "metric": target.metric,
         "targetTotal": number(target.total),
         "targetSource": target.source,
@@ -295,7 +299,10 @@ pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Ta
         "createdAt": date_text(&now),
         "updatedAt": date_text(&now),
     });
-    store.apply(vec![Change::Put(Kind::Forecast, plan_id, plan.clone())])?;
+    // The plan of an earlier pass makes room for the plan of the repeat.
+    let old = existing.and_then(|plan| plan["_id"].as_str()).map(|id| Change::Delete(Kind::Forecast, id.into()));
+    let new = Change::Put(Kind::Forecast, plan_id, plan.clone());
+    store.apply(old.into_iter().chain([new]).collect())?;
     Ok(with_progress(store, &plan, now))
 }
 
@@ -304,28 +311,41 @@ pub fn find(store: &Store, plan_id: &str) -> Result<Value> {
 }
 
 /// Changes the target date, and also the target when the request has one. A new target starts
-/// the plan again from the progress of now. `media` is the title, read only for episodes.
+/// the plan again from the progress of now, and so does a repeat of the title. `media` is the title, read only for episodes.
 pub fn update(store: &mut Store, plan_id: &str, body: &Value, media: Option<&Value>) -> Result<Value> {
     let now = Utc::now();
     let mut plan = find(store, plan_id)?;
     let zone = plan["timezone"].as_str().unwrap_or("UTC").to_string();
     plan["targetDate"] = json!(date_text(&read_target_date(&body["targetDate"], &zone, now)?));
+    let mut is_new = false;
     if body.get("metric").is_some() || body.get("targetTotal").is_some() {
         let target = manual_target(body, media)?.ok_or_else(invalid_target)?;
         if plan["metric"] != target.metric.as_str() || plan["targetTotal"].as_f64() != Some(target.total) {
-            let field = |name: &str| plan[name].as_str().unwrap_or_default().to_string();
-            let starting = progress_total(store, &field("mediaId"), &field("mediaType"), &target.metric, now);
             plan["metric"] = json!(target.metric);
             plan["targetTotal"] = number(target.total);
             plan["targetSource"] = json!("manual");
-            plan["startingProgress"] = number(starting);
-            plan["planStartedAt"] = json!(date_text(&now));
             plan["episodeDuration"] = json!(target.episode_duration.map(number));
+            is_new = true;
         }
+    }
+    let field = |name: &str| plan[name].as_str().unwrap_or_default().to_string();
+    let (id, kind, metric) = (field("mediaId"), field("mediaType"), field("metric"));
+    let pass = current_pass(store, &kind, &id);
+    if is_new || pass != pass_of(Some(&plan)) {
+        plan["pass"] = json!(pass);
+        plan["startingProgress"] = number(progress_total(store, &id, &kind, pass, &metric, now));
+        plan["planStartedAt"] = json!(date_text(&now));
     }
     plan["updatedAt"] = json!(date_text(&now));
     store.apply(vec![Change::Put(Kind::Forecast, plan_id.into(), plan.clone())])?;
     Ok(with_progress(store, &plan, now))
+}
+
+/// Moves the plan of a title when the user cancels a repeat.
+pub fn move_to_pass(store: &Store, id: &str, kind: &str, from: i64, to: i64) -> Option<Change> {
+    let mut plan = find_of_title(store, id, kind).filter(|plan| pass_of(Some(plan)) == from)?.clone();
+    plan["pass"] = json!(to);
+    Some(Change::Put(Kind::Forecast, plan["_id"].as_str()?.into(), plan))
 }
 
 pub fn delete(store: &mut Store, plan_id: &str) -> Result<()> {

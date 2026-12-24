@@ -178,6 +178,7 @@ pub async fn read(
     media["completedAt"] = status["completedAt"].clone();
     media["autoCompleteSuppressed"] = json!(status["autoCompleteSuppressed"] == true);
     media["mediaStatus"] = status["status"].clone();
+    status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
     Ok(Json(media))
 }
@@ -217,6 +218,25 @@ pub async fn set_status(State(app): State<App>, Body(body): Body) -> Result<Json
     let (kind, id) = status::read_title(&body["type"], &body["mediaId"])?;
     app.keep(vec![(kind, id)]).await;
     Ok(Json(status::set(&mut app.store(), &body)?))
+}
+
+pub async fn start_again(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
+    Ok(Json(status::start_again(&mut app.store(), &kind, &id)?))
+}
+
+pub async fn cancel_repeat(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
+    Ok(Json(status::cancel_repeat(&mut app.store(), &kind, &id)?))
+}
+
+pub async fn set_repeats(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    Body(body): Body,
+) -> Result<Json<Value>> {
+    let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
+    Ok(Json(status::set_repeats(&mut app.store(), &kind, &id, &body["count"])?))
 }
 
 /// Takes a title off the immersion list. `deleteLogs=true` also deletes its logs.
