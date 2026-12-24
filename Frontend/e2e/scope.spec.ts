@@ -128,3 +128,20 @@ test('filters the STEM logs of the profile without a jump of the page', async ({
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(logs).toHaveCount(13);
 });
+
+test('shows the current content of the chosen kind of study', async ({ page, request }) => {
+  await addStudy(request);
+  const media = { contentTitleNative: '題', episodes: 12 };
+  await addLog(request, { type: 'anime', mediaId: '1', episodes: 3, mediaData: media });
+  await page.goto('/user/learner');
+  const current = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Current Content' }) });
+  const [work, book] = [current.getByText('題', { exact: true }), current.getByRole('link', { name: 'Calculus', exact: true })];
+  await expect(work).toBeVisible();
+  await expect(book).toBeVisible();
+  await choose(page, 'STEM');
+  await expect(work).toHaveCount(0);
+  await expect(book).toBeVisible();
+  await choose(page, 'Languages');
+  await expect(work).toBeVisible();
+  await expect(book).toHaveCount(0);
+});

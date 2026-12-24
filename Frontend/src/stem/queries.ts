@@ -26,8 +26,8 @@ export function useStemTopics(enabled = true) {
   return { ...query, tree };
 }
 
-export function useStemResources() {
-  return useQuery({ queryKey: stemKeys.resources, queryFn: getStemResourcesFn });
+export function useStemResources(enabled = true) {
+  return useQuery({ queryKey: stemKeys.resources, queryFn: getStemResourcesFn, enabled });
 }
 
 export function useStemResource(id: string, enabled = true) {

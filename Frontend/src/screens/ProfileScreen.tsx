@@ -819,7 +819,7 @@ function ProfileScreen() {
         <div className="card-body w-full p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="card-title">Progress Stats</h2>
-            <StatsLanguageSwitcher />
+            {scope !== 'stem' && <StatsLanguageSwitcher />}
           </div>
           <ProfileLevels />
         </div>
