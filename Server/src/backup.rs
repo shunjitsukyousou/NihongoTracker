@@ -4,14 +4,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id};
+use crate::notifications;
 use crate::stem::Stem;
-use crate::store::{Store, SCHEMA_VERSION};
+use crate::store::{Kind, Store, SCHEMA_VERSION};
 use crate::uploads;
 use crate::user::day_rule;
 
@@ -30,6 +31,8 @@ const UPDATE_PREFIX: &str = "before-update-";
 /// The number of these backups that stay.
 const UPDATE_BACKUPS: usize = 5;
 const WEEKLY_PREFIX: &str = "weekly-";
+/// The entity type of the notification about a weekly backup that failed.
+const FAILURE: &str = "backup_failure";
 const WEEKLY_BACKUPS: usize = 4;
 const WEEK: i64 = 7;
 const EXTENSION: &str = ".ntbackup";
@@ -186,7 +189,7 @@ fn day_of(path: &Path, prefix: &str) -> Option<NaiveDate> {
 /// none, so an accident that empties the app does not replace the good backups.
 pub fn weekly(store: &Store, stem: &Stem, uploads: &Path, folder: &Path, today: NaiveDate) -> Result<Option<PathBuf>> {
     let backups = folder.join(UPDATE_FOLDER);
-    let newest = saved(&backups, WEEKLY_PREFIX).pop().and_then(|path| day_of(&path, WEEKLY_PREFIX));
+    let newest = newest_weekly(folder);
     // The clock can have been wrong, so a day in the future does not stop the backups.
     if newest.is_some_and(|day| (today - day).num_days().abs() < WEEK) {
         return Ok(None);
@@ -203,6 +206,37 @@ pub fn weekly(store: &Store, stem: &Stem, uploads: &Path, folder: &Path, today: 
     let old = found.iter().filter(|path| **path != done).rev().skip(WEEKLY_BACKUPS - 1);
     old.for_each(|path| drop(fs::remove_file(path)));
     Ok(Some(done))
+}
+
+/// The day of the newest weekly backup.
+pub fn newest_weekly(folder: &Path) -> Option<NaiveDate> {
+    saved(&folder.join(UPDATE_FOLDER), WEEKLY_PREFIX).pop().and_then(|path| day_of(&path, WEEKLY_PREFIX))
+}
+
+/// Tells the owner that the weekly backup failed. It is due again each hour, so one that the owner
+/// did not delete yet stays the only one.
+pub fn note_failure(store: &mut Store, error: &ApiError, now: DateTime<Utc>) -> Result<()> {
+    if store.documents(Kind::Notification).any(|item| item["entityType"] == FAILURE) {
+        return Ok(());
+    }
+    let new = notifications::New {
+        kind: "system",
+        title: "The weekly backup failed".into(),
+        title_key: None,
+        body: Some(error.message.clone()),
+        body_key: None,
+        link: Some("/check-up".into()),
+        entity_type: Some(FAILURE),
+        entity_id: None,
+        meta: serde_json::Map::new(),
+        expire_at: None,
+    };
+    store.apply(vec![notifications::create(new, now)])
+}
+
+/// Removes the notification of a failure, because the backup works again.
+pub fn forget_failure(store: &mut Store) -> Result<()> {
+    notifications::delete_of(store, FAILURE)
 }
 
 /// The backups that the server made by itself, newest first.

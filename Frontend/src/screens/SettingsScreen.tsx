@@ -11,7 +11,7 @@ import React, {
 import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   importLogFileFn,
   updateUserFn,
@@ -106,7 +106,9 @@ import {
   GripVertical,
   LayoutList,
   RotateCcw,
+  Stethoscope,
 } from 'lucide-react';
+import { buttonClass } from '../components/ui/buttons';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
@@ -2083,6 +2085,13 @@ function SettingsScreen() {
                           Data Management
                         </h2>
                       </div>
+                      <Link
+                        to="/check-up"
+                        className={buttonClass({ size: 'sm', className: 'ml-auto' })}
+                      >
+                        <Stethoscope className="h-4 w-4" />
+                        App check-up
+                      </Link>
                     </div>
 
                     <div className="space-y-8">

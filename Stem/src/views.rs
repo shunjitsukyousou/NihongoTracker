@@ -466,6 +466,11 @@ pub struct LogView {
     #[serde(rename = "_id")]
     pub id: String,
     pub date: String,
+    /// The real moments of the study. Only a log of the problem timer has them.
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+    /// The user chose only the day, so the time in `date` is not real.
+    pub day_only: bool,
     pub resource_id: Option<String>,
     pub sections: Vec<String>,
     pub topics: Vec<String>,

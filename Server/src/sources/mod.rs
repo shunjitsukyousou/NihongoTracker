@@ -1,6 +1,7 @@
 //! The web services that know titles. Each module turns the data of one service into the title
 //! format of the app. Nothing in here stores a title.
 pub mod anilist;
+mod check;
 pub mod google_books;
 pub mod igdb;
 pub mod jiten;
@@ -20,6 +21,8 @@ use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 
+/// The start of the message of a source that gave no usable answer.
+const NO_ANSWER: &str = "A media source did not answer: ";
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_ATTEMPTS: u64 = 5;
 const RETRY_SECONDS: u64 = 30;
@@ -178,7 +181,7 @@ impl std::fmt::Display for Failure {
 
 impl From<Failure> for ApiError {
     fn from(failure: Failure) -> Self {
-        ApiError::new("media.sourceUnavailable", 502, format!("A media source did not answer: {failure}"))
+        ApiError::new("media.sourceUnavailable", 502, format!("{NO_ANSWER}{failure}"))
     }
 }
 

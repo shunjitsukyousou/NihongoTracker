@@ -214,12 +214,31 @@ fn read_tags(store: &Store, body: &Value) -> Result<Option<Vec<String>>> {
     Ok(Some(ids))
 }
 
-fn read_date(body: &Value) -> Result<Option<DateTime<Utc>>> {
-    match &body["date"] {
+fn read_moment(body: &Value, field: &str) -> Result<Option<DateTime<Utc>>> {
+    let invalid = || ApiError::invalid(format!("Validation Error: {field}"));
+    match &body[field] {
         Value::Null => Ok(None),
-        Value::String(text) => parse_date(text).map(Some).ok_or_else(|| ApiError::invalid("Validation Error: date")),
-        _ => Err(ApiError::invalid("Validation Error: date")),
+        value => value.as_str().and_then(parse_date).map(Some).ok_or_else(invalid),
     }
+}
+
+fn read_date(body: &Value) -> Result<Option<DateTime<Utc>>> {
+    read_moment(body, "date")
+}
+
+/// Sets what the request knows about the real time of the log. An unknown date has no time.
+fn set_moments(log: &mut Log, body: &Value) -> Result<()> {
+    if let Some(day_only) = body["dayOnly"].as_bool() {
+        log.set_day_only(day_only);
+    }
+    if body.get("startedAt").is_some() || body.get("endedAt").is_some() {
+        log.set_moments(read_moment(body, "startedAt")?, read_moment(body, "endedAt")?);
+    }
+    if log.unknown_date {
+        log.set_moments(None, None);
+        log.day_only = false;
+    }
+    Ok(())
 }
 
 fn set_amounts(log: &mut Log, body: &Value) -> Result<()> {
@@ -348,6 +367,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         ..Log::default()
     };
     set_amounts(&mut log, &body)?;
+    set_moments(&mut log, &body)?;
     log.validate()?;
     log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
@@ -458,12 +478,13 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
         log.kind = kind;
     }
     if let Some(date) = read_date(&body)? {
-        log.date = date;
+        log.move_to(date);
         log.unknown_date = false;
     }
     if let Some(unknown) = body["unknownDate"].as_bool() {
         log.unknown_date = unknown;
     }
+    set_moments(&mut log, &body)?;
     if let Some(tags) = read_tags(&store, &body)? {
         log.tags = tags;
     }
@@ -511,7 +532,12 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
             }
             "date" => {
                 let date = read_date(updates)?.ok_or_else(invalid)?;
-                patch.push(Box::new(move |log| log.date = date));
+                patch.push(Box::new(move |log| log.move_to(date)));
+                continue;
+            }
+            "dayOnly" => {
+                let day_only = value.as_bool().ok_or_else(invalid)?;
+                patch.push(Box::new(move |log| log.set_day_only(day_only)));
                 continue;
             }
             "tags" => {

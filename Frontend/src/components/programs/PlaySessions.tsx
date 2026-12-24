@@ -21,6 +21,8 @@ function logValues(session: IPlaySession): QuickLogInitialValues {
   const time = {
     hours: Math.floor(total / 60),
     minutes: total % 60,
+    startedAt: session.startedAt,
+    endedAt: session.lastSeenAt,
     ...(session.characters ? { chars: session.characters } : {}),
   };
   // A custom program has no title, so its log uses the name as the description.
