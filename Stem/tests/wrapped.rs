@@ -61,6 +61,19 @@ async fn sums_up_one_year() {
     let years: Vec<i32> = (0..=3).map(|ago| this_year() - ago).collect();
     assert_eq!(found["availableYears"], json!(years));
 
+    // One month of the same year.
+    let month = async |month: u32| app.get(&format!("/wrapped?year={}&month={month}", this_year() - 2)).await;
+    let january = month(1).await;
+    assert_eq!((&january["month"], &january["daysInPeriod"], &january["totals"]["minutes"]), (&json!(1), &json!(31), &json!(90)));
+    assert_eq!((&january["previousMinutes"], &january["daysActive"], &january["sectionsDone"]), (&json!(50), &json!(2), &json!(1)));
+    let days = january["daily"].as_array().unwrap();
+    assert_eq!((days.len(), days[1]["subjects"][&physics].as_f64(), &days[2]["minutes"]), (31, Some(30.0), &json!(0)));
+    assert_eq!((&month(2).await["previousMinutes"], &month(2).await["daysActive"]), (&json!(90), &json!(0)));
+    assert_eq!((&found["month"], &found["daily"]), (&Value::Null, &json!([])));
+    for wrong in ["0", "13", "x"] {
+        assert_eq!(app.fails("GET", &format!("/wrapped?year={}&month={wrong}", this_year() - 2), json!({})).await.0, 400);
+    }
+
     // The first year has nothing before it, and a year without study is empty.
     assert_eq!(year(&app, 3).await["previousMinutes"], Value::Null);
     let empty = year(&app, 1).await;

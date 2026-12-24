@@ -93,6 +93,8 @@ async fn sends_each_digest_once() {
     assert_eq!(weekly["label"], "Your week: 2.5 h of immersion and 337 XP");
     assert_eq!((&weekly["bodyKey"], &weekly["meta"]["change"]), (&json!("insights.trendUp"), &json!("150")));
     assert_eq!(weekly["link"], "/user/learner/stats?tab=insights");
+    let monthly = items.as_array().unwrap().iter().find(|item| item["labelKey"] == "insights.monthlyTitle").unwrap();
+    assert_eq!(monthly["link"], "/user/learner/wrapped?year=2026&month=11", "the recap of the month");
 
     assert_eq!(call(&server, "PATCH", "/notifications/read", json!({})).await.0, 204);
     assert_eq!(get(&server, "/notifications/summary").await, json!({ "totalCount": 0, "sections": [] }));

@@ -247,7 +247,6 @@ The goals share one page, and the rewards share one animation.
 
 These depend on nothing urgent, and they get better with more data.
 
-- [ ] **Monthly recap:** a small Wrapped for each month, for the languages, for STEM, and for both. Today Wrapped covers only a year. The monthly digest is a short notification that opens Insights, and Insights compares two periods in tables and bars. The digest could open the recap instead.
 - [ ] **Your story:** one page with the big moments in order, such as the first log, the first finished VN, and each new level. The logs and the finish dates of the titles are already there, and Wrapped already computes the level on a past date. The activity feed has names for finished titles and levels, but makes no entries for them. The moments must come from the logs each time, because a changed log can move them. Logs without a date have no place in the order. Decide if STEM moments are on the same page.
   - The owner must decide if STEM moments are on the same page.
 - [ ] **Cover poster:** one picture with the cover of each title that the owner finished in a year, to save or share. Wrapped can already export its card as a picture and share it, so the poster can use the same steps. It counts the finished titles of the year, but its answer has no list of them. A title that was finished twice must show once, and the poster must follow the setting that blurs adult covers.

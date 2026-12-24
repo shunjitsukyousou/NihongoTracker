@@ -295,8 +295,10 @@ async fn reports_insights_and_the_year() {
 
     let year = get(&app, "/users/learner/wrapped").await;
     assert_eq!((&year["totals"]["time"], &year["daysActive"], &year["longestStreak"]), (&json!(60), &json!(1), &json!(1)));
-    assert_eq!(year["previousYear"], Value::Null);
-    assert_eq!(call(&app, "GET", "/users/learner/wrapped?year=1999", json!({})).await.0, 400);
+    assert_eq!(year["previous"], Value::Null);
+    for wrong in ["year=1999", "month=0", "month=13", "month=1.5", "month=x"] {
+        assert_eq!(call(&app, "GET", &format!("/users/learner/wrapped?{wrong}"), json!({})).await.0, 400, "{wrong}");
+    }
 }
 
 type Part<'a> = (&'a str, Option<&'a str>, Vec<u8>);

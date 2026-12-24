@@ -7,24 +7,25 @@ import { useYearSubjects } from '../../stem/useYearSubjects';
 import type { IWrappedStats } from '../../types';
 import { getLogTypeLabel } from '../../utils/logTypes';
 import { numberText } from '../../utils/numberText';
+import { periodBars, periodText, periodTitle, periodUnit } from '../../utils/wrappedPeriod';
 import { hours } from '../../utils/yearText';
 import { TopMedia } from './TopMedia';
 import {
   BigNumber,
-  LastYearPanel,
-  MonthlyChart,
+  ActivityChart,
+  ChangePanel,
   Panel,
   SplitBar,
   StatPill,
   TimeBreakdown,
   WrappedFrame,
-  YearPills,
+  PeriodPills,
   type WrappedOwner,
 } from './WrappedParts';
 
 const TOP = 3;
 
-/** The year of both sides together. */
+/** The year or the month of both sides together. */
 export default function BothWrappedCard({
   stats,
   languages,
@@ -41,6 +42,7 @@ export default function BothWrappedCard({
   const { primary, secondary } = useThemeColors(1);
   const subjects = useYearSubjects(stem);
   const minutes = stats.minutes.languages + stats.minutes.stem;
+  const unit = periodUnit(stats);
   const hoursText = numberText(Math.round(hours(minutes)));
   const titles = [...languages.topWatched, ...languages.topRead].sort((a, b) => b.time - a.time).slice(0, TOP);
   const types = languages.byType.map(({ type, time }) => ({
@@ -54,11 +56,11 @@ export default function BothWrappedCard({
   return (
     <WrappedFrame
       owner={owner}
-      title={`Wrapped ${stats.year}`}
-      summary={`${hoursText} hours of study in ${stats.year}`}
+      title={periodTitle(stats)}
+      summary={`${hoursText} hours of study in ${periodText(stats)}`}
       pills={
         <>
-          <YearPills {...stats} mostActiveDay={stats.mostActiveDay?.date ?? null} streakLabel="Longest streak of both" />
+          <PeriodPills {...stats} mostActiveDay={stats.mostActiveDay?.date ?? null} streakLabel="Longest streak of both" />
           <StatPill label="Days with both" value={numberText(stats.daysWithBoth)} />
           <StatPill label="Logs" value={numberText(languages.totals.logs + stem.totals.logs)} />
           <StatPill label="Titles completed" value={numberText(languages.completed.total)} />
@@ -79,19 +81,23 @@ export default function BothWrappedCard({
           right={{ label: 'STEM', minutes: stats.minutes.stem }}
         />
       </Panel>
-      <LastYearPanel minutes={minutes} previous={stats.previousMinutes} label="Change in study hours" />
+      <ChangePanel unit={unit} minutes={minutes} previous={stats.previousMinutes} label="Change in study hours" />
 
-      <TopMedia title="Top titles" items={titles} blurAdult={blurAdult} empty="No titles this year." />
+      <TopMedia title="Top titles" items={titles} blurAdult={blurAdult} empty={`No titles this ${unit}.`} />
       <Panel title="Top resources">
-        <TopResources resources={stem.resources.slice(0, TOP)} />
+        <TopResources resources={stem.resources.slice(0, TOP)} unit={unit} />
       </Panel>
       <Panel title="Top topics" className="@3xl:col-span-2 @5xl:col-span-1">
-        <TopTopics topics={stem.topics.slice(0, TOP)} />
+        <TopTopics topics={stem.topics.slice(0, TOP)} unit={unit} />
       </Panel>
 
-      <Panel title="Monthly activity" className="@3xl:col-span-2">
-        <MonthlyChart
-          months={stats.monthly.map((month) => ({ ...month }))}
+      <Panel title={unit === 'year' ? 'Monthly activity' : 'Daily activity'} className="@3xl:col-span-2">
+        <ActivityChart
+          bars={periodBars(
+            stats,
+            stats.monthly.map((sides) => ({ ...sides })),
+            stats.daily.map((sides) => ({ ...sides })),
+          )}
           parts={[
             { key: 'languages', label: 'Languages', color: primary },
             { key: 'stem', label: 'STEM', color: secondary },

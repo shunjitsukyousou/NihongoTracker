@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { plural } from '../../utils/plural';
-import { getLocale } from '../../utils/timezone';
+import type { PeriodBar } from '../../utils/wrappedPeriod';
 import { dayText, hours } from '../../utils/yearText';
 
 /** The user as the card shows them. */
@@ -58,11 +58,12 @@ export function StatPill({
   );
 }
 
-/** The parts of a year that both sides have. */
-export function YearPills({
+/** The numbers of a period that both sides have. */
+export function PeriodPills({
   level,
   daysActive,
-  daysInYear,
+  daysInPeriod,
+  month,
   monthsActive,
   longestStreak,
   mostActiveDay,
@@ -70,7 +71,8 @@ export function YearPills({
 }: {
   level: { start: number; end: number };
   daysActive: number;
-  daysInYear: number;
+  daysInPeriod: number;
+  month: number | null;
   monthsActive: number;
   longestStreak: number;
   mostActiveDay: string | null;
@@ -79,8 +81,8 @@ export function YearPills({
   return (
     <>
       <StatPill label="Level" value={level.start === level.end ? level.end : `${level.start} → ${level.end}`} />
-      <StatPill label="Days active" value={`${daysActive}/${daysInYear}`} />
-      <StatPill label="Months active" value={`${monthsActive}/12`} />
+      <StatPill label="Days active" value={`${daysActive}/${daysInPeriod}`} />
+      {month === null && <StatPill label="Months active" value={`${monthsActive}/12`} />}
       <StatPill label={streakLabel} value={`${longestStreak} ${plural(longestStreak, 'day', 'days')}`} />
       <StatPill label="Most active day" value={mostActiveDay ? dayText(mostActiveDay) : '-'} />
     </>
@@ -201,13 +203,23 @@ export function SplitBar({ left, right }: { left: SplitSide; right: SplitSide })
   );
 }
 
-/** The change of the time since the year before. */
-export function LastYearPanel({ minutes, previous, label }: { minutes: number; previous: number | null; label: string }) {
+/** The change of the time since the period before. */
+export function ChangePanel({
+  minutes,
+  previous,
+  label,
+  unit,
+}: {
+  minutes: number;
+  previous: number | null;
+  label: string;
+  unit: 'year' | 'month';
+}) {
   const change = previous ? Math.round(((minutes - previous) / previous) * 100) : null;
   return (
-    <Panel title="Vs. last year" className="@3xl:col-span-2 @5xl:col-span-1">
+    <Panel title={`Vs. the ${unit} before`} className="@3xl:col-span-2 @5xl:col-span-1">
       <p className={change !== null && change < 0 ? 'text-2xl font-black text-error @3xl:text-3xl' : 'text-2xl font-black text-success @3xl:text-3xl'}>
-        {change !== null ? `${change > 0 ? '+' : ''}${change}%` : 'First year'}
+        {change !== null ? `${change > 0 ? '+' : ''}${change}%` : unit === 'year' ? 'First year' : 'New'}
       </p>
       <p className="text-xs text-base-content/70">{label}</p>
     </Panel>
@@ -221,28 +233,27 @@ export interface TimePart {
   color: string;
 }
 
-/** The twelve months. `months` has the minutes of each part by its key. */
-export function MonthlyChart({ months, parts }: { months: Record<string, number>[]; parts: TimePart[] }) {
+/** The time of each month of a year, or of each day of a month. */
+export function ActivityChart({ bars, parts }: { bars: PeriodBar[]; parts: TimePart[] }) {
   const { formatNumber } = useDateFormatting();
   const width = 600;
   const height = 160;
-  const slot = width / 12;
+  const slot = width / bars.length;
   const barWidth = slot * 0.6;
-  const max = Math.max(1, ...months.map((month) => parts.reduce((sum, { key }) => sum + (month[key] ?? 0), 0)));
-  const monthName = new Intl.DateTimeFormat(getLocale(), { month: 'short', timeZone: 'UTC' });
+  const max = Math.max(1, ...bars.map((bar) => parts.reduce((sum, { key }) => sum + (bar.parts[key] ?? 0), 0)));
   return (
     <div className="flex flex-col gap-2">
       <div className="flex justify-between text-xs text-base-content/70">
-        <span>{formatNumber(hours(max), { maximumFractionDigits: 0 })}h</span>
+        <span>{formatNumber(hours(max), { maximumFractionDigits: max < 600 ? 1 : 0 })}h</span>
       </div>
       {/* Use color attributes, not classes. The PNG export does not copy class styles into SVG shapes. */}
       <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" preserveAspectRatio="none">
-        {months.map((month, index) => {
+        {bars.map((bar, index) => {
           let top = height;
           return parts
-            .filter(({ key }) => month[key])
+            .filter(({ key }) => bar.parts[key])
             .map(({ key, color }) => {
-              const barHeight = (month[key] / max) * height;
+              const barHeight = (bar.parts[key] / max) * height;
               top -= barHeight;
               return (
                 <rect
@@ -257,9 +268,14 @@ export function MonthlyChart({ months, parts }: { months: Record<string, number>
             });
         })}
       </svg>
-      <div className="grid grid-cols-12 text-center text-xs text-base-content/70">
-        {months.map((_, index) => (
-          <span key={index}>{monthName.format(new Date(Date.UTC(2000, index, 1)))}</span>
+      <div
+        className="grid text-xs text-base-content/70"
+        style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}
+      >
+        {bars.map(({ label }, index) => (
+          <span key={index} className="flex justify-center whitespace-nowrap">
+            {label}
+          </span>
         ))}
       </div>
     </div>

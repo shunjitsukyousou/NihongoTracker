@@ -2,7 +2,7 @@ import { useThemeColors } from '../hooks/useThemeColors';
 import { useStemTopics } from './queries';
 import type { StemWrapped } from './types';
 
-/** The subjects with their time in a year, the longest first. */
+/** The subjects with their time in a year or a month, the longest first. */
 export function useYearSubjects(stats: StemWrapped) {
   const { tree } = useStemTopics();
   const { primary } = useThemeColors(1);

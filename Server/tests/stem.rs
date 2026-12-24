@@ -145,6 +145,24 @@ async fn a_year_joins_both_sides() {
     assert_eq!(found["level"]["end"], levels["total"]["level"]);
     assert!(found["level"]["start"].as_i64() < found["level"]["end"].as_i64());
 
+    // The recap of one month.
+    assert_eq!((&found["month"], &found["daily"]), (&Value::Null, &json!([])));
+    let january = get(&app, &format!("/study/wrapped?year={year}&month=1")).await;
+    let expected = json!({
+        "month": 1, "daysInPeriod": 31, "minutes": { "languages": 75, "stem": 155 }, "previousMinutes": 30,
+        "daysActive": 3, "daysWithBoth": 2, "longestStreak": 2,
+        "mostActiveDay": { "date": format!("{year}-01-01"), "minutes": 90 },
+    });
+    for (field, value) in expected.as_object().unwrap() {
+        assert_eq!(&january[field], value, "{field}");
+    }
+    assert_eq!((january["daily"].as_array().unwrap().len(), &january["daily"][1]), (31, &json!({ "languages": 45, "stem": 15 })));
+    let languages = get(&app, &format!("/users/learner/wrapped?year={year}&month=1")).await;
+    assert_eq!((&languages["totals"]["time"], &languages["previous"]["time"]), (&json!(75), &json!(10)));
+    assert_eq!((&languages["daily"][1], &languages["daily"][2]), (&json!({ "audio": 45 }), &json!({})));
+    assert_eq!(get(&app, &format!("/study/wrapped?year={year}&month=2")).await["previousMinutes"], 230);
+    assert_eq!(call(&app, "GET", &format!("/study/wrapped?year={year}&month=13"), json!({})).await.0, 400);
+
     let empty = get(&app, "/study/wrapped").await;
     assert_eq!((&empty["year"], &empty["daysActive"], &empty["mostActiveDay"]), (&json!(year + 1), &json!(0), &Value::Null));
     for wrong in ["1999", "x"] {

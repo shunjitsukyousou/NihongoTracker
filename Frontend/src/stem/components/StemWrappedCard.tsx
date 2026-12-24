@@ -1,37 +1,39 @@
 import {
   BigNumber,
-  LastYearPanel,
-  MonthlyChart,
+  ActivityChart,
+  ChangePanel,
   Panel,
   StatPill,
   TimeBreakdown,
   WrappedFrame,
-  YearPills,
+  PeriodPills,
   type WrappedOwner,
 } from '../../components/wrapped/WrappedParts';
 import { numberText } from '../../utils/numberText';
+import { periodBars, periodText, periodTitle, periodUnit } from '../../utils/wrappedPeriod';
 import { hours } from '../../utils/yearText';
 import { accuracyText, exerciseName, exercisePlace } from '../labels';
 import type { StemWrapped } from '../types';
 import { useYearSubjects } from '../useYearSubjects';
-import { EmptyYear, TopResources, TopTopics } from './WrappedLists';
+import { EmptyPeriod, TopResources, TopTopics } from './WrappedLists';
 
 const partText = (right: number, tried: number) => accuracyText({ right, tried }) ?? '-';
 
-/** The year of STEM. */
+/** The year or the month of STEM. */
 export default function StemWrappedCard({ stats, owner }: { stats: StemWrapped; owner: WrappedOwner }) {
   const { totals, hardest, finished } = stats;
+  const unit = periodUnit(stats);
   const hoursText = numberText(Math.round(hours(totals.minutes)));
   const subjects = useYearSubjects(stats);
 
   return (
     <WrappedFrame
       owner={owner}
-      title={`STEM Wrapped ${stats.year}`}
-      summary={`${hoursText} hours of study in ${stats.year}`}
+      title={`STEM ${periodTitle(stats)}`}
+      summary={`${hoursText} hours of study in ${periodText(stats)}`}
       pills={
         <>
-          <YearPills {...stats} mostActiveDay={stats.mostActiveDay?.day ?? null} />
+          <PeriodPills {...stats} mostActiveDay={stats.mostActiveDay?.day ?? null} />
           <StatPill label="Logs" value={numberText(totals.logs)} />
           <StatPill label="Reviews" value={numberText(totals.reviews)} />
           <StatPill label="Right in reviews" value={partText(totals.reviewsRight, totals.reviews)} />
@@ -48,13 +50,13 @@ export default function StemWrappedCard({ stats, owner }: { stats: StemWrapped; 
           <BigNumber size="small" label="Right first try" value={partText(totals.right, totals.exercises)} />
         </div>
       </Panel>
-      <LastYearPanel minutes={totals.minutes} previous={stats.previousMinutes} label="Change in study hours" />
+      <ChangePanel unit={unit} minutes={totals.minutes} previous={stats.previousMinutes} label="Change in study hours" />
 
       <Panel title="Top topics">
-        <TopTopics topics={stats.topics} />
+        <TopTopics topics={stats.topics} unit={unit} />
       </Panel>
       <Panel title="Top resources">
-        <TopResources resources={stats.resources} />
+        <TopResources resources={stats.resources} unit={unit} />
       </Panel>
       <Panel title="Hardest exercise" className="@3xl:col-span-2 @5xl:col-span-1">
         {hardest ? (
@@ -64,15 +66,22 @@ export default function StemWrappedCard({ stats, owner }: { stats: StemWrapped; 
             <p className="mt-1 text-xs text-base-content/70">Wrong {hardest.wrong} times</p>
           </div>
         ) : (
-          <EmptyYear>No exercise was wrong twice.</EmptyYear>
+          <EmptyPeriod>No exercise was wrong twice.</EmptyPeriod>
         )}
       </Panel>
 
-      <Panel title="Monthly activity by subject" className="@3xl:col-span-2">
-        <MonthlyChart months={stats.monthly.map((month) => month.subjects)} parts={subjects} />
+      <Panel title={unit === 'year' ? 'Monthly activity by subject' : 'Daily activity by subject'} className="@3xl:col-span-2">
+        <ActivityChart
+          bars={periodBars(
+            stats,
+            stats.monthly.map((month) => month.subjects),
+            stats.daily.map((day) => day.subjects),
+          )}
+          parts={subjects}
+        />
       </Panel>
       <Panel title="Subjects" className="@3xl:col-span-2 @5xl:col-span-1">
-        {totals.minutes > 0 ? <TimeBreakdown rows={subjects} /> : <EmptyYear>No time this year.</EmptyYear>}
+        {totals.minutes > 0 ? <TimeBreakdown rows={subjects} /> : <EmptyPeriod>{`No time this ${unit}.`}</EmptyPeriod>}
       </Panel>
       {finished.length > 0 && (
         <Panel title="Finished" className="@3xl:col-span-2 @5xl:col-span-3">

@@ -283,9 +283,9 @@ export async function removeMediaFromImmersionListFn(payload: {
   };
 }
 
-export async function getWrappedFn(username: string, year?: number, language?: string) {
+export async function getWrappedFn(username: string, year?: number, month?: number, language?: string) {
   const { data } = await api.get<IWrappedStats>(`users/${username}/wrapped`, {
-    params: { year, language },
+    params: { year, month, language },
   });
   return data;
 }

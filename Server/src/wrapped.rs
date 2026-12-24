@@ -1,7 +1,7 @@
-//! The summary of one year of the languages, and what both sides have together.
+//! The summary of one year or one month of the languages, and what both sides have together.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Datelike, Months, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::day::streaks;
@@ -17,7 +17,7 @@ use crate::xp::round;
 
 const TOP_MEDIA: usize = 5;
 const TOP_GENRES: usize = 14;
-/// The other titles of the year have little weight for the genres.
+/// The other titles of the period have little weight for the genres.
 const GENRE_MEDIA: usize = 300;
 const WATCHED: [&str; 3] = ["anime", "tv show", "movie"];
 const READ: [&str; 5] = ["manga", "light-novel", "vn", "game", "book"];
@@ -72,7 +72,46 @@ fn january(year: i32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, 1, 1).expect("the year is in the range of the calendar")
 }
 
-/// The titles of the year, with the longest time first.
+/// A year or one month of it. `next` is the first day after it, and `previous` is the first day of
+/// the period before it.
+struct Period {
+    year: i32,
+    month: Option<u32>,
+    first: NaiveDate,
+    next: NaiveDate,
+    previous: NaiveDate,
+}
+
+impl Period {
+    /// The wanted year or month. Without a year, it is the one of now. `None` means that the period
+    /// is not valid. A month that did not start yet is not valid.
+    fn read(year: Option<f64>, month: Option<f64>, today: NaiveDate) -> Option<Self> {
+        let year = read_year(year, today.year())?;
+        let Some(month) = month else {
+            let (first, next, previous) = (january(year), january(year + 1), january(year - 1));
+            return Some(Self { year, month: None, first, next, previous });
+        };
+        if month.fract() != 0.0 || !(1.0..=12.0).contains(&month) {
+            return None;
+        }
+        let month = month as u32;
+        let first = january(year).with_month(month)?;
+        let (next, previous) = (first + Months::new(1), first - Months::new(1));
+        (first <= today).then_some(Self { year, month: Some(month), first, next, previous })
+    }
+
+    fn days(&self) -> i64 {
+        (self.next - self.first).num_days()
+    }
+
+    /// An empty value for each day of a month. A year has no days in its chart.
+    fn daily<T: Default>(&self) -> Vec<T> {
+        let days = if self.month.is_some() { self.days() } else { 0 };
+        (0..days).map(|_| T::default()).collect()
+    }
+}
+
+/// The titles of the period, with the longest time first.
 fn titles<'a>(store: &'a Store, logs: &[&'a Log]) -> Vec<Title<'a>> {
     let mut found: BTreeMap<(&str, &str), Title> = BTreeMap::new();
     for log in logs {
@@ -140,13 +179,20 @@ impl BothDay {
     }
 }
 
-/// What the languages and STEM have together in a year. The rest of the year is in the summary of
+/// What the languages and STEM have together in a year or a month. The rest is in the summary of
 /// each side. A day counts for the streak only when both sides have study, as in `study.rs`.
-pub fn both(store: &Store, stem: &Study, stem_xp: &BTreeMap<NaiveDate, f64>, year: Option<f64>, now: DateTime<Utc>) -> Option<Value> {
+pub fn both(
+    store: &Store,
+    stem: &Study,
+    stem_xp: &BTreeMap<NaiveDate, f64>,
+    (year, month): (Option<f64>, Option<f64>),
+    now: DateTime<Utc>,
+) -> Option<Value> {
     let rule = day_rule(store);
-    let this_year = rule.day_of(now).year();
-    let year = read_year(year, this_year)?;
-    let (first, next) = (january(year), january(year + 1));
+    let today = rule.day_of(now);
+    let this_year = today.year();
+    let period = Period::read(year, month, today)?;
+    let (year, first, next) = (period.year, period.first, period.next);
 
     let mut days: BTreeMap<NaiveDate, BothDay> = BTreeMap::new();
     for log in store.logs() {
@@ -155,22 +201,26 @@ pub fn both(store: &Store, stem: &Study, stem_xp: &BTreeMap<NaiveDate, f64>, yea
     for (day, study) in stem {
         days.entry(*day).or_default().stem = Some(study.minutes);
     }
-    let in_year: Vec<(NaiveDate, BothDay)> = days.range(first..next).map(|(day, study)| (*day, *study)).collect();
-    let before: Vec<f64> = days.range(january(year - 1)..first).map(|(_, study)| study.total()).collect();
+    let in_period: Vec<(NaiveDate, BothDay)> = days.range(first..next).map(|(day, study)| (*day, *study)).collect();
+    let before: Vec<f64> = days.range(period.previous..first).map(|(_, study)| study.total()).collect();
     let shared: Vec<NaiveDate> =
-        in_year.iter().filter(|(_, study)| study.languages.is_some() && study.stem.is_some()).map(|(day, _)| *day).collect();
+        in_period.iter().filter(|(_, study)| study.languages.is_some() && study.stem.is_some()).map(|(day, _)| *day).collect();
 
     let mut monthly = [(0.0, 0.0); 12];
+    let mut daily: Vec<(f64, f64)> = period.daily();
     let mut busiest: Option<(NaiveDate, f64)> = None;
-    for (day, study) in &in_year {
+    for (day, study) in &in_period {
         let (languages, stem) = study.minutes();
+        if let Some(sides) = daily.get_mut(day.day0() as usize) {
+            *sides = (languages, stem);
+        }
         let month = &mut monthly[day.month0() as usize];
         *month = (month.0 + languages, month.1 + stem);
         if study.total() > busiest.map_or(0.0, |(_, minutes)| minutes) {
             busiest = Some((*day, study.total()));
         }
     }
-    let months: BTreeSet<u32> = in_year.iter().map(|(day, _)| day.month()).collect();
+    let months: BTreeSet<u32> = in_period.iter().map(|(day, _)| day.month()).collect();
     let sides = |(languages, stem): (f64, f64)| json!({ "languages": whole(languages), "stem": whole(stem) });
     let minutes = monthly.iter().fold((0.0, 0.0), |sum, month| (sum.0 + month.0, sum.1 + month.1));
 
@@ -186,27 +236,31 @@ pub fn both(store: &Store, stem: &Study, stem_xp: &BTreeMap<NaiveDate, f64>, yea
     Some(json!({
         "year": year,
         "availableYears": (first_year..=this_year).rev().collect::<Vec<_>>(),
-        "daysInYear": (next - first).num_days(),
+        "month": period.month,
+        "daysInPeriod": period.days(),
         "minutes": sides(minutes),
         "xp": { "languages": language_xp(first, next), "stem": whole(stem_xp(first, next)) },
         "previousMinutes": (!before.is_empty()).then(|| whole(before.iter().sum())),
-        "daysActive": in_year.len(),
+        "daysActive": in_period.len(),
         "daysWithBoth": shared.len(),
         "monthsActive": months.len(),
         "longestStreak": streaks(&shared, next).1,
         "mostActiveDay": busiest.map(|(day, minutes)| json!({ "date": day.to_string(), "minutes": whole(minutes) })),
         "level": { "start": level_before(first), "end": level_before(next) },
         "monthly": monthly.map(sides),
+        "daily": daily.into_iter().map(sides).collect::<Vec<_>>(),
     }))
 }
 
-/// The summary of a year of the languages. `None` means that the year is not valid.
-pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Value> {
+/// The summary of a year or a month of the languages. `None` means that the period is not valid.
+pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: DateTime<Utc>) -> Option<Value> {
     let rule = day_rule(store);
-    let this_year = rule.day_of(now).year();
-    let year = read_year(year, this_year)?;
-    let (start, end) = (rule.start_of(january(year)), rule.start_of(january(year + 1)));
-    let last_year = rule.start_of(january(year - 1));
+    let today = rule.day_of(now);
+    let this_year = today.year();
+    let period = Period::read(year, month, today)?;
+    let year = period.year;
+    let (start, end) = (rule.start_of(period.first), rule.start_of(period.next));
+    let before = rule.start_of(period.previous);
     let mut logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();
     logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
 
@@ -214,6 +268,7 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
     let (mut reading, mut listening) = (0.0, 0.0);
     let mut days: BTreeMap<NaiveDate, Sum> = BTreeMap::new();
     let mut months: [BTreeMap<&str, Sum>; 12] = Default::default();
+    let mut daily: Vec<BTreeMap<&str, Sum>> = period.daily();
     let (mut hours, mut weekdays) = ([0.0; 24], [0.0; 7]);
     let mut types: BTreeMap<&str, Vec<&Log>> = BTreeMap::new();
     for log in &logs {
@@ -226,6 +281,9 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         }
         days.entry(day).or_default().add(log);
         months[day.month0() as usize].entry(&log.kind).or_default().add(log);
+        if let Some(types) = daily.get_mut(day.day0() as usize) {
+            types.entry(&log.kind).or_default().add(log);
+        }
         weekdays[day.weekday().num_days_from_sunday() as usize] += time;
         if !log.unknown_date {
             hours[log.date.with_timezone(&rule.tz).hour() as usize] += time;
@@ -240,16 +298,19 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         }
     }
 
+    let type_times = |types: &BTreeMap<&str, Sum>| -> Map<String, Value> {
+        let times = types.iter().filter(|(_, sum)| sum.time > 0.0);
+        times.map(|(kind, sum)| (kind.to_string(), json!(whole(sum.time)))).collect()
+    };
     let monthly: Vec<Value> = months
         .iter()
         .enumerate()
         .map(|(index, types)| {
-            let times = types.iter().filter(|(_, sum)| sum.time > 0.0);
             json!({
                 "month": index + 1,
                 "time": whole(types.values().map(|sum| sum.time).sum()),
                 "xp": types.values().map(|sum| sum.xp).sum::<i64>(),
-                "types": times.map(|(kind, sum)| (kind.to_string(), json!(whole(sum.time)))).collect::<Map<_, _>>(),
+                "types": type_times(types),
             })
         })
         .collect();
@@ -278,7 +339,7 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
     let mut previous: Option<Sum> = None;
     store
         .logs()
-        .filter(|log| log.date >= last_year && log.date < start)
+        .filter(|log| log.date >= before && log.date < start)
         .for_each(|log| previous.get_or_insert_default().add(log));
     let level_at = |date| level_for_xp(store.logs().filter(|log| log.date < date).map(|log| log.xp).sum()).max(1);
     let first_year = store.logs().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
@@ -300,17 +361,19 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         "year": year,
         "timezone": rule.tz.name(),
         "availableYears": (first_year..=this_year).rev().collect::<Vec<_>>(),
-        "daysInYear": (january(year + 1) - january(year)).num_days(),
+        "month": period.month,
+        "daysInPeriod": period.days(),
         "totals": totals,
-        "previousYear": previous.map(|sum| json!({ "xp": sum.xp, "time": whole(sum.time) })),
+        "previous": previous.map(|sum| json!({ "xp": sum.xp, "time": whole(sum.time) })),
         "daysActive": days.len(),
-        "longestStreak": streaks(&days.keys().copied().collect::<Vec<_>>(), january(year + 1)).1,
+        "longestStreak": streaks(&days.keys().copied().collect::<Vec<_>>(), period.next).1,
         "mostActiveDay": busiest
             .map(|(day, sum)| json!({ "date": day.to_string(), "time": whole(sum.time), "xp": sum.xp })),
         "peakHour": peak(&hours),
         "peakWeekday": peak(&weekdays),
         "monthsActive": monthly.iter().filter(|month| month["time"] != 0 || month["xp"] != 0).count(),
         "monthly": monthly,
+        "daily": daily.iter().map(type_times).collect::<Vec<_>>(),
         "level": { "start": level_at(start), "end": level_at(end) },
         "byType": by_type,
         "topWatched": top(&WATCHED),

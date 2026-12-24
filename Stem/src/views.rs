@@ -321,7 +321,7 @@ pub struct WrappedFinished {
     pub title: String,
 }
 
-/// The STEM study of one year.
+/// The STEM study of one year or one month.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(TS))]
@@ -329,9 +329,11 @@ pub struct StemWrapped {
     pub year: i32,
     /// The years since the first study, newest first.
     pub available_years: Vec<i32>,
-    pub days_in_year: i64,
+    /// From 1 to 12. Null for a whole year.
+    pub month: Option<u32>,
+    pub days_in_period: i64,
     pub totals: StatsTotals,
-    /// The time of the year before. Null when it had no study.
+    /// The time of the period before. Null when it had no study.
     #[serde(serialize_with = "optional_number")]
     #[cfg_attr(test, ts(type = "number | null"))]
     pub previous_minutes: Option<f64>,
@@ -341,8 +343,10 @@ pub struct StemWrapped {
     pub most_active_day: Option<WrappedDay>,
     /// The levels of STEM before the first day and after the last day.
     pub level: WrappedLevel,
-    /// The twelve months.
+    /// The twelve months. The summary of a month has time only in that month.
     pub monthly: Vec<WrappedMonth>,
+    /// The days of the month. A whole year has none.
+    pub daily: Vec<WrappedMonth>,
     /// The fields with the most time.
     pub topics: Vec<TopicStats>,
     pub resources: Vec<ResourceStats>,

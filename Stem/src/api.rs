@@ -373,8 +373,9 @@ async fn recent_months(State(stem): State<Stem>) -> Json<Vec<InsightMonth>> {
 async fn year_summary(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemWrapped> {
     let params = Params::new(query);
     let year = params.one("year").map(|year| year.parse().map_err(|_| Error::invalid("year"))).transpose()?;
+    let month = params.one("month").map(|month| month.parse().map_err(|_| Error::invalid("month"))).transpose()?;
     let (store, schedule) = stem.with_schedule();
-    Ok(Json(wrapped::report(&store, &schedule, stem.level_of, year)?))
+    Ok(Json(wrapped::report(&store, &schedule, stem.level_of, year, month)?))
 }
 
 async fn settings(State(stem): State<Stem>) -> Json<SettingsView> {

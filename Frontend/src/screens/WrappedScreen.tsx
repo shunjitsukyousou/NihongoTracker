@@ -17,6 +17,7 @@ import BothWrappedCard from '../components/wrapped/BothWrappedCard';
 import LanguageWrappedCard from '../components/wrapped/LanguageWrappedCard';
 import StemWrappedCard from '../stem/components/StemWrappedCard';
 import { stemKeys } from '../stem/queryKeys';
+import { useTimezone } from '../hooks/useTimezone';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { useStudyScope } from '../store/studyScope';
 import { useUserDataStore } from '../store/userData';
@@ -24,6 +25,8 @@ import type { OutletProfileContextType } from '../types';
 import { KEEP_SCROLL } from '../utils/keepScroll';
 import { downloadFile } from '../utils/downloadFile';
 import { shareStatsImage } from '../utils/shareStatsImage';
+import { getDayKeyInTimezone, shiftByDayStart } from '../utils/timezone';
+import { periodKey, periodText, periodTitle, startedMonths } from '../utils/wrappedPeriod';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
@@ -31,9 +34,9 @@ const TRANSPARENT_PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const TEXTS = {
-  languages: { file: 'nihongo', title: 'Nihongo Wrapped', study: 'language immersion' },
-  stem: { file: 'stem', title: 'STEM Wrapped', study: 'STEM study' },
-  both: { file: 'study', title: 'Wrapped', study: 'study' },
+  languages: { file: 'nihongo', title: 'Nihongo ', study: 'language immersion' },
+  stem: { file: 'stem', title: 'STEM ', study: 'STEM study' },
+  both: { file: 'study', title: '', study: 'study' },
 };
 
 /**
@@ -67,6 +70,9 @@ export default function WrappedScreen() {
   const loggedUser = useUserDataStore((state) => state.user);
   const [searchParams, setSearchParams] = useSearchParams();
   const yearParam = Number(searchParams.get('year')) || undefined;
+  const monthParam = Number(searchParams.get('month')) || undefined;
+  const { timezone, dayStartHour } = useTimezone();
+  const today = getDayKeyInTimezone(shiftByDayStart(new Date(), dayStartHour), timezone);
   const [exporting, setExporting] = useState<'download' | 'share' | null>(null);
   const exportRef = useRef<HTMLDivElement | null>(null);
 
@@ -77,30 +83,31 @@ export default function WrappedScreen() {
   const options = { staleTime: 5 * 60_000, retry: false, meta: { silentError: true } };
   const languages = useQuery({
     ...options,
-    queryKey: ['wrapped', username, yearParam ?? 'current', statsLanguage],
-    queryFn: () => getWrappedFn(username, yearParam, statsLanguage),
+    queryKey: ['wrapped', username, yearParam ?? 'current', monthParam ?? 'year', statsLanguage],
+    queryFn: () => getWrappedFn(username, yearParam, monthParam, statsLanguage),
     enabled: Boolean(username) && scope !== 'stem',
   });
   const stem = useQuery({
     ...options,
-    queryKey: stemKeys.wrapped(yearParam),
-    queryFn: () => getStemWrappedFn(yearParam),
+    queryKey: stemKeys.wrapped(yearParam, monthParam),
+    queryFn: () => getStemWrappedFn(yearParam, monthParam),
     enabled: scope !== 'languages',
   });
   const both = useQuery({
     ...options,
-    queryKey: ['study', 'wrapped', yearParam ?? 'current'],
-    queryFn: () => getStudyWrappedFn(yearParam),
+    queryKey: ['study', 'wrapped', yearParam ?? 'current', monthParam ?? 'year'],
+    queryFn: () => getStudyWrappedFn(yearParam, monthParam),
     enabled: scope === 'both',
   });
   const queries = { languages: [languages], stem: [stem], both: [both, languages, stem] }[scope];
 
-  const year = queries[0].data?.year;
-  const years = queries[0].data?.availableYears ?? [];
+  const shown = queries[0].data;
+  const period = { year: shown?.year ?? Number(today.slice(0, 4)), month: shown?.month ?? null };
+  const years = shown?.availableYears ?? [];
   const texts = TEXTS[scope];
-  const fileName = `${texts.file}-wrapped-${username}-${year ?? ''}.png`;
-  const shareTitle = `${username}'s ${texts.title} ${year ?? ''}`;
-  const shareText = `My ${year ?? ''} in ${texts.study} on NihongoTracker.`;
+  const fileName = `${texts.file}-${period.month === null ? 'wrapped' : 'recap'}-${username}-${periodKey(period)}.png`;
+  const shareTitle = `${username}'s ${texts.title}${periodTitle(period)}`;
+  const shareText = `My ${periodText(period)} in ${texts.study} on NihongoTracker.`;
 
   useEffect(() => {
     if (!exporting) return;
@@ -143,6 +150,12 @@ export default function WrappedScreen() {
     };
   }, [exporting, fileName, shareTitle, shareText]);
 
+  const months = startedMonths(period.year, today);
+  const showPeriod = (year: number, month: number | null) => {
+    const hasStarted = startedMonths(year, today).some((other) => other.month === month);
+    setSearchParams({ year: String(year), ...(month && hasStarted ? { month: String(month) } : {}) }, KEEP_SCROLL);
+  };
+
   const failed = queries.find((query) => query.isError);
   const owner = { username, avatar: user?.avatar, banner: user?.banner };
   const blurAdult = loggedUser?.settings?.blurAdultContent ?? false;
@@ -168,18 +181,33 @@ export default function WrappedScreen() {
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <DropdownSelect
-                className="select select-sm w-32"
-                value={String(year)}
-                onChange={(event) => setSearchParams({ year: event.target.value }, KEEP_SCROLL)}
-                aria-label="Year"
-              >
-                {years.map((other) => (
-                  <option key={other} value={other}>
-                    {other}
-                  </option>
-                ))}
-              </DropdownSelect>
+              <div className="flex gap-2">
+                <DropdownSelect
+                  className="select select-sm w-28"
+                  value={String(period.year)}
+                  onChange={(event) => showPeriod(Number(event.target.value), period.month)}
+                  aria-label="Year"
+                >
+                  {years.map((other) => (
+                    <option key={other} value={other}>
+                      {other}
+                    </option>
+                  ))}
+                </DropdownSelect>
+                <DropdownSelect
+                  className="select select-sm w-36"
+                  value={String(period.month ?? '')}
+                  onChange={(event) => showPeriod(period.year, Number(event.target.value) || null)}
+                  aria-label="Month"
+                >
+                  <option value="">Whole year</option>
+                  {months.map(({ month, label }) => (
+                    <option key={month} value={month}>
+                      {label}
+                    </option>
+                  ))}
+                </DropdownSelect>
+              </div>
               <div className="flex gap-2">
                 <Button
                   size="sm"

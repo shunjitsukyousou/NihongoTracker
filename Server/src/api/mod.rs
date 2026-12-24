@@ -383,8 +383,8 @@ async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Res
     let store = app.store();
     let rule = user::day_rule(&store);
     let (stem, stem_xp) = (app.stem.study(rule), app.stem.xp_by_day(rule));
-    let report = wrapped::both(&store, &stem, &stem_xp, statistics::year(&params)?, Utc::now());
-    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
+    let report = wrapped::both(&store, &stem, &stem_xp, statistics::wrapped_period(&params)?, Utc::now());
+    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
 }
 
 fn study_goal_list(app: &App, store: &Store) -> Json<Value> {

@@ -554,12 +554,14 @@ export interface IWrappedMedia {
   xp: number;
 }
 
-/** Year summary from `GET /users/:username/wrapped`. Times are in minutes. */
+/** Summary of a year or a month from `GET /users/:username/wrapped`. Times are in minutes. */
 export interface IWrappedStats {
   year: number;
   timezone: string;
   availableYears: number[];
-  daysInYear: number;
+  /** From 1 to 12. Null for a whole year. */
+  month: number | null;
+  daysInPeriod: number;
   totals: {
     logs: number;
     xp: number;
@@ -570,7 +572,7 @@ export interface IWrappedStats {
     episodes: number;
     pages: number;
   };
-  previousYear: { xp: number; time: number } | null;
+  previous: { xp: number; time: number } | null;
   daysActive: number;
   longestStreak: number;
   mostActiveDay: { date: string; time: number; xp: number } | null;
@@ -584,6 +586,8 @@ export interface IWrappedStats {
     xp: number;
     types: Record<string, number>;
   }[];
+  /** The minutes of each log type on each day of the month. Empty for a whole year. */
+  daily: Record<string, number>[];
   monthsActive: number;
   byType: {
     type: string;
