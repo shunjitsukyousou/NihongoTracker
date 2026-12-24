@@ -63,11 +63,14 @@
   },
   "immersionList": {
     "invalidMediaType": "That media type is not valid",
+    "invalidRepeatCount": "Enter a whole number that is not less than the repeats in your history",
     "invalidSource": "That source is not valid",
     "invalidStatus": "That status is not valid",
     "mediaIdAndTypeRequired": "A media ID and type are required",
     "mediaIdRequired": "A valid media ID is required",
     "mediaNotFound": "That media is not in your immersion list",
+    "noRepeat": "This title has no open repeat",
+    "notCompleted": "Complete this title first",
     "noteMustBeString": "The note must be text"
   },
   "import": {

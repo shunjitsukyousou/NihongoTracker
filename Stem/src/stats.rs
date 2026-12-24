@@ -133,7 +133,7 @@ fn pages_of(log: &Log) -> i64 {
 }
 
 pub fn per_hour(count: f64, minutes: f64) -> Option<f64> {
-    (count > 0.0 && minutes > 0.0).then(|| count * 60.0 / minutes)
+    (count > 0.0 && minutes > 0.0).then_some(count * 60.0 / minutes)
 }
 
 /// The sums of the period for the whole and for each of its parts.

@@ -8,7 +8,7 @@ use crate::insights::has_speed;
 use crate::log::{category, date_text, Category, Log};
 use crate::media;
 use crate::stats::{minutes, number};
-use crate::status::LISTED;
+use crate::status::{self, LISTED};
 use crate::store::{Kind, Store};
 use crate::xp::round;
 
@@ -28,7 +28,11 @@ fn matches(filter: &str, status: Option<&str>, completed: bool) -> bool {
 }
 
 fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
-    let sum = |value: fn(&Log) -> Option<f64>| number(logs.iter().filter_map(|log| value(log)).sum());
+    // The amounts are the progress, so a repeat starts them again.
+    let pass = status::pass_of(Some(status));
+    let sum = |value: fn(&Log) -> Option<f64>| {
+        number(logs.iter().filter(|log| log.pass() >= pass).filter_map(|log| value(log)).sum())
+    };
     let mut entry = media.clone();
     if let (Some(first), Some(last)) = (logs.iter().map(|log| log.date).min(), logs.iter().map(|log| log.date).max()) {
         entry["firstLogDate"] = json!(date_text(&first));
@@ -44,6 +48,7 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
     entry["isCompleted"] = json!(status["completed"] == true);
     entry["completedAt"] = status["completedAt"].clone();
     entry["mediaStatus"] = status["status"].clone();
+    status::add_repeats(&mut entry, status);
     entry
 }
 
