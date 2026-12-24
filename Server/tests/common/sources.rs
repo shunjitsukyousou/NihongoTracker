@@ -123,6 +123,13 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "results": [{ "id": "v2" }], "more": false })
         }
         "/vndb/vn" if body["sort"] == "votecount" => json!({ "results": [{ "id": "v1" }, { "id": "v2" }], "more": false }),
+        // v1 is fully voiced, and v2 partially.
+        "/vndb/vn" if body["fields"].is_null() && body["filters"].to_string().contains("voiced") => {
+            let text = body["filters"].to_string();
+            let has = |id: &str, level: i64| text.contains(&format!("\"{id}\"")) && text.contains(&format!("[\"voiced\",\"=\",{level}]"));
+            let found = [("v1", 4), ("v2", 3)].into_iter().filter(|(id, level)| has(id, *level));
+            json!({ "results": found.map(|(id, _)| json!({ "id": id })).collect::<Vec<_>>() })
+        }
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
         "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("relations")) => {
             let relation = |id: &str, relation: &str, official: bool| {
@@ -277,6 +284,11 @@ impl Sources {
     /// Answers the next request that contains a text with an error status.
     pub fn refuse(&self, text: &str, status: u16) {
         self.refused.lock().unwrap().push((text.into(), status));
+    }
+
+    /// All requests since the last call. It forgets them.
+    pub fn all(&self) -> Vec<String> {
+        std::mem::take(&mut *self.requests.lock().unwrap())
     }
 
     /// Counts the requests that contain a text, and forgets all requests.

@@ -10,8 +10,9 @@ use super::{media, App, Body};
 use crate::browse::{self, MAX_PAGE};
 use crate::error::{ApiError, Result};
 use crate::level_picks::{self, LISTENING, MAX_BONUS_PERCENT, READING};
-use crate::library::SEARCHABLE;
+use crate::library::{Limits, SEARCHABLE};
 use crate::log::Category;
+use crate::sources::vndb::BrowseFilter;
 use crate::store::{Change, Kind};
 use crate::{languages, taste};
 use crate::xp::{round, JITEN_MAX};
@@ -82,15 +83,24 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         page: params.count("page", 1).clamp(1, MAX_PAGE),
         limit: params.count("limit", 24).clamp(1, 48),
         languages: wanted,
+        voiced: match params.one("voiced") {
+            None | Some("any") => None,
+            Some("full") => Some(4),
+            Some("partial") => Some(3),
+            Some("ero") => Some(2),
+            Some("none") => Some(1),
+            Some(_) => return Err(ApiError::invalid("Invalid voiced")),
+        },
     };
     let found = if text.is_empty() {
         None
     } else {
         let language = (filters.languages.len() == 1).then(|| filters.languages[0].clone());
-        Some(media::find(&app, &filters.types, &text, language, None).await.titles)
+        let limits = Limits { vns: Some(BrowseFilter { voiced: filters.voiced }), ..Limits::default() };
+        Some(media::find(&app, &filters.types, &text, language, limits).await)
     };
     let catalogue = app.library.catalogue.snapshot();
-    Ok(Json(browse::browse(&app.store(), &catalogue, &filters, found.as_deref(), Utc::now())))
+    Ok(Json(browse::browse(&app.store(), &catalogue, &filters, found.as_ref(), Utc::now())))
 }
 
 pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {

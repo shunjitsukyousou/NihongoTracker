@@ -263,6 +263,7 @@ pub fn entry(media: &Value, list: &List, trending: Option<i64>) -> Entry {
     Entry {
         source: Source::Anilist,
         languages: vec![list.language.into()],
+        voiced: None,
         media: as_kind(convert(media), list.kind),
         votes: media["popularity"].as_i64(),
         // AniList uses 0 for a title without a score.

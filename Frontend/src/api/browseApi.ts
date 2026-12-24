@@ -22,6 +22,9 @@ export type BrowseSort =
   | 'easiest'
   | 'hardest';
 
+/** The best voicing of the releases of a VN. */
+export type BrowseVoiced = 'any' | 'full' | 'partial' | 'ero' | 'none';
+
 export interface BrowseParams {
   q?: string;
   types?: BrowseMediaType[];
@@ -30,6 +33,8 @@ export interface BrowseParams {
   minJiten?: number;
   maxJiten?: number;
   sort?: BrowseSort;
+  /** Filters only VNs. */
+  voiced?: BrowseVoiced;
   page?: number;
   limit?: number;
   /** One language, or undefined for all languages of the user. */
@@ -70,6 +75,7 @@ export async function browseMediaFn(
       minJiten: params.minJiten,
       maxJiten: params.maxJiten,
       sort: params.sort,
+      voiced: params.voiced,
       page: params.page,
       limit: params.limit,
       language: params.language,

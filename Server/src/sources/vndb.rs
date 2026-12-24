@@ -1,5 +1,5 @@
 //! Visual novels and their characters from the VNDB Kana API.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -28,6 +28,13 @@ const CHARACTER_PAGE_SIZE: usize = 100;
 const CHARACTER_PAGES: usize = 5;
 const MAX_SCREENSHOTS: usize = 12;
 const MAX_CHARACTER_DESCRIPTION: usize = 5000;
+/// Browse shows VNs of these languages only when they are the original language. Many Japanese VNs
+/// have a Chinese translation, and they would hide the Chinese VNs.
+const ORIGINAL_ONLY: [&str; 1] = ["zh"];
+/// Few Chinese VNs have many votes.
+const MIN_ORIGINAL_VOTES: i64 = 10;
+/// The highest `voiced` of a release, which means fully voiced. The lowest is 1, not voiced.
+pub const FULLY_VOICED: i64 = 4;
 /// Votes on a tag go from -3 to 3.
 const MIN_TAG_SCORE: f64 = 1.2;
 const MAX_TAG_SCORE: f64 = 3.0;
@@ -235,8 +242,40 @@ pub fn features(vn: &Value, seiyuu: Vec<Feature>) -> Features {
     }
 }
 
+/// The VNs that Browse wants from a search.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BrowseFilter {
+    /// The best voicing of the releases, from 1 to `FULLY_VOICED`. `None` means all VNs.
+    pub voiced: Option<i64>,
+}
+
+/// VNs with a release in one of the languages.
+fn released_in(languages: &[&str]) -> Value {
+    let codes = languages.iter().flat_map(|code| languages::vndb_codes(code));
+    json!(["release", "=", any(codes.map(|code| json!(["lang", "=", code])).collect())])
+}
+
+/// VNs that Browse shows for one of the languages.
+fn browsed_in(languages: &[&str]) -> Value {
+    let (original, released): (Vec<&str>, Vec<&str>) = languages.iter().partition(|code| ORIGINAL_ONLY.contains(code));
+    let codes = original.iter().flat_map(|code| languages::vndb_codes(code));
+    let mut filters: Vec<Value> = codes.map(|code| json!(["olang", "=", code])).collect();
+    if !released.is_empty() {
+        filters.push(released_in(&released));
+    }
+    any(filters)
+}
+
+fn has_voiced(level: i64) -> Value {
+    json!(["release", "=", ["voiced", "=", level]])
+}
+
 fn any_id(ids: &[&str]) -> Value {
-    let mut filters: Vec<Value> = ids.iter().map(|id| json!(["id", "=", id])).collect();
+    any(ids.iter().map(|id| json!(["id", "=", id])).collect())
+}
+
+/// A filter with one condition needs no `or`.
+fn any(mut filters: Vec<Value>) -> Value {
     if filters.len() == 1 {
         return filters.remove(0);
     }
@@ -286,14 +325,29 @@ impl Sources {
         Ok(found)
     }
 
-    /// The IDs of one page of VNs with a release in a language, the most voted first, and whether
-    /// more pages follow.
+    /// The best voicing of the releases of some VNs. A VN without this information is not in it.
+    /// One request can have at most 100 IDs.
+    pub async fn voicing(&self, ids: &[&str]) -> std::result::Result<HashMap<String, i64>, Failure> {
+        let mut found = HashMap::new();
+        let mut unknown = ids.to_vec();
+        for level in (1..=FULLY_VOICED).rev() {
+            if unknown.is_empty() {
+                break;
+            }
+            let body = json!({ "filters": ["and", any_id(&unknown), has_voiced(level)], "results": unknown.len() });
+            let answer = self.vndb_query("vn", &body).await?;
+            found.extend(items(&answer["results"]).filter_map(|vn| Some((vn["id"].as_str()?.to_string(), level))));
+            unknown.retain(|id| !found.contains_key(*id));
+        }
+        Ok(found)
+    }
+
+    /// The IDs of one page of VNs that Browse shows for a language, the most voted first, and
+    /// whether more pages follow.
     pub async fn popular_vns(&self, page: usize, language: &str) -> std::result::Result<(Vec<String>, bool), Failure> {
-        let mut released = vec![json!("or")];
-        released.extend(languages::vndb_codes(language).into_iter().map(|code| json!(["lang", "=", code])));
-        let released = if released.len() == 2 { released.pop().unwrap_or_default() } else { json!(released) };
+        let votes = if ORIGINAL_ONLY.contains(&language) { MIN_ORIGINAL_VOTES } else { MIN_VN_VOTES };
         let body = json!({
-            "filters": ["and", ["release", "=", released], ["votecount", ">=", MIN_VN_VOTES]],
+            "filters": ["and", browsed_in(&[language]), ["votecount", ">=", votes]],
             "sort": "votecount", "reverse": true, "results": 100, "page": page,
         });
         let found = self.vndb_query("vn", &body).await?;
@@ -324,19 +378,21 @@ impl Sources {
                 trending: None,
                 features: Some(features),
                 languages: vec![languages::JAPANESE.into()],
+                voiced: None,
             }
         };
         Ok(vns.iter().map(entry).collect())
     }
 
-    /// Searches visual novels with a release in one of the languages.
-    pub async fn search_vndb(&self, query: &str, languages: &[String]) -> Result<Vec<Value>> {
-        let codes = languages.iter().flat_map(|code| languages::vndb_codes(code));
-        let mut released = vec![json!("or")];
-        released.extend(codes.map(|code| json!(["lang", "=", code])));
-        // A filter with one condition needs no `or`.
-        let released = if released.len() == 2 { released.pop().unwrap_or_default() } else { json!(released) };
-        let filters = json!(["and", ["search", "=", query], ["release", "=", released]]);
+    /// Searches visual novels with a release in one of the languages, or the ones that Browse wants.
+    pub async fn search_vndb(&self, query: &str, languages: &[String], browse: Option<BrowseFilter>) -> Result<Vec<Value>> {
+        let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+        let scope = if browse.is_some() { browsed_in(&languages) } else { released_in(&languages) };
+        let mut filters = vec![json!("and"), json!(["search", "=", query]), scope];
+        if let Some(level) = browse.and_then(|browse| browse.voiced) {
+            filters.push(has_voiced(level));
+            filters.extend((level + 1..=FULLY_VOICED).map(|better| json!(["release", "!=", ["voiced", "=", better]])));
+        }
         self.vns(json!({ "filters": filters, "fields": FIELDS, "sort": "searchrank", "results": SEARCH_RESULTS })).await.map_err(Into::into)
     }
 
