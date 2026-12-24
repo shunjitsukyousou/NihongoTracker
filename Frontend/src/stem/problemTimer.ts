@@ -1,3 +1,4 @@
+import type { LogTimes } from '../utils/logTimes';
 import type { LogForm } from './logForm';
 import type { AttemptResult, StemResourceDetail } from './types';
 
@@ -188,6 +189,14 @@ export function undoPress(timer: ProblemTimer): ProblemTimer {
 
 export const isForgotten = ({ isPaused, lastPressAt }: TimerView, now: number) =>
   !isPaused && now - lastPressAt > FORGOTTEN_MS;
+
+/** The first and the last moment of the study. The end is the pause of a paused timer. */
+export function timesOfTimer(timer: ProblemTimer, now: number): Required<LogTimes> {
+  const isPaused = readTimer(timer, now).isPaused;
+  const pause = timer.events.reduce((found, event) => (event.type === 'pause' ? event.at : found), now);
+  const text = (at: number) => new Date(at).toISOString();
+  return { startedAt: text(timer.startedAt), endedAt: text(Math.max(timer.startedAt, isPaused ? pause : now)) };
+}
 
 /** Ends the time at the last press, for a timer that the user forgot. */
 export function cutAtLastPress(timer: ProblemTimer): ProblemTimer {

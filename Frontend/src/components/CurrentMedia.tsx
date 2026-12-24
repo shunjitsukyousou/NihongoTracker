@@ -6,7 +6,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { useStudyScope } from '../store/studyScope';
 import ActiveResources from '../stem/components/ActiveResources';
 import { useStemResources } from '../stem/queries';
@@ -52,7 +52,7 @@ function CurrentMediaRow({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="font-medium truncate" title={title}>
+        <p className="font-medium truncate" title={title} lang={titleLang(item)}>
           {title}
         </p>
         <p className="text-xs text-base-content/70 truncate">

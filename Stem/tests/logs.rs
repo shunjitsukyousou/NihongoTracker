@@ -280,3 +280,26 @@ async fn refuses_a_body_that_is_not_an_object() {
     let app = computer();
     assert_eq!(app.fails("POST", "/logs", json!([1])).await, (400, "common.validationError".into()));
 }
+
+#[tokio::test]
+async fn a_log_keeps_the_moments_of_its_study() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let (date, started, ended) = ("2026-03-01T12:30:00.000Z", "2026-03-01T11:00:00.000Z", "2026-03-01T12:20:00.000Z");
+    let log = json!({ "topics": [algebra], "minutes": 60, "date": date, "startedAt": started, "endedAt": ended });
+    let log = app.call("POST", "/logs", log).await;
+    let moments = |log: &Value| (log["startedAt"].clone(), log["endedAt"].clone(), log["dayOnly"].clone());
+    assert_eq!(moments(&log), (json!(started), json!(ended), json!(false)));
+    let path = format!("/logs/{}", id(&log));
+    let changed = app.call("PATCH", &path, json!({ "note": "Theory", "date": date, "minutes": 50 })).await;
+    assert_eq!(moments(&changed), moments(&log), "the same date keeps the moments");
+    let moved = app.call("PATCH", &path, json!({ "date": "2026-02-20T12:00:00.000Z", "dayOnly": true })).await;
+    assert_eq!(moments(&moved), (json!(null), json!(null), json!(true)));
+
+    let wrong = json!({ "topics": [algebra], "minutes": 5, "startedAt": ended, "endedAt": started });
+    let saved = app.call("POST", "/logs", wrong).await;
+    assert_eq!(moments(&saved), (json!(null), json!(null), json!(false)), "a clock that went back does not stop the save");
+    let ids = json!({ "ids": [id(&saved)], "updates": { "date": "2026-02-20T12:00:00.000Z", "dayOnly": true } });
+    app.call("PATCH", "/logs/bulk", ids).await;
+    assert_eq!(app.get(&format!("/logs/{}", id(&saved))).await["dayOnly"], true);
+}

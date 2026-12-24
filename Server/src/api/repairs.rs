@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use serde_json::json;
 
+use super::titles::add_language;
 use super::App;
 use crate::error::Result;
-use crate::library::Ref;
+use crate::library::{has_language, Ref};
 use crate::log::{new_id, Log, DIFFICULTY_PENDING};
 use crate::status::LISTED;
 use crate::store::{media_type, Change, Store};
@@ -23,6 +24,16 @@ fn missing_titles(store: &Store) -> Vec<Ref> {
     let refs = store.logs().filter(|log| LISTED.contains(&log.kind.as_str())).filter_map(|log| {
         let id = log.media_id.as_deref()?;
         store.title(id, &log.kind).is_none().then(|| (log.kind.clone(), id.to_string()))
+    });
+    refs.collect::<BTreeSet<Ref>>().into_iter().collect()
+}
+
+/// The titles from before `originalLanguage`. A source can have no language for a title, so `asked`
+/// keeps the ones that it answered for until the app starts again.
+fn titles_without_language(store: &Store, asked: &BTreeSet<Ref>) -> Vec<Ref> {
+    let refs = store.all_known().filter(|media| media["originalLanguage"].is_null()).filter_map(|media| {
+        let reference = (media_type(media).to_string(), media["contentId"].as_str()?.to_string());
+        (has_language(&reference.0, &reference.1) && !asked.contains(&reference)).then_some(reference)
     });
     refs.collect::<BTreeSet<Ref>>().into_iter().collect()
 }
@@ -49,7 +60,7 @@ impl App {
     }
 
     pub async fn repair(&self) {
-        let Ok(_one) = self.repairing.try_lock() else { return };
+        let Ok(mut asked) = self.repairing.try_lock() else { return };
         let missing = missing_titles(&self.store());
         for part in missing.chunks(BATCH) {
             for title in self.library.many(part).await {
@@ -59,6 +70,43 @@ impl App {
             }
         }
         self.add_difficulties().await;
+        self.add_languages(&mut asked).await;
+    }
+
+    /// Reads the original language of the titles that the app has from before this field.
+    async fn add_languages(&self, asked: &mut BTreeSet<Ref>) {
+        let titles = titles_without_language(&self.store(), asked);
+        for part in titles.chunks(BATCH) {
+            let found = self.library.many(part).await;
+            // Without any answer, the sources do not work now, so the next repair asks again.
+            if found.is_empty() {
+                continue;
+            }
+            asked.extend(part.iter().cloned());
+            if let Err(error) = self.save_languages(&found) {
+                crate::problems::report(format!("Could not save the language of a title: {error}"));
+            }
+        }
+    }
+
+    fn save_languages(&self, found: &[serde_json::Value]) -> Result<()> {
+        let mut store = self.store();
+        let mut changes = Vec::new();
+        for newer in found {
+            let (id, kind) = (newer["contentId"].as_str().unwrap_or_default(), media_type(newer));
+            let stored = store.title(id, kind).cloned();
+            let is_stored = stored.is_some();
+            let Some(mut title) = stored.or_else(|| store.known(id, kind).cloned()) else { continue };
+            if !title["originalLanguage"].is_null() || !add_language(&mut title, newer) {
+                continue;
+            }
+            if is_stored {
+                changes.push(Change::PutMedia(title));
+            } else {
+                store.keep(title);
+            }
+        }
+        store.apply(changes)
     }
 
     fn add_title(&self, mut title: serde_json::Value) -> Result<()> {

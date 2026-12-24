@@ -41,6 +41,9 @@ pub struct Row {
     pub media_title: Option<String>,
     pub unknown_date: bool,
     pub vn_route: Option<String>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub day_only: bool,
 }
 
 fn fail(code: &'static str, message: &str) -> ApiError {
@@ -65,6 +68,10 @@ fn yes(text: &str) -> bool {
     matches!(text.trim().to_lowercase().as_str(), "true" | "yes" | "1")
 }
 
+fn read_day(text: &str) -> Option<NaiveDate> {
+    ["%Y-%m-%d", "%Y/%m/%d"].iter().find_map(|format| NaiveDate::parse_from_str(text.trim(), format).ok())
+}
+
 /// Reads a date. A date without a time is noon of that day of the user, so it stays on that day.
 /// A time without a zone is a time of the user.
 pub fn read_date(text: &str, rule: &DayRule) -> Option<DateTime<Utc>> {
@@ -77,8 +84,7 @@ pub fn read_date(text: &str, rule: &DayRule) -> Option<DateTime<Utc>> {
             return rule.tz.from_local_datetime(&local).earliest().map(|date| date.with_timezone(&Utc));
         }
     }
-    let day = ["%Y-%m-%d", "%Y/%m/%d"].iter().find_map(|format| NaiveDate::parse_from_str(text, format).ok())?;
-    Some(rule.start_of(day) + Duration::hours(12))
+    Some(rule.start_of(read_day(text)?) + Duration::hours(12))
 }
 
 /// The rows of a CSV or TSV file as maps from the header names.
@@ -146,6 +152,10 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<File> {
             media_title: Some(cell(row, "mediaTitle").trim().to_string()).filter(|title| !title.is_empty()),
             unknown_date: yes(cell(row, "unknownDate")),
             vn_route: Some(cell(row, "vnRoute").trim().to_string()).filter(|id| is_id(id)),
+            started_at: read_date(cell(row, "startedAt"), rule),
+            ended_at: read_date(cell(row, "endedAt"), rule),
+            // Only the time of a full date can be real.
+            day_only: yes(cell(row, "dayOnly")) || read_day(cell(row, "date")).is_some(),
             kind,
         })
     });
@@ -248,6 +258,7 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             episodes: row.episodes,
             pages: row.pages,
             volume: row.volume,
+            day_only: row.day_only && !row.unknown_date,
             // A route of another database does not exist here.
             vn_route: row.vn_route.filter(|id| store.document(Kind::VnRoute, id).is_some()),
             tags,
@@ -255,6 +266,9 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             updated_at: now,
             ..Log::default()
         };
+        if !log.unknown_date {
+            log.set_moments(row.started_at, row.ended_at);
+        }
         if let Some(id) = log.media_id.as_deref() {
             let status = store.document(Kind::MediaStatus, &crate::status::key(&log.kind, id));
             let pass = crate::status::pass_on(status, date);
@@ -264,11 +278,11 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             failed += 1;
             continue;
         }
-        let language = row.language.unwrap_or_else(|| languages::for_new_log(store, log.media_id.as_deref()));
-        log.language = languages::stored(language);
         let media = log.media_id.as_deref().and_then(|id| {
             store.title(id, &log.kind).or_else(|| titles.iter().find(|title| title["contentId"] == id && title["type"] == log.kind.as_str()))
         });
+        let language = row.language.unwrap_or_else(|| languages::for_new_log(store, log.media_id.as_deref(), media));
+        log.language = languages::stored(language);
         log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
         let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
         // XP uses the history before the import, as the TypeScript server did.

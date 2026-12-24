@@ -24,7 +24,7 @@ import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
   { value: 'all', label: 'All types' },
@@ -186,7 +186,7 @@ function MediaResultRow({
         </div>
 
         <div className="flex-1 text-left min-w-0">
-          <p className="font-semibold text-sm truncate leading-tight">
+          <p className="font-semibold text-sm truncate leading-tight" lang={titleLang(media)}>
             {getMediaDisplayTitle(media)}
           </p>
           {media.title.contentTitleEnglish &&

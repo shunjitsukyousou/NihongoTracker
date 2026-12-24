@@ -14,14 +14,21 @@ import {
   useImmersionSession,
   useSessionTimerStore,
 } from '../store/sessionTimer';
-import { isProblemTimer, sessionElapsedMs } from '../utils/sessionTimer';
+import { isProblemTimer, sessionElapsedMs, type ImmersionSession } from '../utils/sessionTimer';
+import { momentText } from '../utils/logTimes';
+import { titleLang } from '../utils/mediaTitle';
 import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
-/** Minutes to log. A started session logs at least one minute. */
-function sessionLogValues(elapsedMs: number): QuickLogInitialValues {
-  const total = Math.max(1, Math.floor(elapsedMs / 60000));
-  return { hours: Math.floor(total / 60), minutes: total % 60 };
+/** The values of a paused session. It logs at least one minute. */
+function sessionLogValues(session: ImmersionSession): QuickLogInitialValues {
+  const total = Math.max(1, Math.floor(sessionElapsedMs(session) / 60000));
+  return {
+    hours: Math.floor(total / 60),
+    minutes: total % 60,
+    startedAt: momentText(session.startedAt),
+    endedAt: momentText(session.pausedAt),
+  };
 }
 
 export default function SessionTimerScreen() {
@@ -43,7 +50,7 @@ export default function SessionTimerScreen() {
 
   const openLog = () => {
     const paused = state?.runningSince ? pauseSessionTimer() : state;
-    if (paused && !isProblemTimer(paused)) setLogValues(sessionLogValues(sessionElapsedMs(paused)));
+    if (paused && !isProblemTimer(paused)) setLogValues(sessionLogValues(paused));
   };
 
   // The Log button of the session bar opens this screen with ?log=1.
@@ -105,7 +112,7 @@ export default function SessionTimerScreen() {
           <p className="text-xs uppercase tracking-wide text-base-content/70">
             {MEDIA_TYPE_LABELS[state.media.type]}
           </p>
-          <h2 className="line-clamp-2 font-semibold">{state.title}</h2>
+          <h2 className="line-clamp-2 font-semibold" lang={titleLang(state.media)}>{state.title}</h2>
           <p className="text-xs text-base-content/70">
             {`Started at ${startedAt}`}
           </p>

@@ -20,7 +20,8 @@ import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog, IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { logLanguage } from '../../utils/immersionLanguages';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
@@ -36,11 +37,12 @@ import { MAX_CARDS, readCardLimit, saveCardLimit } from './cardLimit';
 
 const COVER = 'h-26 w-18';
 
-function toMedia(media: NonNullable<ILog['media']>): IMediaDocument {
+function toMedia(media: NonNullable<ILog['media']>, language: string): IMediaDocument {
   const known = media as Partial<IMediaDocument>;
   return {
     contentId: media.contentId,
     title: { ...media.title, contentTitleNative: media.title?.contentTitleNative ?? media.contentId },
+    originalLanguage: media.originalLanguage || language,
     contentImage: media.contentImage ?? undefined,
     coverImage: known.coverImage ?? media.contentImage ?? undefined,
     type: (media.type as IMediaDocument['type']) ?? 'anime',
@@ -184,6 +186,7 @@ export default function ContinueList() {
 interface WorkCardProps {
   cover: ReactNode;
   title: string;
+  lang?: string;
   to: string;
   kind: string;
   last: string;
@@ -191,13 +194,13 @@ interface WorkCardProps {
   children: ReactNode;
 }
 
-function WorkCard({ cover, title, to, kind, last, menu, children }: WorkCardProps) {
+function WorkCard({ cover, title, lang, to, kind, last, menu, children }: WorkCardProps) {
   return (
     <article className="surface relative flex h-full gap-3 p-3" aria-label={title}>
       {cover}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start gap-1">
-          <h3 className="min-w-0 flex-1 truncate font-semibold">
+          <h3 className="min-w-0 flex-1 truncate font-semibold" lang={lang}>
             {/* The link covers the card, so the cover opens the page too. */}
             <Link to={to} className="after:absolute after:inset-0 hover:underline">
               {title}
@@ -225,12 +228,13 @@ function TitleCard({
   onHide: (mediaId: string) => void;
 }) {
   const { formatRelativeDate } = useDateFormatting();
-  const media = toMedia(log.media!);
+  const media = toMedia(log.media!, logLanguage(log));
   const title = getMediaDisplayTitle(media, log.description);
   return (
     <WorkCard
       cover={<MediaCover type={media.type} media={media} className={COVER} />}
       title={title}
+      lang={titleLang(media)}
       to={`/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`}
       kind={MEDIA_TYPE_LABELS[media.type]}
       last={[amountText(log), formatRelativeDate(log.date)].filter(Boolean).join(', ')}

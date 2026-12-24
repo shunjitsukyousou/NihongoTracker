@@ -108,6 +108,15 @@ fn key(kind: &str, id: &str) -> String {
     format!("{kind}:{id}")
 }
 
+/// Whether the source of a title gives its original language.
+pub fn has_language(kind: &str, id: &str) -> bool {
+    match kind {
+        "anime" | "movie" | "manga" | "light-novel" | "vn" | "tv show" => true,
+        "book" => open_library::work_id(id).is_none(),
+        _ => jiten::deck_id(id).is_some(),
+    }
+}
+
 pub fn match_score(query: &str, media: &Value) -> f64 {
     score(query, names(media))
 }

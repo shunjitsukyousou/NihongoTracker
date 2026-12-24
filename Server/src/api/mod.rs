@@ -19,6 +19,7 @@ mod titles;
 mod transfer;
 mod vn_routes;
 
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -41,7 +42,7 @@ use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
-use crate::library::Library;
+use crate::library::{Library, Ref};
 use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
@@ -68,6 +69,12 @@ struct FromPhone;
 #[derive(Clone)]
 struct PhoneId(String);
 
+struct BackupProblem {
+    message: String,
+    /// The notification is saved. A full disk can stop it, so the next check tries again.
+    is_told: bool,
+}
+
 #[derive(Clone)]
 pub struct App {
     store: Arc<Mutex<Store>>,
@@ -77,8 +84,6 @@ pub struct App {
     images: Arc<Images>,
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
-    /// Ends the last sync early, because the user opened the app again.
-    pub(crate) skip_last_sync: Arc<tokio::sync::Notify>,
     rooms: Arc<Rooms>,
     presence: Arc<Presence>,
     pairing: Arc<PairingCode>,
@@ -88,11 +93,13 @@ pub struct App {
     phone_server: Arc<Mutex<Option<devices::PhoneServer>>>,
     /// Why the phone port is closed although phones may connect. The server tries again until it works.
     phone_problem: Arc<Mutex<Option<String>>>,
+    /// Why the last weekly backup failed. `None` after a good check.
+    backup_problem: Arc<Mutex<Option<BackupProblem>>>,
     tracker: Arc<Mutex<Tracker>>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
-    repairing: Arc<tokio::sync::Mutex<()>>,
+    repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
 }
@@ -113,7 +120,6 @@ impl App {
             images: Arc::default(),
             sockets,
             socket_layer,
-            skip_last_sync: Arc::default(),
             rooms: Arc::default(),
             presence: Arc::default(),
             pairing: Arc::default(),
@@ -121,6 +127,7 @@ impl App {
             frontend: None,
             phone_server: Arc::default(),
             phone_problem: Arc::default(),
+            backup_problem: Arc::default(),
             tracker: Arc::default(),
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -181,9 +188,31 @@ impl App {
         self.uploads.parent().map(PathBuf::from).unwrap_or_default()
     }
 
-    /// Makes the weekly backup when it is due. Returns its file.
+    /// Makes the weekly backup when it is due. Returns its file. A failure makes a notification, and
+    /// the next good check removes it.
     pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
-        crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today)
+        let made = crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today);
+        let mut problem = self.backup_problem();
+        let noted = match &made {
+            Ok(_) => {
+                *problem = None;
+                crate::backup::forget_failure(&mut self.store())
+            }
+            Err(error) => {
+                let is_told = problem.as_ref().is_some_and(|problem| problem.is_told);
+                let noted = if is_told { Ok(()) } else { crate::backup::note_failure(&mut self.store(), error, Utc::now()) };
+                *problem = Some(BackupProblem { message: error.message.clone(), is_told: noted.is_ok() });
+                noted
+            }
+        };
+        if let Err(error) = noted {
+            crate::problems::report(format!("Could not save the notification about the backup: {error}"));
+        }
+        made
+    }
+
+    fn backup_problem(&self) -> MutexGuard<'_, Option<BackupProblem>> {
+        self.backup_problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The start of the app stays fast, because the first check comes later.
@@ -483,6 +512,7 @@ fn api() -> Router<App> {
         .route("/logs/stats/media", get(logs::title_stats))
         .route("/logs/stats/media/global", get(logs::title_stats))
         .route("/logs/media/recent", get(logs::of_title))
+        .route("/logs/language", get(logs::language))
         .route(
             "/logs/logfileimport",
             post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
@@ -509,6 +539,7 @@ fn api() -> Router<App> {
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
         .route("/media/search", get(media::search))
+        .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
         .route("/media/browse/genres", get(discover::genres))
         .route("/media/multi-search", get(media::search_all))

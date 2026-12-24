@@ -22,6 +22,7 @@ import {
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { LOG_TYPE_OPTIONS } from '../../utils/logTypes';
+import { titleLang } from '../../utils/mediaTitle';
 import { useProgramForm } from '../../hooks/useProgramForm';
 import { ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
@@ -123,7 +124,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
       size="lg"
       title={
         program
-          ? `Edit ${program.media.title.contentTitleNative}`
+          ? <>Edit <span lang={titleLang(program.media)}>{program.media.title.contentTitleNative}</span></>
           : 'Add program'
       }
       actions={
@@ -214,7 +215,7 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
           {mode === 'title' ? (
             target ? (
               <div className="surface-muted flex items-center gap-3 p-3">
-                <span className="min-w-0 flex-1 truncate font-medium">{target.title.contentTitleNative}</span>
+                <span className="min-w-0 flex-1 truncate font-medium" lang={titleLang(target)}>{target.title.contentTitleNative}</span>
                 <Button size="sm" onClick={() => setTarget(null)}>Change</Button>
               </div>
             ) : (

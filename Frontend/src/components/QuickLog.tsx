@@ -15,6 +15,7 @@ import React from 'react';
 import { validateQuickLogData } from '../utils/validation';
 import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
@@ -29,7 +30,7 @@ import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import DatePickerInput from './ui/DatePickerInput';
 import { formatDateValue, parseDateValue } from '../utils/dateInput';
-import { pickedDayToUtc } from '../utils/timezone';
+import { momentOfLog, type LogTimes } from '../utils/logTimes';
 import { useTimezone } from '../hooks/useTimezone';
 import { useLogLanguage } from '../hooks/useLogLanguage';
 import {
@@ -56,7 +57,7 @@ interface QuickLogProps {
   allowTimer?: boolean;
 }
 
-export interface QuickLogInitialValues {
+export interface QuickLogInitialValues extends LogTimes {
   type?: ILog['type'];
   description?: string;
   comment?: string;
@@ -129,7 +130,7 @@ function QuickLog({
   const [hours, setHours] = useState<number>(0);
   const [minutes, setMinutes] = useState<number>(0);
   const [contentId, setContentId] = useState<string | undefined>(undefined);
-  const language = useLogLanguage(contentId, initialValues?.language);
+  const language = useLogLanguage(contentId, logType, initialValues?.language);
   const [showTime, setShowTime] = useState<boolean>(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
@@ -153,7 +154,7 @@ function QuickLog({
     setUnknownDate(false);
     setIsAdvancedOpen(false);
   }, [open]);
-  const { timezone } = useTimezone();
+  const zone = useTimezone();
   // A seeded time (for example from the session timer) wins over type resets and episode math.
   const [seededTimeType, setSeededTimeType] = useState<ILog['type'] | null>(null);
   const timeSeeded = seededTimeType !== null && seededTimeType === logType;
@@ -562,12 +563,7 @@ function QuickLog({
       mediaId: contentId,
       chars,
       pages,
-      // Anchor a picked day in the user's timezone, as the Create Log page does.
-      date: unknownDate
-        ? undefined
-        : pickedDate
-          ? pickedDayToUtc(pickedDate, timezone)
-          : new Date(),
+      ...(unknownDate ? {} : momentOfLog(pickedDate, zone, initialValues)),
       unknownDate,
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
@@ -717,6 +713,7 @@ function QuickLog({
                             onBlur={handleDescriptionInputBlur}
                             onChange={handleSearch}
                             value={logDescription}
+                            lang={textLang(logDescription, language.value)}
                           />
                           <div
                             ref={suggestionRef}
@@ -748,7 +745,7 @@ function QuickLog({
                                 >
                                   <a>
                                     <span className="min-w-0">
-                                      <span className="block">{group.title.contentTitleNative}</span>
+                                      <span className="block" lang={titleLang(group, language.value)}>{group.title.contentTitleNative}</span>
                                       {logType === 'book' && (
                                         <span className="block text-xs text-base-content/70">{bookDetails(group)}</span>
                                       )}

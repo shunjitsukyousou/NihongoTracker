@@ -9,6 +9,7 @@ mod discovery;
 mod forecasts;
 mod languages;
 mod log_check;
+mod log_times;
 mod media;
 mod programs;
 mod repeats;

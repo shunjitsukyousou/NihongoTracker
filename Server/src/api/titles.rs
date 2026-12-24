@@ -7,7 +7,7 @@ use tokio::time::timeout;
 
 use super::App;
 use crate::error::{ApiError, Result};
-use crate::library::Ref;
+use crate::library::{has_language, Ref};
 use crate::log::new_id;
 use crate::media;
 use crate::sources::jiten;
@@ -17,6 +17,13 @@ use crate::status::LISTED;
 const LOG_TIMEOUT: Duration = Duration::from_secs(8);
 /// The time for titles that the cache lost. A page shows the others without them.
 const RESTORE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Copies the original language of the same title from its source. Returns whether there is one.
+pub(super) fn add_language(media: &mut Value, newer: &Value) -> bool {
+    let Some(language) = newer["originalLanguage"].as_str() else { return false };
+    media["originalLanguage"] = json!(language);
+    true
+}
 
 impl App {
     /// Finds a title. This function does not store it.
@@ -28,13 +35,24 @@ impl App {
         }
     }
 
+    /// A title with its original language. A saved title from before this field gets it from its source.
+    async fn title_with_language(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+        let Some(mut media) = self.title(kind, id).await? else { return Ok(None) };
+        if media["originalLanguage"].is_null() && has_language(kind, id) {
+            if let Ok(Some(newer)) = self.library.title(kind, id).await {
+                add_language(&mut media, &newer);
+            }
+        }
+        Ok(Some(media))
+    }
+
     /// The title that the database needs for a new log. `None` means that it has the title, or
     /// that no source gives it.
     pub async fn title_for_log(&self, kind: &str, id: &str) -> Option<Value> {
         if !LISTED.contains(&kind) || self.store().title(id, kind).is_some() {
             return None;
         }
-        let mut media = match timeout(LOG_TIMEOUT, self.title(kind, id)).await {
+        let mut media = match timeout(LOG_TIMEOUT, self.title_with_language(kind, id)).await {
             Ok(Ok(media)) => media?,
             Ok(Err(error)) => {
                 crate::problems::report(format!("Could not read the title of a log: {error}"));

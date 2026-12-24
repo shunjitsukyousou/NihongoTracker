@@ -58,8 +58,9 @@ import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from '../components/PlaylistSelectorModal';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { useTimezone } from '../hooks/useTimezone';
-import { pickedDayToUtc } from '../utils/timezone';
+import { momentOfLog } from '../utils/logTimes';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { plural } from '../utils/plural';
 import {
@@ -176,7 +177,7 @@ function LogScreen() {
   const [logData, setLogData] = useState<logDataType>(() =>
     createInitialLogState()
   );
-  const language = useLogLanguage(logData.mediaId || undefined);
+  const language = useLogLanguage(logData.mediaId || undefined, logData.type);
   const [dateInput, setDateInput] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(false);
@@ -222,7 +223,7 @@ function LogScreen() {
     volume?: number;
   } | null>(null);
   const { user, setUser } = useUserDataStore();
-  const { timezone } = useTimezone();
+  const zone = useTimezone();
 
   const resolveNextRememberedVolume = async (
     type: 'manga' | 'light-novel',
@@ -359,10 +360,7 @@ function LogScreen() {
             },
             time: hours * 60 + minutes || undefined,
             checked: reasonsOf(row).length ? ['odd'] : undefined,
-            date:
-              override.unknownDate || !override.date
-                ? undefined
-                : pickedDayToUtc(override.date, timezone),
+            ...(override.unknownDate ? {} : momentOfLog(override.date, zone)),
             unknownDate: override.unknownDate,
             isAdult: false,
           } as ICreateLog);
@@ -410,7 +408,7 @@ function LogScreen() {
       user?.username,
       language.chosen,
       playlistResult?.playlistTitle,
-      timezone,
+      zone,
     ]
   );
 
@@ -538,10 +536,7 @@ function LogScreen() {
     setIsBatchLogging(true);
     setBatchProgress({ current: 0, total: entries.length });
 
-    const date =
-      logData.unknownDate || !logData.date
-        ? undefined
-        : pickedDayToUtc(logData.date, timezone);
+    const moment = logData.unknownDate ? {} : momentOfLog(logData.date, zone);
     const failed: QueuedVideo[] = [];
 
     for (const entry of entries) {
@@ -556,7 +551,7 @@ function LogScreen() {
           mediaTitle: data.mediaId ? undefined : data.mediaName.trim(),
           episodes: data.watchedEpisodes,
           time: getVideoMinutes(data) || undefined,
-          date,
+          ...moment,
           unknownDate: logData.unknownDate,
           tags: selectedTags.length > 0 ? selectedTags : undefined,
         } as ICreateLog);
@@ -988,12 +983,7 @@ function LogScreen() {
       time: totalMinutes || undefined,
       chars: logData.readChars || undefined,
       pages: logData.readPages || undefined,
-      // Anchor the picked day in the user's timezone: the frame streaks and
-      // the heatmap bucket by: instead of the browser's local midnight.
-      date:
-        logData.unknownDate || !logData.date
-          ? undefined
-          : pickedDayToUtc(logData.date, timezone),
+      ...(logData.unknownDate ? {} : momentOfLog(logData.date, zone)),
       unknownDate: logData.unknownDate,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
       ...marks,
@@ -1305,6 +1295,7 @@ function LogScreen() {
                               handleFieldChange('mediaName', value);
                             }}
                             value={logData.mediaName}
+                            lang={textLang(logData.mediaName, language.value)}
                           />
                           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-base-content/70">
                             {isSearching ? (
@@ -1362,12 +1353,12 @@ function LogScreen() {
                                           </div>
                                         )}
                                         <div className="flex-1 min-w-0">
-                                          <div className="font-semibold text-sm truncate">
+                                          <div className="font-semibold text-sm truncate" lang={titleLang(group, language.value)}>
                                             {group.title.contentTitleNative}
                                           </div>
                                           {isYouTubeResult ? (
                                             <>
-                                              <div className="text-xs opacity-70 truncate">
+                                              <div className="text-xs opacity-70 truncate" lang={textLang(isYouTubeResult.channelTitle, language.value)}>
                                                 Channel:{' '}
                                                 {
                                                   (
@@ -2103,6 +2094,7 @@ function LogScreen() {
           isOpen={playlistModalOpen}
           isFetching={isFetchingPlaylist}
           playlistResult={playlistResult}
+          language={language.value}
           onClose={() => {
             if (!isBatchLogging) {
               setPlaylistModalOpen(false);

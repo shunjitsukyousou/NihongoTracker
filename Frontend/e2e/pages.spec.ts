@@ -19,6 +19,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/programs', 'Programs'],
   ['/anki', 'Anki'],
   ['/log-check', 'Check your logs'],
+  ['/check-up', 'App check-up'],
   ['/stem', 'STEM'],
   ['/stem/reviews', 'Reviews'],
   ['/stem/session', 'No active timer'],

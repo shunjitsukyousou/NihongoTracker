@@ -10,9 +10,9 @@ use crate::topics::Tree;
 use crate::views::Source;
 
 /// Put new columns at the end, so the spreadsheets of the user keep their columns.
-const LOG_HEADERS: [&str; 15] = [
+const LOG_HEADERS: [&str; 18] = [
     "date", "resource", "kind", "sections", "subjects", "topics", "minutes", "firstPage", "lastPage", "pages", "units",
-    "exercises", "right", "xp", "note",
+    "exercises", "right", "xp", "note", "startedAt", "endedAt", "dayOnly",
 ];
 const TRY_HEADERS: [&str; 16] = [
     "date", "resource", "section", "number", "text", "subjects", "topics", "difficulty", "result", "source", "seconds",
@@ -94,6 +94,9 @@ pub fn log_file(store: &Store) -> Result<String> {
             text((exercises > 0).then_some(right)),
             xp.to_string(),
             log.note.clone(),
+            text(log.started_at.as_ref().map(date_text)),
+            text(log.ended_at.as_ref().map(date_text)),
+            flag(log.day_only),
         ]
     };
     write(LOG_HEADERS, logs.into_iter().map(row))

@@ -4,15 +4,16 @@ use std::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::library::Ref;
-use crate::store::{Kind, Store};
+use crate::store::{media_type, Kind, Store};
 use crate::user::owner;
 
 pub const TITLES: [&str; 3] = ["contentTitleNative", "contentTitleRomaji", "contentTitleEnglish"];
 /// The types of titles that can have a page, a review, or a place in a list.
 pub const TYPES: [&str; 9] = ["anime", "manga", "light-novel", "vn", "video", "movie", "tv show", "game", "book"];
 /// The fields that lists and favorites show.
-pub const PREVIEW: [&str; 8] =
+const PREVIEW: [&str; 8] =
     ["contentId", "type", "title", "contentImage", "coverImage", "genres", "isAdult", "isAdultImage"];
 
 pub fn name(media: Option<&Value>) -> Option<&str> {
@@ -36,6 +37,14 @@ pub fn pick(value: &Value, fields: &[&str]) -> Value {
     Value::Object(found.collect::<Map<_, _>>())
 }
 
+/// A title as lists and favorites show it.
+pub fn preview(store: &Store, media: &Value) -> Value {
+    let mut view = pick(media, &PREVIEW);
+    let id = media["contentId"].as_str().unwrap_or_default();
+    view["originalLanguage"] = json!(languages::to_show(store, media_type(media), id));
+    view
+}
+
 /// The fields of a title on a card of Browse and the recommendations.
 pub fn card(media: &Value) -> Value {
     json!({
@@ -46,6 +55,7 @@ pub fn card(media: &Value) -> Value {
         "coverImage": media["coverImage"],
         "isAdult": media["isAdult"] == true,
         "isAdultImage": media["isAdultImage"] == true,
+        "originalLanguage": media["originalLanguage"],
     })
 }
 

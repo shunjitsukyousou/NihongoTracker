@@ -61,6 +61,7 @@ export type IImmersionPresence =
       source: 'desktop' | 'extension';
       /** Null when the client hid the title (adult, unlinked, or private work). */
       mediaTitle: string | null;
+      originalLanguage?: string | null;
       mediaType: string;
       mediaId: string | null;
       startedAt: string;
@@ -344,6 +345,8 @@ export interface IUpdateLogRequest {
   /** Null clears the amount. Undefined keeps it. */
   time?: number | null;
   date?: Date;
+  /** Belongs to `date`: the user chose only the day. */
+  dayOnly?: boolean;
   type?: ILog['type'];
   contentId?: number;
   episodes?: number | null;
@@ -472,6 +475,11 @@ export interface ILog {
   time?: number;
   unknownDate?: boolean;
   date: Date | string;
+  /** The real moments of the activity, from a timer or a tracked program. Most logs have none. */
+  startedAt?: string;
+  endedAt?: string;
+  /** The user chose only the day, so the time of `date` is not real. */
+  dayOnly?: boolean;
   xp: number;
   xpBreakdown?: IXpBreakdown | null;
   mediaId?: string;
@@ -496,6 +504,7 @@ export interface ILog {
       contentTitleRomaji?: string;
       contentTitleEnglish: string;
     };
+    originalLanguage?: string | null;
   };
   tags?: ITag[] | string[];
   isAdult: boolean;
@@ -520,6 +529,7 @@ export interface ICurrentMediaItem {
     | 'tv show'
     | 'book';
   title: IMediaTitle;
+  originalLanguage?: string | null;
   contentImage?: string;
   coverImage?: string;
   isAdult: boolean;
@@ -536,6 +546,7 @@ export interface IWrappedMedia {
   mediaId: string;
   type: string;
   title: IMediaTitle;
+  originalLanguage?: string | null;
   contentImage?: string;
   isAdult: boolean;
   isAdultImage: boolean;
@@ -712,6 +723,8 @@ export interface IMediaDocument {
   _id?: string;
   contentId: string;
   title: IMediaTitle;
+  /** The code of the original language, such as `zh`. Null when nothing gives it. */
+  originalLanguage?: string | null;
   contentImage?: string;
   coverImage?: string;
   description?: Array<IMediaDescription>;
@@ -785,6 +798,7 @@ export interface IHiddenRecentMediaItem {
   contentId: string;
   type: IMediaDocument['type'];
   title: IMediaTitle | null;
+  originalLanguage?: string | null;
   contentImage: string | null;
   coverImage: string | null;
   isAdult: boolean;
@@ -806,6 +820,7 @@ interface IUserStatsTopMedia {
   mediaId: string;
   type: string;
   title?: IMediaTitle;
+  originalLanguage?: string | null;
   image?: string;
   isAdultImage: boolean;
   hours: number;
@@ -1022,6 +1037,7 @@ export interface IImmersionForecast {
   timezone: string;
   planStartedAt?: string;
   mediaTitle: string;
+  originalLanguage?: string | null;
   mediaImage?: string;
   episodeDuration?: number;
   createdAt: string;
@@ -1173,6 +1189,7 @@ export interface IGanttMediaItem {
   mediaId: string;
   type: string;
   title: string; // contentTitleNative
+  originalLanguage?: string | null;
   titleEnglish?: string; // contentTitleEnglish (optional)
   contentImage?: string; // cover thumbnail URL
   firstLogDate: string; // ISO 8601 datetime string
@@ -1323,6 +1340,7 @@ export interface ILevelRecommendationItem {
   contentId: string;
   type: IMediaDocument['type'];
   title: IMediaDocument['title'];
+  originalLanguage?: string | null;
   contentImage: string | null;
   coverImage: string | null;
   isAdult: boolean;
@@ -1366,6 +1384,7 @@ export interface ITasteRecommendationItem {
   contentId: string;
   type: TasteRecommendationType;
   title: IMediaDocument['title'];
+  originalLanguage?: string | null;
   contentImage: string | null;
   coverImage: string | null;
   isAdult: boolean;
@@ -1391,6 +1410,7 @@ export interface IRelatedTitle {
   contentId: string;
   type: IMediaDocument['type'];
   title: IMediaDocument['title'];
+  originalLanguage?: string | null;
   contentImage: string | null;
   coverImage: string | null;
   isAdult: boolean;

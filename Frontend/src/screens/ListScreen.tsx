@@ -59,6 +59,7 @@ import {
   type StatusFilter,
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { titleLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
@@ -621,7 +622,7 @@ function ListScreen() {
               </div>
               <div className="min-w-0">
                 <h3 className="font-bold text-lg">Remove from your list?</h3>
-                <p className="text-sm text-base-content/70 mt-1 break-words">
+                <p className="text-sm text-base-content/70 mt-1 break-words" lang={titleLang(mediaToRemove)}>
                   {mediaToRemove.title.contentTitleNative}
                 </p>
               </div>
@@ -1455,6 +1456,7 @@ function MediaCard({
           <h3
             className="font-bold text-sm leading-tight line-clamp-2"
             title={media.title.contentTitleNative}
+            lang={titleLang(media)}
           >
             {media.title.contentTitleNative}
           </h3>
@@ -1659,7 +1661,7 @@ function MediaListItem({
 
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="min-w-0 break-words text-base font-bold leading-tight sm:text-lg">
+                <h3 className="min-w-0 break-words text-base font-bold leading-tight sm:text-lg" lang={titleLang(media)}>
                   {media.title.contentTitleNative}
                 </h3>
                 {statusCfg && (

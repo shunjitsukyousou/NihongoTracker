@@ -1,3 +1,4 @@
+import type { LogMoment } from '../utils/logTimes';
 import type { TopicTree } from './topicTree';
 import type {
   AttemptResult,
@@ -623,7 +624,7 @@ export function isDone(form: LogForm, section: Pick<StemSection, '_id' | 'status
 }
 
 /** The request of a form without errors. `date` is the moment of the log, or nothing to keep it. */
-export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?: Date): LogChange {
+export function logOfForm(form: LogForm, views: RowView[], data: FormData, moment?: LogMoment): LogChange {
   const sections = [
     ...(data.resource?.sections.map((section) => section._id) ?? []),
     ...deletedSections(form, data),
@@ -631,7 +632,9 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, date?
   const chosen = (data.resource?.sections ?? []).filter((section) => form.sections.includes(section._id));
   const range = form.pageKind === 'range' && (form.pageFrom.trim() || form.pageTo.trim());
   return {
-    ...(date ? { date: date.toISOString() } : {}),
+    ...(moment?.date
+      ? { ...moment, date: moment.date.toISOString(), dayOnly: moment.dayOnly ?? false }
+      : {}),
     resourceId: form.resourceId,
     sections: form.sections.filter((id) => sections.includes(id)),
     // Without a change, the server starts the sections and keeps the ones that are done.

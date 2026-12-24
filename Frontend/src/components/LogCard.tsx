@@ -59,6 +59,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import VnRoutePicker from './vn/VnRoutePicker';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import { languageName, logLanguage } from '../utils/immersionLanguages';
+import { textLang } from '../utils/mediaTitle';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import {
   NO_VN_ROUTE,
@@ -159,7 +160,7 @@ function LogCard({
   } = log;
   const customTitle = !log.mediaId ? mediaTitle?.trim() || '' : '';
   const { user } = useUserDataStore();
-  const { formatRelativeDate, formatDateTime, formatNumber } =
+  const { formatRelativeDate, formatDateOnly, formatDateTime, formatNumber, formatTime } =
     useDateFormatting();
   const { timezone } = useTimezone();
   const mediaTitles =
@@ -232,13 +233,17 @@ function LogCard({
   const fullDate = unknownDate
     ? 'Unknown date'
     : date
-      ? formatDateTime(date)
+      ? log.dayOnly
+        ? formatDateOnly(date)
+        : formatDateTime(date)
       : '';
 
   const logTitle =
     media && typeof media === 'object' && media.title?.contentTitleNative
       ? media.title.contentTitleNative
       : customTitle || description || 'Untitled Log';
+
+  const logTitleLang = textLang(logTitle, media?.originalLanguage || logLanguage(log));
 
   const displayTitle =
     logTitle.length > 35 ? `${logTitle.slice(0, 35)}...` : logTitle;
@@ -329,6 +334,10 @@ function LogCard({
               editData.timeOfDay || '00:00',
               timezone
             )
+          : undefined,
+      dayOnly:
+        hasDateChanged && editData.date
+          ? Boolean(log.dayOnly) && editData.timeOfDay === originalTime
           : undefined,
       time: amountChange(totalMinutes, log.time),
       episodes: amountChange(editData.episodes, log.episodes),
@@ -624,6 +633,7 @@ function LogCard({
                   to={mediaHref}
                   className="block break-words font-semibold text-base leading-tight text-base-content group-hover:text-primary transition-colors duration-200 no-underline hover:no-underline"
                   title={logTitle}
+                  lang={logTitleLang}
                 >
                   {displayTitle}
                 </Link>
@@ -631,6 +641,7 @@ function LogCard({
                 <h2
                   className="break-words font-semibold text-base leading-tight text-base-content"
                   title={logTitle}
+                  lang={logTitleLang}
                 >
                   {displayTitle}
                 </h2>
@@ -1082,6 +1093,19 @@ function LogCard({
                     ) : null}
                   </div>
 
+                  {log.startedAt ? (
+                    <div>
+                      <span className="font-medium">
+                        {log.endedAt ? 'From start to end:' : 'Started:'}
+                      </span>
+                      <p className="text-base-content mt-1">
+                        {[log.startedAt, log.endedAt]
+                          .flatMap((moment) => (moment ? [formatTime(moment)] : []))
+                          .join(' to ')}
+                      </p>
+                    </div>
+                  ) : null}
+
                   {time ? (
                     <div>
                       <span className="font-medium">
@@ -1136,7 +1160,7 @@ function LogCard({
                             <span className="font-medium">
                               Native:
                             </span>{' '}
-                            {media.title.contentTitleNative}
+                            <span lang={logTitleLang}>{media.title.contentTitleNative}</span>
                           </div>
                         )}
                         {media.title?.contentTitleEnglish && (
@@ -1259,7 +1283,7 @@ function LogCard({
                 />
               </svg>
               <div>
-                <h4 className="font-semibold">"{displayTitle}"</h4>
+                <h4 className="font-semibold" lang={logTitleLang}>"{displayTitle}"</h4>
                 <div className="text-sm opacity-80">
                   {xp} XP • {typeLabel} • {relativeDate}
                   {readingSpeed && ` • ${readingSpeed} chars/hour`}

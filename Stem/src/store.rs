@@ -14,7 +14,7 @@ use crate::model::{new_id, Attempt, Exercise, Goal, Log, Resource, Section, Sett
 use crate::seeds;
 
 /// Raise this for each new kind of record, so the server makes a backup before the update.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
@@ -275,7 +275,7 @@ impl Store {
             tx.commit()?;
         } else if version < SCHEMA_VERSION {
             let tx = db.transaction()?;
-            // Version 2 added the settings, and version 3 the goals. This reads the files of the other computers again.
+            // Version 2 added the settings, version 3 the goals, and version 4 the moments of a log. This reads the files of the other computers again.
             tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;

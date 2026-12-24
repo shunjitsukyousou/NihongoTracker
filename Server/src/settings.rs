@@ -10,8 +10,9 @@ use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 use crate::customization::is_color;
 use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::log::{date_text, Log};
-use crate::media::{pick, PREVIEW, TYPES};
+use crate::media::{pick, preview, TYPES};
 use crate::store::Store;
 use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
@@ -343,6 +344,7 @@ pub fn hidden_recent_media(store: &Store) -> Vec<Value> {
             "coverImage": media["coverImage"],
             "isAdult": media["isAdult"].as_bool().unwrap_or(log.is_adult),
             "isAdultImage": media["isAdultImage"] == true,
+            "originalLanguage": languages::to_show(store, &log.kind, id),
         }))
     };
     hidden.filter_map(Value::as_str).filter_map(report).collect()
@@ -409,7 +411,7 @@ pub fn favorites(store: &Store) -> Vec<Value> {
             let text = |field: &str| favorite[field].as_str().unwrap_or_default();
             let mut favorite = favorite.clone();
             favorite["media"] =
-                json!(store.known(text("mediaId"), text("mediaType")).map(|media| pick(media, &PREVIEW)));
+                json!(store.known(text("mediaId"), text("mediaType")).map(|media| preview(store, media)));
             favorite
         })
         .collect()
