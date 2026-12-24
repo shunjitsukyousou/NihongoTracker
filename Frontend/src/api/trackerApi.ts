@@ -362,11 +362,11 @@ export async function getDashboardHoursFn(username: string | undefined, language
   return data;
 }
 
-export async function getRecentLogsFn(username: string | undefined) {
+export async function getRecentLogsFn(username: string | undefined, limit: number) {
   if (!username) {
     throw new Error('Username is required to fetch recent logs');
   }
-  const { data } = await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit: 10 } });
+  const { data } = await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit } });
   return data;
 }
 

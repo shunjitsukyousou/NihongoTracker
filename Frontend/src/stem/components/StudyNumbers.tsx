@@ -8,14 +8,7 @@ import { useDueReviews } from '../useDueReviews';
 import { useStudyNumbers } from '../useStudyNumbers';
 
 /** The time and the exercises of today and of this week, and the reviews that are due. */
-export default function StudyNumbers({
-  boxClass,
-  wide = false,
-}: {
-  boxClass: 'surface' | 'surface-muted';
-  /** Three cards beside each other on a wide screen. */
-  wide?: boolean;
-}) {
+export default function StudyNumbers() {
   const { query, numbers, streak } = useStudyNumbers();
   if (!numbers)
     return query.isError ? (
@@ -28,19 +21,19 @@ export default function StudyNumbers({
       <div className="skeleton h-28 rounded-box" />
     );
   return (
-    <div className={wide ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'grid grid-cols-2 gap-3'}>
-      <NumberCard title="Today" numbers={numbers.today} streak={streak} boxClass={boxClass} />
-      <NumberCard title="This week" numbers={numbers.week} boxClass={boxClass} />
-      <DueCard boxClass={boxClass} wide={wide} />
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <NumberCard title="Today" numbers={numbers.today} streak={streak} />
+      <NumberCard title="This week" numbers={numbers.week} />
+      <DueCard />
     </div>
   );
 }
 
-function DueCard({ boxClass, wide }: { boxClass: string; wide: boolean }) {
+function DueCard() {
   const { query, count } = useDueReviews();
   return (
     <section
-      className={`${boxClass} col-span-2 flex min-w-0 items-center justify-between gap-3 p-4 ${wide ? 'sm:col-span-1' : ''}`}
+      className="surface col-span-2 flex min-w-0 items-center justify-between gap-3 p-4 sm:col-span-1"
       aria-label="Reviews due"
     >
       <div>
@@ -56,10 +49,10 @@ function DueCard({ boxClass, wide }: { boxClass: string; wide: boolean }) {
   );
 }
 
-function NumberCard({ title, numbers, streak = 0, boxClass }: { title: string; numbers: Numbers; streak?: number; boxClass: string }) {
+function NumberCard({ title, numbers, streak = 0 }: { title: string; numbers: Numbers; streak?: number }) {
   const { minutes, exercises, right } = numbers;
   return (
-    <section className={`${boxClass} min-w-0 p-4`} aria-label={title}>
+    <section className="surface min-w-0 p-4" aria-label={title}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm text-base-content/70">{title}</h3>
         {streak > 0 && (

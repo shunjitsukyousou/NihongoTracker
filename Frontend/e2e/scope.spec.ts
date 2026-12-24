@@ -28,22 +28,50 @@ const choose = (page: Page, name: string) =>
 test('switches Home between languages, STEM, and both', async ({ page, request }) => {
   await addStudy(request);
   await page.goto('/');
-  const month = page.getByRole('heading', { name: "This Month's Immersion" });
+  const part = (name: string) => page.getByRole('region', { name, exact: true });
+  const [goOn, activity] = [part('Continue'), part('Activity')];
   const today = page.getByRole('region', { name: 'Today', exact: true });
-  await expect(month).toBeVisible();
-  await expect(today).toContainText('1 h 25 min');
-  await expect(today).toContainText('2 exercises, 1 right');
-  await expect(page.getByText('Limits · 2 of 9 exercises')).toBeVisible();
+  await expect(today).toContainText('1 h 55 min');
+  await expect(today).toContainText('Languages 30 min');
+  await expect(today).toContainText('STEM 1 h 25 min');
+  await expect(goOn.getByRole('article', { name: 'Calculus' })).toContainText('Limits, 2 of 9 exercises');
+  await expect(activity.getByRole('article')).toHaveText([/Calculus.*2 exercises, 1 right/, /Podcast/]);
 
   await choose(page, 'STEM');
-  await expect(month).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Recent logs' }).getByRole('article', { name: 'Calculus' })).toBeVisible();
+  await expect(today).toContainText('1 h 25 min');
+  await expect(today).toContainText('2 exercises, 1 right');
+  await expect(activity.getByRole('article')).toHaveText([/Calculus/]);
 
   // The choice stays, and nothing of STEM shows with Languages.
   await choose(page, 'Languages');
   await page.reload();
-  await expect(month).toBeVisible();
-  await expect(today).toBeHidden();
+  await expect(today).toContainText('30 min');
+  await expect(activity.getByRole('article')).toHaveText([/Podcast/]);
+  await expect(goOn.getByRole('article')).toHaveCount(0);
+});
+
+test('logs a title again from Home, and hides it', async ({ page, request }) => {
+  const image = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const book = { type: 'book', mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本', contentImage: image } };
+  await addLog(request, { ...book, time: 60, pages: 40 });
+  await page.goto('/');
+  const part = (name: string) => page.getByRole('region', { name, exact: true });
+  const card = part('Continue').getByRole('article', { name: '猫の本' });
+  await expect(card).toContainText('1 h');
+  // A line of the activity keeps the cover of its title.
+  await expect(part('Activity').getByRole('article', { name: '猫の本' }).locator('img')).toHaveCount(1);
+
+  await card.getByRole('button', { name: 'Log 猫の本' }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+  await card.getByRole('button', { name: 'Options for 猫の本' }).click();
+  await page.getByRole('menuitem', { name: 'Hide from Continue' }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Unhide' }).click();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
 });
 
 test('opens the log form of the chosen kind of study', async ({ page }) => {

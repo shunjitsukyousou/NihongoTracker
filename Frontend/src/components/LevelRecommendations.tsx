@@ -93,23 +93,16 @@ const SORTS: LevelRecommendationSort[] = [
 
 interface LevelRecommendationsProps {
   limit: number;
-  /** Compact mode renders a dashboard card with a link to the full list. */
-  compact?: boolean;
 }
 
-function LevelRecommendations({
-  limit,
-  compact = false,
-}: LevelRecommendationsProps) {
+function LevelRecommendations({ limit }: LevelRecommendationsProps) {
   const queryClient = useQueryClient();
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [category, setCategory] = useState<LevelRecommendationCategory>('reading');
   const [storedFilters, setFilters] = useState<LevelRecommendationFilters>(EMPTY_FILTERS);
   // Saved page state from older versions has no bonus fields.
-  const activeFilters = compact
-    ? EMPTY_FILTERS
-    : { ...EMPTY_FILTERS, ...storedFilters };
+  const activeFilters = { ...EMPTY_FILTERS, ...storedFilters };
   const hasPaidFilters =
     activeFilters.genres.length > 0 ||
     activeFilters.shift !== 0 ||
@@ -174,9 +167,7 @@ function LevelRecommendations({
     setFilters(EMPTY_FILTERS);
   };
 
-  const gridClass = compact
-    ? 'grid grid-cols-3 gap-3 sm:grid-cols-6 xl:grid-cols-3'
-    : 'grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6';
+  const gridClass = 'grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6';
 
   const typeOptions = CATEGORY_TYPES[category].map((type) => ({
     value: type,
@@ -187,7 +178,7 @@ function LevelRecommendations({
     label: genre,
   }));
 
-  const filterBar = compact ? null : (
+  const filterBar = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
         <MultiSelectDropdown
@@ -332,7 +323,7 @@ function LevelRecommendations({
 
   const content = query.isLoading ? (
     <div className={gridClass} aria-busy="true">
-      {Array.from({ length: compact ? 6 : 12 }, (_, index) => (
+      {Array.from({ length: 12 }, (_, index) => (
         <div key={index} className="skeleton aspect-[2/3] w-full" />
       ))}
     </div>
@@ -376,29 +367,27 @@ function LevelRecommendations({
               <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">
                 {getMediaDisplayTitle(item)}
               </p>
-              {!compact && (
-                <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-base-content/65">
-                  <span className={FIT_CLASS[item.fit]}>
-                    {FIT_LABELS[item.fit]}
+              <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-base-content/65">
+                <span className={FIT_CLASS[item.fit]}>
+                  {FIT_LABELS[item.fit]}
+                </span>
+                {item.bonusPercent > 0 && (
+                  <span className="font-medium text-warning">
+                    {`+${item.bonusPercent}% XP`}
                   </span>
-                  {item.bonusPercent > 0 && (
-                    <span className="font-medium text-warning">
-                      {`+${item.bonusPercent}% XP`}
-                    </span>
-                  )}
-                  <span>
-                    {MEDIA_TYPE_LABELS[item.type]}
+                )}
+                <span>
+                  {MEDIA_TYPE_LABELS[item.type]}
+                </span>
+                {item.readers > 0 && (
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {`${item.readers} ${plural(item.readers, 'learner', 'learners')}`}
                   </span>
-                  {item.readers > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      {`${item.readers} ${plural(item.readers, 'learner', 'learners')}`}
-                    </span>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </Link>
-            {!compact && canFilter && (
+            {canFilter && (
               <button
                 type="button"
                 className="btn btn-neutral btn-xs btn-square absolute right-1 top-1"
@@ -460,11 +449,6 @@ function LevelRecommendations({
         </div>
         {filterBar}
         {content}
-        {compact && (
-          <Link to="/recommendations?tab=level" className={BTN.action}>
-            See more
-          </Link>
-        )}
       </div>
     </section>
   );

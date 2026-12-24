@@ -25,9 +25,11 @@ test('shows the study of both sides', async ({ page, request }) => {
 
   // Home: the sum, the parts, and the review in the numbers of STEM.
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'All study today' })).toContainText('2 h 40 minLanguages 1 h 30 minSTEM 1 h 10 min');
-  await expect(page.getByRole('region', { name: 'Streak of both' })).toContainText('1 day');
+  await expect(page.getByRole('region', { name: 'Today', exact: true })).toContainText('2 h 40 minLanguages 1 h 30 minSTEM 1 h 10 min');
+  await expect(page.getByRole('region', { name: 'Last 14 days' })).toContainText('Languages 1 day, STEM 1 day');
+  await scope(page, 'STEM');
   await expect(page.getByRole('region', { name: 'Today', exact: true })).toContainText('1 h 10 min5 exercises, 2 right');
+  await scope(page, 'Both');
 
   await page.goto('/stem/stats?period=total');
   const progress = page.getByRole('region', { name: 'Progress' });

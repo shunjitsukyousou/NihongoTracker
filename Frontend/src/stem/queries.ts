@@ -38,12 +38,13 @@ export function useStemResource(id: string, enabled = true) {
   });
 }
 
-export function useStemGoals() {
+export function useStemGoals(enabled = true) {
   return useQuery({
     queryKey: stemKeys.goals,
     queryFn: getStemGoalsFn,
     // The day can end while the page is open.
     refetchInterval: 10 * 60_000,
+    enabled,
   });
 }
 

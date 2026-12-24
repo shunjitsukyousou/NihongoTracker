@@ -12,7 +12,7 @@ import Button from './ui/Button';
 import QueryError from './ui/QueryError';
 
 /** The combined goals with their progress, without a title. Nothing shows when there are none. */
-export function StudyGoalTiles() {
+function StudyGoalTiles() {
   const { data: goals = [] } = useStudyGoals();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<StudyGoal | null>(null);
@@ -35,7 +35,6 @@ export function StudyGoalTiles() {
             target={goal.target}
             progressText={minutesText(goal.progress)}
             targetText={minutesText(goal.target)}
-            boxClass="surface"
             onEdit={() => setEditing(goal)}
             onDelete={() => remove.mutate(goal._id)}
           >
