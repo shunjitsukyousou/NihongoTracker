@@ -252,8 +252,8 @@ export async function getStemInsightsFn() {
   return (await api.get<InsightMonth[]>('stem/insights')).data;
 }
 
-export async function getStemWrappedFn(year?: number) {
-  return (await api.get<StemWrapped>('stem/wrapped', { params: { year } })).data;
+export async function getStemWrappedFn(year?: number, month?: number) {
+  return (await api.get<StemWrapped>('stem/wrapped', { params: { year, month } })).data;
 }
 
 export async function getStemSettingsFn() {

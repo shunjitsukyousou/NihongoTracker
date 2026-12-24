@@ -34,7 +34,7 @@ cargo clippy --all-targets
 | `stats.rs` | The statistics of a period, and the days with study |
 | `export.rs` | The CSV files of the logs and of the tries. No import reads them, because a backup has all data |
 | `insights.rs` | The right answers and the speed of the last twelve months |
-| `wrapped.rs` | The summary of a year |
+| `wrapped.rs` | The summary of a year or a month |
 | `api.rs` | The routes |
 | `views.rs` | The answers of the routes |
 | `contract.rs` | Tests that write and check the TypeScript types of the frontend |
@@ -159,7 +159,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
 | `/export/logs`, `/export/tries` | `GET`, as CSV |
 | `/insights` | `GET` |
-| `/wrapped` | `GET` with `year`. Without it, the year of now |
+| `/wrapped` | `GET` with `year` and `month`. Without a year, the year of now. Without a month, the whole year |
 | `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
 | `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 

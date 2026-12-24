@@ -18,7 +18,7 @@ export const stemKeys = {
   goals: ['stem', 'goals'],
   stats: (filter: StemStatsFilter) => ['stem', 'stats', filter],
   insights: ['stem', 'insights'],
-  wrapped: (year?: number) => ['stem', 'wrapped', year ?? 'current'],
+  wrapped: (year?: number, month?: number) => ['stem', 'wrapped', year ?? 'current', month ?? 'year'],
   exercise: (id: string) => ['stem', 'exercise', id],
 } as const;
 

@@ -1,7 +1,7 @@
-//! The STEM study of one year.
+//! The STEM study of one year or one month.
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Months, NaiveDate, Utc};
 
 use crate::error::{Error, Result};
 use crate::model::{Resource, Section};
@@ -73,20 +73,40 @@ fn top_topics(tree: &Tree, topics: Vec<TopicStats>) -> Vec<TopicStats> {
     found
 }
 
-/// The summary of a year. Without a year, it is the one of now.
-pub fn report(store: &Store, schedule: &Schedule, level_of: LevelOf, year: Option<i32>) -> Result<StemWrapped> {
-    let this_year = schedule.day_of(Utc::now()).year();
+/// The days of a month. A year has none.
+fn daily(days: &[StatsDay], first: NaiveDate, count: i64) -> Vec<WrappedMonth> {
+    let found: BTreeMap<&str, &StatsDay> = days.iter().map(|day| (day.day.as_str(), day)).collect();
+    let days = first.iter_days().take(count as usize);
+    days.map(|day| match found.get(day.to_string().as_str()) {
+        Some(day) => WrappedMonth { minutes: day.minutes, subjects: day.subjects.clone() },
+        None => WrappedMonth { minutes: 0.0, subjects: BTreeMap::new() },
+    })
+    .collect()
+}
+
+/// The summary of a year, or of one month of it. Without a year, it is the one of now. A month that
+/// did not start yet is not valid.
+pub fn report(store: &Store, schedule: &Schedule, level_of: LevelOf, year: Option<i32>, month: Option<u32>) -> Result<StemWrapped> {
+    let today = schedule.day_of(Utc::now());
+    let this_year = today.year();
     let year = year.unwrap_or(this_year);
     if !(FIRST_YEAR..=this_year).contains(&year) {
         return Err(Error::invalid("year"));
     }
-    let (first, next) = (january(year), january(year + 1));
+    let (first, next, previous) = match month {
+        None => (january(year), january(year + 1), january(year - 1)),
+        Some(month) => {
+            let first = NaiveDate::from_ymd_opt(year, month, 1).filter(|first| *first <= today);
+            let first = first.ok_or_else(|| Error::invalid("month"))?;
+            (first, first + Months::new(1), first - Months::new(1))
+        }
+    };
     let last = next.pred_opt().unwrap_or(next);
-    let is_in_year = |date: DateTime<Utc>| (first..=last).contains(&schedule.day_of(date));
+    let is_in_period = |date: DateTime<Utc>| (first..=last).contains(&schedule.day_of(date));
 
     let all_days = stats::days(store, |date| schedule.day_of(date));
     let first_year = all_days.keys().next().map_or(year, |day| day.year()).min(this_year).max(FIRST_YEAR);
-    let before: Vec<f64> = all_days.range(january(year - 1)..first).map(|(_, day)| day.minutes).collect();
+    let before: Vec<f64> = all_days.range(previous..first).map(|(_, day)| day.minutes).collect();
 
     let stats = stats::report(store, schedule, &Query { from: Some(first), to: Some(last), ..Query::default() });
     let days: Vec<NaiveDate> = stats.days.iter().filter_map(|day| day.day.parse().ok()).collect();
@@ -102,10 +122,10 @@ pub fn report(store: &Store, schedule: &Schedule, level_of: LevelOf, year: Optio
 
     let visible = store.resources().values().filter(|resource| !resource.deleted);
     let done = visible.clone().flat_map(|resource| resources::done_sections(store, &resource.id));
-    let sections_done = done.filter(|section| section_done_at(store, section).is_some_and(is_in_year)).count();
+    let sections_done = done.filter(|section| section_done_at(store, section).is_some_and(is_in_period)).count();
     let finished = visible.filter(|resource| resource.status == resources::FINISHED);
     let mut finished: Vec<(DateTime<Utc>, &Resource)> =
-        finished.filter_map(|resource| Some((finished_at(store, resource)?, resource))).filter(|(date, _)| is_in_year(*date)).collect();
+        finished.filter_map(|resource| Some((finished_at(store, resource)?, resource))).filter(|(date, _)| is_in_period(*date)).collect();
     finished.sort_by_key(|(date, resource)| (*date, &resource.id));
 
     let monthly = months(&stats.days);
@@ -113,7 +133,9 @@ pub fn report(store: &Store, schedule: &Schedule, level_of: LevelOf, year: Optio
     Ok(StemWrapped {
         year,
         available_years: (first_year..=this_year).rev().collect(),
-        days_in_year: (next - first).num_days(),
+        month,
+        days_in_period: (next - first).num_days(),
+        daily: daily(&stats.days, first, if month.is_some() { (next - first).num_days() } else { 0 }),
         previous_minutes: (!before.is_empty()).then(|| before.iter().sum()),
         days_active: days.len(),
         months_active: days.iter().map(|day| day.month()).collect::<std::collections::BTreeSet<_>>().len(),

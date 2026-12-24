@@ -38,6 +38,21 @@ test('shows the year of languages, of STEM, and of both', async ({ page, request
   await expect(both).toContainText('Achievements');
   await expect(both).toContainText('Calculus3 h · 2 new exercises');
 
+  // The recap of one month. The other year keeps the month.
+  await choose(page, 'Month', 'March');
+  await expect(both).toHaveAccessibleName(`Recap March ${year - 1}`);
+  await expect(both).toContainText('5 hours of study');
+  await expect(both).toContainText('Days active2/31');
+  await expect(both).toContainText('Daily activity');
+  await expect(both).toContainText('New');
+  await page.reload();
+  await expect(both).toHaveAccessibleName(`Recap March ${year - 1}`);
+  const recap = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  expect((await recap).suggestedFilename()).toBe(`study-recap-learner-${year - 1}-03.png`);
+  await choose(page, 'Month', 'Whole year');
+  await expect(both).toHaveAccessibleName(`Wrapped ${year - 1}`);
+
   await scope('Languages');
   await expect(card('Nihongo')).toContainText('3 hours of immersion');
   await expect(card('Nihongo')).toContainText('Achievements');

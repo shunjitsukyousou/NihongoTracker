@@ -71,19 +71,20 @@ pub async fn timeline(
     Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
 }
 
-/// The year that the request names. `wrapped.rs` checks its range.
-pub fn year(params: &Params) -> Result<Option<f64>> {
-    match params.one("year") {
+/// The year and the month that the request names. `wrapped.rs` checks their ranges.
+pub fn wrapped_period(params: &Params) -> Result<(Option<f64>, Option<f64>)> {
+    let read = |name: &str| match params.one(name) {
         None => Ok(None),
-        Some(_) => params.number("year").map(Some).ok_or_else(|| ApiError::invalid("Invalid year")),
-    }
+        Some(_) => params.number(name).map(Some).ok_or_else(|| ApiError::invalid("Invalid period")),
+    };
+    Ok((read("year")?, read("month")?))
 }
 
 pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
-    let report = wrapped::report(&store, year(&params)?, Utc::now());
-    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid year"))
+    let report = wrapped::report(&store, wrapped_period(&params)?, Utc::now());
+    report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
 }
 
 pub async fn immersion_list(

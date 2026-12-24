@@ -707,14 +707,16 @@ export type WrappedFinished = {
   title: string;
 };
 
-/** The STEM study of one year. */
+/** The STEM study of one year or one month. */
 export type StemWrapped = {
   year: number;
   /** The years since the first study, newest first. */
   availableYears: Array<number>;
-  daysInYear: number;
+  /** From 1 to 12. Null for a whole year. */
+  month: number | null;
+  daysInPeriod: number;
   totals: StatsTotals;
-  /** The time of the year before. Null when it had no study. */
+  /** The time of the period before. Null when it had no study. */
   previousMinutes: number | null;
   daysActive: number;
   monthsActive: number;
@@ -722,8 +724,10 @@ export type StemWrapped = {
   mostActiveDay: WrappedDay | null;
   /** The levels of STEM before the first day and after the last day. */
   level: WrappedLevel;
-  /** The twelve months. */
+  /** The twelve months. The summary of a month has time only in that month. */
   monthly: Array<WrappedMonth>;
+  /** The days of the month. A whole year has none. */
+  daily: Array<WrappedMonth>;
   /** The fields with the most time. */
   topics: Array<TopicStats>;
   resources: Array<ResourceStats>;

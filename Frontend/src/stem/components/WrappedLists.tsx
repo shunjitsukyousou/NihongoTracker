@@ -8,11 +8,11 @@ import TopicDot from './TopicDot';
 
 const exercisesText = (count: number) => `${numberText(count)} new ${plural(count, 'exercise', 'exercises')}`;
 
-export function EmptyYear({ children }: { children: string }) {
+export function EmptyPeriod({ children }: { children: string }) {
   return <p className="py-6 text-center text-sm text-base-content/70">{children}</p>;
 }
 
-export function TopTopics({ topics }: { topics: TopicStats[] }) {
+export function TopTopics({ topics, unit }: { topics: TopicStats[]; unit: 'year' | 'month' }) {
   const { tree } = useStemTopics();
   return topics.length ? (
     <ol className="grid gap-3 text-sm">
@@ -33,11 +33,11 @@ export function TopTopics({ topics }: { topics: TopicStats[] }) {
       ))}
     </ol>
   ) : (
-    <EmptyYear>No topics this year.</EmptyYear>
+    <EmptyPeriod>{`No topics this ${unit}.`}</EmptyPeriod>
   );
 }
 
-export function TopResources({ resources }: { resources: ResourceStats[] }) {
+export function TopResources({ resources, unit }: { resources: ResourceStats[]; unit: 'year' | 'month' }) {
   const { data: all = [] } = useStemResources();
   return resources.length ? (
     <ol className="grid gap-3 text-sm">
@@ -57,6 +57,6 @@ export function TopResources({ resources }: { resources: ResourceStats[] }) {
       })}
     </ol>
   ) : (
-    <EmptyYear>No resources this year.</EmptyYear>
+    <EmptyPeriod>{`No resources this ${unit}.`}</EmptyPeriod>
   );
 }

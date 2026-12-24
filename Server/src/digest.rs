@@ -158,10 +158,13 @@ fn content(current: &Sums, previous: &Sums) -> (String, String, Map<String, Valu
     (body, format!("{TEXTS}.{body_key}"), meta)
 }
 
-/// The page of Insights. A period with only STEM opens the side of STEM.
-fn link(store: &Store, sums: &Sums) -> String {
+/// The recap of a month, or Insights for a week. A week with only STEM opens the side of STEM.
+fn link(store: &Store, frequency: Frequency, period: &Period, sums: &Sums) -> String {
     let name = owner(store)["username"].as_str().unwrap_or_default();
     let name: String = form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>().replace('+', "%20");
+    if frequency == Frequency::Monthly {
+        return format!("/user/{name}/wrapped?year={}&month={}", period.first.year(), period.first.month());
+    }
     let side = if sums.languages == 0.0 && sums.stem > 0.0 { "&side=stem" } else { "" };
     format!("/user/{name}/stats?tab=insights{side}")
 }
@@ -203,7 +206,7 @@ pub fn run(store: &mut Store, stem: &Stem, now: DateTime<Utc>) -> Result<usize> 
                 title_key: Some(title_key),
                 body: Some(body),
                 body_key: Some(body_key),
-                link: Some(link(store, &current)),
+                link: Some(link(store, frequency, &period, &current)),
                 entity_type: Some("insights_digest"),
                 entity_id: Some(format!("{}:{}", frequency.name(), period.key)),
                 meta,

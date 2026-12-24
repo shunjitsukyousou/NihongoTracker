@@ -43,14 +43,16 @@ export interface Study {
 
 type Sides = Record<'languages' | 'stem', number>;
 
-/** What both sides have together in a year. Keep the fields equal to `both` in Server/src/wrapped.rs. */
+/** What both sides have together in a year or a month. Keep the fields equal to `both` in Server/src/wrapped.rs. */
 export interface StudyWrapped {
   year: number;
   availableYears: number[];
-  daysInYear: number;
+  /** From 1 to 12. Null for a whole year. */
+  month: number | null;
+  daysInPeriod: number;
   minutes: Sides;
   xp: Sides;
-  /** Null when the year before had no study. */
+  /** Null when the period before had no study. */
   previousMinutes: number | null;
   daysActive: number;
   daysWithBoth: number;
@@ -61,10 +63,12 @@ export interface StudyWrapped {
   level: { start: number; end: number };
   /** The minutes of the twelve months. */
   monthly: Sides[];
+  /** The minutes of each day of the month. Empty for a whole year. */
+  daily: Sides[];
 }
 
-export async function getStudyWrappedFn(year?: number) {
-  return (await api.get<StudyWrapped>('study/wrapped', { params: { year } })).data;
+export async function getStudyWrappedFn(year?: number, month?: number) {
+  return (await api.get<StudyWrapped>('study/wrapped', { params: { year, month } })).data;
 }
 
 /** A goal for the time of both sides. Keep the fields equal to Server/src/study_goals.rs. */

@@ -6,18 +6,19 @@ import { EPISODE_TYPES, getLogTypeLabel } from '../../utils/logTypes';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { getLocale } from '../../utils/timezone';
+import { periodBars, periodText, periodTitle, periodUnit } from '../../utils/wrappedPeriod';
 import { hours } from '../../utils/yearText';
 import { Cover, TopMedia } from './TopMedia';
 import {
   BigNumber,
-  LastYearPanel,
-  MonthlyChart,
+  ActivityChart,
+  ChangePanel,
   Panel,
   SplitBar,
   StatPill,
   TimeBreakdown,
   WrappedFrame,
-  YearPills,
+  PeriodPills,
   type WrappedOwner,
 } from './WrappedParts';
 
@@ -100,7 +101,7 @@ function FirstLastMedia({
   );
 }
 
-/** The year of the languages. */
+/** The year or the month of the languages. */
 export default function LanguageWrappedCard({
   stats,
   owner,
@@ -113,6 +114,7 @@ export default function LanguageWrappedCard({
   const { formatNumber } = useDateFormatting();
   const number = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
   const { totals } = stats;
+  const unit = periodUnit(stats);
   const named = (format: Intl.DateTimeFormatOptions, date: number) =>
     new Intl.DateTimeFormat(getLocale(), { ...format, timeZone: 'UTC' }).format(new Date(date));
   // January 4, 1970 was a Sunday.
@@ -132,11 +134,11 @@ export default function LanguageWrappedCard({
   return (
     <WrappedFrame
       owner={owner}
-      title={`Nihongo Wrapped ${stats.year}`}
-      summary={`${number(hours(totals.time))} hours of immersion in ${stats.year}`}
+      title={`Nihongo ${periodTitle(stats)}`}
+      summary={`${number(hours(totals.time))} hours of immersion in ${periodText(stats)}`}
       pills={
         <>
-          <YearPills {...stats} mostActiveDay={stats.mostActiveDay?.date ?? null} />
+          <PeriodPills {...stats} mostActiveDay={stats.mostActiveDay?.date ?? null} />
           <StatPill label="Favorite weekday" value={weekday} />
           <StatPill label="Peak hour" value={peakHour} />
           <StatPill label="Logs" value={number(totals.logs)} />
@@ -157,10 +159,10 @@ export default function LanguageWrappedCard({
           right={{ label: 'Listening', minutes: totals.listeningTime }}
         />
       </Panel>
-      <LastYearPanel minutes={totals.time} previous={stats.previousYear?.time ?? null} label="Change in immersion hours" />
+      <ChangePanel unit={unit} minutes={totals.time} previous={stats.previous?.time ?? null} label="Change in immersion hours" />
 
-      <TopMedia title="Top watched" items={stats.topWatched} blurAdult={blurAdult} empty="Nothing watched this year." />
-      <TopMedia title="Top read" items={stats.topRead} blurAdult={blurAdult} empty="Nothing read this year." />
+      <TopMedia title="Top watched" items={stats.topWatched} blurAdult={blurAdult} empty={`Nothing watched this ${unit}.`} />
+      <TopMedia title="Top read" items={stats.topRead} blurAdult={blurAdult} empty={`Nothing read this ${unit}.`} />
       <Panel title="First and last">
         <div className="flex gap-3 @3xl:flex-col @5xl:flex-row">
           <FirstLastMedia label="First" media={stats.firstMedia} blurAdult={blurAdult} />
@@ -168,8 +170,11 @@ export default function LanguageWrappedCard({
         </div>
       </Panel>
 
-      <Panel title="Monthly activity by media type" className="@3xl:order-1 @3xl:col-span-2 @5xl:order-none">
-        <MonthlyChart months={stats.monthly.map((month) => month.types)} parts={types} />
+      <Panel
+        title={unit === 'year' ? 'Monthly activity by media type' : 'Daily activity by media type'}
+        className="@3xl:order-1 @3xl:col-span-2 @5xl:order-none"
+      >
+        <ActivityChart bars={periodBars(stats, stats.monthly.map((month) => month.types), stats.daily)} parts={types} />
       </Panel>
       <Panel title="Media types">
         <TimeBreakdown rows={types} />
