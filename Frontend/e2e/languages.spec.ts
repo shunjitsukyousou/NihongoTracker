@@ -92,7 +92,7 @@ test('shows Chinese titles in a Chinese font', async ({ page, request }) => {
 
   const chinese = title('骨与直');
   await expect(chinese).toBeVisible();
-  await expect(page.locator('[lang="zh"]').filter({ has: chinese })).not.toHaveCount(0);
+  expect(await chinese.evaluate((element) => element.closest('[lang]')?.getAttribute('lang'))).toBe('zh');
   expect(await fontOf(chinese)).toContain('Microsoft YaHei');
   expect(await fontOf(chinese)).not.toContain('Noto Sans JP');
   expect(await fontOf(title('骨と直'))).toContain('Noto Sans JP');
