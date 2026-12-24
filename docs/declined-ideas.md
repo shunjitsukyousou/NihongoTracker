@@ -69,6 +69,10 @@ Some of these are close to an idea that the owner saved. The line then names the
 ## Statistics and the app
 
 - **Notes on your charts:** mark a date, such as an exam week, on the charts. (2026-12-24)
+- **How long you sit down:** the usual length of a session, for reading and for STEM, and how it changes. "When you slow down" is saved, and it is about the speed in a session. (2026-12-24)
+- **From start to finish:** the days that a VN, a book, or an anime usually takes. (2026-12-24)
+- **Time by tag:** the hours of all tags side by side. (2026-12-24)
+- **Trend line:** a smooth average over the bars of each day. "Race against last year" is saved, and it shows running totals. (2026-12-24)
 - **Copy your week:** a button that gives the week as a short text to paste. (2026-12-24)
 - **Yearbook:** a PDF of the year to keep or print, with covers, records, lines, and statistics. "Cover poster" and "Monthly recap" are saved. (2026-12-24)
 - **Text size:** make all text larger or smaller, on the computer and on the phone. (2026-12-24)
