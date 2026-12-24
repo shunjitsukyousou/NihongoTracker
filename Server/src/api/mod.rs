@@ -477,6 +477,7 @@ fn api() -> Router<App> {
         .route("/insights/digest", put(settings::digest))
         .route("/logs", post(logs::create))
         .route("/logs/preview-xp", post(logs::preview))
+        .route("/logs/check", get(logs::check))
         .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
         .route("/logs/stats/media", get(logs::title_stats))

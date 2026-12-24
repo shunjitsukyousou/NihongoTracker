@@ -3,11 +3,13 @@ interface StatsTabsProps<Id extends string> {
   tabs: readonly { id: Id; label: string; shortLabel?: string }[];
   tab: Id;
   onChange: (tab: Id) => void;
+  /** Names the group for screen readers. */
+  label?: string;
 }
 
-export default function StatsTabs<Id extends string>({ tabs, tab, onChange }: StatsTabsProps<Id>) {
+export default function StatsTabs<Id extends string>({ tabs, tab, onChange, label: name = 'Part of the statistics' }: StatsTabsProps<Id>) {
   return (
-    <div className="tabs tabs-border flex-nowrap border-b border-base-300" role="group" aria-label="Part of the statistics">
+    <div className="tabs tabs-border flex-nowrap border-b border-base-300" role="group" aria-label={name}>
       {tabs.map(({ id, label, shortLabel }) => (
         <button
           key={id}

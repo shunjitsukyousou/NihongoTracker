@@ -137,6 +137,7 @@ function getTitle(pathname: string): string | null {
   }
   if (segments[0] === 'goals') return 'Goals';
   if (segments[0] === 'log') return 'Create Log';
+  if (segments[0] === 'log-check') return 'Check your logs';
   if (segments[0] === 'session') return 'Session timer';
   return null;
 }

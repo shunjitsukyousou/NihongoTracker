@@ -90,12 +90,17 @@ fn minutes_from_chars(chars: f64, speed: Option<f64>) -> f64 {
     (chars / speed) * 60.0
 }
 
+/// The characters of a page, for the types that have pages.
+pub fn chars_per_page(kind: &str) -> Option<f64> {
+    match kind {
+        "manga" => Some(MANGA_CHARS_PER_PAGE),
+        "reading" | "light-novel" | "book" => Some(CHARS_PER_PAGE),
+        _ => None,
+    }
+}
+
 fn chars_from_pages(amounts: &Amounts) -> Option<f64> {
-    let per_page = match amounts.kind {
-        "manga" => MANGA_CHARS_PER_PAGE,
-        "reading" | "light-novel" | "book" => CHARS_PER_PAGE,
-        _ => return None,
-    };
+    let per_page = chars_per_page(amounts.kind)?;
     positive(amounts.pages).map(|pages| pages * per_page)
 }
 

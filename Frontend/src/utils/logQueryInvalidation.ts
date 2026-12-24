@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ILog } from '../types.js';
+import { invalidateSocialQueries } from './socialQueries';
 
 const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
   'light-novel': ['readingLogs'],
@@ -31,6 +32,15 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
   });
+}
+
+/** Refresh all lists and totals after an edit or a delete of saved logs. */
+export function invalidateChangedLogs(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => queryKey.some((key) => key === 'logs' || key === 'user'),
+  });
+  invalidateProgressQueries(queryClient);
+  void invalidateSocialQueries(queryClient);
 }
 
 export const invalidateLogScreenQueries = (

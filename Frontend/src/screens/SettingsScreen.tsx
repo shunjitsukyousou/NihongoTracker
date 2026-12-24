@@ -11,7 +11,7 @@ import React, {
 import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   importLogFileFn,
   updateUserFn,
@@ -96,6 +96,7 @@ import {
   UserRound,
   EyeOff,
   HelpCircle,
+  ListChecks,
   Key,
   Copy,
   Check,
@@ -2134,6 +2135,10 @@ function SettingsScreen() {
 
                       <div className="divider"></div>
 
+                      <Link to="/log-check" className="btn btn-outline w-full">
+                        <ListChecks className="h-5 w-5" />
+                        Check your logs
+                      </Link>
                       <ExportSection username={user?.username} />
                       <BackupSection />
                       <SyncSection />

@@ -355,7 +355,12 @@ export interface IUpdateLogRequest {
   /** VN only: the route of the log, or null to clear it. */
   vnRoute?: string | null;
   language?: string | null;
+  /** Replaces the marks of the log. */
+  checked?: LogMark[];
 }
+
+/** A list of the page /log-check that the owner took a log out of. */
+export type LogMark = 'odd' | 'gaps';
 
 export interface IContentMedia {
   contentId: string;
@@ -476,6 +481,7 @@ export interface ILog {
   vnRoute?: string | null;
   /** The watch or read of the title. A missing value means the first one. */
   pass?: number;
+  checked?: LogMark[];
   media?: Pick<
     IContentMedia,
     | 'contentId'

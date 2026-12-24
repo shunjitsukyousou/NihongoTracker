@@ -167,6 +167,9 @@ pub struct Log {
     /// one. Use `Log::pass` to read it.
     #[serde(default, rename = "pass", skip_serializing_if = "Option::is_none")]
     pub later_pass: Option<i64>,
+    /// The lists of `log_check.rs` that the owner took this log out of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checked: Vec<String>,
     #[serde(with = "date")]
     pub created_at: DateTime<Utc>,
     #[serde(with = "date")]

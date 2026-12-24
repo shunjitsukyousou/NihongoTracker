@@ -72,11 +72,15 @@ impl Speed {
     }
 }
 
+/// The speed of a reading log with characters and a time.
+pub fn chars_per_hour(log: &Log) -> Option<f64> {
+    let (chars, time) = (positive(log.chars)?, positive(log.time)?);
+    (category(&log.kind) == Some(Category::Reading)).then_some(chars / time * 60.0)
+}
+
 /// Checks that a reading log has a speed that a person can reach.
 pub fn has_speed(log: &Log) -> bool {
-    let (Some(chars), Some(time)) = (positive(log.chars), positive(log.time)) else { return false };
-    let speed = chars / time * 60.0;
-    category(&log.kind) == Some(Category::Reading) && (MIN_PLAUSIBLE_SPEED..=MAX_PLAUSIBLE_SPEED).contains(&speed)
+    chars_per_hour(log).is_some_and(|speed| (MIN_PLAUSIBLE_SPEED..=MAX_PLAUSIBLE_SPEED).contains(&speed))
 }
 
 fn between<'a>(

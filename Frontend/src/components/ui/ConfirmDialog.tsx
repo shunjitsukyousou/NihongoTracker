@@ -20,7 +20,7 @@ export function ConfirmDialogHost() {
       actions={
         <>
           <Button appearance="ghost" onClick={() => answer(false)}>
-            Cancel
+            {request?.cancelLabel ?? 'Cancel'}
           </Button>
           <Button
             variant={request?.destructive ? 'error' : 'primary'}
