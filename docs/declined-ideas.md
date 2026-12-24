@@ -28,6 +28,8 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Readable before you start:** garbro-rs reads the script of a VN, and the app compares it with the known words. "Pick by known words" is saved, and it uses only the Anki decks, not the script. (2026-12-22)
 - **Open in garbro-rs:** a button on the page of a VN that opens its game folder there. (2026-12-22)
 - **Tier list from your logs:** send the finished VNs to the VN tier list app. The export of scores in "Your own scores" is saved. (2026-12-22)
+- **Line of the day:** show one saved line on Home each day, with its VN. "Saved lines" is saved, and it keeps the lines on the page of the title. (2026-12-24)
+- **Owned but unread:** mark the books and VNs that the owner bought, and count the ones that wait. (2026-12-24)
 
 ## Logging
 
@@ -58,9 +60,11 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Warm-up:** three quick exercises at the start of each session. (2026-12-24)
 - **Answer key:** save the answers of a test once, and let the app mark the answers of the owner. (2026-12-24)
 - **Swipe on the phone:** swipe right for a right answer and left for a wrong one in reviews. (2026-12-24)
+- **Which book teaches you best:** compare the accuracy on one topic between the textbooks. (2026-12-24)
 
 ## Statistics and the app
 
 - **Notes on your charts:** mark a date, such as an exam week, on the charts. (2026-12-24)
 - **Copy your week:** a button that gives the week as a short text to paste. (2026-12-24)
+- **Yearbook:** a PDF of the year to keep or print, with covers, records, lines, and statistics. "Cover poster" and "Monthly recap" are saved. (2026-12-24)
 - **Text size:** make all text larger or smaller, on the computer and on the phone. (2026-12-24)
