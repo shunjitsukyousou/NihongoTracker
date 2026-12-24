@@ -17,10 +17,10 @@ use crate::store::{media_type, Change, Kind};
 use crate::{status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
-const FOUND: [&str; 19] = [
+const FOUND: [&str; 20] = [
     "_id", "contentId", "type", "title", "authors", "contentImage", "coverImage", "episodes", "episodeDuration", "chapters",
     "volumes", "runtime", "pageCount", "isAdult", "isAdultImage", "synonyms", "releaseYear", "jitenDeckId",
-    "jitenDifficulty",
+    "jitenDifficulty", "originalLanguage",
 ];
 const MAX_LENGTH_LOOKUPS: usize = 40;
 const LENGTH_LOOKUPS_AT_ONCE: usize = 4;
@@ -44,6 +44,11 @@ pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Optio
 
 fn no_answer() -> ApiError {
     ApiError::new("media.sourceUnavailable", 502, "A media source did not answer")
+}
+
+/// Asks each source for one title, for the check-up page.
+pub async fn check_sources(State(app): State<App>) -> Json<Value> {
+    Json(Value::Array(app.library.sources.check().await))
 }
 
 /// The header with the sources that did not answer, separated by commas. The search still has the
@@ -181,6 +186,7 @@ pub async fn read(
     media["mediaStatus"] = status["status"].clone();
     status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
+    media["originalLanguage"] = json!(languages::to_show(&store, kind, &id));
     Ok(Json(media))
 }
 

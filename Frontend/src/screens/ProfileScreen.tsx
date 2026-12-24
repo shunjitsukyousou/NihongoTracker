@@ -56,6 +56,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
+import { buttonClass } from '../components/ui/buttons';
 import Spinner from '../components/ui/Spinner';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import QueryError from '../components/ui/QueryError';
@@ -892,7 +893,12 @@ function ProfileScreen() {
             <>
             <div className="flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h2 className="card-title self-start">{username}'s Activity</h2>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <h2 className="card-title">{username}'s Activity</h2>
+                  <Link to="/log-check" className={buttonClass({ appearance: 'ghost', size: 'sm' })}>
+                    Check logs
+                  </Link>
+                </div>
                 <div className="dropdown dropdown-end">
                   <div
                     tabIndex={0}

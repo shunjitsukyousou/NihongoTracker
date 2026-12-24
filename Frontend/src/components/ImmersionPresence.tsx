@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getImmersionPresenceFn } from '../api/trackerApi';
+import { textLang } from '../utils/mediaTitle';
 
 const POLL_MS = 30_000;
 const TICK_MS = 15_000;
@@ -90,7 +91,9 @@ export default function ImmersionPresence({ username }: { username: string }) {
       </span>
       <span className="shrink-0 font-semibold whitespace-nowrap">{verb}</span>
       {data.mediaTitle && (
-        <span className="min-w-0 truncate">{data.mediaTitle}</span>
+        <span className="min-w-0 truncate" lang={textLang(data.mediaTitle, data.originalLanguage)}>
+          {data.mediaTitle}
+        </span>
       )}
       <span className="shrink-0 whitespace-nowrap text-white/80">
         · {duration}

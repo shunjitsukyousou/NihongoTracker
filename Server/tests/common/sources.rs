@@ -9,6 +9,9 @@ use axum::{Json, Router};
 use nihongotracker::sources::Config;
 use serde_json::{json, Value};
 
+/// VNDB gives this VN only for its ID, so no search finds it.
+pub const CHINESE_VN: &str = "v7";
+
 #[derive(Clone, Default)]
 pub struct Sources {
     requests: Arc<Mutex<Vec<String>>>,
@@ -26,7 +29,8 @@ fn anime(id: i64, native: &str, romaji: &str, episodes: Value) -> Value {
 }
 
 fn vn(id: &str) -> Value {
-    json!({ "id": id, "olang": "ja", "titles": [{ "lang": "ja", "title": format!("物語{id}"), "latin": "Monogatari" }] })
+    let language = if id == CHINESE_VN { "zh-Hans" } else { "ja" };
+    json!({ "id": id, "olang": language, "titles": [{ "lang": language, "title": format!("物語{id}"), "latin": "Monogatari" }] })
 }
 
 /// A video of an InnerTube playlist page.
@@ -142,7 +146,9 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         }
         "/vndb/vn" => {
             let text = body["filters"].to_string();
-            let ids = ["v1", "v2"].into_iter().filter(|id| text.contains("search") || text.contains(&format!("\"{id}\"")));
+            let is_asked = |id: &&str| text.contains(&format!("\"{id}\""));
+            let ids = ["v1", "v2", CHINESE_VN].into_iter();
+            let ids = ids.filter(|id| text.contains("search") && *id != CHINESE_VN || is_asked(id));
             let details = |id: &str| {
                 let mut vn = vn(id);
                 (vn["votecount"], vn["rating"]) = (json!(100), json!(75.5));

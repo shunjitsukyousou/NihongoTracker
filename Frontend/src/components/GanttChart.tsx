@@ -13,6 +13,7 @@ import {
 import { IGanttMediaItem } from '../types';
 import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
 import { getLocale } from '../utils/timezone';
+import { textLang } from '../utils/mediaTitle';
 import { useUserDataStore } from '../store/userData';
 import { plural } from '../utils/plural';
 
@@ -655,6 +656,7 @@ export default function GanttChart({
                         <span
                           className="text-xs font-semibold leading-tight truncate"
                           style={{ color: isHovered ? rowColor : undefined }}
+                          lang={textLang(item.title, item.originalLanguage)}
                         >
                           {truncate(item.title, 22)}
                         </span>
@@ -996,7 +998,10 @@ function GanttTooltip({
             />
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold leading-tight text-base-content line-clamp-2">
+            <p
+              className="text-sm font-bold leading-tight text-base-content line-clamp-2"
+              lang={textLang(item.title, item.originalLanguage)}
+            >
               {item.title}
             </p>
             {item.titleEnglish && item.titleEnglish !== item.title && (

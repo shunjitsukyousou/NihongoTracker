@@ -105,6 +105,7 @@ pub fn convert(vn: &Value, is_adult: bool) -> Value {
         "isAdult": is_adult,
         "isAdultImage": vn["image"]["sexual"].as_f64().unwrap_or(0.0) >= 1.0,
         "releaseYear": year(text(vn, "released")),
+        "originalLanguage": text(vn, "olang").and_then(languages::parse),
     }))
 }
 

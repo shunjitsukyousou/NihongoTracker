@@ -7,22 +7,35 @@ use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::Utc;
+use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::{json, Value};
 
 use super::{is_from_app, App, Body};
 use crate::error::{ApiError, Result};
+use crate::log::parse_date;
 use crate::store::{Store, LAST_SENT};
 use crate::sync::{self, GitHub};
+use crate::user;
 
-/// The time between two syncs in the background.
-const INTERVAL: Duration = Duration::from_secs(60);
-/// The longest time that the last sync can take when the app closes.
-const LAST_SYNC: Duration = Duration::from_secs(20);
+/// How often the background work looks if a sync is due.
+const CHECK_EVERY: Duration = Duration::from_secs(60);
+/// The wait after a failed sync in the background.
+const RETRY_MINUTES: i64 = 30;
 
 /// The repository, the token, and the branch, or `None` when the sync is off.
 fn settings(store: &Store) -> Option<(String, String, String)> {
     Some((store.sync_info("repository")?, store.sync_info("token")?, store.sync_info("branch")?))
+}
+
+/// Tells if the sync of the day is due: the last good one was on an earlier day of the user. "Sync
+/// now" counts too. `failed_at` is the last try in the background that failed.
+fn is_due(store: &Store, failed_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    if settings(store).is_none() || failed_at.is_some_and(|failed| (now - failed).abs() < TimeDelta::minutes(RETRY_MINUTES)) {
+        return false;
+    }
+    let rule = user::day_rule(store);
+    let last = store.sync_info("lastSyncAt").and_then(|last| parse_date(&last));
+    last.is_none_or(|last| rule.day_of(last) != rule.day_of(now))
 }
 
 impl App {
@@ -58,30 +71,18 @@ impl App {
     pub(crate) fn start_sync(&self) {
         let app = self.clone();
         tokio::spawn(async move {
+            let mut failed_at = None;
             loop {
-                if let Err(error) = app.sync_now().await {
-                    crate::problems::report(format!("Sync failed: {error}"));
+                if is_due(&app.store(), failed_at, Utc::now()) {
+                    failed_at = None;
+                    if let Err(error) = app.sync_now().await {
+                        failed_at = Some(Utc::now());
+                        crate::problems::report(format!("Sync failed: {error}"));
+                    }
                 }
-                tokio::time::sleep(INTERVAL).await;
+                tokio::time::sleep(CHECK_EVERY).await;
             }
         });
-    }
-
-    /// Sends the last changes before the app closes.
-    pub(crate) async fn sync_before_close(&self) {
-        let pending = self.store().sync_pending_count() + self.stem.pending_count();
-        if settings(&self.store()).is_none() || pending == 0 {
-            return;
-        }
-        tokio::select! {
-            result = tokio::time::timeout(LAST_SYNC, self.sync_now()) => {
-                if let Ok(Err(error)) = result {
-                    crate::problems::report(format!("Sync failed: {error}"));
-                }
-            }
-            // The next start sends the changes.
-            () = self.skip_last_sync.notified() => {}
-        }
     }
 }
 
@@ -154,4 +155,34 @@ pub fn routes() -> Router<App> {
         .route("/sync", get(status).put(connect).delete(disconnect))
         .route("/sync/run", post(run))
         .layer(from_fn(only_this_computer))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::log::date_text;
+    use crate::store::Change;
+
+    #[test]
+    fn syncs_once_on_each_day_of_the_user() {
+        let mut store = Store::in_memory().unwrap();
+        crate::user::ensure_owner(&mut store, None).unwrap();
+        let zone = crate::user::change(&store, |user| user["settings"] = json!({ "timezone": "America/Sao_Paulo", "dayStartHour": 4 }));
+        store.apply(vec![zone] as Vec<Change>).unwrap();
+        let at = |text: &str| parse_date(text).unwrap();
+        // 23:00 on March 1 in the time of the user.
+        let evening = at("2026-03-02T02:00:00Z");
+        assert!(!is_due(&store, None, evening), "the sync is off");
+        store.set_sync_info(&[("repository", Some("me/data")), ("token", Some("x")), ("branch", Some("main"))]).unwrap();
+        assert!(is_due(&store, None, evening), "this computer never synced");
+
+        store.set_sync_info(&[("lastSyncAt", Some(&date_text(&evening)))]).unwrap();
+        assert!(!is_due(&store, None, evening + TimeDelta::minutes(1)));
+        assert!(!is_due(&store, None, at("2026-03-02T06:59:00Z")), "03:59 belongs to the day before");
+        let morning = at("2026-03-02T07:00:00Z");
+        assert!(is_due(&store, None, morning), "a new day started");
+
+        assert!(!is_due(&store, Some(morning), morning + TimeDelta::minutes(29)), "a failed sync waits");
+        assert!(is_due(&store, Some(morning), morning + TimeDelta::minutes(30)));
+    }
 }

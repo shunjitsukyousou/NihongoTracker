@@ -41,7 +41,7 @@ import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { repeatingLabel } from '../utils/repeats';
 import TitleRepeats from './TitleRepeats';
 
@@ -476,7 +476,7 @@ export default function MediaHeader() {
               </div>
               <div className="min-w-0">
                 <h3 className="font-bold text-lg">Remove from your list?</h3>
-                <p className="text-sm text-base-content/70 mt-1 break-words">
+                <p className="text-sm text-base-content/70 mt-1 break-words" lang={titleLang(media)}>
                   {media.title.contentTitleNative}
                 </p>
               </div>
@@ -784,7 +784,7 @@ export default function MediaHeader() {
                 </div>
               ) : (
                 <>
-                  <h1 className="text-xl sm:text-2xl font-bold text-base-content">
+                  <h1 className="text-xl sm:text-2xl font-bold text-base-content" lang={titleLang(media)}>
                     {media?.title?.contentTitleNative}
                   </h1>
                   <div className="text-base-content text-opacity-75 mt-4 text-sm sm:text-base">

@@ -18,7 +18,7 @@ import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const REASON_LABELS = {
   tag: 'Tag',
@@ -227,7 +227,9 @@ function TasteGrid({
                   {`${item.match}% match`}
                 </span>
               </div>
-              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline">{getMediaDisplayTitle(item)}</p>
+              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline" lang={titleLang(item)}>
+                {getMediaDisplayTitle(item)}
+              </p>
               {item.rating ? (
                 <p className="inline-flex items-center gap-1 text-xs text-base-content/70">
                   <Star className="h-3 w-3" />

@@ -23,7 +23,7 @@ import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const BROWSE_SECTIONS_LABELS = {
   trending: 'Trending now',
@@ -145,7 +145,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
           </span>
         )}
       </div>
-      <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug group-hover:text-primary">
+      <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug group-hover:text-primary" lang={titleLang(item)}>
         {title}
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/70">

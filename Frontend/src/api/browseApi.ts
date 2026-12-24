@@ -45,6 +45,7 @@ export interface IBrowseItem {
   contentId: string;
   type: BrowseMediaType;
   title: IMediaDocument['title'];
+  originalLanguage?: string | null;
   contentImage: string | null;
   coverImage: string | null;
   isAdult: boolean;

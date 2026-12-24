@@ -20,7 +20,7 @@ export interface IAnkiDeck {
   pending: IAnkiPending | null;
 }
 
-interface IAnkiOverview {
+export interface IAnkiOverview {
   connected: boolean;
   error: string | null;
   ankiDecks: string[];

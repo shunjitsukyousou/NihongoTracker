@@ -10,13 +10,14 @@ use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
+use crate::library::has_language;
 use crate::log::{is_id, new_id, parse_date, Log, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
-use crate::{activity, stats, user, vn_routes};
+use crate::{activity, log_check, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -169,6 +170,13 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
 }
 
+/// The logs that look like typing errors, and the ones that miss an amount.
+pub async fn check(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let limit = params.count("limit", 20);
+    Ok(Json(log_check::report(&app.store(), params.one("oddAfter"), params.one("gapsAfter"), limit)?))
+}
+
 pub async fn log_screen(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
     let store = app.store();
     Json(stats::log_screen(&store, user::day_rule(&store), Params::new(query).one("type"), Utc::now()))
@@ -289,7 +297,10 @@ pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Va
     let store = app.store();
     let language = match languages::read(&body)? {
         Some(code) => code,
-        None => languages::for_new_log(&store, body["mediaId"].as_str()),
+        None => {
+            let id = body["mediaId"].as_str();
+            languages::for_new_log(&store, id, id.and_then(|id| store.known(id, kind)))
+        }
     };
     let (xp, breakdown) = xp::for_new_log(&store, &amounts, &language, difficulty);
     Ok(Json(json!({ "xp": xp, "xpBreakdown": breakdown })))
@@ -357,6 +368,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         date: date.unwrap_or(now),
         language: None,
         tags: read_tags(&store, &body)?.unwrap_or_default(),
+        checked: log_check::read_marks(&body)?.unwrap_or_default(),
         created_at: now,
         updated_at: now,
         kind,
@@ -367,15 +379,15 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     log.validate()?;
     log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
-    // A client that knows no languages, such as an older app, sends none.
-    let language = match languages::read(&body)? {
-        Some(code) => code,
-        None => languages::for_new_log(&store, log.media_id.as_deref()),
-    };
-    log.language = languages::stored(language);
 
     let known = log_view::media(&store, &log).filter(|media| media_type(media) == log.kind).cloned();
     let mut media = known.clone().or(found).or_else(|| new_media(&log, &body["mediaData"]));
+    // A client that knows no languages, such as an older app, sends none.
+    let language = match languages::read(&body)? {
+        Some(code) => code,
+        None => languages::for_new_log(&store, log.media_id.as_deref(), media.as_ref()),
+    };
+    log.language = languages::stored(language);
     if let Some(media) = media.as_mut().filter(|media| media["jitenDifficulty"].is_null() && new_difficulty.is_some()) {
         media["jitenDifficulty"] = json!(new_difficulty);
     }
@@ -461,6 +473,14 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     let mut store = app.store();
     let before = find(&store, &id)?.clone();
     let mut log = before.clone();
+    let marks = log_check::read_marks(&body)?;
+    // A mark alone changes no amount, so the XP and the status of the title stay.
+    if marks.is_some() && body.as_object().is_some_and(|fields| fields.len() == 1) {
+        log.checked = marks.unwrap_or_default();
+        log.updated_at = Utc::now();
+        store.apply(vec![Change::PutLog(Box::new(log.clone()))])?;
+        return Ok(Json(serde_json::to_value(&log)?));
+    }
     if let Some(description) = body["description"].as_str() {
         log.description = description.trim().into();
     }
@@ -491,6 +511,10 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     set_amounts(&mut log, &body)?;
     if body.get("vnRoute").is_some() {
         log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
+    }
+    log_check::forget_marks(&before, &mut log);
+    if let Some(marks) = marks {
+        log.checked = marks;
     }
     let saved = save_edits(&mut store, vec![before], vec![log])?;
     Ok(Json(serde_json::to_value(&saved[0])?))
@@ -569,8 +593,9 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         return Err(ApiError::new("log.noneFoundOrForbidden", 404, "Some logs were not found"));
     }
     let mut after = before.clone();
-    for log in &mut after {
+    for (old, log) in before.iter().zip(&mut after) {
         patch.iter().for_each(|change| change(log));
+        log_check::forget_marks(old, log);
     }
     let saved = save_edits(&mut store, before, after)?;
     Ok(Json(json!({ "updatedCount": saved.len() })))
@@ -622,6 +647,16 @@ pub async fn title_stats(State(app): State<App>, RawQuery(query): RawQuery) -> R
     let (kind, id) = read_title(&params)?;
     let store = app.store();
     Ok(Json(stats::of_title(&store, user::day_rule(&store), kind, id, Utc::now())))
+}
+
+/// The language that a new log of a title starts with. The log forms show it before the save.
+pub async fn language(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let (kind, id) = read_title(&params)?;
+    let is_logged = app.store().logs().any(|log| log.media_id.as_deref() == Some(id));
+    let title = if is_logged || !has_language(kind, id) { None } else { app.title_for_log(kind, id).await };
+    let language = languages::for_new_log(&app.store(), Some(id), title.as_ref());
+    Ok(Json(json!({ "language": language })))
 }
 
 /// The newest logs of one title.

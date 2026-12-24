@@ -6,7 +6,8 @@ use crate::log::Log;
 use crate::media::{name, pick};
 use crate::store::{Kind, Store};
 
-pub const LIST_MEDIA: [&str; 6] = ["contentId", "title", "contentImage", "type", "isAdult", "isAdultImage"];
+pub const LIST_MEDIA: [&str; 7] =
+    ["contentId", "title", "contentImage", "type", "isAdult", "isAdultImage", "originalLanguage"];
 
 pub fn media<'a>(store: &'a Store, log: &Log) -> Option<&'a Value> {
     store.media(log.media_id.as_deref()?, &log.kind)

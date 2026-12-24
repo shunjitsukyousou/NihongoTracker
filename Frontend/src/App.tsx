@@ -118,6 +118,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'day') return 'Day';
   if (segments[0] === 'programs') return 'Programs';
   if (segments[0] === 'anki') return 'Anki';
+  if (segments[0] === 'check-up') return 'App check-up';
   if (segments[0] === 'stem') return STEM_TITLES[segments[1]] ?? 'STEM';
 
   if (segments[0] === 'lists') {
@@ -138,6 +139,7 @@ function getTitle(pathname: string): string | null {
   }
   if (segments[0] === 'goals') return 'Goals';
   if (segments[0] === 'log') return 'Create Log';
+  if (segments[0] === 'log-check') return 'Check your logs';
   if (segments[0] === 'session') return 'Session timer';
   return null;
 }

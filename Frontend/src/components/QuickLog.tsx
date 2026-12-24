@@ -13,7 +13,9 @@ import { AxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { validateQuickLogData } from '../utils/validation';
+import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
@@ -128,7 +130,7 @@ function QuickLog({
   const [hours, setHours] = useState<number>(0);
   const [minutes, setMinutes] = useState<number>(0);
   const [contentId, setContentId] = useState<string | undefined>(undefined);
-  const language = useLogLanguage(contentId, initialValues?.language);
+  const language = useLogLanguage(contentId, logType, initialValues?.language);
   const [showTime, setShowTime] = useState<boolean>(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
@@ -520,6 +522,8 @@ function QuickLog({
       toast.error('Please fix validation errors');
       return;
     }
+    const marks = await askAboutOddLog({ type: logType, episodes, chars, pages, time: totalMinutes });
+    if (!marks) return;
 
     pendingVolumeRef.current = {
       type: logType,
@@ -564,6 +568,7 @@ function QuickLog({
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
       language: language.submitted,
+      ...marks,
     } as ICreateLog);
   }
 
@@ -708,6 +713,7 @@ function QuickLog({
                             onBlur={handleDescriptionInputBlur}
                             onChange={handleSearch}
                             value={logDescription}
+                            lang={textLang(logDescription, language.value)}
                           />
                           <div
                             ref={suggestionRef}
@@ -739,7 +745,7 @@ function QuickLog({
                                 >
                                   <a>
                                     <span className="min-w-0">
-                                      <span className="block">{group.title.contentTitleNative}</span>
+                                      <span className="block" lang={titleLang(group, language.value)}>{group.title.contentTitleNative}</span>
                                       {logType === 'book' && (
                                         <span className="block text-xs text-base-content/70">{bookDetails(group)}</span>
                                       )}

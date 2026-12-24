@@ -53,6 +53,7 @@ pub fn convert(show: &Value) -> Value {
         "episodes": (!episodes.is_empty()).then_some(episodes.len()),
         "seasons": (!episodes.is_empty()).then_some(seasons.len()),
         "isAdult": false,
+        "originalLanguage": text(show, "language").and_then(languages::of_english_name),
     }))
 }
 

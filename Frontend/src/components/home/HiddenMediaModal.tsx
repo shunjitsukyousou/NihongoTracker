@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 import { getHiddenRecentMediaFn, hideRecentMediaFn } from '../../api/trackerApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
@@ -115,7 +115,7 @@ export default function HiddenMediaModal({
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate">{title}</p>
+                  <p className="text-sm font-semibold truncate" lang={titleLang(media)}>{title}</p>
                   <p className="text-xs text-base-content/70">
                     {MEDIA_TYPE_LABELS[media.type]}
                   </p>

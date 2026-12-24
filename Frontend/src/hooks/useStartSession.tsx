@@ -18,6 +18,7 @@ function toSessionMedia(media: IMediaDocument): SessionMedia {
       contentTitleRomaji: media.title.contentTitleRomaji,
       contentTitleEnglish: media.title.contentTitleEnglish,
     },
+    originalLanguage: media.originalLanguage,
     contentImage: media.contentImage,
     coverImage: media.coverImage,
     isAdult: media.isAdult ?? false,

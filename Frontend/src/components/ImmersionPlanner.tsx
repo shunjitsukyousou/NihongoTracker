@@ -7,6 +7,7 @@ import {
 } from '../api/trackerApi';
 import { IImmersionForecast } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
+import { textLang } from '../utils/mediaTitle';
 import Button from './ui/Button';
 import ForecastModal from './ForecastModal';
 import Modal from './ui/Modal';
@@ -101,7 +102,9 @@ export default function ImmersionPlanner() {
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-bold truncate">{forecast.mediaTitle}</h3>
+                    <h3 className="font-bold truncate" lang={textLang(forecast.mediaTitle, forecast.originalLanguage)}>
+                      {forecast.mediaTitle}
+                    </h3>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       <span className={STATUS_CLASS[progress.status]}>
                         {FORECAST_STATUS_LABELS[progress.status]}

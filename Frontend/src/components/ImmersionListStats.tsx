@@ -41,7 +41,7 @@ import { Skeleton } from './ui/Skeleton';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const STATUS_ORDER: StatusFilter[] = [...MEDIA_STATUSES, 'unset'];
 
@@ -778,7 +778,7 @@ function TitlesCard({
                       )}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-medium truncate">
+                      <p className="font-medium truncate" lang={titleLang(item.media)}>
                         {getMediaDisplayTitle(item.media)}
                       </p>
                       <div className="flex items-center gap-2 flex-wrap text-xs">

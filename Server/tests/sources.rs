@@ -1,4 +1,5 @@
 //! Compares titles of the live sources with the results of the TypeScript server.
+use crate::common::sources::Sources;
 use nihongotracker::sources::{anilist, google_books, igdb, jiten, tvmaze, vndb, youtube};
 use nihongotracker::title_match::score;
 use serde_json::{json, Value};
@@ -20,8 +21,29 @@ fn plain(value: &Value) -> Value {
     }
 }
 
+/// The TypeScript server did not know the original language of a title.
 fn check(found: &Value, expected: &Value) {
-    assert_eq!(plain(found), plain(expected));
+    let mut found = found.clone();
+    let titles = if found.is_array() { found.as_array_mut().unwrap().iter_mut().collect() } else { vec![&mut found] };
+    titles.into_iter().filter_map(Value::as_object_mut).for_each(|title| drop(title.remove("originalLanguage")));
+    assert_eq!(plain(&found), plain(expected));
+}
+
+#[test]
+fn reads_the_original_language() {
+    let language = |media: Value| media["originalLanguage"].as_str().map(String::from);
+    let country = |code: &str| language(anilist::convert(&json!({ "id": 1, "countryOfOrigin": code })));
+    let found = ["JP", "CN", "TW", "KR", "US"].map(country);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("ja"), Some("zh"), Some("zh"), Some("ko"), None]);
+    let vn = |code: &str| language(vndb::convert(&json!({ "id": "v1", "olang": code }), false));
+    let found = ["ja", "zh-Hans", "pt-br"].map(vn);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("ja"), Some("zh"), Some("pt")]);
+    let show = |name: Value| language(tvmaze::convert(&json!({ "id": 1, "name": "x", "language": name })));
+    let found = [json!("Mandarin"), json!("Korean"), json!("Klingon"), Value::Null].map(show);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("zh"), Some("ko"), None, None]);
+    let book = json!({ "id": "a", "volumeInfo": { "title": "活着", "language": "zh-CN" } });
+    assert_eq!(language(google_books::convert(&book).unwrap()).as_deref(), Some("zh"));
+    assert_eq!(language(jiten::convert(&json!({ "deckId": 1, "originalTitle": "猫" }), "book")).as_deref(), Some("ja"));
 }
 
 #[test]
@@ -60,4 +82,29 @@ fn reads_youtube_addresses() {
         assert_eq!(youtube::video_id(address), None, "{address}");
     }
     assert_eq!(youtube::playlist_id("https://www.youtube.com/playlist?list=PL123").as_deref(), Some("PL123"));
+}
+
+#[tokio::test]
+async fn checks_each_source() {
+    let (sources, mut config) = Sources::start().await;
+    config.google_books_key = None;
+    let app = crate::common::server_with(nihongotracker::store::Store::in_memory().unwrap(), config);
+    let states = async || {
+        let list = crate::common::get(&app, "/media/sources/check").await;
+        let list: Vec<(String, String)> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|source| (source["name"].as_str().unwrap().into(), source["state"].as_str().unwrap().into()))
+            .collect();
+        list
+    };
+    let expect = |state: &str| {
+        ["AniList", "VNDB", "Jiten", "TVmaze", "Open Library", "Google Books", "IGDB", "YouTube"]
+            .map(|name| (name.to_string(), if ["Google Books", "IGDB"].contains(&name) { "off".into() } else { state.to_string() }))
+            .to_vec()
+    };
+    assert_eq!(states().await, expect("ok"));
+    sources.set_down(true);
+    assert_eq!(states().await, expect("failed"));
 }

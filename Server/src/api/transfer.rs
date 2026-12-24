@@ -109,6 +109,28 @@ async fn saved_backups(State(app): State<App>) -> Json<Value> {
     Json(backup::list(&app.data_folder()))
 }
 
+/// The state of the weekly backup, for the check-up page.
+fn weekly_state(app: &App) -> Value {
+    json!({
+        "problem": app.backup_problem().as_ref().map(|problem| &problem.message),
+        "newest": backup::newest_weekly(&app.data_folder()),
+    })
+}
+
+async fn weekly_status(State(app): State<App>) -> Json<Value> {
+    Json(weekly_state(&app))
+}
+
+/// Tries the weekly backup again. The answer has the problem when it fails again.
+async fn retry_weekly(State(app): State<App>) -> Json<Value> {
+    let own = app.clone();
+    let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
+    if let Ok(Err(error)) = made {
+        crate::problems::report(format!("The weekly backup failed: {error}"));
+    }
+    Json(weekly_state(&app))
+}
+
 async fn restore_saved(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
     let folder = app.data_folder();
     let file = backup::read_saved(&folder, &name)?;
@@ -128,6 +150,7 @@ async fn only_this_computer(request: Request, next: Next) -> Response {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/backup", get(backup_file).post(restore).layer(DefaultBodyLimit::max(backup::MAX_BYTES)))
+        .route("/backup/weekly", get(weekly_status).post(retry_weekly))
         .route("/backup/saved", get(saved_backups))
         .route("/backup/saved/{name}", post(restore_saved))
         .layer(from_fn(only_this_computer))

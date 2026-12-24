@@ -13,6 +13,7 @@ import { useProgramStatus } from '../hooks/useProgramStatus';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getLogTypeLabel } from '../utils/logTypes';
+import { titleLang } from '../utils/mediaTitle';
 import { useUserDataStore } from '../store/userData';
 
 /** All programs of this computer: titles and programs with a custom name. */
@@ -85,9 +86,9 @@ export default function ProgramsScreen() {
                   )}
                   <div className="min-w-0 flex-1 space-y-1">
                     {isCustom ? (
-                      <p className="truncate font-semibold" title={title}>{title}</p>
+                      <p className="truncate font-semibold" title={title} lang={titleLang(program.media)}>{title}</p>
                     ) : (
-                      <Link to={`/${program.type}/${program.mediaId}`} className="link-hover block truncate font-semibold" title={title}>
+                      <Link to={`/${program.type}/${program.mediaId}`} className="link-hover block truncate font-semibold" title={title} lang={titleLang(program.media)}>
                         {title}
                       </Link>
                     )}

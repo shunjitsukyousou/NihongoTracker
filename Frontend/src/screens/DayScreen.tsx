@@ -24,7 +24,7 @@ import { parseDateValue } from '../utils/dateInput';
 import { planDay, type DayBlock } from '../utils/dayBlocks';
 import { logLanguage } from '../utils/immersionLanguages';
 import { KEEP_SCROLL } from '../utils/keepScroll';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, textLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
 import { getLocale } from '../utils/timezone';
 
@@ -49,9 +49,10 @@ function shownLog(log: ILog): Shown {
   const { media, type, description } = log;
   const label = MEDIA_TYPE_LABELS[type];
   const { icon: Icon, color, bgColor, accentColor } = mediaTypeConfig(type);
+  const title = getMediaDisplayTitle(media, log.mediaTitle || description || label);
   return {
-    title: getMediaDisplayTitle(media, log.mediaTitle || description || label),
-    lang: logLanguage(log),
+    title,
+    lang: textLang(title, media?.originalLanguage || logLanguage(log)),
     label,
     to: media?.contentId ? `/${encodeURIComponent(media.type ?? type)}/${encodeURIComponent(media.contentId)}` : undefined,
     icon: <Icon className={`h-4 w-4 shrink-0 ${color}`} aria-hidden="true" />,

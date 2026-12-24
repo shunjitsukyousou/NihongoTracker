@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { addLog, choose, expect, test } from './test';
 
 test('adds a language and shows its statistics alone', async ({ page, request }) => {
@@ -70,4 +71,34 @@ test('shows one language beside STEM', async ({ page, request }) => {
   await kind.getByRole('button', { name: 'Both', exact: true }).click();
   await chinese.click();
   await expect(page.locator('[data-tip*="(today)"]')).toHaveAttribute('data-tip', /: 2 h 30 min: Chinese 2 h, STEM 30 min/);
+});
+
+test('suggests the language of the title in the log form', async ({ page, request }) => {
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  const book = { type: 'book', mediaId: 'test-1', mediaData: { contentTitleNative: '活着' } };
+  await addLog(request, { ...book, time: 60, language: 'zh' });
+  await page.goto('/');
+  await page.getByRole('article', { name: '活着' }).getByRole('button', { name: 'Log 活着' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Chinese', exact: true })).toBeVisible();
+});
+
+test('shows Chinese titles in a Chinese font', async ({ page, request }) => {
+  const fontOf = (title: Locator) => title.evaluate((element) => getComputedStyle(element).fontFamily);
+  const title = (name: string) => page.getByRole('article', { name }).getByRole('link', { name, exact: true }).first();
+  const book = (id: string, name: string) => ({ type: 'book', time: 60, mediaId: id, mediaData: { contentTitleNative: name } });
+  await addLog(request, { ...book('test-1', '骨与直'), language: 'zh' });
+  await addLog(request, book('test-2', '骨と直'));
+  await page.goto('/');
+
+  const chinese = title('骨与直');
+  await expect(chinese).toBeVisible();
+  await expect(page.locator('[lang="zh"]').filter({ has: chinese })).not.toHaveCount(0);
+  expect(await fontOf(chinese)).toContain('Microsoft YaHei');
+  expect(await fontOf(chinese)).not.toContain('Noto Sans JP');
+  expect(await fontOf(title('骨と直'))).toContain('Noto Sans JP');
+
+  await page.goto('/book/test-1');
+  const heading = page.getByRole('heading', { level: 1, name: '骨与直' });
+  await expect(heading).toHaveAttribute('lang', 'zh');
+  expect(await fontOf(heading)).toContain('Microsoft YaHei');
 });

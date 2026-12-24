@@ -11,6 +11,7 @@ import {
 } from '../../api/programsApi';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { titleLang } from '../../utils/mediaTitle';
 import { useProgramForm } from '../../hooks/useProgramForm';
 import { ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
@@ -67,7 +68,7 @@ export default function ProgramModal({ open, onClose, media, program, canPick, t
     <Modal
       open={open}
       onClose={onClose}
-      title={`Program for ${media.title.contentTitleNative}`}
+      title={<>Program for <span lang={titleLang(media)}>{media.title.contentTitleNative}</span></>}
     >
       <form className="space-y-2" onSubmit={submit}>
         <ProgramPathField program={form} canPick={canPick} />

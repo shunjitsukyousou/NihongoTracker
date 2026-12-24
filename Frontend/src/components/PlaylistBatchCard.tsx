@@ -25,6 +25,8 @@ import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { logLanguage } from '../utils/immersionLanguages';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
 
 const PAGE_SIZE = 10;
@@ -144,6 +146,9 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   const playlistTitle =
     representative.playlistBatchTitle ?? 'Playlist';
 
+  const language = logLanguage(representative);
+  const playlistLang = textLang(playlistTitle, language);
+
   // Aggregate stats
   const totalXp = logs.reduce((sum, l) => sum + l.xp, 0);
   const totalTime = logs.reduce((sum, l) => sum + (l.time ?? 0), 0);
@@ -248,11 +253,12 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 <h2
                   className="font-bold text-base leading-tight text-base-content group-hover:text-primary transition-colors duration-200"
                   title={playlistTitle}
+                  lang={playlistLang}
                 >
                   {playlistTitle}
                 </h2>
                 {channelName && (
-                  <p className="text-sm text-base-content/70 mt-1 leading-tight">
+                  <p className="text-sm text-base-content/70 mt-1 leading-tight" lang={titleLang(representative.media, language)}>
                     {channelName}
                   </p>
                 )}
@@ -348,6 +354,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                   <h3
                     id="playlist-modal-title"
                     className="font-bold text-lg leading-tight truncate"
+                    lang={playlistLang}
                   >
                     {playlistTitle}
                   </h3>

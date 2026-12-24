@@ -5,6 +5,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
 use crate::insights::has_speed;
+use crate::languages;
 use crate::log::{category, date_text, Category, Log};
 use crate::media;
 use crate::stats::{minutes, number};
@@ -73,7 +74,8 @@ pub fn list(store: &Store, filter: &str) -> Value {
             .filter(|((found, _), _)| *found == kind)
             .filter_map(|((_, id), logs)| {
                 let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).unwrap_or(&Value::Null);
-                let entry = entry(store.known(id, kind)?, status, logs);
+                let mut entry = entry(store.known(id, kind)?, status, logs);
+                entry["originalLanguage"] = json!(languages::to_show(store, kind, id));
                 let shown = status["hiddenFromList"] != true
                     && matches(filter, entry["mediaStatus"].as_str(), entry["isCompleted"] == true);
                 shown.then_some(entry)

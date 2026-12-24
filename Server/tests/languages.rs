@@ -1,4 +1,8 @@
-use crate::common::{add, call, get, new_server};
+use crate::common::sources::{Sources, CHINESE_VN};
+use crate::common::{add, app_with, call, get, new_server, server_with};
+use nihongotracker::api::router;
+use nihongotracker::catalogue::Catalogue;
+use nihongotracker::store::{Change, Store};
 use serde_json::{json, Value};
 
 fn language(log: &Value) -> &str {
@@ -33,6 +37,103 @@ async fn chooses_the_language_of_a_new_log() {
     assert_eq!(language(&add(&app, json!({ "type": "audio", "time": 10, "language": "JA" })).await), "ja");
     let (status, _) = call(&app, "POST", "/logs", json!({ "type": "audio", "time": 10, "language": "日本語" })).await;
     assert_eq!(status, 400);
+}
+
+/// The first log of a title starts in the original language of the title, when the user learns it.
+#[tokio::test]
+async fn uses_the_original_language_of_a_new_title() {
+    let (sources, config) = Sources::start().await;
+    let app = server_with(Store::in_memory().unwrap(), config);
+    let path = format!("/logs/language?type=vn&mediaId={CHINESE_VN}");
+    let chinese = json!({ "type": "vn", "time": 10, "mediaId": CHINESE_VN });
+    assert_eq!(get(&app, &path).await["language"], "ja", "the user does not learn Chinese");
+
+    call(&app, "PUT", "/users/me/immersion-languages", json!({ "languages": ["en", "ja", "zh"] })).await;
+    assert_eq!(get(&app, &path).await["language"], "zh");
+    assert_eq!(get(&app, "/logs/language?type=vn&mediaId=v1").await["language"], "ja");
+    assert_eq!(get(&app, "/logs/language?type=vn&mediaId=v99").await["language"], "en", "VNDB has no such VN");
+    sources.take("/");
+    assert_eq!(get(&app, "/logs/language?type=video&mediaId=UC1").await["language"], "en");
+    assert_eq!(sources.take("/"), 0, "a channel has no language to ask for");
+    assert_eq!(call(&app, "GET", "/logs/language?type=vn", Value::Null).await.0, 400);
+
+    // The choice of the user wins, and the newest log of the title wins after it.
+    assert_eq!(language(&add(&app, chinese.clone()).await), "zh");
+    let mut in_japanese = chinese.clone();
+    in_japanese["language"] = json!("ja");
+    assert_eq!(language(&add(&app, in_japanese).await), "ja");
+    assert_eq!(get(&app, &path).await["language"], "ja");
+    assert_eq!(language(&add(&app, chinese).await), "ja");
+}
+
+/// The screens choose the font of a title by its language. YouTube gives none, so the channel gets
+/// the one of its log.
+#[tokio::test]
+async fn gives_the_language_of_each_title() {
+    let (_sources, config) = Sources::start().await;
+    let app = server_with(Store::in_memory().unwrap(), config);
+    add(&app, json!({ "type": "vn", "time": 20, "mediaId": CHINESE_VN })).await;
+    let channel = json!({ "type": "video", "time": 10, "mediaId": "UC9", "language": "zh", "mediaData": { "contentTitleNative": "频道" } });
+    add(&app, channel).await;
+    let program = if cfg!(windows) { "C:\\game.exe" } else { "/game.exe" };
+    let body = json!({ "path": program, "media": { "title": { "contentTitleNative": "物語" } } });
+    call(&app, "PUT", &format!("/programs/vn/{CHINESE_VN}"), body).await;
+    let favorite = json!({ "favorites": [{ "mediaId": CHINESE_VN, "mediaType": "vn" }] });
+    let (status, favorites) = call(&app, "PATCH", "/users/favorites", favorite).await;
+    assert_eq!(status, 200, "{favorites}");
+    call(&app, "PATCH", "/users/settings/hidden-media", json!({ "action": "add", "mediaId": "UC9" })).await;
+    let session = json!({ "sharing": true, "active": true, "mediaTitle": "频道", "mediaType": "video", "mediaId": "UC9" });
+    call(&app, "PUT", "/users/me/immersion-presence", session).await;
+
+    let logs = get(&app, "/users/learner/logs?type=vn").await;
+    assert_eq!(logs[0]["media"]["originalLanguage"], "zh", "{logs}");
+    for (path, place) in [
+        ("/media/video/UC9", ""),
+        ("/users/learner/gantt", "/0"),
+        ("/users/learner/gantt", "/1"),
+        ("/users/learner/stats?topMedia=2", "/topMedia/0"),
+        ("/users/learner/stats?topMedia=2", "/topMedia/1"),
+        ("/users/learner/wrapped", "/topRead/0"),
+        ("/users/learner/current-media", "/0"),
+        ("/users/learner/immersionlist", "/vn/0"),
+        ("/users/learner/immersionlist", "/video/0"),
+        ("/users/learner", "/favorites/0/media"),
+        ("/users/settings/hidden-media", "/0"),
+        ("/users/learner/immersion-presence", ""),
+        ("/programs", "/0/media"),
+    ] {
+        let answer = get(&app, path).await;
+        assert_eq!(answer.pointer(place).unwrap_or(&Value::Null)["originalLanguage"], "zh", "{path}{place}: {answer}");
+    }
+}
+
+/// A title from an older version has no language, and the repair adds it.
+#[tokio::test]
+async fn adds_the_original_language_to_older_titles() {
+    let mut store = Store::in_memory().unwrap();
+    let title = |id: &str, kind: &str| json!({ "_id": id, "contentId": id, "type": kind, "title": { "contentTitleNative": "x" } });
+    store.keep(title(CHINESE_VN, "vn"));
+    let (sources, config) = Sources::start().await;
+    let app = app_with(store, config, Catalogue::in_memory());
+    let page = router(app.clone(), None);
+    add(&page, json!({ "type": "vn", "time": 10, "mediaId": "v1" })).await;
+    // `v99` has a log, but VNDB does not know it.
+    add(&page, json!({ "type": "vn", "time": 10, "mediaId": "v99", "mediaData": { "contentTitleNative": "x" } })).await;
+    let logged = app.store().title("v1", "vn").cloned().unwrap();
+    assert_eq!(logged["originalLanguage"], "ja");
+    let mut older = logged.clone();
+    older.as_object_mut().unwrap().shift_remove("originalLanguage");
+    app.store().apply(vec![Change::PutMedia(older)]).unwrap();
+
+    app.repair().await;
+    assert_eq!(app.store().title("v1", "vn"), Some(&logged), "only the language changes");
+    let kept = app.store().known(CHINESE_VN, "vn").cloned().unwrap();
+    assert_eq!((&kept["originalLanguage"], &kept["title"]["contentTitleNative"]), (&json!("zh"), &json!("x")));
+    assert!(app.store().title(CHINESE_VN, "vn").is_none(), "a title without logs stays in the cache");
+    assert!(app.store().title("v99", "vn").unwrap()["originalLanguage"].is_null());
+    sources.take("/");
+    app.repair().await;
+    assert_eq!(sources.take("/vndb"), 0, "the server asks once for a title without a language");
 }
 
 #[tokio::test]
