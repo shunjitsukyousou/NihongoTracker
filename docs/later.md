@@ -247,7 +247,6 @@ The goals share one page, and the rewards share one animation.
 
 These depend on nothing urgent, and they get better with more data.
 
-- [ ] **Cover poster:** one picture with the cover of each title that the owner finished in a year, to save or share. Wrapped can already export its card as a picture and share it, so the poster can use the same steps. It counts the finished titles of the year, but its answer has no list of them. A title that was finished twice must show once, and the poster must follow the setting that blurs adult covers.
 - [ ] **Bookshelf view:** show the finished titles as spines on a shelf, thicker for a longer title. Today the list has a grid of covers and a view with rows. No source has a picture of a spine, so the app must draw it from the title and the average color of the cover, which the server can already compute. The list has the time and the characters of the logs for the thickness, but watched titles need another measure than read ones.
 - [ ] **Colors from the cover:** the app takes its colors from the title that the owner reads now, with a switch to turn it off. The server already computes the average color of a cover for the title page, and a custom theme already sets the colors of the app from five values. An average is often gray, so the theme needs a stronger color of the cover, with enough contrast for the text. The profile already knows the current titles.
 

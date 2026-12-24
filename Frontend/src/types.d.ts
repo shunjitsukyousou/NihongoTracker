@@ -555,12 +555,12 @@ export interface IWrappedMedia {
 }
 
 /** What a card needs to show a title. */
-export type StoryMedia = Omit<IWrappedMedia, 'time' | 'xp'>;
+export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
-  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: StoryMedia | null }
-  | { kind: 'firstFinished'; type: ILog['type']; media: StoryMedia }
+  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
+  | { kind: 'firstFinished'; type: ILog['type']; media: TitleCard }
   /** The highest new level of the day. */
   | { kind: 'level'; level: number }
 );
@@ -616,6 +616,8 @@ export interface IWrappedStats {
   lastMedia: IWrappedMedia | null;
   genres: { genre: string; time: number }[];
   completed: { total: number; byType: Record<string, number> };
+  /** The titles that the owner finished, in this order. A title is in the list once. */
+  finished: TitleCard[];
   achievementsUnlocked: number;
 }
 
