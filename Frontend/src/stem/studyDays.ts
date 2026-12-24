@@ -23,12 +23,21 @@ export const dayOf = (date: Date | string, { timezone, dayStartHour }: DayRule) 
 const weekStart = (today: string, { weekStartsOn }: DayRule) =>
   addDays(today, -((parseDateValue(today)!.getDay() - weekStartsOn + 7) % 7));
 
+/** The first moment of a day, after the start hour of the days. */
+function startOf(day: string, { timezone, dayStartHour }: Omit<DayRule, 'weekStartsOn'>): string {
+  return zonedDayTimeToUtc(day, `${String(dayStartHour).padStart(2, '0')}:00`, timezone).toISOString();
+}
+
+/** The first moment of a day and of the next one. */
+export const dayMoments = (day: string, rule: Omit<DayRule, 'weekStartsOn'>) => ({
+  from: startOf(day, rule),
+  to: startOf(addDays(day, 1), rule),
+});
+
 /** The first moment of this week and of the next one. */
 export function weekRange(now: Date, rule: DayRule): { from: string; to: string } {
   const start = weekStart(dayOf(now, rule), rule);
-  const hour = `${String(rule.dayStartHour).padStart(2, '0')}:00`;
-  const moment = (day: string) => zonedDayTimeToUtc(day, hour, rule.timezone).toISOString();
-  return { from: moment(start), to: moment(addDays(start, 7)) };
+  return { from: startOf(start, rule), to: startOf(addDays(start, 7), rule) };
 }
 
 export interface StudyNumbers {

@@ -12,6 +12,7 @@ import ActivityList from './home/ActivityList';
 import ContinueList from './home/ContinueList';
 import LevelPicks from './home/LevelPicks';
 import MonthCard from './home/MonthCard';
+import OnThisDay from './home/OnThisDay';
 import TodayCard from './home/TodayCard';
 import WaitingRow from './home/WaitingRow';
 import PageContainer from './ui/PageContainer';
@@ -55,6 +56,7 @@ export default function Dashboard() {
         <ActivityList />
         <div className="min-w-0 space-y-8">
           <MonthCard />
+          <OnThisDay />
           {scope !== 'stem' && <LevelPicks />}
         </div>
       </div>

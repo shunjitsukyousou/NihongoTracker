@@ -256,8 +256,6 @@ The goals share one page, and the rewards share one animation.
 
 These depend on nothing urgent, and they get better with more data.
 
-- [ ] **On this day:** a small card on Home with what the owner read, watched, or studied on this day a year ago, and in the years before. The list of logs can already be read for one day on both sides, so this needs no new data. Without a log on that day, the card must not show. With one language or only STEM selected, it follows the switch on Home.
-  - Small.
 - [ ] **Monthly recap:** a small Wrapped for each month, for the languages, for STEM, and for both. Today Wrapped covers only a year. The monthly digest is a short notification that opens Insights, and Insights compares two periods in tables and bars. The digest could open the recap instead.
 - [ ] **Your story:** one page with the big moments in order, such as the first log, the first finished VN, and each new level. The logs and the finish dates of the titles are already there, and Wrapped already computes the level on a past date. The activity feed has names for finished titles and levels, but makes no entries for them. The moments must come from the logs each time, because a changed log can move them. Logs without a date have no place in the order. Decide if STEM moments are on the same page.
   - The owner must decide if STEM moments are on the same page.
