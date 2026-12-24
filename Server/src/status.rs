@@ -1,5 +1,6 @@
 //! The status of a title in the immersion list. Logs start a title and can complete it.
-use std::collections::BTreeSet;
+//! A repeat (a rewatch or a reread) is a new pass of the title, and each log keeps its pass.
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -10,11 +11,71 @@ use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
 
 pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
-
 pub const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
+const MAX_REPEATS: i64 = 999;
 
 pub fn key(kind: &str, media_id: &str) -> String {
     format!("{kind}:{media_id}")
+}
+
+/// The current pass of a title: 1 for the first watch or read, 2 for the first repeat.
+pub fn pass_of(status: Option<&Value>) -> i64 {
+    status.and_then(|status| status["pass"].as_i64()).unwrap_or(1).max(1)
+}
+
+pub fn current_pass(store: &Store, kind: &str, media_id: &str) -> i64 {
+    pass_of(store.document(Kind::MediaStatus, &key(kind, media_id)))
+}
+
+/// The pass that a title had on a date.
+pub fn pass_on(status: Option<&Value>, date: DateTime<Utc>) -> i64 {
+    let Some(status) = status else { return 1 };
+    let earlier = status["finished"].as_array().into_iter().flatten();
+    let starts = earlier.chain([status]).map(|pass| pass["startedAt"].as_str().and_then(parse_date));
+    let started = starts.enumerate().filter(|(_, start)| start.is_some_and(|start| start <= date));
+    started.last().map_or(1, |(index, _)| index as i64 + 1)
+}
+
+/// The titles in a later pass, to select the logs of the current pass of many titles.
+pub struct Passes<'a>(HashMap<(&'a str, &'a str), i64>);
+
+impl<'a> Passes<'a> {
+    pub fn read(store: &'a Store) -> Self {
+        let later = store.documents(Kind::MediaStatus).filter(|status| pass_of(Some(status)) > 1);
+        Self(later.filter_map(|status| {
+            Some(((status["type"].as_str()?, status["mediaId"].as_str()?), pass_of(Some(status))))
+        }).collect())
+    }
+
+    pub fn has_current(&self, log: &Log) -> bool {
+        let title = (log.kind.as_str(), log.media_id.as_deref().unwrap_or_default());
+        self.0.get(&title).is_none_or(|pass| log.pass() >= *pass)
+    }
+}
+
+/// The dates on which the user finished a title, oldest first.
+pub fn finishes(status: &Value) -> Vec<DateTime<Utc>> {
+    let earlier = status["finished"].as_array().into_iter().flatten();
+    let current = Some(status).filter(|status| status["completed"] == true);
+    earlier.chain(current).filter_map(|pass| pass["completedAt"].as_str().and_then(parse_date)).collect()
+}
+
+fn earlier_passes(status: &Value) -> i64 {
+    status["finished"].as_array().map_or(0, |finished| finished.len() as i64)
+}
+
+/// The repeats that this app saw. A repeat counts when the user finishes it.
+fn tracked_repeats(status: &Value) -> i64 {
+    (earlier_passes(status) + i64::from(status["completed"] == true) - 1).max(0)
+}
+
+/// Adds the pass and the repeats of a title to an answer.
+pub fn add_repeats(body: &mut Value, status: &Value) {
+    let untracked = status["untrackedRepeats"].as_i64().unwrap_or(0);
+    body["pass"] = json!(pass_of(Some(status)));
+    body["repeatCount"] = json!(tracked_repeats(status) + untracked);
+    body["trackedRepeats"] = json!(tracked_repeats(status));
+    body["finishDates"] = json!(finishes(status).iter().map(date_text).collect::<Vec<_>>());
 }
 
 pub fn is_completed(store: &Store, log: &Log) -> bool {
@@ -77,8 +138,10 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
     if kind != "video" && status["status"].is_null() && status["completed"] != true {
         status["status"] = json!("in_progress");
     }
+    let pass = pass_of(Some(&status));
     let logs = store.logs().filter(|other| other.kind == kind && other.media_id.as_deref() == Some(id));
-    let status = evaluate(status, is_finished(kind, media, logs.chain(new)));
+    let logs = logs.chain(new).filter(|log| log.pass() >= pass);
+    let status = evaluate(status, is_finished(kind, media, logs));
     Some(Change::Put(Kind::MediaStatus, key, status))
 }
 
@@ -94,7 +157,9 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
         let key = key(kind, id);
         let status = store.document(Kind::MediaStatus, &key)?;
         let logs = store.logs().filter(|log| !changed.contains(log.id.as_str())).chain(after);
-        let logs = logs.filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id));
+        let pass = pass_of(Some(status));
+        let is_current = |log: &&Log| log.kind == kind && log.media_id.as_deref() == Some(id) && log.pass() >= pass;
+        let logs = logs.filter(is_current);
         let result = evaluate(status.clone(), is_finished(kind, store.media(id, kind), logs));
         (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
     };
@@ -149,16 +214,95 @@ pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
             None => return invalid("immersionList.invalidStatus", "Invalid status value"),
         },
     };
-    let completed = wanted == Some("completed");
     let date = body["completedAt"].as_str().and_then(parse_date).unwrap_or_else(Utc::now);
     let key = key(&kind, &id);
     let status = chosen(store, &kind, &id, wanted, date);
     store.apply(vec![Change::Put(Kind::MediaStatus, key, status.clone())])?;
-    Ok(json!({
-        "mediaId": id, "type": kind, "status": status["status"], "isCompleted": completed,
-        "completedAt": status["completedAt"], "autoCompleteSuppressed": status["autoCompleteSuppressed"],
-        "newAchievements": [],
-    }))
+    Ok(answer(&status))
+}
+
+fn answer(status: &Value) -> Value {
+    let mut body = json!({
+        "mediaId": status["mediaId"], "type": status["type"], "status": status["status"],
+        "isCompleted": status["completed"] == true, "completedAt": status["completedAt"],
+        "autoCompleteSuppressed": status["autoCompleteSuppressed"], "newAchievements": [],
+    });
+    add_repeats(&mut body, status);
+    body
+}
+
+fn saved(store: &Store, kind: &str, media_id: &str) -> Result<Value> {
+    let missing = || ApiError::new("immersionList.mediaNotFound", 404, "Media not found in your immersion list");
+    store.document(Kind::MediaStatus, &key(kind, media_id)).cloned().ok_or_else(missing)
+}
+
+/// Starts a finished title again. Its logs stay, and new logs belong to the new pass.
+pub fn start_again(store: &mut Store, kind: &str, media_id: &str) -> Result<Value> {
+    let mut status = saved(store, kind, media_id)?;
+    if status["completed"] != true {
+        return Err(ApiError::new("immersionList.notCompleted", 409, "Only a completed title can start again"));
+    }
+    let pass = pass_of(Some(&status));
+    let mut finished = status["finished"].as_array().cloned().unwrap_or_default();
+    finished.push(json!({ "startedAt": status["startedAt"], "completedAt": status["completedAt"] }));
+    status["finished"] = json!(finished);
+    status["pass"] = json!(pass + 1);
+    status["startedAt"] = json!(date_text(&Utc::now()));
+    status["status"] = json!("in_progress");
+    status["completed"] = json!(false);
+    status["completedAt"] = Value::Null;
+    status["autoCompleteSuppressed"] = json!(false);
+    status["hiddenFromList"] = json!(false);
+    store.apply(vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())])?;
+    Ok(answer(&status))
+}
+
+/// Goes back to the finished pass before an open one. The logs of the open pass move to it.
+pub fn cancel_repeat(store: &mut Store, kind: &str, media_id: &str) -> Result<Value> {
+    let mut status = saved(store, kind, media_id)?;
+    let mut finished = status["finished"].as_array().cloned().unwrap_or_default();
+    let before = finished.pop().filter(|_| status["completed"] != true);
+    let Some(before) = before else {
+        return Err(ApiError::new("immersionList.noRepeat", 409, "This title has no open repeat"));
+    };
+    let pass = pass_of(Some(&status));
+    status["pass"] = json!(pass - 1);
+    status["finished"] = json!(finished);
+    status["startedAt"] = before["startedAt"].clone();
+    status["status"] = json!("completed");
+    status["completed"] = json!(true);
+    status["completedAt"] = before["completedAt"].clone();
+    status["autoCompleteSuppressed"] = json!(false);
+    status["hiddenFromList"] = json!(false);
+
+    let now = Utc::now();
+    let mut changes = vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())];
+    let is_open = |log: &&Log| log.kind == kind && log.media_id.as_deref() == Some(media_id) && log.pass() >= pass;
+    changes.extend(store.logs().filter(is_open).map(|log| {
+        let mut log = log.clone();
+        log.set_pass(pass - 1);
+        log.updated_at = now;
+        Change::PutLog(Box::new(log))
+    }));
+    changes.extend(crate::forecasts::move_to_pass(store, media_id, kind, pass, pass - 1));
+    store.apply(changes)?;
+    Ok(answer(&status))
+}
+
+/// Sets the repeats of a title, with the ones from before the user had this app.
+pub fn set_repeats(store: &mut Store, kind: &str, media_id: &str, count: &Value) -> Result<Value> {
+    let mut status = saved(store, kind, media_id)?;
+    if finishes(&status).is_empty() {
+        return Err(ApiError::new("immersionList.notCompleted", 409, "Only a completed title can have repeats"));
+    }
+    let tracked = tracked_repeats(&status);
+    let Some(count) = count.as_i64().filter(|count| (tracked..=MAX_REPEATS).contains(count)) else {
+        let message = format!("Enter a whole number from {tracked} to {MAX_REPEATS}");
+        return Err(ApiError::new("immersionList.invalidRepeatCount", 400, message));
+    };
+    status["untrackedRepeats"] = json!(count - tracked);
+    store.apply(vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())])?;
+    Ok(answer(&status))
 }
 
 /// Takes a title off the immersion list. `None` means that the list does not have it.

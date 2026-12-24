@@ -255,6 +255,11 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             updated_at: now,
             ..Log::default()
         };
+        if let Some(id) = log.media_id.as_deref() {
+            let status = store.document(Kind::MediaStatus, &crate::status::key(&log.kind, id));
+            let pass = crate::status::pass_on(status, date);
+            log.set_pass(pass);
+        }
         if log.validate().is_err() {
             failed += 1;
             continue;

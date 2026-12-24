@@ -26,6 +26,10 @@ export const writeLastLoggedVolume = (
   );
 };
 
+/** A repeat of a series starts at its first volume again. */
+export const forgetLastLoggedVolume = (type: 'manga' | 'light-novel', mediaId: string) =>
+  localStorage.removeItem(getLastLoggedVolumeKey(type, mediaId));
+
 const parseVolumeNumberFromTitle = (
   title: string | null | undefined
 ): number | null => {

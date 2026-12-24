@@ -36,6 +36,7 @@ import RelatedTitles from '../components/RelatedTitles';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { igdbLink } from '../utils/igdbLink';
+import { currentPassLogs, repeatingLabel } from '../utils/repeats';
 
 const difficultyLevels = [
   ['Beginner', '#4caf50'],
@@ -196,6 +197,8 @@ function MediaDetails() {
 
   // Memoize arrays to prevent recalculation
   const logsArray = Array.isArray(logs) ? (logs as ILog[]) : [];
+  // The progress counts only the current watch or read.
+  const passLogs = currentPassLogs(logsArray, mediaDocument?.pass);
   const isLoading = logsLoading;
 
   const startTimestamp = dateRange?.startDate
@@ -288,10 +291,14 @@ function MediaDetails() {
       (acc, log) => acc + (log.chars ?? 0),
       0
     );
+    const passCharsRead = passLogs.reduce(
+      (acc, log) => acc + (log.chars ?? 0),
+      0
+    );
     const totalCharCount = mediaDocument?.jiten?.mainDeck.characterCount || 0;
     const totalSeriesVolumes =
       mediaDocument?.volumes ?? mediaDocument?.jiten?.subDecks?.length ?? 0;
-    const latestVolumeLog = sortedLogs.find(
+    const latestVolumeLog = currentPassLogs(sortedLogs, mediaDocument?.pass).find(
       (log) => typeof log.volume === 'number' && log.volume > 0
     );
     const baseVolume = latestVolumeLog?.volume
@@ -305,7 +312,7 @@ function MediaDetails() {
       ? getDeckForVolume(mediaDocument?.jiten?.subDecks, baseVolume)
       : undefined;
     const baseVolumeCharsRead = baseVolume
-      ? logsArray
+      ? passLogs
           .filter((log) => log.volume === baseVolume)
           .reduce((acc, log) => acc + (log.chars ?? 0), 0)
       : 0;
@@ -328,7 +335,7 @@ function MediaDetails() {
       : undefined;
 
     const currentVolumeCharsRead = currentVolume
-      ? logsArray
+      ? passLogs
           .filter((log) => log.volume === currentVolume)
           .reduce((acc, log) => acc + (log.chars ?? 0), 0)
       : 0;
@@ -344,7 +351,7 @@ function MediaDetails() {
 
     const readingPercentage =
       totalCharCount > 0
-        ? Math.min((totalCharsRead / totalCharCount) * 100, 100)
+        ? Math.min((passCharsRead / totalCharCount) * 100, 100)
         : 0;
 
     // Calculate reading speed (chars per hour) and estimated time to finish
@@ -364,7 +371,7 @@ function MediaDetails() {
     const recentReadingSpeed =
       recentTime && recentTime > 0 ? (recentCharsRead / recentTime) * 60 : 0; // chars per hour
 
-    const remainingChars = Math.max(totalCharCount - totalCharsRead, 0);
+    const remainingChars = Math.max(totalCharCount - passCharsRead, 0);
     const recentEstimatedTimeToFinish =
       recentReadingSpeed > 0 ? remainingChars / recentReadingSpeed : 0; // in hours
     const recentEstimatedTimeToFinishCurrentVolume =
@@ -377,6 +384,7 @@ function MediaDetails() {
       totalXp,
       totalTime,
       totalCharsRead,
+      passCharsRead,
       totalCharCount,
       totalSeriesVolumes,
       currentVolume,
@@ -399,6 +407,7 @@ function MediaDetails() {
     totalXp,
     totalTime,
     totalCharsRead,
+    passCharsRead,
     totalCharCount,
     totalSeriesVolumes,
     currentVolume,
@@ -437,7 +446,7 @@ function MediaDetails() {
     readingPercentage >= 100;
   const isAutoCompleteSuppressed =
     mediaDocument?.autoCompleteSuppressed ?? false;
-  const totalEpisodesWatched = logsArray.reduce(
+  const totalEpisodesWatched = passLogs.reduce(
     (acc, log) => acc + (log.episodes ?? 0),
     0
   );
@@ -468,7 +477,10 @@ function MediaDetails() {
       case 'planning':
         return { label: 'Planning', className: 'badge-info' };
       case 'in_progress':
-        return { label: 'In progress', className: 'badge-outline' };
+        return {
+          label: repeatingLabel(mediaDocument) ?? 'In progress',
+          className: 'badge-outline',
+        };
       default:
         return logsArray.length > 0
           ? { label: 'In progress', className: 'badge-outline' }
@@ -479,7 +491,7 @@ function MediaDetails() {
     isVolumeBasedMedia && currentVolumeCharCount > 0;
   const progressCharsRead = isVolumeBasedMedia
     ? currentVolumeCharsRead
-    : totalCharsRead;
+    : passCharsRead;
   const progressTotalChars = isVolumeBasedMedia
     ? currentVolumeCharCount
     : totalCharCount;
@@ -505,7 +517,7 @@ function MediaDetails() {
       return;
     }
 
-    const mediaKey = `${mediaDocument.type}:${mediaDocument.contentId}`;
+    const mediaKey = `${mediaDocument.type}:${mediaDocument.contentId}:${mediaDocument.pass ?? 1}`;
     if (autoCompletionTriggerRef.current === mediaKey) {
       return;
     }
@@ -521,6 +533,7 @@ function MediaDetails() {
     autoCompleteMedia,
     mediaDocument?.contentId,
     mediaDocument?.type,
+    mediaDocument?.pass,
     shouldAutoCompleteMedia,
   ]);
 

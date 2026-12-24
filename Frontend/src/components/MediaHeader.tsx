@@ -42,6 +42,8 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { repeatingLabel } from '../utils/repeats';
+import TitleRepeats from './TitleRepeats';
 
 const getMediaTypeIcon = (type: string) => {
   switch (type.toLowerCase()) {
@@ -219,6 +221,10 @@ export default function MediaHeader() {
                   completedAt: data.completedAt,
                   autoCompleteSuppressed: data.autoCompleteSuppressed,
                   mediaStatus: data.status,
+                  pass: data.pass,
+                  repeatCount: data.repeatCount,
+                  trackedRepeats: data.trackedRepeats,
+                  finishDates: data.finishDates,
                 }
               : prev
         );
@@ -289,6 +295,8 @@ export default function MediaHeader() {
                 }
               : prev
         );
+
+        void queryClient.invalidateQueries({ queryKey: ['media', mediaId, mediaType] });
 
         // Logs were deleted, so XP/streaks/stats change too: refresh broadly
         void queryClient.invalidateQueries({
@@ -707,7 +715,7 @@ export default function MediaHeader() {
                               )}
                               <span>
                                 {completionStatus.status
-                                  ? STATUS_CONFIG[completionStatus.status].label
+                                  ? (repeatingLabel(media) ?? STATUS_CONFIG[completionStatus.status].label)
                                   : 'Set status'}
                               </span>
                             </span>
@@ -757,6 +765,7 @@ export default function MediaHeader() {
                           </ul>
                         </div>
                       </div>
+                      <TitleRepeats media={media} />
                     </div>
                   )}
                 </div>

@@ -1,0 +1,134 @@
+//! Rewatches and rereads: each one is a new pass of the title.
+use crate::common::{add, call, get, new_server};
+use axum::Router;
+use chrono::{Datelike, Days, Duration, Utc};
+use nihongotracker::log::date_text;
+use serde_json::{json, Value};
+
+const REPEAT: &str = "/users/media/anime/7/repeat";
+
+async fn watch(app: &Router, episodes: i64) -> Value {
+    let media = json!({ "contentTitleNative": "猫", "episodes": 12, "episodeDuration": 24 });
+    add(app, json!({ "type": "anime", "episodes": episodes, "mediaId": "7", "mediaData": media })).await
+}
+
+async fn entry(app: &Router) -> Value {
+    get(app, "/users/learner/immersionlist").await["anime"][0].clone()
+}
+
+async fn repeat(app: &Router, method: &str, body: Value) -> (u16, Value) {
+    call(app, method, REPEAT, body).await
+}
+
+#[tokio::test]
+async fn counts_a_repeat_when_it_is_finished() {
+    let app = new_server();
+    watch(&app, 11).await;
+    assert_eq!(repeat(&app, "POST", json!({})).await.1["code"], "immersionList.notCompleted");
+    watch(&app, 1).await;
+    let first = entry(&app).await;
+    assert_eq!((&first["isCompleted"], &first["repeatCount"], &first["pass"]), (&json!(true), &json!(0), &json!(1)));
+    assert_eq!(get(&app, "/users/learner/recentlogs").await, json!([]));
+
+    let (status, started) = repeat(&app, "POST", json!({})).await;
+    assert_eq!((status, &started["status"], &started["pass"]), (200, &json!("in_progress"), &json!(2)));
+    assert_eq!(started["repeatCount"], 0, "an open repeat does not count");
+    assert_eq!(repeat(&app, "POST", json!({})).await.0, 409);
+
+    let log = watch(&app, 5).await;
+    assert_eq!(log["pass"], 2);
+    let open = entry(&app).await;
+    assert_eq!((&open["mediaStatus"], &open["totalEpisodes"], &open["logCount"]), (&json!("in_progress"), &json!(5), &json!(3)));
+    let current = get(&app, "/users/learner/current-media").await;
+    assert_eq!(current[0]["progress"], json!({ "unit": "episodes", "current": 5, "total": 12 }));
+    assert_eq!(get(&app, "/users/learner/recentlogs").await.as_array().unwrap().len(), 1);
+
+    watch(&app, 7).await;
+    let media = get(&app, "/media/anime/7?username=learner").await;
+    assert_eq!((&media["isCompleted"], &media["repeatCount"]), (&json!(true), &json!(1)));
+    let dates = media["finishDates"].as_array().unwrap();
+    assert_eq!((dates.len(), &dates[0]), (2, &first["completedAt"]), "the first date stays");
+    let year = Utc::now().year();
+    let wrapped = get(&app, &format!("/users/learner/wrapped?year={year}")).await;
+    assert_eq!(wrapped["completed"]["total"], 2);
+}
+
+#[tokio::test]
+async fn cancels_an_open_repeat() {
+    let app = new_server();
+    watch(&app, 12).await;
+    let first = entry(&app).await;
+    assert_eq!(repeat(&app, "DELETE", json!({})).await.1["code"], "immersionList.noRepeat");
+    repeat(&app, "POST", json!({})).await;
+    watch(&app, 2).await;
+    let (status, back) = repeat(&app, "DELETE", json!({})).await;
+    assert_eq!((status, &back["status"], &back["pass"]), (200, &json!("completed"), &json!(1)));
+    assert_eq!(back["completedAt"], first["completedAt"]);
+    let logs = get(&app, "/users/learner/logs").await;
+    assert!(logs.as_array().unwrap().iter().all(|log| log.get("pass").is_none()));
+    assert_eq!(entry(&app).await["totalEpisodes"], 14);
+}
+
+#[tokio::test]
+async fn sets_repeats_from_before_the_app() {
+    let app = new_server();
+    watch(&app, 1).await;
+    assert_eq!(repeat(&app, "PUT", json!({ "count": 2 })).await.1["code"], "immersionList.notCompleted");
+    watch(&app, 11).await;
+    assert_eq!(repeat(&app, "PUT", json!({ "count": 2 })).await.1["repeatCount"], 2);
+    repeat(&app, "POST", json!({})).await;
+    watch(&app, 12).await;
+    assert_eq!(entry(&app).await["repeatCount"], 3);
+    for count in [json!(0), json!(1.5), json!("2"), json!(1000)] {
+        assert_eq!(repeat(&app, "PUT", json!({ "count": count })).await.1["code"], "immersionList.invalidRepeatCount");
+    }
+    assert_eq!(repeat(&app, "PUT", json!({ "count": 1 })).await.1["repeatCount"], 1);
+}
+
+#[tokio::test]
+async fn keeps_edits_in_their_pass() {
+    let app = new_server();
+    let first = watch(&app, 12).await;
+    repeat(&app, "POST", json!({})).await;
+    let second = watch(&app, 12).await;
+    let path = |log: &Value| format!("/logs/{}", log["_id"].as_str().unwrap());
+    call(&app, "PATCH", &path(&first), json!({ "episodes": 3 })).await;
+    assert_eq!(entry(&app).await["isCompleted"], true, "the first pass does not open the second one");
+    call(&app, "PATCH", &path(&second), json!({ "episodes": 3 })).await;
+    let open = entry(&app).await;
+    assert_eq!((&open["isCompleted"], &open["totalEpisodes"], &open["repeatCount"]), (&json!(false), &json!(3), &json!(0)));
+}
+
+#[tokio::test]
+async fn starts_a_new_plan_for_a_repeat() {
+    let app = new_server();
+    watch(&app, 3).await;
+    let day = (Utc::now().date_naive() + Days::new(10)).to_string();
+    let body = json!({ "mediaId": "7", "mediaType": "anime", "targetDate": day });
+    assert_eq!(call(&app, "POST", "/goals/forecasts", body.clone()).await.0, 201);
+    watch(&app, 9).await;
+    repeat(&app, "POST", json!({})).await;
+    watch(&app, 1).await;
+    let plans = get(&app, "/goals/forecasts").await["forecasts"].clone();
+    assert_eq!(plans[0]["progress"]["status"], "completed", "the old plan keeps its pass");
+
+    let (status, plan) = call(&app, "POST", "/goals/forecasts", body.clone()).await;
+    assert_eq!((status, &plan["startingProgress"], &plan["progress"]["remaining"]), (201, &json!(1), &json!(11)));
+    assert_eq!(get(&app, "/goals/forecasts").await["forecasts"].as_array().unwrap().len(), 1);
+    assert_eq!(call(&app, "POST", "/goals/forecasts", body).await.0, 409);
+    repeat(&app, "DELETE", json!({})).await;
+    let plans = get(&app, "/goals/forecasts").await["forecasts"].clone();
+    assert_eq!(plans[0]["progress"]["currentProgress"], 13, "a cancelled repeat moves its plan too");
+}
+
+#[tokio::test]
+async fn finds_the_pass_of_an_old_date() {
+    use nihongotracker::status::pass_on;
+    let now = Utc::now();
+    let ago = |days: i64| date_text(&(now - Duration::days(days)));
+    let status = json!({ "pass": 3, "startedAt": ago(1),
+        "finished": [{ "startedAt": null, "completedAt": ago(20) }, { "startedAt": ago(10), "completedAt": ago(5) }] });
+    let on = |days: i64| pass_on(Some(&status), now - Duration::days(days));
+    assert_eq!((on(30), on(7), on(0)), (1, 2, 3));
+    assert_eq!(pass_on(None, now), 1);
+}

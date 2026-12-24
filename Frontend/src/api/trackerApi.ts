@@ -214,6 +214,20 @@ export async function getImmersionPresenceFn(username: string) {
   return data;
 }
 
+export interface MediaStatusAnswer {
+  mediaId: string;
+  type: IMediaDocument['type'];
+  status: NonNullable<IMediaDocument['mediaStatus']> | null;
+  isCompleted: boolean;
+  completedAt: string | null;
+  autoCompleteSuppressed: boolean;
+  pass: number;
+  repeatCount: number;
+  trackedRepeats: number;
+  finishDates: string[];
+  newAchievements?: IAchievement[];
+}
+
 export async function updateMediaCompletionStatusFn(payload: {
   mediaId: string;
   type: IMediaDocument['type'];
@@ -221,23 +235,25 @@ export async function updateMediaCompletionStatusFn(payload: {
   status?: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress';
   source?: 'manual' | 'auto';
 }) {
-  const { data } = await api.post(`users/media/status`, payload);
+  const { data } = await api.post<MediaStatusAnswer>(`users/media/status`, payload);
   revealAchievements(data?.newAchievements);
-  return data as {
-    mediaId: string;
-    type: IMediaDocument['type'];
-    status:
-      | 'completed'
-      | 'dropped'
-      | 'paused'
-      | 'planning'
-      | 'in_progress'
-      | null;
-    isCompleted: boolean;
-    completedAt: string | null;
-    autoCompleteSuppressed: boolean;
-    newAchievements?: IAchievement[];
-  };
+  return data;
+}
+
+const repeatPath = (type: IMediaDocument['type'], mediaId: string) =>
+  `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/repeat`;
+
+/** Starts a completed title again. The logs stay, and the progress starts from zero. */
+export async function startAgainFn(type: IMediaDocument['type'], mediaId: string) {
+  return (await api.post<MediaStatusAnswer>(repeatPath(type, mediaId))).data;
+}
+
+export async function cancelRepeatFn(type: IMediaDocument['type'], mediaId: string) {
+  return (await api.delete<MediaStatusAnswer>(repeatPath(type, mediaId))).data;
+}
+
+export async function setRepeatCountFn(type: IMediaDocument['type'], mediaId: string, count: number) {
+  return (await api.put<MediaStatusAnswer>(repeatPath(type, mediaId), { count })).data;
 }
 
 export async function removeMediaFromImmersionListFn(payload: {

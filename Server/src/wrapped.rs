@@ -8,6 +8,7 @@ use crate::day::streaks;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
 use crate::stats::{minutes, number};
+use crate::status::finishes;
 use crate::stem::Study;
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
@@ -285,9 +286,8 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         titles.take(TOP_MEDIA).map(Title::report).collect::<Vec<_>>()
     };
     let mut completed: BTreeMap<&str, i64> = BTreeMap::new();
-    for status in store.documents(Kind::MediaStatus).filter(|status| status["completed"] == true) {
-        let date = status["completedAt"].as_str().and_then(crate::log::parse_date);
-        if date.is_some_and(|date| date >= start && date < end) {
+    for status in store.documents(Kind::MediaStatus) {
+        for _ in finishes(status).into_iter().filter(|date| *date >= start && *date < end) {
             *completed.entry(status["type"].as_str().unwrap_or_default()).or_default() += 1;
         }
     }

@@ -474,6 +474,8 @@ export interface ILog {
   language?: string;
   /** VN only: the route read in this log. */
   vnRoute?: string | null;
+  /** The watch or read of the title. A missing value means the first one. */
+  pass?: number;
   media?: Pick<
     IContentMedia,
     | 'contentId'
@@ -748,7 +750,7 @@ export interface IMediaDocument {
   logCount?: number;
   /** Total XP earned from those logs (immersion list only). */
   totalXp?: number;
-  /** Characters, episodes, and minutes logged for this media (immersion list only). */
+  /** Characters, episodes, and minutes of the current watch or read (immersion list only). */
   totalChars?: number;
   totalEpisodes?: number;
   totalTime?: number;
@@ -762,6 +764,14 @@ export interface IMediaDocument {
     | 'planning'
     | 'in_progress'
     | null;
+  /** 1 for the first watch or read, and 2 for the first repeat. */
+  pass?: number;
+  /** Finished repeats, with the ones from before the app. */
+  repeatCount?: number;
+  /** Finished repeats that the app saw. The count cannot be lower. */
+  trackedRepeats?: number;
+  /** All dates on which the user finished the title, oldest first. */
+  finishDates?: string[];
 }
 
 /** Entry in the dashboard's manage-hidden-media modal. */

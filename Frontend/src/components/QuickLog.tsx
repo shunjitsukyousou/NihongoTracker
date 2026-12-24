@@ -42,6 +42,7 @@ import {
   readLastLoggedVolume,
   writeLastLoggedVolume,
 } from '../utils/volumes';
+import { currentPassLogs } from '../utils/repeats';
 
 interface QuickLogProps {
   open: boolean;
@@ -184,7 +185,7 @@ function QuickLog({
         }),
       ]);
 
-      const logsArray = Array.isArray(userLogs) ? userLogs : [];
+      const logsArray = currentPassLogs(Array.isArray(userLogs) ? userLogs : [], mediaData?.pass);
       const subDecks = mediaData?.jiten?.subDecks;
       const currentDeck = getDeckForVolume(subDecks, submittedVolume);
       const currentVolumeCharCount = currentDeck?.characterCount ?? 0;

@@ -345,6 +345,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     };
     set_amounts(&mut log, &body)?;
     log.validate()?;
+    log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
     // A client that knows no languages, such as an older app, sends none.
     let language = match languages::read(&body)? {
@@ -383,6 +384,10 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     Ok(Json(result))
 }
 
+fn current_pass(store: &Store, log: &Log) -> i64 {
+    log.media_id.as_deref().map_or(1, |id| status::current_pass(store, &log.kind, id))
+}
+
 /// A new log puts a hidden title back in the recent titles.
 fn show_again(store: &Store, log: &Log) -> Option<Change> {
     let id = log.media_id.as_deref()?;
@@ -416,6 +421,9 @@ fn save_edits(store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Resul
         // A log that changes its VN or its type loses its route.
         if new.vn_route.as_deref().is_some_and(|route| !vn_routes::belongs(store, route, new)) {
             new.vn_route = None;
+        }
+        if (&old.kind, &old.media_id) != (&new.kind, &new.media_id) {
+            new.set_pass(current_pass(store, new));
         }
         let (xp, breakdown) = xp::for_edited_log(store, old, new);
         new.xp = xp;

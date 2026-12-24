@@ -10,6 +10,7 @@ mod forecasts;
 mod languages;
 mod media;
 mod programs;
+mod repeats;
 mod rules;
 mod sources;
 mod texthooker;

@@ -463,6 +463,10 @@ fn api() -> Router<App> {
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
         .route("/users/media/status", post(media::set_status))
         .route("/users/media/{type}/{id}", delete(media::unlist))
+        .route(
+            "/users/media/{type}/{id}/repeat",
+            post(media::start_again).put(media::set_repeats).delete(media::cancel_repeat),
+        )
         .route("/levels", get(level_tree))
         .route("/study", get(study_report))
         .route("/study/wrapped", get(study_wrapped))
