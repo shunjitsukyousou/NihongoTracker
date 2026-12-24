@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayRange, studyNumbers, weekRange } from './studyDays';
+import { dayMoments, dayRange, studyNumbers, weekRange } from './studyDays';
 import type { StemLog } from './types';
 
 const rule = { timezone: 'America/Sao_Paulo', dayStartHour: 4, weekStartsOn: 1 as const };
@@ -33,6 +33,10 @@ it('adds the numbers of today and of the week', () => {
   const numbers = studyNumbers(logs, days, new Date('2026-12-22T15:00:00Z'), rule);
   expect(numbers.today).toEqual({ minutes: 65, exercises: 5, right: 2 });
   expect(numbers.week).toEqual({ minutes: 95, exercises: 8, right: 4 });
+});
+
+it('starts a day at the start hour', () => {
+  expect(dayMoments('2025-12-24', rule)).toEqual({ from: '2025-12-24T07:00:00.000Z', to: '2025-12-25T07:00:00.000Z' });
 });
 
 it('includes the whole last day of a range', () => {

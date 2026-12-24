@@ -168,7 +168,7 @@ function Row({ cover, title, to, note, minutes, xp }: RowProps) {
 const amount = (count: number | null | undefined, one: string, many: string) =>
   count ? `${numberText(count)} ${plural(count, one, many)}` : null;
 
-function LogRow({ log }: { log: ILog }) {
+export function LogRow({ log }: { log: ILog }) {
   const { media, type, description } = log;
   const label = MEDIA_TYPE_LABELS[type];
   const title = getMediaDisplayTitle(media, log.mediaTitle || description || label);
@@ -190,7 +190,7 @@ function LogRow({ log }: { log: ILog }) {
   );
 }
 
-function StemRow({ log, tree }: { log: StemLog; tree: TopicTree }) {
+export function StemRow({ log, tree }: { log: StemLog; tree: TopicTree }) {
   const { resource, exercises } = log;
   const right = exercises.filter(({ result }) => result === 'right').length;
   const note = [...log.sectionNames, amount(exercises.length, 'exercise', 'exercises'), exercises.length > 0 && `${right} right`];

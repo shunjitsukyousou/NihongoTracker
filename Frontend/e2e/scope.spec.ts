@@ -173,3 +173,40 @@ test('shows the current content of the chosen kind of study', async ({ page, req
   await expect(work).toBeVisible();
   await expect(book).toHaveCount(0);
 });
+
+test('shows this day in the years before', async ({ page, request }) => {
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'ko'] } });
+  await addStudy(request);
+  await page.goto('/');
+  const part = (name: string) => page.getByRole('region', { name, exact: true });
+  const card = part('On this day');
+  await expect(part('Activity').getByRole('article')).toHaveCount(2);
+  await expect(card).toHaveCount(0);
+
+  const { today } = await (await request.get('/api/study')).json();
+  // Four years keep February 29 in the calendar.
+  const past = (years: number, minute = 0) =>
+    `${Number(today.slice(0, 4)) - years}${today.slice(4)}T12:${String(minute).padStart(2, '0')}:00Z`;
+  const audio = { type: 'audio', time: 30 };
+  for (let number = 1; number <= 4; number += 1)
+    await addLog(request, { ...audio, description: `Episode ${number}`, date: past(4, number) });
+  await addLog(request, { ...audio, description: 'Hangul', language: 'ko', date: past(8) });
+  await addLog(request, { ...audio, description: 'No date', unknownDate: true, date: past(4) });
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = topics.find((other: { name: string }) => other.name === 'Dynamics')._id;
+  await request.post('/api/stem/logs', { data: { topics: [topic], minutes: 20, date: past(8, 1) } });
+
+  await page.reload();
+  const rows = card.getByRole('article');
+  await expect(card.getByRole('heading', { level: 3 })).toHaveText([/4 years ago/, /8 years ago/]);
+  await expect(rows).toHaveText([/Episode 4/, /Episode 3/, /Episode 2/, /Dynamics/, /Hangul/]);
+  await card.getByRole('button', { name: 'Show 1 more' }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(card).not.toContainText('No date');
+
+  await choose(page, 'STEM');
+  await expect(rows).toHaveText([/Dynamics/]);
+  await choose(page, 'Languages');
+  await page.getByRole('group', { name: 'Language of the statistics' }).getByRole('button', { name: 'Korean' }).click();
+  await expect(rows).toHaveText([/Hangul/]);
+});
