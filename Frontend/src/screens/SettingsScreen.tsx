@@ -96,6 +96,7 @@ import {
   UserRound,
   EyeOff,
   HelpCircle,
+  ListChecks,
   Key,
   Copy,
   Check,
@@ -2143,6 +2144,10 @@ function SettingsScreen() {
 
                       <div className="divider"></div>
 
+                      <Link to="/log-check" className="btn btn-outline w-full">
+                        <ListChecks className="h-5 w-5" />
+                        Check your logs
+                      </Link>
                       <ExportSection username={user?.username} />
                       <BackupSection />
                       <SyncSection />

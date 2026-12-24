@@ -27,6 +27,7 @@ pub mod level_picks;
 pub mod library;
 pub mod lists;
 pub mod log;
+pub mod log_check;
 pub mod log_export;
 pub mod log_import;
 pub mod log_view;

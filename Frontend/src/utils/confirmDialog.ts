@@ -3,6 +3,7 @@ import { create } from 'zustand';
 interface ConfirmOptions {
   title?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   /** Show the confirm action in the error color. */
   destructive?: boolean;
 }

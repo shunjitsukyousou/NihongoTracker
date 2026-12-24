@@ -39,6 +39,7 @@ import { bookDetails } from '../utils/bookDetails';
 import useSearch from '../hooks/useSearch';
 import { useUserDataStore } from '../store/userData';
 import { validateLogData } from '../utils/validation';
+import { askAboutOddLog, confirmOddLogs, oddReasons, oddText } from '../utils/oddLog';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import MediaStats from '../components/MediaStats';
 import TagSelector from '../components/TagSelector';
@@ -313,6 +314,12 @@ function LogScreen() {
   const handlePlaylistConfirm = useCallback(
     async (selected: PlaylistVideoWithOverride[]) => {
       if (!selected.length) return [];
+      const reasonsOf = ({ override }: PlaylistVideoWithOverride) =>
+        oddReasons({ type: 'video', time: override.durationMinutes });
+      const questions = selected.flatMap((row) =>
+        reasonsOf(row).map((reason) => `${row.playlistVideo.video.title.contentTitleNative}: ${oddText(reason)}`)
+      );
+      if (questions.length && !(await confirmOddLogs(questions))) return selected;
       setIsBatchLogging(true);
       setBatchProgress({ current: 0, total: selected.length });
       // Another try of the failed videos belongs to the same playlist entry.
@@ -352,6 +359,7 @@ function LogScreen() {
               isAdult: false,
             },
             time: hours * 60 + minutes || undefined,
+            checked: reasonsOf(row).length ? ['odd'] : undefined,
             ...(override.unknownDate ? {} : momentOfLog(override.date, zone)),
             unknownDate: override.unknownDate,
             isAdult: false,
@@ -900,6 +908,14 @@ function LogScreen() {
     }
 
     const totalMinutes = logData.hours * 60 + logData.minutes;
+    const marks = await askAboutOddLog({
+      type: logData.type,
+      episodes: logData.watchedEpisodes,
+      chars: logData.readChars,
+      pages: logData.readPages,
+      time: totalMinutes,
+    });
+    if (!marks) return;
 
     // Prepare media data based on log type
     let mediaData = undefined;
@@ -970,6 +986,7 @@ function LogScreen() {
       ...(logData.unknownDate ? {} : momentOfLog(logData.date, zone)),
       unknownDate: logData.unknownDate,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
+      ...marks,
     } as ICreateLog);
   };
 

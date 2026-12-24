@@ -1,4 +1,5 @@
 import { repeatWords } from '../utils/repeats';
+import Button from './ui/Button';
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
 import FeedCard from './social/FeedCard';
@@ -31,6 +32,7 @@ import {
   X,
   Pin,
   PinOff,
+  TriangleAlert,
 } from 'lucide-react';
 
 import {
@@ -66,7 +68,8 @@ import {
   type VnRouteChoice,
 } from '../utils/vnRoutes';
 import { displayNameOf } from '../utils/displayName';
-import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import { invalidateChangedLogs } from '../utils/logQueryInvalidation';
+import { askAboutOddLog } from '../utils/oddLog';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -124,6 +127,8 @@ interface LogCardProps {
   domId?: string;
   highlighted?: boolean;
   surface?: 'default' | 'muted';
+  /** Why the log is odd, with the two answers of the owner. */
+  odd?: { reason: string; onAccept: () => void; isAccepting: boolean };
 }
 
 function LogCard({
@@ -136,6 +141,7 @@ function LogCard({
   domId,
   highlighted = false,
   surface = 'default',
+  odd,
 }: LogCardProps) {
   const {
     description,
@@ -246,15 +252,7 @@ function LogCard({
     mutationFn: (id: string) =>
       deleteLogFn(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          const key = query.queryKey;
-          if (!Array.isArray(key)) return false;
-          return key.some((k) => k === 'logs' || k === 'user');
-        },
-      });
-      invalidateProgressQueries(queryClient);
-      void invalidateSocialQueries(queryClient);
+      invalidateChangedLogs(queryClient);
       toast.success('Log deleted successfully!');
       deleteModalRef.current?.close();
     },
@@ -267,15 +265,7 @@ function LogCard({
     mutationFn: (data: IUpdateLogRequest) =>
       updateLogFn(log._id, data),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          const key = query.queryKey;
-          if (!Array.isArray(key)) return false;
-          return key.some((k) => k === 'logs' || k === 'user');
-        },
-      });
-      invalidateProgressQueries(queryClient);
-      void invalidateSocialQueries(queryClient);
+      invalidateChangedLogs(queryClient);
       toast.success('Log updated successfully!');
       editModalRef.current?.close();
     },
@@ -321,6 +311,8 @@ function LogCard({
     }
 
     const totalMinutes = editData.hours * 60 + editData.minutes;
+    const marks = await askAboutOddLog({ ...editData, time: totalMinutes }, log);
+    if (!marks) return;
 
     // Compare in the user's timezone, the same frame the form was filled from.
     const originalDay = date ? getDayKeyInTimezone(date, timezone) : '';
@@ -354,6 +346,7 @@ function LogCard({
       chars: amountChange(editData.chars, log.chars),
       tags: editData.tags,
       language: editLanguage !== logLanguage(log) ? editLanguage : undefined,
+      ...marks,
     };
 
     if (editData.type === 'vn' && isVndbMediaId(log.mediaId)) {
@@ -827,6 +820,22 @@ function LogCard({
               )}
             </div>
           </footer>
+          {odd && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-base-300 pt-3">
+              <p className="flex items-center gap-2 font-semibold">
+                <TriangleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                {odd.reason}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" appearance="outline" onClick={openEditModal}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="primary" loading={odd.isAccepting} onClick={odd.onAccept}>
+                  It is right
+                </Button>
+              </div>
+            </div>
+          )}
       </FeedCard>
       </div>
 

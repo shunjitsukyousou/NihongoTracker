@@ -13,6 +13,7 @@ import { AxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { validateQuickLogData } from '../utils/validation';
+import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { textLang, titleLang } from '../utils/mediaTitle';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
@@ -521,6 +522,8 @@ function QuickLog({
       toast.error('Please fix validation errors');
       return;
     }
+    const marks = await askAboutOddLog({ type: logType, episodes, chars, pages, time: totalMinutes });
+    if (!marks) return;
 
     pendingVolumeRef.current = {
       type: logType,
@@ -565,6 +568,7 @@ function QuickLog({
       isAdult: false,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
       language: language.submitted,
+      ...marks,
     } as ICreateLog);
   }
 

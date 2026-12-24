@@ -17,7 +17,7 @@ use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
-use crate::{activity, stats, user, vn_routes};
+use crate::{activity, log_check, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -168,6 +168,13 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
         Ok(body)
     });
     Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
+}
+
+/// The logs that look like typing errors, and the ones that miss an amount.
+pub async fn check(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let limit = params.count("limit", 20);
+    Ok(Json(log_check::report(&app.store(), params.one("oddAfter"), params.one("gapsAfter"), limit)?))
 }
 
 pub async fn log_screen(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
@@ -361,6 +368,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         date: date.unwrap_or(now),
         language: None,
         tags: read_tags(&store, &body)?.unwrap_or_default(),
+        checked: log_check::read_marks(&body)?.unwrap_or_default(),
         created_at: now,
         updated_at: now,
         kind,
@@ -465,6 +473,14 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     let mut store = app.store();
     let before = find(&store, &id)?.clone();
     let mut log = before.clone();
+    let marks = log_check::read_marks(&body)?;
+    // A mark alone changes no amount, so the XP and the status of the title stay.
+    if marks.is_some() && body.as_object().is_some_and(|fields| fields.len() == 1) {
+        log.checked = marks.unwrap_or_default();
+        log.updated_at = Utc::now();
+        store.apply(vec![Change::PutLog(Box::new(log.clone()))])?;
+        return Ok(Json(serde_json::to_value(&log)?));
+    }
     if let Some(description) = body["description"].as_str() {
         log.description = description.trim().into();
     }
@@ -495,6 +511,10 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     set_amounts(&mut log, &body)?;
     if body.get("vnRoute").is_some() {
         log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
+    }
+    log_check::forget_marks(&before, &mut log);
+    if let Some(marks) = marks {
+        log.checked = marks;
     }
     let saved = save_edits(&mut store, vec![before], vec![log])?;
     Ok(Json(serde_json::to_value(&saved[0])?))
@@ -573,8 +593,9 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         return Err(ApiError::new("log.noneFoundOrForbidden", 404, "Some logs were not found"));
     }
     let mut after = before.clone();
-    for log in &mut after {
+    for (old, log) in before.iter().zip(&mut after) {
         patch.iter().for_each(|change| change(log));
+        log_check::forget_marks(old, log);
     }
     let saved = save_edits(&mut store, before, after)?;
     Ok(Json(json!({ "updatedCount": saved.len() })))
