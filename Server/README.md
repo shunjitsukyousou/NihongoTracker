@@ -156,7 +156,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - The reading speed chart shows only the selected types.
 - The average of all time counts calendar days, so the first day always counts.
-- All cosmetics and tools are free, and the interface has no tiers. Only the metal frames need a level.
+- All cosmetics and tools are free, and the interface has no tiers. There are no name effects, themes, or profile themes. The avatar frames are petals, starlight, fireflies, and constellations, and another saved frame reads as none.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
 - There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - Wrapped has no percentile, because there are no other users.

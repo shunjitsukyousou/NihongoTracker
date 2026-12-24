@@ -52,7 +52,6 @@ import {
   PROFILE_WIDGET_META,
   resolveProfileLayout,
 } from '../utils/profileWidgets';
-import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
@@ -1936,13 +1935,6 @@ function SettingsScreen() {
                     </div>
 
                     <div className="space-y-6">
-                      <fieldset className="fieldset w-full p-0">
-                        <legend className="fieldset-legend font-medium">
-                          Theme
-                        </legend>
-                        <ThemeSwitcher />
-                      </fieldset>
-
                       <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium gap-2">
                           Week starts on

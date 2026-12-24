@@ -29,7 +29,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/stem/topics', 'Topics'],
   ['/stem/logs', 'Logs'],
   ['/settings', 'Profile Layout'],
-  ['/settings?tab=customization', 'Name effect'],
+  ['/settings?tab=customization', 'Avatar frame'],
   ['/settings?tab=account', 'Account'],
   ['/settings?tab=preferences', 'Languages'],
   ['/settings?tab=advanced', 'Backup'],

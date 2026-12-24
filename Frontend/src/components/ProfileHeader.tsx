@@ -2,7 +2,7 @@ import ProfileNavbar from './ProfileNavbar';
 import { displayNameOf, hasDisplayName } from '../utils/displayName';
 import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { Inbox, Share2 } from 'lucide-react';
 import { getUserFn } from '../api/trackerApi';
@@ -11,7 +11,6 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { OutletProfileContextType } from '../types';
 import {
-  getNameEffectRender,
   getProfileAccentStyle,
   getSignatureStatText,
 } from '../utils/customization';
@@ -19,17 +18,11 @@ import { getAchievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
 import UserAvatar from './UserAvatar';
 import ImmersionPresence from './ImmersionPresence';
-import { useUserDataStore } from '../store/userData';
-import {
-  applyAppTheme,
-  getSelectedCustomTheme,
-} from '../utils/appTheme';
 import { useStatsLanguage } from '../store/statsLanguage';
 
 export default function ProfileHeader() {
   const { username = '' } = useParams<{ username: string }>();
   const navigate = useNavigate();
-  const currentUser = useUserDataStore((state) => state.user);
   const [shareOpen, setShareOpen] = useState(false);
 
   const statsLanguage = useStatsLanguage();
@@ -44,28 +37,6 @@ export default function ProfileHeader() {
   });
   const banner = user?.banner;
 
-  useLayoutEffect(() => {
-    const profileTheme = user?.profileTheme;
-    const profileBaseTheme = user?.profileBaseTheme;
-    if (!profileTheme && !profileBaseTheme) return;
-
-    const applyProfileTheme = () =>
-      profileTheme
-        ? applyAppTheme('custom', profileTheme)
-        : applyAppTheme(profileBaseTheme as string);
-    applyProfileTheme();
-    window.addEventListener('themeChange', applyProfileTheme);
-
-    return () => {
-      window.removeEventListener('themeChange', applyProfileTheme);
-      const owner = useUserDataStore.getState().user;
-      applyAppTheme(
-        localStorage.getItem('theme') || 'system',
-        getSelectedCustomTheme(owner?.settings),
-      );
-    };
-  }, [user?.profileTheme, user?.profileBaseTheme, currentUser]);
-
   useEffect(() => {
     if (!userError) return;
 
@@ -78,7 +49,6 @@ export default function ProfileHeader() {
   }, [navigate, userError]);
 
   const customization = user?.customization;
-  const nameEffect = getNameEffectRender(customization);
   const equippedTitle = customization?.equippedTitle
     ? getAchievementName({ key: customization.equippedTitle })
     : '';
@@ -88,13 +58,10 @@ export default function ProfileHeader() {
   );
 
   return (
-    // The owner's profile accent stays scoped here when no full profile theme
-    // is selected. A full theme is applied to the document for this route.
+    // The profile accent stays scoped here.
     <div
       className="flex flex-col justify-center bg-base-200 text-base-content"
-      style={user?.profileTheme || user?.profileBaseTheme
-        ? undefined
-        : getProfileAccentStyle(customization)}
+      style={getProfileAccentStyle(customization)}
     >
       <div
         className={`relative h-96 w-full bg-cover bg-center bg-no-repeat ${
@@ -133,7 +100,6 @@ export default function ProfileHeader() {
             </div>
             <div className="py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
               <div className="flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
-                {/* The tooltip wraps the heading, because name effects use the heading pseudo-elements. */}
                 <span
                   className={
                     hasDisplayName(user)
@@ -142,10 +108,7 @@ export default function ProfileHeader() {
                   }
                   data-tip={hasDisplayName(user) ? `@${user?.username}` : undefined}
                 >
-                  <h1
-                    className={`text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] ${nameEffect.className}`}
-                    style={nameEffect.style}
-                  >
+                  <h1 className="text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
                     {displayNameOf(user)}
                     {hasDisplayName(user) && (
                       <span className="sr-only"> @{user?.username}</span>

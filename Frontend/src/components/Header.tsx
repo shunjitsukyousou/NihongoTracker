@@ -28,35 +28,6 @@ import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import { formatBadgeCount } from '../utils/notifications';
 
-type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
-
-const normalizeThemeMode = (theme: string | null | undefined): ThemeMode => {
-  if (
-    theme === 'dark' ||
-    theme === 'light' ||
-    theme === 'system' ||
-    theme === 'custom'
-  ) {
-    return theme;
-  }
-
-  return 'system';
-};
-
-const resolveThemeForDocument = (theme: ThemeMode) => {
-  const selectedTheme = theme || 'system';
-
-  if (selectedTheme === 'system') {
-    if (typeof window !== 'undefined') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-
-    return true;
-  }
-
-  return selectedTheme !== 'light';
-};
-
 function Header() {
   const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
@@ -68,14 +39,6 @@ function Header() {
     suspended: isSearchOpen,
     resetKey: pathname,
   });
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    if (typeof window !== 'undefined') {
-      return normalizeThemeMode(localStorage.getItem('theme'));
-    }
-
-    return 'system';
-  });
-
   const equippedFrame = user?.customization?.avatarFrame;
 
   const totalCount = useNotificationCount();
@@ -90,34 +53,6 @@ function Header() {
   }
 
   // Ctrl+K / Cmd+K shortcut
-  useEffect(() => {
-    const onThemeChange = (e: CustomEvent) => {
-      setThemeMode(normalizeThemeMode(e.detail as string | null | undefined));
-    };
-    window.addEventListener('themeChange', onThemeChange as EventListener);
-    return () =>
-      window.removeEventListener('themeChange', onThemeChange as EventListener);
-  }, []);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const onSystemThemeChange = () => {
-      if (themeMode === 'system') {
-        document.documentElement.setAttribute(
-          'data-theme',
-          resolveThemeForDocument('system') ? 'dark' : 'light',
-        );
-      }
-    };
-
-    mediaQuery.addEventListener('change', onSystemThemeChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', onSystemThemeChange);
-    };
-  }, [themeMode]);
-
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {

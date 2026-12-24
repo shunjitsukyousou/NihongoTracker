@@ -17,8 +17,6 @@ const DEFAULT_USERNAME: &str = "learner";
 pub fn default_settings() -> Value {
     json!({
         "blurAdultContent": true,
-        "customThemes": [],
-        "profileThemeId": null,
         "hideAdultFromSearch": false,
         "timezone": "UTC",
         "timezoneChosen": false,
@@ -129,6 +127,7 @@ pub fn authenticated(store: &Store, stem_xp: i64) -> Value {
     let mut user = owner(store).clone();
     user["stats"] = stats::user_stats(store, day_rule(store), Utc::now(), stem_xp);
     user["favorites"] = json!(settings::favorites(store));
+    user["customization"] = customization::saved(store);
     if user["discordId"].is_null() {
         user["discordId"] = json!("");
     }
@@ -144,9 +143,6 @@ pub fn profile(store: &Store, stem_xp: i64) -> Value {
     let [stats_layout, profile_layout] = layouts;
     fields.insert("id".into(), id);
     fields.insert("signature".into(), signature);
-    if let Some((field, theme)) = settings::profile_theme(store) {
-        fields.insert(field.into(), theme);
-    }
     fields.insert("statsLayout".into(), stats_layout);
     fields.insert("profileLayout".into(), profile_layout);
     fields.insert(

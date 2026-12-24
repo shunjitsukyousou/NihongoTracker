@@ -27,7 +27,6 @@
     "accentColorRequired": "Pick a color for your custom accent",
     "invalidColor": "Colors must be in #rrggbb format",
     "invalidValue": "That customization option does not exist",
-    "locked": "You have not unlocked that customization option yet",
     "titleNotUnlocked": "You have not unlocked that title yet"
   },
   "favorites": {

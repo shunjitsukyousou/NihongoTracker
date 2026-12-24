@@ -33,9 +33,6 @@ export interface IUser {
   settings?: {
     blurAdultContent: boolean;
     hideAdultFromSearch?: boolean;
-    customTheme?: ICustomTheme;
-    customThemes?: ISavedCustomTheme[];
-    profileThemeId?: string | null;
     timezone?: string;
     weekStartsOn?: 0 | 1;
     dayStartHour?: number;
@@ -47,8 +44,6 @@ export interface IUser {
   profileLayout?: ProfileWidgetLayout[];
   favorites?: IFavoriteEntry[];
   customization?: IUserCustomization;
-  profileTheme?: ICustomTheme;
-  profileBaseTheme?: string;
   /** Resolved server-side from `customization.signatureStat` (profile reads). */
   signature?: { stat: SignatureStat; value: number } | null;
 }
@@ -68,19 +63,6 @@ export type IImmersionPresence =
       elapsedSeconds: number;
       updatedAt: string;
     };
-
-export interface ICustomTheme {
-  background: string;
-  foreground: string;
-  primary: string;
-  secondary: string;
-  accent: string;
-}
-
-export interface ISavedCustomTheme extends ICustomTheme {
-  id: string;
-  name: string;
-}
 
 export type ActivityType =
   | 'immersion_log'
@@ -115,29 +97,13 @@ export interface ISocialActivity {
   occurredAt: string;
 }
 
-/** Mirrors Backend/src/types.ts: keep both lists in sync. */
-export type NameEffect = 'none' | 'gradient' | 'glow' | 'shimmer' | 'aura';
+/** The values of `Server/src/customization.rs`. */
 export type AvatarFrame =
   | 'none'
-  | 'bronze'
-  | 'silver'
-  | 'gold'
-  | 'sakura'
-  | 'neon'
-  | 'rainbow'
-  | 'hearts'
   | 'petals'
   | 'starlight'
-  | 'sigil'
   | 'fireflies'
-  | 'constellations'
-  | 'aura'
-  | 'segmented'
-  | 'gradient'
-  | 'sweep'
-  | 'electric'
-  | 'text'
-  | 'crystal';
+  | 'constellations';
 export type ProfileAccent =
   | 'default'
   | 'sakura'
@@ -157,16 +123,9 @@ export type SignatureStat =
 export type BannerEffect = 'none' | 'sakura' | 'snow' | 'stars' | 'fireflies';
 
 export interface IUserCustomization {
-  nameEffect?: NameEffect;
-  nameColor1?: string;
-  nameColor2?: string;
-  namePulseIntensity?: number;
-  namePulseSpeed?: number;
   avatarFrame?: AvatarFrame;
+  /** The color of the stars in `constellations`. */
   frameColor1?: string;
-  frameColor2?: string;
-  frameColor3?: string;
-  frameText?: string;
   profileAccent?: ProfileAccent;
   /** Hex color backing `profileAccent: 'custom'`. */
   accentColor?: string;
@@ -175,32 +134,15 @@ export interface IUserCustomization {
   bannerEffect?: BannerEffect;
 }
 
-export type CustomizationLockReason =
-  | 'none'
-  | 'level'
-  | 'achievement';
-
-export interface ICustomizationOption<T extends string> {
-  value: T;
-  unlocked: boolean;
-  lockReason: CustomizationLockReason;
-  requirement?: number;
-}
-
 export interface ICustomizationOptionsResponse {
   customization: IUserCustomization;
   /** Real values per stat, so the settings preview matches the live profile. */
   signatureValues: Record<Exclude<SignatureStat, 'none'>, number>;
   options: {
-    nameEffects: ICustomizationOption<NameEffect>[];
-    avatarFrames: ICustomizationOption<AvatarFrame>[];
-    profileAccents: ICustomizationOption<ProfileAccent>[];
-    signatureStats: ICustomizationOption<SignatureStat>[];
-    bannerEffects: ICustomizationOption<BannerEffect>[];
-    customNameColors: {
-      unlocked: boolean;
-      lockReason: CustomizationLockReason;
-    };
+    avatarFrames: AvatarFrame[];
+    profileAccents: ProfileAccent[];
+    signatureStats: SignatureStat[];
+    bannerEffects: BannerEffect[];
     titles: { key: string; rarity: string; unlockedAt: string }[];
   };
 }

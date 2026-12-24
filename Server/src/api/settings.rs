@@ -74,10 +74,6 @@ pub async fn favorites(State(app): State<App>, Body(body): Body) -> Result<Json<
     Ok(Json(json!({ "favorites": settings::favorites(&app.store()) })))
 }
 
-pub async fn custom_themes(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(settings::custom_themes(&mut app.store(), &body)?))
-}
-
 /// Saves the languages that the user learns. The first one is the default of new logs.
 pub async fn immersion_languages(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let codes = languages::read_list(&body)?;
@@ -102,6 +98,5 @@ pub async fn customization(State(app): State<App>) -> Json<Value> {
 
 pub async fn customize(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let mut store = app.store();
-    let stats = stats(&app, &store);
-    Ok(Json(customization::update(&mut store, &stats, &body)?))
+    Ok(Json(customization::update(&mut store, &body)?))
 }

@@ -169,8 +169,6 @@ The workflow runs from the files of the tagged commit. Commit and push your chan
 
 ## Screenshots
 
-All screenshots below are in the dark theme.
-
 ### Dashboard
 
 ![Dashboard](./screenshots/dashboard-v3.png)

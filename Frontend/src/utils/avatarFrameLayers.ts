@@ -1,9 +1,8 @@
 import starlight from '../assets/avatar-frames/starlight.svg?raw';
-import sigil from '../assets/avatar-frames/sigil.svg?raw';
 import fireflies from '../assets/avatar-frames/fireflies.svg?raw';
 import type { AvatarFrame } from '../types';
 
-const sources = { starlight, sigil, fireflies };
+const sources = { starlight, fireflies };
 type DecorativeFrame = keyof typeof sources;
 
 interface MotionLayer {

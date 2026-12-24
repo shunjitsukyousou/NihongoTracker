@@ -380,7 +380,7 @@ async fn replaces_and_removes_images() {
 }
 
 #[tokio::test]
-async fn saves_layouts_themes_and_customization() {
+async fn saves_layouts_and_customization() {
     let app = new_server();
     let layout = json!([{ "id": "totals", "visible": true, "cards": [{ "id": "totalXp", "visible": false }] }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/stats-layout", json!({ "layout": layout })).await.0, 200);
@@ -388,22 +388,12 @@ async fn saves_layouts_themes_and_customization() {
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
     let twice = json!({ "layout": [widgets[0], widgets[0]] });
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
-    let mut theme = json!({ "id": "a", "name": "Mine" });
-    for color in ["background", "foreground", "primary", "secondary", "accent"] {
-        theme[color] = json!("#ABCDEF");
-    }
-    let (status, _) = call(&app, "PUT", "/users/me/custom-themes", json!({ "themes": [theme], "profileThemeId": "a" })).await;
-    assert_eq!(status, 200);
-    let unknown = json!({ "themes": [theme], "profileThemeId": "b" });
-    assert_eq!(call(&app, "PUT", "/users/me/custom-themes", unknown).await.0, 400);
-
-    let change = json!({ "nameEffect": "aura", "frameColor1": "#AABBCC", "signatureStat": "logs", "namePulseSpeed": 1.26 });
+    let change = json!({ "avatarFrame": "petals", "frameColor1": "#AABBCC", "signatureStat": "logs" });
     let (_, saved) = call(&app, "PATCH", "/users/me/customization", change).await;
-    assert_eq!((&saved["customization"]["frameColor1"], &saved["customization"]["namePulseSpeed"]), (&json!("#aabbcc"), &json!(1.3)));
+    assert_eq!((&saved["customization"]["avatarFrame"], &saved["customization"]["frameColor1"]), (&json!("petals"), &json!("#aabbcc")));
     for (body, status) in [
-        (json!({ "avatarFrame": "gold" }), 403),
-        (json!({ "avatarFrame": "wood" }), 400),
-        (json!({ "nameColor1": "red" }), 400),
+        (json!({ "avatarFrame": "gold" }), 400),
+        (json!({ "frameColor1": "red" }), 400),
         (json!({ "profileAccent": "custom" }), 400),
         (json!({ "equippedTitle": "king" }), 403),
     ] {
@@ -412,7 +402,7 @@ async fn saves_layouts_themes_and_customization() {
 
     let profile = get(&app, "/users/learner").await;
     assert_eq!((&profile["statsLayout"], &profile["profileLayout"]), (&layout, &widgets));
-    assert_eq!((&profile["profileTheme"]["accent"], &profile["signature"]), (&json!("#abcdef"), &json!({ "stat": "logs", "value": 0 })));
+    assert_eq!(profile["signature"], json!({ "stat": "logs", "value": 0 }));
 }
 
 #[tokio::test]
