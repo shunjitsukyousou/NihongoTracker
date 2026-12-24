@@ -58,7 +58,7 @@ import PlaylistSelectorModal, {
 } from '../components/PlaylistSelectorModal';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { useTimezone } from '../hooks/useTimezone';
-import { pickedDayToUtc } from '../utils/timezone';
+import { momentOfLog } from '../utils/logTimes';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { plural } from '../utils/plural';
 import {
@@ -221,7 +221,7 @@ function LogScreen() {
     volume?: number;
   } | null>(null);
   const { user, setUser } = useUserDataStore();
-  const { timezone } = useTimezone();
+  const zone = useTimezone();
 
   const resolveNextRememberedVolume = async (
     type: 'manga' | 'light-novel',
@@ -351,10 +351,7 @@ function LogScreen() {
               isAdult: false,
             },
             time: hours * 60 + minutes || undefined,
-            date:
-              override.unknownDate || !override.date
-                ? undefined
-                : pickedDayToUtc(override.date, timezone),
+            ...(override.unknownDate ? {} : momentOfLog(override.date, zone)),
             unknownDate: override.unknownDate,
             isAdult: false,
           } as ICreateLog);
@@ -402,7 +399,7 @@ function LogScreen() {
       user?.username,
       language.chosen,
       playlistResult?.playlistTitle,
-      timezone,
+      zone,
     ]
   );
 
@@ -530,10 +527,7 @@ function LogScreen() {
     setIsBatchLogging(true);
     setBatchProgress({ current: 0, total: entries.length });
 
-    const date =
-      logData.unknownDate || !logData.date
-        ? undefined
-        : pickedDayToUtc(logData.date, timezone);
+    const moment = logData.unknownDate ? {} : momentOfLog(logData.date, zone);
     const failed: QueuedVideo[] = [];
 
     for (const entry of entries) {
@@ -548,7 +542,7 @@ function LogScreen() {
           mediaTitle: data.mediaId ? undefined : data.mediaName.trim(),
           episodes: data.watchedEpisodes,
           time: getVideoMinutes(data) || undefined,
-          date,
+          ...moment,
           unknownDate: logData.unknownDate,
           tags: selectedTags.length > 0 ? selectedTags : undefined,
         } as ICreateLog);
@@ -972,12 +966,7 @@ function LogScreen() {
       time: totalMinutes || undefined,
       chars: logData.readChars || undefined,
       pages: logData.readPages || undefined,
-      // Anchor the picked day in the user's timezone: the frame streaks and
-      // the heatmap bucket by: instead of the browser's local midnight.
-      date:
-        logData.unknownDate || !logData.date
-          ? undefined
-          : pickedDayToUtc(logData.date, timezone),
+      ...(logData.unknownDate ? {} : momentOfLog(logData.date, zone)),
       unknownDate: logData.unknownDate,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
     } as ICreateLog);

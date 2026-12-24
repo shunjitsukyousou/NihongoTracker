@@ -62,10 +62,10 @@ async fn exports_logs_and_reads_them_back() {
     assert!(disposition.contains("nihongotracker-export-learner-"));
     let text = String::from_utf8(bytes).unwrap();
     assert!(
-        text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language,volume,mediaTitle,unknownDate,vnRoute\n"),
+        text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language,volume,mediaTitle,unknownDate,vnRoute,startedAt,endedAt,dayOnly\n"),
         "{text}"
     );
-    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja,,,,\n"), "{text}");
+    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja,,,,,,,\n"), "{text}");
 
     let other = new_server();
     let (status, result) = import(&other, Some("other"), &text).await;
@@ -89,18 +89,31 @@ async fn an_export_keeps_fractions_and_log_details() {
     add(&app, json!({ "type": "video", "time": 12.5, "mediaTitle": "My stream" })).await;
     add(&app, json!({ "type": "video", "time": 0 })).await;
     add(&app, json!({ "type": "audio", "time": 3, "unknownDate": true })).await;
+    let (started, ended) = ("2026-01-02T21:00:00.000Z", "2026-01-02T22:00:00.000Z");
+    add(&app, json!({ "type": "vn", "time": 50, "date": "2026-01-02T22:01:00.000Z", "startedAt": started, "endedAt": ended })).await;
+    add(&app, json!({ "type": "game", "time": 9, "date": "2026-01-03T12:00:00.000Z", "dayOnly": true })).await;
     let (_, bytes, _) = download(&app, "/users/export/csv", None).await;
     let text = String::from_utf8(bytes).unwrap();
 
     let other = new_server();
     let (status, result) = import(&other, None, &text).await;
-    assert_eq!((status, &result["message"]), (200, &json!("3 logs imported successfully")), "{text}");
+    assert_eq!((status, &result["message"]), (200, &json!("5 logs imported successfully")), "{text}");
     let logs = get(&other, "/users/learner/logs").await;
     let logs = logs.as_array().unwrap();
     let stream = logs.iter().find(|log| log["mediaTitle"] == "My stream").unwrap();
     assert_eq!(stream["time"], 12.5);
     assert!(logs.iter().any(|log| log["type"] == "video" && log["time"].as_f64() == Some(0.0)));
     assert!(logs.iter().any(|log| log["type"] == "audio" && log["unknownDate"] == true));
+    let find = |kind: &str| logs.iter().find(|log| log["type"] == kind).unwrap();
+    assert_eq!((&find("vn")["startedAt"], &find("vn")["endedAt"]), (&json!(started), &json!(ended)));
+    assert_eq!((&find("game")["dayOnly"], find("vn").get("dayOnly")), (&json!(true), None));
+
+    // A file of an older version has none of these columns, and a day without a time stays one.
+    let (_, result) = import(&other, None, "date,type,time\n2026-01-05,movie,90\n2026-01-05T10:00:00Z,movie,80\n").await;
+    assert_eq!(result["message"], "2 logs imported successfully");
+    let logs = get(&other, "/users/learner/logs?type=movie").await;
+    let only: Vec<(&Value, Option<&Value>)> = logs.as_array().unwrap().iter().map(|log| (&log["time"], log.get("dayOnly"))).collect();
+    assert_eq!(only, [(&json!(90), Some(&json!(true))), (&json!(80), None)]);
 }
 
 #[tokio::test]
@@ -211,4 +224,53 @@ async fn restores_the_weekly_backup() {
     assert_eq!(times(&get(&app, "/users/learner/logs").await), [30]);
     let (status, error) = call(&app, "POST", "/backup/saved/..%2Fnihongotracker.db", json!({})).await;
     assert_eq!((status, &error["code"]), (404, &json!("backup.notFound")));
+}
+
+/// An app with one log and its data folder.
+async fn app_with_folder() -> (nihongotracker::api::App, Router, std::path::PathBuf) {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-weekly-test-{}", new_id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut store = Store::in_memory().unwrap();
+    nihongotracker::user::ensure_owner(&mut store, None).unwrap();
+    let state = nihongotracker::api::App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    (state, app, folder)
+}
+
+#[tokio::test]
+async fn a_failed_weekly_backup_reaches_the_owner() {
+    let (state, app, folder) = app_with_folder().await;
+    let today = "2026-12-23".parse().unwrap();
+    // A file with the name of the folder stops the backup.
+    std::fs::write(folder.join("backups"), "").unwrap();
+    assert!(state.weekly_backup(today).is_err());
+    assert!(state.weekly_backup(today).is_err());
+    let list = get(&app, "/notifications/list").await;
+    assert_eq!((&list["total"], &list["items"][0]["link"]), (&json!(1), &json!("/check-up")), "one notification: {list}");
+
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    assert!(state.weekly_backup(today).unwrap().is_some());
+    assert_eq!(get(&app, "/notifications/list").await["total"], 0, "it goes when the backup works");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
+async fn the_owner_tries_a_failed_backup_again() {
+    let (state, app, folder) = app_with_folder().await;
+    std::fs::write(folder.join("backups"), "").unwrap();
+    assert!(state.weekly_backup("2026-12-23".parse().unwrap()).is_err());
+    let list = get(&app, "/notifications/list").await;
+    let path = format!("/notifications/{}", list["items"][0]["id"].as_str().unwrap());
+    call(&app, "DELETE", &path, json!({})).await;
+    let (_, answer) = call(&app, "POST", "/backup/weekly", json!({})).await;
+    assert!(answer["problem"].as_str().unwrap().starts_with("Backup failed"), "{answer}");
+    assert_eq!(get(&app, "/notifications/list").await["total"], 0, "a deleted notification does not come back each hour");
+
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    let (_, answer) = call(&app, "POST", "/backup/weekly", json!({})).await;
+    assert_eq!((&answer["problem"], answer["newest"].is_string()), (&json!(null), true));
+    assert_eq!(get(&app, "/backup/weekly").await, answer);
+    assert_eq!(download(&app, "/backup/weekly", Some("https://example.com")).await.0, 403);
+    let _ = std::fs::remove_dir_all(&folder);
 }

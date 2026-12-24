@@ -1,13 +1,13 @@
 //! The saved sessions of the texthooker. A session belongs to a title or has only a name.
 use std::collections::HashSet;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
 use crate::attention;
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::log::{date_text, new_id, parse_date};
+use crate::log::{date_text, new_id, parse_date, Log};
 use crate::media::pick;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::user;
@@ -16,6 +16,8 @@ use crate::user;
 const BLANK: &str = "session-";
 const MAX_NAME: usize = 100;
 const RECENT: usize = 20;
+/// The most time between the save of a log and of its session.
+const LOG_BEFORE_SESSION_MINUTES: i64 = 5;
 
 pub fn is_blank(id: &str) -> bool {
     id.starts_with(BLANK)
@@ -225,21 +227,50 @@ pub fn add_history(store: &mut Store, id: &str, body: &Value) -> Result<()> {
         wanted.as_ref().is_none_or(|wanted| line["id"].as_str().is_some_and(|id| wanted.contains(id)))
     };
     let seconds = number("sessionSeconds")?;
+    let characters = number("charactersLogged")?;
     let lines = store.lines(id).iter().filter(is_wanted);
     let entry = json!({
         "loggedAt": date_text(&logged_at),
         "isShared": is_shared,
         "connectedUsersCount": number("connectedUsersCount")? as i64,
         "linesLogged": body["linesLogged"].as_f64().unwrap_or(0.0).max(0.0) as i64,
-        "charactersLogged": number("charactersLogged")? as i64,
+        "charactersLogged": characters as i64,
         "readingSpeed": number("readingSpeed")?.round() as i64,
         "sessionSeconds": seconds as i64,
         "intelligence": attention::analyze(lines, seconds, logged_at, &body["intelligenceSettings"]),
     });
+    let read = store.lines(id).iter().filter(is_wanted).filter_map(|line| line["createdAt"].as_str().and_then(parse_date));
+    let log = log_with_moments(store, id, logged_at, seconds, characters, &read.collect::<Vec<_>>());
     let saved = change(store, id, |session| {
         if let Some(history) = session["sessionHistory"].as_array_mut() {
             history.push(entry);
         }
     })?;
-    store.apply(vec![saved])
+    let mut changes = vec![saved];
+    changes.extend(log.map(|log| Change::PutLog(Box::new(log))));
+    store.apply(changes)
+}
+
+/// The log of a finished session with the moments of its first and its last line. The texthooker saves
+/// the log just before the session, and it sends no moments. Only a log with the same title, time, and
+/// characters is the one of the session.
+fn log_with_moments(
+    store: &Store, id: &str, logged_at: DateTime<Utc>, seconds: f64, characters: f64, read: &[DateTime<Utc>],
+) -> Option<Log> {
+    let (first, last) = (read.iter().min()?, read.iter().max()?);
+    let minutes = (seconds / 60.0).floor();
+    let is_same = |log: &&Log| {
+        log.media_id.as_deref() == Some(id)
+            && (log.created_at - logged_at).abs() <= Duration::minutes(LOG_BEFORE_SESSION_MINUTES)
+            && log.started_at.is_none()
+            && log.time.unwrap_or(0.0) == minutes
+            && log.chars.unwrap_or(0.0) == characters
+    };
+    let mut log = store.logs().filter(is_same).max_by_key(|log| log.created_at)?.clone();
+    if log.unknown_date || log.day_only || *last > log.date {
+        return None;
+    }
+    log.set_moments(Some(*first), Some(*last));
+    log.updated_at = Utc::now();
+    Some(log)
 }

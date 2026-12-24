@@ -46,6 +46,11 @@ fn no_answer() -> ApiError {
     ApiError::new("media.sourceUnavailable", 502, "A media source did not answer")
 }
 
+/// Asks each source for one title, for the check-up page.
+pub async fn check_sources(State(app): State<App>) -> Json<Value> {
+    Json(Value::Array(app.library.sources.check().await))
+}
+
 /// The header with the sources that did not answer, separated by commas. The search still has the
 /// titles of the others.
 const FAILED_SOURCES: &str = "x-failed-sources";

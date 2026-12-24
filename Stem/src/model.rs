@@ -49,6 +49,18 @@ mod date {
     }
 }
 
+mod optional_date {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(date: &Option<DateTime<Utc>>, out: S) -> Result<S::Ok, S::Error> {
+        date.as_ref().map(date_text).serialize(out)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Option<DateTime<Utc>>, D::Error> {
+        Ok(Option::<String>::deserialize(input)?.as_deref().and_then(parse_date))
+    }
+}
+
 /// Writes whole numbers without a decimal point, as JavaScript does.
 pub fn number(value: f64) -> Value {
     if value.fract() == 0.0 && value.abs() < 9e15 { Value::from(value as i64) } else { Value::from(value) }
@@ -166,8 +178,19 @@ pub struct Section {
 pub struct Log {
     #[serde(rename = "_id")]
     pub id: String,
+    /// The moment that places the log on a day. For a log of now, it is the moment of the save.
     #[serde(with = "date")]
     pub date: DateTime<Utc>,
+    /// The first moment of the study, from the problem timer. The app never guesses it. The study can
+    /// have breaks, so `minutes` can be shorter than the time between both moments.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "optional_date")]
+    pub started_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "optional_date")]
+    pub ended_at: Option<DateTime<Utc>>,
+    /// The user chose only the day, so the time in `date` is not real. Logs from before this field
+    /// do not have it, also when their day was chosen.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub day_only: bool,
     #[serde(default)]
     pub resource_id: Option<String>,
     #[serde(default)]
@@ -196,6 +219,31 @@ pub struct Log {
     pub updated_at: DateTime<Utc>,
     #[serde(flatten)]
     pub other: Other,
+}
+
+impl Log {
+    /// Sets the moments of the study. A device can change its clock during the study, and then the
+    /// moments are wrong. The log must save anyway, so it keeps none of them.
+    pub fn set_moments(&mut self, started: Option<DateTime<Utc>>, ended: Option<DateTime<Utc>>) {
+        let is_valid = started.zip(ended).is_none_or(|(started, ended)| started <= ended);
+        (self.started_at, self.ended_at) = if is_valid { (started, ended) } else { (None, None) };
+        self.day_only &= self.started_at.is_none();
+    }
+
+    pub fn set_day_only(&mut self, day_only: bool) {
+        self.day_only = day_only;
+        if day_only {
+            (self.started_at, self.ended_at) = (None, None);
+        }
+    }
+
+    /// Moves the log to another date. The measured moments belong to the old one.
+    pub fn move_to(&mut self, date: DateTime<Utc>) {
+        if self.date != date {
+            self.date = date;
+            (self.started_at, self.ended_at) = (None, None);
+        }
+    }
 }
 
 /// Where an exercise is: a number in a section or a resource, or a text.
