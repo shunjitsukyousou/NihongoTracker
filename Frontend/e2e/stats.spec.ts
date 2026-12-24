@@ -47,12 +47,14 @@ test('shows the study of both sides', async ({ page, request }) => {
 
   await page.goto('/user/learner/stats');
   await expect(page.getByRole('region', { name: 'Time of both' })).toContainText('2 h 40 min: languages 1 h 30 min, STEM 1 h 10 min');
-  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Progress' })).toBeVisible();
+  // The chart above has the period for the whole page.
+  await expect(page.getByRole('group', { name: 'Period' })).toHaveCount(0);
   await page.getByRole('group', { name: 'Statistics of' }).getByRole('button', { name: 'STEM' }).click();
   await expect(card('Time')).toContainText('1 h 10 min');
   await scope(page, 'Languages');
   await expect(page.getByRole('region', { name: 'Time of both' })).toBeHidden();
-  await expect(page.getByRole('heading', { name: "learner's Statistics" })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Period' })).toBeVisible();
 
   // The heatmap counts XP for languages, and minutes with STEM.
   await page.goto('/user/learner');
@@ -66,6 +68,47 @@ test('counts the episodes of TV shows', async ({ page, request }) => {
   await addLog(request, { type: 'anime', episodes: 2, description: 'Anime' });
   await addLog(request, { type: 'tv show', episodes: 3, time: 90, description: 'Drama' });
   await page.goto('/user/learner/stats');
-  const card = page.getByRole('heading', { name: 'Episodes', exact: true }).locator('xpath=ancestor::*[contains(., "Total episodes watched")][1]');
-  await expect(card).toContainText('5');
+  await expect(page.getByRole('region', { name: 'In this period' })).toContainText('Episodes5');
+});
+
+test('shows the numbers of a period by type, with filters', async ({ page, request }) => {
+  const media = { contentTitleNative: '本', jitenDifficulty: 2.5 };
+  await addLog(request, { type: 'vn', time: 90, chars: 15000, mediaId: 'v1', mediaData: media });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await addLog(request, { type: 'audio', time: 600, description: 'Old podcast', date: daysAgo(800) });
+
+  await page.goto('/user/learner/stats');
+  await scope(page, 'Languages');
+  const progress = page.getByRole('region', { name: 'Progress' });
+  const tile = (name: string) => progress.getByRole('button', { name: new RegExp(`^${name}`) });
+  await expect(tile('Time')).toContainText('2 h');
+  await expect(progress.getByRole('img', { name: 'Time by day' }).locator('canvas')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Reading and listening' })).toContainText('1.5 hReading, 75%30 minListening, 25%');
+  await expect(page.getByRole('region', { name: 'Time by type' }).getByRole('listitem')).toHaveText([/Visual Novel1.5 h, 75%/, /Audio30 min, 25%/]);
+
+  // A tile chooses what the chart and the types show.
+  await tile('Characters').click();
+  await expect(page.getByRole('region', { name: 'Characters by type' }).getByRole('listitem')).toHaveText([/Visual Novel15,000, 100%/]);
+  await tile('Time').click();
+
+  // The address keeps the period.
+  await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'All time' }).click();
+  await expect(tile('Time')).toContainText('12 h');
+  await page.reload();
+  await expect(tile('Time')).toContainText('12 h');
+
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const types = page.getByRole('group', { name: 'Types' });
+  await types.getByRole('button', { name: 'Audio' }).click();
+  await expect(tile('Time')).toContainText('10.5 h');
+  await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(tile('Time')).toContainText('12 h');
+
+  const tabs = page.getByRole('group', { name: 'Part of the statistics' });
+  await tabs.getByRole('button', { name: 'Reading' }).click();
+  await expect(page.getByRole('region', { name: 'Reading speed' })).toContainText('10,000 characters per hour');
+  await expect(page.getByRole('region', { name: 'Speed by Jiten difficulty' })).toContainText('2 to 310,000 per hour');
+  await tabs.getByRole('button', { name: 'Timeline' }).click();
+  await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('本');
 });

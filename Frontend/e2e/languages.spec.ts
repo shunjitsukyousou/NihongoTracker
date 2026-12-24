@@ -11,15 +11,14 @@ test('adds a language and shows its statistics alone', async ({ page, request })
 
   await page.goto('/user/learner/stats');
   const chinese = page.getByRole('group', { name: 'Language of the statistics' }).getByRole('button', { name: 'Chinese' });
-  const hours = (count: number) => page.getByText(`${count} hours`, { exact: true });
-  await expect(hours(3).first()).toBeVisible();
+  const time = page.getByRole('region', { name: 'Progress' }).getByRole('button', { name: /^Time/ });
+  await expect(time).toContainText('3 h');
   await chinese.click();
-  await expect(hours(2).first()).toBeVisible();
-  await expect(hours(3)).toHaveCount(0);
+  await expect(time).toContainText('2 h');
 
   await page.reload();
   await expect(chinese).toHaveAttribute('aria-pressed', 'true');
-  await expect(hours(2).first()).toBeVisible();
+  await expect(time).toContainText('2 h');
 });
 
 test('shows one language beside STEM', async ({ page, request }) => {
@@ -39,7 +38,8 @@ test('shows one language beside STEM', async ({ page, request }) => {
   const time = page.getByRole('region', { name: 'Time of both' });
   await expect(time).toContainText('4 h 30 min: languages 4 h, STEM 30 min');
   const streaks = page.getByRole('region', { name: 'Streaks' });
-  await expect(streaks.getByRole('listitem')).toHaveText([/All languages2 days/, /Japanese2 days/, /Chinese1 day/]);
+  await expect(streaks.getByRole('listitem')).toHaveText([/Japanese2 days/, /Chinese1 day/]);
+  await expect(streaks).toContainText('2 days in a row');
   await chinese.click();
   await expect(time).toContainText('2 h 30 min: Chinese 2 h, STEM 30 min');
 

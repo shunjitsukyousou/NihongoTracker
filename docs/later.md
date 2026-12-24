@@ -13,6 +13,11 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] FSRS parameters from your own reviews
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
 
+## Statistics page
+
+- [ ] Give the STEM statistics the layout of the language statistics: tiles that choose the chart, and the same filters.
+- [ ] Remove the saved layout of the statistics cards from the server (`PATCH /api/users/settings/stats-layout` and `statsLayout`). No screen uses it since the new page.
+
 ## Ideas to build
 
 Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead yet, so ask before you start one.

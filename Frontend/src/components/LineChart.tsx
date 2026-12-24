@@ -49,6 +49,7 @@ function LineChart({
             interaction: { mode: 'index', intersect: false, axis: 'xy' },
             plugins: {
               legend: {
+                display: !compact || data.datasets.length > 1,
                 position: compact ? 'bottom' : 'right',
                 labels: {
                   color: lineColors.baseContent,
