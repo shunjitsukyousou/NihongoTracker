@@ -32,7 +32,7 @@ export default function SyncSection() {
     queryKey: QUERY_KEY,
     queryFn: getSyncStatusFn,
     enabled: Boolean(computer),
-    // The server syncs in the background every minute.
+    // The sync of the day runs in the background.
     refetchInterval: 30_000,
   });
 
@@ -109,6 +109,7 @@ export default function SyncSection() {
                 </>
               )}
             </p>
+            <p className="text-sm text-base-content/70">Syncs by itself once a day.</p>
             {status.lastError && (
               <div
                 role="alert"
