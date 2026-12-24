@@ -51,6 +51,10 @@ async fn counts_a_repeat_when_it_is_finished() {
     let year = Utc::now().year();
     let wrapped = get(&app, &format!("/users/learner/wrapped?year={year}")).await;
     assert_eq!(wrapped["completed"]["total"], 2);
+    let finished = wrapped["finished"].as_array().unwrap();
+    assert_eq!((finished.len(), &finished[0]["mediaId"]), (1, &json!("7")), "a title is in the list once");
+    let other = get(&app, &format!("/users/learner/wrapped?year={year}&language=zh")).await;
+    assert_eq!((&other["completed"]["total"], &other["finished"]), (&json!(0), &json!([])));
 }
 
 #[tokio::test]

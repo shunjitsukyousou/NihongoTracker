@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import type { IWrappedMedia, StoryMedia } from '../../types';
+import type { IWrappedMedia, TitleCard } from '../../types';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { hours } from '../../utils/yearText';
 import { Panel } from './WrappedParts';
@@ -11,12 +11,15 @@ export function Cover({
   blurAdult,
   rank,
   className = 'w-16',
+  showsTitle = false,
 }: {
-  media: StoryMedia;
+  media: TitleCard;
   blurAdult: boolean;
   rank?: number;
   /** Width utilities. The cover keeps a 3:4 ratio. */
   className?: string;
+  /** Show the title in place of a missing picture. */
+  showsTitle?: boolean;
 }) {
   const src = media.contentImage;
   const blur =
@@ -28,12 +31,18 @@ export function Cover({
       title={title}
       className={`relative block shrink-0 overflow-hidden rounded-box bg-base-300 aspect-[3/4] ${className}`}
     >
-      {src && (
+      {src ? (
         <img
           src={src}
           alt={title}
           className={`h-full w-full object-cover ${blur ? 'blur-md' : ''}`}
         />
+      ) : (
+        showsTitle && (
+          <span className="flex h-full items-center justify-center p-2 text-center text-xs font-semibold" lang={titleLang(media)}>
+            <span className="line-clamp-5 break-words">{title}</span>
+          </span>
+        )
       )}
       {rank !== undefined && (
         <span className="badge badge-primary badge-sm absolute left-1 top-1 font-bold">

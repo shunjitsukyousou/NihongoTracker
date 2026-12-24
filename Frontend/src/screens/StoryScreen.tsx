@@ -9,7 +9,7 @@ import { Cover } from '../components/wrapped/TopMedia';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { useUserDataStore } from '../store/userData';
-import type { OutletProfileContextType, StoryMedia, StoryMoment } from '../types';
+import type { OutletProfileContextType, StoryMoment, TitleCard } from '../types';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { storyYears } from '../utils/storyYears';
 import { dayText } from '../utils/yearText';
@@ -99,7 +99,7 @@ function Moment({ moment, blurAdult }: { moment: StoryMoment; blurAdult: boolean
   );
 }
 
-function TitleLink({ media }: { media: StoryMedia }) {
+function TitleLink({ media }: { media: TitleCard }) {
   return (
     <Link to={`/${media.type}/${media.mediaId}`} className="link link-hover font-semibold break-words" lang={titleLang(media)}>
       {getMediaDisplayTitle(media, media.mediaId)}

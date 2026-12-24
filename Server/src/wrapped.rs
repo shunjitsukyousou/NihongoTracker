@@ -356,11 +356,21 @@ pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: Dat
         titles.take(TOP_MEDIA).map(report).collect::<Vec<_>>()
     };
     let mut completed: BTreeMap<&str, i64> = BTreeMap::new();
+    let mut finished: Vec<(DateTime<Utc>, Value)> = Vec::new();
     for status in store.documents(Kind::MediaStatus) {
-        for _ in finishes(status).into_iter().filter(|date| *date >= start && *date < end) {
-            *completed.entry(status["type"].as_str().unwrap_or_default()).or_default() += 1;
+        let kind = status["type"].as_str().unwrap_or_default();
+        let id = status["mediaId"].as_str().unwrap_or_default();
+        let is_of_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(id);
+        // A finished title has no language of its own, so its logs give it.
+        if store.scope().is_some() && !store.logs().any(is_of_title) {
+            continue;
         }
+        let dates: Vec<_> = finishes(status).into_iter().filter(|date| *date >= start && *date < end).collect();
+        let Some(first) = dates.iter().min() else { continue };
+        *completed.entry(kind).or_default() += dates.len() as i64;
+        finished.extend(store.known(id, kind).map(|media| (*first, title_report(store, kind, media))));
     }
+    finished.sort_by_key(|(date, _)| *date);
 
     Some(json!({
         "year": year,
@@ -387,6 +397,7 @@ pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: Dat
         "lastMedia": titles.iter().max_by_key(|title| title.last).map(report),
         "genres": genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
+        "finished": finished.into_iter().map(|(_, title)| title).collect::<Vec<_>>(),
         "achievementsUnlocked": 0,
     }))
 }
