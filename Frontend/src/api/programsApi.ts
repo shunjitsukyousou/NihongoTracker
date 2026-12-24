@@ -6,7 +6,7 @@ import type { ILog, IMediaDocument } from '../types';
 export const CUSTOM_PROGRAM = 'custom';
 export type ProgramType = IMediaDocument['type'] | typeof CUSTOM_PROGRAM;
 
-type ProgramMedia = Omit<Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>, 'type'> & {
+type ProgramMedia = Omit<Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'originalLanguage' | 'contentImage' | 'isAdult'>, 'type'> & {
   type: ProgramType;
 };
 

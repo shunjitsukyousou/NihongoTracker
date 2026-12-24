@@ -3,7 +3,7 @@ import { getMediaTypeColor } from '../../constants/mediaColors';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { IWrappedMedia, IWrappedStats } from '../../types';
 import { EPISODE_TYPES, getLogTypeLabel } from '../../utils/logTypes';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { getLocale } from '../../utils/timezone';
 import { hours } from '../../utils/yearText';
@@ -89,7 +89,7 @@ function FirstLastMedia({
       {media ? (
         <>
           <Cover media={media} blurAdult={blurAdult} />
-          <span className="line-clamp-2 text-xs font-medium">
+          <span className="line-clamp-2 text-xs font-medium" lang={titleLang(media)}>
             {getMediaDisplayTitle(media, media.mediaId)}
           </span>
         </>

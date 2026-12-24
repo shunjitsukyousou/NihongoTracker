@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { getRelatedTitlesFn } from '../api/mediaSocialApi';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import type { IMediaDocument, IRelatedTitle } from '../types';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { numberWithCommas } from '../utils/utils';
 import Button from './ui/Button';
 import QueryError from './ui/QueryError';
@@ -83,6 +83,7 @@ function Section<T extends IRelatedTitle>({
                   <p
                     className="mt-1 line-clamp-2 break-words text-sm font-medium group-hover:underline"
                     title={name}
+                    lang={titleLang(item)}
                   >
                     {name}
                   </p>

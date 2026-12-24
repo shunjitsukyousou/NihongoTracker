@@ -11,6 +11,7 @@ import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { formatPlayTime } from '../../utils/playTime';
 
@@ -79,6 +80,7 @@ export default function PlaySessions() {
             <Link
               to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
               className="link-hover block truncate font-medium"
+              lang={titleLang(session.media)}
             >
               {session.media.title.contentTitleNative}
             </Link>

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
+use crate::languages;
 use crate::log::date_text;
 use crate::stats::number;
 use crate::status;
@@ -87,7 +88,8 @@ pub fn candidates(store: &Store, now: DateTime<Utc>) -> Vec<Candidate> {
                     return None;
                 }
             }
-            let media = store.title(&id, &kind)?.clone();
+            let mut media = store.title(&id, &kind)?.clone();
+            media["originalLanguage"] = json!(languages::to_show(store, &kind, &id));
             let totals = totals.remove(&(kind.clone(), id.clone())).unwrap_or_default();
             Some(Candidate { kind, id, media, last, totals, status })
         })
@@ -129,6 +131,7 @@ pub fn items(candidates: Vec<Candidate>, jiten: &HashMap<String, f64>) -> Value 
             "coverImage": media["coverImage"],
             "isAdult": media["isAdult"] == true,
             "isAdultImage": media["isAdultImage"] == true,
+            "originalLanguage": media["originalLanguage"],
             "lastLogDate": date_text(&candidate.last),
             "progress": progress.map(|(unit, current, total)| json!({ "unit": unit, "current": number(current), "total": number(total) })),
         }));

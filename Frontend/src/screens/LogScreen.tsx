@@ -57,6 +57,7 @@ import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from '../components/PlaylistSelectorModal';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { useTimezone } from '../hooks/useTimezone';
 import { momentOfLog } from '../utils/logTimes';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
@@ -1277,6 +1278,7 @@ function LogScreen() {
                               handleFieldChange('mediaName', value);
                             }}
                             value={logData.mediaName}
+                            lang={textLang(logData.mediaName, language.value)}
                           />
                           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-base-content/70">
                             {isSearching ? (
@@ -1334,12 +1336,12 @@ function LogScreen() {
                                           </div>
                                         )}
                                         <div className="flex-1 min-w-0">
-                                          <div className="font-semibold text-sm truncate">
+                                          <div className="font-semibold text-sm truncate" lang={titleLang(group, language.value)}>
                                             {group.title.contentTitleNative}
                                           </div>
                                           {isYouTubeResult ? (
                                             <>
-                                              <div className="text-xs opacity-70 truncate">
+                                              <div className="text-xs opacity-70 truncate" lang={textLang(isYouTubeResult.channelTitle, language.value)}>
                                                 Channel:{' '}
                                                 {
                                                   (
@@ -2075,6 +2077,7 @@ function LogScreen() {
           isOpen={playlistModalOpen}
           isFetching={isFetchingPlaylist}
           playlistResult={playlistResult}
+          language={language.value}
           onClose={() => {
             if (!isBatchLogging) {
               setPlaylistModalOpen(false);

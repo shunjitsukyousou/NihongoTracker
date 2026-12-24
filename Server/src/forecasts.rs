@@ -234,6 +234,8 @@ fn progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
 fn with_progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let mut plan = plan.clone();
     plan["progress"] = progress(store, &plan, now);
+    let title = plan["mediaType"].as_str().zip(plan["mediaId"].as_str());
+    plan["originalLanguage"] = json!(title.and_then(|(kind, id)| languages::to_show(store, kind, id)));
     plan
 }
 

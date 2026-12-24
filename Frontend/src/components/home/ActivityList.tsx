@@ -20,7 +20,8 @@ import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog, ISocialActivity } from '../../types';
 import { parseDateValue } from '../../utils/dateInput';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { logLanguage } from '../../utils/immersionLanguages';
+import { getMediaDisplayTitle, textLang } from '../../utils/mediaTitle';
 import { mixLogs, type Mixed } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { sideMinutes } from '../../utils/period';
@@ -134,18 +135,19 @@ export default function ActivityList() {
 interface RowProps {
   cover: ReactNode;
   title: string;
+  lang?: string;
   to?: string;
   note: string;
   minutes?: number | null;
   xp?: number;
 }
 
-function Row({ cover, title, to, note, minutes, xp }: RowProps) {
+function Row({ cover, title, lang, to, note, minutes, xp }: RowProps) {
   return (
     <article className="relative flex items-center gap-3 py-2.5" aria-label={title}>
       {cover}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+        <p className="truncate font-medium" lang={lang}>
           {to ? (
             // The link covers the row, so the cover opens the page too.
             <Link to={to} className="after:absolute after:inset-0 hover:underline">
@@ -182,6 +184,7 @@ export function LogRow({ log }: { log: ILog }) {
     <Row
       cover={<MediaCover type={type} media={media} className={COVER} />}
       title={title}
+      lang={textLang(title, media?.originalLanguage || logLanguage(log))}
       to={media?.contentId ? `/${encodeURIComponent(media.type ?? type)}/${encodeURIComponent(media.contentId)}` : undefined}
       note={note.filter(Boolean).join(', ')}
       minutes={log.time}

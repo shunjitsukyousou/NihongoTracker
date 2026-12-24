@@ -10,6 +10,7 @@ import { searchMediaFn } from '../../api/trackerApi';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { useUserDataStore } from '../../store/userData';
 import { typeOptions } from '../../utils/logTypes';
+import { titleLang } from '../../utils/mediaTitle';
 
 export type SearchType = IMediaDocument['type'];
 
@@ -104,7 +105,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
                   <div className="h-14 w-10 shrink-0 rounded-box bg-base-300" />
                 )}
                 <span className="min-w-0">
-                  <span className="line-clamp-2 text-sm font-medium">{media.title.contentTitleNative}</span>
+                  <span className="line-clamp-2 text-sm font-medium" lang={titleLang(media)}>{media.title.contentTitleNative}</span>
                   {media.title.contentTitleEnglish && (
                     <span className="block truncate text-xs text-base-content/70">{media.title.contentTitleEnglish}</span>
                   )}

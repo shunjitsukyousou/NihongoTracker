@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, Days, NaiveDate, Timelike, Utc};
 use serde_json::{json, Value};
 
 use crate::day::DayRule;
+use crate::languages;
 use crate::log::{category, date_text, positive, Category, Log};
 use crate::media;
 use crate::stats::{has_episode_time, minutes, number, user_stats};
@@ -258,6 +259,7 @@ fn top_media(store: &Store, logs: &[&Log], limit: usize) -> Vec<Value> {
         });
         if let Some(media) = media {
             entry["title"] = media["title"].clone();
+            entry["originalLanguage"] = json!(languages::to_show(store, kind, id));
             entry["image"] = ["contentImage", "coverImage"]
                 .into_iter()
                 .map(|field| &media[field])
@@ -341,6 +343,7 @@ pub fn timeline(
             "mediaId": id,
             "type": kind,
             "title": media["title"]["contentTitleNative"].as_str().unwrap_or(id),
+            "originalLanguage": languages::to_show(store, kind, id),
             "firstLogDate": date_text(&first),
             "lastLogDate": date_text(&last),
             "isCompleted": status.is_some_and(|status| status["completed"] == true),

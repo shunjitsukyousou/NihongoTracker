@@ -15,6 +15,7 @@ use tokio::sync::oneshot;
 
 use super::{App, Body, FromPhone, PhoneId};
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::store::{Change, Kind};
 use crate::notifications::{self, New};
 use crate::{devices, user};
@@ -331,6 +332,11 @@ pub async fn share_presence(State(app): State<App>, Body(body): Body) -> Result<
 }
 
 pub async fn presence(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    drop(app.owner(&name)?);
-    Ok(Json(app.presence.current()))
+    let store = app.owner(&name)?;
+    let mut current = app.presence.current();
+    let title = current["mediaType"].as_str().zip(current["mediaId"].as_str());
+    if let Some(language) = title.and_then(|(kind, id)| languages::to_show(&store, kind, id)) {
+        current["originalLanguage"] = json!(language);
+    }
+    Ok(Json(current))
 }

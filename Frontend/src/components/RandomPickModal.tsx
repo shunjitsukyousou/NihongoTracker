@@ -9,7 +9,7 @@ import {
   type RandomPickScope,
 } from '../utils/immersionList';
 import Modal from './ui/Modal';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const SCOPE_LABELS = {
   backlog: 'Whole backlog',
@@ -100,7 +100,7 @@ function RandomPickModal({
               />
             ) : null}
             <span className="min-w-0">
-              <span className="block text-lg font-semibold line-clamp-3">{title}</span>
+              <span className="block text-lg font-semibold line-clamp-3" lang={titleLang(pick)}>{title}</span>
               <span className="block text-sm text-base-content/70">Open the title page</span>
             </span>
           </Link>

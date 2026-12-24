@@ -24,7 +24,7 @@ import Button from './ui/Button';
 import DatePickerInput from './ui/DatePickerInput';
 import RowButton from './ui/RowButton';
 import { FORECAST_UNIT_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang, textLang } from '../utils/mediaTitle';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 type InitialMedia = Pick<
@@ -306,7 +306,7 @@ export default function ForecastModal({
                       <div className="w-10 h-14 bg-base-300 rounded-field" />
                     )}
                     <span className="min-w-0">
-                      <span className="block font-medium truncate">
+                      <span className="block font-medium truncate" lang={titleLang(media)}>
                         {getMediaDisplayTitle(media)}
                       </span>
                       <span className="block text-xs opacity-60">
@@ -337,7 +337,10 @@ export default function ForecastModal({
                 />
               ) : null}
               <div className="min-w-0 flex-1">
-                <p className="font-semibold truncate">
+                <p
+                  className="font-semibold truncate"
+                  lang={selected ? titleLang(selected) : textLang(forecast?.mediaTitle, forecast?.originalLanguage)}
+                >
                   {selected ? getMediaDisplayTitle(selected) : forecast?.mediaTitle}
                 </p>
                 <p className="text-xs text-base-content/70">

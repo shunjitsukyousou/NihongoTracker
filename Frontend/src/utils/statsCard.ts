@@ -2,6 +2,7 @@ import type { IUser, IUserStats, IUserStatsTopMedia } from '../types';
 import type { ThemeColors } from '../hooks/useThemeColors';
 import { getCardImageFn } from '../api/trackerApi';
 import { getMediaTypeColor } from '../constants/mediaColors';
+import { textLang } from './mediaTitle';
 
 export type StatsCardFormat = 'portrait' | 'square' | 'story';
 export type StatsCardStyle =
@@ -226,8 +227,15 @@ function box(
   ctx.closePath();
 }
 
-function setFont(ctx: Context, size: number, weight = 600) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+/** `lang` selects the font of a title. The Chinese one is the font of the pages. */
+function setFont(ctx: Context, size: number, weight = 600, lang?: string) {
+  const chinese =
+    lang === 'zh'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--font-chinese')
+      : '';
+  ctx.font = `${weight} ${size}px ${chinese || FONT}`;
+  // Android finds its Chinese font only by the language.
+  if ('lang' in ctx) ctx.lang = lang ?? 'inherit';
 }
 
 function setTracking(ctx: Context, value: string) {
@@ -253,10 +261,11 @@ function text(
   size: number,
   color: string,
   maxWidth = INNER,
-  weight = 600
+  weight = 600,
+  lang?: string
 ) {
   ctx.fillStyle = color;
-  setFont(ctx, size, weight);
+  setFont(ctx, size, weight, lang);
   const fitted = fit(ctx, value, maxWidth);
   ctx.fillText(fitted, x, y);
   return ctx.measureText(fitted).width;
@@ -825,6 +834,7 @@ function drawStatsCard(
       const typeColor = getMediaTypeColor(item.type);
       const coverW = Math.round(rowH * 0.72);
       const title = mediaTitle(item, d.titleLanguage);
+      const lang = textLang(title, item.originalLanguage);
       tile(PAD, ry, INNER, rowH, 18);
 
       ctx.save();
@@ -850,7 +860,8 @@ function drawStatsCard(
           32,
           typeColor,
           coverW,
-          800
+          800,
+          lang
         );
       }
       ctx.restore();
@@ -894,7 +905,8 @@ function drawStatsCard(
         titleSize,
         p.baseContent,
         typeX - contentX - 12,
-        700
+        700,
+        lang
       );
 
       const chips: Array<[string, boolean]> = [];

@@ -7,6 +7,7 @@ export type SessionMedia = Pick<
   | 'contentId'
   | 'type'
   | 'title'
+  | 'originalLanguage'
   | 'contentImage'
   | 'coverImage'
   | 'isAdult'

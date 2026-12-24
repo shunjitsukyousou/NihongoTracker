@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::{date_text, new_id, parse_date};
-use crate::media::{author, pick, PREVIEW, TYPES};
+use crate::media::{author, pick, preview, TYPES};
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
 
@@ -38,7 +38,7 @@ fn is_entry(entry: &Value, kind: &str, media_id: &str) -> bool {
 
 fn media(store: &Store, entry: &Value) -> Option<Value> {
     let media = store.known(entry["mediaId"].as_str()?, entry["mediaType"].as_str()?)?;
-    Some(pick(media, &PREVIEW))
+    Some(preview(store, media))
 }
 
 fn present(store: &Store, list: &Value) -> Value {
