@@ -117,7 +117,7 @@ test('shows why the exercises went wrong', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('group', { name: 'Why exercise 1 went wrong' })).toHaveCount(0);
 
-  await page.goto('/stem/stats');
+  await page.goto('/stem/stats?tab=exercises');
   const causes = page.getByRole('region', { name: 'Why it went wrong' });
   await expect(causes.getByRole('listitem')).toHaveText([/Calculation2 tries · 67%/, /Concept1 try · 33%/]);
   await expect(causes).toContainText('1 wrong try has no reason yet.');

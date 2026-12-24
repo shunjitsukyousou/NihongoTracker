@@ -65,6 +65,7 @@ async fn adds_up_the_study_of_a_period() {
     let days = recent["days"].as_array().unwrap();
     assert_eq!(days.len(), 2, "only days with study");
     assert_eq!((&days[0]["day"], &days[0]["exercises"], &days[0]["right"]), (&json!(day(2)), &json!(4), &json!(2)));
+    assert_eq!((&days[0]["subjectXp"], &days[1]["subjectXp"]), (&json!({ math.clone(): 12.0 }), &json!({})), "a wrong try gives no XP");
     assert_eq!(days[1]["subjects"], json!({ math.clone(): 21.0, physics.clone(): 15.0 }), "the parts add up to the day");
     assert_eq!((&days[1]["minutes"], &days[1]["reviews"], &days[1]["reviewsRight"]), (&json!(36), &json!(1), &json!(0)));
 

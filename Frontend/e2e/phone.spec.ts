@@ -66,9 +66,11 @@ test('times a session, and logs it', async ({ page, request }) => {
 });
 
 test('has no page that is wider than a phone', async ({ page, request }) => {
+  // It opens many pages.
+  test.slow();
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=insights'];
+  const paths = ['/', '/book/test-1', '/log', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/settings', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
@@ -101,4 +103,11 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
   }
   await choose(page, 'Period', 'All time');
   await expect(page).toHaveURL(/period=total/);
+
+  await page.goto('/stem/stats');
+  await expect(tabs).toHaveText([/Overview/, /Exercises/, /Topics/, /Insights/]);
+  for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Statistics', exact: true })]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  }
 });

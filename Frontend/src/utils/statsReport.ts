@@ -1,8 +1,6 @@
 import type { IUserStats } from '../types';
-import { formatDateValue, parseDateValue } from './dateInput';
 import { READING_TYPES } from './logTypes';
-import { addDays } from '../stem/studyDays';
-import type { DayRange, PeriodName } from './period';
+import type { DayRange } from './period';
 
 export type StatsMetric = 'time' | 'xp' | 'logs' | 'chars';
 export type TypeStats = IUserStats['statsByType'][number];
@@ -124,19 +122,4 @@ export function speedByDifficulty(points: NonNullable<IUserStats['readingSpeedBy
       return { label: `${level} to ${level + 1}`, logs: own.length, speed };
     })
     .filter(({ logs }) => logs > 0);
-}
-
-/** The same days of the period before. Null when the period has none to compare with. */
-export function previousRange(period: PeriodName, { from, to }: DayRange): Required<DayRange> | null {
-  if (!from || !to) return null;
-  if (period === 'week') return { from: addDays(from, -7), to: addDays(to, -7) };
-  if (period !== 'month' && period !== 'year') return null;
-  const back = (day: string) => {
-    const date = parseDateValue(day)!;
-    const [year, month] = period === 'year' ? [date.getFullYear() - 1, date.getMonth()] : [date.getFullYear(), date.getMonth() - 1];
-    // The month before can be shorter.
-    const last = new Date(year, month + 1, 0).getDate();
-    return formatDateValue(new Date(year, month, Math.min(date.getDate(), last)));
-  };
-  return { from: back(from), to: back(to) };
 }

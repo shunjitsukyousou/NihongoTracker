@@ -9,6 +9,7 @@ import PeriodPicker from '../components/PeriodPicker';
 import StatsFilters from '../components/stats/StatsFilters';
 import StatsOverview from '../components/stats/StatsOverview';
 import StatsReading from '../components/stats/StatsReading';
+import StatsTabs from '../components/stats/StatsTabs';
 import StatsTimeline from '../components/stats/StatsTimeline';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import Button from '../components/ui/Button';
@@ -19,9 +20,10 @@ import { useTimezone } from '../hooks/useTimezone';
 import { useAddressFilters } from '../stem/useAddressFilters';
 import { useStatsLanguage } from '../store/statsLanguage';
 import type { OutletProfileContextType } from '../types';
-import type { DayRange, PeriodName } from '../utils/period';
+import { previousRange, type DayRange } from '../utils/period';
 import { countFilters, NO_FILTERS } from '../utils/statsFilters';
-import { previousRange, STATS_TYPES, type TypeStats } from '../utils/statsReport';
+import { STATS_TYPES, type TypeStats } from '../utils/statsReport';
+import { PREVIOUS_NAMES } from '../utils/statsText';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -30,8 +32,6 @@ const TABS = [
   { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
 ] as const;
-
-const PREVIOUS_NAMES: Partial<Record<PeriodName, string>> = { week: 'last week', month: 'last month', year: 'last year' };
 
 /** The language statistics. With `hasChoices` false, the page around it chooses the language and the period. */
 export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolean }) {
@@ -78,30 +78,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   };
   return (
     <div className="space-y-5">
-      <div
-        className="tabs tabs-border flex-nowrap border-b border-base-300"
-        role="group"
-        aria-label="Part of the statistics"
-      >
-        {TABS.map(({ id, label, ...tabNames }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            className={tab === id ? 'tab tab-active flex-auto px-1 font-semibold whitespace-nowrap sm:flex-none sm:px-3' : 'tab flex-auto px-1 font-medium whitespace-nowrap text-base-content/70 sm:flex-none sm:px-3'}
-            onClick={() => set('tab', id === 'overview' ? null : id)}
-          >
-            {'shortLabel' in tabNames ? (
-              <>
-                <span className="sm:hidden">{tabNames.shortLabel}</span>
-                <span className="hidden sm:inline">{label}</span>
-              </>
-            ) : (
-              label
-            )}
-          </button>
-        ))}
-      </div>
+      <StatsTabs tabs={TABS} tab={tab} onChange={(id) => set('tab', id === 'overview' ? null : id)} />
       {(hasChoices || hasFilters) && (
         <div className="flex flex-wrap items-center gap-2">
           {hasFilters && hasChoices && <PeriodPicker asButtons period={period} range={typed} onChange={setPeriod} />}

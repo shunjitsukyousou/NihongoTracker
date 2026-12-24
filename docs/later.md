@@ -15,7 +15,6 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 
 ## Statistics page
 
-- [ ] Give the STEM statistics the layout of the language statistics: tiles that choose the chart, and the same filters.
 - [ ] Remove the saved layout of the statistics cards from the server (`PATCH /api/users/settings/stats-layout` and `statsLayout`). No screen uses it since the new page.
 
 ## Ideas to build

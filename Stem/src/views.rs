@@ -568,6 +568,9 @@ pub struct StatsDay {
     /// The time of each subject. A log on two subjects gives a half to each.
     #[cfg_attr(test, ts(type = "Record<string, number>"))]
     pub subjects: BTreeMap<String, f64>,
+    /// The XP of each subject, which splits as in `xp.rs`.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub subject_xp: BTreeMap<String, f64>,
     pub exercises: usize,
     pub right: usize,
     pub reviews: usize,

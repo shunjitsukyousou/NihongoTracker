@@ -66,6 +66,9 @@ export function accuracyText(counts: { tried: number; right: number }): string |
   return counts.tried ? `${Math.round((counts.right / counts.tried) * 100)}%` : null;
 }
 
+/** The part of a total, such as "75%", or a dash without a total. */
+export const partText = (part: number, all: number) => accuracyText({ tried: all, right: part }) ?? '-';
+
 /** Such as "4 min" or "1 min 15 s". */
 export function secondsText(seconds: number): string {
   const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];

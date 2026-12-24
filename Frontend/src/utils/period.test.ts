@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { completeRange, chartBuckets, periodRange, sideMinutes, wholePeriod } from './period';
+import { describe, expect, it } from 'vitest';
+import { chartBuckets, completeRange, countDays, periodRange, previousRange, sideMinutes, wholePeriod } from './period';
 
 it('gives the days of a period', () => {
   // Tuesday, December 22, 2026.
@@ -40,4 +40,27 @@ it('adds the minutes of both sides', () => {
 it('leaves out a day that is not complete', () => {
   expect(completeRange({ from: '2026-1', to: '2026-12-22' })).toEqual({ from: undefined, to: '2026-12-22' });
   expect(completeRange({ from: '2026-02-30' })).toEqual({ from: undefined, to: undefined });
+});
+
+describe('previousRange', () => {
+  it.each([
+    ['week', '2026-12-21', '2026-12-24', '2026-12-14', '2026-12-17'],
+    ['month', '2026-12-01', '2026-12-24', '2026-11-01', '2026-11-24'],
+    ['month', '2026-03-01', '2026-03-31', '2026-02-01', '2026-02-28'],
+    ['month', '2026-01-01', '2026-01-05', '2025-12-01', '2025-12-05'],
+    ['year', '2028-01-01', '2028-02-29', '2027-01-01', '2027-02-28'],
+  ] as const)('gives the same days of the %s before', (period, from, to, before, until) => {
+    expect(previousRange(period, { from, to })).toEqual({ from: before, to: until });
+  });
+
+  it('has nothing to compare for other periods', () => {
+    expect(previousRange('total', {})).toBeNull();
+    expect(previousRange('custom', { from: '2026-12-01', to: '2026-12-02' })).toBeNull();
+  });
+});
+
+it('counts the days with the first and the last one', () => {
+  expect(countDays('2026-12-24', '2026-12-24')).toBe(1);
+  expect(countDays('2026-02-27', '2026-03-01')).toBe(3);
+  expect(countDays('2026-12-02', '2026-12-01')).toBe(0);
 });
