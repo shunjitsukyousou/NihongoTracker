@@ -212,3 +212,52 @@ async fn restores_the_weekly_backup() {
     let (status, error) = call(&app, "POST", "/backup/saved/..%2Fnihongotracker.db", json!({})).await;
     assert_eq!((status, &error["code"]), (404, &json!("backup.notFound")));
 }
+
+/// An app with one log and its data folder.
+async fn app_with_folder() -> (nihongotracker::api::App, Router, std::path::PathBuf) {
+    let folder = std::env::temp_dir().join(format!("nihongotracker-weekly-test-{}", new_id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut store = Store::in_memory().unwrap();
+    nihongotracker::user::ensure_owner(&mut store, None).unwrap();
+    let state = nihongotracker::api::App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    add(&app, json!({ "type": "audio", "time": 30 })).await;
+    (state, app, folder)
+}
+
+#[tokio::test]
+async fn a_failed_weekly_backup_reaches_the_owner() {
+    let (state, app, folder) = app_with_folder().await;
+    let today = "2026-12-23".parse().unwrap();
+    // A file with the name of the folder stops the backup.
+    std::fs::write(folder.join("backups"), "").unwrap();
+    assert!(state.weekly_backup(today).is_err());
+    assert!(state.weekly_backup(today).is_err());
+    let list = get(&app, "/notifications/list").await;
+    assert_eq!((&list["total"], &list["items"][0]["link"]), (&json!(1), &json!("/check-up")), "one notification: {list}");
+
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    assert!(state.weekly_backup(today).unwrap().is_some());
+    assert_eq!(get(&app, "/notifications/list").await["total"], 0, "it goes when the backup works");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
+async fn the_owner_tries_a_failed_backup_again() {
+    let (state, app, folder) = app_with_folder().await;
+    std::fs::write(folder.join("backups"), "").unwrap();
+    assert!(state.weekly_backup("2026-12-23".parse().unwrap()).is_err());
+    let list = get(&app, "/notifications/list").await;
+    let path = format!("/notifications/{}", list["items"][0]["id"].as_str().unwrap());
+    call(&app, "DELETE", &path, json!({})).await;
+    let (_, answer) = call(&app, "POST", "/backup/weekly", json!({})).await;
+    assert!(answer["problem"].as_str().unwrap().starts_with("Backup failed"), "{answer}");
+    assert_eq!(get(&app, "/notifications/list").await["total"], 0, "a deleted notification does not come back each hour");
+
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    let (_, answer) = call(&app, "POST", "/backup/weekly", json!({})).await;
+    assert_eq!((&answer["problem"], answer["newest"].is_string()), (&json!(null), true));
+    assert_eq!(get(&app, "/backup/weekly").await, answer);
+    assert_eq!(download(&app, "/backup/weekly", Some("https://example.com")).await.0, 403);
+    let _ = std::fs::remove_dir_all(&folder);
+}
