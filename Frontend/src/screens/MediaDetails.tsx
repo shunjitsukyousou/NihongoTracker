@@ -32,6 +32,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import RelatedTitles from '../components/RelatedTitles';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 
@@ -2033,6 +2034,16 @@ function MediaDetails() {
                 )}
               </div>
             </div>
+
+            {mediaDocument && (
+              <RelatedTitles
+                // The next title starts with short lists.
+                key={`${mediaDocument.type}:${mediaDocument.contentId}`}
+                type={mediaDocument.type}
+                contentId={mediaDocument.contentId}
+                blurAdult={currentUser?.settings?.blurAdultContent ?? true}
+              />
+            )}
           </div>
         </div>
       </div>

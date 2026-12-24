@@ -1368,6 +1368,23 @@ export interface ITasteRecommendationsResponse {
   availableGenres: string[];
 }
 
+/** A title that the users of AniList or VNDB connected to another title. */
+export interface IRelatedTitle {
+  contentId: string;
+  type: IMediaDocument['type'];
+  title: IMediaDocument['title'];
+  contentImage: string | null;
+  coverImage: string | null;
+  isAdult: boolean;
+  isAdultImage: boolean;
+}
+
+export interface IRelatedTitlesResponse {
+  /** `relation` is a key of `RELATION_LABELS`. Only VNDB marks unofficial titles. */
+  relations: (IRelatedTitle & { relation: string; isUnofficial?: boolean })[];
+  recommendations: (IRelatedTitle & { votes: number })[];
+}
+
 export interface IMediaListEntry {
   mediaId: string;
   mediaType: MediaListMediaType;

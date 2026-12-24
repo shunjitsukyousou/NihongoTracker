@@ -12,7 +12,7 @@ use crate::languages;
 use crate::library::{match_score, BookSource, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{parse_type, pick};
-use crate::sources::{jiten, youtube};
+use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::{status, user};
 
@@ -180,6 +180,21 @@ pub async fn read(
     media["mediaStatus"] = status["status"].clone();
     media["jiten"] = json!(detail.as_deref());
     Ok(Json(media))
+}
+
+/// The titles that the users of AniList and VNDB connected to a title.
+pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Related>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let mut related = app.library.related(kind, &id).await?;
+    let store = app.store();
+    for item in related.relations.iter_mut().chain(&mut related.recommendations) {
+        // The user can have a movie of AniList as an anime, and its page has the logs.
+        let id = item["contentId"].as_str().unwrap_or_default();
+        if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
+            item["type"] = json!("anime");
+        }
+    }
+    Ok(Json(related))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {

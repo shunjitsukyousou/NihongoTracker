@@ -40,6 +40,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   3. The YouTube Data API, only when `YOUTUBE_API_KEY` is set.
   - An error comes only when no way answers. When a way answers that the item does not exist, the result is "not found".
   - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
+- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The server keeps an answer in memory for a day.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log or a list.

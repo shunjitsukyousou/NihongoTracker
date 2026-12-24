@@ -166,6 +166,7 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - Nested layouts render children through `<Outlet>`.
 - The app is in English only, with no translation library. Write UI text in the component. Use `plural` from `utils/plural.ts` for a count. Labels that several files use are in `constants/labels.ts`. Read the label, the icon, and the colors of a media type with `mediaTypeConfig` from `constants/mediaTypeConfig.ts`, and make type filters with `typeOptions` from `utils/logTypes.ts`.
 - Show the title of a work with `getMediaDisplayTitle` from `utils/mediaTitle.ts`: the original title first, then romaji, then English. A shared stats card can select another order.
+- `components/RelatedTitles.tsx` shows the relations and recommendations of AniList and VNDB on a media page (`GET /api/media/{type}/{id}/related`). A new relation name in `Server/src/sources/` needs a label in `RELATION_LABELS`.
 - Achievement icons come from `assets/achievement-icons.json` through `AchievementGlyph`, so they need no internet. A new slug in `utils/achievementIcon.ts` needs its path there, or it shows a trophy.
 - Only texts that the server selects by a key are in `src/text/`: `errors.json`, `notifications.json`, and `achievements.json`. `catalogText` reads them.
 - TanStack Query owns server state; API calls belong in `src/api/*.ts`.

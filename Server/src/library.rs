@@ -12,7 +12,7 @@ use crate::catalogue::Catalogue;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::media::names;
-use crate::sources::{anilist, jiten, open_library, vndb, Config, Sources};
+use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
 use crate::taste::{self, Features};
 use crate::title_match::{normalize, score};
@@ -85,6 +85,7 @@ pub struct Library {
     /// The keys of `details` for which Jiten did not answer.
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
+    related: Expiring<Related>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
@@ -154,6 +155,7 @@ impl Library {
             details: Expiring::new(MAX_ENTRIES),
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
+            related: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
@@ -474,6 +476,24 @@ impl Library {
             found.extend(answer);
         }
         found
+    }
+
+    /// The relations and recommendations of a title. Only AniList and VNDB have them.
+    pub async fn related(&self, kind: &str, id: &str) -> Result<Related> {
+        let key = key(kind, id);
+        if let Some(related) = self.related.get(&key) {
+            return Ok(related);
+        }
+        let related = match kind {
+            "vn" if vndb::is_vn_id(id) => self.sources.vndb_related(id).await?,
+            "anime" | "movie" | "manga" | "light-novel" => match id.parse() {
+                Ok(id) => self.sources.anilist_related(id).await?,
+                Err(_) => return Ok(Related::default()),
+            },
+            _ => return Ok(Related::default()),
+        };
+        self.related.set(key, related.clone(), KEEP_DETAILS);
+        Ok(related)
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

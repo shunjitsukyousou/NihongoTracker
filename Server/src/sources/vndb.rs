@@ -4,10 +4,11 @@ use std::collections::HashSet;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, year, Failure, Sources};
+use super::{description, items, request, text, title, year, Failure, Related, Sources};
 use crate::languages;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
+use crate::media::card;
 use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES, VN_GENRES};
 use crate::xp::round;
 
@@ -19,6 +20,8 @@ const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,alia
     image.sexual,votecount,rating,tags.id,tags.name,tags.category,tags.rating,tags.spoiler,tags.lie,developers.id,\
     developers.name,staff.id,staff.name,staff.role";
 const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
+const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
+    relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
@@ -96,6 +99,34 @@ pub fn convert(vn: &Value, is_adult: bool) -> Value {
         "isAdultImage": vn["image"]["sexual"].as_f64().unwrap_or(0.0) >= 1.0,
         "releaseYear": year(text(vn, "released")),
     }))
+}
+
+/// The names of the relations, equal to the ones of AniList where both have the same relation.
+fn relation(code: &str) -> &'static str {
+    match code {
+        "seq" => "sequel",
+        "preq" => "prequel",
+        "set" => "same_setting",
+        "alt" => "alternative",
+        "char" => "character",
+        "side" => "side_story",
+        "par" => "parent",
+        "ser" => "same_series",
+        "fan" => "fandisc",
+        "orig" => "original_game",
+        _ => "other",
+    }
+}
+
+/// The related VNs of a VN. VNDB has no recommendations of its users.
+pub fn related(vn: &Value) -> Related {
+    let relations = items(&vn["relations"]).map(|other| {
+        let mut item = card(&convert(other, false));
+        item["relation"] = json!(relation(other["relation"].as_str().unwrap_or_default()));
+        item["isUnofficial"] = json!(other["relation_official"] == false);
+        item
+    });
+    Related::new(relations.collect(), Vec::new())
 }
 
 /// Removes the formatting. The `[spoiler]` tags stay, so the page can hide these parts.
@@ -316,6 +347,11 @@ impl Sources {
             return Ok(Vec::new());
         }
         self.vns(json!({ "filters": any_id(&ids), "fields": FIELDS, "results": ids.len() })).await
+    }
+
+    pub async fn vndb_related(&self, vn_id: &str) -> std::result::Result<Related, Failure> {
+        let body = json!({ "filters": any_id(&[vn_id]), "fields": RELATION_FIELDS, "results": 1 });
+        Ok(related(&self.vndb_query("vn", &body).await?["results"][0]))
     }
 
     /// The characters of a VN. The main ones come first.
