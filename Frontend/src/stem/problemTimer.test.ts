@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { adoptTopic, changeRow, checkForm, emptyForm, followTime, mergeTimed, readRows } from './logForm';
 import {
-  canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, undoPress,
+  canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, timesOfTimer, undoPress,
   type ProblemTimer, type TimerEvent, type TimerPress,
 } from './problemTimer';
 import { buildTopicTree } from './topicTree';
@@ -20,6 +20,14 @@ const presses = (text: string) =>
     return press(state, type as TimerPress, at(Number(second)));
   }, timer());
 const types = ({ events }: ProblemTimer) => events.map((event) => event.type).join(' ');
+
+it('gives the first and the last moment of the study', () => {
+  const text = (seconds: number) => new Date(at(seconds)).toISOString();
+  expect(timesOfTimer(presses('90:right'), at(200))).toEqual({ startedAt: text(0), endedAt: text(200) });
+  expect(timesOfTimer(presses('90:right 100:pause'), at(5000))).toEqual({ startedAt: text(0), endedAt: text(100) });
+  expect(timesOfTimer(presses('90:pause 300:resume 400:pause'), at(5000)).endedAt).toBe(text(400));
+  expect(timesOfTimer(cutAtLastPress(presses('90:right')), at(90_000)).endedAt).toBe(text(90));
+});
 
 function eventOf(text: string): TimerEvent {
   const [second, type, number] = text.split(':');

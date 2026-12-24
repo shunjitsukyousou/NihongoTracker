@@ -16,7 +16,7 @@ use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,

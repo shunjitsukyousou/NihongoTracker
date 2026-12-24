@@ -87,6 +87,8 @@ test('times problems and logs all of them', async ({ page, request, context }) =
   const [log] = (await (await request.get('/api/stem/logs')).json()).logs;
   expect(log.minutes).toBe(29);
   expect(log.sections).toHaveLength(2);
+  // The log keeps the real moments, also when the owner changes its time.
+  expect(Math.round((Date.parse(log.endedAt) - Date.parse(log.startedAt)) / 60_000)).toBe(19);
   const { exercises } = await (await request.get(`/api/stem/logs/${log._id}`)).json();
   const seconds = exercises.map((exercise: { seconds: number }) => Math.round(exercise.seconds / 60));
   expect(seconds).toEqual([3, 2, 14]);

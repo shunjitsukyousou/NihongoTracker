@@ -39,3 +39,22 @@ test('edits a log', async ({ page, request }) => {
   form = await openEdit(page);
   await expect(form.getByPlaceholder('Minutes')).toHaveValue('45');
 });
+
+test('keeps the times of a log until it moves to another day', async ({ page, request }) => {
+  const [startedAt, endedAt] = ['2026-03-01T12:00:00.000Z', '2026-03-01T12:40:00.000Z'];
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', date: endedAt, startedAt, endedAt });
+  const saved = async () => (await (await request.get('/api/users/learner/logs')).json())[0];
+
+  let form = await openEdit(page);
+  await form.getByPlaceholder('Minutes').fill('35');
+  await form.getByRole('button', { name: 'Update Log' }).click();
+  await expect(form).toBeHidden();
+  expect(await saved()).toMatchObject({ time: 35, startedAt, endedAt });
+
+  form = await openEdit(page);
+  await form.locator('input[type="time"]').fill('08:15');
+  await form.getByRole('button', { name: 'Update Log' }).click();
+  await expect(form).toBeHidden();
+  const moved = await saved();
+  expect([moved.startedAt, moved.endedAt, moved.dayOnly]).toEqual([undefined, undefined, undefined]);
+});

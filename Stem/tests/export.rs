@@ -25,10 +25,11 @@ async fn writes_the_logs_and_the_tries() {
         "where": { "sectionId": one, "number": number }, "topics": [algebra], "difficulty": 4, "result": result, "seconds": 90,
     });
     app.call("POST", "/logs", json!({
-        "date": "2026-03-01T12:30:00.000Z", "resourceId": book, "sections": [one, two], "minutes": 45, "pages": { "from": 3, "to": 9 },
+        "date": "2026-03-01T12:30:00.000Z", "dayOnly": true, "resourceId": book, "sections": [one, two], "minutes": 45, "pages": { "from": 3, "to": 9 },
         "note": "Hard, \"very\" hard\nstill", "exercises": [row(1, "right"), row(2, "wrong")],
     })).await;
-    app.call("POST", "/logs", json!({ "date": "2026-03-02T08:00:00.000Z", "topics": [algebra, dynamics], "minutes": 12.5 })).await;
+    app.call("POST", "/logs", json!({ "date": "2026-03-02T08:00:00.000Z", "topics": [algebra, dynamics], "minutes": 12.5,
+        "startedAt": "2026-03-02T07:40:00.000Z", "endedAt": "2026-03-02T07:58:00.000Z" })).await;
     let second = id(&app.get(&format!("/exercises?section={one}")).await[1]);
     let review = json!({ "result": "right", "date": "2026-03-05T09:00:00.000Z" });
     app.call("POST", &format!("/exercises/{second}/attempts"), review).await;
@@ -37,10 +38,10 @@ async fn writes_the_logs_and_the_tries() {
     app.call("PATCH", &format!("/exercises/{second}"), json!({ "unsure": true, "note": "Sign" })).await;
 
     assert_eq!(file(&app, "logs").await, "\
-date,resource,kind,sections,subjects,topics,minutes,firstPage,lastPage,pages,units,exercises,right,xp,note
-2026-03-02T08:00:00.000Z,,,,Math;Physics,Algebra;Dynamics,12.5,,,,,,,0,
+date,resource,kind,sections,subjects,topics,minutes,firstPage,lastPage,pages,units,exercises,right,xp,note,startedAt,endedAt,dayOnly
+2026-03-02T08:00:00.000Z,,,,Math;Physics,Algebra;Dynamics,12.5,,,,,,,0,,2026-03-02T07:40:00.000Z,2026-03-02T07:58:00.000Z,
 2026-03-01T12:30:00.000Z,Concrete Mathematics,textbook,1;2,Math,Algebra,45,3,9,7,,2,1,8,\"Hard, \"\"very\"\" hard
-still\"
+still\",,,true
 ");
     let tries = file(&app, "tries").await;
     let lines: Vec<&str> = tries.lines().collect();

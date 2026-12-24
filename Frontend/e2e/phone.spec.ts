@@ -63,6 +63,9 @@ test('times a session, and logs it', async ({ page, request }) => {
   await form.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(0);
   await expect.poll(async () => (await (await request.get('/api/users/learner/logs')).json()).length).toBe(2);
+  const [log] = await (await request.get('/api/users/learner/logs')).json();
+  expect(Date.parse(log.startedAt)).toBeLessThanOrEqual(Date.parse(log.endedAt));
+  expect(Date.parse(log.endedAt)).toBeLessThanOrEqual(Date.parse(log.date));
 });
 
 test('has no page that is wider than a phone', async ({ page, request }) => {

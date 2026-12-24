@@ -344,6 +344,8 @@ export interface IUpdateLogRequest {
   /** Null clears the amount. Undefined keeps it. */
   time?: number | null;
   date?: Date;
+  /** Belongs to `date`: the user chose only the day. */
+  dayOnly?: boolean;
   type?: ILog['type'];
   contentId?: number;
   episodes?: number | null;
@@ -467,6 +469,11 @@ export interface ILog {
   time?: number;
   unknownDate?: boolean;
   date: Date | string;
+  /** The real moments of the activity, from a timer or a tracked program. Most logs have none. */
+  startedAt?: string;
+  endedAt?: string;
+  /** The user chose only the day, so the time of `date` is not real. */
+  dayOnly?: boolean;
   xp: number;
   xpBreakdown?: IXpBreakdown | null;
   mediaId?: string;

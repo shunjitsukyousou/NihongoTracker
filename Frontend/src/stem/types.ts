@@ -397,6 +397,11 @@ export type LogResource = {
 export type StemLog = {
   _id: string;
   date: string;
+  /** The real moments of the study. Only a log of the problem timer has them. */
+  startedAt: string | null;
+  endedAt: string | null;
+  /** The user chose only the day, so the time in `date` is not real. */
+  dayOnly: boolean;
   resourceId: string | null;
   sections: Array<string>;
   topics: Array<string>;
@@ -619,6 +624,11 @@ export type LogRowInput = {
 /** The fields of a log. `exercises` is the whole list, so an attempt that no row names goes. */
 export type LogChange = {
   date?: string;
+  /** The real moments of the study. A new date removes them. */
+  startedAt?: string | null;
+  endedAt?: string | null;
+  /** The user chose only the day, so the time in `date` is not real. */
+  dayOnly?: boolean;
   resourceId?: string | null;
   sections?: Array<string>;
   /**
@@ -638,6 +648,8 @@ export type LogChange = {
 /** A change of many logs. `addTopics` keeps the topics that a log has. */
 export type LogsChange = {
   date?: string;
+  /** Belongs to `date`. */
+  dayOnly?: boolean;
   addTopics?: Array<string>;
 };
 

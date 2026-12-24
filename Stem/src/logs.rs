@@ -80,6 +80,9 @@ fn view(store: &Store, tree: &Tree, tried: &[Tried], topics: &HashMap<&str, Vec<
         xp: exercises.iter().map(|row| row.xp).sum(),
         id: log.id.clone(),
         date: date_text(&log.date),
+        started_at: log.started_at.as_ref().map(date_text),
+        ended_at: log.ended_at.as_ref().map(date_text),
+        day_only: log.day_only,
         resource_id: log.resource_id.clone(),
         sections: log.sections.clone(),
         topics: tree.ids_of_record(&log.topics),
@@ -162,7 +165,14 @@ fn read_minutes(value: &Value) -> Result<Option<f64>> {
 /// Sets the fields of a request in a log.
 fn change(store: &Store, log: &mut Log, body: &Value) -> Result<()> {
     if let Some(value) = body.get("date").filter(|value| !value.is_null()) {
-        log.date = input::date(value)?;
+        log.move_to(input::date(value)?);
+    }
+    if let Some(value) = body.get("dayOnly") {
+        log.set_day_only(input::flag(value, "dayOnly")?);
+    }
+    if body.get("startedAt").is_some() || body.get("endedAt").is_some() {
+        let moment = |field: &str| body.get(field).filter(|value| !value.is_null()).map(input::date).transpose();
+        log.set_moments(moment("startedAt")?, moment("endedAt")?);
     }
     if let Some(value) = body.get("resourceId") {
         let resource = resources::read_for_log(store, value)?;
@@ -252,6 +262,9 @@ pub fn create(store: &mut Store, body: &Value, operation: Option<&str>) -> Resul
     let log = Log {
         id: id.clone(),
         date: now,
+        started_at: None,
+        ended_at: None,
+        day_only: false,
         resource_id: None,
         sections: Vec::new(),
         done_sections: Vec::new(),
@@ -289,6 +302,7 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
     let logs = read_many(store, body)?;
     let updates = &body["updates"];
     let date = updates.get("date").map(input::date).transpose()?;
+    let day_only = updates.get("dayOnly").map(|value| input::flag(value, "dayOnly")).transpose()?;
     let topics = topics::read(store, &updates["addTopics"])?;
     if date.is_none() && topics.is_empty() {
         return Err(Error::invalid("updates"));
@@ -296,7 +310,12 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
     let count = logs.len();
     let mut changes = Vec::new();
     for mut log in logs {
-        log.date = date.unwrap_or(log.date);
+        if let Some(date) = date {
+            log.move_to(date);
+            if let Some(day_only) = day_only {
+                log.set_day_only(day_only);
+            }
+        }
         let new: Vec<String> = topics.iter().filter(|topic| !log.topics.contains(topic)).cloned().collect();
         log.topics.extend(new);
         log.updated_at = Utc::now();

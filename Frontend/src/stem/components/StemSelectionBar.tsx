@@ -11,7 +11,8 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { parseDateValue } from '../../utils/dateInput';
 import { plural } from '../../utils/plural';
-import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
+import { momentOfMove } from '../../utils/logTimes';
+import { getDayKeyInTimezone } from '../../utils/timezone';
 import { deleteLogsText } from '../logText';
 import { useStemChange } from '../queries';
 import type { LogsChange } from '../types';
@@ -59,8 +60,10 @@ export default function StemSelectionBar({
   };
   const saveDate = () => {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseDateValue(date) : undefined;
-    if (day) update.mutate({ date: pickedDayToUtc(day, timezone).toISOString() });
-    else setDateError('Enter a date such as 2026-12-31.');
+    if (day) {
+      const moment = momentOfMove(day, timezone);
+      update.mutate({ ...moment, date: moment.date.toISOString() });
+    } else setDateError('Enter a date such as 2026-12-31.');
   };
   const error = update.error ? getApiErrorMessage(update.error) : undefined;
 

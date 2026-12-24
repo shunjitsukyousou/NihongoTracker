@@ -62,10 +62,10 @@ async fn exports_logs_and_reads_them_back() {
     assert!(disposition.contains("nihongotracker-export-learner-"));
     let text = String::from_utf8(bytes).unwrap();
     assert!(
-        text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language,volume,mediaTitle,unknownDate,vnRoute\n"),
+        text.starts_with("date,type,mediaId,time,characters,episodes,pages,description,tags,language,volume,mediaTitle,unknownDate,vnRoute,startedAt,endedAt,dayOnly\n"),
         "{text}"
     );
-    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja,,,,\n"), "{text}");
+    assert!(text.contains("2026-01-02T10:15:00.000Z,audio,,30,,,,\"A, \"\"quoted\"\" podcast\",fun,ja,,,,,,,\n"), "{text}");
 
     let other = new_server();
     let (status, result) = import(&other, Some("other"), &text).await;
@@ -89,18 +89,31 @@ async fn an_export_keeps_fractions_and_log_details() {
     add(&app, json!({ "type": "video", "time": 12.5, "mediaTitle": "My stream" })).await;
     add(&app, json!({ "type": "video", "time": 0 })).await;
     add(&app, json!({ "type": "audio", "time": 3, "unknownDate": true })).await;
+    let (started, ended) = ("2026-01-02T21:00:00.000Z", "2026-01-02T22:00:00.000Z");
+    add(&app, json!({ "type": "vn", "time": 50, "date": "2026-01-02T22:01:00.000Z", "startedAt": started, "endedAt": ended })).await;
+    add(&app, json!({ "type": "game", "time": 9, "date": "2026-01-03T12:00:00.000Z", "dayOnly": true })).await;
     let (_, bytes, _) = download(&app, "/users/export/csv", None).await;
     let text = String::from_utf8(bytes).unwrap();
 
     let other = new_server();
     let (status, result) = import(&other, None, &text).await;
-    assert_eq!((status, &result["message"]), (200, &json!("3 logs imported successfully")), "{text}");
+    assert_eq!((status, &result["message"]), (200, &json!("5 logs imported successfully")), "{text}");
     let logs = get(&other, "/users/learner/logs").await;
     let logs = logs.as_array().unwrap();
     let stream = logs.iter().find(|log| log["mediaTitle"] == "My stream").unwrap();
     assert_eq!(stream["time"], 12.5);
     assert!(logs.iter().any(|log| log["type"] == "video" && log["time"].as_f64() == Some(0.0)));
     assert!(logs.iter().any(|log| log["type"] == "audio" && log["unknownDate"] == true));
+    let find = |kind: &str| logs.iter().find(|log| log["type"] == kind).unwrap();
+    assert_eq!((&find("vn")["startedAt"], &find("vn")["endedAt"]), (&json!(started), &json!(ended)));
+    assert_eq!((&find("game")["dayOnly"], find("vn").get("dayOnly")), (&json!(true), None));
+
+    // A file of an older version has none of these columns, and a day without a time stays one.
+    let (_, result) = import(&other, None, "date,type,time\n2026-01-05,movie,90\n2026-01-05T10:00:00Z,movie,80\n").await;
+    assert_eq!(result["message"], "2 logs imported successfully");
+    let logs = get(&other, "/users/learner/logs?type=movie").await;
+    let only: Vec<(&Value, Option<&Value>)> = logs.as_array().unwrap().iter().map(|log| (&log["time"], log.get("dayOnly"))).collect();
+    assert_eq!(only, [(&json!(90), Some(&json!(true))), (&json!(80), None)]);
 }
 
 #[tokio::test]
