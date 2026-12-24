@@ -1,3 +1,5 @@
+import type { StemLog } from '../stem/types';
+import type { ILog } from '../types';
 import api from './axiosConfig';
 
 export interface Streak {
@@ -98,4 +100,34 @@ export async function deleteStudyGoalFn(id: string) {
 export async function getStudyFn() {
   const { data } = await api.get<Study>('study');
   return data;
+}
+
+/**
+ * A log or a review session of a day. Only a log of a timer, a tracked program, or the texthooker
+ * has a start and an end. `savedAt` is the moment of the save of the others, when it says something.
+ */
+export interface DayItem {
+  side: 'languages' | 'stem';
+  minutes: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  savedAt: string | null;
+  log?: ILog | StemLog;
+  /** The answers of a review session, which has no log. */
+  reviews?: number;
+  right?: number;
+}
+
+/** One day with its moments. Keep the fields equal to Server/src/study_day.rs. */
+export interface DayStudy {
+  day: string;
+  today: string;
+  /** The moments at which the day starts and ends. */
+  from: string;
+  to: string;
+  items: DayItem[];
+}
+
+export async function getDayStudyFn(day?: string) {
+  return (await api.get<DayStudy>('study/day', { params: { day } })).data;
 }

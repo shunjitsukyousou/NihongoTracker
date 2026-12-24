@@ -48,7 +48,7 @@ use crate::rooms::Rooms;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, study_goals, uploads, user, wrapped};
+use crate::{goals, languages, level, long_term_goals, stats, study, study_day, study_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -336,6 +336,19 @@ async fn study_report(State(app): State<App>) -> Json<Value> {
     Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
 }
 
+/// One day with its moments. Without `day`, it is today.
+async fn study_of_day(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = params::Params::new(query);
+    let store = app.store();
+    let (rule, now) = (user::day_rule(&store), Utc::now());
+    let day = match params.one("day") {
+        Some(text) => text.parse().map_err(|_| ApiError::invalid("Invalid day"))?,
+        None => rule.day_of(now),
+    };
+    let stem = app.stem.day(study_day::Span::of(rule, day))?;
+    study_day::report(&store, rule, day, stem, now).map(Json)
+}
+
 async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = params::Params::new(query);
     let store = app.store();
@@ -470,6 +483,7 @@ fn api() -> Router<App> {
         .route("/levels", get(level_tree))
         .route("/study", get(study_report))
         .route("/study/wrapped", get(study_wrapped))
+        .route("/study/day", get(study_of_day))
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))

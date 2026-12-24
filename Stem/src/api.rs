@@ -10,6 +10,7 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use serde_json::{json, Value};
 
+use crate::day::{self, Moments, ReviewSession};
 use crate::error::{Error, Result};
 use crate::store::Store;
 use crate::views::{
@@ -85,6 +86,17 @@ impl Stem {
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
         stats::days(&self.store(), day_of)
+    }
+
+    /// The logs that the host selects by their moments, as the answers show them.
+    pub fn logs_at(&self, is_wanted: impl Fn(&Moments) -> bool) -> Result<Vec<(Moments, Value)>> {
+        let logs = day::logs(&self.store(), is_wanted)?;
+        logs.into_iter().map(|(moments, log)| Ok((moments, serde_json::to_value(log)?))).collect()
+    }
+
+    /// The review sessions, for the day view of the host.
+    pub fn review_sessions(&self) -> Vec<ReviewSession> {
+        day::reviews(&self.store())
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.

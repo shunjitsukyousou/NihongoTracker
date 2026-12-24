@@ -94,7 +94,9 @@ export default function ActivityList() {
           return (
             <section key={day}>
               <h3 className="flex justify-between gap-3 pt-4 pb-2 text-sm font-semibold text-base-content/70 tabular-nums">
-                <span>{dayTitle(day)}</span>
+                <Link to={day < today ? `/day?day=${day}` : '/day'} className="link-hover">
+                  {dayTitle(day)}
+                </Link>
                 {minutes > 0 && <span>{minutesText(minutes)}</span>}
               </h3>
               <ul className="divide-y divide-base-300 border-t border-base-300">

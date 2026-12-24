@@ -68,6 +68,7 @@ if (typeof window !== 'undefined') {
 }
 
 const App = lazy(() => import('./App.tsx'));
+const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
@@ -148,6 +149,7 @@ const router = createBrowserRouter(
         <Route index path="log" element={<LogScreen />} />
         <Route path="notifications" element={<NotificationsScreen />} />
         <Route path="recommendations" element={<RecommendationsScreen />} />
+        <Route path="day" element={<DayScreen />} />
         <Route path="programs" element={<ProgramsScreen />} />
         <Route path="anki" element={<AnkiScreen />} />
         <Route path="settings" element={<SettingsScreen />} />
