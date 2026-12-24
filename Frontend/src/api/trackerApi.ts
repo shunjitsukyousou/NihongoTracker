@@ -126,6 +126,12 @@ export async function getUserLogsFn(username: string, params?: ILogsParams) {
   return data;
 }
 
+/** The language that a new log of a title starts with. */
+export async function getTitleLanguageFn(type: string, mediaId: string) {
+  const { data } = await api.get<{ language: string }>('logs/language', { params: { type, mediaId } });
+  return data.language;
+}
+
 export async function createLogFn(logValues: ICreateLog) {
   // Ensure date is properly serialized with timezone information
   const logData = {

@@ -278,11 +278,11 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             failed += 1;
             continue;
         }
-        let language = row.language.unwrap_or_else(|| languages::for_new_log(store, log.media_id.as_deref()));
-        log.language = languages::stored(language);
         let media = log.media_id.as_deref().and_then(|id| {
             store.title(id, &log.kind).or_else(|| titles.iter().find(|title| title["contentId"] == id && title["type"] == log.kind.as_str()))
         });
+        let language = row.language.unwrap_or_else(|| languages::for_new_log(store, log.media_id.as_deref(), media));
+        log.language = languages::stored(language);
         log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
         let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
         // XP uses the history before the import, as the TypeScript server did.

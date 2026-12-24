@@ -175,7 +175,7 @@ function LogScreen() {
   const [logData, setLogData] = useState<logDataType>(() =>
     createInitialLogState()
   );
-  const language = useLogLanguage(logData.mediaId || undefined);
+  const language = useLogLanguage(logData.mediaId || undefined, logData.type);
   const [dateInput, setDateInput] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(false);

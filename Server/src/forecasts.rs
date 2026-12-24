@@ -151,7 +151,7 @@ fn estimate_minutes(store: &Store, plan: &Value, remaining: f64) -> Option<f64> 
     }
     let id = plan["mediaId"].as_str().unwrap_or_default();
     let kind = plan["mediaType"].as_str().unwrap_or_default();
-    let language = languages::for_new_log(store, Some(id));
+    let language = languages::for_new_log(store, Some(id), store.known(id, kind));
     let in_language = |log: &&Log| languages::of_log(log) == language;
     let has_time = |log: &&Log| positive(log.time).is_some();
     let minutes = match plan["metric"].as_str() {

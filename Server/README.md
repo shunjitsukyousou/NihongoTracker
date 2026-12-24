@@ -123,7 +123,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.
 - `settings.immersionLanguages` lists the languages of the user. The first one is the default.
-- A new log without a language gets the language of the newest log of its title, or else the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule.
+- A new log without a language gets the language of the newest log of its title. The first log of a title gets the original language of the title, but only when the user learns it, because a Chinese VN can be read in Japanese. All other logs get the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule. `GET /api/logs/language?type=&mediaId=` gives this language to the log forms, so the rule is only in `languages::for_new_log`.
+- A title keeps its original language in `originalLanguage`. VNDB, TVmaze, and Google Books give it, AniList gives the country (Japan, China, Taiwan, Hong Kong, or Korea), and all titles of Jiten are Japanese. YouTube, Open Library, and IGDB give none. The background repair (`api/repairs.rs`) reads it for the titles from before this field. It asks once for each title after each start.
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
 - A texthooker session can keep a language for its logs.
 - A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.

@@ -77,7 +77,7 @@ The owner is the only user. The rewrite keeps the feed and notes on media. It dr
 
 VN routes and endings in the rewrite have no votes, moderation, or seed data: the owner adds, edits, and deletes them, and a route shows the numbers of its own logs. The frontend has no vote or approval controls. Read `vn_routes.rs` in `Server/README.md`.
 
-The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`. Statistics screens read the switcher with `useStatsLanguage` from `store/statsLanguage.ts` (undefined means all languages). Put that value in the query key and send it as the `language` parameter.
+The app tracks more than one language. A log without `language` is Japanese. Read the Languages part of `Server/README.md` before changing logs, XP, or statistics. In the frontend, read a log language with `logLanguage` from `utils/immersionLanguages.ts`, choose one with `useLogLanguage` (the server suggests it, from the logs or the original language of the title) and `ImmersionLanguagePicker`, and get the languages of the user with `useImmersionLanguages`. Statistics screens read the switcher with `useStatsLanguage` from `store/statsLanguage.ts` (undefined means all languages). Put that value in the query key and send it as the `language` parameter.
 
 ### STEM
 

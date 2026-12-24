@@ -17,10 +17,10 @@ use crate::store::{media_type, Change, Kind};
 use crate::{status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
-const FOUND: [&str; 19] = [
+const FOUND: [&str; 20] = [
     "_id", "contentId", "type", "title", "authors", "contentImage", "coverImage", "episodes", "episodeDuration", "chapters",
     "volumes", "runtime", "pageCount", "isAdult", "isAdultImage", "synonyms", "releaseYear", "jitenDeckId",
-    "jitenDifficulty",
+    "jitenDifficulty", "originalLanguage",
 ];
 const MAX_LENGTH_LOOKUPS: usize = 40;
 const LENGTH_LOOKUPS_AT_ONCE: usize = 4;

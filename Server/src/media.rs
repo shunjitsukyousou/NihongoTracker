@@ -46,6 +46,7 @@ pub fn card(media: &Value) -> Value {
         "coverImage": media["coverImage"],
         "isAdult": media["isAdult"] == true,
         "isAdultImage": media["isAdultImage"] == true,
+        "originalLanguage": media["originalLanguage"],
     })
 }
 

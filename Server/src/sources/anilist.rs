@@ -27,6 +27,7 @@ query ($search: String, $ids: [Int], $type: MediaType, $format: MediaFormat, $pe
       synonyms
       genres
       isAdult
+      countryOfOrigin
       bannerImage
       description
       startDate { year month day }
@@ -54,6 +55,7 @@ fragment card on Media {
   coverImage { large }
   bannerImage
   isAdult
+  countryOfOrigin
 }";
 
 const TASTE_FIELDS: &str = "
@@ -77,6 +79,7 @@ const MEDIA_FIELDS: &str = "
   volumes
   synonyms
   isAdult
+  countryOfOrigin
   startDate { year month day }
   endDate { year month day }";
 /// A list of popular titles for the catalogue.
@@ -130,6 +133,16 @@ fn fuzzy_date(date: &Value, is_end: bool) -> Option<String> {
     Some(date_text(&(next - Duration::milliseconds(1))))
 }
 
+/// AniList gives the country of a title, and not its language.
+fn original_language(media: &Value) -> Option<&'static str> {
+    match media["countryOfOrigin"].as_str()? {
+        "JP" => Some("ja"),
+        "CN" | "TW" | "HK" => Some("zh"),
+        "KR" => Some("ko"),
+        _ => None,
+    }
+}
+
 pub fn convert(media: &Value) -> Value {
     let is_video = matches!(media["type"].as_str(), Some("ANIME" | "MUSIC"));
     let kind = match media["format"].as_str() {
@@ -152,6 +165,7 @@ pub fn convert(media: &Value) -> Value {
         "genres": items(&media["genres"]).collect::<Vec<_>>(),
         "synonyms": synonyms,
         "isAdult": media["isAdult"] == true,
+        "originalLanguage": original_language(media),
     });
     if is_video {
         result["episodes"] = media["episodes"].clone();

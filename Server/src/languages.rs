@@ -44,15 +44,25 @@ pub fn of_user(store: &Store) -> Vec<String> {
     }
 }
 
-/// The language of a new log without one: the one of the newest log of the title, or else the
-/// default language of the user.
-pub fn for_new_log(store: &Store, media_id: Option<&str>) -> String {
+/// The original language of a title, or `None` when its source gives none.
+pub fn of_title(media: &Value) -> Option<String> {
+    media["originalLanguage"].as_str().and_then(parse)
+}
+
+/// The language of a new log without one: the one of the newest log of the title, then the
+/// original language of the title, or else the default language of the user. The user can read a
+/// Chinese VN in Japanese, so the original language counts only when the user learns it.
+pub fn for_new_log(store: &Store, media_id: Option<&str>, title: Option<&Value>) -> String {
     let newest = media_id.and_then(|id| {
         store.logs().filter(|log| log.media_id.as_deref() == Some(id)).max_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)))
     });
     match newest {
         Some(log) => of_log(log).into(),
-        None => of_user(store).swap_remove(0),
+        None => {
+            let mut learned = of_user(store);
+            let original = title.and_then(of_title).filter(|code| learned.contains(code));
+            original.unwrap_or_else(|| learned.swap_remove(0))
+        }
     }
 }
 
@@ -87,6 +97,11 @@ pub fn english_names(code: &str) -> &'static [&'static str] {
         "ru" => &["Russian"],
         _ => &[],
     }
+}
+
+/// The code of a language that a source gives by its English name.
+pub fn of_english_name(name: &str) -> Option<&'static str> {
+    ["ja", "zh", "ko", "en", "es", "pt", "fr", "de", "it", "ru"].into_iter().find(|code| english_names(code).contains(&name))
 }
 
 /// The codes that VNDB uses for a language.

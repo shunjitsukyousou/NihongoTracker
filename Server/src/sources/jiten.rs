@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use super::{description, items, request, text, title, year, Failure, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
+use crate::languages;
 
 const ID_PREFIX: &str = "jiten-";
 /// The Jiten numbers of the types. Novels, non-fiction, and web novels are books here.
@@ -149,6 +150,7 @@ pub fn convert(deck: &Value, kind: &str) -> Value {
         "releaseYear": release_year,
         "jitenDeckId": deck["deckId"],
         "jitenDifficulty": difficulty(deck),
+        "originalLanguage": languages::JAPANESE,
     });
     match kind {
         "book" if release_year.is_some() => {

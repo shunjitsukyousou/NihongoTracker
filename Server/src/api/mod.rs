@@ -19,6 +19,7 @@ mod titles;
 mod transfer;
 mod vn_routes;
 
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -41,7 +42,7 @@ use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
-use crate::library::Library;
+use crate::library::{Library, Ref};
 use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
@@ -98,7 +99,7 @@ pub struct App {
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
-    repairing: Arc<tokio::sync::Mutex<()>>,
+    repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
 }
@@ -510,6 +511,7 @@ fn api() -> Router<App> {
         .route("/logs/stats/media", get(logs::title_stats))
         .route("/logs/stats/media/global", get(logs::title_stats))
         .route("/logs/media/recent", get(logs::of_title))
+        .route("/logs/language", get(logs::language))
         .route(
             "/logs/logfileimport",
             post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
