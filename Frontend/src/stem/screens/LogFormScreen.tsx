@@ -19,7 +19,8 @@ import { stopSessionTimer } from '../../store/sessionTimer';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
-import { getDayKeyInTimezone, pickedDayToUtc } from '../../utils/timezone';
+import { momentOfLog, momentOfMove } from '../../utils/logTimes';
+import { getDayKeyInTimezone } from '../../utils/timezone';
 import ExerciseEditor from '../components/ExerciseEditor';
 import ResourceFormModal from '../components/ResourceFormModal';
 import SectionSelectModal from '../components/SectionSelectModal';
@@ -47,7 +48,7 @@ import {
   type LogForm,
 } from '../logForm';
 import { celebrateStem } from '../celebrate';
-import { formOfTimer, type ProblemTimer } from '../problemTimer';
+import { formOfTimer, timesOfTimer, type ProblemTimer } from '../problemTimer';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { StemLog } from '../types';
@@ -135,7 +136,7 @@ function LogFormFields({
   formOf: (timer: ProblemTimer) => LogForm;
 }) {
   const navigate = useNavigate();
-  const { timezone } = useTimezone();
+  const zone = useTimezone();
   // A later answer of the server must not change the form.
   const [start, setStart] = useState(firstStart);
   const [log] = useState(savedLog);
@@ -186,12 +187,13 @@ function LogFormFields({
   const levelsRef = useRef<Levels | null>(null);
   const save = useStemChange(
     async (): Promise<StemLog> => {
-      const day =
-        form.date === start.date && log
-          ? undefined
-          : pickedDayToUtc(parseDateValue(form.date)!, timezone);
-      const fields = logOfForm(form, views, data, day);
-      if (log) return updateStemLogFn(log._id, changedParts(log, fields));
+      const day = parseDateValue(form.date)!;
+      if (log) {
+        const moment = form.date === start.date ? undefined : momentOfMove(day, zone.timezone);
+        return updateStemLogFn(log._id, changedParts(log, logOfForm(form, views, data, moment)));
+      }
+      const moment = momentOfLog(day, zone, timer ? timesOfTimer(timer, Date.now()) : {});
+      const fields = logOfForm(form, views, data, moment);
       // The levels before the log tell which ones went up.
       levelsRef.current = await getLevelsFn().catch(() => null);
       return addStemLogFn(fields, operationId);

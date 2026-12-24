@@ -153,7 +153,7 @@ function LogCard({
   } = log;
   const customTitle = !log.mediaId ? mediaTitle?.trim() || '' : '';
   const { user } = useUserDataStore();
-  const { formatRelativeDate, formatDateTime, formatNumber } =
+  const { formatRelativeDate, formatDateOnly, formatDateTime, formatNumber, formatTime } =
     useDateFormatting();
   const { timezone } = useTimezone();
   const mediaTitles =
@@ -226,7 +226,9 @@ function LogCard({
   const fullDate = unknownDate
     ? 'Unknown date'
     : date
-      ? formatDateTime(date)
+      ? log.dayOnly
+        ? formatDateOnly(date)
+        : formatDateTime(date)
       : '';
 
   const logTitle =
@@ -337,6 +339,10 @@ function LogCard({
               editData.timeOfDay || '00:00',
               timezone
             )
+          : undefined,
+      dayOnly:
+        hasDateChanged && editData.date
+          ? Boolean(log.dayOnly) && editData.timeOfDay === originalTime
           : undefined,
       time: amountChange(totalMinutes, log.time),
       episodes: amountChange(editData.episodes, log.episodes),
@@ -1072,6 +1078,19 @@ function LogCard({
                       </p>
                     ) : null}
                   </div>
+
+                  {log.startedAt ? (
+                    <div>
+                      <span className="font-medium">
+                        {log.endedAt ? 'From start to end:' : 'Started:'}
+                      </span>
+                      <p className="text-base-content mt-1">
+                        {[log.startedAt, log.endedAt]
+                          .flatMap((moment) => (moment ? [formatTime(moment)] : []))
+                          .join(' to ')}
+                      </p>
+                    </div>
+                  ) : null}
 
                   {time ? (
                     <div>

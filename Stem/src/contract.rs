@@ -156,6 +156,13 @@ struct LogRowInput {
 #[ts(optional_fields)]
 struct LogChange {
     date: Option<String>,
+    /// The real moments of the study. A new date removes them.
+    #[ts(optional = nullable)]
+    started_at: Option<String>,
+    #[ts(optional = nullable)]
+    ended_at: Option<String>,
+    /// The user chose only the day, so the time in `date` is not real.
+    day_only: Option<bool>,
     #[ts(optional = nullable)]
     resource_id: Option<String>,
     sections: Option<Vec<String>>,
@@ -180,6 +187,8 @@ struct LogChange {
 #[ts(optional_fields)]
 struct LogsChange {
     date: Option<String>,
+    /// Belongs to `date`.
+    day_only: Option<bool>,
     add_topics: Option<Vec<String>>,
 }
 
@@ -413,6 +422,9 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     };
     let log = LogChange {
         date: text("2026-12-01T10:00:00.000Z"),
+        started_at: text("2026-12-01T08:00:00.000Z"),
+        ended_at: text("2026-12-01T09:45:00.000Z"),
+        day_only: Some(false),
         resource_id: Some(book.clone()),
         sections: Some(vec![section.clone()]),
         done_sections: Some(vec![section.clone()]),
@@ -441,15 +453,16 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let change = json!({ "pages": null, "pageCount": 7, "exercises": new_rows });
     let answer = call(&app, "PATCH", &log_path, &change).await;
     has(&answer, &LogChange { page_count: Some(7), ..Default::default() }, &[
-        "date", "resourceId", "sections", "doneSections", "topics", "minutes", "pages", "units", "note", "exercises",
+        "startedAt", "endedAt", "dayOnly", "date", "resourceId", "sections", "doneSections", "topics", "minutes", "pages", "units", "note", "exercises",
     ]);
     assert_eq!((&answer["exercises"][0]["attemptId"], &answer["exercises"][0]["result"]), (&rows[0]["attemptId"], &json!("right")));
     assert_eq!(answer["exercises"][1]["exerciseId"], rows[1]["exerciseId"]);
 
-    let many = LogsChange { date: text("2026-12-02T10:00:00.000Z"), add_topics: Some(vec![second.clone()]) };
+    let many = LogsChange { date: text("2026-12-02T10:00:00.000Z"), day_only: Some(true), add_topics: Some(vec![second.clone()]) };
     call(&app, "PATCH", "/logs/bulk", json!({ "ids": [id(&answer)], "updates": many })).await;
     let answer = call(&app, "GET", &log_path, json!({})).await;
     assert_eq!((&answer["date"], &answer["topics"]), (&json!(many.date), &json!([first, second])));
+    assert_eq!((&answer["dayOnly"], &answer["startedAt"]), (&json!(true), &json!(null)), "the moments belong to the old date");
 
     let exercise = rows[0]["exerciseId"].as_str().unwrap();
     let attempt = NewAttempt { result: Outcome::Wrong, seconds: Some(61), cause: text("calculation"), date: text("2026-12-03T10:00:00.000Z") };

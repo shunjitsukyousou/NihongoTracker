@@ -18,6 +18,8 @@ import TagSelector from './TagSelector';
 import { plural } from '../utils/plural';
 
 type EditableField = 'description' | 'type' | 'language' | 'date' | 'time' | 'episodes' | 'volume' | 'pages' | 'chars' | 'tags';
+/** The time field starts with this value, so a user who leaves it chose only the day. */
+const NO_TIME = '00:00';
 type BulkEditRequest = { ids: string[]; updates: IUpdateLogRequest };
 
 export function BulkLogEditDialog({
@@ -41,7 +43,7 @@ export function BulkLogEditDialog({
   const [description, setDescription] = useState('');
   const [type, setType] = useState<ILog['type']>('anime');
   const [date, setDate] = useState('');
-  const [timeOfDay, setTimeOfDay] = useState('00:00');
+  const [timeOfDay, setTimeOfDay] = useState(NO_TIME);
   const [hours, setHours] = useState('');
   const [minutes, setMinutes] = useState('');
   const [episodes, setEpisodes] = useState('');
@@ -56,7 +58,7 @@ export function BulkLogEditDialog({
     setEnabled(new Set());
     setDescription('');
     setDate('');
-    setTimeOfDay('00:00');
+    setTimeOfDay(NO_TIME);
     setHours('');
     setMinutes('');
     setEpisodes('');
@@ -125,6 +127,7 @@ export function BulkLogEditDialog({
         return void toast.error('Check the selected field values');
       }
       updates.date = zonedDayTimeToUtc(date, timeOfDay, timezone);
+      updates.dayOnly = timeOfDay === NO_TIME;
     }
     if (enabled.has('time')) {
       const hourValue = Number(hours || 0);

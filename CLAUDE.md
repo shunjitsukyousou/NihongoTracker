@@ -137,6 +137,7 @@ The server in `Server/` owns these rules. `Server/README.md` names the module of
 - Weekly goals and the "this week" progress of long-term goals start on `settings.weekStartsOn` (0 for Sunday, 1 for Monday, default 1).
 - A rewatch or a reread is a new pass of a title (`Server/src/status.rs`). Progress counts only the logs of the current pass, and totals count all logs. In the frontend, select them with `currentPassLogs` from `utils/repeats.ts`. `TitleRepeats` starts and cancels a repeat.
 - Daily, weekly, and long-term goals can filter by media type and language. A null value counts all. Long-term goal dates include both the start day and the target day in the owner's timezone.
+- `date` of a log is not the start. Only a measured activity has `startedAt` and `endedAt`, and `dayOnly` marks a chosen day without a real time. In the frontend, get the date of a new log from `momentOfLog` and the one of a moved log from `momentOfMove` (`utils/logTimes.ts`).
 - XP formula v3 gives 135 base XP per credited hour. Difficulty comes from Jiten's 0 to 5 scale. Effective comfort is the category level corrected by at most 0.25 Jiten, with the hours-weighted median of the last 90 days after 10 tagged hours. The challenge bonus grows from 0% at comfort to 30% at comfort +0.5 Jiten, capped at Jiten 5. XP uses the speed, level, and comfort of the language of the log only, and only Japanese logs get the Jiten bonus.
 
 ## Profile customization
