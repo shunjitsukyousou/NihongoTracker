@@ -1,4 +1,5 @@
 //! Compares titles of the live sources with the results of the TypeScript server.
+use crate::common::sources::Sources;
 use nihongotracker::sources::{anilist, google_books, igdb, jiten, tvmaze, vndb, youtube};
 use nihongotracker::title_match::score;
 use serde_json::{json, Value};
@@ -60,4 +61,29 @@ fn reads_youtube_addresses() {
         assert_eq!(youtube::video_id(address), None, "{address}");
     }
     assert_eq!(youtube::playlist_id("https://www.youtube.com/playlist?list=PL123").as_deref(), Some("PL123"));
+}
+
+#[tokio::test]
+async fn checks_each_source() {
+    let (sources, mut config) = Sources::start().await;
+    config.google_books_key = None;
+    let app = crate::common::server_with(nihongotracker::store::Store::in_memory().unwrap(), config);
+    let states = async || {
+        let list = crate::common::get(&app, "/media/sources/check").await;
+        let list: Vec<(String, String)> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|source| (source["name"].as_str().unwrap().into(), source["state"].as_str().unwrap().into()))
+            .collect();
+        list
+    };
+    let expect = |state: &str| {
+        ["AniList", "VNDB", "Jiten", "TVmaze", "Open Library", "Google Books", "IGDB", "YouTube"]
+            .map(|name| (name.to_string(), if ["Google Books", "IGDB"].contains(&name) { "off".into() } else { state.to_string() }))
+            .to_vec()
+    };
+    assert_eq!(states().await, expect("ok"));
+    sources.set_down(true);
+    assert_eq!(states().await, expect("failed"));
 }

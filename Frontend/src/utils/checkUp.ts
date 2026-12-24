@@ -1,0 +1,94 @@
+import type { IAnkiOverview } from '../api/ankiApi';
+import type { SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
+import type { IPhoneAccess } from '../api/phoneApi';
+import type { ISyncStatus } from '../api/syncApi';
+import { plural } from './plural';
+
+/** `off` is not a problem: the owner does not use the part, or it is not open now. */
+export type CheckState = 'ok' | 'problem' | 'off';
+
+export interface Check {
+  state: CheckState;
+  text: string;
+  /** What the owner can do about it. */
+  help?: string;
+}
+
+type Format = (date: string) => string;
+
+export function checkBackup({ problem, newest }: WeeklyBackupStatus, dayText: Format): Check {
+  const last = newest ? `The newest one is from ${dayText(newest)}.` : 'There is none yet.';
+  if (problem)
+    return {
+      state: 'problem',
+      text: `${problem}. ${last}`,
+      help: 'Check that the disk has free space and that the app can write in its data folder (File > Data folder). The app tries again each hour.',
+    };
+  return { state: 'ok', text: newest ? last : `${last} The app makes the first one within an hour after your first log.` };
+}
+
+export function checkSync(status: ISyncStatus, ago: Format): Check {
+  if (!status.connected) return { state: 'off', text: 'This computer does not sync with another one.' };
+  const last = status.lastSyncAt ? `Last sync: ${ago(status.lastSyncAt)}.` : 'No sync yet.';
+  if (status.lastError)
+    return {
+      state: 'problem',
+      text: `${status.lastError}. ${last}`,
+      help: 'Check the internet connection. When GitHub refuses the token or does not find the repository, connect it again in the settings.',
+    };
+  const waiting = status.pending
+    ? ` ${status.pending} ${plural(status.pending, 'change waits', 'changes wait')} for the next one.`
+    : '';
+  return { state: 'ok', text: last + waiting };
+}
+
+export function checkPhone({ enabled, problem, phones }: IPhoneAccess): Check {
+  if (problem)
+    return {
+      state: 'problem',
+      text: `${problem}. Phones cannot connect.`,
+      help: 'Close the other program that uses this port. The app tries again by itself.',
+    };
+  if (!enabled) return { state: 'off', text: 'Phones cannot connect, because you turned this off.' };
+  const count = phones.length;
+  return { state: 'ok', text: count ? `${count} ${plural(count, 'phone is', 'phones are')} connected.` : 'Ready for a phone.' };
+}
+
+export function checkAnki({ connected, decks }: IAnkiOverview): Check {
+  if (!decks.length) return { state: 'off', text: 'No deck counts for your study time.' };
+  if (!connected)
+    return {
+      state: 'off',
+      text: 'Anki did not answer, so it is probably closed.',
+      help: 'If Anki is open, check that it has the AnkiConnect add-on (code 2055492159).',
+    };
+  const missing = decks.filter((deck) => deck.found === false).map((deck) => deck.name);
+  if (missing.length)
+    return {
+      state: 'problem',
+      text: `Anki does not have ${missing.join(', ')} anymore.`,
+      help: 'Remove the deck on the Anki page, or attach it again with its new name.',
+    };
+  return { state: 'ok', text: `${decks.length} ${plural(decks.length, 'deck', 'decks')} attached.` };
+}
+
+/** What a source without its key does not give. */
+const WITHOUT_KEY: Record<string, string> = {
+  'Google Books': 'It has no key, so Open Library finds the books.',
+  IGDB: 'It has no key, so Jiten finds the games.',
+};
+
+const NEEDS_KEY = /status (400|401|403)\b/;
+
+export function checkSource({ name, state, problem }: SourceCheck): Check {
+  if (state === 'ok') return { state, text: 'It answers.' };
+  if (state === 'off') return { state, text: WITHOUT_KEY[name] ?? 'It has no key.' };
+  return {
+    state: 'problem',
+    text: problem ? `It did not answer: ${problem}` : 'It did not answer.',
+    help:
+      name in WITHOUT_KEY && NEEDS_KEY.test(problem ?? '')
+        ? 'Check its key in File > Settings file, and start the app again.'
+        : 'Its titles can be missing in a search. You can only wait until it answers again.',
+  };
+}
