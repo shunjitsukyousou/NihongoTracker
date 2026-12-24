@@ -19,12 +19,16 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 
 ## Ideas to build
 
-Ideas that the owner wants to keep (2026-12-22). None has a plan or a go-ahead yet, so ask before you start one.
+Ideas that the owner wants to keep (2026-12-22 and 2026-12-24). None has a plan or a go-ahead yet, so ask before you start one.
 
 - [ ] **CSCA results in STEM:** bring the right and wrong answers of the CSCA app into STEM, so nothing is logged twice. That app keeps them as events with IDs in `study-history/<pack>/<computer>.jsonl`. Its problems have no book or number, so they need a place of their own, and answers that it marks as void must not count. The plan keeps the CSCA app apart for now, and this changes that decision.
 - [ ] **Mock exams:** a timed set of exercises with a score, compared over the months. Today STEM has the resource kind "Past exam" and the problem timer, but no time limit and no score. The CSCA app has mock exams of its own, and its history keeps their scores.
 - [ ] **Pick by known words:** use the Anki decks to estimate how much of a title the owner can already read. Today the app reads only deck names and review times from Anki. The coverage fields in `types.d.ts` belong to the answer of Jiten, and nothing uses them.
 - [ ] **Saved lines:** keep a favorite line, with a screenshot, on the page of a title. Today texthooker sessions keep their lines, and a favorite title has a note, but no line or picture can be saved on a title.
+- [ ] **Run in the background:** start with Windows, and stay in the tray when the window closes. Today the app stops the server when the window closes, so it counts no play time, takes no characters from chibipop, and does not answer the phone. "Quit" must still stop the server as now, so that the database closes first. By itself, the app looks for updates only at its start, so an app that runs for days needs another check.
+- [ ] **One place to log:** show the Anki time without a log on Home, beside the tracked play time, with one button that logs all of it. Today Home shows play sessions and detected games, and only the Anki page shows the Anki time. A detected game needs its title first, so the button cannot include it. Nothing logs without a press of the owner.
+- [ ] **Real achievements:** give achievements for the language logs, not for STEM. The server has no achievements and no route for them, so the Achievements page shows an error. The page, the icons, and the names and descriptions of 123 achievements are still in the frontend. The rules, points, and rarities are missing. Two are about duels, which are gone. The main level and its XP include STEM, so decide what the level and XP achievements count. The titles beside the name come from achievements too.
+- [ ] **Backups on another drive:** also copy the weekly backup to a folder that the owner chooses. Today the automatic backups are only in the data folder, so they do not help when that disk fails. A missing drive must not stop the backup in the data folder, and the app must show that the copy failed.
 
 ## Not planned
 
