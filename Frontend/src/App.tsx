@@ -115,6 +115,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'recommendations')
     return 'Recommendations';
   if (segments[0] === 'browse') return 'Browse';
+  if (segments[0] === 'day') return 'Day';
   if (segments[0] === 'programs') return 'Programs';
   if (segments[0] === 'anki') return 'Anki';
   if (segments[0] === 'check-up') return 'App check-up';

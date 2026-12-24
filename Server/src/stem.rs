@@ -49,6 +49,7 @@ mod on {
     use crate::error::{ApiError, Result};
     use super::{Study, StudyDay, Xp};
     use crate::level::continuous_level;
+    use crate::study_day::{Moments, Reviews, Span, StemDay};
     use crate::sync::{is_new_remote, receive, send, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
@@ -128,6 +129,22 @@ mod on {
                 (date, StudyDay { minutes, review_minutes, reviews, reviews_right, subjects })
             });
             days.collect()
+        }
+
+        /// The STEM part of one day with its moments.
+        pub fn day(&self, span: Span) -> Result<StemDay> {
+            let moments = |at: &nihongotracker_stem::Moments| {
+                let nihongotracker_stem::Moments { started, ended, date, day_only } = *at;
+                Moments { started, ended, date, day_only }
+            };
+            let logs = self.0.logs_at(|at| span.has(&moments(at)))?;
+            let logs = logs.into_iter().map(|(at, log)| (moments(&at), log["minutes"].as_f64(), log)).collect();
+            let sessions = self.0.review_sessions().into_iter().filter(|session| span.meets(session.started, session.ended));
+            let reviews = sessions.map(|session| {
+                let nihongotracker_stem::ReviewSession { started, ended, minutes, reviews, right } = session;
+                Reviews { started, ended, minutes, reviews, right }
+            });
+            Ok(StemDay { logs, reviews: reviews.collect() })
         }
 
         pub fn xp(&self) -> Option<Xp> {
@@ -216,6 +233,7 @@ mod off {
     use crate::day::DayRule;
     use crate::error::Result;
     use super::{Study, Xp};
+    use crate::study_day::{Span, StemDay};
     use crate::sync::{Remote, Report};
 
     #[derive(Clone)]
@@ -244,6 +262,10 @@ mod off {
 
         pub fn study(&self, _rule: DayRule) -> Study {
             Study::new()
+        }
+
+        pub fn day(&self, _span: Span) -> Result<StemDay> {
+            Ok(StemDay::default())
         }
 
         pub fn xp(&self) -> Option<Xp> {

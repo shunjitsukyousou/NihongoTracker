@@ -7,6 +7,7 @@ Work that is decided or known, and not built yet. Take an item out when it is do
 Nobody has tried this outside the automatic tests yet. The owner did the other checks on 2026-12-23 and found no problems.
 
 - [ ] The app in the browser of a real phone: the code, a log, a review, both timers, and the page on the home screen.
+- [ ] Step 1 of the ideas on Windows (2026-12-24): the Chinese font on the pages and in the pictures of Share stats and Wrapped, the sync once a day, the check-up page, the page of odd logs, and the day in blocks, in a light and a dark theme.
 
 ## After phase 5
 
@@ -32,9 +33,7 @@ A small idea that needs nothing can also come earlier. Put a new idea in the ste
 
 ### Step 1: Fix what is wrong or lost today
 
-These correct a problem that the owner has now, or save data that is lost with each day of waiting. The Achievements page also shows an error now, but "Real achievements" is a large idea, so it waits for step 14.
-
-- [ ] **Your day in blocks:** one day from morning to night, with the times of reading, watching, study, and reviews. Today a log keeps one moment and a length, not a start and an end. For a log of now, the moment is when the owner saved it. A log with a chosen day gets 12:00, so its real time is not known. A log of a tracked program, of a timer, or of the texthooker keeps its start and its end since 2026-12-24 (`startedAt`, `endedAt`, and `dayOnly` for a chosen day), so only the screen is missing. Older logs have none of these.
+Done on 2026-12-24. The Achievements page also shows an error now, but "Real achievements" is a large idea, so it waits for step 14.
 
 ### Step 2: Protect the data
 
@@ -222,8 +221,7 @@ New charts and tables for the numbers of the logs.
 - [ ] **When your titles are from:** a chart of the titles that the owner read and watched by release year. The app already saves a year for VNs, anime, books, and the titles of Jiten and TVmaze, and Browse already filters by it. Manga and light novels of AniList and games of IGDB have no year yet, although both sources can give it. Show the number of titles without a year. Decide if a bar counts titles or hours.
   - The owner must decide if a bar counts titles or hours.
 - [ ] **What you drop:** show how far the owner usually gets before a drop, and which kinds are dropped most. Today the statistics of the list already count the dropped titles, also for each type, but not how far the owner got. The logs and the length of a title can give this. A title without a known length has no percent, so show its hours. The app does not save the day of a drop, so use the last log. A planned title that was dropped without a log must not count as zero percent. Genres are missing for most VNs, so group by type and language first.
-- [ ] **Your best hours:** the hours of the day when the owner reads fastest and gets the most exercises right. Today Wrapped names only the hour with the most time in a year, and nothing compares speed or right answers by hour. A log with a chosen day gets 12:00, which already makes noon look busier in Wrapped, so leave these logs out. That needs a mark on the log, as in "Your day in blocks". Answers in the reviews have their real time. Few logs in an hour give no answer.
-  - Needs "Your day in blocks" first.
+- [ ] **Your best hours:** the hours of the day when the owner reads fastest and gets the most exercises right. Today Wrapped names only the hour with the most time in a year, and nothing compares speed or right answers by hour. A log with a chosen day gets 12:00, which already makes noon look busier in Wrapped, so leave these logs out. The mark `dayOnly` names them, but older logs do not have it. Answers in the reviews have their real time. Few logs in an hour give no answer.
 - [ ] **Any chart as a picture:** a small button on each chart that saves it or copies it as an image, for the languages and STEM. Today only Wrapped and the Share stats card make a picture. Most charts are drawn by Chart.js, which can give its own picture, but the bars, the heatmap, and the timeline are parts of the page. The library that copies the card of Wrapped can copy those too, so one way can work for all. Add the title, the period, the language, and a background from the theme, because the chart alone does not say what it shows. Covers from the web need the steps that Wrapped already has. The browser of a phone cannot copy or share here, so it downloads the file.
 
 ### Step 14: Goals and rewards

@@ -48,7 +48,12 @@ export default function TodayCard() {
   return (
     <div className="surface grid divide-y divide-base-300 lg:grid-cols-[1fr_1.15fr_1.35fr] lg:divide-x lg:divide-y-0">
       <section className="min-w-0 space-y-3 p-4 sm:p-6" aria-label="Today">
-        <h2 className={TITLE}>Today</h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className={TITLE}>Today</h2>
+          <Link to="/day" className="link-hover text-sm text-base-content/70">
+            See the day
+          </Link>
+        </div>
         <p className="text-4xl font-bold tabular-nums">{minutesText(today.sum)}</p>
         {scope === 'both' && (
           <>

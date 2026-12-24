@@ -4,6 +4,7 @@
 mod api;
 #[cfg(test)]
 mod contract;
+mod day;
 mod error;
 mod exercises;
 mod export;
@@ -24,6 +25,7 @@ mod wrapped;
 mod xp;
 
 pub use api::{router, Stem};
+pub use day::{Moments, ReviewSession};
 pub use error::{report_errors_to, Error, Result};
 pub use reviews::DayOf;
 pub use stats::StudyDay;
