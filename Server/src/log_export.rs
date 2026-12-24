@@ -1,19 +1,25 @@
 //! The CSV export of all logs. The import reads it back as the "other" format.
 use std::collections::HashMap;
 
+use chrono::{DateTime, Utc};
+
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, Log};
 use crate::store::{Kind, Store};
 
 /// The import finds columns by name, so the order is free. Put new columns at the end.
-const HEADERS: [&str; 14] = [
+const HEADERS: [&str; 17] = [
     "date", "type", "mediaId", "time", "characters", "episodes", "pages", "description", "tags", "language", "volume",
-    "mediaTitle", "unknownDate", "vnRoute",
+    "mediaTitle", "unknownDate", "vnRoute", "startedAt", "endedAt", "dayOnly",
 ];
 
 fn flag(value: bool) -> String {
     if value { "true".into() } else { String::new() }
+}
+
+fn moment(value: Option<DateTime<Utc>>) -> String {
+    value.as_ref().map(date_text).unwrap_or_default()
 }
 
 fn amount(value: Option<f64>) -> String {
@@ -47,6 +53,9 @@ pub fn csv(store: &Store) -> Result<String> {
                 log.media_title.clone().unwrap_or_default(),
                 flag(log.unknown_date),
                 log.vn_route.clone().unwrap_or_default(),
+                moment(log.started_at),
+                moment(log.ended_at),
+                flag(log.day_only),
             ])
             .map_err(failed)?;
     }

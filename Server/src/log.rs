@@ -65,6 +65,22 @@ pub mod date {
     }
 }
 
+pub mod optional_date {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(date: &Option<DateTime<Utc>>, out: S) -> std::result::Result<S::Ok, S::Error> {
+        date.as_ref().map(date_text).serialize(out)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(input: D) -> std::result::Result<Option<DateTime<Utc>>, D::Error> {
+        Ok(Option::<String>::deserialize(input)?.as_deref().and_then(parse_date))
+    }
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
 /// Writes whole numbers without a decimal point, as JavaScript does.
 pub fn number<S: Serializer>(value: &f64, out: S) -> std::result::Result<S::Ok, S::Error> {
     if value.fract() == 0.0 && value.abs() < 9e15 {
@@ -152,8 +168,20 @@ pub struct Log {
     pub chars: Option<f64>,
     #[serde(default)]
     pub unknown_date: bool,
+    /// The moment that places the log on a day. For a log of now, it is the moment of the save.
     #[serde(with = "date")]
     pub date: DateTime<Utc>,
+    /// The first moment of the activity, from a timer, a tracked program, or the texthooker. The app
+    /// never guesses it, so most logs have none. The activity can have breaks, so `time` can be
+    /// shorter than the time between both moments.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "optional_date")]
+    pub started_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "optional_date")]
+    pub ended_at: Option<DateTime<Utc>>,
+    /// The user chose only the day, so the time in `date` is not real. Logs from before this field
+    /// do not have it, also when their day was chosen.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub day_only: bool,
     /// The language of the immersion, such as `zh`. A missing value means Japanese. Use
     /// `languages::of_log` to read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -188,6 +216,29 @@ impl Log {
 
     pub fn set_pass(&mut self, pass: i64) {
         self.later_pass = Some(pass).filter(|pass| *pass > 1);
+    }
+
+    /// Sets the moments of the activity. A device can change its clock during an activity, and then
+    /// the moments are wrong. The log must save anyway, so it keeps none of them.
+    pub fn set_moments(&mut self, started: Option<DateTime<Utc>>, ended: Option<DateTime<Utc>>) {
+        let is_valid = started.zip(ended).is_none_or(|(started, ended)| started <= ended);
+        (self.started_at, self.ended_at) = if is_valid { (started, ended) } else { (None, None) };
+        self.day_only &= self.started_at.is_none();
+    }
+
+    pub fn set_day_only(&mut self, day_only: bool) {
+        self.day_only = day_only;
+        if day_only {
+            (self.started_at, self.ended_at) = (None, None);
+        }
+    }
+
+    /// Moves the log to another date. The measured moments belong to the old one.
+    pub fn move_to(&mut self, date: DateTime<Utc>) {
+        if self.date != date {
+            self.date = date;
+            (self.started_at, self.ended_at) = (None, None);
+        }
     }
 
     /// Each type needs at least one amount, or the log has no immersion to count.
