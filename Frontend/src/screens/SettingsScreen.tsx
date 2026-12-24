@@ -2145,16 +2145,7 @@ function SettingsScreen() {
                           API Keys
                         </h3>
                         <p className="text-base-content/70 text-sm mb-3">
-                          Generate API keys to interact with the NihongoTracker API programmatically. Use the{' '}
-                          <a
-                            href="/api/docs"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="link link-primary"
-                          >
-                            API documentation
-                          </a>{' '}
-                          to explore available endpoints.
+                          Generate API keys to interact with the NihongoTracker API programmatically.
                         </p>
 
                         <div className="flex gap-2 mb-4">

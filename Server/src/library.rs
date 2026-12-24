@@ -12,7 +12,8 @@ use crate::catalogue::Catalogue;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::media::names;
-use crate::sources::{anilist, jiten, open_library, vndb, Config, Sources};
+use crate::sources::vndb::BrowseFilter;
+use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
 use crate::taste::{self, Features};
 use crate::title_match::{normalize, score};
@@ -61,10 +62,21 @@ impl BookSource {
     }
 }
 
+/// Limits of a search for some types.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Limits {
+    /// The only source for books.
+    pub books: Option<BookSource>,
+    /// The VNs of Browse. The log form also finds translations, so it has none.
+    pub vns: Option<BrowseFilter>,
+}
+
 /// The titles of a search.
 pub struct Results {
     /// Each title with its score. The best match comes first.
     pub titles: Vec<(f64, Value)>,
+    /// The IDs of the VNs that VNDB gave for the limits of the search.
+    pub vns: HashSet<String>,
     /// A source did not answer, so titles can be missing.
     pub incomplete: bool,
     /// The names of these sources.
@@ -85,6 +97,7 @@ pub struct Library {
     /// The keys of `details` for which Jiten did not answer.
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
+    related: Expiring<Related>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
@@ -154,6 +167,7 @@ impl Library {
             details: Expiring::new(MAX_ENTRIES),
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
+            related: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
@@ -219,13 +233,13 @@ impl Library {
         (media, failed)
     }
 
-    async fn ask(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Answer {
         let sources = &self.sources;
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
             "anime" | "manga" | "light-novel" => joined([("AniList", sources.search_anilist(kind, query).await)]),
-            "vn" => joined([("VNDB", sources.search_vndb(query, wanted).await)]),
-            "book" => self.books(query, wanted, source).await,
+            "vn" => joined([("VNDB", sources.search_vndb(query, wanted, limits.vns).await)]),
+            "book" => self.books(query, wanted, limits.books).await,
             "movie" => {
                 let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
                 joined([("AniList", a), ("Jiten", b)])
@@ -244,12 +258,12 @@ impl Library {
     }
 
     /// Searches the sources of one type.
-    async fn search_type(&self, kind: &str, query: &str, wanted: &[String], source: Option<BookSource>) -> Found {
-        let key = key(kind, &format!("{source:?}:{}:{}", wanted.join(","), query.to_lowercase()));
+    async fn search_type(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Found {
+        let key = key(kind, &format!("{limits:?}:{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (media, failed) = self.ask(kind, query, wanted, source).await;
+        let (media, failed) = self.ask(kind, query, wanted, limits).await;
         let keep = if failed.is_empty() { KEEP } else { RETRY };
         let found = Found { media: Arc::new(media), failed };
         // A search on TVmaze gives no episodes, so the page of a show reads them.
@@ -268,17 +282,17 @@ impl Library {
     /// Adds live results and the catalogue to the titles of the user. The best match comes first.
     /// The catalogue also finds popular titles while a source does not answer.
     /// `wanted` are the languages of the search. Sources that know languages keep only titles in
-    /// them. `source` limits only a search for books.
+    /// them.
     pub async fn search(
         &self,
         own: Vec<Value>,
         kinds: &[&str],
         query: &str,
         wanted: &[String],
-        source: Option<BookSource>,
+        limits: Limits,
     ) -> Results {
         let query = query.trim();
-        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, source))).await;
+        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, limits))).await;
         let mut seen = HashSet::new();
         let mut twins = Twins::default();
         let mut results: Vec<(f64, Value)> = Vec::new();
@@ -310,10 +324,12 @@ impl Library {
             results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+        let live_vns = live.iter().flat_map(|found| found.media.iter()).filter(|media| media_type(media) == "vn");
+        let vns = live_vns.filter_map(|media| media["contentId"].as_str().map(String::from)).collect();
         let mut failed: Vec<&str> = live.iter().flat_map(|found| found.failed.iter().copied()).collect();
         failed.sort_unstable();
         failed.dedup();
-        Results { titles: results, incomplete: !failed.is_empty(), failed }
+        Results { titles: results, vns, incomplete: !failed.is_empty(), failed }
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {
@@ -474,6 +490,24 @@ impl Library {
             found.extend(answer);
         }
         found
+    }
+
+    /// The relations and recommendations of a title. Only AniList and VNDB have them.
+    pub async fn related(&self, kind: &str, id: &str) -> Result<Related> {
+        let key = key(kind, id);
+        if let Some(related) = self.related.get(&key) {
+            return Ok(related);
+        }
+        let related = match kind {
+            "vn" if vndb::is_vn_id(id) => self.sources.vndb_related(id).await?,
+            "anime" | "movie" | "manga" | "light-novel" => match id.parse() {
+                Ok(id) => self.sources.anilist_related(id).await?,
+                Err(_) => return Ok(Related::default()),
+            },
+            _ => return Ok(Related::default()),
+        };
+        self.related.set(key, related.clone(), KEEP_DETAILS);
+        Ok(related)
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

@@ -36,10 +36,11 @@ test('adds a STEM goal, and a log moves it', async ({ page, request }) => {
 
   await log('Algebra', 35);
   await page.goto('/');
-  await expect(page.getByRole('listitem', { name: 'Math, 30 min each day' })).toContainText('35 min of 30 min');
-  await expect(page.getByRole('img', { name: 'Done' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('Math35 min of 30 min');
 
   await page.goto('/user/learner');
+  await expect(math).toContainText('35 min of 30 min');
+  await expect(math.getByRole('img', { name: 'Done' })).toBeVisible();
   await math.getByRole('button', { name: /^Options for the goal/ }).click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: 'Minutes' }).fill('60');
@@ -120,6 +121,8 @@ test('adds a combined goal, and both sides move it', async ({ page, request }) =
   await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 45 } });
   await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
   await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('All study1 h 15 min of 3 h');
+  await page.goto('/user/learner/goals');
   await expect(goal).toContainText('1 h 15 min of 3 h');
   await expect(goal).toContainText('Languages 30 min');
   await expect(goal).toContainText('STEM 45 min');

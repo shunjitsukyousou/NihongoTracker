@@ -9,6 +9,7 @@ import {
   type BrowseMediaType,
   type BrowseParams,
   type BrowseSort,
+  type BrowseVoiced,
   type IBrowseItem,
 } from '../api/browseApi';
 import Button from '../components/ui/Button';
@@ -46,6 +47,15 @@ const BROWSE_SORTS_LABELS = {
   easiest: 'Easiest',
   hardest: 'Hardest',
 };
+
+const BROWSE_VOICED_LABELS: Record<BrowseVoiced, string> = {
+  any: 'Any',
+  full: 'Fully voiced',
+  partial: 'Partially voiced',
+  ero: 'Only ero scenes voiced',
+  none: 'Not voiced',
+};
+const DEFAULT_VOICED: BrowseVoiced = 'full';
 
 const PAGE_SIZE = 24;
 const SECTION_SIZE = 6;
@@ -93,6 +103,10 @@ function parseList<T extends string>(value: string | null, allowed?: readonly T[
 
 function isDifficulty(value: string | null): value is Difficulty {
   return value !== null && value in DIFFICULTIES;
+}
+
+function isVoiced(value: string | null): value is BrowseVoiced {
+  return value !== null && value in BROWSE_VOICED_LABELS;
 }
 
 function BrowseCard({ item }: { item: IBrowseItem }) {
@@ -172,22 +186,25 @@ function SkeletonGrid({ count }: { count: number }) {
 function BrowseSection({
   section,
   types,
+  voiced,
   onViewAll,
 }: {
   section: Section;
   types: BrowseMediaType[];
+  voiced?: BrowseVoiced;
   onViewAll: () => void;
 }) {
   const language = useStatsLanguage();
   const params: BrowseParams = {
     types,
     language,
+    voiced,
     sort: section.sort,
     limit: SECTION_SIZE,
     ...(section.difficulty ? DIFFICULTIES[section.difficulty] : {}),
   };
   const query = useQuery({
-    queryKey: ['browse', 'section', section.id, types, language],
+    queryKey: ['browse', 'section', section.id, types, language, voiced],
     queryFn: () => browseMediaFn(params),
     staleTime: 10 * 60 * 1000,
   });
@@ -278,6 +295,11 @@ export default function BrowseScreen() {
       ? sortParam
       : undefined;
 
+  const hasVns = types.length === 0 || types.includes('vn');
+  const voicedParam = searchParams.get('voiced');
+  const chosenVoiced = isVoiced(voicedParam) ? voicedParam : DEFAULT_VOICED;
+  const voiced = hasVns ? chosenVoiced : undefined;
+
   const [searchText, setSearchText] = useState(q);
   const lastWrittenQuery = useRef(q);
 
@@ -323,7 +345,7 @@ export default function BrowseScreen() {
   });
 
   const isFiltering = Boolean(q || genres.length || year || difficulty || sort);
-  const hasAnyFilter = isFiltering || types.length > 0;
+  const hasAnyFilter = isFiltering || types.length > 0 || chosenVoiced !== DEFAULT_VOICED;
   const activeSort: BrowseSort = sort ?? (q ? 'relevance' : 'popular');
 
   const params: BrowseParams = {
@@ -333,6 +355,7 @@ export default function BrowseScreen() {
     genres,
     year,
     sort,
+    voiced,
     ...(difficulty ? DIFFICULTIES[difficulty] : {}),
   };
 
@@ -362,8 +385,8 @@ export default function BrowseScreen() {
     <PageContainer className="space-y-10">
       <h1 className="sr-only">Browse</h1>
       <StatsLanguageSwitcher />
-      <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <div className="col-span-2 md:col-span-3 lg:col-span-1">
+      <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <div className="col-span-2 md:col-span-3 lg:col-span-2">
           <label htmlFor="browse-search" className={labelClass}>
             Search
           </label>
@@ -467,6 +490,30 @@ export default function BrowseScreen() {
             ))}
           </DropdownSelect>
         </div>
+        {hasVns && (
+          <div>
+            <span className={labelClass}>VN voicing</span>
+            <DropdownSelect
+              className="w-full"
+              aria-label="VN voicing"
+              value={chosenVoiced}
+              onChange={(event) =>
+                updateParams({
+                  voiced:
+                    event.target.value === DEFAULT_VOICED
+                      ? undefined
+                      : event.target.value,
+                })
+              }
+            >
+              {(Object.keys(BROWSE_VOICED_LABELS) as BrowseVoiced[]).map((value) => (
+                <option key={value} value={value}>
+                  {BROWSE_VOICED_LABELS[value]}
+                </option>
+              ))}
+            </DropdownSelect>
+          </div>
+        )}
         <div>
           <span className={labelClass}>Sort</span>
           <DropdownSelect
@@ -507,6 +554,7 @@ export default function BrowseScreen() {
             key={section.id}
             section={section}
             types={types}
+            voiced={voiced}
             onViewAll={() =>
               updateParams({ sort: section.sort, difficulty: section.difficulty })
             }

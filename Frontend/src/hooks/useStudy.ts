@@ -9,13 +9,14 @@ export function useStudy(enabled = true) {
   return useQuery({ queryKey: ['study'], queryFn: getStudyFn, enabled });
 }
 
-export function useStudyGoals() {
+export function useStudyGoals(enabled = true) {
   return useQuery({
     // A change of ['study'] also loads the goals again.
     queryKey: ['study', 'goals'],
     queryFn: getStudyGoalsFn,
     // The progress starts again with a new day.
     refetchInterval: 10 * 60 * 1000,
+    enabled,
   });
 }
 

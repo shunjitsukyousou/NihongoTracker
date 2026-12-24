@@ -12,7 +12,6 @@ interface GoalTileProps {
   target: number;
   progressText: string;
   targetText: string;
-  boxClass: 'surface' | 'surface-muted';
   onEdit: () => void;
   onDelete: () => void;
   children?: ReactNode;
@@ -27,7 +26,6 @@ export default function GoalTile({
   target,
   progressText,
   targetText,
-  boxClass,
   onEdit,
   onDelete,
   children,
@@ -37,7 +35,7 @@ export default function GoalTile({
     if (await confirmDialog(name, { title: 'Delete this goal?', confirmLabel: 'Delete', destructive: true })) onDelete();
   };
   return (
-    <li className={`${boxClass} min-w-0 p-4`} aria-label={name}>
+    <li className="surface min-w-0 p-4" aria-label={name}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm font-medium">{title}</p>

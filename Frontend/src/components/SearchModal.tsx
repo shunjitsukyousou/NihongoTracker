@@ -20,14 +20,13 @@ import {
 import { multiSearchMediaFn } from '../api/trackerApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
+import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
-type MediaTypeFilter = 'all' | string;
-
-const MEDIA_TYPE_FILTERS: { value: MediaTypeFilter; label: string }[] = [
+const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
   { value: 'all', label: 'All types' },
   ...MEDIA_TYPE_OPTIONS,
 ];
@@ -219,8 +218,7 @@ function SearchModal({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [mediaTypeFilter, setMediaTypeFilter] =
-    useState<MediaTypeFilter>('all');
+  const [mediaTypeFilter, setMediaTypeFilter] = useSearchType();
   const [mediaResults, setMediaResults] = useState<SearchResultType[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
@@ -245,7 +243,6 @@ function SearchModal({
       setSelectedIndex(0);
       setHoveredIndex(null);
       setKeyboardSelectionVisible(false);
-      setMediaTypeFilter('all');
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen]);
@@ -273,7 +270,7 @@ function SearchModal({
             : allMedia;
           // Round-robin by type so light novels / VNs / etc. are not
           // crowded out of the top slice by anime & manga.
-          setMediaResults(interleaveByType(visibleMedia).slice(0, 15));
+          setMediaResults(interleaveByType(visibleMedia));
         }
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -293,7 +290,7 @@ function SearchModal({
   const allResults = useMemo<SearchResultType[]>(() => {
     const filteredMedia =
       mediaTypeFilter === 'all'
-        ? mediaResults
+        ? mediaResults.slice(0, 15)
         : mediaResults.filter((media) => media.type === mediaTypeFilter);
 
     return filteredMedia

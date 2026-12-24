@@ -45,7 +45,7 @@ test('shows one language beside STEM', async ({ page, request }) => {
 
   // Home and the profile follow the same choice.
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'All study today' })).toContainText('2 h 30 minChinese 2 hSTEM 30 min');
+  await expect(page.getByRole('region', { name: 'Today', exact: true })).toContainText('2 h 30 minChinese 2 hSTEM 30 min');
   await page.goto('/user/learner');
   await expect(page.getByText('Chinese and STEM')).toBeVisible();
 

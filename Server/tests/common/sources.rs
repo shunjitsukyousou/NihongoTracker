@@ -81,6 +81,26 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             media.truncate(if is_anime { 2 } else { 0 });
             json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
         }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("relations")) => {
+            let mut movie = anime(30, "猫の映画", "Neko Movie", json!(1));
+            movie["format"] = json!("MOVIE");
+            let mut novel = anime(21, "猫の本", "Neko no Hon", Value::Null);
+            (novel["type"], novel["format"]) = (json!("MANGA"), json!("NOVEL"));
+            let media = json!({
+                "relations": { "edges": [
+                    { "relationType": "CHARACTER", "node": anime(3, "犬物語", "Inumonogatari", json!(12)) },
+                    { "relationType": "SUMMARY", "node": movie },
+                    { "relationType": "SOURCE", "node": novel },
+                ] },
+                "recommendations": { "nodes": [
+                    { "rating": 40, "mediaRecommendation": anime(2, "猫", "Neko", Value::Null) },
+                    { "rating": 9, "mediaRecommendation": null },
+                    { "rating": -3, "mediaRecommendation": anime(4, "鳥", "Tori", Value::Null) },
+                ] },
+            });
+            let is_known = body["variables"]["ids"][0] == 1;
+            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+        }
         "/anilist" => {
             let variables = &body["variables"];
             let manga = |id, format| {
@@ -103,7 +123,23 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "results": [{ "id": "v2" }], "more": false })
         }
         "/vndb/vn" if body["sort"] == "votecount" => json!({ "results": [{ "id": "v1" }, { "id": "v2" }], "more": false }),
+        // v1 is fully voiced, and v2 partially.
+        "/vndb/vn" if body["fields"].is_null() && body["filters"].to_string().contains("voiced") => {
+            let text = body["filters"].to_string();
+            let has = |id: &str, level: i64| text.contains(&format!("\"{id}\"")) && text.contains(&format!("[\"voiced\",\"=\",{level}]"));
+            let found = [("v1", 4), ("v2", 3)].into_iter().filter(|(id, level)| has(id, *level));
+            json!({ "results": found.map(|(id, _)| json!({ "id": id })).collect::<Vec<_>>() })
+        }
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
+        "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("relations")) => {
+            let relation = |id: &str, relation: &str, official: bool| {
+                let mut vn = vn(id);
+                (vn["relation"], vn["relation_official"]) = (json!(relation), json!(official));
+                vn["image"] = json!({ "url": "https://t.vndb.org/cv/1.jpg", "sexual": 2 });
+                vn
+            };
+            json!({ "results": [{ "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)] }] })
+        }
         "/vndb/vn" => {
             let text = body["filters"].to_string();
             let ids = ["v1", "v2"].into_iter().filter(|id| text.contains("search") || text.contains(&format!("\"{id}\"")));
@@ -248,6 +284,11 @@ impl Sources {
     /// Answers the next request that contains a text with an error status.
     pub fn refuse(&self, text: &str, status: u16) {
         self.refused.lock().unwrap().push((text.into(), status));
+    }
+
+    /// All requests since the last call. It forgets them.
+    pub fn all(&self) -> Vec<String> {
+        std::mem::take(&mut *self.requests.lock().unwrap())
     }
 
     /// Counts the requests that contain a text, and forgets all requests.

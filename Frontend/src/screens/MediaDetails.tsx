@@ -32,8 +32,10 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import RelatedTitles from '../components/RelatedTitles';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
+import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
 
 const difficultyLevels = [
@@ -546,61 +548,7 @@ function MediaDetails() {
 
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
-  const igdbGameUrl = (() => {
-    if (!mediaDocument || mediaDocument.type !== 'game') {
-      return null;
-    }
-
-    const typedMedia = mediaDocument as IMediaDocument & {
-      igdbId?: number;
-      igdbSlug?: string;
-      igdbUrl?: string;
-      url?: string;
-    };
-
-    const directUrl = [typedMedia.igdbUrl, typedMedia.url].find(
-      (url) => typeof url === 'string' && url.includes('igdb.com')
-    );
-
-    if (directUrl) {
-      return directUrl;
-    }
-
-    if (typedMedia.igdbSlug && typedMedia.igdbSlug.trim()) {
-      return `https://www.igdb.com/games/${typedMedia.igdbSlug.trim()}`;
-    }
-
-    const rawTitle =
-      mediaDocument.title.contentTitleEnglish ||
-      mediaDocument.title.contentTitleNative ||
-      mediaDocument.title.contentTitleRomaji ||
-      '';
-
-    const slugFromTitle = rawTitle
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-
-    if (slugFromTitle) {
-      return `https://www.igdb.com/games/${slugFromTitle}`;
-    }
-
-    const fallbackId =
-      typeof typedMedia.igdbId === 'number' &&
-      Number.isFinite(typedMedia.igdbId)
-        ? String(typedMedia.igdbId)
-        : mediaDocument.contentId?.startsWith('igdb-')
-          ? mediaDocument.contentId.slice(5)
-          : '';
-
-    if (fallbackId) {
-      return `https://www.igdb.com/search?type=1&q=${encodeURIComponent(fallbackId)}`;
-    }
-
-    return null;
-  })();
+  const igdbGameUrl = mediaDocument?.type === 'game' ? igdbLink(mediaDocument) : null;
 
   const episodeProgressPercentage =
     totalEpisodeCount > 0
@@ -1039,7 +987,7 @@ function MediaDetails() {
                             Open Library
                           </a>
                         )}
-                      {mediaDocument?.type === 'game' && igdbGameUrl && (
+                      {igdbGameUrl && (
                         <a
                           className="btn btn-outline btn-sm gap-2"
                           href={igdbGameUrl}
@@ -2046,6 +1994,16 @@ function MediaDetails() {
                 )}
               </div>
             </div>
+
+            {mediaDocument && (
+              <RelatedTitles
+                // The next title starts with short lists.
+                key={`${mediaDocument.type}:${mediaDocument.contentId}`}
+                type={mediaDocument.type}
+                contentId={mediaDocument.contentId}
+                blurAdult={currentUser?.settings?.blurAdultContent ?? true}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@ import { addLog, expect, test } from './test';
 
 /** Each main page with its heading. A page that throws shows the error page, without this heading. */
 const PAGES: [path: string, heading: string | RegExp][] = [
-  ['/', "This Month's Immersion"],
+  ['/', 'Continue'],
   ['/log', 'Log Your Immersion'],
   ['/browse', 'Browse'],
   ['/lists', 'Lists'],

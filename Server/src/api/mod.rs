@@ -516,6 +516,7 @@ fn api() -> Router<App> {
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
         .route("/media/{type}/{id}", get(media::read))
+        .route("/media/{type}/{id}/related", get(media::related))
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))

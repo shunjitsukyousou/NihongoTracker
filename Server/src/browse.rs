@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::catalogue::Snapshot;
 use crate::languages;
-use crate::library::Twins;
+use crate::library::{Results, Twins};
 use crate::media::card;
 use crate::sources::year;
 use crate::store::{media_type, Store};
@@ -41,6 +41,8 @@ pub struct Filters<'a> {
     pub limit: usize,
     /// Titles in other languages stay hidden.
     pub languages: Vec<String>,
+    /// The best voicing of the releases of a VN, from 1 to 4. Other types ignore it.
+    pub voiced: Option<i64>,
 }
 
 struct Candidate<'a> {
@@ -51,6 +53,7 @@ struct Candidate<'a> {
     trending: Option<i64>,
     /// The average of the source, from 0 to 100.
     rating: Option<f64>,
+    voiced: Option<i64>,
 }
 
 impl Candidate<'_> {
@@ -113,6 +116,7 @@ fn candidates<'a>(
             popularity: catalogue.popularity(kind, id),
             trending: entry.and_then(|entry| entry.trending),
             rating: entry.and_then(|entry| entry.rating),
+            voiced: entry.and_then(|entry| entry.voiced),
         }
     };
     titles.into_iter().map(candidate).collect()
@@ -161,11 +165,11 @@ pub fn browse(
     store: &Store,
     catalogue: &Snapshot,
     filters: &Filters,
-    found: Option<&[(f64, Value)]>,
+    found: Option<&Results>,
     now: DateTime<Utc>,
 ) -> Value {
     let hides_adult = hides_adult(store);
-    let mut titles = candidates(store, catalogue, &filters.types, &filters.languages, found);
+    let mut titles = candidates(store, catalogue, &filters.types, &filters.languages, found.map(|found| found.titles.as_slice()));
     titles.retain(|title| {
         // Without a search, these sorts show only titles that have a place or a rating.
         let has_rank = match filters.sort {
@@ -173,7 +177,12 @@ pub fn browse(
             Sort::Rated => found.is_some() || title.rating.is_some(),
             _ => true,
         };
-        has_rank && !(hides_adult && title.media["isAdult"] == true) && filters.matches(title.media)
+        // VNDB already checked its results, and the catalogue does not have all of them.
+        let is_voiced = filters.voiced.is_none()
+            || media_type(title.media) != "vn"
+            || title.voiced == filters.voiced
+            || found.is_some_and(|found| found.vns.contains(title.id()));
+        has_rank && is_voiced && !(hides_adult && title.media["isAdult"] == true) && filters.matches(title.media)
     });
     filters.sort(&mut titles);
     let skip = (filters.page - 1) * filters.limit;

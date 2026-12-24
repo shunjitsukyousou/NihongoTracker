@@ -9,10 +9,10 @@ use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::library::{match_score, BookSource, Results, SEARCHABLE};
+use crate::library::{match_score, BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{parse_type, pick};
-use crate::sources::{jiten, youtube};
+use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::{status, user};
 
@@ -32,14 +32,14 @@ fn not_found() -> ApiError {
 /// The titles that match a text, with their score. The best match comes first.
 /// Searches the titles of the user and the sources. A search without a language looks for
 /// titles in all languages of the user.
-pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, source: Option<BookSource>) -> Results {
+pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, limits: Limits) -> Results {
     let (own, wanted) = {
         let store = app.store();
         let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(query, media) > 0.0);
         let wanted = language.map_or_else(|| languages::of_user(&store), |code| vec![code]);
         (own.map(|media| pick(media, &FOUND)).collect(), wanted)
     };
-    app.library.search(own, kinds, query, &wanted, source).await
+    app.library.search(own, kinds, query, &wanted, limits).await
 }
 
 fn no_answer() -> ApiError {
@@ -94,7 +94,7 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         None | Some("auto") => None,
         Some(text) => Some(BookSource::parse(text).ok_or_else(|| ApiError::invalid("Invalid source"))?),
     };
-    let found = find(&app, &[kind], text, read_language(&params)?, source).await;
+    let found = find(&app, &[kind], text, read_language(&params)?, Limits { books: source, vns: None }).await;
     if found.incomplete && source == Some(BookSource::GoogleBooks) && !app.library.sources.has_google_books_key() {
         return Err(ApiError::new("media.googleBooksKey", 502, "Google Books needs a key"));
     }
@@ -114,7 +114,7 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     let text = text.ok_or_else(|| ApiError::invalid("Search query too short"))?;
     let limit = params.count("perPage", 3);
     let mut counts = [0; SEARCHABLE.len()];
-    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?, None).await;
+    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?, Limits::default()).await;
     if found.incomplete && found.titles.is_empty() {
         return Err(no_answer());
     }
@@ -126,11 +126,12 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     Ok(Found { media: found.titles.into_iter().map(|(_, media)| media).collect(), failed: found.failed })
 }
 
-/// Details that AniList can add later, such as the number of volumes of a series that ended.
+/// Details that a source can add later, such as the number of volumes of a series that ended.
 fn is_incomplete(media: &Value) -> bool {
     let fields: &[&str] = match media_type(media) {
         "anime" => &["episodes", "episodeDuration", "airingStartDate"],
         "manga" | "light-novel" => &["chapters", "volumes"],
+        "game" if media["contentId"].as_str().is_some_and(|id| id.starts_with("igdb-")) => &["igdbUrl"],
         _ => &[],
     };
     fields.iter().any(|field| media[*field].is_null())
@@ -181,6 +182,21 @@ pub async fn read(
     status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
     Ok(Json(media))
+}
+
+/// The titles that the users of AniList and VNDB connected to a title.
+pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Related>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let mut related = app.library.related(kind, &id).await?;
+    let store = app.store();
+    for item in related.relations.iter_mut().chain(&mut related.recommendations) {
+        // The user can have a movie of AniList as an anime, and its page has the logs.
+        let id = item["contentId"].as_str().unwrap_or_default();
+        if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
+            item["type"] = json!("anime");
+        }
+    }
+    Ok(Json(related))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {

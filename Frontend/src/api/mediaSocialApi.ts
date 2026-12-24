@@ -2,6 +2,7 @@ import api from './axiosConfig';
 import {
   IMediaDocument,
   ILevelRecommendationsResponse,
+  IRelatedTitlesResponse,
   ITasteRecommendationsResponse,
   TasteRecommendationFilters,
   TasteRecommendationType,
@@ -74,6 +75,16 @@ export async function restoreLevelRecommendationFn(
   await api.delete(
     `/media-recommendations/level/dismissals/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}`
   );
+}
+
+export async function getRelatedTitlesFn(
+  mediaType: IMediaDocument['type'],
+  mediaId: string
+): Promise<IRelatedTitlesResponse> {
+  const { data } = await api.get<IRelatedTitlesResponse>(
+    `/media/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}/related`
+  );
+  return data;
 }
 
 export async function getTasteRecommendationsFn(

@@ -11,9 +11,8 @@ import { stemKeys } from '../queryKeys';
 import { activeResources } from '../resourceProgress';
 import ActiveResources from './ActiveResources';
 import NewResourceButton from './NewResourceButton';
-import StartTimerButton from './StartTimerButton';
 import StemLogCard from './StemLogCard';
-import StemGoals, { GoalTiles } from './StemGoals';
+import StemGoals from './StemGoals';
 import StemLevels from './StemLevels';
 import StudyNumbers from './StudyNumbers';
 
@@ -63,8 +62,8 @@ function Part({ title, to, children }: { title: string; to: string; children: Re
   );
 }
 
-/** The STEM side of Home, and the first STEM screen. */
-export default function StemHome({ onHome = false }: { onHome?: boolean }) {
+/** The first STEM screen. */
+export default function StemHome() {
   const { resources, logs, isNew, error } = useStemHome();
   const { tree } = useStemTopics();
   const active = activeResources(resources ?? [], 6);
@@ -79,11 +78,6 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
     );
   return (
     <div className="space-y-6">
-      {onHome && (
-        <div className="space-y-2">
-          <StartTimerButton className="btn" />
-        </div>
-      )}
       {isNew ? (
         <div className="surface">
           <FirstUse />
@@ -91,7 +85,7 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
       ) : (
         <>
           <StemLevels />
-          <StudyNumbers boxClass="surface" wide />
+          <StudyNumbers />
           <StemGoals />
           <Part title="Active resources" to="/stem/resources">
             {active.length ? (
@@ -119,42 +113,5 @@ export default function StemHome({ onHome = false }: { onHome?: boolean }) {
         </>
       )}
     </div>
-  );
-}
-
-/** The short STEM part of Home, above the language part. */
-export function StemBlock() {
-  const { resources, logs, isNew, error } = useStemHome();
-  const active = activeResources(resources ?? [], 3);
-  return (
-    <section className="surface space-y-4 p-4 sm:p-5" aria-label="STEM">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">STEM</h2>
-        <div className="flex gap-2">
-          <StartTimerButton className={BTN.action} />
-          <Link to="/stem" className={BTN.action} aria-label="Open STEM">
-            Open
-          </Link>
-        </div>
-      </div>
-      {error ??
-        (!resources || !logs ? (
-          <div className="skeleton h-28 rounded-box" />
-        ) : isNew ? (
-          <FirstUse />
-        ) : (
-          <div className="space-y-4">
-            <div className={active.length ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
-              <StudyNumbers boxClass="surface-muted" />
-              {active.length > 0 && (
-                <div className="surface-muted overflow-hidden">
-                  <ActiveResources resources={active} />
-                </div>
-              )}
-            </div>
-            <GoalTiles boxClass="surface-muted" />
-          </div>
-        ))}
-    </section>
   );
 }

@@ -110,7 +110,7 @@ export default function DetectedGames() {
   if (!status?.tracking || games.length === 0) return null;
 
   return (
-    <section className="card surface border-primary/40">
+    <section className="card surface border-primary/40 md:col-span-2">
       <div className="card-body gap-3">
         <h2 className="card-title text-base">
           <Gamepad2 className="size-5 text-primary" />
