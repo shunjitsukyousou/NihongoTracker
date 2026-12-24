@@ -88,6 +88,7 @@ const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx'));
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx'));
 const StatsScreen = lazy(() => import('./screens/StudyStatsScreen.tsx'));
 const WrappedScreen = lazy(() => import('./screens/WrappedScreen.tsx'));
+const StoryScreen = lazy(() => import('./screens/StoryScreen.tsx'));
 const MediaCharacters = lazy(() => import('./screens/MediaCharacters.tsx'));
 const GoalsScreen = lazy(() => import('./screens/GoalsScreen.tsx'));
 const AchievementsScreen = lazy(
@@ -142,6 +143,7 @@ const router = createBrowserRouter(
           <Route path="activity" element={<Navigate to=".." replace />} />
           <Route path="stats" element={<StatsScreen />} />
           <Route path="wrapped" element={<WrappedScreen />} />
+          <Route path="story" element={<StoryScreen />} />
           <Route path="list" element={<ListScreen />} />
           <Route path="lists" element={<UserListsScreen />} />
           <Route path="goals" element={<GoalsScreen />} />

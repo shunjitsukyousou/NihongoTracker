@@ -146,6 +146,12 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `voiced` of Browse (`full`, `partial`, `ero`, `none`, or `any`) filters VNs by the best voicing of their releases on VNDB. Other types ignore it. The page asks for `full` by default. Without a search, a logged VN outside the catalogue has no known voicing, so only `any` shows it.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 
+### Story
+
+- `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log, the first finished title of each type, and each new level. It has no STEM moments.
+- Nothing is saved, because a changed log can move a moment.
+- A log without a date has no place in the order, but its XP counts before the first day. So the last level is the one of now. A finished title with only such logs is left out, because its finish date is the day of the save.
+
 ### Differences from the old TypeScript server
 
 - The reading speed chart shows only the selected types.

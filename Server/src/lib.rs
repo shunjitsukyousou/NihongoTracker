@@ -47,6 +47,7 @@ pub mod stats;
 pub mod status;
 pub mod stem;
 pub mod store;
+pub mod story;
 pub mod study;
 pub mod study_day;
 pub mod study_goals;

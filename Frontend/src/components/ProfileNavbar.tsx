@@ -47,6 +47,14 @@ function ProfileNavbar({ username }: { username: string | undefined }) {
           </li>
           <li>
             <Link
+              to={`/user/${username}/story`}
+              className={tabClass(`/user/${username}/story`)}
+            >
+              Story
+            </Link>
+          </li>
+          <li>
+            <Link
               to={`/user/${username}/list`}
               className={tabClass(`/user/${username}/list`)}
             >

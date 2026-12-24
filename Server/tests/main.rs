@@ -15,6 +15,7 @@ mod programs;
 mod repeats;
 mod rules;
 mod sources;
+mod story;
 mod study_day;
 mod texthooker;
 mod transfer;
