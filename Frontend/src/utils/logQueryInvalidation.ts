@@ -28,6 +28,8 @@ export function invalidateProgressQueries(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['levels'] });
   void queryClient.invalidateQueries({ queryKey: ['study'] });
   void queryClient.invalidateQueries({ queryKey: ['wrapped'] });
+  // The newest log of a title suggests the language of the next one.
+  void queryClient.invalidateQueries({ queryKey: ['titleLanguage'] });
   void queryClient.invalidateQueries({ predicate: (query) =>
     ['logsHero', 'recentLogs'].includes(String(query.queryKey[0])),
   });

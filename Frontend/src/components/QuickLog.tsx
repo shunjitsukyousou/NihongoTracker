@@ -128,7 +128,7 @@ function QuickLog({
   const [hours, setHours] = useState<number>(0);
   const [minutes, setMinutes] = useState<number>(0);
   const [contentId, setContentId] = useState<string | undefined>(undefined);
-  const language = useLogLanguage(contentId, initialValues?.language);
+  const language = useLogLanguage(contentId, logType, initialValues?.language);
   const [showTime, setShowTime] = useState<boolean>(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);

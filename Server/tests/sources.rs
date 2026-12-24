@@ -20,8 +20,29 @@ fn plain(value: &Value) -> Value {
     }
 }
 
+/// The TypeScript server did not know the original language of a title.
 fn check(found: &Value, expected: &Value) {
-    assert_eq!(plain(found), plain(expected));
+    let mut found = found.clone();
+    let titles = if found.is_array() { found.as_array_mut().unwrap().iter_mut().collect() } else { vec![&mut found] };
+    titles.into_iter().filter_map(Value::as_object_mut).for_each(|title| drop(title.remove("originalLanguage")));
+    assert_eq!(plain(&found), plain(expected));
+}
+
+#[test]
+fn reads_the_original_language() {
+    let language = |media: Value| media["originalLanguage"].as_str().map(String::from);
+    let country = |code: &str| language(anilist::convert(&json!({ "id": 1, "countryOfOrigin": code })));
+    let found = ["JP", "CN", "TW", "KR", "US"].map(country);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("ja"), Some("zh"), Some("zh"), Some("ko"), None]);
+    let vn = |code: &str| language(vndb::convert(&json!({ "id": "v1", "olang": code }), false));
+    let found = ["ja", "zh-Hans", "pt-br"].map(vn);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("ja"), Some("zh"), Some("pt")]);
+    let show = |name: Value| language(tvmaze::convert(&json!({ "id": 1, "name": "x", "language": name })));
+    let found = [json!("Mandarin"), json!("Korean"), json!("Klingon"), Value::Null].map(show);
+    assert_eq!(found.each_ref().map(Option::as_deref), [Some("zh"), Some("ko"), None, None]);
+    let book = json!({ "id": "a", "volumeInfo": { "title": "活着", "language": "zh-CN" } });
+    assert_eq!(language(google_books::convert(&book).unwrap()).as_deref(), Some("zh"));
+    assert_eq!(language(jiten::convert(&json!({ "deckId": 1, "originalTitle": "猫" }), "book")).as_deref(), Some("ja"));
 }
 
 #[test]

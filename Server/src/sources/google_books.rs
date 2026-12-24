@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::{description, items, text, title, Sources};
 use crate::error::Result;
+use crate::languages;
 
 const ID_PREFIX: &str = "gbooks-";
 const RETRY_DELAY: Duration = Duration::from_millis(400);
@@ -35,6 +36,7 @@ pub fn convert(volume: &Value) -> Option<Value> {
         "pageCount": info["pageCount"].as_u64(),
         "authors": (!authors.is_empty()).then_some(authors),
         "publishedDate": text(info, "publishedDate"),
+        "originalLanguage": text(info, "language").and_then(languages::parse),
     })))
 }
 
