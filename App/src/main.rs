@@ -127,7 +127,9 @@ fn is_loading_page(url: &Url) -> bool {
 
 fn open_outside(app: &AppHandle, url: &Url) {
     if matches!(url.scheme(), "http" | "https") {
-        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+        if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
+            problems::report(format!("The browser did not open {url}: {error}"));
+        }
     }
 }
 
@@ -385,7 +387,9 @@ fn main() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init());
+        // The script of the plugin takes each click on a link and needs a permission that the pages do
+        // not have. Without the script, the click comes to `on_new_window`.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
     if let Some(key) = UPDATE_KEY {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key).build());
     }
