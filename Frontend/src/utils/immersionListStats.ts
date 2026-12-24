@@ -9,7 +9,7 @@ import {
 /** Fallback speed when the owner has too few reading logs. */
 export const DEFAULT_READING_SPEED_CPH = 9450;
 /** Episode length when AniList gives no duration. */
-const DEFAULT_EPISODE_MINUTES = 24;
+export const DEFAULT_EPISODE_MINUTES = 24;
 
 const READING_TYPES: IMediaDocument['type'][] = [
   'manga',
@@ -18,7 +18,7 @@ const READING_TYPES: IMediaDocument['type'][] = [
   'game',
   'book',
 ];
-const WATCH_TYPES: IMediaDocument['type'][] = ['anime', 'movie', 'tv show'];
+export const WATCH_TYPES: IMediaDocument['type'][] = ['anime', 'movie', 'tv show'];
 
 export interface WorkloadTotals {
   titles: number;
@@ -86,7 +86,7 @@ function emptyStatusCounts(): Record<StatusFilter, number> {
   ) as Record<StatusFilter, number>;
 }
 
-function positive(value: number | undefined | null): number {
+export function positive(value: number | undefined | null): number {
   return typeof value === 'number' && value > 0 ? value : 0;
 }
 

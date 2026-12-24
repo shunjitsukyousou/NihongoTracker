@@ -221,9 +221,11 @@ pub async fn youtube_playlist(State(app): State<App>, RawQuery(query): RawQuery)
     app.library.sources.youtube_playlist(&id).await?.map(Json).ok_or_else(missing)
 }
 
-pub async fn average_color(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+pub async fn average_color(State(app): State<App>, RawQuery(query): RawQuery) -> Result<impl IntoResponse> {
     let address = address(query, "imageUrl")?;
-    Ok(Json(app.images.average_color(&app.uploads, &address).await?))
+    let color = app.images.average_color(&app.uploads, &address).await?;
+    // The bookshelf asks for the color of each finished title, and each answer needs a download.
+    Ok(([(header::CACHE_CONTROL, "private, max-age=2592000")], Json(color)))
 }
 
 pub async fn card_image(State(app): State<App>, RawQuery(query): RawQuery) -> Result<impl IntoResponse> {

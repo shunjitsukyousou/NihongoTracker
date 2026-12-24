@@ -24,6 +24,13 @@ export function getMediaStatus(
   return media.mediaStatus ?? (media.isCompleted ? 'completed' : 'unset');
 }
 
+/** True when the user finished the title once, also while a repeat is open. */
+export function isFinished(
+  media: Pick<IMediaDocument, 'mediaStatus' | 'isCompleted' | 'finishDates'>,
+): boolean {
+  return getMediaStatus(media) === 'completed' || Boolean(media.finishDates?.length);
+}
+
 export function parseStatusFilters(value: string | null): StatusFilter[] {
   if (value === null || value === 'all') return [...STATUS_FILTERS];
   const filters = [

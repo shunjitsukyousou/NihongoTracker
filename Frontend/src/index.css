@@ -470,3 +470,23 @@ html {
 .rdp-themed .rdp-outside .rdp-day_button {
   color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
 }
+
+/* The board of each row is part of the background, so it also goes on after the last book. */
+.bookshelf {
+  --book-height: 14rem;
+  --board: 0.625rem;
+  --row: calc(var(--book-height) + var(--board) + 1.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  padding-inline: 0.75rem;
+  background: repeating-linear-gradient(
+    transparent 0 var(--book-height),
+    color-mix(in oklab, var(--color-base-content) 30%, var(--color-base-200)) var(--book-height) calc(var(--book-height) + var(--board)),
+    transparent calc(var(--book-height) + var(--board)) var(--row)
+  );
+}
+
+.bookshelf-place {
+  height: var(--row);
+  padding-bottom: calc(var(--row) - var(--book-height));
+}

@@ -18,6 +18,7 @@ import {
   ListFilter,
   LayoutGrid,
   LayoutList,
+  LibraryBig,
   Layers,
   TrendingUp,
   Bookmark,
@@ -38,6 +39,7 @@ import {
   Trash2,
   Dices,
 } from 'lucide-react';
+import Bookshelf from '../components/Bookshelf';
 import RandomPickModal from '../components/RandomPickModal';
 
 import { convertBBCodeToHtml } from '../utils/utils';
@@ -54,6 +56,7 @@ import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import {
   STATUS_FILTERS,
   getMediaStatus,
+  isFinished,
   mediaSelectionKey,
   parseStatusFilters,
   type StatusFilter,
@@ -64,7 +67,7 @@ import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
-type ViewMode = 'grid' | 'list';
+type ViewMode = 'grid' | 'list' | 'shelf';
 type SortOption = 'title' | 'type' | 'recent';
 
 interface MediaSelectionProps {
@@ -154,7 +157,7 @@ function ListScreen() {
     'book',
   ];
   const sortOptions: SortOption[] = ['title', 'type', 'recent'];
-  const viewOptions: ViewMode[] = ['grid', 'list'];
+  const viewOptions: ViewMode[] = ['grid', 'list', 'shelf'];
 
   const initialQuery = searchParams.get('q') ?? '';
   const initialSort = searchParams.get('sort');
@@ -182,6 +185,10 @@ function ListScreen() {
   const [selectedStatuses, setSelectedStatuses] = useState<StatusFilter[]>(() =>
     parseStatusFilters(initialProgress),
   );
+  // The shelf has only finished titles, so it has no choice of a status.
+  const isShelf = viewMode === 'shelf';
+  const hasStatusFilter =
+    !isShelf && selectedStatuses.length !== STATUS_FILTERS.length;
   const SelectedTypeIcon = selectedTypes.length === 1
     ? MEDIA_TYPE_ICONS[selectedTypes[0]] ?? Filter
     : Filter;
@@ -430,7 +437,11 @@ function ListScreen() {
       filtered = filtered.filter((item) => selectedTypes.includes(item.type));
     }
 
-    if (selectedStatuses.length !== STATUS_FILTERS.length) {
+    if (isShelf) {
+      filtered = filtered.filter(isFinished);
+    }
+
+    if (hasStatusFilter) {
       filtered = filtered.filter((item) =>
         selectedStatuses.includes(getMediaStatus(item)),
       );
@@ -511,6 +522,10 @@ function ListScreen() {
   const visibleSelectedCount = filteredAndSortedMedia.filter((media) =>
     selectedKeys.has(mediaSelectionKey(media)),
   ).length;
+
+  const emptyText = isShelf
+    ? 'No finished titles yet.'
+    : 'Your library is empty. Log a title to add it here.';
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -780,7 +795,7 @@ function ListScreen() {
                       selectAllLabel="Select All"
                       selectNoneLabel="Select None"
                     />
-                    <MultiSelectDropdown
+                    {!isShelf && <MultiSelectDropdown
                       label={
                         <>
                           <SelectedStatusIcon className="w-4 h-4 shrink-0" />
@@ -809,7 +824,7 @@ function ListScreen() {
                       })}
                       selectAllLabel="Select All"
                       selectNoneLabel="Select None"
-                    />
+                    />}
 
                     <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]">
                       <div
@@ -849,7 +864,7 @@ function ListScreen() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2 shrink-0">
+                  <div className="flex flex-wrap gap-2 shrink-0">
                     <button
                       type="button"
                       className="btn btn-outline flex-1 sm:flex-none gap-2"
@@ -878,6 +893,20 @@ function ListScreen() {
                         <LayoutList className="w-4 h-4" />
                         <span className="sm:hidden ml-2">List</span>
                       </button>
+                      <button
+                        className={`join-item btn btn-sm flex-1 sm:flex-none ${isShelf ? 'btn-primary' : 'btn-outline'}`}
+                        aria-label="Bookshelf"
+                        aria-pressed={isShelf}
+                        disabled={batchBusy}
+                        onClick={() => {
+                          setViewMode('shelf');
+                          setSelectionMode(false);
+                          setSelectedKeys(new Set());
+                        }}
+                      >
+                        <LibraryBig className="w-4 h-4" />
+                        <span className="sm:hidden ml-2">Shelf</span>
+                      </button>
                     </div>
                     <button
                       className={`btn flex-1 sm:flex-none gap-2 ${grouped ? 'btn-active' : 'btn-outline'}`}
@@ -905,7 +934,7 @@ function ListScreen() {
                   {searchQuery && ` for "${searchQuery}"`}
                 </p>
               </div>
-              <div className="mt-4 space-y-4">
+              {!isShelf && <div className="mt-4 space-y-4">
                 <div className="flex flex-wrap gap-2">
                   <Button
                     appearance="outline"
@@ -973,7 +1002,7 @@ function ListScreen() {
                     onBusyChange={setBatchBusy}
                   />
                 )}
-              </div>
+              </div>}
             </div>
           </div>
         </div>
@@ -999,13 +1028,13 @@ function ListScreen() {
                       {searchQuery
                         ? `No media matches your search for "${searchQuery}". Try different keywords or filters.`
                         : selectedTypes.length !== MEDIA_TYPES.length ||
-                            selectedStatuses.length !== STATUS_FILTERS.length
+                            hasStatusFilter
                           ? 'No media matches the selected filters.'
-                          : 'Your library is empty. Log a title to add it here.'}
+                          : emptyText}
                     </p>
                     {(searchQuery ||
                       selectedTypes.length !== MEDIA_TYPES.length ||
-                      selectedStatuses.length !== STATUS_FILTERS.length) && (
+                      hasStatusFilter) && (
                       <button
                         className="btn btn-outline"
                         onClick={clearFilters}
@@ -1015,6 +1044,8 @@ function ListScreen() {
                     )}
                   </div>
                 </div>
+              ) : isShelf ? (
+                <Bookshelf titles={groupedMedia.ungrouped} username={username!} />
               ) : viewMode === 'grid' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
                   {groupedMedia.ungrouped?.map((item) => (
@@ -1054,12 +1085,12 @@ function ListScreen() {
                   <h3 className="text-2xl font-bold">No media found</h3>
                   <p className="text-base-content/70">
                     {selectedTypes.length !== MEDIA_TYPES.length ||
-                    selectedStatuses.length !== STATUS_FILTERS.length
+                    hasStatusFilter
                       ? 'No media matches the selected filters.'
-                      : 'Your library is empty. Log a title to add it here.'}
+                      : emptyText}
                   </p>
                   {(selectedTypes.length !== MEDIA_TYPES.length ||
-                    selectedStatuses.length !== STATUS_FILTERS.length) && (
+                    hasStatusFilter) && (
                     <Button appearance="outline" onClick={clearFilters}>
                       Clear filters
                     </Button>
@@ -1138,6 +1169,7 @@ function MediaGroup({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
+  const { username = '' } = useParams<{ username: string }>();
   const config = mediaTypeConfig(type as IMediaDocument['type']);
   const TypeIcon = config.icon;
 
@@ -1155,7 +1187,9 @@ function MediaGroup({
         </div>
       </div>
 
-      {viewMode === 'grid' ? (
+      {viewMode === 'shelf' ? (
+        <Bookshelf titles={mediaList} username={username} />
+      ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
           {mediaList.map((item) => (
             <MediaCard
