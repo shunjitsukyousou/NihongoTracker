@@ -181,6 +181,7 @@ pub async fn read(
     media["mediaStatus"] = status["status"].clone();
     status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
+    media["originalLanguage"] = json!(languages::to_show(&store, kind, &id));
     Ok(Json(media))
 }
 

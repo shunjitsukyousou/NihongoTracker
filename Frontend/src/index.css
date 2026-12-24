@@ -121,6 +121,12 @@
   --font-sans: "Inter Variable", "Inter", "Noto Sans JP Local", "Noto Sans JP",
     -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+  /* The Chinese fonts of Windows, Apple devices, and Linux. Android has no name for its font and
+     selects it by `lang` for `sans-serif`. A Japanese font here would give the Japanese shapes. */
+  --font-chinese: "Inter Variable", "Inter", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 /* ── Surfaces ────────────────────────────────────────────────────────────────
@@ -165,6 +171,11 @@ html, body {
   color utility to any element that depends on these defaults.
 */
 @layer base {
+  /* `titleLang` and `textLang` in utils/mediaTitle.ts set the attribute. */
+  :lang(zh) {
+    font-family: var(--font-chinese);
+  }
+
   *,
   ::after,
   ::before,

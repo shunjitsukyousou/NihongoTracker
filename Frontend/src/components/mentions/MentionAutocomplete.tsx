@@ -21,7 +21,7 @@ import {
   buildMediaMention,
   isMentionableMediaType,
 } from '../../utils/markdown';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import Spinner from '../ui/Spinner';
 import MentionPickerModal from './MentionPickerModal';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
@@ -138,7 +138,7 @@ export default function MentionAutocomplete({
                 <span className="h-9 w-6 shrink-0 rounded-sm bg-base-300" />
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{title}</span>
+                <span className="block truncate font-medium" lang={titleLang(media)}>{title}</span>
                 <span className="block truncate text-xs text-base-content/70">
                   {MEDIA_TYPE_LABELS[media.type]}
                 </span>

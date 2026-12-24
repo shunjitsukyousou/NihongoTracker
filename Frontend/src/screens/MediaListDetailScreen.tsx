@@ -33,7 +33,7 @@ import {
   updateMediaListFn,
 } from '../api/listsApi';
 import { IMediaListEntry } from '../types';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
 import MediaListFormModal, {
@@ -91,7 +91,7 @@ function EntryRow({
         className="w-12 h-16 object-cover rounded shrink-0 bg-base-300"
       />
       <div className="flex-1 min-w-0">
-        <p className="font-medium truncate">{title}</p>
+        <p className="font-medium truncate" lang={titleLang(media)}>{title}</p>
         <p className="text-xs text-base-content/70">
           {mediaTypeLabel
             ? mediaTypeLabel

@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { validateQuickLogData } from '../utils/validation';
 import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { invalidateLogScreenQueries, invalidateProgressQueries } from '../utils/logQueryInvalidation.js';
 import { Link } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
@@ -713,6 +714,7 @@ function QuickLog({
                             onBlur={handleDescriptionInputBlur}
                             onChange={handleSearch}
                             value={logDescription}
+                            lang={textLang(logDescription, language.value)}
                           />
                           <div
                             ref={suggestionRef}
@@ -744,7 +746,7 @@ function QuickLog({
                                 >
                                   <a>
                                     <span className="min-w-0">
-                                      <span className="block">{group.title.contentTitleNative}</span>
+                                      <span className="block" lang={titleLang(group, language.value)}>{group.title.contentTitleNative}</span>
                                       {logType === 'book' && (
                                         <span className="block text-xs text-base-content/70">{bookDetails(group)}</span>
                                       )}

@@ -8,7 +8,7 @@ import {
   buildMediaMention,
   isMentionableMediaType,
 } from '../../utils/markdown';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import Modal from '../ui/Modal';
 import RowButton from '../ui/RowButton';
 import Spinner from '../ui/Spinner';
@@ -124,7 +124,7 @@ export default function MentionPickerModal({
                     <span className="h-12 w-9 shrink-0 rounded-field bg-base-300" />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">
+                    <span className="block truncate font-semibold" lang={titleLang(media)}>
                       {title}
                     </span>
                     {media.title.contentTitleEnglish &&

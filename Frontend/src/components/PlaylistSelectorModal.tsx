@@ -16,6 +16,7 @@ import {
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { plural } from '../utils/plural';
+import { textLang, titleLang } from '../utils/mediaTitle';
 import { remainingRows } from '../utils/playlistRows';
 
 // ─── Per-video overrides ──────────────────────────────────────────────────────
@@ -190,6 +191,8 @@ interface PlaylistSelectorModalProps {
   isOpen: boolean;
   isFetching?: boolean;
   playlistResult: IPlaylistResult | null;
+  /** The language of the log form, because YouTube gives none. */
+  language: string;
   onClose: () => void;
   /** Logs the selected videos with their changes. Returns the videos that failed, which stay in the list. */
   onConfirm: (
@@ -202,6 +205,7 @@ export default function PlaylistSelectorModal({
   isOpen,
   isFetching,
   playlistResult,
+  language,
   onClose,
   onConfirm,
   isSubmitting = false,
@@ -321,7 +325,7 @@ export default function PlaylistSelectorModal({
       <div className="modal-box w-11/12 max-w-3xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
         <div className="flex items-start justify-between p-5 border-b border-base-content/10 gap-3 flex-shrink-0">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold truncate">
+            <h2 className="text-lg font-bold truncate" lang={textLang(playlistResult?.playlistTitle, language)}>
               {isFetching
                 ? 'Fetching playlist…'
                 : playlistResult
@@ -452,10 +456,10 @@ export default function PlaylistSelectorModal({
                       )}
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-base font-medium leading-snug line-clamp-2">
+                        <p className="text-base font-medium leading-snug line-clamp-2" lang={textLang(override.description, language)}>
                           {override.description}
                         </p>
-                        <p className="text-sm text-base-content/70 mt-0.5">
+                        <p className="text-sm text-base-content/70 mt-0.5" lang={titleLang(playlistVideo.channel, language)}>
                           {playlistVideo.channel.title.contentTitleNative}
                         </p>
                         <div className="flex items-center gap-3 mt-1 text-sm text-base-content/70 flex-wrap">

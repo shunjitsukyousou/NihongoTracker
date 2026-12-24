@@ -32,7 +32,7 @@ import {
 import { updateFavoritesFn, IFavoriteInput } from '../api/trackerApi';
 import { IFavoriteEntry, MediaListMediaType, SearchResultType } from '../types';
 import FavoritePickerModal from './FavoritePickerModal';
-import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 const MAX_FAVORITES = 50;
@@ -93,7 +93,7 @@ function FavoriteCover({
           className={`w-full h-full object-cover ${blur ? 'blur-md' : ''}`}
         />
       ) : (
-        <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center">
+        <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center" lang={titleLang(media)}>
           {getMediaDisplayTitle(media)}
         </div>
       )}
@@ -204,7 +204,7 @@ function FavoritePopover({
   return (
     <div data-fav-popover className="fixed z-50" style={style}>
       <div className="surface p-3 text-left">
-        <p className="font-semibold text-sm leading-tight">
+        <p className="font-semibold text-sm leading-tight" lang={titleLang(media)}>
           {getMediaDisplayTitle(media)}
         </p>
         {media?.title.contentTitleEnglish &&
@@ -289,7 +289,7 @@ function SortableFavorite({
               className={`w-full h-full object-cover ${blur ? 'blur-md' : ''}`}
             />
           ) : (
-            <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center">
+            <div className="flex items-center justify-center w-full h-full text-xs text-base-content/70 p-2 text-center" lang={titleLang(media)}>
               {getMediaDisplayTitle(media)}
             </div>
           )}
@@ -320,7 +320,7 @@ function SortableFavorite({
         </button>
       </div>
 
-      <p className="mt-1 text-xs truncate" title={getMediaDisplayTitle(media)}>
+      <p className="mt-1 text-xs truncate" title={getMediaDisplayTitle(media)} lang={titleLang(media)}>
         {getMediaDisplayTitle(media)}
       </p>
     </div>
@@ -347,7 +347,7 @@ function NoteModal({
           <NotebookPen className="w-5 h-5" />
           Note
         </h3>
-        <p className="text-sm text-base-content/70 mt-1 truncate">
+        <p className="text-sm text-base-content/70 mt-1 truncate" lang={titleLang(fav.media)}>
           {getMediaDisplayTitle(fav.media)}
         </p>
         <textarea

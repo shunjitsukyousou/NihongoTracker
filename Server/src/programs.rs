@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use crate::detection;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
+use crate::languages;
 use crate::log::{date_text, new_id, parse_date, LOG_TYPES};
 use crate::media;
 use crate::store::{Change, Kind, Store};
@@ -73,13 +74,21 @@ fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
 }
 
 pub fn list(store: &Store) -> Vec<Value> {
-    let mut programs: Vec<Value> = store.documents(Kind::Program).cloned().collect();
+    let mut programs: Vec<Value> =
+        store.documents(Kind::Program).cloned().map(|program| with_language(store, program)).collect();
     programs.sort_by(|a, b| text(&b["launchedAt"]).cmp(&text(&a["launchedAt"])));
     programs
 }
 
 pub fn read(store: &Store, kind: &str, id: &str) -> Option<Value> {
     store.document(Kind::Program, &key(kind, id)).cloned()
+}
+
+/// Adds the language to the title of a program or a session. The saved copy of the title has none.
+fn with_language(store: &Store, mut item: Value) -> Value {
+    let title = item["type"].as_str().zip(item["mediaId"].as_str());
+    item["media"]["originalLanguage"] = json!(title.and_then(|(kind, id)| languages::to_show(store, kind, id)));
+    item
 }
 
 /// A custom program has the name that the user gave in place of a title.
@@ -473,6 +482,7 @@ impl Tracker {
         let mut sessions: Vec<Value> = store
             .documents(Kind::PlaySession)
             .map(|session| shown(current.get(&text(&session["_id"])).copied().unwrap_or(session)))
+            .map(|session| with_language(store, session))
             .collect();
         sessions.sort_by(|a, b| text(&b["startedAt"]).cmp(&text(&a["startedAt"])));
         sessions

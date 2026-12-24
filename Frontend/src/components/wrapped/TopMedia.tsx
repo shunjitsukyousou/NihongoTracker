@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { IWrappedMedia } from '../../types';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { hours } from '../../utils/yearText';
 import { Panel } from './WrappedParts';
 
@@ -69,7 +69,7 @@ export function TopMedia({
               className="w-24"
             />
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-3 font-semibold leading-tight">
+              <p className="line-clamp-3 font-semibold leading-tight" lang={titleLang(first)}>
                 {getMediaDisplayTitle(first, first.mediaId)}
               </p>
               <p className="mt-1 text-xs text-base-content/70">

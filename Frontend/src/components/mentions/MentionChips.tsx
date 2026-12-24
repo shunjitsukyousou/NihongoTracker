@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { getMediaFn } from '../../api/trackerApi';
 import { useUserDataStore } from '../../store/userData';
 import type { IMediaDocument } from '../../types';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import {
   type MentionableMediaType,
 } from '../../utils/markdown';
@@ -83,7 +83,7 @@ export function MediaMention({
       >
         <MediaCover media={media} className="h-20 w-14 shrink-0 rounded-field" />
         <div className="min-w-0 space-y-1">
-          <p className="line-clamp-2 font-bold leading-snug text-base-content">
+          <p className="line-clamp-2 font-bold leading-snug text-base-content" lang={titleLang(media)}>
             {title}
           </p>
           {englishTitle && englishTitle !== title && (
@@ -107,7 +107,7 @@ export function MediaMention({
       className={`${INLINE_CHIP} bg-base-200 py-0.5 pl-0.5 pr-2 text-base-content hover:bg-base-300`}
     >
       <MediaCover media={media} className="h-5 w-3.5 shrink-0 rounded-sm" />
-      <span className="max-w-[16rem] truncate">{title}</span>
+      <span className="max-w-[16rem] truncate" lang={titleLang(media)}>{title}</span>
     </Link>
   );
 }

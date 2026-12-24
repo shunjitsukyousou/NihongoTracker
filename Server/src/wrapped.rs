@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::day::streaks;
+use crate::languages;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
 use crate::stats::{minutes, number};
@@ -44,13 +45,15 @@ struct Title<'a> {
 }
 
 impl Title<'_> {
-    fn report(&self) -> Value {
+    fn report(&self, store: &Store) -> Value {
+        let id = self.media["contentId"].as_str().unwrap_or_default();
         let mut report = json!({
             "mediaId": self.media["contentId"],
             "type": self.kind,
             "title": self.media["title"],
             "isAdult": self.media["isAdult"] == true,
             "isAdultImage": self.media["isAdultImage"] == true,
+            "originalLanguage": languages::to_show(store, self.kind, id),
             "time": whole(self.sum.time),
             "xp": self.sum.xp,
         });
@@ -281,9 +284,10 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
     let first_year = store.logs().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
 
     let titles = titles(store, &logs);
+    let report = |title: &Title| title.report(store);
     let top = |kinds: &[&str]| {
         let titles = titles.iter().filter(|title| kinds.contains(&title.kind));
-        titles.take(TOP_MEDIA).map(Title::report).collect::<Vec<_>>()
+        titles.take(TOP_MEDIA).map(report).collect::<Vec<_>>()
     };
     let mut completed: BTreeMap<&str, i64> = BTreeMap::new();
     for status in store.documents(Kind::MediaStatus) {
@@ -311,8 +315,8 @@ pub fn report(store: &Store, year: Option<f64>, now: DateTime<Utc>) -> Option<Va
         "byType": by_type,
         "topWatched": top(&WATCHED),
         "topRead": top(&READ),
-        "firstMedia": titles.iter().min_by_key(|title| title.first).map(Title::report),
-        "lastMedia": titles.iter().max_by_key(|title| title.last).map(Title::report),
+        "firstMedia": titles.iter().min_by_key(|title| title.first).map(report),
+        "lastMedia": titles.iter().max_by_key(|title| title.last).map(report),
         "genres": genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
         "achievementsUnlocked": 0,

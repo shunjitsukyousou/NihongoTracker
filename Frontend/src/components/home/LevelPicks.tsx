@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getLevelRecommendationsFn } from '../../api/mediaSocialApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { useStatsLanguage } from '../../store/statsLanguage';
-import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import HomeSection from './HomeSection';
 import MediaCover from './MediaCover';
 
@@ -36,7 +36,9 @@ export default function LevelPicks() {
             >
               <MediaCover type={item.type} media={item} className="h-14 w-10" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{getMediaDisplayTitle(item)}</span>
+                <span className="block truncate font-medium" lang={titleLang(item)}>
+                  {getMediaDisplayTitle(item)}
+                </span>
                 <span className="text-sm text-base-content/70">{MEDIA_TYPE_LABELS[item.type]}</span>
               </span>
               <span className="shrink-0 text-sm text-base-content/70 tabular-nums">Jiten {item.jitenDifficulty.toFixed(1)}</span>

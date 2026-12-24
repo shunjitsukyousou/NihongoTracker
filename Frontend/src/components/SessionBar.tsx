@@ -9,6 +9,7 @@ import {
 } from '../store/sessionTimer';
 import StemSessionBar from '../stem/components/StemSessionBar';
 import { isProblemTimer, type ImmersionSession } from '../utils/sessionTimer';
+import { titleLang } from '../utils/mediaTitle';
 
 /** Above the bottom bar of a narrow screen, and at the bottom of a wide one. */
 const PLACE = 'sticky bottom-20 z-30 mx-auto my-2 w-[calc(100%-2rem)] max-w-xl md:bottom-4';
@@ -44,7 +45,7 @@ function ImmersionBar({ state }: { state: ImmersionSession }) {
           />
         )}
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{state.title}</span>
+          <span className="block truncate text-sm font-medium" lang={titleLang(state.media)}>{state.title}</span>
           <span
             className={`block font-mono text-xs tabular-nums ${running ? 'text-success' : 'text-base-content/70'}`}
           >

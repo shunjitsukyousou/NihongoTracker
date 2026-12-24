@@ -15,6 +15,7 @@ import {
   useSessionTimerStore,
 } from '../store/sessionTimer';
 import { isProblemTimer, sessionElapsedMs } from '../utils/sessionTimer';
+import { titleLang } from '../utils/mediaTitle';
 import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -105,7 +106,7 @@ export default function SessionTimerScreen() {
           <p className="text-xs uppercase tracking-wide text-base-content/70">
             {MEDIA_TYPE_LABELS[state.media.type]}
           </p>
-          <h2 className="line-clamp-2 font-semibold">{state.title}</h2>
+          <h2 className="line-clamp-2 font-semibold" lang={titleLang(state.media)}>{state.title}</h2>
           <p className="text-xs text-base-content/70">
             {`Started at ${startedAt}`}
           </p>

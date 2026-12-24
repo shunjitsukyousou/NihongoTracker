@@ -66,6 +66,47 @@ async fn uses_the_original_language_of_a_new_title() {
     assert_eq!(language(&add(&app, chinese).await), "ja");
 }
 
+/// The screens choose the font of a title by its language. YouTube gives none, so the channel gets
+/// the one of its log.
+#[tokio::test]
+async fn gives_the_language_of_each_title() {
+    let (_sources, config) = Sources::start().await;
+    let app = server_with(Store::in_memory().unwrap(), config);
+    add(&app, json!({ "type": "vn", "time": 20, "mediaId": CHINESE_VN })).await;
+    let channel = json!({ "type": "video", "time": 10, "mediaId": "UC9", "language": "zh", "mediaData": { "contentTitleNative": "频道" } });
+    add(&app, channel).await;
+    let program = if cfg!(windows) { "C:\\game.exe" } else { "/game.exe" };
+    let body = json!({ "path": program, "media": { "title": { "contentTitleNative": "物語" } } });
+    call(&app, "PUT", &format!("/programs/vn/{CHINESE_VN}"), body).await;
+    let favorite = json!({ "favorites": [{ "mediaId": CHINESE_VN, "mediaType": "vn" }] });
+    let (status, favorites) = call(&app, "PATCH", "/users/favorites", favorite).await;
+    assert_eq!(status, 200, "{favorites}");
+    call(&app, "PATCH", "/users/settings/hidden-media", json!({ "action": "add", "mediaId": "UC9" })).await;
+    let session = json!({ "sharing": true, "active": true, "mediaTitle": "频道", "mediaType": "video", "mediaId": "UC9" });
+    call(&app, "PUT", "/users/me/immersion-presence", session).await;
+
+    let logs = get(&app, "/users/learner/logs?type=vn").await;
+    assert_eq!(logs[0]["media"]["originalLanguage"], "zh", "{logs}");
+    for (path, place) in [
+        ("/media/video/UC9", ""),
+        ("/users/learner/gantt", "/0"),
+        ("/users/learner/gantt", "/1"),
+        ("/users/learner/stats?topMedia=2", "/topMedia/0"),
+        ("/users/learner/stats?topMedia=2", "/topMedia/1"),
+        ("/users/learner/wrapped", "/topRead/0"),
+        ("/users/learner/current-media", "/0"),
+        ("/users/learner/immersionlist", "/vn/0"),
+        ("/users/learner/immersionlist", "/video/0"),
+        ("/users/learner", "/favorites/0/media"),
+        ("/users/settings/hidden-media", "/0"),
+        ("/users/learner/immersion-presence", ""),
+        ("/programs", "/0/media"),
+    ] {
+        let answer = get(&app, path).await;
+        assert_eq!(answer.pointer(place).unwrap_or(&Value::Null)["originalLanguage"], "zh", "{path}{place}: {answer}");
+    }
+}
+
 /// A title from an older version has no language, and the repair adds it.
 #[tokio::test]
 async fn adds_the_original_language_to_older_titles() {
