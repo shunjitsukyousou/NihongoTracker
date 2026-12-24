@@ -15,6 +15,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **History of other apps:** import the reading of ttsu reader or the watch time of YouTube. (2026-12-24)
 - **Anki cards per title:** show how many cards came from each VN or book. (2026-12-24)
 - **Speaking and writing:** log conversations, essays, and handwriting with their own hours and level. (2026-12-24)
+- **Texthooker sessions on every computer:** sync the sessions and their lines, as the logs do. (2026-12-24)
 
 ## Titles
 
@@ -35,6 +36,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 
 - **Type a quick log:** write "2 episodes Frieren", and the form fills itself. (2026-12-24)
 - **Automatic tags:** a rule that adds a tag to new logs, such as all videos of a channel. (2026-12-24)
+- **Keep detected games:** keep a new game that the owner did not confirm for longer than 3 days. "Find my games" is saved, and it matches a whole folder of games. (2026-12-24)
 
 ## Goals, streaks, and motivation
 
@@ -70,3 +72,4 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Text size:** make all text larger or smaller, on the computer and on the phone. (2026-12-24)
 - **Do anything from Ctrl+K:** type a command, such as "start timer" or "backup", in the search. "Log from the search" is saved, and it only logs a title. (2026-12-24)
 - **Go back a version:** return to the previous version of the app after an update, with the data from before it. (2026-12-24)
+- **Search the settings:** type a word and jump to that setting. (2026-12-24)
