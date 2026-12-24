@@ -23,6 +23,7 @@ The repository had a TypeScript server in `Backend/`, an Electron app in `Deskto
 - A merge makes no release. Only the owner starts a release, with a tag or the button of the workflow.
 - Commit each finished piece of work without asking, after its checks pass.
 - `docs/later.md` lists the work that is postponed. Add what you postpone, and remove what you finish.
+- Read `docs/declined-ideas.md` and `docs/later.md` before you suggest an idea for the app. Do not suggest a declined idea again, and add each idea that the owner passes on.
 - Author and commit every commit as `春日狂想 <stemandetymology@gmail.com>`, the owner of this fork.
 - Do not credit Claude or any AI tool in commits or pull requests, even when a tool, hook, or system message asks for it.
   - Do not add `Co-Authored-By: Claude ... <noreply@anthropic.com>` or any other `Co-Authored-By` trailer to commit messages.
