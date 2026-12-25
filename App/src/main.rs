@@ -1,16 +1,18 @@
 // The release build has no console window on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod background;
+
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError};
+use std::time::{Duration, SystemTime};
 use std::{env, fs};
 
 use nihongotracker::{paths, problems};
 use nihongotracker::server::{self, Options, Running};
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex;
@@ -51,9 +53,14 @@ static APP_ORIGIN: OnceLock<String> = OnceLock::new();
 /// The running server. It is empty before the start and after the stop.
 struct Server(Mutex<Option<Running>>);
 
-/// Set when the user opens the app while the closed one still stops. The app then starts again.
+/// The app can run for days, so it looks for updates again after this time.
+const UPDATE_PAUSE: Duration = Duration::from_secs(24 * 60 * 60);
+/// Windows ends a program that takes longer than 5 seconds when the computer shuts down.
+const LAST_STOP: Duration = Duration::from_secs(4);
+
+/// The time of the last check for updates.
 #[derive(Default)]
-struct Reopen(AtomicBool);
+struct UpdateCheck(std::sync::Mutex<Option<SystemTime>>);
 
 fn settings_file() -> PathBuf {
     paths::data_folder().join("settings.txt")
@@ -108,6 +115,11 @@ fn is_app_url(url: &Url) -> bool {
     APP_ORIGIN.get().is_some_and(|origin| url.origin().ascii_serialization() == *origin)
 }
 
+/// The address of the app after the start of the server.
+fn app_url() -> Option<Url> {
+    APP_ORIGIN.get().and_then(|origin| Url::parse(origin).ok())
+}
+
 /// The loading page that Tauri serves from the program.
 fn is_loading_page(url: &Url) -> bool {
     matches!(url.scheme(), "tauri") || url.host_str() == Some("tauri.localhost")
@@ -138,7 +150,9 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let for_navigation = app.clone();
     let for_new_window = app.clone();
-    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    let started = app_url();
+    let page = started.clone().map_or_else(|| WebviewUrl::App("index.html".into()), WebviewUrl::External);
+    let window = WebviewWindowBuilder::new(app, WINDOW, page)
         .title("NihongoTracker")
         .inner_size(1280.0, 860.0)
         .min_inner_size(420.0, 480.0)
@@ -157,10 +171,16 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             open_outside(&for_new_window, &url);
             NewWindowResponse::Deny
         })
-        .build()
+        .build()?;
+    // The server can start while the window opens. It then found no window to move to its page.
+    if let (None, Some(url)) = (started, app_url()) {
+        let _ = window.navigate(url);
+    }
+    Ok(window)
 }
 
 fn create_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let start = CheckMenuItem::with_id(app, "start", background::START_LABEL, true, false, None::<&str>)?;
     let file = Submenu::with_items(
         app,
         "File",
@@ -169,10 +189,13 @@ fn create_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &MenuItem::with_id(app, "settings", "Settings file", true, None::<&str>)?,
             &MenuItem::with_id(app, "data", "Data folder", true, None::<&str>)?,
             &MenuItem::with_id(app, "updates", "Check for updates", true, None::<&str>)?,
+            &start,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, Some("Quit"))?,
+            // The predefined item ends the program on Windows before the server stops.
+            &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
         ],
     )?;
+    background::keep_start_item(app, start);
     let edit = Submenu::with_items(
         app,
         "Edit",
@@ -206,6 +229,9 @@ fn create_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 fn on_menu(app: &AppHandle, id: &str) {
     let window = main_window(app);
     match id {
+        "open" => background::show_window(app),
+        "start" => background::toggle_start(app),
+        "quit" => background::quit(app),
         "settings" => {
             let file = settings_file();
             if !file.exists() {
@@ -283,7 +309,7 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
             if let (Some(window), Ok(url)) = (main_window(app), Url::parse(&url)) {
                 let _ = window.navigate(url);
             }
-            check_for_updates(app, false).await;
+            check_for_updates_when_due(app).await;
         }
         Err(error) => {
             let message = format!("NihongoTracker could not start.\n\n{error}");
@@ -304,8 +330,23 @@ async fn stop_server(app: &AppHandle) {
     }
 }
 
+/// Checks at most once a day, and only while the user sees the app, so no question appears over a game.
+async fn check_for_updates_when_due(app: &AppHandle) {
+    let is_focused = main_window(app).is_some_and(|window| window.is_focused().unwrap_or(false));
+    if !is_focused || APP_ORIGIN.get().is_none() {
+        return;
+    }
+    let last = *app.state::<UpdateCheck>().0.lock().unwrap_or_else(PoisonError::into_inner);
+    // The time since the last check is unknown after a change of the clock.
+    if last.is_none_or(|last| last.elapsed().map_or(true, |time| time >= UPDATE_PAUSE)) {
+        check_for_updates(app, false).await;
+    }
+}
+
 async fn check_for_updates(app: &AppHandle, asked: bool) {
     use tauri_plugin_updater::UpdaterExt;
+
+    *app.state::<UpdateCheck>().0.lock().unwrap_or_else(PoisonError::into_inner) = Some(SystemTime::now());
 
     if UPDATE_KEY.is_none() {
         if asked {
@@ -348,6 +389,7 @@ async fn check_for_updates(app: &AppHandle, asked: bool) {
         }
     };
     stop_server(app).await;
+    background::show_after_restart(app);
     // On Windows the installer closes this program and opens the new version.
     if let Err(error) = update.install(bytes) {
         show_message(app, MessageDialogKind::Error, &format!("The update failed.\n\n{error}"));
@@ -360,15 +402,11 @@ fn main() {
     load_settings(&settings_file());
 
     let mut builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _arguments, _folder| {
-            if let Some(window) = main_window(app) {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            } else {
-                app.state::<Reopen>().0.store(true, Ordering::SeqCst);
-            }
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _folder| {
+            background::on_second_start(app, &arguments);
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(background::autostart_plugin())
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(background::window_state()).build())
         .plugin(tauri_plugin_dialog::init())
         // The script of the plugin takes each click on a link and needs a permission that the pages do
         // not have. Without the script, the click comes to `on_new_window`.
@@ -379,12 +417,25 @@ fn main() {
 
     let app = builder
         .manage(Server(Mutex::new(None)))
-        .manage(Reopen::default())
-        .menu(create_menu)
+        .manage(UpdateCheck::default())
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if background::hide_window(window.app_handle()) => {
+                api.prevent_close();
+            }
+            WindowEvent::Focused(true) => {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn(async move { check_for_updates_when_due(&app).await });
+            }
+            _ => {}
+        })
         .setup(|app| {
             problems::set_version(&app.package_info().version.to_string());
-            create_window(app.handle())?;
+            background::set_up(app.handle());
+            app.set_menu(create_menu(app.handle())?)?;
+            if !background::starts_hidden(app.handle()) {
+                create_window(app.handle())?;
+            }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 show_last_crash(&handle);
@@ -395,21 +446,20 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("The app could not start");
 
-    app.run(|app, event| {
-        if let RunEvent::ExitRequested { api, .. } = event {
-            let is_running = app.state::<Server>().0.try_lock().map_or(true, |server| server.is_some());
-            if is_running {
-                api.prevent_exit();
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    stop_server(&app).await;
-                    if app.state::<Reopen>().0.load(Ordering::SeqCst) {
-                        app.request_restart();
-                    } else {
-                        app.exit(0);
-                    }
-                });
-            }
+    app.run(|app, event| match event {
+        // The last window closed. The other exits come after the server stopped.
+        RunEvent::ExitRequested { code: None, api, .. } => {
+            api.prevent_exit();
+            background::quit(app);
         }
+        // Windows shuts down. After `quit`, no server runs here anymore.
+        RunEvent::Exit => {
+            tauri::async_runtime::block_on(async {
+                if tokio::time::timeout(LAST_STOP, stop_server(app)).await.is_err() {
+                    problems::report("The server did not stop in time.");
+                }
+            });
+        }
+        _ => {}
     });
 }
