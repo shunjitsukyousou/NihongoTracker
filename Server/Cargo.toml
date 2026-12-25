@@ -31,6 +31,7 @@ chrono-tz = "0.10"
 csv = "1"
 form_urlencoded = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await"] }
+gethostname = "1"
 gif = "0.13"
 iana-time-zone = "0.1"
 if-addrs = "0.16"

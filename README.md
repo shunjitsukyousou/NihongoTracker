@@ -49,8 +49,10 @@ The app plays the role of the server for the phone and the browser on the same c
 The browser of your phone opens the app from your computer. There is nothing to install.
 
 1. In the desktop app, open **Settings > Data Management** and turn on **Phone**. If Windows asks, allow access on private networks.
-2. Open the address that it shows, such as `http://192.168.0.12:3001`, in the browser of the phone.
+2. Open the address that it shows, such as `http://my-pc.local:3001`, in the browser of the phone. If the phone does not find this name, use one of the addresses with numbers below it.
 3. Press **Show code** on the computer, and type the code on the phone. The phone stays connected.
+
+The name of the computer stays the same, so the phone stays connected when the network gives the computer a new number. An address with numbers can change, except the one of a VPN such as Tailscale. The browser keeps the connection for one address, so a phone needs a new code for each other address. After you change the name of the computer in the system, the phone needs the new name and a new code too.
 
 Add the page to the home screen of the phone to open it like an app. The computer must be on, and both devices must be in the same network. A VPN such as Tailscale also works, for example away from home. The connection uses HTTP without encryption, so use it only on a network that you trust.
 

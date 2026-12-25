@@ -268,12 +268,14 @@ async fn connects_a_phone_with_a_code() {
     let auth = ("cookie", cookie.as_str());
     assert_eq!(with(&phone, "GET", "/users/me", auth, json!({})).await.0, 200);
     assert_eq!(with(&phone, "GET", "/phone", auth, json!({})).await.0, 403, "only the computer adds phones");
-    let from = |origin: &str| {
-        let request = Request::patch("/api/users/favorites").header("host", "192.168.0.12:3001").header("origin", origin);
+    let at = |host: &str, origin: &str| {
+        let request = Request::patch("/api/users/favorites").header("host", host).header("origin", origin);
         request.header("cookie", &cookie).header("content-type", "application/json").body(Body::from(r#"{"favorites":[]}"#)).unwrap()
     };
-    assert_eq!(send(&phone, from("http://192.168.0.12:3001")).await.0, 200);
-    assert_eq!(send(&phone, from("https://example.com")).await.0, 403, "other sites cannot use the cookie");
+    for host in ["192.168.0.12:3001", "my-pc.local:3001"] {
+        assert_eq!(send(&phone, at(host, &format!("http://{host}"))).await.0, 200, "{host}");
+    }
+    assert_eq!(send(&phone, at("my-pc.local:3001", "https://example.com")).await.0, 403, "other sites cannot use the cookie");
     let list = get(&computer, "/phone").await;
     assert_eq!((&list["enabled"], &list["phones"][0]["name"]), (&json!(false), &json!("Pixel")));
     assert!(list["phones"][0].get("tokenHash").is_none());
@@ -328,8 +330,13 @@ async fn shows_the_app_to_the_browser_of_a_phone() {
 async fn opens_the_phone_port_only_while_allowed() {
     let app = new_app().with_phone_port(0);
     let computer = router(app.clone(), None);
-    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "problem": null, "addresses": [], "phones": [] }));
+    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "problem": null, "fixedAddress": null, "addresses": [], "phones": [] }));
     assert_eq!(call(&computer, "PUT", "/phone", json!({ "enabled": true })).await.1["enabled"], true);
+    let access = get(&computer, "/phone").await;
+    if let Some(fixed) = access["fixedAddress"].as_str() {
+        let port = access["addresses"][0].as_str().unwrap().split_once(':').unwrap().1;
+        assert!(fixed.ends_with(&format!(".local:{port}")), "{fixed}");
+    }
     // A second app with the same port shows the error.
     let taken = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
     let busy = router(new_app().with_phone_port(taken.local_addr().unwrap().port()), None);
