@@ -532,6 +532,24 @@ export type DeletedLogs = {
   deletedCount: number;
 };
 
+/** A log that the user deleted on this computer, and that can come back. */
+export type DeletedLogView = {
+  _id: string;
+  deletedAt: string;
+  date: string;
+  /** The title of the resource. */
+  resource: string | null;
+  /** The names of the topics. */
+  topics: Array<string>;
+  minutes: number | null;
+  tries: number;
+  note: string;
+};
+
+export type RestoredLogs = {
+  restoredCount: number;
+};
+
 /** The fields of a topic. A new topic needs `name`. */
 export type TopicChange = {
   name?: string;

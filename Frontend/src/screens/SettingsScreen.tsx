@@ -97,6 +97,7 @@ import {
   EyeOff,
   HelpCircle,
   ListChecks,
+  Undo2,
   Key,
   Copy,
   Check,
@@ -2149,6 +2150,10 @@ function SettingsScreen() {
                       <Link to="/log-check" className="btn btn-outline w-full">
                         <ListChecks className="h-5 w-5" />
                         Check your logs
+                      </Link>
+                      <Link to="/deleted-logs" className="btn btn-outline w-full mt-2">
+                        <Undo2 className="h-5 w-5" />
+                        Deleted logs
                       </Link>
                       <ExportSection username={user?.username} />
                       <BackupSection />

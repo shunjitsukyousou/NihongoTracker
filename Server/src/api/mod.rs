@@ -171,6 +171,9 @@ impl App {
         let app = self.clone();
         tokio::spawn(async move {
             loop {
+                if let Err(error) = app.forget_deleted_logs(Utc::now()) {
+                    crate::problems::report(format!("Could not forget old deleted logs: {error}"));
+                }
                 if let Err(error) = app.send_digests(Utc::now()) {
                     crate::problems::report(format!("Insights digests failed: {error}"));
                 }
@@ -263,6 +266,12 @@ impl App {
                 tokio::time::sleep(BACKUP_INTERVAL).await;
             }
         });
+    }
+
+    /// Forgets the deleted logs of both sides that are too old to come back.
+    pub fn forget_deleted_logs(&self, now: chrono::DateTime<Utc>) -> Result<()> {
+        crate::deleted_logs::forget_old(&mut self.store(), now)?;
+        self.stem.forget_deleted_logs(now)
     }
 
     /// Sends the digests that are due at a moment. Returns the number sent.
@@ -566,6 +575,8 @@ fn api() -> Router<App> {
             "/logs/logfileimport",
             post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
         )
+        .route("/logs/deleted", get(logs::deleted))
+        .route("/logs/deleted/restore", post(logs::restore))
         .route("/logs/{id}", get(logs::read).patch(logs::update).delete(logs::delete))
         .route("/goals/daily", post(create_goal))
         // The same place in the address holds a username for GET and an ID for changes.

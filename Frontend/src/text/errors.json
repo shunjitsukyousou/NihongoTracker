@@ -96,6 +96,8 @@
     "widgetNeedsVisible": "Each widget needs a visible flag"
   },
   "log": {
+    "deletedNotFound": "These logs are not in the list anymore",
+    "alreadyBack": "The app has this log again, for example from an import",
     "idsRequired": "The ids must be a non-empty list",
     "noneFoundOrForbidden": "No logs found, or they are not yours",
     "notFound": "Log not found",
@@ -236,6 +238,7 @@
     "tokenRequired": "Enter a token."
   },
   "stem": {
+    "deletedLogNotFound": "These logs are not in the list anymore",
     "attemptNotFound": "This attempt no longer exists.",
     "difficultyRequired": "Rate the difficulty of each exercise, from 1 to 5.",
     "exerciseExists": "Another exercise already has this number.",

@@ -6,15 +6,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
+use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection, Transaction};
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::model::{new_id, Attempt, Exercise, Goal, Log, Resource, Section, Settings, Topic};
+use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, Log, Resource, Section, Settings, Topic};
 use crate::seeds;
 
 /// Raise this for each new kind of record, so the server makes a backup before the update.
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
@@ -46,6 +47,14 @@ CREATE TABLE sync_info (
   value TEXT NOT NULL
 ) STRICT;
 ";
+/// The deleted logs. They are not records, because the sync does not send them.
+const DELETED_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS deleted_logs (
+  id TEXT PRIMARY KEY,
+  body TEXT NOT NULL
+) STRICT;
+";
+const KEEP_DAYS: i64 = 30;
 /// The value of `applied:<file>` in `sync_info` when this version could not read all records of the
 /// file. The next start of the program reads the file again. The stamps make a second read safe.
 const SKIPPED: &str = "skipped";
@@ -179,6 +188,13 @@ impl Change {
     }
 }
 
+/// A change of the deleted logs of this computer.
+#[derive(Clone, Debug)]
+pub enum Trash {
+    Keep(Box<DeletedLog>),
+    Forget(String),
+}
+
 /// Writes one change into the tables of its kind.
 fn write(tx: &Transaction, change: &Change) -> Result<()> {
     match change {
@@ -222,6 +238,10 @@ fn write_info(tx: &Connection, key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
+fn is_old(deleted: &DeletedLog, now: DateTime<Utc>) -> bool {
+    now - deleted.deleted_at > Duration::days(KEEP_DAYS)
+}
+
 fn stamp_time(stamp: &str) -> u64 {
     stamp.split('-').next().and_then(|time| time.parse().ok()).unwrap_or_default()
 }
@@ -236,6 +256,7 @@ pub struct Store {
     attempts: BTreeMap<String, Attempt>,
     settings: BTreeMap<String, Settings>,
     goals: BTreeMap<String, Goal>,
+    deleted_logs: BTreeMap<String, DeletedLog>,
     /// Names this database in the sync. It is not the device ID of the language database, because a
     /// new `stem.db` must not write to the files of the one before it.
     device: String,
@@ -266,6 +287,7 @@ impl Store {
         if version < 1 {
             let tx = db.transaction()?;
             tx.execute_batch(SCHEMA)?;
+            tx.execute_batch(DELETED_SCHEMA)?;
             for topic in seeds::topics() {
                 let change = Change::put(topic);
                 write(&tx, &change)?;
@@ -275,8 +297,11 @@ impl Store {
             tx.commit()?;
         } else if version < SCHEMA_VERSION {
             let tx = db.transaction()?;
-            // Version 2 added the settings, version 3 the goals, and version 4 the moments of a log. This reads the files of the other computers again.
-            tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
+            if version < 4 {
+                // Version 2 added the settings, version 3 the goals, and version 4 the moments of a log. This reads the files of the other computers again.
+                tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
+            }
+            tx.execute_batch(DELETED_SCHEMA)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -292,6 +317,7 @@ impl Store {
             attempts: BTreeMap::new(),
             settings: BTreeMap::new(),
             goals: BTreeMap::new(),
+            deleted_logs: BTreeMap::new(),
             device: String::new(),
             last_stamp: 0,
             sending: false,
@@ -314,6 +340,11 @@ impl Store {
             }
         }
         records.into_iter().for_each(|record| self.remember(Change::put(record)));
+        let mut rows = self.db.prepare("SELECT id, body FROM deleted_logs")?;
+        for row in rows.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))? {
+            let (id, body) = row?;
+            self.deleted_logs.insert(id, serde_json::from_str(&body)?);
+        }
         Ok(())
     }
 
@@ -353,14 +384,30 @@ impl Store {
 
     /// Saves all changes or none of them.
     pub fn apply(&mut self, changes: Vec<Change>) -> Result<()> {
+        self.apply_with_trash(changes, Vec::new())
+    }
+
+    /// Saves changes together with changes of the deleted logs.
+    pub fn apply_with_trash(&mut self, changes: Vec<Change>, trash: Vec<Trash>) -> Result<()> {
         let stamped: Vec<(Change, String)> =
             changes.into_iter().map(|change| (change, self.next_stamp())).collect();
-        self.save(stamped, self.sending, None)
+        self.save(stamped, trash, self.sending, None)
+    }
+
+    /// The deleted logs that can still come back.
+    pub fn deleted_logs(&self, now: DateTime<Utc>) -> impl Iterator<Item = &DeletedLog> {
+        self.deleted_logs.values().filter(move |deleted| !is_old(deleted, now))
+    }
+
+    pub fn forget_deleted_logs(&mut self, now: DateTime<Utc>) -> Result<()> {
+        let old = self.deleted_logs.iter().filter(|(_, deleted)| is_old(deleted, now));
+        let trash: Vec<Trash> = old.map(|(id, _)| Trash::Forget(id.clone())).collect();
+        if trash.is_empty() { Ok(()) } else { self.apply_with_trash(Vec::new(), trash) }
     }
 
     /// Saves changes with their stamps. `send` adds them to the changes for the other computers.
     /// `file` is the file of another computer that has these changes, with its state.
-    fn save(&mut self, changes: Vec<(Change, String)>, send: bool, file: Option<(&str, &str)>) -> Result<()> {
+    fn save(&mut self, changes: Vec<(Change, String)>, trash: Vec<Trash>, send: bool, file: Option<(&str, &str)>) -> Result<()> {
         let tx = self.db.transaction()?;
         for (change, stamp) in &changes {
             let key = change.key();
@@ -373,8 +420,22 @@ impl Store {
         if let Some((file, state)) = file {
             write_info(&tx, &format!("applied:{file}"), state)?;
         }
+        for change in &trash {
+            match change {
+                Trash::Keep(deleted) => tx
+                    .prepare_cached("INSERT OR REPLACE INTO deleted_logs (id, body) VALUES (?1, ?2)")?
+                    .execute([&deleted.log.id, &serde_json::to_string(deleted)?])?,
+                Trash::Forget(id) => tx.execute("DELETE FROM deleted_logs WHERE id = ?1", [id])?,
+            };
+        }
         tx.commit()?;
         changes.into_iter().for_each(|(change, _)| self.remember(change));
+        for change in trash {
+            match change {
+                Trash::Keep(deleted) => drop(self.deleted_logs.insert(deleted.log.id.clone(), *deleted)),
+                Trash::Forget(id) => drop(self.deleted_logs.remove(&id)),
+            }
+        }
         Ok(())
     }
 
@@ -617,7 +678,7 @@ impl Store {
         }
         let applied = newest.len();
         let state = if entries.iter().all(is_known) { "yes" } else { SKIPPED };
-        self.save(newest.into_values().collect(), false, Some((file, state)))?;
+        self.save(newest.into_values().collect(), Vec::new(), false, Some((file, state)))?;
         Ok(applied)
     }
 }

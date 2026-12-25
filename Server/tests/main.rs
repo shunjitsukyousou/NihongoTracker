@@ -5,6 +5,7 @@ mod anki;
 mod api;
 mod common;
 mod current_media;
+mod deleted_logs;
 mod discovery;
 mod forecasts;
 mod languages;

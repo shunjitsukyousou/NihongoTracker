@@ -10,6 +10,7 @@ pub mod catalogue;
 pub mod current_media;
 pub mod customization;
 pub mod day;
+pub mod deleted_logs;
 pub mod detection;
 pub mod devices;
 pub mod digest;

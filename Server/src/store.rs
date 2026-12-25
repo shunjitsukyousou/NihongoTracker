@@ -142,17 +142,20 @@ pub enum Kind {
     VnEnding,
     /// An Anki deck that counts toward a language.
     AnkiDeck,
+    /// A log that the owner deleted on this computer. See `deleted_logs.rs`.
+    DeletedLog,
 }
 
 impl Kind {
-    const ALL: [Kind; 20] = [
+    const ALL: [Kind; 21] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
+        Kind::DeletedLog,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
-    /// sessions, texthooker sessions, and notifications belong to one computer.
+    /// sessions, texthooker sessions, notifications, and deleted logs belong to one computer.
     pub fn syncs(self) -> bool {
         !matches!(
             self,
@@ -164,6 +167,7 @@ impl Kind {
                 | Kind::PlaySession
                 | Kind::DetectedGame
                 | Kind::Notification
+                | Kind::DeletedLog
         )
     }
 
@@ -193,6 +197,7 @@ impl Kind {
             Kind::VnRoute => "vnRoute",
             Kind::VnEnding => "vnEnding",
             Kind::AnkiDeck => "ankiDeck",
+            Kind::DeletedLog => "deletedLog",
         }
     }
 }

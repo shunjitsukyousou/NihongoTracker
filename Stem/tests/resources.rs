@@ -239,3 +239,29 @@ async fn a_deleted_log_takes_its_status_back() {
     delete(part).await;
     assert_eq!(statuses().await, "in-progress not-started done");
 }
+
+#[tokio::test]
+async fn a_restored_log_brings_its_tries_and_status_back() {
+    let app = computer();
+    let book = app.add_book(&[&app.topic("Math").await]).await;
+    let section = app.add_section(&book, "1 Recurrent problems").await;
+    let row = json!({ "where": { "sectionId": section, "number": 1 }, "topics": [app.topic("Math/Algebra").await], "difficulty": 2, "result": "wrong" });
+    let log = json!({ "resourceId": book, "sections": [section], "doneSections": [section], "minutes": 20, "exercises": [row] });
+    let id = id(&app.call("POST", "/logs", log).await);
+    let shown = || async { (app.get("/logs").await, app.get("/exercises").await, app.get(&format!("/resources/{book}")).await) };
+    let before = shown().await;
+    assert_eq!(before.2["sections"][0]["status"], "done");
+
+    app.call("DELETE", &format!("/logs/{id}"), json!({})).await;
+    assert_eq!(app.get(&format!("/resources/{book}")).await["sections"][0]["status"], "not-started");
+    let deleted = app.get("/logs/deleted").await;
+    assert_eq!((&deleted[0]["_id"], &deleted[0]["resource"], &deleted[0]["tries"]), (&json!(id), &json!("Concrete Mathematics"), &json!(1)));
+    let answer = app.call("POST", "/logs/deleted/restore", json!({ "ids": [id] })).await;
+    assert_eq!(answer, json!({ "restoredCount": 1 }));
+    let after = shown().await;
+    assert_eq!((after.0, after.1), (before.0, before.1));
+    assert_eq!(after.2["sections"], before.2["sections"]);
+    assert_eq!(app.get("/logs/deleted").await, json!([]));
+    let again = app.fails("POST", "/logs/deleted/restore", json!({ "ids": [id] })).await;
+    assert_eq!(again, (404, "stem.deletedLogNotFound".into()));
+}
