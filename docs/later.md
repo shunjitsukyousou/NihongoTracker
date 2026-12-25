@@ -56,8 +56,6 @@ Done on 2026-12-24.
 
 These save time each day, and they use the log forms and the search that exist.
 
-- [ ] **Log from the search:** press Ctrl+K, find a title, and log it there, without its page. Today a result of the search only opens the page of the title. Home and the list already open the short log form for a title, so the search can open the same form. Enter must still open the page, so logging needs a button on each result and a key of its own. The search does not find STEM, as the list "Not planned" says.
-  - Small.
 - [ ] **Same again:** one click repeats the last log of a title, such as one more episode of 24 minutes. Today "Continue" on Home shows the amount of the last log, but its button opens the short log form with empty amounts, apart from the volume and the known length of an episode or a movie. The new button must use the date of now, and take the type, the language, and the amounts of the last log. Show what it will save, and offer an undo in the message after it, because one wrong click makes a log. Do not repeat a log that finished its title. For reading, time and characters change each time, so decide if the button shows only for episodes. A STEM log has exercises, so it cannot repeat.
   - Small. The owner must decide if the button shows only for episodes.
 - [ ] **One place to log:** show the Anki time without a log on Home, beside the tracked play time, with one button that logs all of it. Today Home shows play sessions and detected games, and only the Anki page shows the Anki time. A detected game needs its title first, so the button cannot include it. Nothing logs without a press of the owner.

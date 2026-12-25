@@ -76,7 +76,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Copy your week:** a button that gives the week as a short text to paste. (2026-12-24)
 - **Yearbook:** a PDF of the year to keep or print, with covers, records, lines, and statistics. "Cover poster" and "Monthly recap" are saved. (2026-12-24)
 - **Text size:** make all text larger or smaller, on the computer and on the phone. (2026-12-24)
-- **Do anything from Ctrl+K:** type a command, such as "start timer" or "backup", in the search. "Log from the search" is saved, and it only logs a title. (2026-12-24)
+- **Do anything from Ctrl+K:** type a command, such as "start timer" or "backup", in the search. The search can log a title (Shift+Enter), and it does nothing else. (2026-12-24)
 - **Go back a version:** return to the previous version of the app after an update, with the data from before it. (2026-12-24)
 - **Search the settings:** type a word and jump to that setting. (2026-12-24)
 - **A proper phone icon:** an icon and a screen without the browser bar for the app on the home screen of a phone. (2026-12-24)

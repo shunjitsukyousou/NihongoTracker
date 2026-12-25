@@ -55,6 +55,8 @@ interface QuickLogProps {
   allowedTypes?: ILog['type'][];
   /** Show the session timer button when a media is preselected in the mobile app. */
   allowTimer?: boolean;
+  /** Puts the focus in the first amount, for a form that opens from the keyboard. */
+  focusAmount?: boolean;
 }
 
 export interface QuickLogInitialValues extends LogTimes {
@@ -102,6 +104,7 @@ function QuickLog({
   initialValues,
   allowedTypes,
   allowTimer = true,
+  focusAmount = false,
 }: QuickLogProps) {
   const { user } = useUserDataStore();
   // `allowedTypes` narrows the list for callers that log into a fixed context
@@ -270,7 +273,8 @@ function QuickLog({
       if (defaultDuration === 0) {
         setDefaultDuration(24);
       }
-    } else {
+    } else if (logType) {
+      // A form that mounts open has no type yet, and must keep the duration of its title.
       setCustomDuration(undefined);
       setDefaultDuration(0);
     }
@@ -304,6 +308,13 @@ function QuickLog({
       setTimeEditedByHand(false);
     }
   }, [logType, defaultDuration, episodes, seededTimeType]);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  // The amounts show only after the form knows the type.
+  useEffect(() => {
+    if (!open || !focusAmount || !logType) return;
+    formRef.current?.querySelector<HTMLInputElement>('input[type="number"]')?.focus();
+  }, [open, focusAmount, logType]);
 
   const [bookSource, setBookSource] = useBookSource();
   const { data: searchResult, error: searchError, isLoading: isSearching } = useSearch(
@@ -667,7 +678,7 @@ function QuickLog({
                 </button>
               </div>
 
-              <form onSubmit={logSubmit} className="flex flex-col gap-4">
+              <form ref={formRef} onSubmit={logSubmit} className="flex flex-col gap-4">
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex flex-col gap-4 flex-grow min-w-0">
                     <Field label="Select the log type">
