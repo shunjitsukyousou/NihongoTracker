@@ -17,7 +17,7 @@ use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::xp::{self, Amounts};
-use crate::{activity, log_check, stats, user, vn_routes};
+use crate::{activity, deleted_logs, log_check, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -435,7 +435,7 @@ fn show_again(store: &Store, log: &Log) -> Option<Change> {
 
 /// Removes the titles that have no log after the change, because the database keeps only logged
 /// titles. The store moves saved titles to the cache.
-fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
+pub(super) fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
     let changed: BTreeSet<&str> = before.iter().map(|log| log.id.as_str()).collect();
     let ids: BTreeSet<&str> = before.iter().filter_map(|log| log.media_id.as_deref()).collect();
     let in_use = |id: &str| {
@@ -609,12 +609,13 @@ pub(crate) fn remove_changes(store: &Store, logs: &[Log]) -> Vec<Change> {
     changes
 }
 
-/// Deletes logs with everything that belongs to them. `more` are changes of the same save.
+/// Deletes logs with everything that belongs to them. The owner can bring them back for 30 days. `more` are changes of the same save.
 pub(super) fn remove(app: &App, store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
     let mut changes = remove_changes(store, &logs);
     changes.extend(status::after_change(store, &logs, &[]));
     changes.extend(unlogged_media(store, &logs, &[]));
     changes.extend(more);
+    changes.extend(deleted_logs::keep(store, &logs, Utc::now())?);
     app.back_up_before(store, logs.len())?;
     store.apply(changes)
 }
@@ -637,6 +638,19 @@ pub async fn delete_many(State(app): State<App>, Body(body): Body) -> Result<Jso
     let count = logs.len();
     remove(&app, &mut store, logs, Vec::new())?;
     Ok(Json(json!({ "deletedCount": count })))
+}
+
+pub async fn deleted(State(app): State<App>) -> Result<Json<Value>> {
+    Ok(Json(deleted_logs::list(&app.store(), Utc::now())?))
+}
+
+pub async fn restore(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let ids = read_ids(&body)?;
+    let mut store = app.store();
+    let (changes, count) = deleted_logs::restore(&store, &ids, Utc::now())?;
+    app.back_up_before(&store, count)?;
+    store.apply(changes)?;
+    Ok(Json(json!({ "restoredCount": count })))
 }
 
 fn read_title(params: &Params) -> Result<(&str, &str)> {

@@ -203,9 +203,20 @@ pub fn pick_program() -> Option<String> {
         .map(|path| path.display().to_string())
 }
 
+/// Shows the dialog to select a folder. It gives `None` when the user cancels.
+#[cfg(all(windows, feature = "file-dialog"))]
+pub fn pick_folder() -> Option<String> {
+    rfd::FileDialog::new().set_title("Select the folder").pick_folder().map(|path| path.display().to_string())
+}
+
 pub const CAN_PICK: bool = cfg!(all(windows, feature = "file-dialog"));
 
 #[cfg(not(all(windows, feature = "file-dialog")))]
 pub fn pick_program() -> Option<String> {
+    None
+}
+
+#[cfg(not(all(windows, feature = "file-dialog")))]
+pub fn pick_folder() -> Option<String> {
     None
 }

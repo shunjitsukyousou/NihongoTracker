@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { addLog, expect, test } from './test';
 
 test('restores a backup', async ({ page, request }) => {
@@ -66,6 +68,27 @@ test('makes a backup before a delete of many logs', async ({ page, request }) =>
   await reload;
   const logs = await (await request.get('/api/users/learner/logs?limit=0')).json();
   expect(logs).toHaveLength(21);
+});
+
+test('copies the weekly backup to a folder', async ({ page }) => {
+  const folder = await mkdtemp(join(tmpdir(), 'nihongotracker-copy-'));
+  await page.goto('/settings?tab=advanced');
+  const input = page.getByLabel('Copy the weekly backup to another drive');
+  await input.fill(join(folder, 'missing'));
+  await page.getByRole('button', { name: 'Save folder' }).click();
+  await expect(page.getByText('This folder does not exist')).toBeVisible();
+  await input.fill(folder);
+  await page.getByRole('button', { name: 'Save folder' }).click();
+  await expect(page.getByText('There is no copy yet.')).toBeVisible();
+
+  await page.goto('/check-up');
+  const row = page.locator('section li').filter({ hasText: 'Copy of the backup' });
+  await expect(row).toContainText('Works');
+  await row.getByRole('link', { name: 'Folder' }).click();
+  await expect(input).toHaveValue(folder);
+  await page.getByRole('button', { name: 'Stop copies' }).click();
+  await expect(input).toHaveValue('');
+  await rm(folder, { recursive: true });
 });
 
 test('downloads the logs of both sides and the exercises as CSV', async ({ page, request }) => {

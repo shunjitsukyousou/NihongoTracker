@@ -419,3 +419,23 @@ async fn the_days_and_streaks_join_languages_and_stem() {
     let math = get(&app, "/stem/topics").await[0]["_id"].as_str().unwrap().to_string();
     assert_eq!(of(&streaks["bySubject"][&math]), (2, 2));
 }
+
+#[tokio::test]
+async fn a_study_log_comes_back_from_a_backup() {
+    let folder = folder();
+    let mut store = Store::in_memory().unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let state = App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    let log = add_study(&app, 30).await;
+    state.weekly_backup("2026-01-01".parse().unwrap()).unwrap().unwrap();
+    let items = "/backup/saved/weekly-2026-01-01.ntbackup/items";
+    assert_eq!(call(&app, "DELETE", &format!("/stem/logs/{}", log["_id"].as_str().unwrap()), json!({})).await.0, 204);
+    let found = get(&app, items).await["stem"][0].clone();
+    assert_eq!((&found["_id"], &found["backup"]["minutes"], &found["now"]), (&log["_id"], &json!(30), &Value::Null));
+    let wanted = json!({ "stem": [log["_id"]] });
+    assert_eq!(call(&app, "POST", items, wanted.clone()).await.0, 200);
+    assert_eq!(get(&app, "/stem/logs").await["logs"], json!([log]));
+    assert_eq!(call(&app, "POST", items, wanted).await.0, 404);
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -2,6 +2,7 @@
 pub mod activity;
 pub mod anki;
 pub mod backup;
+pub mod bring_back;
 pub mod api;
 pub mod attention;
 pub mod browse;
@@ -10,6 +11,7 @@ pub mod catalogue;
 pub mod current_media;
 pub mod customization;
 pub mod day;
+pub mod deleted_logs;
 pub mod detection;
 pub mod devices;
 pub mod digest;

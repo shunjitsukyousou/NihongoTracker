@@ -246,6 +246,16 @@ impl Log {
     }
 }
 
+/// A log that the user deleted on this computer, with its attempts. It can come back for some days.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedLog {
+    #[serde(with = "date")]
+    pub deleted_at: DateTime<Utc>,
+    pub log: Log,
+    pub attempts: Vec<Attempt>,
+}
+
 /// Where an exercise is: a number in a section or a resource, or a text.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

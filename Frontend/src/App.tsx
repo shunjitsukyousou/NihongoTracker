@@ -141,6 +141,8 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'goals') return 'Goals';
   if (segments[0] === 'log') return 'Create Log';
   if (segments[0] === 'log-check') return 'Check your logs';
+  if (segments[0] === 'deleted-logs') return 'Deleted logs';
+  if (segments[0] === 'bring-back') return 'Bring back from a backup';
   if (segments[0] === 'session') return 'Session timer';
   return null;
 }

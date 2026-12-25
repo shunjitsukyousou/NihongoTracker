@@ -518,8 +518,9 @@ export default function MediaHeader() {
                               removalStats.total.xp
                             ).toLocaleString()} XP`
                           : ''}
-                        . Your level and streaks will be recalculated, and it
-                        cannot be undone.
+                        . Your level and streaks will be recalculated. You can
+                        restore the logs from "Deleted logs" in the settings for
+                        30 days.
                       </span>
                     </div>
                   ) : (

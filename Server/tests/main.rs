@@ -3,8 +3,10 @@
 mod accounts;
 mod anki;
 mod api;
+mod bring_back;
 mod common;
 mod current_media;
+mod deleted_logs;
 mod discovery;
 mod forecasts;
 mod languages;

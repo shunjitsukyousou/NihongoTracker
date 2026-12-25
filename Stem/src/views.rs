@@ -520,6 +520,77 @@ pub struct DeletedLogs {
     pub deleted_count: usize,
 }
 
+/// A log that the user deleted on this computer, and that can come back.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct DeletedLogView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub deleted_at: String,
+    pub date: String,
+    /// The title of the resource.
+    pub resource: Option<String>,
+    /// The names of the topics.
+    pub topics: Vec<String>,
+    #[serde(serialize_with = "optional_number")]
+    pub minutes: Option<f64>,
+    pub tries: usize,
+    pub note: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct RestoredLogs {
+    pub restored_count: usize,
+}
+
+/// A log of a backup that the app does not have, or has with other values.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct BackupLogView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub backup: BackupLog,
+    /// Null when the app does not have the log.
+    pub now: Option<BackupLog>,
+}
+
+/// One version of a log, with names in place of IDs, because each version can have its own names.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct BackupLog {
+    pub date: String,
+    pub day_only: bool,
+    pub resource: Option<String>,
+    pub sections: Vec<String>,
+    pub topics: Vec<String>,
+    #[serde(serialize_with = "optional_number")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub minutes: Option<f64>,
+    pub pages: Option<Pages>,
+    pub page_count: Option<i64>,
+    pub units: i64,
+    pub note: String,
+    pub tries: Vec<BackupTry>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct BackupTry {
+    #[serde(rename = "where")]
+    pub place: Place,
+    pub section_name: Option<String>,
+    pub result: Outcome,
+    pub seconds: Option<i64>,
+    #[cfg_attr(test, ts(type = "WrongCause | null"))]
+    pub cause: Option<String>,
+}
+
 /// The study of a period. The routes for topics, resources, and exercises have their names.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

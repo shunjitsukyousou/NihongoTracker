@@ -96,6 +96,8 @@
     "widgetNeedsVisible": "Each widget needs a visible flag"
   },
   "log": {
+    "deletedNotFound": "These logs are not in the list anymore",
+    "alreadyBack": "The app has this log again, for example from an import",
     "idsRequired": "The ids must be a non-empty list",
     "noneFoundOrForbidden": "No logs found, or they are not yours",
     "notFound": "Log not found",
@@ -220,9 +222,12 @@
   },
   "backup": {
     "notFound": "This backup does not exist anymore",
+    "itemNotFound": "The backup does not have this, or the app has it again",
     "beforeChange": "The app could not make a safety backup, so nothing changed. Check the free space of the disk.",
     "invalidFile": "This file is not a NihongoTracker backup",
-    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
+    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version.",
+    "folderNotFound": "This folder does not exist. Write its full path.",
+    "folderInData": "Choose a folder outside the data folder of the app"
   },
   "sync": {
     "failed": "The sync with GitHub failed: {{message}}",
@@ -234,6 +239,7 @@
     "tokenRequired": "Enter a token."
   },
   "stem": {
+    "deletedLogNotFound": "These logs are not in the list anymore",
     "attemptNotFound": "This attempt no longer exists.",
     "difficultyRequired": "Rate the difficulty of each exercise, from 1 to 5.",
     "exerciseExists": "Another exercise already has this number.",
