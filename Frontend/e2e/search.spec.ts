@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { addLog, expect, test } from './test';
 
 test('says when the sources of a search do not answer', async ({ page }) => {
   await page.goto('/');
@@ -43,4 +43,58 @@ test('starts with the last type of the search', async ({ page }) => {
   await page.reload();
   await open();
   await expect(type).toHaveText('Manga');
+});
+
+test('logs a title from the search, and stays on the page', async ({ page, request }) => {
+  const short = { contentTitleNative: '猫の話', episodeDuration: 12 };
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: short });
+  await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+  const count = async () => (await (await request.get('/api/users/learner/logs')).json()).length;
+  await page.goto('/check-up');
+  const search = page.getByPlaceholder('Search media...');
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Quick Log' }) });
+  const find = async (text: string, title = text) => {
+    await expect(async () => {
+      if (!(await search.isVisible())) await page.keyboard.press('Control+k');
+      await expect(search).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await search.fill(text);
+    await expect(page.getByRole('button', { name: `Log ${title}` })).toBeVisible();
+  };
+
+  // The button works with a click, and with Enter when it has the focus.
+  await find('猫の本');
+  await page.getByRole('button', { name: 'Log 猫の本' }).click();
+  await expect(form.getByPlaceholder('Description')).toHaveValue('猫の本');
+  await form.getByRole('button', { name: '✕' }).click();
+  await find('猫の', '猫の本');
+  await page.getByRole('button', { name: 'Log 猫の本' }).press('Enter');
+  await expect(form).toBeVisible();
+  await form.getByRole('button', { name: '✕' }).click();
+
+  // Enter in the search still opens the page.
+  await find('猫の本');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/book\/test-1$/);
+  await page.goto('/check-up');
+
+  // The key logs the selected title. The form uses its length of an episode.
+  await find('猫の話');
+  await search.press('Shift+Enter');
+  await expect(search).toHaveCount(0);
+  const episodes = form.getByPlaceholder('Number of episodes');
+  await expect(episodes).toBeFocused();
+  await page.keyboard.type('2');
+  await expect(form.getByText('Total time: 0h 24m')).toBeVisible();
+
+  // A second search keeps the draft.
+  await find('猫の', '猫の話');
+  await page.keyboard.press('Escape');
+  await expect(episodes).toHaveValue('2');
+  await episodes.press('Enter');
+  await expect(form).toHaveCount(0);
+  await expect.poll(count).toBe(3);
+  const [log] = await (await request.get('/api/users/learner/logs')).json();
+  expect(log).toMatchObject({ type: 'anime', mediaId: '7', episodes: 2, time: 24 });
+  await expect(page).toHaveURL(/\/check-up$/);
 });

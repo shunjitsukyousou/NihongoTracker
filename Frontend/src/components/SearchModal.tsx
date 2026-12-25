@@ -1,5 +1,6 @@
 import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
+import QuickLog from './QuickLog';
 import { getApiErrorMessage } from '../utils/apiError';
 import {
   useState,
@@ -14,11 +15,12 @@ import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Filter,
+  Plus,
   ChevronDown,
   X,
 } from 'lucide-react';
 import { multiSearchMediaFn } from '../api/trackerApi';
-import { SearchResultType } from '../types';
+import { IMediaDocument, SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
@@ -120,6 +122,7 @@ function MediaResultRow({
   isSelected,
   isHovered,
   onSelect,
+  onLog,
   blurAdult,
   onMouseEnter,
   onMouseLeave,
@@ -128,6 +131,7 @@ function MediaResultRow({
   isSelected: boolean;
   isHovered: boolean;
   onSelect: () => void;
+  onLog: () => void;
   blurAdult: boolean;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -140,14 +144,13 @@ function MediaResultRow({
   const isActive = isHovered || isSelected;
 
   return (
-    <button
+    <div
       data-selected={isActive}
-      className={`group/row relative w-full flex items-center gap-3 px-4 py-3 overflow-hidden cursor-pointer transition-all duration-200 ${
+      className={`relative w-full flex items-center gap-3 px-4 overflow-hidden transition-all duration-200 ${
         isActive
           ? 'bg-primary/15 border-l-3 border-primary pl-3.5'
           : 'hover:bg-base-content/5'
       }`}
-      onClick={onSelect}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
@@ -169,7 +172,11 @@ function MediaResultRow({
         </div>
       )}
 
-      <div className="relative z-10 flex items-center gap-3 w-full">
+      <button
+        type="button"
+        className="relative z-10 flex items-center gap-3 flex-1 min-w-0 py-3 cursor-pointer"
+        onClick={onSelect}
+      >
         <div className="w-9 h-12 rounded-md overflow-hidden flex-shrink-0 ring-1 ring-base-content/10">
           {media.contentImage ? (
             <img
@@ -203,10 +210,20 @@ function MediaResultRow({
           }`}
         >
           <TypeIcon className="w-3 h-3" />
-          {config.label}
+          <span className="sr-only sm:not-sr-only">{config.label}</span>
         </span>
-      </div>
-    </button>
+      </button>
+      <button
+        type="button"
+        data-log-title
+        className="btn btn-sm relative z-10 flex-shrink-0"
+        aria-label={`Log ${getMediaDisplayTitle(media)}`}
+        onClick={onLog}
+      >
+        <Plus className="w-4 h-4" />
+        Log
+      </button>
+    </div>
   );
 }
 
@@ -226,6 +243,7 @@ function SearchModal({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [keyboardSelectionVisible, setKeyboardSelectionVisible] =
     useState(false);
+  const [logging, setLogging] = useState<SearchResultType | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -321,6 +339,14 @@ function SearchModal({
     [navigate, onClose]
   );
 
+  const handleLog = useCallback(
+    (media: SearchResultType) => {
+      setLogging(media);
+      onClose();
+    },
+    [onClose]
+  );
+
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [typeMenuPosition, setTypeMenuPosition] = useState<{
     top: number;
@@ -384,6 +410,8 @@ function SearchModal({
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
+      // The input method uses these keys while it converts Japanese or Chinese text.
+      if (e.isComposing) return;
       const results = allResultsRef.current;
       switch (e.key) {
         case 'ArrowDown':
@@ -401,10 +429,12 @@ function SearchModal({
           );
           break;
         case 'Enter': {
+          // The focused button logs its own row.
+          if ((e.target as Element).closest?.('[data-log-title]')) return;
           e.preventDefault();
           const index = hoveredIndexRef.current ?? selectedIndexRef.current;
           if (results[index]) {
-            handleSelect(results[index]);
+            (e.shiftKey ? handleLog : handleSelect)(results[index]);
           }
           break;
         }
@@ -421,7 +451,7 @@ function SearchModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleSelect, onClose]);
+  }, [isOpen, handleSelect, handleLog, onClose]);
 
   // Reset selection when results change
   useEffect(() => {
@@ -443,12 +473,25 @@ function SearchModal({
     selected?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex, hoveredIndex, keyboardSelectionVisible]);
 
-  if (!isOpen) return null;
+  // The form stays mounted below an open search, so its draft stays too.
+  const logForm = logging && (
+    <QuickLog
+      key={`${logging.type}-${logging.contentId}`}
+      open
+      focusAmount
+      media={logging as IMediaDocument}
+      onClose={() => setLogging(null)}
+    />
+  );
+
+  if (!isOpen) return <>{logForm}</>;
 
   const hasResults = allResults.length > 0;
   const hasQuery = debouncedQuery.trim().length >= 2;
 
   return (
+    <>
+    {logForm}
     <dialog
       className="modal modal-bottom sm:modal-middle modal-open"
       onClick={onClose}
@@ -568,6 +611,7 @@ function SearchModal({
                     isHovered={index === hoveredIndex}
                     blurAdult={blurAdult}
                     onSelect={() => handleSelect(media)}
+                    onLog={() => handleLog(media)}
                     onMouseEnter={() => setHoveredIndex(index)}
                     onMouseLeave={() => setHoveredIndex(null)}
                   />
@@ -577,7 +621,7 @@ function SearchModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-4 py-2 border-t border-base-content/10 text-xs text-base-content/70">
+        <div className="hidden sm:flex items-center justify-between px-4 py-2 border-t border-base-content/10 text-xs text-base-content/70">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">↑</kbd>
@@ -586,7 +630,12 @@ function SearchModal({
             </span>
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">↵</kbd>
-              select
+              open
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="kbd kbd-xs">⇧</kbd>
+              <kbd className="kbd kbd-xs">↵</kbd>
+              log
             </span>
             <span className="flex items-center gap-1">
               <kbd className="kbd kbd-xs">esc</kbd>
@@ -605,6 +654,7 @@ function SearchModal({
         <button onClick={onClose}>close</button>
       </form>
     </dialog>
+    </>
   );
 }
 
