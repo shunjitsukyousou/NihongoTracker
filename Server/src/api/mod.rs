@@ -8,6 +8,7 @@ pub(crate) mod logs;
 mod media;
 mod notifications;
 mod params;
+mod problems;
 mod programs;
 mod repairs;
 mod settings;
@@ -638,6 +639,7 @@ fn api() -> Router<App> {
         .route("/phone/session", post(devices::pair).delete(devices::leave))
         .route("/api-keys", get(devices::keys).post(devices::create_key))
         .route("/api-keys/{id}", delete(devices::delete_key))
+        .route("/problems", get(problems::read).post(problems::add))
         .route("/anki", get(anki::overview))
         .route("/anki/decks", post(anki::attach))
         .route("/anki/decks/{id}", patch(anki::update).delete(anki::detach))

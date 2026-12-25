@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleMinus, RefreshCw, Stethoscope } from 'lucide-react';
 import { toast } from 'react-toastify';
+import ProblemReport from '../components/ProblemReport';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
@@ -138,6 +139,7 @@ export default function CheckUpScreen() {
             {summary}
           </p>
         </div>
+        <ProblemReport />
       </div>
 
       <section className="card surface">

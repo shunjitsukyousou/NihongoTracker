@@ -383,6 +383,7 @@ fn main() {
         .menu(create_menu)
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(|app| {
+            problems::set_version(&app.package_info().version.to_string());
             create_window(app.handle())?;
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
