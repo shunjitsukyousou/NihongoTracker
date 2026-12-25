@@ -203,6 +203,22 @@ fn is_reachable(ip: &Ipv4Addr) -> bool {
     ip.is_private() || (a == 100 && (64..128).contains(&b))
 }
 
+/// The name of a computer in the home network. Windows and most Linux systems answer to it themselves.
+/// A name with other characters has no address that each phone can open.
+fn network_name(host: &str) -> Option<String> {
+    let name = host.split('.').next().unwrap_or_default().to_ascii_lowercase();
+    let is_valid = (1..=63).contains(&name.len())
+        && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && !name.starts_with('-')
+        && !name.ends_with('-');
+    (is_valid && name != "localhost").then(|| format!("{name}.local"))
+}
+
+/// The address of this computer that stays the same when the network gives it a new number.
+pub fn fixed_name() -> Option<String> {
+    network_name(gethostname::gethostname().to_str()?)
+}
+
 /// The addresses of this computer. The one that it uses for the internet comes first, because
 /// virtual networks have addresses too.
 pub fn addresses() -> Vec<Ipv4Addr> {
@@ -223,4 +239,21 @@ pub fn addresses() -> Vec<Ipv4Addr> {
     found.sort_by_key(|ip| (Some(IpAddr::V4(*ip)) != main, *ip));
     found.dedup();
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::network_name;
+
+    #[test]
+    fn makes_the_name_in_the_home_network() {
+        let name = |host| network_name(host);
+        assert_eq!(name("DESKTOP-QL6").as_deref(), Some("desktop-ql6.local"));
+        assert_eq!(name("my-pc.lan").as_deref(), Some("my-pc.local"), "a domain is not a part of the name");
+        assert_eq!(name("my-pc.local").as_deref(), Some("my-pc.local"));
+        for host in ["", "localhost", "my_pc", "春日", "-pc", "pc-"] {
+            assert_eq!(name(host), None, "{host}");
+        }
+        assert_eq!(network_name(&"a".repeat(64)), None);
+    }
 }

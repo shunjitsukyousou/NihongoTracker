@@ -6,7 +6,9 @@ export interface IPhoneAccess {
   enabled: boolean;
   /** Why phones cannot connect although `enabled` is true. The server tries again by itself. */
   problem: string | null;
-  /** The address that the phone most likely reaches comes first. */
+  /** The name of the computer in the home network. It stays the same, but not each phone finds it. */
+  fixedAddress: string | null;
+  /** These have numbers. The address that the phone most likely reaches comes first. */
   addresses: string[];
   phones: { _id: string; name: string; createdAt: string; lastUsedAt: string }[];
 }
