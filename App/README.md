@@ -18,8 +18,11 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 - `errors.log` in the data folder (**File > Data folder**) has the problems of the server and each crash. After a crash, the next start shows a message. **App check-up > Problem report** shows the end of this file without your folders and names, to copy it.
 - **File > Settings file** opens `settings.txt` in the data folder. The app reads it at start. Values in the environment win.
 - Links to other sites open in the browser.
-- When the window closes, the app stops the server and closes the database before the program ends. When the user opens the app again in the meantime, the app starts again.
-- A second start of the app shows the open window.
+- When the window closes, the app stays in the tray and the server continues. The window is only hidden, so an open form stays. The first time, a message says this and offers to start the app with Windows.
+- A click on the tray icon or a second start of the app shows the window.
+- **File > Start with Windows** starts the app at sign-in with `--background`, which opens no window. The uninstaller removes this entry.
+- **Quit** in the tray or in the **File** menu stops the server and closes the database before the program ends. When the user opens the app again in the meantime, the app starts again. A shutdown of Windows also stops the server first, for at most 4 seconds.
+- On Linux, the tray needs `libayatana-appindicator3`. Without it, the app stops when the window closes.
 
 ## Updates with GitHub Releases
 
@@ -46,4 +49,4 @@ You can also run the **Desktop release** workflow by hand in the **Actions** tab
 
 The workflow runs all tests first, and a failed test stops the release. A merge into `main` makes no release.
 
-The app checks for updates at start and from **File > Check for updates**. It asks before it installs.
+The app checks for updates at start, from **File > Check for updates**, and when its window gets the focus a day or more after the last check. It never asks while the window is hidden. It asks before it installs.

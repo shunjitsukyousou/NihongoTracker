@@ -10,6 +10,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The address with the name of the computer (`my-pc.local`) on a real phone, also after the network gives the computer a new number.
 - [ ] Step 1 of the ideas on Windows (2026-12-24): the Chinese font on the pages and in the pictures of Share stats and Wrapped, the sync once a day, the check-up page, the page of odd logs, and the day in blocks, in a light and a dark theme.
 - [ ] Step 2 of the ideas on Windows (2026-12-24): one title and one STEM log back from a weekly backup with your own data, with the sync on, and the problem report in the desktop app.
+- [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 
 ## After phase 5
 
@@ -43,15 +44,13 @@ Done on 2026-12-24.
 
 ### Step 3: Keep the app running
 
-The first idea is the base for the other ones here, and for more in later steps.
+"Run in the background" is done (2026-12-24). It is the base for the ideas here, and for more in later steps.
 
-- [ ] **Run in the background:** start with Windows, and stay in the tray when the window closes. Today the app stops the server when the window closes, so it counts no play time, takes no characters from chibipop, and does not answer the phone. "Quit" must still stop the server as now, so that the database closes first. By itself, the app looks for updates only at its start, so an app that runs for days needs another check.
-- [ ] **Windows reminders:** a notification of Windows when STEM reviews are due, or when the streak is about to end. Today the notifications are only in the list of the app, and none is about reviews or streaks. The reminders need the running app, so build "Run in the background" first.
-  - Needs "Run in the background" first.
-- [ ] **Keyboard shortcut anywhere:** start, pause, or stop the timer while another program has the focus. The problem timer has keys, but they work only on its own page. An immersion session needs a title, so decide what the shortcut starts, for example the last one. The shortcut needs the running app, so it works best with "Run in the background".
-  - Needs "Run in the background" first. The owner must decide what the shortcut starts when no timer runs.
-- [ ] **Log when you close the game:** a small window with the time and the characters filled in, so the owner only presses Log. Today the tracker looks only at the focused window. A play session ends after 10 minutes without focus, also when the game closed at once, and Home then shows it. The tracker must watch if the program still runs, and must not stop at a launcher that closes after it starts the game. The log form of a play session already starts with the time and the characters. The main window can be closed at that moment, so this needs "Run in the background". Use the same window as "Floating timer", or the notifications of "Windows reminders". Nothing logs without a press of the owner.
-  - Needs "Run in the background" first. Goes well with "Windows reminders".
+- [ ] **Windows reminders:** a notification of Windows when STEM reviews are due, or when the streak is about to end. Today the notifications are only in the list of the app, and none is about reviews or streaks.
+- [ ] **Keyboard shortcut anywhere:** start, pause, or stop the timer while another program has the focus. The problem timer has keys, but they work only on its own page. An immersion session needs a title, so decide what the shortcut starts, for example the last one.
+  - The owner must decide what the shortcut starts when no timer runs.
+- [ ] **Log when you close the game:** a small window with the time and the characters filled in, so the owner only presses Log. Today the tracker looks only at the focused window. A play session ends after 10 minutes without focus, also when the game closed at once, and Home then shows it. The tracker must watch if the program still runs, and must not stop at a launcher that closes after it starts the game. The log form of a play session already starts with the time and the characters. The main window can be closed at that moment, but the app then still runs in the tray. Use the same window as "Floating timer", or the notifications of "Windows reminders". Nothing logs without a press of the owner.
+  - Goes well with "Windows reminders".
 
 ### Step 4: Log faster and correct logs
 
@@ -228,7 +227,7 @@ The goals share one page, and the rewards share one animation.
 - [ ] **Weekly timetable:** plan what to study on each day of the week, and then see what the owner kept to. Today a goal has the same target for each day or for a full week, so Monday and Saturday cannot differ. The Immersion Planner already computes the daily amount to finish a title by a date, and a STEM goal with a date does the same, so the timetable can offer these amounts. The logs already show what the owner did on each day. "Split your week" sets the parts of a week and this sets its days, so build them on one page. A missed day must not break a streak.
   - Goes well with "Split your week".
 - [ ] **Weekly challenges:** three small goals each Monday from the usual week of the owner, such as one more hour of listening. Today the owner makes each goal, and it repeats until the owner stops it. A challenge ends with its week and needs the numbers of the last weeks. It must start on the first day of the week from the settings, and the owner can refuse one.
-- [ ] **Progress on the taskbar:** the icon of the app in Windows fills as the owner gets closer to the goals of today. The app sets no progress there today, but Tauri has a function for it. There can be several daily goals, for the languages, for STEM, and for both, so decide which ones count. The icon shows only while the window is open, not in the tray of "Run in the background".
+- [ ] **Progress on the taskbar:** the icon of the app in Windows fills as the owner gets closer to the goals of today. The app sets no progress there today, but Tauri has a function for it. There can be several daily goals, for the languages, for STEM, and for both, so decide which ones count. The icon shows only while the window is open, not in the tray.
   - The owner must decide which daily goals count.
 - [ ] **Personal records:** mark the fastest reading session, the longest day, and the best week when the owner beats them. Today the app keeps the longest streak, and Wrapped shows the most active day of a year. Nothing compares a new log with the earlier ones. The feed knows the name `personal_record`, but nothing makes such an entry.
 - [ ] **Big milestones:** a celebration for a round total, such as the first million characters, 100 hours in one title, or 500 exercises. "Personal records" compares a day or a session with the earlier ones, and "Real achievements" is a fixed list with a page. A milestone belongs to a total or a title and needs no list. Share the animation of the three. Totals from before the feature must not set off many celebrations at once.
