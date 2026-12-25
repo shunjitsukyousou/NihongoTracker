@@ -38,6 +38,8 @@ Do these steps once:
 
 Keep a copy of the key file in a safe place. Without it, installed apps cannot get updates, and each computer needs a new install.
 
+Before a release, write a few lines about its changes at the top of `Server/changes.json`, with the version of the release. The app opens them on the page **What's new** after the update. Without them, the update shows no page.
+
 To release a version, push a tag such as `desktop-v0.2.0`:
 
 ```bash
@@ -45,7 +47,7 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-You can also run the **Desktop release** workflow by hand in the **Actions** tab. Type a version, or leave it empty for the next patch version: `desktop-v1.0.6` gives `desktop-v1.0.7`. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
+You can also run the **Desktop release** workflow by hand in the **Actions** tab. Type a version, or leave it empty. The workflow then takes the newest version in `Server/changes.json`, or the next patch version when that release exists: `desktop-v1.0.6` gives `desktop-v1.0.7`. A version below the newest one in the file stops the release. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
 
 The workflow runs all tests first, and a failed test stops the release. A merge into `main` makes no release.
 

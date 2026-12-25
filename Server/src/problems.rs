@@ -30,9 +30,13 @@ struct File {
 static FILE: Mutex<Option<File>> = Mutex::new(None);
 static VERSION: OnceLock<String> = OnceLock::new();
 
-/// Sets the version for the reports. Only the desktop app has one, because a release sets it there.
+/// Sets the version of the app. Only the desktop app has one, because a release sets it there.
 pub fn set_version(version: &str) {
     let _ = VERSION.set(version.into());
+}
+
+pub fn version() -> Option<&'static str> {
+    VERSION.get().map(String::as_str)
 }
 
 /// Writes the later problems to the file in `folder`. Without this, they go only to the console.
@@ -80,7 +84,7 @@ fn without_secrets(message: &str) -> String {
 /// problem, and the end of the file, without paths and without the `repository` of the sync.
 pub fn text(repository: Option<&str>) -> String {
     let folder = FILE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|file| file.folder.clone());
-    let version = VERSION.get().map_or("without the desktop app", String::as_str);
+    let version = version().unwrap_or("without the desktop app");
     let (system, machine) = (std::env::consts::OS, std::env::consts::ARCH);
     let head = format!("NihongoTracker {version} ({system}, {machine})");
     let log = folder.map(|folder| read_end(&folder)).unwrap_or_default();

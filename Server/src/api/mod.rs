@@ -19,6 +19,7 @@ mod texthooker;
 mod titles;
 mod transfer;
 mod vn_routes;
+mod whats_new;
 
 use std::collections::BTreeSet;
 use std::net::IpAddr;
@@ -107,6 +108,8 @@ pub struct App {
     repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
+    /// The version of the desktop app. `None` without it.
+    version: Option<String>,
 }
 
 impl App {
@@ -140,6 +143,7 @@ impl App {
             repairing: Arc::default(),
             anki: Arc::new(anki),
             stem: Stem::in_memory(),
+            version: None,
         };
         app.serve_rooms();
         app
@@ -154,6 +158,11 @@ impl App {
     /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
     fn stem_xp(&self) -> i64 {
         self.stem.xp().map_or(0, |xp| xp.whole())
+    }
+
+    pub fn with_version(mut self, version: Option<String>) -> Self {
+        self.version = version;
+        self
     }
 
     /// Sets the port that phones connect to. With 0, the system selects one.
@@ -674,7 +683,7 @@ fn frontend(folder: PathBuf) -> Router<App> {
 /// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
     let api = if on_computer {
-        api().merge(programs::routes()).merge(transfer::routes()).merge(sync::routes())
+        api().merge(programs::routes()).merge(transfer::routes()).merge(sync::routes()).merge(whats_new::routes())
     } else {
         api()
     };
