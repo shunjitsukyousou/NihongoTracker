@@ -95,6 +95,10 @@ pub struct App {
     phone_problem: Arc<Mutex<Option<String>>>,
     /// Why the last weekly backup failed. `None` after a good check.
     backup_problem: Arc<Mutex<Option<BackupProblem>>>,
+    /// Why the last copy to the folder of the owner failed.
+    copy_problem: Arc<Mutex<Option<BackupProblem>>>,
+    /// Only one copy runs at a time.
+    copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
@@ -128,6 +132,8 @@ impl App {
             phone_server: Arc::default(),
             phone_problem: Arc::default(),
             backup_problem: Arc::default(),
+            copy_problem: Arc::default(),
+            copying: Arc::default(),
             tracker: Arc::default(),
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -198,15 +204,45 @@ impl App {
     /// the next good check removes it.
     pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
         let made = crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today);
-        let mut problem = self.backup_problem();
-        let noted = match &made {
-            Ok(_) => {
+        self.note_backup(&self.backup_problem, &crate::backup::WEEKLY, made.as_ref().err());
+        made
+    }
+
+    /// Copies the newest weekly backup to the folder of the owner, when the folder does not have it.
+    /// The backup in the data folder stays good when this fails.
+    pub fn copy_backup(&self) -> Result<()> {
+        let _one = self.copying.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let missing = crate::backup::missing_copy(&self.store(), &self.data_folder());
+        let copied = missing.map_or(Ok(()), |(backup, folder)| {
+            crate::backup::copy_to_folder(&backup, &folder)?;
+            crate::backup::note_copy(&mut self.store(), &backup, &folder)
+        });
+        self.note_backup(&self.copy_problem, &crate::backup::COPY, copied.as_ref().err());
+        copied
+    }
+
+    /// Runs the backup work that is due, and writes the failures to the log.
+    fn run_backups(&self) {
+        if let Err(error) = self.weekly_backup(Utc::now().date_naive()) {
+            crate::problems::report(format!("The weekly backup failed: {error}"));
+        }
+        if let Err(error) = self.copy_backup() {
+            crate::problems::report(format!("The copy of the weekly backup failed: {error}"));
+        }
+    }
+
+    /// Keeps the problem of a backup for the check-up page, and tells the owner once.
+    fn note_backup(&self, problem: &Mutex<Option<BackupProblem>>, job: &crate::backup::Job, error: Option<&ApiError>) {
+        let mut problem = problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let noted = match error {
+            None => {
                 *problem = None;
-                crate::backup::forget_failure(&mut self.store())
+                crate::backup::forget_failure(&mut self.store(), job)
             }
-            Err(error) => {
+            Some(error) => {
                 let is_told = problem.as_ref().is_some_and(|problem| problem.is_told);
-                let noted = if is_told { Ok(()) } else { crate::backup::note_failure(&mut self.store(), error, Utc::now()) };
+                let noted =
+                    if is_told { Ok(()) } else { crate::backup::note_failure(&mut self.store(), job, error, Utc::now()) };
                 *problem = Some(BackupProblem { message: error.message.clone(), is_told: noted.is_ok() });
                 noted
             }
@@ -214,11 +250,6 @@ impl App {
         if let Err(error) = noted {
             crate::problems::report(format!("Could not save the notification about the backup: {error}"));
         }
-        made
-    }
-
-    fn backup_problem(&self) -> MutexGuard<'_, Option<BackupProblem>> {
-        self.backup_problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The start of the app stays fast, because the first check comes later.
@@ -228,10 +259,7 @@ impl App {
             tokio::time::sleep(BACKUP_DELAY).await;
             loop {
                 let own = app.clone();
-                let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
-                if let Ok(Err(error)) = made {
-                    crate::problems::report(format!("The weekly backup failed: {error}"));
-                }
+                let _ = tokio::task::spawn_blocking(move || own.run_backups()).await;
                 tokio::time::sleep(BACKUP_INTERVAL).await;
             }
         });

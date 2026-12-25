@@ -74,7 +74,7 @@ When an update of the app changes the database, the app first makes a backup in 
 
 The app does the same before a change that touches more than 20 logs: an import, or an edit or a delete of many logs, for the languages and STEM. It keeps the newest five of these too. When it cannot make the backup, it changes nothing.
 
-The app also makes a full backup in the same folder each week and keeps the newest four. **Settings > Data Management > Backup** lists all of these backups, with a button to restore one. They are on the same disk as your data, so copy one to another place now and then.
+The app also makes a full backup in the same folder each week and keeps the newest four. **Settings > Data Management > Backup** lists all of these backups, with a button to restore one. They are on the same disk as your data, so choose a folder on another drive under **Copy the weekly backup to another drive**. The app then copies each weekly backup there too, in a folder with the name of the computer, and keeps the newest four. When the drive is not connected, the app tells you and tries again each hour.
 
 **Export as CSV** writes all logs to a CSV file, and the import in the same tab reads such a file back. An import of the same file again skips the logs that it already added.
 
