@@ -7,11 +7,11 @@ use serde_json::Value;
 use crate::error::{Error, Result};
 use crate::exercises::{self, Rows, RowsOf, Tried};
 use crate::input;
-use crate::model::{date_text, id_of, new_id, Attempt, Log};
+use crate::model::{date_text, id_of, new_id, Attempt, DeletedLog, Log};
 use crate::resources;
-use crate::store::{Change, Kind, Store};
+use crate::store::{Change, Kind, Store, Trash};
 use crate::topics::{self, Tree};
-use crate::views::{LogPage, LogResource, LogView};
+use crate::views::{DeletedLogView, LogPage, LogResource, LogView};
 
 /// One day, as for the time of an exercise.
 const MAX_MINUTES: f64 = 24.0 * 60.0;
@@ -297,8 +297,16 @@ fn read_many(store: &Store, body: &Value) -> Result<Vec<Log>> {
     ids.iter().map(|id| find(store, id).cloned()).collect()
 }
 
-/// The changes that set the date of logs, or add topics to them, with the number of logs.
-pub fn edits(store: &Store, body: &Value) -> Result<(Vec<Change>, usize)> {
+/// A change of many logs before its save.
+pub struct Plan {
+    pub changes: Vec<Change>,
+    pub trash: Vec<Trash>,
+    /// The number of logs.
+    pub count: usize,
+}
+
+/// Sets the date of logs, or adds topics to them.
+pub fn edits(store: &Store, body: &Value) -> Result<Plan> {
     let logs = read_many(store, body)?;
     let updates = &body["updates"];
     let date = updates.get("date").map(input::date).transpose()?;
@@ -322,26 +330,81 @@ pub fn edits(store: &Store, body: &Value) -> Result<(Vec<Change>, usize)> {
         changes.extend(keep_rows(store, &log).changes);
         changes.push(Change::put(log));
     }
-    Ok((changes, count))
+    Ok(Plan { changes, trash: Vec::new(), count })
 }
 
-/// The changes that delete logs with their attempts, with the number of logs.
-pub fn removals(store: &Store, body: &Value) -> Result<(Vec<Change>, usize)> {
-    let logs = read_many(store, body)?;
-    Ok((removal(store, &logs), logs.len()))
+/// Deletes logs with their attempts.
+pub fn removals(store: &Store, body: &Value) -> Result<Plan> {
+    Ok(removal(store, &read_many(store, body)?))
 }
 
-fn removal(store: &Store, logs: &[Log]) -> Vec<Change> {
-    let is_gone = |attempt: &&Attempt| logs.iter().any(|log| attempt.log_id.as_ref() == Some(&log.id));
-    let own = store.attempts().values().filter(is_gone);
+/// The deleted logs keep their attempts, so they can come back.
+fn removal(store: &Store, logs: &[Log]) -> Plan {
+    let mut attempts: HashMap<&str, Vec<Attempt>> = logs.iter().map(|log| (log.id.as_str(), Vec::new())).collect();
+    for attempt in store.attempts().values() {
+        if let Some(own) = attempt.log_id.as_deref().and_then(|id| attempts.get_mut(id)) {
+            own.push(attempt.clone());
+        }
+    }
+    let own = attempts.values().flatten();
     let mut changes: Vec<Change> = own.map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
     changes.extend(logs.iter().map(|log| Change::Delete(Kind::Log, log.id.clone())));
     changes.extend(resources::delete_logs(store, logs));
-    changes
+    let deleted_at = Utc::now();
+    let keep = |log: &Log| {
+        let attempts = attempts.get(log.id.as_str()).cloned().unwrap_or_default();
+        Trash::Keep(Box::new(DeletedLog { deleted_at, log: log.clone(), attempts }))
+    };
+    Plan { changes, trash: logs.iter().map(keep).collect(), count: logs.len() }
 }
 
 /// Deletes a log with its attempts. An exercise that another log or a review tried stays.
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     let log = find(store, id)?.clone();
-    store.apply(removal(store, &[log]))
+    let plan = removal(store, &[log]);
+    store.apply_with_trash(plan.changes, plan.trash)
+}
+
+/// The deleted logs that are still gone, the newest delete first. A sync or a backup can bring one
+/// back too.
+pub fn deleted(store: &Store) -> Vec<DeletedLogView> {
+    let tree = Tree::new(store.topics());
+    let gone = store.deleted_logs(Utc::now()).filter(|deleted| !store.logs().contains_key(&deleted.log.id));
+    let mut gone: Vec<&DeletedLog> = gone.collect();
+    gone.sort_by(|a, b| (b.deleted_at, b.log.date, &b.log.id).cmp(&(a.deleted_at, a.log.date, &a.log.id)));
+    let view = |deleted: &DeletedLog| {
+        let log = &deleted.log;
+        let exercises = deleted.attempts.iter().filter_map(|attempt| store.exercises().get(&attempt.exercise_id));
+        let topics: Vec<String> = log.topics.iter().chain(exercises.flat_map(|exercise| &exercise.topics)).cloned().collect();
+        let topics = tree.ids_of_record(&topics);
+        let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
+        DeletedLogView {
+            id: log.id.clone(),
+            deleted_at: date_text(&deleted.deleted_at),
+            date: date_text(&log.date),
+            resource: resource.map(|resource| resource.title.clone()),
+            topics: topics.iter().filter_map(|id| store.topics().get(id)).map(|topic| topic.name.clone()).collect(),
+            minutes: log.minutes,
+            tries: deleted.attempts.len(),
+            note: log.note.clone(),
+        }
+    };
+    gone.into_iter().map(view).collect()
+}
+
+/// Brings deleted logs back with their attempts and the status of their sections. They are new
+/// changes, so the other computers get them again.
+pub fn restores(store: &Store, body: &Value) -> Result<Plan> {
+    let ids = input::texts(&body["ids"], "ids")?;
+    let is_wanted = |deleted: &&DeletedLog| ids.contains(&deleted.log.id) && !store.logs().contains_key(&deleted.log.id);
+    let back: Vec<&DeletedLog> = store.deleted_logs(Utc::now()).filter(is_wanted).collect();
+    if back.is_empty() {
+        return Err(Error::new("stem.deletedLogNotFound", 404, "These logs are not in the list anymore"));
+    }
+    let logs: Vec<Log> = back.iter().map(|deleted| deleted.log.clone()).collect();
+    let mut changes = resources::restore_logs(store, &logs);
+    changes.extend(logs.iter().cloned().map(Change::put));
+    changes.extend(back.iter().flat_map(|deleted| &deleted.attempts).cloned().map(Change::put));
+    let trash = logs.iter().map(|log| Trash::Forget(log.id.clone())).collect();
+    Ok(Plan { changes, trash, count: logs.len() })
 }

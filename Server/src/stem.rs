@@ -169,6 +169,10 @@ mod on {
             self.0.xp_by_day(Box::new(move |date| rule.day_of(date)))
         }
 
+        pub fn forget_deleted_logs(&self, now: chrono::DateTime<chrono::Utc>) -> Result<()> {
+            Ok(self.0.store().forget_deleted_logs(now)?)
+        }
+
         pub fn checkpoint(&self) {
             self.0.store().checkpoint();
         }
@@ -289,6 +293,10 @@ mod off {
 
         pub fn xp_by_day(&self, _rule: DayRule) -> BTreeMap<NaiveDate, f64> {
             BTreeMap::new()
+        }
+
+        pub fn forget_deleted_logs(&self, _now: chrono::DateTime<chrono::Utc>) -> Result<()> {
+            Ok(())
         }
 
         pub fn checkpoint(&self) {}

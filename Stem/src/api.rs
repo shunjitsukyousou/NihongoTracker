@@ -12,9 +12,10 @@ use serde_json::{json, Value};
 
 use crate::day::{self, Moments, ReviewSession};
 use crate::error::{Error, Result};
-use crate::store::{Change, Store};
+use crate::logs::Plan;
+use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
@@ -69,12 +70,12 @@ impl Stem {
 
     /// Saves the changes of `plan` after the guard, and returns the number of logs. The guard locks
     /// the store itself, so the first plan only checks the request.
-    fn change_many(&self, plan: impl Fn(&Store) -> Result<(Vec<Change>, usize)>) -> Result<usize> {
-        let (_, count) = plan(&self.store())?;
+    fn change_many(&self, plan: impl Fn(&Store) -> Result<Plan>) -> Result<usize> {
+        let count = plan(&self.store())?.count;
         (self.before_many)(count)?;
         let mut store = self.store();
-        let (changes, count) = plan(&store)?;
-        store.apply(changes)?;
+        let Plan { changes, trash, count } = plan(&store)?;
+        store.apply_with_trash(changes, trash)?;
         Ok(count)
     }
 
@@ -309,6 +310,14 @@ async fn delete_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<Delet
     Ok(Json(DeletedLogs { deleted_count: stem.change_many(|store| logs::removals(store, &body))? }))
 }
 
+async fn deleted_logs(State(stem): State<Stem>) -> Json<Vec<DeletedLogView>> {
+    Json(logs::deleted(&stem.store()))
+}
+
+async fn restore_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<RestoredLogs> {
+    Ok(Json(RestoredLogs { restored_count: stem.change_many(|store| logs::restores(store, &body))? }))
+}
+
 async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<ExerciseView>> {
     let params = Params::new(query);
     let filter = exercises::Filter {
@@ -450,6 +459,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/sections/{id}", patch(change_section).delete(delete_section))
         .route("/logs", get(log_list).post(add_log))
         .route("/logs/bulk", patch(change_logs).delete(delete_logs))
+        .route("/logs/deleted", get(deleted_logs))
+        .route("/logs/deleted/restore", post(restore_logs))
         .route("/logs/{id}", get(log).patch(change_log).delete(delete_log))
         .route("/exercises", get(exercise_list))
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))

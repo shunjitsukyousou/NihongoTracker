@@ -67,6 +67,7 @@ cargo clippy --all-targets
 - An exercise without a number has a text. A later try of it names `exerciseId`.
 - `startedAt` and `endedAt` of a log are the real moments of the problem timer, and `dayOnly` marks a chosen day without a time. They follow the rules of the language logs in `Server/README.md`.
 - `/logs/bulk` calls the guard of the host (`Stem::with_guard`) before it saves, with the number of logs. `Server/` makes a backup there, and its error stops the change. The guard locks the store, so the handler does not hold it.
+- A deleted log stays in the table `deleted_logs` with its attempts for 30 days. The table does not sync, and a restore saves the records as new changes. A section that the log finished is done again.
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - A wrong attempt can have a `cause`: `concept`, `calculation`, or `misread`. A change to right removes it. `/stats` counts the wrong tries and their time by cause, and it gives the tries without one as null.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
@@ -152,6 +153,8 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/sections/{id}` | `PATCH`, `DELETE` |
 | `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `search`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
 | `/logs/bulk` | `PATCH` with `ids` and `updates` (`date`, `addTopics`), `DELETE` with `ids`. A missing log stops the request |
+| `/logs/deleted` | `GET`: the logs that this computer deleted in the last 30 days |
+| `/logs/deleted/restore` | `POST` with `ids`. The logs come back with their tries and the status of their sections |
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |

@@ -520,6 +520,32 @@ pub struct DeletedLogs {
     pub deleted_count: usize,
 }
 
+/// A log that the user deleted on this computer, and that can come back.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct DeletedLogView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub deleted_at: String,
+    pub date: String,
+    /// The title of the resource.
+    pub resource: Option<String>,
+    /// The names of the topics.
+    pub topics: Vec<String>,
+    #[serde(serialize_with = "optional_number")]
+    pub minutes: Option<f64>,
+    pub tries: usize,
+    pub note: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct RestoredLogs {
+    pub restored_count: usize,
+}
+
 /// The study of a period. The routes for topics, resources, and exercises have their names.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

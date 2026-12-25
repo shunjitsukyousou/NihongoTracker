@@ -495,3 +495,44 @@ fn reads_a_file_with_unknown_records_again_after_a_start() {
     drop(store);
     std::fs::remove_file(path).unwrap();
 }
+
+#[tokio::test]
+async fn a_restored_log_comes_back_on_the_other_computer() {
+    let mut repository = Repository::default();
+    let (one, two, book, section) = with_book(&mut repository).await;
+    let log = json!({ "resourceId": book, "sections": [section], "doneSections": [section], "minutes": 5, "exercises": [row(&one, &section, 1, "right").await] });
+    let log = id(&one.call("POST", "/logs", log).await);
+    repository.sync(&one);
+    repository.sync(&two);
+    let before = shown(&two).await;
+    later().await;
+    one.call("DELETE", &format!("/logs/{log}"), json!({})).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    assert_eq!(two.get("/logs").await["total"], 0);
+    assert_eq!(two.get("/logs/deleted").await, json!([]), "the computer of the delete keeps it");
+    later().await;
+    one.call("POST", "/logs/deleted/restore", json!({ "ids": [log] })).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    assert_eq!(shown(&two).await, before);
+    assert_eq!(shown(&one).await, before);
+}
+
+#[tokio::test]
+async fn a_deleted_log_stays_after_a_restart_for_30_days() {
+    let file = std::env::temp_dir().join(format!("stem-deleted-{}.db", std::process::id()));
+    let app = with(Store::open(&file).unwrap());
+    let log = json!({ "topics": [app.topic("Math").await], "minutes": 5 });
+    let log = id(&app.call("POST", "/logs", log).await);
+    app.call("DELETE", &format!("/logs/{log}"), json!({})).await;
+    drop(app);
+    let app = with(Store::open(&file).unwrap());
+    let now = chrono::Utc::now();
+    app.stem.store().forget_deleted_logs(now + chrono::Duration::days(29)).unwrap();
+    assert_eq!(app.get("/logs/deleted").await[0]["_id"], json!(log));
+    app.stem.store().forget_deleted_logs(now + chrono::Duration::days(31)).unwrap();
+    assert_eq!(app.get("/logs/deleted").await, json!([]));
+    drop(app);
+    let _ = std::fs::remove_file(&file);
+}

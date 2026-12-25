@@ -1259,7 +1259,7 @@ function LogCard({
                 Delete Log Entry
               </h3>
               <p className="text-sm text-base-content/70">
-                This action cannot be undone
+                You can restore it from "Deleted logs" in the settings for 30 days.
               </p>
             </div>
           </div>

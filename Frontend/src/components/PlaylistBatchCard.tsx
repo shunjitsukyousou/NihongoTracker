@@ -561,7 +561,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
                 {`Delete ${selectedLogIds.size} ${plural(selectedLogIds.size, 'log', 'logs')}?`}
               </h3>
               <p className="text-sm text-base-content/70 mt-0.5">
-                This action cannot be undone
+                You can restore them from "Deleted logs" in the settings for 30 days.
               </p>
             </div>
           </div>
@@ -570,7 +570,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
 
           <div id="bulk-delete-modal-desc" className="space-y-3">
             <p className="text-base-content text-sm">
-              You are about to permanently delete{' '}
+              You are about to delete{' '}
               <strong>{selectedLogIds.size}</strong> log{' '}
               {plural(selectedLogIds.size, 'entry', 'entries')} from{' '}
               <em>{playlistTitle}</em>.

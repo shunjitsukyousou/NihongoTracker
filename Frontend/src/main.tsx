@@ -76,6 +76,7 @@ const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
 const LogCheckScreen = lazy(() => import('./screens/LogCheckScreen.tsx'));
+const DeletedLogsScreen = lazy(() => import('./screens/DeletedLogsScreen.tsx'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
 const MediaHeader = lazy(() => import('./components/MediaHeader.tsx'));
@@ -152,6 +153,7 @@ const router = createBrowserRouter(
         <Route path="session" element={<SessionTimerScreen />} />
         <Route index path="log" element={<LogScreen />} />
         <Route path="log-check" element={<LogCheckScreen />} />
+        <Route path="deleted-logs" element={<DeletedLogsScreen />} />
         <Route path="notifications" element={<NotificationsScreen />} />
         <Route path="recommendations" element={<RecommendationsScreen />} />
         <Route path="day" element={<DayScreen />} />
