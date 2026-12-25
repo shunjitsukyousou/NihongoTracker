@@ -74,7 +74,7 @@ fn endings_of<'a>(store: &'a Store, media_id: &'a str) -> impl Iterator<Item = &
     store.documents(Kind::VnEnding).filter(move |ending| ending["mediaId"] == media_id)
 }
 
-fn logs_of_route<'a>(store: &'a Store, route_id: &'a str) -> impl Iterator<Item = &'a Log> {
+pub fn logs_of_route<'a>(store: &'a Store, route_id: &'a str) -> impl Iterator<Item = &'a Log> {
     store.logs().filter(move |log| log.vn_route.as_deref() == Some(route_id))
 }
 

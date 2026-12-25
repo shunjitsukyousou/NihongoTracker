@@ -86,6 +86,7 @@ pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Jso
     let mut store = app.store();
     let built = log_import::build(&store, rows, &titles);
     let imported = built.logs.len();
+    app.back_up_before(&store, imported)?;
     store.apply(built.changes)?;
     if built.untitled > 0 {
         app.repair_soon();

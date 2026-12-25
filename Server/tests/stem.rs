@@ -72,6 +72,38 @@ async fn the_computer_and_a_paired_phone_have_the_routes() {
 }
 
 #[tokio::test]
+async fn a_change_of_many_logs_makes_a_backup_first() {
+    let folder = folder();
+    let mut store = Store::in_memory().unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let app = router(App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory()), None);
+    let backups = || async { get(&app, "/backup/saved").await.as_array().unwrap().len() };
+    let mut ids = Vec::new();
+    for minutes in 1..=21 {
+        ids.push(add_study(&app, minutes).await["_id"].clone());
+    }
+    let edit = |ids: &[Value]| json!({ "ids": ids, "updates": { "date": "2026-02-20T12:00:00.000Z" } });
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", edit(&ids[..20])).await.0, 200);
+    let wrong = json!({ "ids": ids, "updates": {} });
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", wrong).await.0, 400);
+    assert_eq!(backups().await, 0, "a small or a wrong change makes no backup");
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", edit(&ids)).await.0, 200);
+    assert_eq!(backups().await, 1);
+
+    std::fs::remove_dir_all(folder.join("backups")).unwrap();
+    std::fs::write(folder.join("backups"), "").unwrap();
+    let (status, error) = call(&app, "DELETE", "/stem/logs/bulk", json!({ "ids": ids })).await;
+    assert_eq!((status, &error["code"]), (500, &json!("backup.beforeChange")));
+    assert_eq!(get(&app, "/stem/logs").await["total"], 21, "nothing changed");
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    assert_eq!(call(&app, "DELETE", "/stem/logs/bulk", json!({ "ids": ids })).await.0, 200);
+    let name = get(&app, "/backup/saved").await[0]["name"].as_str().unwrap().to_string();
+    assert_eq!(call(&app, "POST", &format!("/backup/saved/{name}"), json!({})).await.0, 200);
+    assert_eq!(get(&app, "/stem/logs").await["total"], 21, "the backup has the deleted logs");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
 async fn languages_and_stem_do_not_mix() {
     let app = router(new_app(), None);
     add(&app, json!({ "type": "audio", "time": 30 })).await;

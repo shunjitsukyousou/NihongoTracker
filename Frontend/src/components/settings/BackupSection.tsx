@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { downloadFile } from '../../utils/downloadFile';
 import { formatDateInTimezone } from '../../utils/timezone';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
+import { useTimezone } from '../../hooks/useTimezone';
 import QueryError from '../ui/QueryError';
 
 const dayText = (day: string) =>
@@ -16,11 +17,16 @@ const dayText = (day: string) =>
 
 const sizeText = (bytes: number) => `${Math.max(bytes / 1024 / 1024, 0.1).toFixed(1)} MB`;
 
-const kindText = { weekly: 'Weekly', update: 'Before an update, without images' };
+const kindText = {
+  weekly: 'Weekly',
+  update: 'Before an update, without images',
+  change: 'Before a change of many logs, without images',
+};
 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
   const { data: computer } = usePhoneAccess();
+  const { timezone } = useTimezone();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const download = useMutation({
@@ -50,6 +56,12 @@ export default function BackupSection() {
     },
   });
 
+  // More than one backup can come from the same day, so the time tells them apart.
+  const momentText = (backup: SavedBackup) =>
+    backup.at
+      ? formatDateInTimezone(backup.at, timezone, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : dayText(backup.day);
+
   const busy = download.isPending || restore.isPending || restoreSaved.isPending;
 
   const confirmRestore = (from: string) =>
@@ -59,7 +71,7 @@ export default function BackupSection() {
     });
 
   const chooseSaved = async (backup: SavedBackup) => {
-    if (await confirmRestore(`the backup of ${dayText(backup.day)}`)) restoreSaved.mutate(backup.name);
+    if (await confirmRestore(`the backup of ${momentText(backup)}`)) restoreSaved.mutate(backup.name);
   };
 
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -134,7 +146,7 @@ export default function BackupSection() {
             {saved.data?.map((backup) => (
               <li key={backup.name} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-sm">{dayText(backup.day)}</p>
+                  <p className="text-sm">{momentText(backup)}</p>
                   <p className="text-xs text-base-content/70">
                     {kindText[backup.kind]}, {sizeText(backup.bytes)}
                   </p>
@@ -142,7 +154,7 @@ export default function BackupSection() {
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  aria-label={`Restore the backup of ${dayText(backup.day)}`}
+                  aria-label={`Restore the backup of ${momentText(backup)}`}
                   disabled={busy}
                   onClick={() => void chooseSaved(backup)}
                 >

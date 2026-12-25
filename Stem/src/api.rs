@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 use crate::day::{self, Moments, ReviewSession};
 use crate::error::{Error, Result};
-use crate::store::Store;
+use crate::store::{Change, Store};
 use crate::views::{
     AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
@@ -33,11 +33,12 @@ pub struct Stem {
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
     level_of: LevelOf,
+    before_many: Arc<dyn Fn(usize) -> Result<()> + Send + Sync>,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0 }
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0, before_many: Arc::new(|_| Ok(())) }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
@@ -57,6 +58,24 @@ impl Stem {
     pub fn with_levels(mut self, level_of: LevelOf) -> Self {
         self.level_of = level_of;
         self
+    }
+
+    /// Runs `guard` before a change or a delete of logs from a list, with the number of logs. An
+    /// error stops the change. The host makes its backup there.
+    pub fn with_guard(mut self, guard: impl Fn(usize) -> Result<()> + Send + Sync + 'static) -> Self {
+        self.before_many = Arc::new(guard);
+        self
+    }
+
+    /// Saves the changes of `plan` after the guard, and returns the number of logs. The guard locks
+    /// the store itself, so the first plan only checks the request.
+    fn change_many(&self, plan: impl Fn(&Store) -> Result<(Vec<Change>, usize)>) -> Result<usize> {
+        let (_, count) = plan(&self.store())?;
+        (self.before_many)(count)?;
+        let mut store = self.store();
+        let (changes, count) = plan(&store)?;
+        store.apply(changes)?;
+        Ok(count)
     }
 
     /// The store with the schedule of its reviews. The day rule comes first, because the host can
@@ -283,11 +302,11 @@ async fn delete_log(State(stem): State<Stem>, Path(id): Path<String>) -> Result<
 }
 
 async fn change_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<UpdatedLogs> {
-    Ok(Json(UpdatedLogs { updated_count: logs::update_many(&mut stem.store(), &body)? }))
+    Ok(Json(UpdatedLogs { updated_count: stem.change_many(|store| logs::edits(store, &body))? }))
 }
 
 async fn delete_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<DeletedLogs> {
-    Ok(Json(DeletedLogs { deleted_count: logs::delete_many(&mut stem.store(), &body)? }))
+    Ok(Json(DeletedLogs { deleted_count: stem.change_many(|store| logs::removals(store, &body))? }))
 }
 
 async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<ExerciseView>> {

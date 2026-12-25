@@ -112,12 +112,23 @@ mod on {
         }
 
         /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
-        /// review is due, and what a goal counts.
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+        /// review is due, and what a goal counts. `before_many` runs before a change of logs, with
+        /// their number, and an error stops the change.
+        pub fn routes<S: Clone + Send + Sync + 'static>(
+            &self,
+            calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
+            before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+        ) -> Router<S> {
             let week = calendar.clone();
             let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
                 let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
+            });
+            let stem = stem.with_guard(move |logs| {
+                before_many(logs).map_err(|error| {
+                    let ApiError { status, code, message, params } = error;
+                    nihongotracker_stem::Error { status, code, message, params }
+                })
             });
             Router::new().nest("/stem", router(stem))
         }
@@ -256,7 +267,11 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(
+            &self,
+            _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
+            _before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+        ) -> Router<S> {
             Router::new()
         }
 

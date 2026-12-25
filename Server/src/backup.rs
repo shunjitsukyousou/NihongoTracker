@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 
@@ -31,6 +31,13 @@ const UPDATE_PREFIX: &str = "before-update-";
 /// The number of these backups that stay.
 const UPDATE_BACKUPS: usize = 5;
 const WEEKLY_PREFIX: &str = "weekly-";
+const CHANGE_PREFIX: &str = "before-change-";
+/// The number of backups from before a change of many logs that stay.
+const CHANGE_BACKUPS: usize = 5;
+/// A change of more logs than this makes a backup first.
+const MANY_LOGS: usize = 20;
+/// The time in the name of a backup, in UTC.
+const TIME: &str = "%Y-%m-%d-%H%M%S-%3f";
 /// The entity type of the notification about a weekly backup that failed.
 const FAILURE: &str = "backup_failure";
 const WEEKLY_BACKUPS: usize = 4;
@@ -84,23 +91,56 @@ fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
     found
 }
 
+/// Writes a backup of both databases without the images to a new file, and returns the open file.
+fn copy_open(store: &Store, stem: &Stem, to: &Path) -> Result<Connection> {
+    store.copy_to(to)?;
+    let db = Connection::open(to)?;
+    // The sync values contain the GitHub token, and they belong to this computer. Without `VACUUM`,
+    // the free pages of the file still contain the token.
+    db.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps; VACUUM;")?;
+    add_tables(&db)?;
+    if let Some(bytes) = stem.backup()? {
+        db.execute("INSERT INTO backup_databases VALUES (?1, ?2)", params![STEM_KEY, bytes])?;
+    }
+    Ok(db)
+}
+
 /// Makes a backup of both databases and the upload folder and returns its bytes.
 pub fn create(store: &Store, stem: &Stem, uploads: &Path) -> Result<Vec<u8>> {
     let file = TempFile::new();
-    store.copy_to(&file.0)?;
-    let db = Connection::open(&file.0)?;
-    // The sync values contain the GitHub token, and they belong to this computer.
-    db.execute_batch("DELETE FROM sync_info; DELETE FROM sync_out; DELETE FROM sync_stamps;")?;
-    add_tables(&db)?;
+    let db = copy_open(store, stem, &file.0)?;
     for (key, path) in upload_files(uploads) {
         let bytes = fs::read(&path).map_err(internal)?;
         db.execute("INSERT INTO backup_files VALUES (?1, ?2)", params![key, bytes])?;
     }
-    if let Some(bytes) = stem.backup()? {
-        db.execute("INSERT INTO backup_databases VALUES (?1, ?2)", params![STEM_KEY, bytes])?;
-    }
     drop(db);
     fs::read(&file.0).map_err(internal)
+}
+
+/// Makes a backup before a change of many logs. It has no images, because such a change keeps them.
+/// An error means that the change must not start.
+pub fn before_change(store: &Store, stem: &Stem, folder: &Path, logs: usize) -> Result<Option<PathBuf>> {
+    if logs <= MANY_LOGS {
+        return Ok(None);
+    }
+    let made = write_before_change(store, stem, &folder.join(UPDATE_FOLDER));
+    made.map(Some).map_err(|error| {
+        let message = format!("Could not make the safety backup, so nothing changed. {}", error.message);
+        ApiError::new("backup.beforeChange", 500, message)
+    })
+}
+
+fn write_before_change(store: &Store, stem: &Stem, backups: &Path) -> Result<PathBuf> {
+    fs::create_dir_all(backups).map_err(internal)?;
+    let part = backups.join("before-change.part");
+    let _ = fs::remove_file(&part);
+    copy_open(store, stem, &part)?.close().map_err(|(_, error)| internal(error))?;
+    let done = backups.join(format!("{CHANGE_PREFIX}{}{EXTENSION}", Utc::now().format(TIME)));
+    fs::rename(&part, &done).map_err(internal)?;
+    let found = saved(backups, CHANGE_PREFIX);
+    let old = found.iter().filter(|path| **path != done).rev().skip(CHANGE_BACKUPS - 1);
+    old.for_each(|path| drop(fs::remove_file(path)));
+    Ok(done)
 }
 
 /// Adds the tables that make a copy of the database a backup.
@@ -162,7 +202,7 @@ pub fn before_update(folder: &Path) -> Result<Option<PathBuf>> {
     }
     db.close().map_err(|(_, error)| internal(error))?;
     let versions = format!("-v{version}-{stem_version}.ntbackup");
-    let done = backups.join(format!("{UPDATE_PREFIX}{}{versions}", Utc::now().format("%Y-%m-%d-%H%M%S-%3f")));
+    let done = backups.join(format!("{UPDATE_PREFIX}{}{versions}", Utc::now().format(TIME)));
     fs::rename(&part, &done).map_err(internal)?;
     remove_old(&backups, &versions);
     Ok(Some(done))
@@ -183,6 +223,12 @@ fn saved(backups: &Path, prefix: &str) -> Vec<PathBuf> {
 /// The day in the name of a backup that the server made.
 fn day_of(path: &Path, prefix: &str) -> Option<NaiveDate> {
     path.file_name()?.to_str()?.strip_prefix(prefix)?.get(..10)?.parse().ok()
+}
+
+/// The moment in the name of a backup. A weekly backup has only a day.
+fn moment_of(path: &Path, prefix: &str) -> Option<DateTime<Utc>> {
+    let text = path.file_name()?.to_str()?.strip_prefix(prefix)?.get(..21)?;
+    NaiveDateTime::parse_from_str(text, TIME).ok().map(|moment| moment.and_utc())
 }
 
 /// Makes a backup with the images when the newest weekly one is a week old. Data without logs makes
@@ -246,18 +292,24 @@ pub fn list(folder: &Path) -> Value {
         saved(&backups, prefix).into_iter().filter_map(move |path| {
             let day = day_of(&path, prefix)?;
             let bytes = fs::metadata(&path).ok()?.len();
-            Some((day, json!({ "name": path.file_name()?.to_str()?, "kind": kind, "day": day.to_string(), "bytes": bytes })))
+            let at = moment_of(&path, prefix);
+            let backup = json!({
+                "name": path.file_name()?.to_str()?, "kind": kind, "day": day.to_string(),
+                "at": at.as_ref().map(date_text), "bytes": bytes,
+            });
+            Some(((day, at), backup))
         })
     };
-    let mut found: Vec<(NaiveDate, Value)> = of("weekly", WEEKLY_PREFIX).chain(of("update", UPDATE_PREFIX)).collect();
-    found.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
+    let found = of("weekly", WEEKLY_PREFIX).chain(of("update", UPDATE_PREFIX)).chain(of("change", CHANGE_PREFIX));
+    let mut found: Vec<_> = found.collect();
+    found.sort_by_key(|(time, _)| std::cmp::Reverse(*time));
     found.into_iter().map(|(_, backup)| backup).collect()
 }
 
 /// Reads one of the backups in `list`. Another name gives an error, so a request cannot read other files.
 pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
     let backups = folder.join(UPDATE_FOLDER);
-    let found = [WEEKLY_PREFIX, UPDATE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
+    let found = [WEEKLY_PREFIX, UPDATE_PREFIX, CHANGE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
     let path = found.into_iter().find(|path| path.file_name().is_some_and(|own| own == name));
     let path = path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))?;
     fs::read(path).map_err(internal)
@@ -492,6 +544,36 @@ mod tests {
         for wrong in ["mine.ntbackup", "../nihongotracker.db", "weekly-2026-01-01.ntbackup"] {
             assert_eq!(read_saved(&data, wrong).unwrap_err().code, "backup.notFound");
         }
+    }
+
+    #[test]
+    fn makes_a_backup_before_a_change_of_many_logs() {
+        let data = folder();
+        let backups = data.join(UPDATE_FOLDER);
+        let mut store = Store::in_memory().unwrap();
+        store.set_sync_info(&[("token", Some("secret-token"))]).unwrap();
+        let stem = Stem::in_memory();
+        let made = |logs| before_change(&store, &stem, &data, logs);
+        assert!(made(MANY_LOGS).unwrap().is_none(), "a small change makes none");
+
+        fs::create_dir_all(&backups).unwrap();
+        for year in 2001..=2007 {
+            fs::write(backups.join(format!("{CHANGE_PREFIX}{year}-01-01-100000-000{EXTENSION}")), b"x").unwrap();
+        }
+        fs::write(backups.join("weekly-2001-01-01.ntbackup"), b"x").unwrap();
+        fs::write(backups.join("before-update-2001-01-01-100000-000-v3-1.ntbackup"), b"x").unwrap();
+        let path = made(MANY_LOGS + 1).unwrap().unwrap();
+        assert!(!fs::read(&path).unwrap().windows(12).any(|part| part == b"secret-token"), "the token stays out");
+        check(&path).unwrap();
+        let list = list(&data);
+        let of = |kind: &str| list.as_array().unwrap().iter().filter(|backup| backup["kind"] == kind).count();
+        assert_eq!((of("change"), of("weekly"), of("update")), (CHANGE_BACKUPS, 1, 1), "the kinds do not remove each other");
+        assert_eq!(list[0]["name"], path.file_name().unwrap().to_str().unwrap(), "the newest is first");
+        assert_eq!(list[1]["at"], "2007-01-01T10:00:00.000Z");
+
+        fs::remove_dir_all(&backups).unwrap();
+        fs::write(&backups, b"").unwrap();
+        assert_eq!(made(MANY_LOGS + 1).unwrap_err().code, "backup.beforeChange");
     }
 
     #[test]

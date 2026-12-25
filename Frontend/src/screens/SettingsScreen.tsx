@@ -738,6 +738,8 @@ function SettingsScreen() {
             'user',
             'ImmersionList',
             'userStats',
+            // A large import makes a backup first.
+            'savedBackups',
           ].includes(query.queryKey[0] as string);
         },
       });
