@@ -29,8 +29,8 @@ test('tries a failed backup again', async ({ page }) => {
   await page.route('**/api/backup/weekly', (route) =>
     route.fulfill({
       json: route.request().method() === 'POST'
-        ? { problem: null, newest: '2026-12-24' }
-        : { problem: 'Backup failed: No space left on device', newest: '2026-12-10' },
+        ? { problem: null, newest: '2026-12-24', copy: null, canPickFolder: false }
+        : { problem: 'Backup failed: No space left on device', newest: '2026-12-10', copy: null, canPickFolder: false },
     }));
   await page.goto('/check-up');
   const row = page.locator('section li').filter({ hasText: 'Weekly backup' });

@@ -1,22 +1,23 @@
 //! The CSV export, the import of log files, and backups.
+use std::sync::Mutex;
 use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, Multipart, Path, Request, State};
 use axum::http::header;
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
 use tokio::time::timeout;
 
-use super::{is_from_app, App};
+use super::{is_from_app, App, BackupProblem, Body};
 use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::new_id;
 use crate::status::LISTED;
-use crate::{backup, log_export, log_import, user};
+use crate::{backup, foreground, log_export, log_import, user};
 
 /// The time for the titles of imported logs. A log without its title still imports.
 const TITLES_TIMEOUT: Duration = Duration::from_secs(60);
@@ -112,10 +113,46 @@ async fn saved_backups(State(app): State<App>) -> Json<Value> {
 
 /// The state of the weekly backup, for the check-up page.
 fn weekly_state(app: &App) -> Value {
+    let message = |problem: &Mutex<Option<BackupProblem>>| {
+        let problem = problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        problem.as_ref().map(|problem| problem.message.clone())
+    };
+    let (problem, copy_problem) = (message(&app.backup_problem), message(&app.copy_problem));
+    let store = app.store();
+    let copy = backup::copy_folder(&store).map(|folder| {
+        json!({ "folder": folder, "newest": backup::newest_copy(&store), "problem": copy_problem })
+    });
     json!({
-        "problem": app.backup_problem().as_ref().map(|problem| &problem.message),
+        "problem": problem,
         "newest": backup::newest_weekly(&app.data_folder()),
+        "copy": copy,
+        "canPickFolder": foreground::CAN_PICK,
     })
+}
+
+/// Sets the folder for the copies of the weekly backups, and copies the newest one at once. With
+/// `null`, the copies stop.
+async fn set_copy_folder(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let folder = body["folder"].as_str().map(str::trim).filter(|folder| !folder.is_empty()).map(String::from);
+    let own = app.clone();
+    let saved = tokio::task::spawn_blocking(move || {
+        if let Some(folder) = &folder {
+            backup::check_copy_folder(&own.data_folder(), folder)?;
+        }
+        backup::set_copy_folder(&mut own.store(), folder.as_deref())?;
+        if let Err(error) = own.copy_backup() {
+            crate::problems::report(format!("The copy of the weekly backup failed: {error}"));
+        }
+        Ok::<(), ApiError>(())
+    });
+    saved.await.map_err(backup::internal)??;
+    Ok(Json(weekly_state(&app)))
+}
+
+/// Opens the folder dialog of the system on this computer.
+async fn pick_folder() -> Json<Value> {
+    let path = tokio::task::spawn_blocking(foreground::pick_folder).await.ok().flatten();
+    Json(json!({ "path": path }))
 }
 
 async fn weekly_status(State(app): State<App>) -> Json<Value> {
@@ -125,10 +162,7 @@ async fn weekly_status(State(app): State<App>) -> Json<Value> {
 /// Tries the weekly backup again. The answer has the problem when it fails again.
 async fn retry_weekly(State(app): State<App>) -> Json<Value> {
     let own = app.clone();
-    let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
-    if let Ok(Err(error)) = made {
-        crate::problems::report(format!("The weekly backup failed: {error}"));
-    }
+    let _ = tokio::task::spawn_blocking(move || own.run_backups()).await;
     Json(weekly_state(&app))
 }
 
@@ -152,6 +186,8 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/backup", get(backup_file).post(restore).layer(DefaultBodyLimit::max(backup::MAX_BYTES)))
         .route("/backup/weekly", get(weekly_status).post(retry_weekly))
+        .route("/backup/folder", put(set_copy_folder))
+        .route("/backup/folder/pick", post(pick_folder))
         .route("/backup/saved", get(saved_backups))
         .route("/backup/saved/{name}", post(restore_saved))
         .layer(from_fn(only_this_computer))

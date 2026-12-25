@@ -11,6 +11,7 @@ import { formatDateInTimezone } from '../../utils/timezone';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
 import { useTimezone } from '../../hooks/useTimezone';
 import QueryError from '../ui/QueryError';
+import BackupCopy from './BackupCopy';
 
 const dayText = (day: string) =>
   formatDateInTimezone(`${day}T00:00:00Z`, 'UTC', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -166,6 +167,7 @@ export default function BackupSection() {
           </ul>
         )}
       </section>
+      <BackupCopy dayText={dayText} />
     </div>
   );
 }

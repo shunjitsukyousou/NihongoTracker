@@ -15,6 +15,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import {
   checkAnki,
   checkBackup,
+  checkBackupCopy,
   checkPhone,
   checkSource,
   checkSync,
@@ -109,6 +110,7 @@ export default function CheckUpScreen() {
 
   const checks = {
     backup: isComputer ? resultOf(backup, (status) => checkBackup(status, dayText)) : undefined,
+    copy: isComputer ? resultOf(backup, (status) => checkBackupCopy(status.copy, dayText)) : undefined,
     sync: isComputer ? resultOf(sync, (status) => checkSync(status, agoText)) : undefined,
     phone: phone.data ? checkPhone(phone.data) : undefined,
     anki: resultOf(anki, checkAnki),
@@ -152,6 +154,18 @@ export default function CheckUpScreen() {
                 )}
                 <Link to="/settings?tab=advanced" className={linkClass}>
                   Backups
+                </Link>
+              </CheckRow>
+            )}
+            {checks.copy !== undefined && (
+              <CheckRow name="Copy of the backup" check={checks.copy}>
+                {checks.copy?.state === 'problem' && (
+                  <Button size="sm" variant="primary" loading={retryBackup.isPending} onClick={() => retryBackup.mutate()}>
+                    Try again
+                  </Button>
+                )}
+                <Link to="/settings?tab=advanced" className={linkClass}>
+                  Folder
                 </Link>
               </CheckRow>
             )}

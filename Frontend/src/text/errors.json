@@ -222,7 +222,9 @@
     "notFound": "This backup does not exist anymore",
     "beforeChange": "The app could not make a safety backup, so nothing changed. Check the free space of the disk.",
     "invalidFile": "This file is not a NihongoTracker backup",
-    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
+    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version.",
+    "folderNotFound": "This folder does not exist. Write its full path.",
+    "folderInData": "Choose a folder outside the data folder of the app"
   },
   "sync": {
     "failed": "The sync with GitHub failed: {{message}}",

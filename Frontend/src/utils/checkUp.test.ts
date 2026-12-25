@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { checkAnki, checkBackup, checkPhone, checkSource, checkSync } from './checkUp';
+import { checkAnki, checkBackup, checkBackupCopy, checkPhone, checkSource, checkSync } from './checkUp';
 
 const same = (text: string) => text;
 const sync = { connected: true, repository: 'me/data', lastSyncAt: 'today', lastError: null, pending: 0, syncing: false };
@@ -11,6 +11,16 @@ test('a failed backup says when the last good one was', () => {
     state: 'problem', text: 'Backup failed: no space. The newest one is from 2026-12-20.',
   });
   expect(checkBackup({ problem: null, newest: null }, same).state).toBe('ok');
+});
+
+test('a failed copy of the backup is a problem of its own', () => {
+  expect(checkBackupCopy(null, same).state).toBe('off');
+  const copy = { folder: 'E:\\Backup', newest: '2026-12-20', problem: null };
+  expect(checkBackupCopy(copy, same)).toEqual({ state: 'ok', text: 'The newest copy is from 2026-12-20.' });
+  expect(checkBackupCopy({ ...copy, newest: null }, same)).toEqual({ state: 'ok', text: 'There is no copy yet.' });
+  expect(checkBackupCopy({ ...copy, problem: 'The folder is not there' }, same)).toMatchObject({
+    state: 'problem', text: 'The folder is not there. The newest copy is from 2026-12-20.',
+  });
 });
 
 test('a part that the owner does not use is off, not broken', () => {

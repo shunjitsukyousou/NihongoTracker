@@ -307,3 +307,54 @@ async fn a_change_of_many_logs_makes_a_backup_first() {
     assert_eq!(logs().await.as_array().unwrap().len(), 22, "the backup has the deleted logs");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[tokio::test]
+async fn copies_the_weekly_backup_to_another_folder() {
+    let (state, app, folder) = app_with_folder().await;
+    let drive = folder.with_extension("drive");
+    std::fs::create_dir_all(&drive).unwrap();
+    let set = |path: &std::path::Path| call(&app, "PUT", "/backup/folder", json!({ "folder": path.to_str() }));
+    assert_eq!(set(&drive.join("missing")).await.1["code"], "backup.folderNotFound");
+    assert_eq!(set(std::path::Path::new("relative")).await.1["code"], "backup.folderNotFound");
+    assert_eq!(set(&folder).await.1["code"], "backup.folderInData");
+    assert!(get(&app, "/backup/weekly").await["copy"].is_null());
+
+    let (status, answer) = set(&drive).await;
+    assert_eq!((status, &answer["copy"]["newest"]), (200, &json!(null)), "there is no backup to copy yet");
+    let copies = || -> Vec<String> {
+        let own = std::fs::read_dir(&drive).unwrap().next().unwrap().unwrap().path();
+        let mut names: Vec<String> =
+            std::fs::read_dir(own).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into()).collect();
+        names.sort();
+        names
+    };
+    for day in ["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29"] {
+        assert!(state.weekly_backup(day.parse().unwrap()).unwrap().is_some());
+        state.copy_backup().unwrap();
+        assert_eq!(get(&app, "/backup/weekly").await["copy"]["newest"], day);
+    }
+    assert_eq!(copies().len(), 4, "the newest four stay");
+    assert_eq!(copies()[3], "weekly-2026-11-29.ntbackup");
+
+    let gone = drive.with_extension("gone");
+    std::fs::rename(&drive, &gone).unwrap();
+    state.copy_backup().expect("nothing new to copy, so a drive that is away is fine");
+    assert!(state.weekly_backup("2026-12-06".parse().unwrap()).unwrap().is_some(), "the backup in the data folder works");
+    assert!(state.copy_backup().is_err());
+    assert!(state.copy_backup().is_err());
+    assert!(!drive.exists(), "a missing drive does not become a folder");
+    let status = get(&app, "/backup/weekly").await;
+    assert_eq!((&status["problem"], &status["copy"]["newest"]), (&json!(null), &json!("2026-11-29")));
+    assert!(status["copy"]["problem"].as_str().unwrap().contains("is not there"), "{status}");
+    let list = get(&app, "/notifications/list").await;
+    assert_eq!((&list["total"], &list["items"][0]["label"]), (&json!(1), &json!("The copy of the weekly backup failed")));
+
+    std::fs::rename(&gone, &drive).unwrap();
+    state.copy_backup().unwrap();
+    assert_eq!(get(&app, "/notifications/list").await["total"], 0);
+    assert_eq!(get(&app, "/backup/weekly").await["copy"]["problem"], json!(null));
+    let (_, answer) = call(&app, "PUT", "/backup/folder", json!({ "folder": null })).await;
+    assert!(answer["copy"].is_null());
+    assert_eq!(copies().len(), 4, "the copies stay");
+    let _ = (std::fs::remove_dir_all(&folder), std::fs::remove_dir_all(&drive));
+}

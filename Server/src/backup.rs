@@ -38,8 +38,11 @@ const CHANGE_BACKUPS: usize = 5;
 const MANY_LOGS: usize = 20;
 /// The time in the name of a backup, in UTC.
 const TIME: &str = "%Y-%m-%d-%H%M%S-%3f";
-/// The entity type of the notification about a weekly backup that failed.
-const FAILURE: &str = "backup_failure";
+/// The value of the sync with the folder for copies. These values stay on this computer, and a restore
+/// keeps them.
+const COPY_FOLDER: &str = "backupFolder";
+/// The name of the last weekly backup in that folder.
+const COPIED: &str = "backupCopied";
 const WEEKLY_BACKUPS: usize = 4;
 const WEEK: i64 = 7;
 const EXTENSION: &str = ".ntbackup";
@@ -248,9 +251,7 @@ pub fn weekly(store: &Store, stem: &Stem, uploads: &Path, folder: &Path, today: 
     fs::write(&part, create(store, stem, uploads)?).map_err(internal)?;
     let done = backups.join(format!("{WEEKLY_PREFIX}{today}{EXTENSION}"));
     fs::rename(&part, &done).map_err(internal)?;
-    let found = saved(&backups, WEEKLY_PREFIX);
-    let old = found.iter().filter(|path| **path != done).rev().skip(WEEKLY_BACKUPS - 1);
-    old.for_each(|path| drop(fs::remove_file(path)));
+    keep_newest_weeks(&backups, &done);
     Ok(Some(done))
 }
 
@@ -259,20 +260,103 @@ pub fn newest_weekly(folder: &Path) -> Option<NaiveDate> {
     saved(&folder.join(UPDATE_FOLDER), WEEKLY_PREFIX).pop().and_then(|path| day_of(&path, WEEKLY_PREFIX))
 }
 
-/// Tells the owner that the weekly backup failed. It is due again each hour, so one that the owner
+/// The folder for the copies of the weekly backups.
+pub fn copy_folder(store: &Store) -> Option<String> {
+    store.sync_info(COPY_FOLDER)
+}
+
+/// The day of the last weekly backup in the folder for copies.
+pub fn newest_copy(store: &Store) -> Option<NaiveDate> {
+    day_of(Path::new(&store.sync_info(COPIED)?), WEEKLY_PREFIX)
+}
+
+/// Checks a folder for copies. A folder in the data folder does not help when the disk fails.
+pub fn check_copy_folder(data: &Path, folder: &str) -> Result<()> {
+    let path = Path::new(folder);
+    let real = path.canonicalize().ok().filter(|real| path.is_absolute() && real.is_dir());
+    let real = real.ok_or_else(|| ApiError::new("backup.folderNotFound", 400, "This folder does not exist"))?;
+    if data.canonicalize().is_ok_and(|data| real.starts_with(data)) {
+        return Err(ApiError::new("backup.folderInData", 400, "Choose a folder outside the data folder"));
+    }
+    Ok(())
+}
+
+/// Sets the folder for copies. `None` stops them, and the copies stay where they are.
+pub fn set_copy_folder(store: &mut Store, folder: Option<&str>) -> Result<()> {
+    store.set_sync_info(&[(COPY_FOLDER, folder), (COPIED, None)])
+}
+
+/// The newest weekly backup and the folder for its copy, when the folder does not have it yet.
+pub fn missing_copy(store: &Store, data: &Path) -> Option<(PathBuf, String)> {
+    let folder = copy_folder(store)?;
+    let newest = saved(&data.join(UPDATE_FOLDER), WEEKLY_PREFIX).pop()?;
+    let is_new = store.sync_info(COPIED).as_deref() != newest.file_name()?.to_str();
+    is_new.then_some((newest, folder))
+}
+
+/// Two computers can use the same folder, so each one has a folder of its own in it.
+fn computer_folder() -> String {
+    let name = ["COMPUTERNAME", "HOSTNAME"].iter().find_map(|name| std::env::var(name).ok()).unwrap_or_default();
+    let name: String = name.chars().filter(|char| char.is_alphanumeric() || "-_".contains(*char)).collect();
+    if name.is_empty() { "NihongoTracker".into() } else { format!("NihongoTracker-{name}") }
+}
+
+/// Copies a weekly backup to the folder of the owner, and keeps the newest four there. A drive can
+/// answer slowly, so do not hold the store.
+pub fn copy_to_folder(backup: &Path, folder: &str) -> Result<()> {
+    let failed = |error: std::io::Error| ApiError::new("common.internal", 500, format!("The copy to {folder} failed: {error}"));
+    // A missing drive must not become a new folder on another one.
+    if !Path::new(folder).is_dir() {
+        return Err(ApiError::new("backup.folderNotFound", 400, format!("The folder {folder} is not there")));
+    }
+    let folder = Path::new(folder).join(computer_folder());
+    fs::create_dir_all(&folder).map_err(failed)?;
+    let part = folder.join("weekly.part");
+    fs::copy(backup, &part).map_err(failed)?;
+    let done = folder.join(backup.file_name().unwrap_or_default());
+    fs::rename(&part, &done).map_err(failed)?;
+    keep_newest_weeks(&folder, &done);
+    Ok(())
+}
+
+/// Remembers a finished copy, if the owner did not change the folder during it.
+pub fn note_copy(store: &mut Store, backup: &Path, folder: &str) -> Result<()> {
+    if copy_folder(store).as_deref() != Some(folder) {
+        return Ok(());
+    }
+    store.set_sync_info(&[(COPIED, backup.file_name().and_then(|name| name.to_str()))])
+}
+
+fn keep_newest_weeks(backups: &Path, done: &Path) {
+    let found = saved(backups, WEEKLY_PREFIX);
+    let old = found.iter().filter(|path| *path != done).rev().skip(WEEKLY_BACKUPS - 1);
+    old.for_each(|path| drop(fs::remove_file(path)));
+}
+
+/// A part of the backups that can fail by itself.
+pub struct Job {
+    title: &'static str,
+    /// The entity type of the notification about a failure.
+    failure: &'static str,
+}
+
+pub const WEEKLY: Job = Job { title: "The weekly backup failed", failure: "backup_failure" };
+pub const COPY: Job = Job { title: "The copy of the weekly backup failed", failure: "backup_copy_failure" };
+
+/// Tells the owner that a backup failed. It is due again each hour, so one that the owner
 /// did not delete yet stays the only one.
-pub fn note_failure(store: &mut Store, error: &ApiError, now: DateTime<Utc>) -> Result<()> {
-    if store.documents(Kind::Notification).any(|item| item["entityType"] == FAILURE) {
+pub fn note_failure(store: &mut Store, job: &Job, error: &ApiError, now: DateTime<Utc>) -> Result<()> {
+    if store.documents(Kind::Notification).any(|item| item["entityType"] == job.failure) {
         return Ok(());
     }
     let new = notifications::New {
         kind: "system",
-        title: "The weekly backup failed".into(),
+        title: job.title.into(),
         title_key: None,
         body: Some(error.message.clone()),
         body_key: None,
         link: Some("/check-up".into()),
-        entity_type: Some(FAILURE),
+        entity_type: Some(job.failure),
         entity_id: None,
         meta: serde_json::Map::new(),
         expire_at: None,
@@ -281,8 +365,8 @@ pub fn note_failure(store: &mut Store, error: &ApiError, now: DateTime<Utc>) -> 
 }
 
 /// Removes the notification of a failure, because the backup works again.
-pub fn forget_failure(store: &mut Store) -> Result<()> {
-    notifications::delete_of(store, FAILURE)
+pub fn forget_failure(store: &mut Store, job: &Job) -> Result<()> {
+    notifications::delete_of(store, job.failure)
 }
 
 /// The backups that the server made by itself, newest first.
