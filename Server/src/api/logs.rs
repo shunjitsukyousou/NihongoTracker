@@ -11,7 +11,7 @@ use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::has_language;
-use crate::log::{is_id, new_id, parse_date, Log, DIFFICULTY_PENDING, LOG_TYPES};
+use crate::log::{is_id, new_id, next_moment, parse_date, Log, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
@@ -352,7 +352,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         return Ok(Json(saved?));
     }
 
-    let now = Utc::now();
+    let now = next_moment();
     let unknown_date = body["unknownDate"].as_bool().unwrap_or(false);
     let date = if unknown_date { None } else { read_date(&body)? };
     let mut log = Log {

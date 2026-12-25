@@ -1,4 +1,7 @@
-use chrono::{DateTime, NaiveDate, SecondsFormat, TimeZone, Utc};
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use chrono::{DateTime, NaiveDate, SecondsFormat, SubsecRound, TimeZone, Utc};
 use rand::RngCore;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -46,6 +49,21 @@ pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     }
     let day: NaiveDate = value.parse().ok()?;
     Some(Utc.from_utc_datetime(&day.and_hms_opt(0, 0, 0)?))
+}
+
+/// The moment of a new log. It has only the milliseconds that the database keeps, and no two calls give
+/// the same one. Without this, two logs of one millisecond can change their order after a restart.
+pub fn next_moment() -> DateTime<Utc> {
+    static LAST: Mutex<Option<DateTime<Utc>>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    loop {
+        let now = Utc::now().trunc_subsecs(3);
+        if last.replace(now) != Some(now) {
+            return now;
+        }
+        // A later moment than the clock would count as the future, so wait for it.
+        std::thread::sleep(Duration::from_micros(200));
+    }
 }
 
 pub fn date_text(date: &DateTime<Utc>) -> String {
