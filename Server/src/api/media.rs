@@ -283,7 +283,7 @@ pub async fn unlist(
     if hidden {
         store.apply(changes)?;
     } else {
-        logs::remove(&mut store, logs, changes)?;
+        logs::remove(&app, &mut store, logs, changes)?;
     }
     Ok(Json(json!({
         "mediaId": id, "type": kind, "deletedLogs": if hidden { 0 } else { count }, "hidden": hidden,

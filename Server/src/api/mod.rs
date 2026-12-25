@@ -188,6 +188,12 @@ impl App {
         self.uploads.parent().map(PathBuf::from).unwrap_or_default()
     }
 
+    /// Makes a backup before a change of many logs. Call it after all checks and before the save. On an
+    /// error, stop the change.
+    fn back_up_before(&self, store: &Store, logs: usize) -> Result<()> {
+        crate::backup::before_change(store, &self.stem, &self.data_folder(), logs).map(drop)
+    }
+
     /// Makes the weekly backup when it is due. Returns its file. A failure makes a notification, and
     /// the next good check removes it.
     pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
@@ -636,7 +642,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
         let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         (user::day_rule(&store), goals::week_starts_on(&store))
     };
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar)))
+    let own = app.clone();
+    let before_many = move |logs| own.back_up_before(&own.store(), logs);
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

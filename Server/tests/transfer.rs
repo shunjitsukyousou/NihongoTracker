@@ -274,3 +274,36 @@ async fn the_owner_tries_a_failed_backup_again() {
     assert_eq!(download(&app, "/backup/weekly", Some("https://example.com")).await.0, 403);
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[tokio::test]
+async fn a_change_of_many_logs_makes_a_backup_first() {
+    let (_state, app, folder) = app_with_folder().await;
+    let backups = || async { get(&app, "/backup/saved").await.as_array().unwrap().len() };
+    let rows: String = (1..=21).map(|time| format!("2026-01-02,audio,{time}\n")).collect();
+    let text = format!("date,type,time\n{rows}");
+    // A file with the name of the folder stops the backup.
+    std::fs::write(folder.join("backups"), "").unwrap();
+    let (status, error) = import(&app, None, &text).await;
+    assert_eq!((status, &error["code"]), (500, &json!("backup.beforeChange")));
+    let logs = || async { get(&app, "/users/learner/logs?limit=0").await };
+    assert_eq!(logs().await.as_array().unwrap().len(), 1, "nothing changed");
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    assert_eq!(import(&app, None, &text).await.0, 200);
+    assert_eq!(backups().await, 1);
+    assert_eq!(import(&app, None, &text).await.0, 200);
+    assert_eq!(backups().await, 1, "an import without new logs makes none");
+
+    let all = logs().await;
+    let ids: Vec<Value> = all.as_array().unwrap().iter().map(|log| log["_id"].clone()).collect();
+    let edit = |ids: &[Value]| json!({ "ids": ids, "updates": { "description": "x" } });
+    assert_eq!(call(&app, "PATCH", "/logs/bulk", edit(&ids[..20])).await.0, 200);
+    assert_eq!(backups().await, 1, "a small change makes none");
+    assert_eq!(call(&app, "PATCH", "/logs/bulk", edit(&ids)).await.0, 200);
+    assert_eq!(call(&app, "DELETE", "/logs/bulk", json!({ "ids": ids })).await.0, 200);
+    let saved = get(&app, "/backup/saved").await;
+    assert_eq!((saved.as_array().unwrap().len(), &saved[0]["kind"]), (3, &json!("change")));
+    let path = format!("/backup/saved/{}", saved[0]["name"].as_str().unwrap());
+    assert_eq!(call(&app, "POST", &path, json!({})).await.0, 200);
+    assert_eq!(logs().await.as_array().unwrap().len(), 22, "the backup has the deleted logs");
+    let _ = std::fs::remove_dir_all(&folder);
+}

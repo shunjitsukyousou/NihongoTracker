@@ -33,8 +33,8 @@ test('restores a backup', async ({ page, request }) => {
 test('restores an automatic backup', async ({ page }) => {
   const name = 'weekly-2026-12-20.ntbackup';
   await page.route('**/api/backup/saved', (route) => route.fulfill({ json: [
-    { name, kind: 'weekly', day: '2026-12-20', bytes: 2_621_440 },
-    { name: 'before-update-2026-12-01-100000-000-v3-1.ntbackup', kind: 'update', day: '2026-12-01', bytes: 10 },
+    { name, kind: 'weekly', day: '2026-12-20', at: null, bytes: 2_621_440 },
+    { name: 'before-update-2026-12-01-100000-000-v3-1.ntbackup', kind: 'update', day: '2026-12-01', at: '2026-12-01T10:00:00.000Z', bytes: 10 },
   ] }));
   let restored = '';
   await page.route('**/api/backup/saved/*', (route) => {
@@ -50,6 +50,22 @@ test('restores an automatic backup', async ({ page }) => {
   await page.getByRole('button', { name: 'Replace my data' }).click();
   await reload;
   expect(restored).toContain(`/api/backup/saved/${name}`);
+});
+
+test('makes a backup before a delete of many logs', async ({ page, request }) => {
+  for (let time = 1; time <= 21; time++) await addLog(request, { type: 'audio', time });
+  const added: { _id: string }[] = await (await request.get('/api/users/learner/logs?limit=0')).json();
+  const ids = added.map((log) => log._id);
+  expect((await request.delete('/api/logs/bulk', { data: { ids } })).ok()).toBe(true);
+  await page.goto('/settings?tab=advanced');
+  const list = page.getByRole('region', { name: 'Automatic backups' });
+  await expect(list.getByText('Before a change of many logs, without images')).toBeVisible();
+  const reload = page.waitForEvent('load');
+  await list.getByRole('button', { name: /^Restore the backup of/ }).click();
+  await page.getByRole('button', { name: 'Replace my data' }).click();
+  await reload;
+  const logs = await (await request.get('/api/users/learner/logs?limit=0')).json();
+  expect(logs).toHaveLength(21);
 });
 
 test('downloads the logs of both sides and the exercises as CSV', async ({ page, request }) => {

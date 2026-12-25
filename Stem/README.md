@@ -66,6 +66,7 @@ cargo clippy --all-targets
 - `Place::exercise_id` makes the ID of an exercise from its resource, section, and number. So the same number is the same exercise on all computers. Never change this function.
 - An exercise without a number has a text. A later try of it names `exerciseId`.
 - `startedAt` and `endedAt` of a log are the real moments of the problem timer, and `dayOnly` marks a chosen day without a time. They follow the rules of the language logs in `Server/README.md`.
+- `/logs/bulk` calls the guard of the host (`Stem::with_guard`) before it saves, with the number of logs. `Server/` makes a backup there, and its error stops the change. The guard locks the store, so the handler does not hold it.
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - A wrong attempt can have a `cause`: `concept`, `calculation`, or `misread`. A change to right removes it. `/stats` counts the wrong tries and their time by cause, and it gives the tries without one as null.
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.

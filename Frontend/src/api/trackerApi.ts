@@ -337,9 +337,11 @@ export async function downloadBackupFn() {
 /** A backup that the server made by itself. */
 export interface SavedBackup {
   name: string;
-  kind: 'weekly' | 'update';
+  kind: 'weekly' | 'update' | 'change';
   /** Such as `2026-12-31`. */
   day: string;
+  /** The moment of the backup. A weekly one has only the day. */
+  at: string | null;
   bytes: number;
 }
 

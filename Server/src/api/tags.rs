@@ -75,6 +75,7 @@ pub async fn delete(State(app): State<App>, Path(id): Path<String>) -> Result<Js
             Change::PutLog(Box::new(log))
         })
         .collect();
+    app.back_up_before(&store, changes.len())?;
     changes.push(Change::Delete(Kind::Tag, id));
     store.apply(changes)?;
     Ok(Json(json!({ "message": "Tag deleted successfully" })))

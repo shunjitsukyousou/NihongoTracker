@@ -70,7 +70,9 @@ pub async fn unfinish(State(app): State<App>, Path(id): Path<String>) -> Result<
 }
 
 pub async fn delete_route(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    vn_routes::delete(&mut app.store(), &id)?;
+    let mut store = app.store();
+    app.back_up_before(&store, vn_routes::logs_of_route(&store, &id).count())?;
+    vn_routes::delete(&mut store, &id)?;
     Ok(Json(json!({ "message": "Route deleted" })))
 }
 

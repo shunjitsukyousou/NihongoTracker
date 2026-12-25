@@ -446,7 +446,7 @@ fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
 }
 
 /// Saves edited logs with new XP, statuses, and titles.
-fn save_edits(store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Result<Vec<Log>> {
+fn save_edits(app: &App, store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Result<Vec<Log>> {
     let now = Utc::now();
     for (old, new) in before.iter().zip(after.iter_mut()) {
         new.validate()?;
@@ -465,6 +465,7 @@ fn save_edits(store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Resul
     let mut changes: Vec<Change> = after.iter().map(|log| Change::PutLog(Box::new(log.clone()))).collect();
     changes.extend(status::after_change(store, &before, &after));
     changes.extend(unlogged_media(store, &before, &after));
+    app.back_up_before(store, after.len())?;
     store.apply(changes)?;
     Ok(after)
 }
@@ -516,7 +517,7 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     if let Some(marks) = marks {
         log.checked = marks;
     }
-    let saved = save_edits(&mut store, vec![before], vec![log])?;
+    let saved = save_edits(&app, &mut store, vec![before], vec![log])?;
     Ok(Json(serde_json::to_value(&saved[0])?))
 }
 
@@ -597,7 +598,7 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         patch.iter().for_each(|change| change(log));
         log_check::forget_marks(old, log);
     }
-    let saved = save_edits(&mut store, before, after)?;
+    let saved = save_edits(&app, &mut store, before, after)?;
     Ok(Json(json!({ "updatedCount": saved.len() })))
 }
 
@@ -609,11 +610,12 @@ pub(crate) fn remove_changes(store: &Store, logs: &[Log]) -> Vec<Change> {
 }
 
 /// Deletes logs with everything that belongs to them. `more` are changes of the same save.
-pub(super) fn remove(store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
+pub(super) fn remove(app: &App, store: &mut Store, logs: Vec<Log>, more: Vec<Change>) -> Result<()> {
     let mut changes = remove_changes(store, &logs);
     changes.extend(status::after_change(store, &logs, &[]));
     changes.extend(unlogged_media(store, &logs, &[]));
     changes.extend(more);
+    app.back_up_before(store, logs.len())?;
     store.apply(changes)
 }
 
@@ -621,7 +623,7 @@ pub async fn delete(State(app): State<App>, Path(id): Path<String>) -> Result<St
     let mut store = app.store();
     let missing = || ApiError::new("log.notFoundOrForbidden", 404, "Log not found or not authorized");
     let log = store.log(&id).cloned().ok_or_else(missing)?;
-    remove(&mut store, vec![log], Vec::new())?;
+    remove(&app, &mut store, vec![log], Vec::new())?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -633,7 +635,7 @@ pub async fn delete_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         return Err(ApiError::new("log.noneFoundOrForbidden", 404, "No logs found or not authorized"));
     }
     let count = logs.len();
-    remove(&mut store, logs, Vec::new())?;
+    remove(&app, &mut store, logs, Vec::new())?;
     Ok(Json(json!({ "deletedCount": count })))
 }
 

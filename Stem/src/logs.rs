@@ -297,8 +297,8 @@ fn read_many(store: &Store, body: &Value) -> Result<Vec<Log>> {
     ids.iter().map(|id| find(store, id).cloned()).collect()
 }
 
-/// Sets the date of logs, or adds topics to them. Returns the number of logs.
-pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
+/// The changes that set the date of logs, or add topics to them, with the number of logs.
+pub fn edits(store: &Store, body: &Value) -> Result<(Vec<Change>, usize)> {
     let logs = read_many(store, body)?;
     let updates = &body["updates"];
     let date = updates.get("date").map(input::date).transpose()?;
@@ -322,16 +322,13 @@ pub fn update_many(store: &mut Store, body: &Value) -> Result<usize> {
         changes.extend(keep_rows(store, &log).changes);
         changes.push(Change::put(log));
     }
-    store.apply(changes)?;
-    Ok(count)
+    Ok((changes, count))
 }
 
-/// Deletes logs with their attempts. Returns the number of logs.
-pub fn delete_many(store: &mut Store, body: &Value) -> Result<usize> {
+/// The changes that delete logs with their attempts, with the number of logs.
+pub fn removals(store: &Store, body: &Value) -> Result<(Vec<Change>, usize)> {
     let logs = read_many(store, body)?;
-    let count = logs.len();
-    store.apply(removal(store, &logs))?;
-    Ok(count)
+    Ok((removal(store, &logs), logs.len()))
 }
 
 fn removal(store: &Store, logs: &[Log]) -> Vec<Change> {
