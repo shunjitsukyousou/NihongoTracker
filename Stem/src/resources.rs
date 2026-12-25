@@ -472,6 +472,18 @@ pub fn delete_logs(store: &Store, gone: &[Log]) -> Vec<Change> {
     save_sections(store, back, &logs, &ids)
 }
 
+/// The sections of a log that are done after the log goes back to an older version. A section that
+/// another log finished stays done.
+pub fn done_with(store: &Store, old: &Log) -> Vec<String> {
+    let now = store.logs().get(&old.id);
+    let is_done = |id: &&String| {
+        let by_this = now.is_some_and(|now| now.done_sections.contains(id));
+        let is_done = find_section(store, id).is_ok_and(|section| status_of(store, section) == DONE);
+        old.done_sections.contains(id) || (is_done && !by_this)
+    };
+    old.sections.iter().filter(is_done).cloned().collect()
+}
+
 /// The sections that change when deleted logs come back. A section that one of them finished is done
 /// again, and one that is not started is in progress.
 pub fn restore_logs(store: &Store, back: &[Log]) -> Vec<Change> {

@@ -1,4 +1,5 @@
 //! The CSV export, the import of log files, and backups.
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -12,15 +13,19 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use tokio::time::timeout;
 
+use super::logs::unlogged_media;
 use super::{is_from_app, App, BackupProblem, Body};
+use crate::bring_back::{Plan, Wanted};
 use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::new_id;
 use crate::status::LISTED;
-use crate::{backup, foreground, log_export, log_import, user};
+use crate::{backup, bring_back, foreground, log_export, log_import, user};
 
 /// The time for the titles of imported logs. A log without its title still imports.
 const TITLES_TIMEOUT: Duration = Duration::from_secs(60);
+/// The time for the names of titles without a log. The page shows a title without its name too.
+const NAMES_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn download(bytes: Vec<u8>, mime: &'static str, name: String) -> Response {
     let disposition = format!("attachment; filename=\"{name}\"");
@@ -173,6 +178,51 @@ async fn restore_saved(State(app): State<App>, Path(name): Path<String>) -> Resu
     Ok(Json(json!({ "message": "Backup restored" })))
 }
 
+/// What a backup has and the app does not have, or has with other values.
+async fn backup_items(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    let own = app.clone();
+    let compared = tokio::task::spawn_blocking(move || {
+        let backup = backup::open_saved(&own.stem, &own.data_folder(), &name)?;
+        let mut found = bring_back::differences(&own.store(), &backup.store)?;
+        found["stem"] = backup.stem.as_ref().map_or_else(|| Ok(json!([])), |copy| own.stem.backup_logs(copy))?;
+        Ok::<Value, ApiError>(found)
+    });
+    let mut found = compared.await.map_err(backup::internal)??;
+    let names = timeout(NAMES_TIMEOUT, app.library.many(&bring_back::unnamed(&found))).await.unwrap_or_default();
+    bring_back::add_names(&mut found, &names);
+    Ok(Json(found))
+}
+
+/// Brings single items of a backup back.
+async fn bring_items_back(State(app): State<App>, Path(name): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let wanted = Wanted::read(&body)?;
+    let stem_logs = body["stem"].as_array().into_iter().flatten().filter_map(|id| id.as_str().map(String::from));
+    let stem_logs: BTreeSet<String> = stem_logs.collect();
+    if wanted.is_empty() && stem_logs.is_empty() {
+        return Err(ApiError::invalid("Invalid items"));
+    }
+    let changed = tokio::task::spawn_blocking(move || {
+        let backup = backup::open_saved(&app.stem, &app.data_folder(), &name)?;
+        if !wanted.is_empty() {
+            let mut store = app.store();
+            let Plan { mut changes, before, back } = bring_back::plan(&store, &backup.store, &wanted);
+            if changes.is_empty() {
+                return Err(bring_back::nothing_found());
+            }
+            changes.extend(unlogged_media(&store, &before, &back));
+            app.back_up_before(&store, back.len())?;
+            store.apply(changes)?;
+        }
+        if let Some(copy) = backup.stem.as_ref().filter(|_| !stem_logs.is_empty()) {
+            app.back_up_before(&app.store(), stem_logs.len())?;
+            app.stem.bring_back(copy, &stem_logs)?;
+        }
+        Ok(())
+    });
+    changed.await.map_err(backup::internal)??;
+    Ok(Json(json!({ "message": "Brought back" })))
+}
+
 /// A backup holds all data, and a restore replaces it, so only this computer can use them.
 async fn only_this_computer(request: Request, next: Next) -> Response {
     if is_from_app(request.headers()) {
@@ -190,5 +240,6 @@ pub fn routes() -> Router<App> {
         .route("/backup/folder/pick", post(pick_folder))
         .route("/backup/saved", get(saved_backups))
         .route("/backup/saved/{name}", post(restore_saved))
+        .route("/backup/saved/{name}/items", get(backup_items).post(bring_items_back))
         .layer(from_fn(only_this_computer))
 }

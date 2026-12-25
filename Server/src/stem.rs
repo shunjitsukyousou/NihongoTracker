@@ -2,9 +2,9 @@
 //! `stem.db`. This module is the only place that connects both: the routes, the sync, and the
 //! backups. Without the feature `stem`, it does nothing, and `stem.db` stays as it is.
 #[cfg(not(feature = "stem"))]
-pub use off::Stem;
+pub use off::{Copy, Stem};
 #[cfg(feature = "stem")]
-pub use on::Stem;
+pub use on::{Copy, Stem};
 
 /// The STEM study of one day.
 #[derive(Default)]
@@ -35,7 +35,7 @@ impl Xp {
 
 #[cfg(feature = "stem")]
 mod on {
-    use std::collections::{BTreeMap, HashMap, HashSet};
+    use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
     use std::fs;
     use std::path::Path;
 
@@ -221,6 +221,16 @@ mod on {
             }
         }
 
+        /// The logs of a backup that the app does not have, or has with other values.
+        pub fn backup_logs(&self, backup: &Copy) -> Result<Value> {
+            Ok(self.0.backup_logs(&backup.store)?)
+        }
+
+        /// Brings logs of a backup back, and returns the number of them.
+        pub fn bring_back(&self, backup: &Copy, ids: &BTreeSet<String>) -> Result<usize> {
+            Ok(self.0.bring_back(&backup.store, ids)?)
+        }
+
         /// Replaces the data with the copy of a backup. The data of before goes to the file `before`.
         pub(crate) fn restore(&self, copy: Copy, before: &Path) -> Result<()> {
             let _ = fs::remove_file(before);
@@ -231,7 +241,7 @@ mod on {
     }
 
     /// The open copy of a backup. The database must close before its file goes.
-    pub(crate) struct Copy {
+    pub struct Copy {
         store: Store,
         _file: TempFile,
     }
@@ -239,7 +249,7 @@ mod on {
 
 #[cfg(not(feature = "stem"))]
 mod off {
-    use std::collections::{BTreeMap, HashMap};
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
     use std::path::Path;
 
     use axum::Router;
@@ -253,6 +263,9 @@ mod off {
 
     #[derive(Clone)]
     pub struct Stem;
+
+    /// A backup without STEM has nothing to read.
+    pub struct Copy;
 
     impl Stem {
         pub fn open(_folder: &Path) -> Result<Self> {
@@ -317,11 +330,19 @@ mod off {
             Ok(None)
         }
 
-        pub(crate) fn read_backup(&self, _bytes: &[u8]) -> Result<()> {
-            Ok(())
+        pub(crate) fn read_backup(&self, _bytes: &[u8]) -> Result<Copy> {
+            Ok(Copy)
         }
 
-        pub(crate) fn restore(&self, _copy: (), _before: &Path) -> Result<()> {
+        pub fn backup_logs(&self, _backup: &Copy) -> Result<serde_json::Value> {
+            Ok(serde_json::json!([]))
+        }
+
+        pub fn bring_back(&self, _backup: &Copy, _ids: &BTreeSet<String>) -> Result<usize> {
+            Err(crate::bring_back::nothing_found())
+        }
+
+        pub(crate) fn restore(&self, _copy: Copy, _before: &Path) -> Result<()> {
             Ok(())
         }
     }

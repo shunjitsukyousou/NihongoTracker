@@ -275,6 +275,11 @@ impl Store {
         Self::load(Connection::open(path)?, Cache::open(&cache))
     }
 
+    /// Opens the copy of a backup. It has no cache of titles, because its folder has other files too.
+    pub fn open_copy(path: &Path) -> Result<Self> {
+        Self::load(Connection::open(path)?, Cache::in_memory())
+    }
+
     /// Moves the write-ahead log into the database file, so a copy of the file alone is complete.
     pub fn checkpoint(&self) {
         let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));

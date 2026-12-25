@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { DatabaseBackup, Download, Upload } from 'lucide-react';
 import Spinner from '../ui/Spinner';
@@ -7,14 +8,12 @@ import { downloadBackupFn, getSavedBackupsFn, restoreBackupFn, restoreSavedBacku
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { downloadFile } from '../../utils/downloadFile';
-import { formatDateInTimezone } from '../../utils/timezone';
+import { backupDayText, backupMomentText } from '../../utils/savedBackups';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
 import { useTimezone } from '../../hooks/useTimezone';
 import QueryError from '../ui/QueryError';
+import { buttonClass } from '../ui/buttons';
 import BackupCopy from './BackupCopy';
-
-const dayText = (day: string) =>
-  formatDateInTimezone(`${day}T00:00:00Z`, 'UTC', { year: 'numeric', month: 'short', day: 'numeric' });
 
 const sizeText = (bytes: number) => `${Math.max(bytes / 1024 / 1024, 0.1).toFixed(1)} MB`;
 
@@ -57,11 +56,7 @@ export default function BackupSection() {
     },
   });
 
-  // More than one backup can come from the same day, so the time tells them apart.
-  const momentText = (backup: SavedBackup) =>
-    backup.at
-      ? formatDateInTimezone(backup.at, timezone, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-      : dayText(backup.day);
+  const momentText = (backup: SavedBackup) => backupMomentText(backup, timezone);
 
   const busy = download.isPending || restore.isPending || restoreSaved.isPending;
 
@@ -145,13 +140,20 @@ export default function BackupSection() {
         ) : (
           <ul className="mt-1 divide-y divide-base-300">
             {saved.data?.map((backup) => (
-              <li key={backup.name} className="flex items-center justify-between gap-3 py-2">
-                <div className="min-w-0">
+              <li key={backup.name} className="flex flex-wrap items-center gap-2 py-2">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="text-sm">{momentText(backup)}</p>
                   <p className="text-xs text-base-content/70">
                     {kindText[backup.kind]}, {sizeText(backup.bytes)}
                   </p>
                 </div>
+                <Link
+                  to={`/bring-back?backup=${encodeURIComponent(backup.name)}`}
+                  className={buttonClass({ appearance: 'ghost', size: 'sm' })}
+                  aria-label={`Choose items from the backup of ${momentText(backup)}`}
+                >
+                  Choose items
+                </Link>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -167,7 +169,7 @@ export default function BackupSection() {
           </ul>
         )}
       </section>
-      <BackupCopy dayText={dayText} />
+      <BackupCopy dayText={backupDayText} />
     </div>
   );
 }

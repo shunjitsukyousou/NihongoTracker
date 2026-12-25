@@ -146,7 +146,7 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
 }
 
 /// The status of a title after its deleted logs come back. `kept` has its statuses from before the
-/// deletes, the newest first. All logs must be of this title.
+/// deletes, the newest first. All logs must be of this title. A log can also replace a changed one.
 pub fn after_restore(store: &Store, back: &[Log], media: Option<&Value>, kept: &[&Value]) -> Option<Change> {
     let log = back.first()?;
     let id = log.media_id.as_deref()?;
@@ -154,8 +154,9 @@ pub fn after_restore(store: &Store, back: &[Log], media: Option<&Value>, kept: &
     let current = store.document(Kind::MediaStatus, &key);
     let Some(before) = current.or(kept.first().copied()) else { return after_new_logs(store, back, media) };
     let pass = pass_of(Some(before));
+    let ids: BTreeSet<&str> = back.iter().map(|log| log.id.as_str()).collect();
     let logs = store.logs().filter(|other| other.kind == log.kind && other.media_id.as_deref() == Some(id));
-    let logs = logs.chain(back).filter(|log| log.pass() >= pass);
+    let logs = logs.filter(|other| !ids.contains(other.id.as_str())).chain(back).filter(|log| log.pass() >= pass);
     let mut status = evaluate(before.clone(), is_finished(&log.kind, media, logs));
     // The title was finished on the old day, not on the day of the restore.
     let finished = kept.iter().find(|kept| kept["completed"] == true && pass_of(Some(kept)) == pass);

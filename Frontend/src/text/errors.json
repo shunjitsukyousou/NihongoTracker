@@ -222,6 +222,7 @@
   },
   "backup": {
     "notFound": "This backup does not exist anymore",
+    "itemNotFound": "The backup does not have this, or the app has it again",
     "beforeChange": "The app could not make a safety backup, so nothing changed. Check the free space of the disk.",
     "invalidFile": "This file is not a NihongoTracker backup",
     "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version.",

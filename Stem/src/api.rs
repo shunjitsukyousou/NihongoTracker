@@ -1,5 +1,5 @@
 //! The routes under `/api/stem`. `Server/` checks who can use them before a request arrives here.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
@@ -21,7 +21,7 @@ use crate::views::{
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, export, goals, input, insights, logs, resources, topics, wrapped};
+use crate::{backups, exercises, export, goals, input, insights, logs, resources, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -117,6 +117,16 @@ impl Stem {
     /// The review sessions, for the day view of the host.
     pub fn review_sessions(&self) -> Vec<ReviewSession> {
         day::reviews(&self.store())
+    }
+
+    /// The logs of a backup that the app does not have, or has with other values.
+    pub fn backup_logs(&self, backup: &Store) -> Result<Value> {
+        Ok(serde_json::to_value(backups::differences(&self.store(), backup))?)
+    }
+
+    /// Brings logs of a backup back, and returns the number of them.
+    pub fn bring_back(&self, backup: &Store, ids: &BTreeSet<String>) -> Result<usize> {
+        backups::bring_back(&mut self.store(), backup, ids)
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.

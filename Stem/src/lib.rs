@@ -2,6 +2,7 @@
 //! (`stem.db`) and never reads the database of the language tracker. `Server/` mounts `router` at
 //! `/api/stem`, and it runs the sync and the backups of both databases.
 mod api;
+mod backups;
 #[cfg(test)]
 mod contract;
 mod day;

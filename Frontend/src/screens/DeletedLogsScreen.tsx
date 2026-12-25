@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GraduationCap, Undo2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   getDeletedLogsFn,
@@ -16,6 +17,7 @@ import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { minutesText } from '../stem/labels';
 import { stemKeys } from '../stem/queryKeys';
@@ -116,6 +118,7 @@ function DeletedGroup({ group }: { group: DeleteGroup<Row> }) {
 /** The logs that the owner deleted on this computer, to bring them back. */
 export default function DeletedLogsScreen() {
   const scope = useStudyScope();
+  const { data: computer } = usePhoneAccess();
   // Many screens delete logs, so read the lists again at each visit.
   const fresh = { refetchOnMount: 'always', meta: { silentError: true } } as const;
   const languages = useQuery({ queryKey: ['logs', 'deleted'], queryFn: getDeletedLogsFn, enabled: scope !== 'stem', ...fresh });
@@ -134,6 +137,11 @@ export default function DeletedLogsScreen() {
         <StudyScopeSwitch />
       </div>
       <p className="text-sm text-base-content/70">Logs that you deleted on this computer stay here for 30 days.</p>
+      {computer && (
+        <Link to="/bring-back" className="link link-primary text-sm">
+          Look in a backup
+        </Link>
+      )}
       {failed ? (
         <QueryError error={failed.error} onRetry={() => queries.forEach((query) => void query.refetch())} retrying={queries.some((query) => query.isFetching)} />
       ) : queries.some((query) => query.isPending) ? (

@@ -76,6 +76,8 @@ The app does the same before a change that touches more than 20 logs: an import,
 
 The app also makes a full backup in the same folder each week and keeps the newest four. **Settings > Data Management > Backup** lists all of these backups, with a button to restore one. They are on the same disk as your data, so choose a folder on another drive under **Copy the weekly backup to another drive**. The app then copies each weekly backup there too, in a folder with the name of the computer, and keeps the newest four. When the drive is not connected, the app tells you and tries again each hour.
 
+**Choose items** beside an automatic backup compares it with the app. It lists the titles and logs that the app does not have, and the ones that changed since, with both values. You can bring back one title or one log, and all other data stays as it is. To do this with a file that you downloaded, restore the whole file instead.
+
 **Export as CSV** writes all logs to a CSV file, and the import in the same tab reads such a file back. An import of the same file again skips the logs that it already added.
 
 ### Stored Media

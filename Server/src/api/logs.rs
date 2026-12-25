@@ -435,7 +435,7 @@ fn show_again(store: &Store, log: &Log) -> Option<Change> {
 
 /// Removes the titles that have no log after the change, because the database keeps only logged
 /// titles. The store moves saved titles to the cache.
-fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
+pub(super) fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
     let changed: BTreeSet<&str> = before.iter().map(|log| log.id.as_str()).collect();
     let ids: BTreeSet<&str> = before.iter().filter_map(|log| log.media_id.as_deref()).collect();
     let in_use = |id: &str| {

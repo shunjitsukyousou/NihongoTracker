@@ -550,6 +550,37 @@ export type RestoredLogs = {
   restoredCount: number;
 };
 
+export type BackupTry = {
+  where: ExercisePlace;
+  sectionName: string | null;
+  result: AttemptResult;
+  seconds: number | null;
+  cause: WrongCause | null;
+};
+
+/** One version of a log, with names in place of IDs, because each version can have its own names. */
+export type BackupLog = {
+  date: string;
+  dayOnly: boolean;
+  resource: string | null;
+  sections: Array<string>;
+  topics: Array<string>;
+  minutes: number | null;
+  pages: Pages | null;
+  pageCount: number | null;
+  units: number;
+  note: string;
+  tries: Array<BackupTry>;
+};
+
+/** A log of a backup that the app does not have, or has with other values. */
+export type BackupLogView = {
+  _id: string;
+  backup: BackupLog;
+  /** Null when the app does not have the log. */
+  now: BackupLog | null;
+};
+
 /** The fields of a topic. A new topic needs `name`. */
 export type TopicChange = {
   name?: string;

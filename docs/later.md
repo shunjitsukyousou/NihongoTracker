@@ -8,6 +8,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 
 - [ ] The app in the browser of a real phone: the code, a log, a review, both timers, and the page on the home screen.
 - [ ] Step 1 of the ideas on Windows (2026-12-24): the Chinese font on the pages and in the pictures of Share stats and Wrapped, the sync once a day, the check-up page, the page of odd logs, and the day in blocks, in a light and a dark theme.
+- [ ] Step 2 of the ideas on Windows (2026-12-24): one title and one STEM log back from a weekly backup with your own data, with the sync on, and the problem report in the desktop app.
 
 ## After phase 5
 
@@ -37,10 +38,7 @@ Done on 2026-12-24. The Achievements page also shows an error now, but "Real ach
 
 ### Step 2: Protect the data
 
-Build these before the steps that change many logs or titles.
-
-- [ ] **Bring back one thing:** restore one title or one log from a backup, and leave all other data as it is. Today a restore replaces everything. A backup is a database file with the data of both sides, so the app can open it to read and show what is in it and not in the app now. The app keeps the last four weekly backups and up to five from before an update. A title comes back with its logs, its status, and its routes, and a STEM log with its tries. When the item still exists with other values, show both and let the owner choose. The sync must see a restored item as a new change, or another computer deletes it again. The page of the deleted logs covers the last 30 days, and this covers older mistakes and wrong changes.
-- [ ] **Copy a problem report:** one button copies the last error, the version of the app, and the end of `errors.log`, ready to paste to Claude. Today the file is in the data folder, and only the message after a crash names it. An error in a page shows a text there, but does not reach the file. The app already hides keys and tokens in web addresses, but a line can also have the name of the Windows user in a path, the name of a title, or the address of the sync repository. Hide the paths and the repository, and show the text before the copy, so the owner sees what is in it. The browser of a phone cannot use the clipboard, so show the text there to select.
+Done on 2026-12-24.
 
 ### Step 3: Keep the app running
 

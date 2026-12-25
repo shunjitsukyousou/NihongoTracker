@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id};
 use crate::notifications;
-use crate::stem::Stem;
+use crate::stem::{Copy as StemCopy, Stem};
 use crate::store::{Kind, Store, SCHEMA_VERSION};
 use crate::uploads;
 use crate::user::day_rule;
@@ -392,11 +392,31 @@ pub fn list(folder: &Path) -> Value {
 
 /// Reads one of the backups in `list`. Another name gives an error, so a request cannot read other files.
 pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
+    fs::read(saved_path(folder, name)?).map_err(internal)
+}
+
+fn saved_path(folder: &Path, name: &str) -> Result<PathBuf> {
     let backups = folder.join(UPDATE_FOLDER);
     let found = [WEEKLY_PREFIX, UPDATE_PREFIX, CHANGE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
     let path = found.into_iter().find(|path| path.file_name().is_some_and(|own| own == name));
-    let path = path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))?;
-    fs::read(path).map_err(internal)
+    path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))
+}
+
+/// The data of a backup, to read single items from it. The databases must close before their file goes.
+pub struct Opened {
+    pub store: Store,
+    pub(crate) stem: Option<StemCopy>,
+    _file: TempFile,
+}
+
+/// Opens a copy of one of the backups in `list`, because an older backup changes when it opens.
+pub fn open_saved(stem: &Stem, folder: &Path, name: &str) -> Result<Opened> {
+    let path = saved_path(folder, name)?;
+    let file = TempFile::new();
+    fs::copy(path, &file.0).map_err(internal)?;
+    check(&file.0)?;
+    let stem = stem_bytes(&file.0)?.map(|bytes| stem.read_backup(&bytes)).transpose()?;
+    Ok(Opened { store: Store::open_copy(&file.0)?, stem, _file: file })
 }
 
 /// Keeps the newest backups of `before_update`. Of the backups with the same
