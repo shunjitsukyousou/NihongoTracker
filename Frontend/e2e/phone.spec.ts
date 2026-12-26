@@ -68,6 +68,43 @@ test('times a session, and logs it', async ({ page, request }) => {
   expect(Date.parse(log.endedAt)).toBeLessThanOrEqual(Date.parse(log.date));
 });
 
+test('asks for the real time of a forgotten session', async ({ page, request }) => {
+  const book = { type: 'book', pages: 10, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } };
+  for (const time of [40, 50, 60]) await addLog(request, { ...book, time });
+  await page.clock.install();
+  await page.goto('/book/test-1');
+  await page.getByRole('button', { name: 'Start session' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.clock.fastForward(7 * 60 * 60_000);
+  await page.getByRole('button', { name: 'Log session' }).click();
+
+  const question = page.getByRole('dialog').filter({ hasText: 'Did you forget the timer?' });
+  await expect(question).toContainText('It ran for 7 h');
+  await expect(question).toContainText('Usually 50 min');
+  await expect(question.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue('50');
+  const form = page.getByRole('dialog').filter({ hasText: 'Quick Log' });
+  await question.getByRole('button', { name: 'Keep all' }).click();
+  await expect(form.getByPlaceholder('Hours')).toHaveValue('7');
+  await form.getByRole('button', { name: '✕' }).click();
+
+  await page.getByRole('button', { name: 'Log session' }).click();
+  await question.getByRole('spinbutton', { name: 'Hours' }).fill('8');
+  await question.getByRole('button', { name: 'Use this time' }).click();
+  await expect(question).toContainText('Enter a time from 1 min to 7 h');
+  await question.getByRole('spinbutton', { name: 'Hours' }).fill('1');
+  await question.getByRole('spinbutton', { name: 'Minutes' }).fill('10');
+  await question.getByRole('button', { name: 'Use this time' }).click();
+  await expect(form.getByPlaceholder('Minutes')).toHaveValue('10');
+  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
+  await form.getByRole('button', { name: 'Log', exact: true }).click();
+
+  const logs = async () => await (await request.get('/api/users/learner/logs')).json();
+  await expect.poll(async () => (await logs()).length).toBe(4);
+  const log = (await logs()).find(({ time }: { time: number }) => time === 70);
+  // The end moves back with the time.
+  expect(Math.round((Date.parse(log.endedAt) - Date.parse(log.startedAt)) / 60_000)).toBe(70);
+});
+
 test('has no page that is wider than a phone', async ({ page, request }) => {
   // It opens many pages.
   test.slow();
