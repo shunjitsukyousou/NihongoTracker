@@ -6,7 +6,7 @@ import DropdownSelect from './ui/DropdownSelect';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import Field from './ui/Field';
 import { ICreateLog, ILog, IMediaDocument, youtubeChannelInfo } from '../types';
-import { createLogFn, getMediaFn, getUserLogsFn } from '../api/trackerApi';
+import { createLogOnceFn, getMediaFn, getUserLogsFn } from '../api/trackerApi';
 import useSearch from '../hooks/useSearch';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
@@ -57,6 +57,8 @@ interface QuickLogProps {
   allowTimer?: boolean;
   /** Puts the focus in the first amount, for a form that opens from the keyboard. */
   focusAmount?: boolean;
+  /** Names the measured time of the log, so a repeated save makes no second log. */
+  saveKey?: string;
 }
 
 export interface QuickLogInitialValues extends LogTimes {
@@ -106,6 +108,7 @@ function QuickLog({
   onClose,
   media,
   onLogged,
+  saveKey,
   initialValues,
   allowedTypes,
   allowTimer = true,
@@ -389,7 +392,7 @@ function QuickLog({
   }>({ mediaId: '', choice: NO_VN_ROUTE });
 
   const { mutate, isPending } = useMutation({
-    mutationFn: createLogFn,
+    mutationFn: (log: ICreateLog) => createLogOnceFn(log, saveKey),
     onSuccess: async () => {
       const loggedType = logType;
       setVnRouteState({ mediaId: '', choice: NO_VN_ROUTE });

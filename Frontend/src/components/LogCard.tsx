@@ -191,7 +191,7 @@ function LogCard({
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const [isMoving, setIsMoving] = useState(false);
   // These types have no title on purpose.
-  const canMove = type !== 'audio' && type !== 'other';
+  const canMove = type !== 'audio' && type !== 'anki' && type !== 'other';
   const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);

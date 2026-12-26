@@ -1,6 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { keybindingsOf, useKeybindingsStore } from '../store/keybindings';
-import { KEYBINDING_IDS, shortcutOf, type KeybindingId } from '../utils/keybindings';
+import { KEYBINDING_IDS, KEYBINDING_LABELS, shortcutOf, type KeybindingId } from '../utils/keybindings';
+import type { PageKey } from '../utils/keys';
+
+/** The shortcuts as they are now, for the list that ? opens. */
+export function keybindingKeys(actions: Record<KeybindingId, () => void>): PageKey[] {
+  const shortcuts = keybindingsOf(useKeybindingsStore.getState().changed);
+  return KEYBINDING_IDS.map((id) => ({
+    key: shortcuts[id].toLowerCase().replace('ctrl', 'mod'),
+    name: KEYBINDING_LABELS[id],
+    everywhere: true,
+    run: actions[id],
+  }));
+}
 
 /** Runs the shortcuts of the whole app. They also work in a text field. */
 export function useKeybindings(actions: Record<KeybindingId, () => void>) {
