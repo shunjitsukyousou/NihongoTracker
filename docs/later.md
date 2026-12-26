@@ -57,7 +57,6 @@ Done on 2026-12-24.
 
 Done on 2026-12-25.
 
-
 ### Step 5: The small window
 
 The timer gets a window of its own. The other ideas show in it, or build on the length of a session.
