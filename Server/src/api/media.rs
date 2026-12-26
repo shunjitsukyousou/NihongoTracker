@@ -19,7 +19,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, nicknames, own_titles, status, uploads, user};
+use crate::{covers, nicknames, own_titles, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -235,6 +235,26 @@ pub async fn set_nicknames(
     }
     nicknames::set(&mut app.store(), kind, &id, &names)?;
     Ok(Json(json!({ "nicknames": names })))
+}
+
+/// What the source of a title says now, beside the saved values. This changes nothing.
+pub async fn preview_update(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let saved = covers::without(app.title(kind, &id).await?.ok_or_else(not_found)?);
+    let newer = app.library.read_again(kind, &id).await?;
+    let characters = app.library.characters_again(kind, &id, &saved).await;
+    let mut answer = title_update::preview(&app.store(), &saved, newer.as_ref());
+    answer["characters"] = json!(characters.map(|(old, new)| json!({ "old": old, "new": new })));
+    Ok(Json(answer))
+}
+
+/// Saves the answer that the page showed.
+pub async fn save_update(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<StatusCode> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let expired = || ApiError::new("media.updateExpired", 409, "Read the info of this title again");
+    let newer = app.library.update_of(kind, &id).ok_or_else(expired)?;
+    title_update::save(&mut app.store(), kind, &id, &newer)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn add_own_title(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {

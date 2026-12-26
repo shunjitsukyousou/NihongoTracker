@@ -115,8 +115,10 @@
     "playlistNotFound": "Playlist not found, or it is empty",
     "noOwnCover": "This title has no cover of your own.",
     "nicknameLimit": "A title can have {{count}} nicknames of {{length}} characters",
+    "igdbKey": "IGDB needs a key to read this game. Add it in Settings, This computer.",
     "googleBooksKey": "Google Books refused the search. Add a free key in Settings, This computer.",
     "sourceUnavailable": "A media source did not answer. Try again later.",
+    "updateExpired": "This took too long. Open the update again.",
     "videoNotFound": "Video not found",
     "youtubeUnavailable": "YouTube did not answer. Try again later, or add a key in Settings, This computer."
   },

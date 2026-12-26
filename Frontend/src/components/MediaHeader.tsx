@@ -47,6 +47,7 @@ import { isOwnTitle } from '../utils/ownTitles';
 import { repeatingLabel } from '../utils/repeats';
 import OwnTitleActions from './OwnTitleActions';
 import TitleCover from './TitleCover';
+import TitleUpdate from './TitleUpdate';
 import TitleNicknames from './TitleNicknames';
 import TitleRepeats from './TitleRepeats';
 
@@ -669,7 +670,7 @@ export default function MediaHeader() {
                   )}
                   {user && media && <TitleNicknames media={media} />}
                   {user && media && <TitleCover media={media} />}
-                  {user && media && isOwnTitle(media.contentId) && <OwnTitleActions media={media} />}
+                  {user && media && (isOwnTitle(media.contentId) ? <OwnTitleActions media={media} /> : <TitleUpdate media={media} />)}
                   {/* YouTube channels have no status */}
                   {media?.type === 'video' && (
                     <button
