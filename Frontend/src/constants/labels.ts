@@ -3,6 +3,7 @@ import type { ILog } from '../types';
 /** The keys are the log types that the server stores. */
 export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
   anime: 'Anime',
+  anki: 'Anki',
   audio: 'Audio',
   book: 'Book',
   game: 'Video Game',

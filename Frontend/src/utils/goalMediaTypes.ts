@@ -11,5 +11,6 @@ export const goalMediaTypes: GoalMediaType[] = [
   'movie',
   'tv show',
   'game',
-  'book'
+  'book',
+  'anki',
 ];

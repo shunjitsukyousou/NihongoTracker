@@ -8,7 +8,7 @@ import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
-import AnkiLogModal from '../components/anki/AnkiLogModal';
+import QuickLog from '../components/QuickLog';
 import {
   attachAnkiDeckFn,
   detachAnkiDeckFn,
@@ -27,7 +27,7 @@ import { plural } from '../utils/plural';
 const QUERY_KEY = ['anki'];
 
 function minutesOf(milliseconds: number) {
-  return Math.max(1, Math.round(milliseconds / 60_000));
+  return milliseconds > 0 ? Math.max(1, Math.round(milliseconds / 60_000)) : 0;
 }
 
 function duration(milliseconds: number) {
@@ -118,6 +118,8 @@ export default function AnkiScreen() {
       since: countToday ? startOfDay(dayStartHour) : undefined,
     });
   };
+
+  const loggedMinutes = minutesOf(logging?.pending?.time ?? 0);
 
   const confirmSkip = async (deck: IAnkiDeck, pending: IAnkiPending) => {
     const message = `Skip ${duration(pending.time)} of ${deck.name} without a log?`;
@@ -285,14 +287,20 @@ export default function AnkiScreen() {
       )}
 
       {logging && (
-        <AnkiLogModal
+        <QuickLog
           key={logging.deck._id}
-          deck={logging.deck}
-          initialMinutes={logging.pending?.time ? minutesOf(logging.pending.time) : 0}
+          open
+          allowedTypes={['anki']}
+          initialValues={{
+            type: 'anki',
+            description: logging.deck.name,
+            language: logging.deck.language,
+            hours: Math.floor(loggedMinutes / 60),
+            minutes: loggedMinutes % 60,
+          }}
           onClose={() => setLogging(null)}
           onLogged={async () => {
             const target = logging;
-            setLogging(null);
             if (target.pending && target.pending.until > target.deck.loggedUntil) {
               await updateAnkiDeckFn(target.deck._id, { loggedUntil: target.pending.until }).catch(onError);
             }

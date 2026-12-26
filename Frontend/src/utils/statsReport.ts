@@ -17,8 +17,12 @@ export const STATS_TYPES = [
   'anime',
   'tv show',
   'movie',
+  'anki',
   'other',
 ] as const;
+
+/** Study that is not reading or listening. */
+const UNSORTED_TYPES = ['anki', 'other'];
 
 const isReading = (type: string) => (READING_TYPES as readonly string[]).includes(type);
 
@@ -93,7 +97,7 @@ export function summarize(stats: TypeStats[], dayCount: number, onlyImmersedDays
   const minutes = sum('totalTimeMinutes');
   return {
     reading,
-    listening: sum('totalTimeMinutes', stats.filter(({ type }) => !isReading(type) && type !== 'other')),
+    listening: sum('totalTimeMinutes', stats.filter(({ type }) => !isReading(type) && !UNSORTED_TYPES.includes(type))),
     immersedDays,
     averageMinutes: perDay(minutes, onlyImmersedDays ? immersedDays : dayCount),
     averageChars: perDay(chars, onlyImmersedDays ? countDays(readingStats) : dayCount),

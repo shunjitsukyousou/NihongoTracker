@@ -50,6 +50,11 @@ describe('the parts of the report', () => {
     expect(summarize([], 4, true)).toMatchObject({ averageMinutes: 0, averageChars: 0 });
   });
 
+  it('counts Anki in the total time only', () => {
+    const anki = stats('anki', [{ day: '2026-12-03', minutes: 20 }]);
+    expect(summarize([anime, anki], 1, false)).toMatchObject({ reading: 0, listening: 40, averageMinutes: 60 });
+  });
+
   it('weighs the reading speed by time', () => {
     const log = (time: number, chars?: number) => ({ date: new Date(), type: 'vn', time, chars });
     expect(readingSpeed([log(60, 10000), log(30, 2000), log(600)])).toBe(8000);

@@ -5,9 +5,11 @@ use serde_json::{Map, Value};
 
 use crate::error::{ApiError, Result};
 
-pub const LOG_TYPES: [&str; 12] = [
+/// The reviews of flashcards. They are study, but they are not reading or listening.
+pub const ANKI: &str = "anki";
+pub const LOG_TYPES: [&str; 13] = [
     "light-novel", "reading", "anime", "vn", "video", "manga", "audio", "movie", "tv show", "other",
-    "game", "book",
+    "game", "book", ANKI,
 ];
 pub const READING_TYPES: [&str; 6] = ["light-novel", "reading", "manga", "vn", "game", "book"];
 pub const LISTENING_TYPES: [&str; 5] = ["anime", "video", "movie", "tv show", "audio"];
@@ -266,7 +268,7 @@ impl Log {
         }
         let (time, chars, pages) = (positive(self.time), positive(self.chars), positive(self.pages));
         let missing = match kind {
-            "video" | "movie" | "audio" | "other" => self.time.is_none().then_some("time"),
+            "video" | "movie" | "audio" | ANKI | "other" => self.time.is_none().then_some("time"),
             "vn" | "game" => (time.is_none() && chars.is_none()).then_some("time"),
             "reading" | "light-novel" | "manga" | "book" => {
                 (time.is_none() && chars.is_none() && pages.is_none()).then_some("pages")

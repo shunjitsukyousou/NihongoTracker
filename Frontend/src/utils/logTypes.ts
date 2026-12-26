@@ -23,6 +23,7 @@ export const LOG_TYPE_OPTIONS = typeOptions([
   'reading',
   'book',
   'audio',
+  'anki',
 ]);
 
 /** The types of titles that the media sources and the lists know, in display order. */
@@ -37,6 +38,9 @@ export const MEDIA_TYPE_OPTIONS = typeOptions([
   'tv show',
   'book',
 ]);
+
+/** The types that no source has titles for, so a search finds nothing. */
+export const UNTITLED_TYPES: readonly string[] = ['reading', 'audio', 'anki', 'other'];
 
 /** The types with a reading speed. */
 export const READING_TYPES = [

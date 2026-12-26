@@ -404,6 +404,7 @@ export interface ILog {
     | 'movie'
     | 'tv show'
     | 'audio'
+    | 'anki'
     | 'other'
     | 'book';
   description: string;
@@ -920,6 +921,7 @@ export type GoalMediaType =
   | 'audio'
   | 'movie'
   | 'tv show'
+  | 'anki'
   | 'other'
   | 'game'
   | 'book';

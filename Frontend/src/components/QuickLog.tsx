@@ -76,6 +76,7 @@ export interface QuickLogInitialValues extends LogTimes {
 const TIME_IN_MAIN = new Set<string>([
   'video',
   'audio',
+  'anki',
   'manga',
   'light-novel',
   'reading',
