@@ -45,6 +45,13 @@ export function invalidateChangedLogs(queryClient: QueryClient) {
   void invalidateSocialQueries(queryClient);
 }
 
+/** Refresh everything about both titles after logs moved to a title of this type. */
+export function invalidateMovedLogs(queryClient: QueryClient, type: ILog['type']) {
+  invalidateChangedLogs(queryClient);
+  invalidateLogScreenQueries(queryClient, type);
+  for (const key of ['mediaStats', 'vnRoutes']) void queryClient.invalidateQueries({ queryKey: [key] });
+}
+
 export const invalidateLogScreenQueries = (
   queryClient: QueryClient,
   type: ILog['type'] | null | undefined,

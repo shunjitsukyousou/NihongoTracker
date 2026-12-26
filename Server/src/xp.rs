@@ -279,25 +279,33 @@ pub fn add_difficulty(log: &mut Log, difficulty: Option<f64>) {
     log.xp = (saved.base_xp as f64 * bonus).floor() as i64;
 }
 
+/// The breakdown of a saved log that an edit can keep. A new language is a new history, so the log
+/// then loses its saved level and comfort.
+fn kept_breakdown<'a>(before: &'a Log, after: &Log) -> Option<&'a XpBreakdown> {
+    let saved = before.xp_breakdown.as_ref().filter(|saved| saved.version == FORMULA_VERSION);
+    saved.filter(|_| languages::of_log(before) == languages::of_log(after))
+}
+
 /// XP of an edited log. It keeps the level and difficulty from the creation of the log.
 pub fn for_edited_log(store: &Store, before: &Log, after: &Log) -> (i64, XpBreakdown) {
-    let saved = before.xp_breakdown.as_ref().filter(|saved| saved.version == FORMULA_VERSION);
-    let kind = category(&after.kind);
-    let language = languages::of_log(after);
-    // A new language is a new history, so the log loses its saved level and comfort.
-    let saved = saved.filter(|_| languages::of_log(before) == language);
-    let difficulty = match saved {
+    let difficulty = match kept_breakdown(before, after) {
         Some(saved) if before.media_id == after.media_id => saved.difficulty,
         _ => after.media_id.as_deref().and_then(|id| store.difficulty(id)),
     };
-    let difficulty = difficulty_for(language, difficulty);
-    let saved = saved.filter(|_| category(&before.kind) == kind);
+    for_moved_log(store, before, after, difficulty)
+}
+
+/// XP of a log that gets another title. The store can miss this title, so the caller gives its difficulty.
+pub fn for_moved_log(store: &Store, before: &Log, after: &Log, difficulty: Option<f64>) -> (i64, XpBreakdown) {
+    let kind = category(&after.kind);
+    let language = languages::of_log(after);
+    let saved = kept_breakdown(before, after).filter(|_| category(&before.kind) == kind);
     let comfort = saved.and_then(|saved| saved.comfort_at);
     compute(
         &after.into(),
         &Context {
             speed: reading_speed(store, &after.kind, language),
-            difficulty,
+            difficulty: difficulty_for(language, difficulty),
             category_level: saved.map(|saved| saved.category_level_at).unwrap_or_else(|| {
                 kind.map_or(0.0, |kind| level_in(store, kind, language))
             }),
