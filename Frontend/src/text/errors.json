@@ -18,6 +18,9 @@
     "forbidden": "You do not have permission to do that",
     "invalidToken": "Your session is no longer valid. Please sign in again."
   },
+  "breaks": {
+    "invalidMinutes": "Enter 1 to 240 minutes"
+  },
   "common": {
     "internal": "Something went wrong on our side",
     "routeNotFound": "That page could not be found",

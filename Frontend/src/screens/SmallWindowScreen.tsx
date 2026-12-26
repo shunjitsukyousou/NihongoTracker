@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Target, Timer } from 'lucide-react';
+import { ToastContainer } from 'react-toastify';
 import { getCurrentPlaySessionFn } from '../api/programsApi';
+import BreakPanel from '../components/breaks/BreakPanel';
 import SmallPlaySession from '../components/smallWindow/SmallPlaySession';
 import SmallSession from '../components/smallWindow/SmallSession';
 import TargetForm from '../components/target/TargetForm';
 import Button from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
 import LocalOwnerGate from '../contexts/LocalOwnerGate';
+import { useBreaks } from '../hooks/useBreaks';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import { useSessionTarget } from '../hooks/useSessionTarget';
 import SmallProblemTimer from '../stem/components/SmallProblemTimer';
@@ -36,6 +39,7 @@ export default function SmallWindowScreen() {
   if (!user) return <LocalOwnerGate />;
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-base-100 p-3">
+      <ToastContainer autoClose={2000} position="top-center" />
       <CurrentSession />
     </main>
   );
@@ -45,6 +49,7 @@ export default function SmallWindowScreen() {
 function CurrentSession() {
   const { state, ready } = useSessionTimerStore();
   const status = useProgramStatus();
+  const breaks = useBreaks({ every: 2000 });
   const { data: played } = useQuery({
     queryKey: ['programs', 'sessions', 'current'],
     queryFn: getCurrentPlaySessionFn,
@@ -54,6 +59,7 @@ function CurrentSession() {
   });
 
   if (!ready) return <PageLoader />;
+  if (breaks?.restingSince) return <BreakPanel since={breaks.restingSince} />;
   if (isProblemTimer(state)) return <SmallProblemTimer timer={state} />;
   if (state) return <SmallSession session={state} />;
   if (played) return <SmallPlaySession session={played} />;

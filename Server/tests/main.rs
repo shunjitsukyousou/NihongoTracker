@@ -3,6 +3,7 @@
 mod accounts;
 mod anki;
 mod api;
+mod breaks;
 mod bring_back;
 mod common;
 mod current_media;

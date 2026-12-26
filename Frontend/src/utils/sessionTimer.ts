@@ -1,4 +1,4 @@
-import type { ProblemTimer } from '../stem/problemTimer';
+import { pauseAt, readTimer, resumeAt, type ProblemTimer } from '../stem/problemTimer';
 import type { IMediaDocument } from '../types';
 import type { TargetSource } from './sessionTarget';
 
@@ -115,10 +115,28 @@ export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer
   return next === timer ? timer : write(next);
 }
 
-export function pauseSession() {
+export function isTimerRunning(state: SessionTimerState | null) {
+  if (!state) return false;
+  return isProblemTimer(state) ? !readTimer(state, state.startedAt).isPaused : Boolean(state.runningSince);
+}
+
+/** Pauses any timer at the start of a break. A run that started after it stays. */
+export function pauseTimerAt(at: number) {
+  const state = getSessionState();
+  if (isProblemTimer(state)) return changeProblemTimer((timer) => pauseAt(timer, at));
+  return state?.runningSince && state.runningSince < at ? pauseSession(at) : state;
+}
+
+/** Continues the timer that the break paused. A timer that the user paused before it stays. */
+export function resumeTimerAfter(at: number) {
+  const state = getSessionState();
+  if (isProblemTimer(state)) return changeProblemTimer((timer) => resumeAt(timer, at, Date.now()));
+  return state?.pausedAt === at ? resumeSession() : state;
+}
+
+export function pauseSession(now = Date.now()) {
   const state = getSessionState();
   if (!state || isProblemTimer(state) || !state.runningSince) return state;
-  const now = Date.now();
   return write({
     ...state,
     accumulatedMs: sessionElapsedMs(state, now),

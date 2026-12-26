@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod background;
+mod notices;
 mod small_window;
 
 use std::path::{Path, PathBuf};
@@ -327,6 +328,7 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
         port: PREFERRED_PORT,
         any_free_port,
         frontend: frontend_folder(app),
+        notifier: Some(notices::notifier(app)),
     };
     match server::start(options).await {
         Ok(running) => {

@@ -289,6 +289,11 @@ fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
         .max_by(|a, b| text(&a["launchedAt"]).cmp(&text(&b["launchedAt"])))
 }
 
+/// Tells whether a program is linked to the focused window.
+pub fn is_linked(store: &Store, focus: &Focus) -> bool {
+    program_of(store, focus).is_some()
+}
+
 /// The ID of a detection: the lowercase path, or the file name without a path.
 pub fn program_id(focus: &Focus) -> String {
     normal_id(if focus.path.is_empty() { &focus.process } else { &focus.path })
@@ -515,6 +520,11 @@ impl Tracker {
             return Ok(());
         }
         store.apply(changes)
+    }
+
+    /// Tells if the step at `now` counted for a program.
+    pub fn counted(&self, now: DateTime<Utc>) -> bool {
+        self.open.values().any(|session| session["lastSeenAt"] == date_text(&now))
     }
 
     /// Saves the open sessions, for example before the server stops.

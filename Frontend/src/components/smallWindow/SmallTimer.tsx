@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { AppWindow, Target } from 'lucide-react';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
+import { useBreaks } from '../../hooks/useBreaks';
 import { useSessionTarget } from '../../hooks/useSessionTarget';
 import type { TargetSource } from '../../utils/sessionTarget';
 import { openInMainWindow } from '../../utils/smallWindow';
+import BreakOffer from '../breaks/BreakOffer';
 import TargetBar from '../target/TargetBar';
 import TargetForm from '../target/TargetForm';
 import Button from '../ui/Button';
@@ -29,6 +31,7 @@ interface SmallTimerProps {
 /** The layout of a session in the small window: its title, its time, and its buttons. */
 export default function SmallTimer({ title, lang, page, seconds, running, detail, aside, tools, source, children }: SmallTimerProps) {
   const target = useSessionTarget(source);
+  const breaks = useBreaks({ every: 2000 });
   const [setsTarget, setSetsTarget] = useState(false);
   if (setsTarget) return <TargetForm source={source} target={target} onClose={() => setSetsTarget(false)} />;
   return (
@@ -71,7 +74,8 @@ export default function SmallTimer({ title, lang, page, seconds, running, detail
           {detail}
         </p>
       </div>
-      {target && <TargetBar target={target} source={source} />}
+      {/* The window has place for one of them. */}
+      {breaks?.isDue ? <BreakOffer breaks={breaks} /> : target && <TargetBar target={target} source={source} />}
       <div className="flex items-center gap-2">{children}</div>
     </section>
   );
