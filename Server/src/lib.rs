@@ -36,6 +36,7 @@ pub mod log_import;
 pub mod log_view;
 pub mod long_term_goals;
 pub mod media;
+pub mod nicknames;
 pub mod notifications;
 pub mod paths;
 pub mod problems;

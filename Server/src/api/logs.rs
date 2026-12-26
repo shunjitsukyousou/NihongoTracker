@@ -18,7 +18,7 @@ use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
-use crate::{activity, deleted_logs, log_check, stats, user, vn_routes};
+use crate::{activity, deleted_logs, log_check, nicknames, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -79,7 +79,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     let title_matches = |log: &Log, wanted: &Wanted| {
         let has = |text: &str| wanted.is_in(text);
         log.media_title.as_deref().is_some_and(has)
-            || log_view::media(store, log).is_some_and(|media| media::names(media).any(has))
+            || log_view::media(store, log).is_some_and(|media| nicknames::all_names(store, media).any(has))
     };
     let mut logs: Vec<&Log> = store
         .logs()

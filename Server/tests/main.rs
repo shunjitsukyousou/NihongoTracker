@@ -13,6 +13,7 @@ mod languages;
 mod log_check;
 mod log_times;
 mod media;
+mod nicknames;
 mod programs;
 mod repeats;
 mod rules;

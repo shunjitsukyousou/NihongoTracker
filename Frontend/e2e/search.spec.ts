@@ -115,3 +115,38 @@ test('finds a title in all forms of its characters', async ({ page, request }) =
   await expect(chinese).toHaveCount(0);
   await expect(japanese).toBeVisible();
 });
+
+test('finds a title by its nickname', async ({ page, request }) => {
+  await addLog(request, { type: 'book', pages: 10, mediaId: 'b1', mediaData: { contentTitleNative: '吾輩は猫である' } });
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '8', mediaData: { contentTitleNative: 'ひぐらし' } });
+  await page.goto('/book/b1');
+  await page.getByRole('button', { name: 'Nicknames' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Nicknames' }) });
+  const field = form.getByRole('textbox', { name: 'New nickname' });
+  const names = form.getByRole('list', { name: 'Nicknames' }).getByRole('listitem');
+  for (const name of ['wagacat', 'soseki']) {
+    await field.fill(name);
+    await field.press('Enter');
+    await expect(names.filter({ hasText: name })).toBeVisible();
+    await expect(field).toHaveValue('');
+  }
+  await field.fill('Wagacat');
+  await field.press('Enter');
+  await expect(form.getByRole('alert')).toHaveText('This title has this nickname already.');
+  await expect(names).toHaveCount(2);
+  await form.getByRole('button', { name: 'Remove soseki' }).click();
+  await expect(names).toHaveText(['wagacat']);
+
+  // The page and the lists keep the real name.
+  await page.goto('/user/learner/list');
+  await page.getByPlaceholder('Search by title, romaji, or english...').fill('wagacat');
+  await expect(page.getByRole('heading', { name: 'ひぐらし' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '吾輩は猫である' })).toBeVisible();
+  const search = page.getByPlaceholder('Search media...');
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await search.fill('wagacat');
+  await expect(page.getByRole('button', { name: 'Log 吾輩は猫である' })).toBeVisible();
+});

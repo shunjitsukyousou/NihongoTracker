@@ -771,6 +771,8 @@ export interface IMediaDocument {
   genres?: string[];
   platforms?: string[];
   synonyms?: string[] | null;
+  /** Names of the owner for the search. The page of a title has them. */
+  nicknames?: string[];
   isAdult: boolean;
   isAdultImage?: boolean;
   /** VN only: screenshots on the VNDB CDN. */

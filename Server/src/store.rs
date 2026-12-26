@@ -118,6 +118,8 @@ pub enum Kind {
     StudyGoal,
     MediaStatus,
     MediaList,
+    /// The nicknames of a title. Its ID is `<type>:<contentId>`.
+    Nicknames,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
     /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
@@ -147,9 +149,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 21] = [
+    const ALL: [Kind; 22] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
-        Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
+        Kind::Nicknames, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog,
     ];
@@ -184,6 +186,7 @@ impl Kind {
             Kind::StudyGoal => "studyGoal",
             Kind::MediaStatus => "mediaStatus",
             Kind::MediaList => "mediaList",
+            Kind::Nicknames => "nicknames",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",

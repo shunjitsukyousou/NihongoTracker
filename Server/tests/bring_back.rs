@@ -86,7 +86,7 @@ async fn a_title_comes_back_and_the_rest_stays() {
     let new = add(&pc.app, json!({ "type": "audio", "time": 10, "description": "New" })).await;
     let items = pc.items().await;
     let title = &items["titles"][0];
-    assert_eq!(title["missing"], json!({ "logs": 2, "status": true, "routes": 0, "endings": 0 }));
+    assert_eq!(title["missing"], json!({ "logs": 2, "status": true, "routes": 0, "endings": 0, "nicknames": false }));
     assert_eq!((&title["media"]["title"]["contentTitleNative"], items["titles"].as_array().unwrap().len()), (&json!("猫"), 1));
     assert_eq!((&title["logs"][0]["now"], &items["logs"]), (&Value::Null, &json!([])));
 
@@ -168,7 +168,7 @@ async fn a_vn_comes_back_with_its_routes() {
     pc.delete(&format!("/vn-routes/endings/{}", id(&endings["groups"][0]["endings"][0]))).await;
     assert_eq!(call(&pc.app, "PATCH", &format!("/vn-routes/{}", routes[1]), json!({ "name": "Umi" })).await.0, 200);
     let title = pc.items().await["titles"][0].clone();
-    assert_eq!(title["missing"], json!({ "logs": 0, "status": false, "routes": 1, "endings": 1 }));
+    assert_eq!(title["missing"], json!({ "logs": 0, "status": false, "routes": 1, "endings": 1, "nicknames": false }));
     assert_eq!(title["logs"], json!([]), "a log that only lost its route did not change");
     assert_eq!((&title["routes"][0]["now"]["name"], &title["routes"][0]["backup"]["name"]), (&json!("Umi"), &json!("Sora")));
 
@@ -186,6 +186,22 @@ async fn a_vn_comes_back_with_its_routes() {
     let routes = get(&pc.app, "/vn-routes/media/v1").await["routes"].clone();
     let yuki = routes.as_array().unwrap().iter().find(|route| route["name"] == "yuki").unwrap();
     assert_eq!((routes.as_array().unwrap().len(), &yuki["stats"]["time"]), (2, &json!(60)));
+}
+
+#[tokio::test]
+async fn nicknames_come_back_with_their_title() {
+    let pc = computer();
+    add(&pc.app, anime(5)).await;
+    let set = async |names: Value| call(&pc.app, "PUT", "/media/anime/7/nicknames", json!({ "nicknames": names })).await.0;
+    assert_eq!(set(json!(["neko"])).await, 200);
+    pc.back_up();
+    set(json!(["cat"])).await;
+    assert_eq!(pc.items().await["titles"], json!([]), "a change of the owner is no loss");
+    set(json!([])).await;
+    assert_eq!(pc.items().await["titles"][0]["missing"]["nicknames"], true);
+    pc.bring(json!({ "titles": [{ "type": "anime", "mediaId": "7" }] })).await;
+    assert_eq!(get(&pc.app, "/media/anime/7").await["nicknames"], json!(["neko"]));
+    assert_eq!(pc.items().await["titles"], json!([]));
 }
 
 #[tokio::test]
