@@ -178,6 +178,11 @@ async fn restore_saved(State(app): State<App>, Path(name): Path<String>) -> Resu
     Ok(Json(json!({ "message": "Backup restored" })))
 }
 
+async fn delete_saved(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    backup::delete_saved(&app.data_folder(), &name)?;
+    Ok(Json(json!({ "message": "Backup deleted" })))
+}
+
 /// What a backup has and the app does not have, or has with other values.
 async fn backup_items(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
     let own = app.clone();
@@ -228,7 +233,7 @@ async fn only_this_computer(request: Request, next: Next) -> Response {
     if is_from_app(request.headers()) {
         next.run(request).await
     } else {
-        ApiError::new("auth.forbidden", 403, "Only this computer can download or restore a backup").into_response()
+        ApiError::new("auth.forbidden", 403, "Only this computer can use backups").into_response()
     }
 }
 
@@ -239,7 +244,7 @@ pub fn routes() -> Router<App> {
         .route("/backup/folder", put(set_copy_folder))
         .route("/backup/folder/pick", post(pick_folder))
         .route("/backup/saved", get(saved_backups))
-        .route("/backup/saved/{name}", post(restore_saved))
+        .route("/backup/saved/{name}", post(restore_saved).delete(delete_saved))
         .route("/backup/saved/{name}/items", get(backup_items).post(bring_items_back))
         .layer(from_fn(only_this_computer))
 }

@@ -14,7 +14,7 @@
 }
 
 @plugin "daisyui" {
-  themes: dark --default, light, cupcake, bumblebee, emerald, corporate, synthwave, retro, valentine, halloween, garden, forest, dracula, cmyk, night, winter, dim, sunset, abyss;
+  themes: dark --default;
   exclude: properties;
 }
 
@@ -25,61 +25,12 @@
   initial-value: 0%;
 }
 
-@property --aura-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
 @plugin "@tailwindcss/typography";
 
-@plugin "daisyui/theme" {
-  name: "light";
-  default: false;
-  prefersdark: false;
-  color-scheme: light;
-
-  --color-base-100: oklch(98% 0.005 240);
-  --color-base-200: oklch(95.5% 0.01 240);
-  --color-base-300: oklch(91% 0.015 240);
-  --color-base-content: oklch(25% 0.02 250);
-
-  --color-primary: oklch(55% 0.18 250);
-  --color-primary-content: oklch(98% 0.005 250);
-  --color-secondary: oklch(58% 0.16 300);
-  --color-secondary-content: oklch(98% 0.005 300);
-  --color-accent: oklch(60% 0.16 170);
-  --color-accent-content: oklch(98% 0.005 170);
-
-  --color-neutral: oklch(35% 0.02 250);
-  --color-neutral-content: oklch(96% 0.005 250);
-
-  --color-info: oklch(62% 0.15 240);
-  --color-info-content: oklch(98% 0.005 240);
-  --color-success: oklch(60% 0.18 150);
-  --color-success-content: oklch(98% 0.005 150);
-  --color-warning: oklch(75% 0.15 75);
-  --color-warning-content: oklch(25% 0.05 75);
-  --color-error: oklch(53% 0.22 25);
-  --color-error-content: oklch(98% 0.005 25);
-
-  /* Geometry tokens are pinned app-wide below, not per theme. */
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
-}
-
 /* ── App geometry ────────────────────────────────────────────────────────────
-   daisyUI ships a different radius scale per theme: stock `dark` (our default)
-   is .5 / .25 / .5rem while our customised `light` was 1 / .5 / .75rem, so the
-   same markup had visibly different corners depending on the theme — and
-   cupcake's --radius-field: 2rem turns every button into a pill.
-
-   Radius is product geometry, not theme character, so pin it once for every
-   theme. Unlayered on purpose: daisyUI emits its theme variables into
-   @layer base, so an unlayered rule wins without a specificity hack, and
-   [data-theme] also covers a nested theme scope. --depth / --noise / --border stay per theme; they are
-   colour/texture character and cause no cross-theme layout drift. */
+   daisyUI sets its radius in the theme. Set the radius of the app here instead.
+   Unlayered on purpose: daisyUI emits its theme variables into @layer base, so
+   an unlayered rule wins without a specificity hack. */
 :root,
 [data-theme] {
   --radius-selector: 1rem;
@@ -90,22 +41,9 @@
   --size-field: 0.25rem;
 }
 
-/* The navbar is translucent (bg-neutral/85) so hero art shows through it. On a
-   dark page the bar stays dark; on a light page that 15% bleed washes it toward
-   grey and drops the near-white neutral-content text below a legible contrast.
-   Make it solid in the light theme (dark keeps the glass). Unlayered on purpose
-   so it beats the Tailwind opacity utility, same as the geometry rule above. */
-[data-theme='light'] .site-navbar {
-  background-color: var(--color-neutral);
-}
-
-/* daisyUI .btn sets its own foreground (base-content), which is dark in light
-   themes, so the ghost logo/search/bell buttons on the dark navbar render
-   dark-on-dark. Give the bar-level ghost buttons the bar's own content colour.
-   Exclude the ones inside dropdown popovers (they sit on a light surface and
-   keep base-content / their own text-primary) and the avatar trigger (its
-   initials fallback stays base-content). Unlayered so it beats the daisyUI btn
-   colour; applies in both themes (neutral-content is already light in dark). */
+/* Give the bar-level ghost buttons the content colour of the bar. Exclude the
+   ones inside dropdown popovers and the avatar trigger, which keep base-content.
+   Unlayered so it beats the daisyUI btn colour. */
 .site-navbar .btn-ghost:not(:where(.dropdown-content, .dropdown-content *, .avatar)) {
   color: var(--color-neutral-content);
 }
@@ -230,7 +168,7 @@ html, body {
   padding-bottom: calc(4rem + env(safe-area-inset-bottom));
 }
 
-/* react-toastify uses its light palette by default. Follow the active app theme.
+/* react-toastify uses its light palette by default. Follow the app theme.
    Its stylesheet loads later and sets these on :root, so set them on the container. */
 .Toastify {
   --toastify-color-light: var(--color-base-100);

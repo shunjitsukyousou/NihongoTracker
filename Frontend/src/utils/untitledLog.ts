@@ -5,7 +5,7 @@ import { useLogCelebrationStore } from '../store/logCelebration';
 import type { ILog } from '../types';
 
 /** The types whose logs have no title on purpose. `status::LISTED` in the server has all others. */
-const NO_TITLE: ILog['type'][] = ['audio', 'other', 'reading'];
+const NO_TITLE: ILog['type'][] = ['audio', 'anki', 'other', 'reading'];
 
 export const hasNoTitleYet = (log: Pick<ILog, 'type' | 'mediaId'>) => !log.mediaId && !NO_TITLE.includes(log.type);
 

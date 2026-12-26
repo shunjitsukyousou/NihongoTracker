@@ -368,6 +368,10 @@ export async function restoreSavedBackupFn(name: string) {
   await api.post(`backup/saved/${name}`);
 }
 
+export async function deleteSavedBackupFn(name: string) {
+  await api.delete(`backup/saved/${name}`);
+}
+
 export async function restoreBackupFn(file: File) {
   const form = new FormData();
   form.append('backup', file);

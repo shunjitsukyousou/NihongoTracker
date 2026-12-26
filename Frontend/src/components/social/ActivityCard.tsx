@@ -6,6 +6,7 @@ import {
   Gamepad2,
   Headphones,
   Pin,
+  SquareStack,
   Tv,
   Video,
   Star,
@@ -122,6 +123,7 @@ function metadataNumber(activity: ISocialActivity, key: string): number {
 
 const LOG_TYPE_ICONS: Record<string, typeof BookOpen> = {
   anime: Tv,
+  anki: SquareStack,
   audio: Headphones,
   book: BookOpen,
   game: Gamepad2,
@@ -187,6 +189,8 @@ export default function ActivityCard({
   const hasLogType = isImmersionActivity && Boolean(typeLabel);
   const consumptionAction = logType.includes("audio")
     ? "listened to"
+    : logType === "anki"
+      ? "reviewed"
     : ["anime", "video", "movie", "tv show"].includes(logType)
       ? "watched"
       : activityType === "game"

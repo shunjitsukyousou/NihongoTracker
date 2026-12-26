@@ -117,6 +117,7 @@ const FILTER_TYPES = typeOptions([
   'tv show',
   'book',
   'audio',
+  'anki',
 ]);
 
 function ProfileScreen() {
@@ -142,6 +143,7 @@ function ProfileScreen() {
     | 'tv show'
     | 'book'
     | 'audio'
+    | 'anki'
   >('all');
   const [achievementCategory, setAchievementCategory] = useState<
     'all' | AchievementCategory
@@ -305,7 +307,8 @@ function ProfileScreen() {
     | 'movie'
     | 'tv show'
     | 'book'
-    | 'audio' => {
+    | 'audio'
+    | 'anki' => {
     return [
       'anime',
       'manga',
@@ -318,6 +321,7 @@ function ProfileScreen() {
       'tv show',
       'book',
       'audio',
+      'anki',
     ].includes(value);
   };
 

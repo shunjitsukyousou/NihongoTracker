@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
-import { Info, Lock } from 'lucide-react';
+import { Info } from 'lucide-react';
 import {
   getCustomizationFn,
   updateCustomizationFn,
@@ -15,61 +15,27 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { getAchievementName } from '../../utils/achievementText';
 import {
   ACCENT_PRESET_COLORS,
-  DEFAULT_FRAME_COLORS,
-  FRAME_COLOR_DEFAULTS,
   getHeatmapCellColor,
-  getNameEffectRender,
   getProfileAccentStyle,
   getSignatureStatText,
   resolveAccentColor,
 } from '../../utils/customization';
+import { DEFAULT_CONSTELLATION_COLOR } from '../../utils/constellationColors';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import BannerEffectOverlay from '../BannerEffectOverlay';
 import AvatarFrameDecoration from '../AvatarFrame';
 import UserAvatar from '../UserAvatar';
 import Field from '../ui/Field';
 import UnsavedChangesGuard from '../UnsavedChangesGuard';
-import type {
-  AvatarFrame,
-  BannerEffect,
-  CustomizationLockReason,
-  ProfileAccent,
-  ICustomizationOption,
-  IUserCustomization,
-  NameEffect,
-  SignatureStat,
-} from '../../types';
+import type { IUserCustomization } from '../../types';
 import { displayNameOf } from '../../utils/displayName';
 
-const NAME_EFFECT_LABELS = {
-  none: 'None',
-  gradient: 'Gradient',
-  glow: 'Glow',
-  shimmer: 'Shimmer',
-  aura: 'Rainbow aura',
-};
-
 const AVATAR_FRAME_LABELS = {
-  text: 'Text',
   none: 'None',
-  gradient: 'Custom gradient',
-  aura: 'Aura',
-  bronze: 'Bronze',
-  silver: 'Silver',
-  gold: 'Gold',
-  sakura: 'Sakura',
-  neon: 'Neon',
-  rainbow: 'Rainbow',
-  hearts: 'Hearts',
   petals: 'Petals',
   starlight: 'Starlight',
-  sigil: 'Crimson sigil',
   fireflies: 'Fireflies',
   constellations: 'Constellations',
-  segmented: 'Segmented',
-  sweep: 'Sweep',
-  electric: 'Electroshock',
-  crystal: 'Crystal',
 };
 
 const SIGNATURE_STAT_LABELS = {
@@ -100,16 +66,12 @@ const BANNER_EFFECT_LABELS = {
   stars: 'Stars',
 };
 
-const DEFAULT_COLOR_1 = '#7c3aed';
-const DEFAULT_COLOR_2 = '#ec4899';
 const DEFAULT_ACCENT_COLOR = '#7c3aed';
 
 /**
  * Settings › Customization.
  *
- * The server is the source of truth for what is unlocked: this screen renders
- * whatever `GET /users/me/customization` reports, so adding a cosmetic (or
- * changing a tier rule) needs no change here.
+ * The choices come from `GET /users/me/customization`.
  */
 export default function CustomizationSettings() {
   const [edited, setEdited] = useState(false);
@@ -127,16 +89,8 @@ export default function CustomizationSettings() {
   useEffect(() => {
     if (data?.customization) {
       setDraft({
-        nameEffect: data.customization.nameEffect ?? 'none',
-        nameColor1: data.customization.nameColor1 ?? '',
-        nameColor2: data.customization.nameColor2 ?? '',
-        namePulseIntensity: data.customization.namePulseIntensity ?? 60,
-        namePulseSpeed: data.customization.namePulseSpeed ?? 3,
         avatarFrame: data.customization.avatarFrame ?? 'none',
         frameColor1: data.customization.frameColor1 ?? '',
-        frameColor2: data.customization.frameColor2 ?? '',
-        frameColor3: data.customization.frameColor3 ?? '',
-        frameText: data.customization.frameText ?? '',
         profileAccent: data.customization.profileAccent ?? 'default',
         accentColor: data.customization.accentColor ?? '',
         signatureStat: data.customization.signatureStat ?? 'none',
@@ -174,7 +128,6 @@ export default function CustomizationSettings() {
     ? getAchievementName({ key: draft.equippedTitle })
     : '';
 
-  const previewEffect = getNameEffectRender(draft);
   const previewSignature = getSignatureStatText(
     draft.signatureStat,
     draft.signatureStat && draft.signatureStat !== 'none'
@@ -193,47 +146,24 @@ export default function CustomizationSettings() {
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [options?.titles]);
 
-  function lockLabel(option: {
-    lockReason: CustomizationLockReason;
-    requirement?: number;
-  }): string {
-    switch (option.lockReason) {
-      case 'level':
-        return `Reach level ${option.requirement ?? 0}`;
-      default:
-        return '';
-    }
-  }
-
-  function optionButton<T extends string>(
-    option: ICustomizationOption<T>,
+  function optionButton(
+    value: string,
     label: string,
     selected: boolean,
     onSelect: () => void,
     preview?: React.ReactNode
   ) {
-    const locked = !option.unlocked;
     return (
       <button
-        key={option.value}
+        key={value}
         type="button"
-        disabled={locked}
         onClick={onSelect}
-        title={locked ? lockLabel(option) : undefined}
         className={`btn h-auto min-h-16 flex-col gap-1 py-2 normal-case ${
           selected ? 'btn-primary' : 'btn-outline'
         }`}
       >
         {preview}
-        <span className="flex items-center gap-1 text-xs font-medium">
-          {locked && <Lock className="h-3 w-3" />}
-          {label}
-        </span>
-        {locked && (
-          <span className="text-[0.65rem] font-normal opacity-70">
-            {lockLabel(option)}
-          </span>
-        )}
+        <span className="text-xs font-medium">{label}</span>
       </button>
     );
   }
@@ -264,7 +194,7 @@ export default function CustomizationSettings() {
             <h3 className="font-semibold">
               Animations are paused on your device
             </h3>
-            <p className="text-sm">Your system has "reduce motion" turned on, so animated cosmetics (shimmer, name aura, animated frames, banner particles) are shown still instead of moving. Everyone else sees them animate.</p>
+            <p className="text-sm">Your system has "reduce motion" turned on, so animated cosmetics (avatar frames, banner particles) are shown still instead of moving. Everyone else sees them animate.</p>
           </div>
         </div>
       )}
@@ -300,10 +230,7 @@ export default function CustomizationSettings() {
                 />
                 <div className="pb-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`text-xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] ${previewEffect.className}`}
-                      style={previewEffect.style}
-                    >
+                    <span className="text-xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
                       {displayNameOf(user)}
                     </span>
                     {equippedTitleName && (
@@ -327,147 +254,19 @@ export default function CustomizationSettings() {
       <CustomizationGroup>
         <div className="card-body p-4 sm:p-6">
           <h2 className="card-title text-lg">
-            Name effect
-          </h2>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {options.nameEffects.map((option) =>
-              optionButton<NameEffect>(
-                option,
-                NAME_EFFECT_LABELS[option.value],
-                (draft.nameEffect ?? 'none') === option.value,
-                () =>
-                  setDraft((prev) => ({ ...prev, nameEffect: option.value })),
-              ),
-            )}
-          </div>
-
-          {(draft.nameEffect ?? 'none') !== 'none' && (
-            <div className="mt-4 flex flex-wrap items-end gap-4">
-              <label>
-                <span className="mb-1 block text-xs">
-                  Color 1
-                </span>
-                <input
-                  type="color"
-                  className="h-10 w-20 cursor-pointer surface disabled:cursor-not-allowed"
-                  disabled={!options.customNameColors.unlocked}
-                  value={draft.nameColor1 || DEFAULT_COLOR_1}
-                  onChange={(event) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      nameColor1: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                <span className="mb-1 block text-xs">
-                  Color 2
-                </span>
-                <input
-                  type="color"
-                  className="h-10 w-20 cursor-pointer surface disabled:cursor-not-allowed"
-                  disabled={!options.customNameColors.unlocked}
-                  value={draft.nameColor2 || DEFAULT_COLOR_2}
-                  onChange={(event) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      nameColor2: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    nameColor1: '',
-                    nameColor2: '',
-                  }))
-                }
-              >
-                Use theme colors
-              </button>
-              {!options.customNameColors.unlocked && (
-                <span className="flex items-center gap-1 text-xs text-warning">
-                  <Lock className="h-3 w-3" />
-                  {lockLabel(options.customNameColors)}
-                </span>
-              )}
-            </div>
-          )}
-          {draft.nameEffect === 'aura' && (
-            <div className="mt-4 grid max-w-xl gap-4 sm:grid-cols-2">
-              <Field
-                label="Pulse intensity"
-                aside={`${draft.namePulseIntensity ?? 60}%`}
-              >
-                {(id) => (
-                  <input
-                    id={id}
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    className="range range-primary range-sm"
-                    value={draft.namePulseIntensity ?? 60}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        namePulseIntensity: event.target.valueAsNumber,
-                      }))
-                    }
-                  />
-                )}
-              </Field>
-              <Field
-                label="Pulse speed"
-                aside={`${(draft.namePulseSpeed ?? 3).toFixed(1)} s`}
-              >
-                {(id) => (
-                  <input
-                    id={id}
-                    type="range"
-                    min={0.5}
-                    max={6}
-                    step={0.5}
-                    className="range range-primary range-sm"
-                    value={draft.namePulseSpeed ?? 3}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        namePulseSpeed: event.target.valueAsNumber,
-                      }))
-                    }
-                  />
-                )}
-              </Field>
-            </div>
-          )}
-        </div>
-      </CustomizationGroup>
-
-      <CustomizationGroup>
-        <div className="card-body p-4 sm:p-6">
-          <h2 className="card-title text-lg">
             Avatar frame
           </h2>
-          <p className="text-sm text-base-content/70">
-            Metal frames are earned by leveling up.
-          </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.avatarFrames.map((option) =>
-              optionButton<AvatarFrame>(
+              optionButton(
                 option,
-                AVATAR_FRAME_LABELS[option.value],
-                (draft.avatarFrame ?? 'none') === option.value,
+                AVATAR_FRAME_LABELS[option],
+                (draft.avatarFrame ?? 'none') === option,
                 () =>
-                  setDraft((prev) => ({ ...prev, avatarFrame: option.value })),
+                  setDraft((prev) => ({ ...prev, avatarFrame: option })),
                 <span className="flex h-16 w-16 items-center justify-center">
                   <AvatarFrameDecoration
-                    frame={option.value}
+                    frame={option}
                     customization={draft}
                     preview
                   >
@@ -477,79 +276,37 @@ export default function CustomizationSettings() {
               ),
             )}
           </div>
-          {FRAME_COLOR_DEFAULTS[draft.avatarFrame ?? 'none'] && (
+          {draft.avatarFrame === 'constellations' && (
             <div className="mt-4 flex flex-wrap items-end gap-4">
-              {(draft.avatarFrame === 'sweep' || draft.avatarFrame === 'text' || draft.avatarFrame === 'constellations'
-                ? (['frameColor1'] as const)
-                : (['frameColor1', 'frameColor2', 'frameColor3'] as const)).map(
-                (field, index) => (
-                  <Field
-                    key={field}
-                    className="gap-0 p-0 [&>.fieldset-legend]:mb-1 [&>.fieldset-legend]:p-0 [&>.fieldset-legend]:font-normal"
-                    label={draft.avatarFrame === 'constellations'
-                      ? 'Star color'
-                      : `Frame color ${index + 1}`}
-                  >
-                    {(id) => (
-                      <input
-                        id={id}
-                        type="color"
-                        className="h-10 w-20 cursor-pointer surface disabled:cursor-not-allowed"
-                        value={
-                          draft[field] ||
-                          FRAME_COLOR_DEFAULTS[draft.avatarFrame ?? 'none']?.[index] ||
-                          DEFAULT_FRAME_COLORS[index]
-                        }
-                        onChange={(event) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            [field]: event.target.value,
-                          }))
-                        }
-                      />
-                    )}
-                  </Field>
-                ),
-              )}
+              <Field
+                className="gap-0 p-0 [&>.fieldset-legend]:mb-1 [&>.fieldset-legend]:p-0 [&>.fieldset-legend]:font-normal"
+                label="Star color"
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="color"
+                    className="h-10 w-20 cursor-pointer surface"
+                    value={draft.frameColor1 || DEFAULT_CONSTELLATION_COLOR}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        frameColor1: event.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </Field>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm self-end"
                 onClick={() =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    frameColor1: '',
-                    frameColor2: '',
-                    frameColor3: '',
-                  }))
+                  setDraft((prev) => ({ ...prev, frameColor1: '' }))
                 }
               >
-                Use theme colors
+                Use default color
               </button>
             </div>
-          )}
-          {draft.avatarFrame === 'text' && (
-            <Field
-              className="mt-4 max-w-md"
-              label="Circular text"
-              hint="Up to 48 characters. Leave empty to use the default Japanese text."
-            >
-              {(id) => (
-                <input
-                  id={id}
-                  type="text"
-                  maxLength={48}
-                  className="input w-full focus:input-primary"
-                  value={draft.frameText || ''}
-                  placeholder="日本語を楽しもう"
-                  onChange={(event) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      frameText: event.target.value,
-                    }))
-                  }
-                />
-              )}
-            </Field>
           )}
         </div>
       </CustomizationGroup>
@@ -590,14 +347,14 @@ export default function CustomizationSettings() {
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.signatureStats.map((option) =>
-              optionButton<SignatureStat>(
+              optionButton(
                 option,
-                SIGNATURE_STAT_LABELS[option.value],
-                (draft.signatureStat ?? 'none') === option.value,
+                SIGNATURE_STAT_LABELS[option],
+                (draft.signatureStat ?? 'none') === option,
                 () =>
                   setDraft((prev) => ({
                     ...prev,
-                    signatureStat: option.value,
+                    signatureStat: option,
                   })),
               ),
             )}
@@ -615,18 +372,18 @@ export default function CustomizationSettings() {
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {options.profileAccents.map((option) =>
-              optionButton<ProfileAccent>(
+              optionButton(
                 option,
-                PROFILE_ACCENT_LABELS[option.value],
-                (draft.profileAccent ?? 'default') === option.value,
+                PROFILE_ACCENT_LABELS[option],
+                (draft.profileAccent ?? 'default') === option,
                 () =>
                   setDraft((prev) => ({
                     ...prev,
-                    profileAccent: option.value,
+                    profileAccent: option,
                     // Picking "custom" with no color yet would be rejected by
                     // the API, so seed one the moment it is selected.
                     accentColor:
-                      option.value === 'custom'
+                      option === 'custom'
                         ? prev.accentColor || DEFAULT_ACCENT_COLOR
                         : prev.accentColor,
                   })),
@@ -638,9 +395,9 @@ export default function CustomizationSettings() {
                       style={{
                         backgroundColor: getHeatmapCellColor(
                           {
-                            profileAccent: option.value,
+                            profileAccent: option,
                             accentColor:
-                              option.value === 'custom'
+                              option === 'custom'
                                 ? draft.accentColor || DEFAULT_ACCENT_COLOR
                                 : '',
                           },
@@ -730,12 +487,12 @@ export default function CustomizationSettings() {
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {options.bannerEffects.map((option) =>
-              optionButton<BannerEffect>(
+              optionButton(
                 option,
-                BANNER_EFFECT_LABELS[option.value],
-                (draft.bannerEffect ?? 'none') === option.value,
+                BANNER_EFFECT_LABELS[option],
+                (draft.bannerEffect ?? 'none') === option,
                 () =>
-                  setDraft((prev) => ({ ...prev, bannerEffect: option.value })),
+                  setDraft((prev) => ({ ...prev, bannerEffect: option })),
               ),
             )}
           </div>
