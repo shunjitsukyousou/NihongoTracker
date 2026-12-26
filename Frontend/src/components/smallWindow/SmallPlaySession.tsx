@@ -3,6 +3,7 @@ import { Gauge, NotebookPen } from 'lucide-react';
 import { CUSTOM_PROGRAM, type ICurrentPlaySession } from '../../api/programsApi';
 import { titleLang } from '../../utils/mediaTitle';
 import { numberText } from '../../utils/numberText';
+import { paceText } from '../../utils/pace';
 import { plural } from '../../utils/plural';
 import { LOG_SESSION, openInMainWindow, saveShowsSpeed, showsSpeed } from '../../utils/smallWindow';
 import Button from '../ui/Button';
@@ -22,7 +23,7 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
       running={session.counts}
       source={{ session: `play:${session._id}`, amounts: { minutes: session.seconds / 60, chars: characters ?? 0 } }}
       detail={hasSpeed && characters ? `${numberText(characters)} ${plural(characters, 'character', 'characters')}` : null}
-      aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} />}
+      aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} usual={session.usualSpeed} />}
       tools={
         <Button
           appearance="ghost"
@@ -53,11 +54,15 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
   );
 }
 
-function ReadingSpeed({ speed }: { speed: number }) {
+/** The speed of the last 15 minutes, and how it compares with the usual one. */
+function ReadingSpeed({ speed, usual }: { speed: number; usual: ICurrentPlaySession['usualSpeed'] }) {
+  const hint = usual && `Your usual speed ${usual.ofTitle ? 'in this title' : 'for this type'} is ${numberText(usual.speed)} chars/hour`;
   return (
-    <p className="text-right text-xs text-base-content/70" title="Your speed in the last 15 minutes">
-      <span className="block text-lg leading-none font-semibold text-base-content tabular-nums">{numberText(speed)}</span>
-      chars/hour
+    <p className="min-w-0 text-right text-xs text-base-content/70" title={hint}>
+      <span className="block truncate">
+        <span className="text-lg leading-none font-semibold text-base-content tabular-nums">{numberText(speed)}</span> chars/hour
+      </span>
+      {usual && speed > 0 && <span className="block truncate">{paceText(speed, usual.speed)}</span>}
     </p>
   );
 }
