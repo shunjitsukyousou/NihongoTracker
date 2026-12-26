@@ -50,10 +50,10 @@ export default function SmallProblemTimer({ timer }: { timer: ProblemTimer }) {
         </Button>
       ) : (
         <>
-          <Button variant="error" size="sm" className="flex-1" aria-label="Wrong" title="Wrong (W)" onClick={() => pressTimer('wrong')}>
+          <Button variant="error" size="sm" className="min-w-0 flex-1 px-0" aria-label="Wrong" title="Wrong (W)" onClick={() => pressTimer('wrong')}>
             <X className="h-5 w-5" />
           </Button>
-          <Button variant="success" size="sm" className="flex-1" aria-label="Right" title="Right (R)" onClick={() => pressTimer('right')}>
+          <Button variant="success" size="sm" className="min-w-0 flex-1 px-0" aria-label="Right" title="Right (R)" onClick={() => pressTimer('right')}>
             <Check className="h-5 w-5" />
           </Button>
           <Button size="sm" shape="square" aria-label="Reading" title="Reading (D)" onClick={read}>
