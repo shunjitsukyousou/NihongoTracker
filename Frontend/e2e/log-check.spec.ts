@@ -90,3 +90,41 @@ test('fills the gaps with the keyboard', async ({ page, request }) => {
   await expect(page.getByRole('button', { name: 'Gaps (1)' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Later' })).toBeVisible();
 });
+
+test('gives a title to the logs with the same name', async ({ page, request }) => {
+  const named = (time: number, date: string) => ({ type: 'vn', time, mediaTitle: '物語', description: '物語', date: `2026-01-${date}T12:00:00Z` });
+  await addLog(request, named(10, '05'));
+  await addLog(request, named(20, '06'));
+  await addLog(request, named(30, '07'));
+  await addLog(request, { type: 'vn', time: 60, mediaId: 'v1', mediaData: { contentTitleNative: '猫の物語' } });
+  await page.goto('/log-check?tab=titles');
+  await expect(page.getByRole('button', { name: 'No title (1)' })).toBeVisible();
+  const group = page.getByRole('article', { name: '物語, Visual Novel' });
+  await group.getByRole('button', { name: 'Choose logs' }).click();
+  await group.getByRole('checkbox', { name: /10 min/ }).uncheck();
+  await group.getByRole('button', { name: 'Find the title of 2' }).click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Find the title' });
+  await expect(dialog.getByRole('textbox', { name: 'Search' })).toHaveValue('物語');
+  await dialog.getByRole('button', { name: '猫の物語' }).click();
+  await expect(dialog.getByRole('list', { name: 'Old title' })).toContainText('2 logs');
+  await dialog.getByRole('button', { name: 'Move 2 logs' }).click();
+
+  // The log that the owner took out stays, and one press links it too.
+  await expect(group).toContainText('10 min');
+  await group.getByRole('button', { name: 'Find the title', exact: true }).click();
+  await dialog.getByRole('button', { name: '猫の物語' }).click();
+  await dialog.getByRole('button', { name: 'Move 1 log' }).click();
+  await expect(page.getByText('No logs without a title.')).toBeVisible();
+  expect((await savedLogs(request)).map((log) => log.mediaId)).toEqual(['v1', 'v1', 'v1', 'v1']);
+});
+
+test('shows the way to the title after a log with only a name', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByRole('button', { name: 'Visual Novel', exact: true }).click();
+  await page.getByPlaceholder('Search for media...').fill('Unknown novel');
+  await page.getByPlaceholder('Hours').fill('1');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await page.getByRole('link', { name: 'Find the title' }).click();
+  await expect(page).toHaveURL(/\/log-check\?tab=titles$/);
+  await expect(page.getByRole('article', { name: 'Unknown novel, Visual Novel' })).toBeVisible();
+});

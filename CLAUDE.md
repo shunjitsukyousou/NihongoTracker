@@ -99,7 +99,9 @@ Statistics: `StemStats` shows `GET /api/stem/stats` in the tabs `StemStatsOvervi
 
 Day: `/day?day=YYYY-MM-DD` (`DayScreen`, `GET /api/study/day`) draws one day of both sides in blocks. `planDay` in `utils/dayBlocks.ts` places the blocks, with tests. Logs without a start and an end are in a list below, because the app never guesses a time.
 
-Log check: `/log-check` (`LogCheckScreen`, `components/logCheck/`) lists the odd logs and fills the gaps of old logs one after another. `Server/src/log_check.rs` has the rules and the marks. A form that saves language logs calls `askAboutOddLog` from `utils/oddLog.ts` before the save and sends the marks that it gives. Bulk edits and the import ask nothing. Refresh the lists after an edit with `invalidateChangedLogs`.
+Log check: `/log-check` (`LogCheckScreen`, `components/logCheck/`) lists the odd logs, fills the gaps of old logs one after another, and gives a title to the logs that have only a name (`UntitledLogs`). `createLogFn` shows a link to this list after the save of such a log. `Server/src/log_check.rs` has the rules and the marks. A form that saves language logs calls `askAboutOddLog` from `utils/oddLog.ts` before the save and sends the marks that it gives. Bulk edits and the import ask nothing. Refresh the lists after an edit with `invalidateChangedLogs`.
+
+Move logs: `MoveLogsModal` searches the new title, shows what `POST /api/logs/move/preview` answers, and moves the logs. It opens from the menu of a log, the selection of logs (`BulkLogToolbar`), and the page of a title. `Server/src/api/move_logs.rs` has the rules. Give logs a title only through it, and refresh with `invalidateMovedLogs`.
 
 Deleted logs: `/deleted-logs` (`DeletedLogsScreen`) lists the logs that the owner deleted on this computer in the last 30 days, and brings them back. `Server/src/deleted_logs.rs` keeps the ones of the languages, and the table `deleted_logs` of `stem.db` keeps the ones of STEM. Delete language logs only through `logs::remove`, or they cannot come back.
 

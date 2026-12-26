@@ -5,8 +5,9 @@ import { Search } from 'lucide-react';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
 import DropdownSelect from '../ui/DropdownSelect';
-import type { IMediaDocument, SearchResultType } from '../../types';
-import { searchMediaFn } from '../../api/trackerApi';
+import type { ILog, IMediaDocument, SearchResultType } from '../../types';
+import { searchMediaFn, searchYouTubeVideoFn } from '../../api/trackerApi';
+import { normalizeYouTubeUrl } from '../../hooks/useSearch';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { useUserDataStore } from '../../store/userData';
 import { typeOptions } from '../../utils/logTypes';
@@ -24,18 +25,38 @@ const SEARCH_TYPES = typeOptions<SearchType>([
   'movie',
   'tv show',
 ]);
+const CHANNELS = typeOptions<SearchType>(['video']);
+
+/** No source searches channels by name, so a name finds the logged ones, and a link finds the one of a video. */
+async function searchTitles(type: SearchType, search: string): Promise<SearchResultType[]> {
+  const video = type === 'video' ? normalizeYouTubeUrl(search) : null;
+  if (video) return [(await searchYouTubeVideoFn(video)).channel];
+  return searchMediaFn({ type, search, perPage: 6 });
+}
 
 interface TitleSearchProps {
   /** The first search text, such as the cleaned window title. A new value starts a new search. */
   query: string;
-  initialType?: SearchType;
+  /** A type that has no titles here starts with visual novels. */
+  initialType?: ILog['type'];
   disabled?: boolean;
+  /** Also offer YouTube channels, the titles of videos. */
+  withChannels?: boolean;
+  emptyText?: string;
   onPick: (media: SearchResultType) => void;
 }
 
 /** Searches the media sources and shows the results as cards to pick from. */
-export default function TitleSearch({ query, initialType = 'vn', disabled = false, onPick }: TitleSearchProps) {
-  const [type, setType] = useState<SearchType>(initialType);
+export default function TitleSearch({
+  query,
+  initialType,
+  disabled = false,
+  withChannels = false,
+  emptyText = 'No titles found. Try another search or a custom name.',
+  onPick,
+}: TitleSearchProps) {
+  const types = withChannels ? [...SEARCH_TYPES, ...CHANNELS] : SEARCH_TYPES;
+  const [type, setType] = useState<SearchType>(types.find(({ value }) => value === initialType)?.value ?? 'vn');
   const [text, setText] = useState(query);
   const [search, setSearch] = useState(query.trim());
   const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
@@ -47,7 +68,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
 
   const results = useQuery({
     queryKey: ['programs', 'title-search', type, search],
-    queryFn: () => searchMediaFn({ type, search, perPage: 6 }),
+    queryFn: () => searchTitles(type, search),
     enabled: search.length > 0,
     staleTime: 5 * 60_000,
   });
@@ -67,7 +88,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
           value={type}
           onChange={(event) => setType(event.target.value as SearchType)}
         >
-          {SEARCH_TYPES.map((option) => (
+          {types.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </DropdownSelect>
@@ -76,7 +97,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
           <input
             value={text}
             aria-label="Search"
-            placeholder="Search"
+            placeholder={type === 'video' ? 'Channel or video link' : 'Search'}
             onChange={(event) => setText(event.target.value)}
           />
         </label>
@@ -117,7 +138,7 @@ export default function TitleSearch({ query, initialType = 'vn', disabled = fals
       ) : results.isError ? (
         <p className="text-sm text-error" role="alert">{getApiErrorMessage(results.error)}</p>
       ) : search ? (
-        <p className="text-sm text-base-content/70">No titles found. Try another search or a custom name.</p>
+        <p className="text-sm text-base-content/70">{emptyText}</p>
       ) : null}
     </div>
   );

@@ -126,3 +126,63 @@ async fn gives_long_lists_in_parts() {
     assert_eq!(found, (0..45).rev().map(|index| format!("Log {index}")).collect::<Vec<_>>());
     assert_eq!(call(&app, "GET", "/logs/check?gapsAfter=wrong", json!({})).await.0, 400);
 }
+
+fn named(kind: &str, name: &str, day: u32) -> Value {
+    json!({ "type": kind, "time": 60, "mediaTitle": name, "description": name, "date": format!("2026-03-{day:02}T12:00:00Z") })
+}
+
+#[tokio::test]
+async fn groups_the_logs_without_a_title() {
+    let app = new_server();
+    add(&app, named("vn", "物語", 1)).await;
+    add(&app, named("vn", " 物語 ", 9)).await;
+    // An imported log has its name only in the description, and this log has a note.
+    add(&app, json!({ "type": "vn", "time": 5, "description": "物語", "date": "2026-03-02T12:00:00Z" })).await;
+    let mut noted = named("vn", "物語", 3);
+    noted["description"] = json!("Chapter 1");
+    add(&app, noted).await;
+    add(&app, named("movie", "物語", 5)).await;
+    for day in [6, 7] {
+        add(&app, named("movie", "", day)).await;
+    }
+    for kind in ["audio", "other", "reading"] {
+        add(&app, named(kind, "No title on purpose", 10)).await;
+    }
+    let titled = json!({ "type": "vn", "time": 60, "mediaId": "v1", "mediaData": { "contentTitleNative": "A" } });
+    add(&app, titled).await;
+
+    let list = get(&app, "/logs/untitled").await;
+    let groups = list["groups"].as_array().unwrap();
+    let shown = |group: &Value| (group["type"].clone(), group["name"].clone(), group["logs"].as_array().unwrap().len());
+    let expected = [("vn", "物語", 4), ("movie", "", 1), ("movie", "", 1), ("movie", "物語", 1)];
+    assert_eq!(groups.iter().map(shown).collect::<Vec<_>>(), expected.map(|(kind, name, logs)| (json!(kind), json!(name), logs)));
+    assert_eq!((&list["total"], &list["next"]), (&json!(4), &Value::Null));
+    assert_eq!(groups[0]["logs"][0]["date"], "2026-03-09T12:00:00.000Z");
+
+    // One request links the group. A description stays, unless it repeats the typed name.
+    let ids: Vec<&Value> = groups[0]["logs"].as_array().unwrap().iter().map(|log| &log["_id"]).collect();
+    let body = json!({ "ids": ids, "type": "vn", "mediaId": "v2", "mediaData": { "contentTitleNative": "物語の本" } });
+    assert_eq!(call(&app, "POST", "/logs/move", body).await.1["movedCount"], 4);
+    assert_eq!(get(&app, "/logs/untitled").await["total"], 3);
+    let logs = get(&app, "/users/learner/logs?mediaId=v2").await;
+    let texts: Vec<&str> = logs.as_array().unwrap().iter().map(|log| log["description"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["物語の本", "Chapter 1", "物語", "物語の本"]);
+    assert!(logs.as_array().unwrap().iter().all(|log| log.get("mediaTitle").is_none()));
+    let status = &get(&app, "/users/learner/immersionlist").await["vn"];
+    assert_eq!(status.as_array().unwrap().iter().find(|title| title["contentId"] == "v2").unwrap()["mediaStatus"], "in_progress");
+}
+
+#[tokio::test]
+async fn gives_the_logs_without_a_title_in_parts() {
+    let app = new_server();
+    for day in 1..=25 {
+        add(&app, named("vn", &format!("Name {day}"), day)).await;
+    }
+    let first = get(&app, "/logs/untitled").await;
+    assert_eq!((&first["total"], first["groups"].as_array().unwrap().len()), (&json!(25), 20));
+    let rest = get(&app, &format!("/logs/untitled?after={}", first["next"].as_str().unwrap())).await;
+    let names: Vec<&str> = rest["groups"].as_array().unwrap().iter().map(|group| group["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Name 5", "Name 4", "Name 3", "Name 2", "Name 1"]);
+    assert!(rest["next"].is_null());
+    assert_eq!(call(&app, "GET", "/logs/untitled?after=x", json!({})).await.0, 400);
+}
