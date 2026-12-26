@@ -105,7 +105,7 @@ function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, on
               ))}
             </ul>
             <p className="mt-3 text-sm text-base-content/70">
-              Add a number of questions, or all: <code>!quiz {decks[0].name} 20</code>
+              For fewer questions, add a number: <code>!quiz {decks[0].name} 20</code>
             </p>
           </>
         ) : (

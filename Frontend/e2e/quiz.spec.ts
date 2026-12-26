@@ -62,9 +62,12 @@ test('adds a quiz, runs it, and keeps the report and the mistakes', async ({ pag
 });
 
 test('sends the next question at the moment of the answer', async ({ page, request }) => {
-  await addDeck(request, ['一', '二', '三'].map((question) => card(question, 'a')));
+  await addDeck(request, Array.from({ length: 12 }, (_, index) => card(`word ${index}`, 'a')));
   await page.goto('/quiz');
   await send(page, '!quiz station');
+  await expect(lastNumber(page, 12), 'a quiz asks all cards').toContainText('1 of 12');
+  await send(page, 'stop');
+  await send(page, '!quiz station 3');
   await expect(lastNumber(page, 3)).toContainText('1 of 3');
   // Count the frames that show a result without the next question.
   await page.evaluate(() => {

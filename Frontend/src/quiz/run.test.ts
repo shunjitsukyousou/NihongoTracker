@@ -67,7 +67,7 @@ it('picks each card at most once', () => {
 it('reads commands', () => {
   expect(readCommand('えき')).toBeNull();
   expect(readCommand('!quiz')).toEqual({ kind: 'list' });
-  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', name: 'n5', count: 10 });
+  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', name: 'n5', count: null });
   expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', name: 'n5', count: 20 });
   expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', name: 'mistakes', count: null });
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });

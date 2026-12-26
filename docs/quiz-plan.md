@@ -11,7 +11,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Topic | Decision |
 | --- | --- |
 | Channels | One for each language and one for each STEM subject, not one for each deck |
-| Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, and a number after it sets the number of questions |
+| Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, with all its cards. A number after it asks fewer questions |
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
 | Pace | No pause. The next question comes at the same moment as the answer |
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
@@ -23,7 +23,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
 | Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
 
-Defaults that were not discussed: 10 questions, 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
+Defaults that were not discussed: 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
 
 ## Data
 

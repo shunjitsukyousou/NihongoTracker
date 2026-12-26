@@ -1,9 +1,6 @@
-/** The number of questions without a number in the command. */
-export const DEFAULT_COUNT = 10;
-
 export type Command =
   | { kind: 'list' | 'reports' | 'mistakes' }
-  /** `count` is null for all cards. The name `mistakes` is the quiz of the missed cards. */
+  /** `count` is null for all cards, which is the default. The name `mistakes` is the quiz of the missed cards. */
   | { kind: 'start'; name: string; count: number | null }
   | { kind: 'unknown'; text: string };
 
@@ -19,7 +16,7 @@ export function readCommand(message: string): Command | null {
   if (command === '!mistakes' && !name) return { kind: 'mistakes' };
   if (command !== '!quiz') return { kind: 'unknown', text: command };
   if (!name) return { kind: 'list' };
-  let count: number | null = DEFAULT_COUNT;
+  let count: number | null = null;
   for (const option of options) {
     if (option === 'all') count = null;
     else if (/^\d+$/.test(option) && Number(option) > 0) count = Number(option);
