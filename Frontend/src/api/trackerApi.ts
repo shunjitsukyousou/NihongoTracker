@@ -132,6 +132,32 @@ export async function markCoverFn(type: string, mediaId: string, isAdult: boolea
   return (await api.patch<TitleCover>(`media/${type}/${mediaId}/cover`, { isAdult })).data;
 }
 
+export interface TitleChange {
+  field: string;
+  old: unknown;
+  new: unknown;
+}
+
+export interface TitleUpdate {
+  /** False when the source does not have the title anymore. */
+  found: boolean;
+  changes: TitleChange[];
+  /** The status that a new length gives, or null when it stays. */
+  status: 'completed' | 'in_progress' | null;
+  /** The characters that Jiten counts. The app does not save them. */
+  characters: { old: number | null; new: number | null } | null;
+}
+
+/** Reads a title from its source again, without a change of the saved one. */
+export async function previewTitleUpdateFn(type: string, mediaId: string) {
+  return (await api.get<TitleUpdate>(`media/${type}/${mediaId}/update`)).data;
+}
+
+/** Saves what the last preview showed. */
+export async function saveTitleUpdateFn(type: string, mediaId: string) {
+  await api.post(`media/${type}/${mediaId}/update`);
+}
+
 /** What the owner types for a title that no source has. Null means unknown. */
 export interface OwnTitleValues {
   name: string;

@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 
 use crate::covers;
 use crate::error::{ApiError, Result};
+use crate::forecasts;
 use crate::languages;
 use crate::log::{date_text, new_id};
 use crate::nicknames;
@@ -75,6 +76,7 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     write(&mut title, body)?;
     let mut changes = vec![Change::Put(Kind::OwnTitle, id.into(), title.clone())];
     changes.extend(status::after_new_length(store, media_type(&title), id, &title));
+    changes.extend(forecasts::after_new_length(store, id, media_type(&title), &title));
     store.apply(changes)?;
     Ok(title)
 }

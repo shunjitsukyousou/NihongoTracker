@@ -28,6 +28,7 @@ mod sources;
 mod story;
 mod study_day;
 mod texthooker;
+mod title_update;
 mod transfer;
 mod uploads;
 mod vn_routes;

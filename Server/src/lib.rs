@@ -67,6 +67,7 @@ pub mod sync;
 pub mod taste;
 pub mod texthooker;
 pub mod title_match;
+pub mod title_update;
 pub mod uploads;
 pub mod user;
 pub mod vn_routes;
