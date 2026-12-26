@@ -50,6 +50,8 @@ const CRASH_FILE: &str = "crash.txt";
 
 /// The origin of the local server, such as `http://127.0.0.1:3000`.
 static APP_ORIGIN: OnceLock<String> = OnceLock::new();
+/// The first page of the window. After a start with the computer, the window opens much later.
+static START_PAGE: OnceLock<Url> = OnceLock::new();
 
 /// The running server. It is empty before the start and after the stop.
 struct Server(Mutex<Option<Running>>);
@@ -116,11 +118,6 @@ fn is_app_url(url: &Url) -> bool {
     APP_ORIGIN.get().is_some_and(|origin| url.origin().ascii_serialization() == *origin)
 }
 
-/// The address of the app after the start of the server.
-fn app_url() -> Option<Url> {
-    APP_ORIGIN.get().and_then(|origin| Url::parse(origin).ok())
-}
-
 /// The loading page that Tauri serves from the program.
 fn is_loading_page(url: &Url) -> bool {
     matches!(url.scheme(), "tauri") || url.host_str() == Some("tauri.localhost")
@@ -167,7 +164,7 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 fn create_window(app: &AppHandle, page: Option<Url>) -> tauri::Result<WebviewWindow> {
     let for_navigation = app.clone();
     let for_new_window = app.clone();
-    let started = app_url();
+    let started = START_PAGE.get().cloned();
     let page = page.or_else(|| started.clone()).map_or_else(|| WebviewUrl::App("index.html".into()), WebviewUrl::External);
     let builder = WebviewWindowBuilder::new(app, WINDOW, page);
     // macOS has one menu for the whole app. On the other systems, a menu of the app would also be in
@@ -199,7 +196,7 @@ fn create_window(app: &AppHandle, page: Option<Url>) -> tauri::Result<WebviewWin
         })
         .build()?;
     // The server can start while the window opens. It then found no window to move to its page.
-    if let (None, Some(url)) = (started, app_url()) {
+    if let (None, Some(url)) = (started, START_PAGE.get().cloned()) {
         let _ = window.navigate(url);
     }
     Ok(window)
@@ -333,11 +330,15 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
     };
     match server::start(options).await {
         Ok(running) => {
-            let url = running.url();
-            let _ = APP_ORIGIN.set(url.clone());
+            let (url, has_news) = (running.url(), running.has_news);
+            let page = if has_news { format!("{url}/whats-new") } else { url.clone() };
+            let _ = APP_ORIGIN.set(url);
             *app.state::<Server>().0.lock().await = Some(running);
-            if let (Some(window), Ok(url)) = (main_window(app), Url::parse(&url)) {
-                let _ = window.navigate(url);
+            if let Ok(page) = Url::parse(&page) {
+                let _ = START_PAGE.set(page.clone());
+                if let Some(window) = main_window(app) {
+                    let _ = window.navigate(page);
+                }
             }
             check_for_updates_when_due(app).await;
         }

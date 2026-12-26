@@ -1,0 +1,32 @@
+[
+  {
+    "version": "1.1.1",
+    "changes": [
+      "A small window shows the timer on top of a game or a PDF. Open it from the tray, the View menu, or a timer.",
+      "The app stays in the tray when you close its window. Choose in the File menu if it starts with Windows.",
+      "Log a title from the search (Ctrl+K), without its page.",
+      "The phone settings show an address with the name of the computer, which stays the same.",
+      "Bring back a log within 30 days after you delete it, on the new page Deleted logs.",
+      "Bring back single titles and logs from an automatic backup, without a restore of all data.",
+      "The app makes a backup by itself before a change of more than 20 logs.",
+      "Choose a folder on another drive, and the app copies each weekly backup there.",
+      "Copy a problem report from the check-up page, without private names and folders.",
+      "This page shows the changes after each update. You can also open it from the settings, under Advanced."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "changes": [
+      "Home has the same parts for languages, STEM, and both, with your logs of this day in the years before.",
+      "See one day of study in blocks, on the page Day.",
+      "Wrapped has a recap of each month, and a poster with the covers of your finished titles.",
+      "Your story shows the first logs, the first finished titles, and each new level.",
+      "Count rewatches and rereads of a title.",
+      "The page of a title shows its relations and recommendations.",
+      "The statistics of the languages and of STEM have a new layout.",
+      "Check your logs finds odd logs and fills the gaps of old ones.",
+      "The check-up page shows if the backup, the sync, Anki, and the sources work.",
+      "The sync with GitHub runs once a day by itself."
+    ]
+  }
+]

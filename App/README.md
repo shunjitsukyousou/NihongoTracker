@@ -20,6 +20,7 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 - Links to other sites open in the browser.
 - When the window closes, the app stays in the tray and the server continues. The window is only hidden, so an open form stays. The first time, a message says this and offers to start the app with Windows.
 - A click on the tray icon or a second start of the app shows the window.
+- **View > Small timer window** or the same item of the tray opens the small window (`src/small_window.rs`), which stays on top of other windows. A game in real full screen still covers it. It has no commands of the app: it opens a page with `window.open`, and the app catches this and shows the page in the main window. A closed small window ends, and the app keeps its place.
 - **File > Start with Windows** starts the app at sign-in with `--background`, which opens no window. The uninstaller removes this entry.
 - **Quit** in the tray or in the **File** menu stops the server and closes the database before the program ends. When the user opens the app again in the meantime, the app starts again. A shutdown of Windows also stops the server first, for at most 4 seconds.
 - On Linux, the tray needs `libayatana-appindicator3`. Without it, the app stops when the window closes.
@@ -38,6 +39,8 @@ Do these steps once:
 
 Keep a copy of the key file in a safe place. Without it, installed apps cannot get updates, and each computer needs a new install.
 
+Before a release, write a few lines about its changes at the top of `Server/changes.json`, with the version of the release. The app opens them on the page **What's new** after the update. Without them, the update shows no page.
+
 To release a version, push a tag such as `desktop-v0.2.0`:
 
 ```bash
@@ -45,7 +48,7 @@ git tag desktop-v0.2.0
 git push origin desktop-v0.2.0
 ```
 
-You can also run the **Desktop release** workflow by hand in the **Actions** tab. Type a version, or leave it empty for the next patch version: `desktop-v1.0.6` gives `desktop-v1.0.7`. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
+You can also run the **Desktop release** workflow by hand in the **Actions** tab. Type a version, or leave it empty. The workflow then takes the newest version in `Server/changes.json`, or the next patch version when that release exists: `desktop-v1.0.6` gives `desktop-v1.0.7`. A version below the newest one in the file stops the release. The workflow writes the version into `tauri.conf.json`, builds the installer, makes the release `desktop-v0.2.0`, and copies its `latest.json` to `desktop-latest`. The version must be higher than the installed version, or the app does not offer it.
 
 The workflow runs all tests first, and a failed test stops the release. A merge into `main` makes no release.
 

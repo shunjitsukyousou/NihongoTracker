@@ -30,6 +30,17 @@ async fn watch(app: &Router, episodes: i64) -> Value {
     add(app, json!({ "type": "anime", "episodes": episodes, "mediaId": "7", "mediaData": media })).await
 }
 
+/// Logs that differ only in digits that the database does not keep change their order after a restart.
+#[tokio::test]
+async fn new_logs_keep_their_order_in_the_database() {
+    let app = new_server();
+    let mut saved = Vec::new();
+    for _ in 0..30 {
+        saved.push(add(&app, json!({ "type": "audio", "time": 1 })).await["date"].as_str().unwrap().to_string());
+    }
+    assert!(saved.is_sorted_by(|earlier, later| earlier < later), "{saved:?}");
+}
+
 #[tokio::test]
 async fn a_finished_title_comes_back_with_its_logs() {
     let app = new_server();

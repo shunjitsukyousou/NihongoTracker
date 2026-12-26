@@ -16,7 +16,7 @@ pub fn is_page(url: &Url) -> bool {
 
 fn create(app: &AppHandle) -> tauri::Result<Option<WebviewWindow>> {
     // Before the start of the server, no page can load.
-    let Some(page) = crate::app_url().and_then(|url| url.join(PAGE).ok()) else { return Ok(None) };
+    let Some(page) = crate::START_PAGE.get().and_then(|start| start.join(PAGE).ok()) else { return Ok(None) };
     let for_navigation = app.clone();
     let for_new_window = app.clone();
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page))

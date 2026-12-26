@@ -1,0 +1,76 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './test';
+
+/** Opens the small window from a page. */
+async function openSmall(page: Page) {
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Small window' }).click();
+  return opened;
+}
+
+test('runs the problem timer from the small window', async ({ page }) => {
+  await page.goto('/stem');
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  const small = await openSmall(page);
+  const timer = small.getByRole('region', { name: 'Timer' });
+  await expect(timer.getByRole('heading')).toHaveText('Problem 1');
+  await timer.getByRole('button', { name: 'Wrong' }).click();
+  await expect(timer.getByRole('heading')).toHaveText('Problem 2');
+  await expect(timer).toContainText('0 of 1 right');
+  await expect(page.getByRole('heading', { name: 'Problem 2' })).toBeVisible();
+
+  // Nothing is outside the window, because it does not scroll.
+  await small.setViewportSize({ width: 260, height: 170 });
+  await expect(timer.getByRole('button', { name: 'Stop and log' })).toBeInViewport({ ratio: 1 });
+  await expect(timer.getByRole('heading')).toBeInViewport({ ratio: 1 });
+
+  await timer.getByRole('button', { name: 'Stop and log' }).click();
+  await expect(page).toHaveURL(/\/stem\/session\?log=1$/);
+  await expect(timer).toContainText('Paused');
+  await page.getByRole('button', { name: 'Discard session' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
+
+  await small.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(timer.getByRole('heading')).toHaveText('Problem 1');
+});
+
+test('shows a tracked program in the small window and logs it in the main one', async ({ page, context }) => {
+  // The tests have no programs, so the pages get the session from here.
+  const session = {
+    _id: 'one',
+    program: 'custom:one',
+    mediaId: 'one',
+    type: 'custom',
+    logType: 'vn',
+    media: { contentId: 'one', type: 'custom', title: { contentTitleNative: 'Game one' }, isAdult: false },
+    startedAt: '2026-12-20T10:00:00.000Z',
+    lastSeenAt: '2026-12-20T12:00:00.000Z',
+    seconds: 3725,
+    characters: 12_000,
+    open: true,
+  };
+  await context.route('**/api/programs/status', (route) => route.fulfill({ json: { tracking: true, canPick: false } }));
+  await context.route('**/api/programs/detected', (route) => route.fulfill({ json: [] }));
+  await context.route('**/api/play-sessions', (route) => route.fulfill({ json: [session] }));
+  let counts = true;
+  await context.route('**/api/play-sessions/current', (route) => route.fulfill({ json: { ...session, counts } }));
+
+  await page.goto('/');
+  const small = await openSmall(page);
+  const timer = small.getByRole('region', { name: 'Timer' });
+  await expect(timer.getByRole('heading')).toHaveText('Game one');
+  await expect(timer).toContainText('1:02:05');
+  await expect(timer).toContainText('12,000 characters');
+  await expect(timer).not.toContainText('Paused');
+  counts = false;
+  await expect(timer).toContainText('Paused');
+
+  await page.goto('/browse');
+  await timer.getByRole('button', { name: 'Log' }).click();
+  const form = page.getByRole('dialog');
+  await expect(form.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
