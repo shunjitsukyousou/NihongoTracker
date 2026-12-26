@@ -10,7 +10,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The address with the name of the computer (`my-pc.local`) on a real phone, also after the network gives the computer a new number.
 - [ ] Step 1 of the ideas on Windows (2026-12-24): the Chinese font on the pages and in the pictures of Share stats and Wrapped, the sync once a day, the check-up page, the page of odd logs, and the day in blocks, in a light and a dark theme.
 - [ ] Step 2 of the ideas on Windows (2026-12-24): one title and one STEM log back from a weekly backup with your own data, with the sync on, and the problem report in the desktop app.
-- [ ] Step 4 of the ideas on Windows and on a phone (2026-12-25): move logs with your own data and the sync on, the logs without a title, "Log all" with real programs and a real Anki, the question of a forgotten timer on a phone, and "Same again" on the cards of Home.
+- [ ] Step 4 of the ideas on Windows and on a phone (2026-12-25): move logs with your own data and the sync on, the logs without a title, "Log all" with real programs and a real Anki, the question of a forgotten timer on a phone, "Same again" on the cards of Home, a Chinese search that asks AniList and VNDB with both kinds of characters, and a nickname on two computers.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 
 ## After phase 5
@@ -55,7 +55,7 @@ Done on 2026-12-24.
 
 ### Step 4: Log faster and correct logs
 
-These save time each day, and they use the log forms and the search that exist.
+Done on 2026-12-25.
 
 
 ### Step 5: The small window
