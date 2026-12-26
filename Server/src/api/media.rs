@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use axum::body::Bytes;
+use axum::extract::rejection::BytesRejection;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
@@ -17,7 +19,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{nicknames, status, user};
+use crate::{covers, nicknames, status, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -48,12 +50,17 @@ pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Optio
         let found = |media: &Value| {
             let id = media["contentId"].as_str().unwrap_or_default();
             let mut found = pick(media, &FOUND);
+            // The search can hide works for adults, and an own cover does not change the work.
+            found["isAdult"] = json!(covers::is_adult_work(media));
             found["nicknames"] = nicknames::of(&store, media_type(media), id).collect();
             found
         };
         (own.map(found).collect(), wanted)
     };
-    app.library.search(own, kinds, query, &wanted, limits).await
+    let mut results = app.library.search(own, kinds, query, &wanted, limits).await;
+    let store = app.store();
+    results.titles.iter_mut().for_each(|(_, media)| covers::apply_to_card(&store, media));
+    results
 }
 
 /// The titles of the user with a text in one of their names, as `type:contentId`. The filters of lists
@@ -230,6 +237,55 @@ pub async fn set_nicknames(
     Ok(Json(json!({ "nicknames": names })))
 }
 
+/// The cover of a title for the page, after a change.
+fn cover(store: &crate::store::Store, kind: &str, id: &str) -> Json<Value> {
+    let media = store.known(id, kind).unwrap_or(&Value::Null);
+    Json(json!({
+        "contentImage": media["contentImage"], "isAdult": media["isAdult"] == true,
+        "isAdultImage": media["isAdultImage"] == true, "sourceCover": media.get("sourceCover"),
+    }))
+}
+
+/// Replaces the cover of a title with a picture of the owner. The body is the picture.
+pub async fn set_cover(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+    file: std::result::Result<Bytes, BytesRejection>,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind)?;
+    let file = file.map_err(|_| uploads::too_large())?;
+    app.title(kind, &id).await?.ok_or_else(not_found)?;
+    app.keep(vec![(kind.into(), id.clone())]).await;
+    let url = uploads::save_photo(&app.uploads, "cover", &file)?;
+    let mut store = app.store();
+    covers::set(&mut store, kind, &id, &url, Params::new(query).one("adult") == Some("true"))?;
+    Ok(cover(&store, kind, &id))
+}
+
+/// Marks an own cover as adult or as safe.
+pub async fn mark_cover(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    Body(body): Body,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind)?;
+    let is_adult = body["isAdult"].as_bool().ok_or_else(|| ApiError::invalid("Invalid mark"))?;
+    let mut store = app.store();
+    let record = covers::of(&store, kind, &id);
+    let url = record.and_then(|record| record["url"].as_str()).map(String::from);
+    let url = url.ok_or_else(|| ApiError::new("media.noOwnCover", 404, "This title has no cover of your own"))?;
+    covers::set(&mut store, kind, &id, &url, is_adult)?;
+    Ok(cover(&store, kind, &id))
+}
+
+pub async fn reset_cover(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind)?;
+    let mut store = app.store();
+    covers::reset(&mut store, kind, &id)?;
+    Ok(cover(&store, kind, &id))
+}
+
 /// The titles that the users of AniList and VNDB connected to a title.
 pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Related>> {
     let kind = parse_type(&kind).map_err(|_| not_found())?;
@@ -241,6 +297,7 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
         if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
             item["type"] = json!("anime");
         }
+        covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
 }

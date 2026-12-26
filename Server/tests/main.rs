@@ -6,6 +6,7 @@ mod api;
 mod breaks;
 mod bring_back;
 mod common;
+mod covers;
 mod current_media;
 mod deleted_logs;
 mod discovery;

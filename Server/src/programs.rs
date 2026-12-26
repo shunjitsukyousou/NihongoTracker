@@ -7,6 +7,7 @@ use std::process::Command;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
+use crate::covers;
 use crate::detection;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
@@ -96,10 +97,19 @@ pub fn read(store: &Store, kind: &str, id: &str) -> Option<Value> {
     store.document(Kind::Program, &key(kind, id)).cloned()
 }
 
-/// Adds the language to the title of a program or a session. The saved copy of the title has none.
+/// Adds the language and the current cover to the title of a program or a session.
 fn with_language(store: &Store, mut item: Value) -> Value {
     let title = item["type"].as_str().zip(item["mediaId"].as_str());
-    item["media"]["originalLanguage"] = json!(title.and_then(|(kind, id)| languages::to_show(store, kind, id)));
+    let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
+    let cover = title.map(|(kind, id)| covers::current(store, kind, id, &item["media"]["contentImage"]));
+    let own = title.and_then(|(kind, id)| covers::of(store, kind, id)).map(|record| json!(record["isAdult"] == true));
+    item["media"]["originalLanguage"] = json!(language);
+    if let Some(cover) = cover {
+        item["media"]["contentImage"] = cover;
+    }
+    if let Some(own) = own {
+        item["media"]["isAdult"] = own;
+    }
     item
 }
 
