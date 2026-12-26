@@ -19,6 +19,7 @@ mod nicknames;
 mod programs;
 mod repeats;
 mod rules;
+mod slow_down;
 mod sources;
 mod story;
 mod study_day;

@@ -44,6 +44,8 @@ export interface IPlaySession {
   seconds: number;
   /** The characters that a texthooker counted. Old sessions do not have them. */
   characters?: number;
+  /** The characters of each 5 minutes with the focus. */
+  parts?: number[];
   open: boolean;
 }
 

@@ -150,6 +150,8 @@ The target of a session (`utils/sessionTarget.ts`, `useSessionTarget`) stays in 
 
 Breaks: `Server/src/breaks.rs` counts the study without a break, and `Server/src/notices.rs` with `App/src/notices.rs` shows a notification with one button. Use `App::notifier` for each new reminder of the system. `BreakSync` reports the timer of a page and pauses it when a break starts, so a new kind of timer needs a place in `isTimerRunning`, `pauseTimerAt`, and `resumeTimerAfter` of `utils/sessionTimer.ts`. `BreakOffer` and `BreakPanel` show the break in the small window.
 
+Slowing down: `Server/src/slow_down.rs` reads the characters of each 5 minutes (`pace` of a log) from long sessions. `useSlowDown` gives the answer to `SlowDownCard` in Insights, to the break setting, and to the target form. A form that logs a play session must send `pace`, as `sessionValues` gives it.
+
 ## Domain rules
 
 The server in `Server/` owns these rules. `Server/README.md` names the module of each one.

@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { setBreakMinutesFn } from '../../api/breaksApi';
+import { useSlowDown } from '../../hooks/useSlowDown';
 import { BREAKS_KEY, useBreaks } from '../../hooks/useBreaks';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { readAmount } from '../../utils/sessionTarget';
+import Button from '../ui/Button';
 
 const DEFAULT_MINUTES = 50;
 /** Keep it equal to `MAX_MINUTES` in `Server/src/breaks.rs`. */
@@ -15,6 +17,7 @@ const EVERY = 60_000;
 export default function BreakSettings() {
   const queryClient = useQueryClient();
   const breaks = useBreaks({ every: EVERY });
+  const slowsAfter = useSlowDown()?.slowsAfter;
   const [text, setText] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: setBreakMinutesFn,
@@ -38,7 +41,15 @@ export default function BreakSettings() {
       <label htmlFor="break-toggle" className="cursor-pointer font-medium">
         Remind me to take a break
       </label>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {minutes !== null && slowsAfter && slowsAfter !== minutes && (
+          <span className="flex items-center gap-1 text-sm">
+            You read slower after {slowsAfter} min
+            <Button appearance="ghost" variant="primary" size="sm" disabled={save.isPending} onClick={() => save.mutate(slowsAfter)}>
+              Use it
+            </Button>
+          </span>
+        )}
         {minutes !== null && (
           <label className="flex items-center gap-2 text-sm">
             After

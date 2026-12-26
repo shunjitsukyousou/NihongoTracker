@@ -18,7 +18,7 @@ use crate::status;
 use crate::store::{Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
-use crate::{activity, deleted_logs, log_check, nicknames, stats, user, vn_routes};
+use crate::{activity, deleted_logs, log_check, nicknames, slow_down, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -438,6 +438,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         created_at: now,
         updated_at: now,
         kind,
+        pace: slow_down::read_pace(&body["pace"]),
         ..Log::default()
     };
     set_amounts(&mut log, &body)?;
