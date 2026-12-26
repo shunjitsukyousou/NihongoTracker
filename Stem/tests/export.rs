@@ -35,7 +35,7 @@ async fn writes_the_logs_and_the_tries() {
     app.call("POST", &format!("/exercises/{second}/attempts"), review).await;
     let wrong = app.get(&format!("/exercises/{second}")).await["attempts"][0]["_id"].as_str().unwrap().to_string();
     app.call("PATCH", &format!("/attempts/{wrong}"), json!({ "cause": "misread" })).await;
-    app.call("PATCH", &format!("/exercises/{second}"), json!({ "unsure": true, "note": "Sign" })).await;
+    app.call("PATCH", &format!("/exercises/{second}"), json!({ "unsure": true, "note": "Sign", "problem": "Solve x, then y" })).await;
 
     assert_eq!(file(&app, "logs").await, "\
 date,resource,kind,sections,subjects,topics,minutes,firstPage,lastPage,pages,units,exercises,right,xp,note,startedAt,endedAt,dayOnly
@@ -45,11 +45,11 @@ still\",,,true
 ");
     let tries = file(&app, "tries").await;
     let lines: Vec<&str> = tries.lines().collect();
-    assert_eq!(lines[0], "date,resource,section,number,text,subjects,topics,difficulty,result,source,seconds,xp,unsure,retired,note,cause");
-    assert_eq!(lines[1], "2026-03-05T09:00:00.000Z,Concrete Mathematics,1,2,,Math,Algebra,4,right,review,,6,true,,Sign,");
-    assert_eq!(lines[2], "2026-03-01T12:30:00.000Z,Concrete Mathematics,1,1,,Math,Algebra,4,right,first,90,8,,,,");
+    assert_eq!(lines[0], "date,resource,section,number,text,subjects,topics,difficulty,result,source,seconds,xp,unsure,retired,note,cause,problem");
+    assert_eq!(lines[1], "2026-03-05T09:00:00.000Z,Concrete Mathematics,1,2,,Math,Algebra,4,right,review,,6,true,,Sign,,\"Solve x, then y\"");
+    assert_eq!(lines[2], "2026-03-01T12:30:00.000Z,Concrete Mathematics,1,1,,Math,Algebra,4,right,first,90,8,,,,,");
     assert_eq!((lines.len(), &lines[3][..24]), (4, "2026-03-01T12:30:00.000Z"));
-    assert!(lines[3].ends_with(",Sign,misread"));
+    assert!(lines[3].ends_with(",Sign,misread,\"Solve x, then y\""));
 }
 
 #[tokio::test]

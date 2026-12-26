@@ -5,7 +5,7 @@ import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getLevelsFn, type Levels } from '../../api/levelsApi';
-import { addStemLogFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
+import { addStemLogFn, addStemPhotoFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
@@ -20,6 +20,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
 import { momentOfLog, momentOfMove } from '../../utils/logTimes';
+import { plural } from '../../utils/plural';
 import { getDayKeyInTimezone } from '../../utils/timezone';
 import ExerciseEditor from '../components/ExerciseEditor';
 import ResourceFormModal from '../components/ResourceFormModal';
@@ -40,6 +41,7 @@ import {
   isDone,
   logOfForm,
   mergeTimed,
+  photosToAdd,
   readRows,
   changedParts,
   withResource,
@@ -185,18 +187,30 @@ function LogFormFields({
   const set = (fields: Partial<LogForm>) => change((current) => ({ ...current, ...fields }));
 
   const levelsRef = useRef<Levels | null>(null);
+  /** The log is saved at this moment, so a photo that fails must not stop the form. */
+  const addPhotos = async (saved: StemLog) => {
+    let failed = 0;
+    for (const { exerciseId, photo } of photosToAdd(views, saved)) {
+      await addStemPhotoFn(exerciseId, photo.kind, photo.file, photo.key).catch(() => (failed += 1));
+    }
+    if (failed)
+      toast.error(
+        `The log is saved, but ${failed} ${plural(failed, 'photo is', 'photos are')} not. Add ${plural(failed, 'it', 'them')} again on the page of the exercise.`,
+      );
+    return saved;
+  };
   const save = useStemChange(
     async (): Promise<StemLog> => {
       const day = parseDateValue(form.date)!;
       if (log) {
         const moment = form.date === start.date ? undefined : momentOfMove(day, zone.timezone);
-        return updateStemLogFn(log._id, changedParts(log, logOfForm(form, views, data, moment)));
+        return addPhotos(await updateStemLogFn(log._id, changedParts(log, logOfForm(form, views, data, moment))));
       }
       const moment = momentOfLog(day, zone, timer ? timesOfTimer(timer, Date.now()) : {});
       const fields = logOfForm(form, views, data, moment);
       // The levels before the log tell which ones went up.
       levelsRef.current = await getLevelsFn().catch(() => null);
-      return addStemLogFn(fields, operationId);
+      return addPhotos(await addStemLogFn(fields, operationId));
     },
     {
       showsError: true,

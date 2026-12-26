@@ -267,7 +267,7 @@ impl Records for Store {
 pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Path, remote: &R) -> Result<Report> {
     let files = list(remote).await?;
     let languages = run_languages(store, uploads, remote, &files).await?;
-    let stem = stem.sync(remote, &files).await?;
+    let stem = stem.sync(uploads, remote, &files).await?;
     lock(store).set_sync_info(&[("lastSyncAt", Some(&date_text(&Utc::now()))), ("lastError", None)])?;
     Ok(Report { received: languages.received + stem.received, sent: languages.sent + stem.sent })
 }
@@ -322,7 +322,8 @@ async fn run_languages<R: Remote>(
         }
     }
     let received = receive(store, remote, files, &device).await?;
-    sync_images(store, uploads, remote, files).await?;
+    let pictures = profile_pictures(&lock(store));
+    sync_pictures(uploads, remote, files, pictures).await?;
     let sent = send(store, remote, &device).await?;
     Ok(Report { received, sent })
 }
@@ -397,18 +398,20 @@ pub(crate) async fn send<S: Records, R: Remote>(store: &Mutex<S>, remote: &R, de
     Ok(sent)
 }
 
-/// The avatar and the banner of the owner. Upload names are unique, so a file never changes.
-async fn sync_images<R: Remote>(
-    store: &Arc<Mutex<Store>>,
+fn profile_pictures(store: &Store) -> Vec<String> {
+    let owner = crate::user::owner(store);
+    ["avatar", "banner"].iter().filter_map(|field| owner[field].as_str().map(String::from)).collect()
+}
+
+/// Copies the pictures that the records name, in the direction where one is missing. Upload names are
+/// unique, so a file never changes. Call it after the records arrive and before they go, so another
+/// computer never gets a record before its picture. A deleted picture stays in the remote, as all files.
+pub(crate) async fn sync_pictures<R: Remote>(
     folder: &Path,
     remote: &R,
     files: &HashMap<String, String>,
+    urls: Vec<String>,
 ) -> Result<()> {
-    let urls: Vec<String> = {
-        let store = lock(store);
-        let owner = crate::user::owner(&store);
-        ["avatar", "banner"].iter().filter_map(|field| owner[field].as_str().map(String::from)).collect()
-    };
     for url in urls {
         let (Some(key), Some(path)) = (url.strip_prefix(&format!("{}/", uploads::URL)), uploads::path_of(folder, &url)) else {
             continue;
@@ -421,10 +424,7 @@ async fn sync_images<R: Remote>(
             }
             (false, Some(id)) => {
                 let bytes = remote.read(id).await?;
-                if let Some(parent) = path.parent() {
-                    std::fs::create_dir_all(parent).map_err(|error| failed(error.to_string()))?;
-                }
-                std::fs::write(&path, bytes).map_err(|error| failed(format!("Cannot write {}: {error}", path.display())))?;
+                uploads::write(&path, &bytes).map_err(|error| failed(format!("Cannot write {}: {error}", path.display())))?;
             }
             _ => {}
         }
@@ -493,6 +493,8 @@ mod tests {
     #[derive(Default)]
     struct Memory {
         files: StdMutex<HashMap<String, Vec<u8>>>,
+        /// The paths in the order of their arrival.
+        order: StdMutex<Vec<String>>,
     }
 
     impl Remote for Memory {
@@ -510,6 +512,7 @@ mod tests {
         }
 
         async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
+            self.order.lock().unwrap().push(path.into());
             self.files.lock().unwrap().entry(path.into()).or_insert(bytes);
             Ok(())
         }
@@ -590,7 +593,8 @@ mod tests {
             use tower::ServiceExt;
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
-            let response = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(())).oneshot(request).await.unwrap();
+            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), |_| Err(ApiError::invalid("photo")));
+            let response = app.oneshot(request).await.unwrap();
             serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
         }
         let remote = Memory::default();
@@ -751,6 +755,67 @@ mod tests {
         run(&one, &from, &remote).await.unwrap();
         run(&two, &to, &remote).await.unwrap();
         assert_eq!(std::fs::read(to.join("avatars/a.png")).unwrap(), b"image");
+    }
+
+    #[cfg(feature = "stem")]
+    #[tokio::test]
+    async fn copies_the_photos_of_exercises() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+        async fn call(stem: &Stem, uploads: &Path, method: &str, path: &str, body: impl Into<Body>) -> Value {
+            let folder = uploads.to_path_buf();
+            let save = move |bytes: &[u8]| uploads::save_photo(&folder, bytes);
+            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), save);
+            let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
+            let response = app.oneshot(request.body(body.into()).unwrap()).await.unwrap();
+            assert!(response.status().is_success(), "{method} {path}: {}", response.status());
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            serde_json::from_slice(&bytes).unwrap_or_default()
+        }
+        let remote = Memory::default();
+        let (one, two) = ((computer(), Stem::in_memory(), folder()), (computer(), Stem::in_memory(), folder()));
+        let sync = async |side: &(Arc<Mutex<Store>>, Stem, std::path::PathBuf)| {
+            super::run(&side.0, &side.1, &side.2, &remote).await.unwrap();
+        };
+        let file = |side: &(Arc<Mutex<Store>>, Stem, std::path::PathBuf), url: &str| uploads::path_of(&side.2, url).unwrap();
+
+        let topic = call(&one.1, &one.2, "GET", "/stem/topics", "").await[0]["_id"].clone();
+        let row = json!({ "where": { "text": "Page 3" }, "topics": [topic], "difficulty": 1, "result": "wrong" });
+        let log = call(&one.1, &one.2, "POST", "/stem/logs", json!({ "exercises": [row] }).to_string()).await;
+        let path = format!("/stem/exercises/{}", log["exercises"][0]["exerciseId"].as_str().unwrap());
+        let add = format!("{path}/photos?kind=problem");
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(3, 3).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let png = png.into_inner();
+        let old = call(&one.1, &one.2, "POST", &add, png.clone()).await["photos"][0].clone();
+        let old_url = old["url"].as_str().unwrap();
+        sync(&one).await;
+        let order = remote.order.lock().unwrap().clone();
+        let place = |part: &str| order.iter().position(|path| path.contains(part)).unwrap();
+        assert!(place("uploads/exercises/") < place("stem/devices/"), "the file goes before its record");
+        sync(&two).await;
+        assert_eq!(call(&two.1, &two.2, "GET", &path, "").await["photos"], json!([old]));
+        assert_eq!(std::fs::read(file(&two, old_url)).unwrap(), png);
+
+        // The second computer replaces the photo, and the first one lost its file of the old one.
+        let new = call(&two.1, &two.2, "POST", &add, png.clone()).await["photos"][1]["url"].clone();
+        call(&two.1, &two.2, "DELETE", &format!("/stem/photos/{}", old["_id"].as_str().unwrap()), "").await;
+        std::fs::remove_file(file(&one, old_url)).unwrap();
+        sync(&two).await;
+        sync(&one).await;
+        let photos = call(&one.1, &one.2, "GET", &path, "").await["photos"].clone();
+        assert_eq!((photos.as_array().unwrap().len(), &photos[0]["url"]), (1, &new));
+        assert_eq!(std::fs::read(file(&one, new.as_str().unwrap())).unwrap(), png);
+        assert!(!file(&one, old_url).exists(), "nothing needs the old file");
+
+        // A file that is lost on one computer comes from the repository again.
+        std::fs::remove_file(file(&one, new.as_str().unwrap())).unwrap();
+        sync(&one).await;
+        assert!(file(&one, new.as_str().unwrap()).exists());
+        // A repository that the owner made again gets the files too.
+        remote.files.lock().unwrap().clear();
+        sync(&two).await;
+        assert!(remote.files.lock().unwrap().keys().any(|path| path.contains("uploads/exercises/")));
     }
 
     /// A GitHub that closes the connection in the middle of each answer.

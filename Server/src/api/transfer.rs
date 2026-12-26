@@ -216,6 +216,7 @@ async fn bring_items_back(State(app): State<App>, Path(name): Path<String>, Body
         if let Some(copy) = backup.stem.as_ref().filter(|_| !stem_logs.is_empty()) {
             app.back_up_before(&app.store(), stem_logs.len())?;
             app.stem.bring_back(copy, &stem_logs)?;
+            backup.restore_pictures(&app.uploads, &app.stem.pictures().unwrap_or_default())?;
         }
         Ok(())
     });

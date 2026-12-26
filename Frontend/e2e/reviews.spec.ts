@@ -43,7 +43,7 @@ test('reviews exercises, takes answers back, and shows the end', async ({ page, 
   await page.getByRole('button', { name: 'Start all' }).click();
 
   const review = page.getByRole('article', { name: 'Review' });
-  const title = review.getByRole('heading');
+  const title = review.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('Exercise 1');
   await expect(review).toContainText('Note 1');
   // The time can change before the answer.

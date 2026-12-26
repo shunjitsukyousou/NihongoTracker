@@ -1,6 +1,7 @@
 //! A backup is one SQLite file: a compact copy of the database, with the uploaded images in the
 //! table `backup_files` and the format in `backup_info`. The table `backup_databases` holds a copy of
 //! `stem.db`. Versions without STEM ignore this table. A restore replaces all data with the backup.
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -111,13 +112,19 @@ fn copy_open(store: &Store, stem: &Stem, to: &Path) -> Result<Connection> {
 /// Makes a backup of both databases and the upload folder and returns its bytes.
 pub fn create(store: &Store, stem: &Stem, uploads: &Path) -> Result<Vec<u8>> {
     let file = TempFile::new();
-    let db = copy_open(store, stem, &file.0)?;
+    write(store, stem, uploads, &file.0)?;
+    fs::read(&file.0).map_err(internal)
+}
+
+/// Makes the same backup in a new file. The photos can be large, so this does not read all of them into
+/// the memory.
+fn write(store: &Store, stem: &Stem, uploads: &Path, to: &Path) -> Result<()> {
+    let db = copy_open(store, stem, to)?;
     for (key, path) in upload_files(uploads) {
         let bytes = fs::read(&path).map_err(internal)?;
         db.execute("INSERT INTO backup_files VALUES (?1, ?2)", params![key, bytes])?;
     }
-    drop(db);
-    fs::read(&file.0).map_err(internal)
+    db.close().map_err(|(_, error)| internal(error))
 }
 
 /// Makes a backup before a change of many logs. It has no images, because such a change keeps them.
@@ -248,7 +255,8 @@ pub fn weekly(store: &Store, stem: &Stem, uploads: &Path, folder: &Path, today: 
     }
     fs::create_dir_all(&backups).map_err(internal)?;
     let part = backups.join("weekly.part");
-    fs::write(&part, create(store, stem, uploads)?).map_err(internal)?;
+    let _ = fs::remove_file(&part);
+    write(store, stem, uploads, &part)?;
     let done = backups.join(format!("{WEEKLY_PREFIX}{today}{EXTENSION}"));
     fs::rename(&part, &done).map_err(internal)?;
     keep_newest_weeks(&backups, &done);
@@ -406,7 +414,14 @@ fn saved_path(folder: &Path, name: &str) -> Result<PathBuf> {
 pub struct Opened {
     pub store: Store,
     pub(crate) stem: Option<StemCopy>,
-    _file: TempFile,
+    file: TempFile,
+}
+
+impl Opened {
+    /// Writes the pictures of `urls` that the backup has and the app does not have.
+    pub fn restore_pictures(&self, uploads: &Path, urls: &BTreeSet<String>) -> Result<()> {
+        restore_files(&self.file.0, uploads, |url| urls.contains(url))
+    }
 }
 
 /// Opens a copy of one of the backups in `list`, because an older backup changes when it opens.
@@ -416,7 +431,7 @@ pub fn open_saved(stem: &Stem, folder: &Path, name: &str) -> Result<Opened> {
     fs::copy(path, &file.0).map_err(internal)?;
     check(&file.0)?;
     let stem = stem_bytes(&file.0)?.map(|bytes| stem.read_backup(&bytes)).transpose()?;
-    Ok(Opened { store: Store::open_copy(&file.0)?, stem, _file: file })
+    Ok(Opened { store: Store::open_copy(&file.0)?, stem, file })
 }
 
 /// Keeps the newest backups of `before_update`. Of the backups with the same
@@ -458,24 +473,19 @@ fn check(path: &Path) -> Result<()> {
 }
 
 /// Writes the images of a backup into the upload folder. Files that exist stay as they are, because
-/// each upload has a new name.
-fn restore_files(path: &Path, uploads: &Path) -> Result<usize> {
+/// each upload has a new name. `is_wanted` gets the address of each one.
+fn restore_files(path: &Path, uploads: &Path, is_wanted: impl Fn(&str) -> bool) -> Result<()> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut rows = db.prepare("SELECT key, bytes FROM backup_files")?;
-    let mut written = 0;
     for row in rows.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)))? {
         let (key, bytes) = row?;
-        let Some(target) = uploads::path_of(uploads, &format!("{}/{key}", uploads::URL)) else { continue };
-        if target.exists() {
-            continue;
+        let url = format!("{}/{key}", uploads::URL);
+        let target = uploads::path_of(uploads, &url).filter(|target| is_wanted(&url) && !target.exists());
+        if let Some(target) = target {
+            uploads::write(&target, &bytes).map_err(internal)?;
         }
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(internal)?;
-        }
-        fs::write(&target, bytes).map_err(internal)?;
-        written += 1;
     }
-    Ok(written)
+    Ok(())
 }
 
 /// The copy of `stem.db` in a backup. A backup from before STEM has none.
@@ -496,15 +506,15 @@ pub fn restore(store: &mut Store, stem: &Stem, bytes: &[u8], data_folder: &Path,
     fs::write(&file.0, bytes).map_err(internal)?;
     check(&file.0)?;
     let stem_copy = stem_bytes(&file.0)?.map(|bytes| stem.read_backup(&bytes)).transpose()?;
+    // A full disk stops the restore here, before the data changes.
+    restore_files(&file.0, uploads, |_| true)?;
     let before = data_folder.join(BEFORE_RESTORE);
     let _ = fs::remove_file(&before);
     store.copy_to(&before)?;
     if let Some(copy) = stem_copy {
         stem.restore(copy, &data_folder.join(STEM_BEFORE_RESTORE))?;
     }
-    store.replace_with(&file.0)?;
-    restore_files(&file.0, uploads)?;
-    Ok(())
+    store.replace_with(&file.0)
 }
 
 #[cfg(test)]

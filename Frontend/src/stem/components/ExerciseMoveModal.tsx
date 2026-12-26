@@ -68,7 +68,7 @@ export default function ExerciseMoveModal({
       if (code !== 'stem.exerciseExists') return;
       save.reset();
       const confirmed = await confirmDialog(
-        `Number ${Number(number)} has tries already. The tries of both go together, and the exercise keeps the topics, difficulty, and note that number ${Number(number)} has now.`,
+        `Number ${Number(number)} has tries already. The tries, the problem texts, and the photos of both go together, and the exercise keeps the topics, difficulty, and note that number ${Number(number)} has now.`,
         { title: 'Join both exercises?', confirmLabel: 'Join' },
       );
       if (confirmed) save.mutate(true);

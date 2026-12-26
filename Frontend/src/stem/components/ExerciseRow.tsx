@@ -5,9 +5,14 @@ import { BTN } from '../../components/ui/buttons';
 import Field from '../../components/ui/Field';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { FormRow, RowView } from '../logForm';
+import type { NewPhoto } from '../photos';
 import type { TopicTree } from '../topicTree';
+import type { PhotoKind } from '../types';
+import { newOperationId } from '../../utils/operationId';
+import AddPhotoButton from './AddPhotoButton';
 import CausePicker from './CausePicker';
 import DifficultyButtons from './DifficultyButtons';
+import PhotoList from './PhotoList';
 import SubjectRatio from './SubjectRatio';
 import TopicChips from './TopicChips';
 import TopicPicker from './TopicPicker';
@@ -49,6 +54,31 @@ export default function ExerciseRow({
     samePlace && row.saved?.source !== 'first' && 'Counts as a review.',
     changesOld && 'This also changes its earlier tries.',
   ].filter(Boolean);
+  const addPhotos = (kind: PhotoKind, files: Blob[]) =>
+    change({
+      photos: [
+        ...row.photos,
+        ...files.map((file): NewPhoto => ({ key: newOperationId(), kind, file, preview: URL.createObjectURL(file) })),
+      ],
+    });
+  const removePhoto = (key: string) => {
+    const photo = row.photos.find((other) => other.key === key);
+    if (photo) URL.revokeObjectURL(photo.preview);
+    change({ photos: row.photos.filter((other) => other !== photo) });
+  };
+  const photosOf = (kind: PhotoKind, title: string) => (
+    <>
+      <PhotoList small photos={view.photos.filter((photo) => photo.kind === kind)} />
+      <PhotoList
+        small
+        photos={row.photos.filter((photo) => photo.kind === kind).map(({ key, preview }) => ({ _id: key, kind, url: preview }))}
+        onDelete={(photo) => removePhoto(photo._id)}
+      />
+      <div>
+        <AddPhotoButton label={`Add photo to exercise ${label}: ${title}`} onAdd={(files) => addPhotos(kind, files)} />
+      </div>
+    </>
+  );
   const hasOwnTopics = topics.join() !== group.topic;
 
   return (
@@ -147,6 +177,23 @@ export default function ExerciseRow({
 
       {open && (
         <div className="surface-muted grid gap-x-4 p-3 sm:grid-cols-2">
+          <Field label="Problem" className="sm:col-span-2">
+            {(id) => (
+              <>
+                <textarea
+                  id={id}
+                  rows={2}
+                  className="textarea w-full focus:textarea-primary"
+                  value={view.problem}
+                  onChange={(event) => change({ problem: event.target.value })}
+                />
+                {photosOf('problem', 'problem')}
+              </>
+            )}
+          </Field>
+          <Field label="Your work" className="sm:col-span-2">
+            {photosOf('work', 'your work')}
+          </Field>
           <Field label="Note" className="sm:col-span-2">
             {(id) => (
               <textarea
