@@ -5,41 +5,48 @@ import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
 import ImmersionLanguagePicker from '../ImmersionLanguagePicker';
-import { createLogFn } from '../../api/trackerApi';
-import type { IAnkiDeck } from '../../api/ankiApi';
+import { createLogOnceFn } from '../../api/trackerApi';
+import { updateAnkiDeckFn, type IAnkiDeck } from '../../api/ankiApi';
+import type { ICreateLog } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { invalidateLogScreenQueries } from '../../utils/logQueryInvalidation';
+import { measuredMinutes } from '../../utils/playTime';
+import { ankiLogKey } from '../../utils/timeToLog';
 import { useUserDataStore } from '../../store/userData';
 
 interface AnkiLogModalProps {
+  /** The deck at the time of the press, so the reviews that the log covers stay fixed. */
   deck: IAnkiDeck;
-  /** Minutes from the review time of Anki. 0 when Anki has none. */
-  initialMinutes: number;
   onClose: () => void;
-  onLogged: () => void | Promise<void>;
 }
 
 /** Logs the time of an Anki deck as an `other` log in the language of the deck. */
-export default function AnkiLogModal({ deck, initialMinutes, onClose, onLogged }: AnkiLogModalProps) {
+export default function AnkiLogModal({ deck, onClose }: AnkiLogModalProps) {
   const queryClient = useQueryClient();
   const username = useUserDataStore((state) => state.user?.username);
+  const until = deck.pending && deck.pending.until > deck.loggedUntil ? deck.pending.until : null;
+  const initialMinutes = deck.pending?.time ? measuredMinutes(deck.pending.time / 1000) : 0;
   const [hours, setHours] = useState(Math.floor(initialMinutes / 60));
   const [minutes, setMinutes] = useState(initialMinutes % 60);
   const [language, setLanguage] = useState(deck.language);
   const [description, setDescription] = useState(`Anki: ${deck.name}`);
   const [timeError, setTimeError] = useState(false);
 
+  const onError = (error: unknown) => toast.error(getApiErrorMessage(error));
   const create = useMutation({
-    mutationFn: createLogFn,
+    // Without new reviews, the deck does not change, so a second log needs a key of its own.
+    mutationFn: (log: ICreateLog) => createLogOnceFn(log, until ? ankiLogKey(deck) : undefined),
     onSuccess: async () => {
       for (const key of ['logs', 'userStats', 'recentLogs', 'dailyGoals']) {
         void queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(key) });
       }
       invalidateLogScreenQueries(queryClient, 'other', username);
       toast.success('Anki time logged');
-      await onLogged();
+      onClose();
+      if (until) await updateAnkiDeckFn(deck._id, { loggedUntil: until }).catch(onError);
+      await queryClient.invalidateQueries({ queryKey: ['anki'] });
     },
-    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onError,
   });
 
   const total = hours * 60 + minutes;

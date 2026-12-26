@@ -3,7 +3,7 @@ import { useDueReviews } from '../../stem/useDueReviews';
 import { useStudyScope } from '../../store/studyScope';
 import { plural } from '../../utils/plural';
 import DetectedGames from '../programs/DetectedGames';
-import PlaySessions from '../programs/PlaySessions';
+import UnloggedTime from './UnloggedTime';
 
 /** What waits for the user. Nothing shows when nothing waits. */
 export default function WaitingRow() {
@@ -13,7 +13,7 @@ export default function WaitingRow() {
       {scope !== 'languages' && <DueReviews />}
       {scope !== 'stem' && (
         <>
-          <PlaySessions />
+          <UnloggedTime />
           <DetectedGames />
         </>
       )}
