@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   User,
@@ -25,6 +25,7 @@ import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
+import { useKeybindings } from '../hooks/useKeybindings';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import { formatBadgeCount } from '../utils/notifications';
 
@@ -32,6 +33,7 @@ function Header() {
   const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -52,17 +54,15 @@ function Header() {
     }
   }
 
-  // Ctrl+K / Cmd+K shortcut
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const openLogForm = (path: string) => {
+    // An open dialog can hold a draft.
+    if (pathname !== path && !document.querySelector('dialog[open]')) navigate(path);
+  };
+  useKeybindings({
+    search: () => setIsSearchOpen((previous) => !previous),
+    languageLog: () => openLogForm('/log'),
+    stemLog: () => openLogForm('/stem/log'),
+  });
 
   if (!user) return null;
 

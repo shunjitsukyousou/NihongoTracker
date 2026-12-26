@@ -56,6 +56,7 @@ import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
+import KeybindingsSettings from '../components/settings/KeybindingsSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import BackupSection from '../components/settings/BackupSection';
 import ExportSection from '../components/settings/ExportSection';
@@ -82,6 +83,7 @@ import {
   Heading3,
   Image as ImageIcon,
   Italic,
+  Keyboard,
   KeyRound,
   Link as LinkIcon,
   List,
@@ -337,6 +339,7 @@ type SettingsTab =
   | 'customization'
   | 'account'
   | 'preferences'
+  | 'keybindings'
   | 'advanced';
 
 const TAB_CONFIG = [
@@ -344,6 +347,7 @@ const TAB_CONFIG = [
   { id: 'customization', label: 'Customization', icon: Palette },
   { id: 'account', label: 'Account', icon: ShieldCheck },
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
+  { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
   { id: 'advanced', label: 'Data Management', icon: CloudDownload },
 ] as const satisfies readonly {
   id: SettingsTab;
@@ -2063,6 +2067,8 @@ function SettingsScreen() {
                 </div>
               </div>
             )}
+
+            {activeTab === 'keybindings' && <KeybindingsSettings />}
 
             {activeTab === 'advanced' && (
               <div className="space-y-6">

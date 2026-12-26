@@ -32,6 +32,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/settings?tab=customization', 'Avatar frame'],
   ['/settings?tab=account', 'Account'],
   ['/settings?tab=preferences', 'Languages'],
+  ['/settings?tab=keybindings', 'Keybindings'],
   ['/settings?tab=advanced', 'Backup'],
 ];
 
