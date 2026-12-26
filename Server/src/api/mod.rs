@@ -584,6 +584,7 @@ fn api() -> Router<App> {
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))
+        .route("/insights/slow-down", get(statistics::slow_down))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
         .route("/logs", post(logs::create))

@@ -128,6 +128,10 @@ pub async fn insights(State(app): State<App>, RawQuery(query): RawQuery) -> Resu
     Ok(Json(insights::report(&*app.store_in(&params)?, params.number("compareMonths"), Utc::now())))
 }
 
+pub async fn slow_down(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    Ok(Json(crate::slow_down::report(&*app.store_in(&Params::new(query))?)))
+}
+
 pub async fn compare_periods(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let period = |first: &str, last: &str| {

@@ -31,7 +31,7 @@ export function sessionValues(session: IPlaySession): QuickLogInitialValues {
     minutes: total % 60,
     startedAt: session.startedAt,
     endedAt: session.lastSeenAt,
-    ...(session.characters ? { chars: session.characters } : {}),
+    ...(session.characters ? { chars: session.characters, pace: session.parts } : {}),
   };
   // A custom program has no title, so its log uses the name as the description.
   return session.type === CUSTOM_PROGRAM
@@ -41,7 +41,7 @@ export function sessionValues(session: IPlaySession): QuickLogInitialValues {
 
 /** The log that the form saves without a change. Null when the form needs an answer first, such as the episodes of an anime. */
 export function sessionToLog(session: IPlaySession): TimeToLog | null {
-  const { type: customType, hours = 0, minutes = 0, chars = 0, startedAt, endedAt } = sessionValues(session);
+  const { type: customType, hours = 0, minutes = 0, chars = 0, startedAt, endedAt, pace } = sessionValues(session);
   const name = session.media.title.contentTitleNative;
   const type = session.type === CUSTOM_PROGRAM ? customType! : session.type;
   if (!validateQuickLogData({ type, description: name, episodes: 0, chars, pages: 0, hours, minutes }).isValid) return null;
@@ -68,6 +68,7 @@ export function sessionToLog(session: IPlaySession): TimeToLog | null {
       date: new Date(),
       startedAt,
       endedAt,
+      pace,
       isAdult: false,
     },
   };

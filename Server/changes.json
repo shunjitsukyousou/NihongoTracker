@@ -6,6 +6,7 @@
       "Set a target for a session in minutes, characters, or exercises, and watch its bar fill.",
       "The small window shows your reading speed in a game while chibipop counts the characters, and if you are faster or slower than usual.",
       "After 50 minutes without a break, a quiet notification offers one and pauses your timer. Change the time in Settings, Preferences.",
+      "Insights shows after how many minutes your reading slows down, from ten long sessions on, and you can use that time for your breaks.",
       "The app stays in the tray when you close its window. Choose in the File menu if it starts with Windows.",
       "Log a title from the search (Ctrl+K), without its page.",
       "Log one more episode with one press, on the cards of Continue and on the page of the title.",

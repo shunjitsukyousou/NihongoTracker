@@ -32,7 +32,7 @@ beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => '3' }));
 
 describe('sessionToLog', () => {
   it('saves a title with its measured moments', () => {
-    const item = sessionToLog(session({ characters: 9000 }))!;
+    const item = sessionToLog(session({ characters: 9000, parts: [4000, 5000] }))!;
     expect(item).toMatchObject({ key: 'play-session:s1', id: 's1', name: '月姫' });
     expect(item.log).toMatchObject({
       type: 'vn',
@@ -40,6 +40,7 @@ describe('sessionToLog', () => {
       description: '',
       time: 90,
       chars: 9000,
+      pace: [4000, 5000],
       startedAt: '2026-12-26T10:00:00.000Z',
       endedAt: '2026-12-26T11:40:00.000Z',
     });

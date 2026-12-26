@@ -11,7 +11,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] Step 1 of the ideas on Windows (2026-12-24): the Chinese font on the pages and in the pictures of Share stats and Wrapped, the sync once a day, the check-up page, the page of odd logs, and the day in blocks, in a light and a dark theme.
 - [ ] Step 2 of the ideas on Windows (2026-12-24): one title and one STEM log back from a weekly backup with your own data, with the sync on, and the problem report in the desktop app.
 - [ ] Step 4 of the ideas on Windows and on a phone (2026-12-25): move logs with your own data and the sync on, the logs without a title, "Log all" with real programs and a real Anki, the question of a forgotten timer on a phone, "Same again" on the cards of Home, a Chinese search that asks AniList and VNDB with both kinds of characters, and a nickname on two computers.
-- [ ] Step 5 of the ideas on Windows (2026-12-26): the small window on top of a game in a window, without borders, and in full screen, on a second screen, and in the same place after a restart, the time of a tracked game in it, and a target of characters and the live reading speed with chibipop. The notification of a break over a game and in full screen, its button, and a break of a tracked game.
+- [ ] Step 5 of the ideas on Windows (2026-12-26): the small window on top of a game in a window, without borders, and in full screen, on a second screen, and in the same place after a restart, the time of a tracked game in it, and a target of characters and the live reading speed with chibipop. The notification of a break over a game and in full screen, its button, and a break of a tracked game. "When you slow down" in Insights, after ten long sessions with chibipop.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
 
@@ -65,7 +65,6 @@ The small window of the timer stays on top of a game or a PDF (`App/src/small_wi
 
 - [ ] **Reading sessions on the computer:** a start button for an immersion session in the small window, for a paper book or a PDF. Today only a phone shows this button, because the desktop app counts linked programs itself. The same time must not count twice when a linked program runs too.
   - The owner must decide if immersion sessions get a start button on the computer.
-- [ ] **When you slow down:** show if the reading speed falls after some time, so the owner knows the best length of a session. The server already computes the speed of each minute, of the first 30 minutes, and of the last 30 minutes, but only for a finished texthooker session. No page of this app shows them. A log and a play session have only totals, so the characters from chibipop need a time for each part before they can count here. Compare many sessions, because one hard scene can also be slow. Show nothing until there are enough long sessions. The breaks and the target of a session can use the result.
 
 ### Step 6: The app and the phone
 

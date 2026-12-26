@@ -196,6 +196,10 @@ pub struct Log {
     pub started_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "optional_date")]
     pub ended_at: Option<DateTime<Utc>>,
+    /// The characters of each 5 minutes with the focus, from a tracked program with a texthooker.
+    /// `slow_down.rs` reads them. No screen changes them after the save.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pace: Vec<u64>,
     /// The user chose only the day, so the time in `date` is not real. Logs from before this field
     /// do not have it, also when their day was chosen.
     #[serde(default, skip_serializing_if = "is_false")]

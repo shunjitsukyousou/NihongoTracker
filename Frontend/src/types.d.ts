@@ -478,6 +478,8 @@ export interface ILog {
   /** The real moments of the activity, from a timer or a tracked program. Most logs have none. */
   startedAt?: string;
   endedAt?: string;
+  /** The characters of each 5 minutes in a tracked program. No screen changes them. */
+  pace?: number[];
   /** The user chose only the day, so the time of `date` is not real. */
   dayOnly?: boolean;
   xp: number;
@@ -1544,6 +1546,16 @@ export interface IInsightsResponse {
   };
   comfort: IInsightsComfortTimeline[];
   digest: IInsightsDigestSettings;
+}
+
+/** The reading speed over the time of long sessions. */
+export interface ISlowDown {
+  sessions: number;
+  /** The speed of the 15 minutes before each moment, in percent of the first 30 minutes. */
+  points: { minutes: number; percent: number }[];
+  /** Null when no moment has a clear fall of the speed. */
+  slowsAfter: number | null;
+  percentAfter: number | null;
 }
 
 export interface IInsightsPeriodSummary {

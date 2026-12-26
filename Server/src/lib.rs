@@ -47,6 +47,7 @@ pub mod presence;
 pub mod server;
 pub mod rooms;
 pub mod settings;
+pub mod slow_down;
 pub mod sources;
 pub mod statistics;
 pub mod stats;

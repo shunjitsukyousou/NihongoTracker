@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   readAmount, saveTarget, TARGET_LABELS, TARGET_LIMITS, type SessionTarget, type TargetKind, type TargetSource,
 } from '../../utils/sessionTarget';
+import { useSlowDown } from '../../hooks/useSlowDown';
 import { numberText } from '../../utils/numberText';
 import Button from '../ui/Button';
 import { BTN } from '../ui/buttons';
@@ -20,6 +21,7 @@ export default function TargetForm({ source, target, onClose }: TargetFormProps)
   const [kind, setKind] = useState(target?.kind ?? kinds[0]);
   const [text, setText] = useState(target ? String(target.amount) : '');
   const [wrong, setWrong] = useState(false);
+  const slowsAfter = useSlowDown({ enabled: 'chars' in source.amounts })?.slowsAfter;
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -57,6 +59,11 @@ export default function TargetForm({ source, target, onClose }: TargetFormProps)
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
+      {kind === 'minutes' && slowsAfter && text !== String(slowsAfter) && (
+        <button type="button" className="link text-left text-xs" onClick={() => setText(String(slowsAfter))}>
+          You read slower after {slowsAfter} min
+        </button>
+      )}
       {wrong && (
         <p role="alert" className="text-xs text-error">
           Enter a number from 1 to {numberText(TARGET_LIMITS[kind])}.
