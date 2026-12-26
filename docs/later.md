@@ -71,7 +71,6 @@ The small window of the timer stays on top of a game or a PDF (`App/src/small_wi
 
 Done on 2026-12-26.
 
-
 ### Step 7: Pictures and details of titles
 
 The first idea makes the storage for pictures of the owner, and the backup and the sync learn it once.
