@@ -95,7 +95,8 @@ test('sets the time until a break', async ({ page, request }) => {
   await field.fill('30');
   await field.press('Enter');
   await expect.poll(minutes).toBe(30);
-  await page.getByRole('checkbox', { name: 'Remind me to take a break' }).uncheck();
+  // The switch moves when the server answers, so `uncheck` is too early.
+  await page.getByRole('checkbox', { name: 'Remind me to take a break' }).click();
   await expect(field).toHaveCount(0);
   expect(await minutes()).toBeNull();
 });
