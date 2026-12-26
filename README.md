@@ -50,7 +50,7 @@ The browser of your phone opens the app from your computer. There is nothing to 
 
 1. In the desktop app, open **Settings > Data Management** and turn on **Phone**. If Windows asks, allow access on private networks.
 2. Open the address that it shows, such as `http://my-pc.local:3001`, in the browser of the phone. If the phone does not find this name, use one of the addresses with numbers below it.
-3. Press **Show code** on the computer, and type the code on the phone. The phone stays connected.
+3. Press **Show code** on the computer. Scan the QR code with the camera of the phone, or type the address and the code. The phone stays connected in the browser that you used.
 
 The name of the computer stays the same, so the phone stays connected when the network gives the computer a new number. An address with numbers can change, except the one of a VPN such as Tailscale. The browser keeps the connection for one address, so a phone needs a new code for each other address. After you change the name of the computer in the system, the phone needs the new name and a new code too.
 
