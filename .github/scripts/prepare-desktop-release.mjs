@@ -5,6 +5,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const configPath = fileURLToPath(new URL('../../App/tauri.conf.json', import.meta.url));
+const changesPath = fileURLToPath(new URL('../../Server/changes.json', import.meta.url));
 
 function fail(message) {
   console.log(`::error::${message}`);
@@ -44,6 +45,12 @@ function normalizePublicKey(value) {
 
 const version = (process.env.VERSION ?? '').trim();
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`The version must use the X.Y.Z format. Received: '${version}'`);
+
+// The app shows only the texts up to its own version, so texts for a later version would stay hidden.
+const written = JSON.parse(readFileSync(changesPath, 'utf8'))[0].version;
+const order = written.localeCompare(version, 'en', { numeric: true });
+if (order > 0) fail(`Server/changes.json has the changes of ${written}, but this release is ${version}. Use the same version.`);
+if (order < 0) console.log(`::warning::Server/changes.json has no changes for ${version}, so the app shows no page after this update.`);
 
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 config.version = version;

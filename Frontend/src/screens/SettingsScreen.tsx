@@ -108,8 +108,10 @@ import {
   GripVertical,
   LayoutList,
   RotateCcw,
+  Megaphone,
   Stethoscope,
 } from 'lucide-react';
+import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { buttonClass } from '../components/ui/buttons';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
@@ -356,6 +358,7 @@ const TAB_CONFIG = [
 function SettingsScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const { data: computer } = usePhoneAccess();
   const { user, setUser } = useUserDataStore();
   const detectedTimezone = getUserTimezone();
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
@@ -2089,13 +2092,18 @@ function SettingsScreen() {
                           Data Management
                         </h2>
                       </div>
-                      <Link
-                        to="/check-up"
-                        className={buttonClass({ size: 'sm', className: 'ml-auto' })}
-                      >
-                        <Stethoscope className="h-4 w-4" />
-                        App check-up
-                      </Link>
+                      <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        {computer && (
+                          <Link to="/whats-new" className={buttonClass({ size: 'sm' })}>
+                            <Megaphone className="h-4 w-4" />
+                            What's new
+                          </Link>
+                        )}
+                        <Link to="/check-up" className={buttonClass({ size: 'sm' })}>
+                          <Stethoscope className="h-4 w-4" />
+                          App check-up
+                        </Link>
+                      </div>
                     </div>
 
                     <div className="space-y-8">
