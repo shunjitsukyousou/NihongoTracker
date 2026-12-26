@@ -12,8 +12,10 @@ test('lists the keys of the page', async ({ page }) => {
 
   // A question mark in a field is a text.
   await page.keyboard.press('Control+k');
+  const field = page.getByRole('dialog').getByRole('textbox');
+  await expect(field).toBeFocused();
   await page.keyboard.type('what?');
-  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('what?');
+  await expect(field).toHaveValue('what?');
   await page.keyboard.press('Escape');
 
   await page.goto('/stem/session');
