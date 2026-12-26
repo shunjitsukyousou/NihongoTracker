@@ -177,6 +177,12 @@ pub async fn check(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     Ok(Json(log_check::report(&app.store(), params.one("oddAfter"), params.one("gapsAfter"), limit)?))
 }
 
+/// The logs that have only a name.
+pub async fn untitled(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(log_check::untitled(&app.store(), params.one("after"), params.count("limit", 20))?))
+}
+
 pub async fn log_screen(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
     let store = app.store();
     Json(stats::log_screen(&store, user::day_rule(&store), Params::new(query).one("type"), Utc::now()))

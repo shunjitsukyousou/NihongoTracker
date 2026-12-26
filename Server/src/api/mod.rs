@@ -569,6 +569,7 @@ fn api() -> Router<App> {
         .route("/logs/check", get(logs::check))
         .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
+        .route("/logs/untitled", get(logs::untitled))
         .route("/logs/move", post(move_logs::save))
         .route("/logs/move/preview", post(move_logs::preview))
         .route("/logs/stats/media", get(logs::title_stats))

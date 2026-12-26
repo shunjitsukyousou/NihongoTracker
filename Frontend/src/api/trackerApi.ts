@@ -2,6 +2,7 @@ import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
+import { offerTitle } from '../utils/untitledLog';
 import {
   ILoginResponse,
   ICreateLog,
@@ -154,6 +155,7 @@ export async function createLogFn(logValues: ICreateLog) {
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   revealAchievements(data?.newAchievements);
+  offerTitle(data);
   return data;
 }
 
