@@ -256,10 +256,14 @@ async fn connects_a_phone_with_a_code() {
     let new_code = || async { call(&computer, "POST", "/phone/code", json!({})).await.1["code"].as_str().unwrap().to_string() };
     let wrong = |code: &str| if code == "000000" { "000001".to_string() } else { "000000".to_string() };
 
+    let has_code = || async { get(&computer, "/phone").await["hasCode"].clone() };
+    assert_eq!(has_code().await, false);
     let code = new_code().await;
+    assert_eq!(has_code().await, true);
     for _ in 0..5 {
         assert_eq!(pair(wrong(&code)).await.1["code"], "phone.wrongCode");
     }
+    assert_eq!(has_code().await, false, "the settings hide the picture of the code");
     assert_eq!(pair(code).await.0, 403, "too many wrong codes delete the code");
     let code = new_code().await;
     let cookie = pair_phone(&phone, &code).await;
@@ -330,7 +334,7 @@ async fn shows_the_app_to_the_browser_of_a_phone() {
 async fn opens_the_phone_port_only_while_allowed() {
     let app = new_app().with_phone_port(0);
     let computer = router(app.clone(), None);
-    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "problem": null, "fixedAddress": null, "addresses": [], "phones": [] }));
+    assert_eq!(get(&computer, "/phone").await, json!({ "enabled": false, "problem": null, "fixedAddress": null, "hasCode": false, "addresses": [], "phones": [] }));
     assert_eq!(call(&computer, "PUT", "/phone", json!({ "enabled": true })).await.1["enabled"], true);
     let access = get(&computer, "/phone").await;
     if let Some(fixed) = access["fixedAddress"].as_str() {
