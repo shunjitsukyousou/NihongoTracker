@@ -16,6 +16,7 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
       page={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
       seconds={session.seconds}
       running={session.counts}
+      source={{ session: `play:${session._id}`, amounts: { minutes: session.seconds / 60, chars: characters ?? 0 } }}
       detail={characters ? `${characters.toLocaleString()} ${plural(characters, 'character', 'characters')}` : null}
     >
       <Button

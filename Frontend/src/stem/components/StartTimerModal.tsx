@@ -9,6 +9,7 @@ import { useUserDataStore } from '../../store/userData';
 import { MAX_NUMBER, whole } from '../logForm';
 import { nextNumber } from '../problemTimer';
 import { useStemResource, useStemResources, useStemTopics } from '../queries';
+import { parseTarget, readAmount, savedTarget, saveTarget, TARGET_LABELS, TARGET_LIMITS, targetFor, type TargetKind } from '../../utils/sessionTarget';
 import TopicChips from './TopicChips';
 import TopicSelectModal from './TopicSelectModal';
 
@@ -29,6 +30,11 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
   const [number, setNumber] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [topicOpen, setTopicOpen] = useState(false);
+  // A target that already waits for a session shows here.
+  const [waiting] = useState(() => targetFor(parseTarget(savedTarget()), { session: null, amounts: { minutes: 0, exercises: 0 } }));
+  const [targetKind, setTargetKind] = useState<TargetKind | ''>(waiting?.kind ?? '');
+  const [targetText, setTargetText] = useState(waiting ? String(waiting.amount) : '');
+  const [targetError, setTargetError] = useState<string>();
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
   const { data: detail = null } = useStemResource(resourceId ?? '', Boolean(resourceId));
@@ -40,8 +46,13 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
       setError(`Enter a number from 1 to ${MAX_NUMBER}.`);
       return;
     }
+    const amount = targetKind ? readAmount(targetKind, targetText) : null;
+    if (targetKind && !amount) {
+      setTargetError(`Enter a number from 1 to ${TARGET_LIMITS[targetKind]}.`);
+      return;
+    }
     if (!userId) return;
-    startStemTimer({
+    const timer = startStemTimer({
       userId,
       title: resources.find((other) => other._id === resourceId)?.title ?? '',
       resourceId,
@@ -50,6 +61,8 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
       topicId,
       number: first,
     });
+    if (targetKind && amount && timer) saveTarget({ kind: targetKind, amount, session: `timer:${timer.startedAt}` });
+    else if (waiting) saveTarget(null);
     onClose();
     navigate('/stem/session');
   };
@@ -133,6 +146,35 @@ export default function StartTimerModal({ start, onClose }: { start: TimerStart;
           )}
         </Field>
       )}
+      <Field label="Target" error={targetError}>
+        <div className="flex gap-2">
+          <DropdownSelect
+            aria-label="Target"
+            className="min-w-0 flex-1"
+            value={targetKind}
+            onChange={(event) => {
+              setTargetKind(event.target.value as TargetKind | '');
+              setTargetError(undefined);
+            }}
+          >
+            <option value="">None</option>
+            <option value="minutes">{TARGET_LABELS.minutes}</option>
+            <option value="exercises">{TARGET_LABELS.exercises}</option>
+          </DropdownSelect>
+          {targetKind && (
+            <input
+              inputMode="numeric"
+              aria-label={`Target in ${TARGET_LABELS[targetKind].toLowerCase()}`}
+              className="input w-24 focus:input-primary"
+              value={targetText}
+              onChange={(event) => {
+                setTargetText(event.target.value);
+                setTargetError(undefined);
+              }}
+            />
+          )}
+        </div>
+      </Field>
       {topicOpen && (
         <TopicSelectModal
           title="Topic"

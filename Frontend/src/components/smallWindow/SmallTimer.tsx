@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react';
-import { AppWindow } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { AppWindow, Target } from 'lucide-react';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
+import { useSessionTarget } from '../../hooks/useSessionTarget';
+import type { TargetSource } from '../../utils/sessionTarget';
 import { openInMainWindow } from '../../utils/smallWindow';
+import TargetBar from '../target/TargetBar';
+import TargetForm from '../target/TargetForm';
 import Button from '../ui/Button';
 
 interface SmallTimerProps {
@@ -13,17 +17,32 @@ interface SmallTimerProps {
   running: boolean;
   /** A line below the time. */
   detail?: ReactNode;
+  /** The session with the numbers that its target can use. */
+  source: TargetSource;
   children: ReactNode;
 }
 
 /** The layout of a session in the small window: its title, its time, and its buttons. */
-export default function SmallTimer({ title, lang, page, seconds, running, detail, children }: SmallTimerProps) {
+export default function SmallTimer({ title, lang, page, seconds, running, detail, source, children }: SmallTimerProps) {
+  const target = useSessionTarget(source);
+  const [setsTarget, setSetsTarget] = useState(false);
+  if (setsTarget) return <TargetForm source={source} target={target} onClose={() => setSetsTarget(false)} />;
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-2" aria-label="Timer">
       <div className="flex items-center gap-2">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" lang={lang} title={title}>
           {title}
         </h1>
+        <Button
+          appearance="ghost"
+          size="xs"
+          shape="square"
+          aria-label={target ? 'Change the target' : 'Set a target'}
+          title={target ? 'Change the target' : 'Set a target'}
+          onClick={() => setSetsTarget(true)}
+        >
+          <Target className="h-4 w-4" />
+        </Button>
         <Button
           appearance="ghost"
           size="xs"
@@ -44,6 +63,7 @@ export default function SmallTimer({ title, lang, page, seconds, running, detail
           {detail}
         </p>
       </div>
+      {target && <TargetBar target={target} source={source} />}
       <div className="flex items-center gap-2">{children}</div>
     </section>
   );

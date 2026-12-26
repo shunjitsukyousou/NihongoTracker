@@ -5,7 +5,7 @@ import useNow from '../../hooks/useNow';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { changeStemTimer } from '../../store/sessionTimer';
 import { openInMainWindow } from '../../utils/smallWindow';
-import { canUndo, isForgotten, problemName, readTimer, undoPress, type ProblemTimer } from '../problemTimer';
+import { canUndo, isForgotten, problemName, readTimer, targetSource, undoPress, type ProblemTimer } from '../problemTimer';
 import { pressTimer } from '../timerActions';
 import { useKeys } from '../useKeys';
 
@@ -32,6 +32,7 @@ export default function SmallProblemTimer({ timer }: { timer: ProblemTimer }) {
       page={PAGE}
       seconds={Math.floor(view.shownMs / 1000)}
       running={!isPaused}
+      source={targetSource(timer, view)}
       detail={
         <>
           Session {formatSessionTime(Math.floor(view.totalMs / 1000))}

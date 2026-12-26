@@ -1,5 +1,6 @@
 import type { ProblemTimer } from '../stem/problemTimer';
 import type { IMediaDocument } from '../types';
+import type { TargetSource } from './sessionTarget';
 
 /** The media fields that the session keeps to prefill the log. */
 export type SessionMedia = Pick<
@@ -90,6 +91,12 @@ export function sessionElapsedMs(state: ImmersionSession, now = Date.now()) {
   if (!state.runningSince) return accumulated;
   return accumulated + Math.max(0, now - state.runningSince);
 }
+
+/** An immersion session for its target. Nobody counts its characters. */
+export const sessionTargetSource = (session: ImmersionSession, seconds: number): TargetSource => ({
+  session: `timer:${session.startedAt}`,
+  amounts: { minutes: seconds / 60 },
+});
 
 export function startSession(input: SessionStartInput) {
   const now = Date.now();
