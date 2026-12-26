@@ -130,6 +130,16 @@
     "titleTooLong": "The list title must be {{max}} characters or less",
     "tooManyEntries": "A list can have at most {{max}} titles"
   },
+  "quiz": {
+    "cardCount": "Add 1 to {{max}} cards",
+    "deckNotFound": "Quiz not found",
+    "invalidCard": "Card {{number}} is not valid. Each card needs a question and an answer.",
+    "invalidName": "Use one word with at most {{max}} letters. It cannot be only a number or a word of a command.",
+    "invalidTitle": "Enter a title with at most {{max}} letters",
+    "nameExists": "This channel already has a quiz with this name",
+    "reportNotFound": "Report not found",
+    "tooMany": "You can have up to {{max}} quizzes"
+  },
   "settingsFile": {
     "failed": "The settings file did not work: {{problem}}",
     "fixed": "The environment of this computer sets {{name}}, so the app cannot change it",

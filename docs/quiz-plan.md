@@ -1,0 +1,45 @@
+# Plan: quizzes
+
+Status: step 1 is built (2026-12-26). The other steps are open.
+
+## Goal
+
+Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord server. The app asks, and the owner types the answers. Each quiz belongs to a language or to a STEM subject. The app measures the time, keeps a report of each quiz, and shows which cards the owner misses most.
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Channels | One for each language and one for each STEM subject, not one for each deck |
+| Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, and a number after it sets the number of questions |
+| Feedback | Right or missed after each question, also in a test, and a report at the end |
+| Pace | No pause. The next question comes at the same moment as the answer |
+| Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
+| Mistakes | A list of the most missed cards for each channel. A card leaves it after three right answers in a row |
+| Anki | The owner adds missed cards to Anki, one or all, from the report and from the list |
+| Kinds of quiz | Practice and test. A test gives one try for each question, and it can be taken again after a day |
+| XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
+| Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
+| Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
+| Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
+
+Defaults that were not discussed: 10 questions, 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
+
+## Data
+
+- `Server/src/quizzes.rs` keeps decks and reports as documents of the store, so the sync and the backups have them. A STEM deck names only the ID of its subject. `Stem/` knows nothing about quizzes.
+- The channel is the code of a language or the ID of a STEM subject.
+- The server computes the mistakes from the reports on each request. It takes the answers from the deck of now, so an edit also corrects the list.
+- `Frontend/src/quiz/` has the rules of a quiz, with tests: the commands, the check of an answer, the run with its clock, and the import of cards.
+
+## Build order
+
+1. **Built:** decks with an import, the commands, practice, reports, and mistakes.
+2. **Anki:** add missed cards to Anki. The app only reads from Anki today. The owner chooses a deck and a note type once for each channel. A card that Anki has already is left out.
+3. **Time:** the log type `quiz` for languages, a STEM log for a STEM quiz, and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
+4. **Tests:** `!quiz <name> test`, with a pass mark, the wait of a day, and the history of the scores.
+5. **Achievements:** a small engine on the server, with the quiz achievements. "Real achievements" in [later.md](later.md) can use it.
+6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
+7. **Built-in decks:** when there is a list with a clear license.
+
+"Formula cards" in [later.md](later.md) can become STEM decks. Formulas in questions wait for "Proper formulas".

@@ -1,0 +1,257 @@
+//! The decks of the quizzes, the reports of finished quizzes, and the cards that the owner misses.
+//! The page runs a quiz and checks the answers. The rules are in `Frontend/src/quiz/`.
+use std::collections::{HashMap, HashSet};
+
+use chrono::{DateTime, Utc};
+use serde_json::{json, Value};
+
+use crate::error::{ApiError, Result};
+use crate::languages;
+use crate::log::{date_text, is_id, new_id, parse_date};
+use crate::store::{Change, Kind, Store};
+
+const MAX_DECKS: usize = 200;
+const MAX_CARDS: usize = 10_000;
+const MAX_ANSWERS: usize = 30;
+const MAX_NAME: usize = 25;
+const MAX_TITLE: usize = 60;
+const MAX_TEXT: usize = 600;
+/// Longer than any question can last.
+const MAX_SECONDS: f64 = 600.0;
+/// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
+const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
+/// The right answers in a row that take a card from the list of mistakes.
+const LEARNED: usize = 3;
+
+fn deck_not_found() -> ApiError {
+    ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
+}
+
+/// A channel is the code of a language or the ID of a STEM subject. This crate does not know the
+/// subjects, so it checks only the form of the ID.
+fn read_channel(value: &Value) -> Result<String> {
+    let text = value.as_str().unwrap_or_default();
+    if is_id(text) {
+        return Ok(text.into());
+    }
+    languages::parse(text).ok_or_else(|| ApiError::invalid("Validation Error: channel"))
+}
+
+/// Reads a text without spaces around it. A missing text is empty.
+fn read_text(value: &Value, max: usize) -> Option<String> {
+    let text = value.as_str().unwrap_or_default().trim();
+    (text.chars().count() <= max).then(|| text.to_string())
+}
+
+fn read_name(value: &Value) -> Result<String> {
+    let name = value.as_str().unwrap_or_default().trim().to_lowercase();
+    let is_word = name.chars().all(|letter| letter.is_alphanumeric() || letter == '-' || letter == '_');
+    let is_number = name.bytes().all(|byte| byte.is_ascii_digit());
+    if is_number || !is_word || name.chars().count() > MAX_NAME || RESERVED.contains(&name.as_str()) {
+        let message = format!("The name must be one word with at most {MAX_NAME} letters");
+        return Err(ApiError::new("quiz.invalidName", 400, message).params(json!({ "max": MAX_NAME })));
+    }
+    Ok(name)
+}
+
+fn read_card(card: &Value) -> Option<Value> {
+    let question = read_text(&card["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
+    let answers: Option<Vec<String>> = card["answers"].as_array()?.iter().map(|answer| read_text(answer, MAX_TEXT)).collect();
+    let answers: Vec<String> = answers?.into_iter().filter(|answer| !answer.is_empty()).collect();
+    if answers.is_empty() || answers.len() > MAX_ANSWERS {
+        return None;
+    }
+    Some(json!({ "question": question, "answers": answers, "note": read_text(&card["note"], MAX_TEXT)? }))
+}
+
+/// Reads the cards. The mistakes find a card by its question, so a question can come only once.
+fn read_cards(value: &Value) -> Result<Vec<Value>> {
+    let cards = value.as_array().map(Vec::as_slice).unwrap_or_default();
+    if cards.is_empty() || cards.len() > MAX_CARDS {
+        let message = format!("A quiz needs 1 to {MAX_CARDS} cards");
+        return Err(ApiError::new("quiz.cardCount", 400, message).params(json!({ "max": MAX_CARDS })));
+    }
+    let mut questions = HashSet::new();
+    let read = |(index, card): (usize, &Value)| {
+        let card = read_card(card).filter(|card| questions.insert(card["question"].to_string()));
+        let number = index + 1;
+        card.ok_or_else(|| {
+            ApiError::new("quiz.invalidCard", 400, format!("Card {number} is not valid")).params(json!({ "number": number }))
+        })
+    };
+    cards.iter().enumerate().map(read).collect()
+}
+
+/// The deck without its cards, which can be thousands.
+fn summary(deck: &Value) -> Value {
+    let mut view = deck.clone();
+    view["cards"] = json!(deck["cards"].as_array().map_or(0, Vec::len));
+    view
+}
+
+pub fn decks(store: &Store) -> Value {
+    let mut decks: Vec<&Value> = store.documents(Kind::QuizDeck).collect();
+    decks.sort_by_key(|deck| deck["name"].as_str());
+    decks.into_iter().map(summary).collect()
+}
+
+pub fn deck(store: &Store, id: &str) -> Result<Value> {
+    store.document(Kind::QuizDeck, id).cloned().ok_or_else(deck_not_found)
+}
+
+/// Applies the fields of a request to a deck, checks them, and saves the deck.
+fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> {
+    let is_new = deck["name"].is_null();
+    if is_new || body.get("channel").is_some() {
+        deck["channel"] = json!(read_channel(&body["channel"])?);
+    }
+    if is_new || body.get("name").is_some() {
+        deck["name"] = json!(read_name(&body["name"])?);
+    }
+    if is_new || body.get("title").is_some() {
+        let title = read_text(&body["title"], MAX_TITLE).filter(|title| !title.is_empty());
+        let error = || ApiError::new("quiz.invalidTitle", 400, "Enter a title").params(json!({ "max": MAX_TITLE }));
+        deck["title"] = json!(title.ok_or_else(error)?);
+    }
+    if is_new || body.get("instructions").is_some() {
+        let text = read_text(&body["instructions"], MAX_TEXT);
+        deck["instructions"] = json!(text.ok_or_else(|| ApiError::invalid("Validation Error: instructions"))?);
+    }
+    if is_new || body.get("cards").is_some() {
+        deck["cards"] = json!(read_cards(&body["cards"])?);
+    }
+    let is_twin =
+        |other: &Value| other["_id"] != deck["_id"] && other["channel"] == deck["channel"] && other["name"] == deck["name"];
+    if store.documents(Kind::QuizDeck).any(is_twin) {
+        return Err(ApiError::new("quiz.nameExists", 409, "This channel already has a quiz with this name"));
+    }
+    deck["updatedAt"] = json!(date_text(&Utc::now()));
+    let id = deck["_id"].as_str().unwrap_or_default().to_string();
+    let view = summary(&deck);
+    store.apply(vec![Change::Put(Kind::QuizDeck, id, deck)])?;
+    Ok(view)
+}
+
+pub fn create_deck(store: &mut Store, body: &Value) -> Result<Value> {
+    if store.documents(Kind::QuizDeck).count() >= MAX_DECKS {
+        return Err(ApiError::new("quiz.tooMany", 400, "Too many quizzes").params(json!({ "max": MAX_DECKS })));
+    }
+    save_deck(store, json!({ "_id": new_id(), "createdAt": date_text(&Utc::now()) }), body)
+}
+
+pub fn update_deck(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
+    let deck = deck(store, id)?;
+    save_deck(store, deck, body)
+}
+
+/// Deletes a deck. Its reports stay.
+pub fn delete_deck(store: &mut Store, id: &str) -> Result<()> {
+    deck(store, id)?;
+    store.apply(vec![Change::Delete(Kind::QuizDeck, id.into())])
+}
+
+/// One answered question of a report.
+fn read_answer(answer: &Value) -> Option<Value> {
+    let deck = answer["deckId"].as_str().filter(|id| is_id(id))?;
+    let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
+    let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
+    Some(json!({
+        "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_TEXT)?,
+        "note": read_text(&answer["note"], MAX_TEXT)?, "typed": read_text(&answer["typed"], MAX_TEXT)?,
+        "right": answer["right"].as_bool()?, "tries": answer["tries"].as_u64()?, "seconds": seconds,
+    }))
+}
+
+fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
+    value.as_str().and_then(parse_date)
+}
+
+/// Saves the report of a quiz. The same key again gives the same report.
+pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<Value> {
+    let saved = |report: &&Value| key.is_some() && report["clientOperationId"].as_str() == key;
+    if let Some(report) = store.documents(Kind::QuizReport).find(saved) {
+        return Ok(report.clone());
+    }
+    let invalid = |field: &str| ApiError::invalid(format!("Validation Error: {field}"));
+    let channel = read_channel(&body["channel"])?;
+    let title = read_text(&body["title"], MAX_TITLE).filter(|title| !title.is_empty()).ok_or_else(|| invalid("title"))?;
+    let answers = body["answers"].as_array().filter(|answers| (1..=MAX_CARDS).contains(&answers.len()));
+    let answers: Option<Vec<Value>> = answers.and_then(|answers| answers.iter().map(read_answer).collect());
+    let answers = answers.ok_or_else(|| invalid("answers"))?;
+    let started = read_moment(&body["startedAt"]).ok_or_else(|| invalid("startedAt"))?;
+    let ended = read_moment(&body["endedAt"]).filter(|ended| *ended >= started).ok_or_else(|| invalid("endedAt"))?;
+    let id = new_id();
+    let mut report = json!({
+        "_id": id, "channel": channel, "title": title, "answers": answers,
+        "startedAt": date_text(&started), "endedAt": date_text(&ended),
+    });
+    if let Some(key) = key {
+        report["clientOperationId"] = json!(key);
+    }
+    store.apply(vec![Change::Put(Kind::QuizReport, id, report.clone())])?;
+    Ok(report)
+}
+
+/// The reports of a channel, the newest first.
+fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
+    let mut reports: Vec<&Value> = store.documents(Kind::QuizReport).filter(|report| report["channel"] == channel).collect();
+    reports.sort_by_key(|report| std::cmp::Reverse((report["endedAt"].as_str(), report["_id"].as_str())));
+    reports
+}
+
+pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
+    let reports = reports_of(store, channel);
+    json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
+}
+
+pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
+    if store.document(Kind::QuizReport, id).is_none() {
+        return Err(ApiError::new("quiz.reportNotFound", 404, "Report not found"));
+    }
+    store.apply(vec![Change::Delete(Kind::QuizReport, id.into())])
+}
+
+/// The cards that the owner missed and did not learn since, the most missed first. A card that its
+/// deck no longer has is left out.
+pub fn mistakes(store: &Store, channel: &str) -> Value {
+    #[derive(Default)]
+    struct Score<'a> {
+        missed: usize,
+        right_in_a_row: usize,
+        last_missed: Option<&'a str>,
+    }
+    let mut scores: HashMap<(&str, &str), Score> = HashMap::new();
+    for report in reports_of(store, channel).into_iter().rev() {
+        for answer in report["answers"].as_array().into_iter().flatten() {
+            let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
+            let score = scores.entry((deck, question)).or_default();
+            if answer["right"] == true {
+                score.right_in_a_row += 1;
+            } else {
+                score.missed += 1;
+                score.right_in_a_row = 0;
+                score.last_missed = report["endedAt"].as_str();
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == channel) {
+        let id = deck["_id"].as_str().unwrap_or_default();
+        for card in deck["cards"].as_array().into_iter().flatten() {
+            let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
+            let Some(score) = score.filter(|score| score.missed > 0 && score.right_in_a_row < LEARNED) else { continue };
+            let mut mistake = card.clone();
+            mistake["deckId"] = json!(id);
+            mistake["deckTitle"] = deck["title"].clone();
+            mistake["missed"] = json!(score.missed);
+            mistake["lastMissedAt"] = json!(score.last_missed);
+            found.push(mistake);
+        }
+    }
+    // The sort is stable, so cards with the same numbers keep the order of the deck.
+    found.sort_by(|a, b| {
+        let key = |mistake: &Value| (mistake["missed"].as_u64(), mistake["lastMissedAt"].as_str().map(String::from));
+        key(b).cmp(&key(a))
+    });
+    json!(found)
+}

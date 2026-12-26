@@ -1,0 +1,103 @@
+import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
+import { isRight, type AnswerRule } from './answers';
+
+/** The time for one question. */
+export const QUESTION_MS = 16_000;
+/** The quiz ends after this many questions in a row without any answer, because nobody is there. */
+export const MAX_SILENT = 5;
+
+/** A card can come from any deck of the channel, as in the quiz of the mistakes. */
+export type RunCard = QuizCard & { deckId: string };
+
+/** A running quiz. The question on the screen is the one after the last answer. */
+export interface QuizRun {
+  /** The key of its report. */
+  id: string;
+  channel: string;
+  title: string;
+  instructions: string;
+  rule: AnswerRule;
+  cards: RunCard[];
+  answers: QuizAnswer[];
+  startedAt: number;
+  /** The time of the question before the last pause. */
+  spentMs: number;
+  /** The start of the time that runs now, or null in a pause. */
+  since: number | null;
+  /** The wrong answers to the question on the screen. */
+  tries: number;
+  typed: string;
+}
+
+export type Outcome = 'right' | 'timeout' | 'skipped';
+
+/** `cards` in a random order, at most `count` of them. */
+export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
+  const mixed = [...cards];
+  for (let last = mixed.length - 1; last > 0; last -= 1) {
+    const other = Math.floor(random() * (last + 1));
+    [mixed[last], mixed[other]] = [mixed[other], mixed[last]];
+  }
+  return mixed.slice(0, count ?? mixed.length);
+}
+
+export const startRun = (
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'instructions' | 'rule' | 'cards'>,
+  now: number,
+): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
+
+export const currentCard = (run: QuizRun): RunCard | undefined => run.cards[run.answers.length];
+
+export const questionMs = (run: QuizRun, now: number) =>
+  Math.min(QUESTION_MS, run.spentMs + (run.since === null ? 0 : Math.max(0, now - run.since)));
+
+export const pausedRun = (run: QuizRun, now: number): QuizRun =>
+  run.since === null ? run : { ...run, spentMs: questionMs(run, now), since: null };
+
+export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since === null ? { ...run, since: now } : run);
+
+/** Ends the question on the screen. The time of the next one starts at the same moment. */
+export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
+  const card = currentCard(run);
+  if (!card) return run;
+  const answer: QuizAnswer = {
+    deckId: card.deckId,
+    question: card.question,
+    answer: card.answers[0],
+    note: card.note,
+    typed: run.typed,
+    right: outcome === 'right',
+    tries: run.tries,
+    seconds: Math.round(questionMs(run, now) / 100) / 10,
+  };
+  return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
+}
+
+/** Reads one answer. A wrong one leaves the question on the screen until its time ends. */
+export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
+  const card = currentCard(run);
+  if (!card) return { run, isRight: false };
+  const tried = { ...run, typed, tries: run.tries + 1 };
+  if (!isRight(typed, card.answers, run.rule)) return { run: tried, isRight: false };
+  return { run: settled(tried, 'right', now), isRight: true };
+}
+
+export function isOver(run: QuizRun): boolean {
+  if (!currentCard(run)) return true;
+  const last = run.answers.slice(-MAX_SILENT);
+  // A skipped question is an answer of somebody, and it ends before its time.
+  return last.length === MAX_SILENT && last.every(({ tries, seconds }) => !tries && seconds >= QUESTION_MS / 1000);
+}
+
+export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) => right).length;
+
+export const totalSeconds = (answers: QuizAnswer[]) => answers.reduce((sum, { seconds }) => sum + seconds, 0);
+
+/** The report has only the questions that ended, also after a stop. */
+export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
+  channel: run.channel,
+  title: run.title,
+  startedAt: new Date(run.startedAt).toISOString(),
+  endedAt: new Date(Math.max(now, run.startedAt)).toISOString(),
+  answers: run.answers,
+});

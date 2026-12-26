@@ -1,0 +1,130 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { SendHorizontal } from 'lucide-react';
+import type { QuizDeck } from '../../api/quizApi';
+import Button from '../../components/ui/Button';
+import type { QuizChannel } from '../channels';
+import { QUESTION_MS, questionMs, type QuizRun } from '../run';
+import type { QuizMessage } from '../store';
+import type { useQuizChat } from '../useQuizChat';
+import QuizMessageRow from './QuizMessageRow';
+
+/** The time that is left for the question. */
+function TimeBar({ run }: { run: QuizRun | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  const isTiming = run !== null && run.since !== null;
+  useEffect(() => {
+    if (!isTiming) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(timer);
+  }, [isTiming]);
+  return (
+    <progress
+      className="progress progress-primary block h-1 rounded-none"
+      aria-label="Time left"
+      max={QUESTION_MS}
+      value={run ? QUESTION_MS - questionMs(run, now) : QUESTION_MS}
+    />
+  );
+}
+
+/** An empty chat starts with the list of quizzes. */
+const FIRST: QuizMessage = { id: 'list', kind: 'list' };
+
+/** What a screen reader says after an answer. */
+function resultText(messages: QuizMessage[]) {
+  const result = [...messages].reverse().find(({ kind }) => kind === 'result');
+  if (result?.kind !== 'result') return '';
+  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${result.answer}. ${result.right} of ${result.done}`;
+}
+
+function hintOf(run: QuizRun | null) {
+  if (!run) return 'Type !quiz for the list of quizzes.';
+  return run.tries ? 'Not that one. Try again, or type s to skip.' : 'Type s to skip, or stop to end the quiz.';
+}
+
+interface QuizChatProps {
+  channel: QuizChannel;
+  decks: QuizDeck[];
+  chat: ReturnType<typeof useQuizChat>;
+  onAddDeck: () => void;
+  onOpenReports: () => void;
+}
+
+export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReports }: QuizChatProps) {
+  const { messages, run, isLoading, send, retry } = chat;
+  const [text, setText] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const shown = messages.length ? messages : [FIRST];
+  const isWrong = Boolean(run?.tries);
+
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages, channel.id]);
+
+  // On a touch screen, the focus would open the keyboard over the list.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }, [channel.id]);
+
+  const sendText = (message: string) => {
+    send(message);
+    inputRef.current?.focus();
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    sendText(text);
+    setText('');
+  };
+
+  return (
+    <>
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+        <ul aria-label="Messages">
+          {shown.map((message) => (
+            <QuizMessageRow
+              key={message.id}
+              message={message}
+              channel={channel}
+              decks={decks}
+              onSend={sendText}
+              onAddDeck={onAddDeck}
+              onOpenReports={onOpenReports}
+              onRetry={(id, report) => void retry(id, report)}
+            />
+          ))}
+        </ul>
+      </div>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{resultText(messages)}</p>
+      <TimeBar run={run} />
+      <form onSubmit={submit} className="flex gap-2 px-4 pt-3">
+        <input
+          ref={inputRef}
+          className="input min-w-0 flex-1 focus:input-primary"
+          aria-label={`Message #${channel.name}`}
+          aria-describedby="quiz-hint"
+          placeholder={`Message #${channel.name}`}
+          autoComplete="off"
+          maxLength={600}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // This Enter only confirms the text of a Japanese or Chinese input method.
+            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+          }}
+        />
+        <Button type="submit" variant="primary" shape="square" aria-label="Send" loading={isLoading} loadingText={null}>
+          <SendHorizontal className="h-5 w-5" />
+        </Button>
+      </form>
+      <p id="quiz-hint" className={`px-4 pt-1 pb-3 text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
+        {hintOf(run)}
+      </p>
+    </>
+  );
+}

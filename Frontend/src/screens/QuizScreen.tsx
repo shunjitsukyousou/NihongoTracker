@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { Hash } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import type { QuizDeck } from '../api/quizApi';
+import QueryError from '../components/ui/QueryError';
+import { PageLoader } from '../components/ui/Spinner';
+import { BTN } from '../components/ui/buttons';
+import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
+import QuizChat from '../quiz/components/QuizChat';
+import QuizDeckModal from '../quiz/components/QuizDeckModal';
+import QuizDecks from '../quiz/components/QuizDecks';
+import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
+import { MISTAKES } from '../quiz/commands';
+import { useQuizChat } from '../quiz/useQuizChat';
+import { KEEP_SCROLL } from '../utils/keepScroll';
+
+const TABS = [
+  ['chat', 'Chat'],
+  ['quizzes', 'Quizzes'],
+  ['reports', 'Reports'],
+  ['mistakes', 'Mistakes'],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+const NO_DECKS: QuizDeck[] = [];
+
+/** The place between the header and the bar of a narrow screen. Its parts scroll, and the page does not. */
+const PLACE = 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] min-h-96 flex-col pt-20 md:h-dvh md:flex-row';
+
+export default function QuizScreen() {
+  const [params, setParams] = useSearchParams();
+  const decksQuery = useQuizDecks();
+  const { languages, stem, isPending } = useQuizChannels(decksQuery.data ?? NO_DECKS);
+
+  if (decksQuery.isPending || isPending) return <PageLoader />;
+  if (decksQuery.isError) {
+    return (
+      <div className="pt-28">
+        <QueryError error={decksQuery.error} onRetry={() => void decksQuery.refetch()} />
+      </div>
+    );
+  }
+
+  const channel = [...languages, ...stem].find(({ id }) => id === params.get('channel')) ?? languages[0];
+  const tab = TABS.find(([id]) => id === params.get('tab'))?.[0] ?? 'chat';
+  const open = (id: string, next: Tab) => setParams({ channel: id, ...(next === 'chat' ? {} : { tab: next }) }, KEEP_SCROLL);
+
+  return (
+    <div className={PLACE}>
+      <h1 className="sr-only">Quiz</h1>
+      <nav
+        aria-label="Channels"
+        className="flex shrink-0 gap-1 overflow-x-auto bg-base-300 p-2 md:w-52 md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+      >
+        <ChannelGroup title="Languages" channels={languages} selected={channel.id} onSelect={(id) => open(id, tab)} />
+        <ChannelGroup title="STEM" channels={stem} selected={channel.id} onSelect={(id) => open(id, tab)} />
+      </nav>
+      <ChannelView
+        key={channel.id}
+        channel={channel}
+        decks={decksQuery.data.filter((deck) => deck.channel === channel.id)}
+        tab={tab}
+        onOpen={(next) => open(channel.id, next)}
+      />
+    </div>
+  );
+}
+
+interface ChannelGroupProps {
+  title: string;
+  channels: QuizChannel[];
+  selected: string;
+  onSelect: (id: string) => void;
+}
+
+function ChannelGroup({ title, channels, selected, onSelect }: ChannelGroupProps) {
+  if (!channels.length) return null;
+  return (
+    <>
+      <h2 className="hidden px-2 pt-3 pb-1 text-xs text-base-content/70 md:block">{title}</h2>
+      {channels.map(({ id, name }) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={id === selected || undefined}
+          className={
+            id === selected
+              ? 'flex shrink-0 cursor-pointer items-center gap-1 rounded-field bg-base-content/10 px-2 py-1.5 text-left whitespace-nowrap'
+              : 'flex shrink-0 cursor-pointer items-center gap-1 rounded-field px-2 py-1.5 text-left whitespace-nowrap text-base-content/70 hover:bg-base-content/5'
+          }
+          onClick={() => onSelect(id)}
+        >
+          <Hash className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{name}</span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+interface ChannelViewProps {
+  channel: QuizChannel;
+  decks: QuizDeck[];
+  tab: Tab;
+  onOpen: (tab: Tab) => void;
+}
+
+function ChannelView({ channel, decks, tab, onOpen }: ChannelViewProps) {
+  /** The ID of the quiz in the form, "new", or null without a form. */
+  const [editing, setEditing] = useState<string | null>(null);
+  const chat = useQuizChat({ channel, decks, isOpen: tab === 'chat' && editing === null, onOpen });
+  const start = (name: string) => {
+    onOpen('chat');
+    chat.send(`!quiz ${name}`);
+  };
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-base-100">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-content/10 px-4 py-2">
+        <p className="hidden items-center gap-1 font-semibold md:flex">
+          <Hash className="h-4 w-4" aria-hidden="true" />
+          {channel.name}
+        </p>
+        <div className="join" role="group" aria-label="Part of the channel">
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === tab}
+              className={id === tab ? BTN.segmentActive : BTN.segment}
+              onClick={() => onOpen(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === 'chat' && (
+        <QuizChat
+          channel={channel}
+          decks={decks}
+          chat={chat}
+          onAddDeck={() => setEditing('new')}
+          onOpenReports={() => onOpen('reports')}
+        />
+      )}
+      {tab === 'quizzes' && (
+        <QuizDecks
+          decks={decks}
+          onStart={({ name }) => start(name)}
+          onEdit={(deck) => setEditing(deck?._id ?? 'new')}
+        />
+      )}
+      {tab === 'reports' && <QuizReports channel={channel} />}
+      {tab === 'mistakes' && <QuizMistakes channel={channel} onStart={() => start(MISTAKES)} />}
+      {editing && (
+        <QuizDeckModal
+          channel={channel}
+          deckId={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -2,6 +2,7 @@
   {
     "version": "1.1.1",
     "changes": [
+      "Quizzes: make decks for a language or a STEM subject, answer them in a chat (type !quiz), and see which cards you miss most.",
       "Anki time gives XP, and you can edit its logs. Your old Anki logs get their XP too.",
       "Open a new log with Ctrl+Shift+A, or a STEM log with Ctrl+Shift+S. Change the keys in Settings, Keybindings.",
       "Delete an automatic backup in Settings, Data Management.",

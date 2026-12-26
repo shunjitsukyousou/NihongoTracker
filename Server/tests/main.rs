@@ -17,6 +17,7 @@ mod media;
 mod move_logs;
 mod nicknames;
 mod programs;
+mod quizzes;
 mod repeats;
 mod rules;
 mod settings_file;
