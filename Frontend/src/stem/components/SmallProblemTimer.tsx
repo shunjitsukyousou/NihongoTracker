@@ -1,13 +1,13 @@
 import { BookOpen, Check, Pause, Play, RotateCcw, Square, X } from 'lucide-react';
 import SmallTimer from '../../components/smallWindow/SmallTimer';
 import Button from '../../components/ui/Button';
+import { useKeys } from '../../hooks/useKeys';
 import useNow from '../../hooks/useNow';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { changeStemTimer } from '../../store/sessionTimer';
 import { openInMainWindow } from '../../utils/smallWindow';
 import { canUndo, isForgotten, problemName, readTimer, targetSource, undoPress, type ProblemTimer } from '../problemTimer';
 import { pressTimer } from '../timerActions';
-import { useKeys } from '../useKeys';
 
 const PAGE = '/stem/session';
 
@@ -23,7 +23,13 @@ export default function SmallProblemTimer({ timer }: { timer: ProblemTimer }) {
     pressTimer('pause');
     openInMainWindow(`${PAGE}?log=1`);
   };
-  useKeys({ r: () => pressTimer('right'), w: () => pressTimer('wrong'), ' ': pause, d: read, z: undo });
+  useKeys([
+    { key: 'r', name: 'Right', run: () => pressTimer('right') },
+    { key: 'w', name: 'Wrong', run: () => pressTimer('wrong') },
+    { key: 'd', name: 'Reading', run: read },
+    { key: ' ', name: 'Pause or resume', run: pause },
+    { key: 'z', name: 'Undo', run: undo },
+  ]);
 
   const right = problems.filter(({ result }) => result === 'right').length;
   return (

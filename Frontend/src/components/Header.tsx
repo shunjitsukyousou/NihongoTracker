@@ -16,16 +16,21 @@ import {
   MonitorPlay,
   SquareStack,
   Atom,
+  Keyboard,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
+import ShortcutList from './ShortcutList';
+import { KeyCaps } from './ui/KeyCaps';
 import CreateLogButton from './CreateLogButton';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
+import { currentKeys, useKeys } from '../hooks/useKeys';
 import { useProgramStatus } from '../hooks/useProgramStatus';
+import type { PageKey } from '../utils/keys';
 import { formatBadgeCount } from '../utils/notifications';
 
 type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
@@ -63,6 +68,7 @@ function Header() {
   const { pathname } = useLocation();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [listedKeys, setListedKeys] = useState<PageKey[] | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const isHeaderHidden = useAutoHideHeader(headerRef, {
     suspended: isSearchOpen,
@@ -89,7 +95,6 @@ function Header() {
     }
   }
 
-  // Ctrl+K / Cmd+K shortcut
   useEffect(() => {
     const onThemeChange = (e: CustomEvent) => {
       setThemeMode(normalizeThemeMode(e.detail as string | null | undefined));
@@ -118,16 +123,10 @@ function Header() {
     };
   }, [themeMode]);
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  useKeys([
+    { key: 'mod+k', name: 'Search', everywhere: true, run: () => setIsSearchOpen((prev) => !prev) },
+    { key: '?', name: 'Keyboard shortcuts', everywhere: true, run: () => setListedKeys(currentKeys()) },
+  ]);
 
   if (!user) return null;
 
@@ -281,6 +280,19 @@ function Header() {
                     Settings
                   </Link>
                 </li>
+                <li className="pointer-coarse:hidden">
+                  <button
+                    type="button"
+                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                    onClick={() => {
+                      navigationDialogRef.current?.close();
+                      setListedKeys(currentKeys());
+                    }}
+                  >
+                    <Keyboard className="w-4 h-4" />
+                    Keyboard shortcuts
+                  </button>
+                </li>
               </ul>
               </div>
               <form method="dialog" className="modal-backdrop">
@@ -368,12 +380,7 @@ function Header() {
           >
             <Search className="w-4 h-4" />
             <span className="hidden min-[1750px]:inline text-xs text-base-content/70">
-              <kbd className="kbd kbd-xs">
-                {/Mac|iPod|iPhone|iPad/.test(navigator.userAgent)
-                  ? '⌘'
-                  : 'Ctrl'}
-              </kbd>{' '}
-              <kbd className="kbd kbd-xs">K</kbd>
+              <KeyCaps of="mod+k" />
             </span>
           </button>
 
@@ -434,6 +441,7 @@ function Header() {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
       />
+      <ShortcutList keys={listedKeys} onClose={() => setListedKeys(null)} />
     </div>
   );
 }

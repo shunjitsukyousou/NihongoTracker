@@ -2,6 +2,7 @@
   {
     "version": "1.1.1",
     "changes": [
+      "Press ? on any page to see its keys.",
       "A small window shows the timer on top of a game or a PDF. Open it from the tray, the View menu, or a timer.",
       "Set a target for a session in minutes, characters, or exercises, and watch its bar fill.",
       "The small window shows your reading speed in a game while chibipop counts the characters, and if you are faster or slower than usual.",
