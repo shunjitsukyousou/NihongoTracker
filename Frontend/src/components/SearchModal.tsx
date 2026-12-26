@@ -25,6 +25,8 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { SEARCH_KEYS } from '../utils/keys';
+import { KeyCaps } from './ui/KeyCaps';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { limitResults } from '../utils/searchResults';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
@@ -532,31 +534,14 @@ function SearchModal({
 
         <div className="hidden sm:flex items-center justify-between px-4 py-2 border-t border-base-content/10 text-xs text-base-content/70">
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <kbd className="kbd kbd-xs">↑</kbd>
-              <kbd className="kbd kbd-xs">↓</kbd>
-              navigate
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="kbd kbd-xs">↵</kbd>
-              open
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="kbd kbd-xs">⇧</kbd>
-              <kbd className="kbd kbd-xs">↵</kbd>
-              log
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="kbd kbd-xs">esc</kbd>
-              close
-            </span>
+            {SEARCH_KEYS.map(({ key, name }) => (
+              <span key={key} className="flex items-center gap-1">
+                <KeyCaps of={key} />
+                {name}
+              </span>
+            ))}
           </div>
-          <span className="flex items-center gap-1">
-            <kbd className="kbd kbd-xs">
-              {/Mac|iPod|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl'}
-            </kbd>
-            <kbd className="kbd kbd-xs">K</kbd>
-          </span>
+          <KeyCaps of="mod+k" />
         </div>
       </div>
       <form method="dialog" className="modal-backdrop">

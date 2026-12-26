@@ -3,8 +3,10 @@ import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-re
 import { answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
+import { KeyLine } from '../../components/ui/KeyCaps';
 import Modal from '../../components/ui/Modal';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
+import { useKeys } from '../../hooks/useKeys';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
@@ -16,7 +18,6 @@ import { forgetReviewRun, saveReviewRun } from '../savedReviewRun';
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
 import { WRONG_CAUSES, type AttemptResult, type StemExercise, type WrongCause } from '../types';
 import { useDueReviews } from '../useDueReviews';
-import { useKeys } from '../useKeys';
 import CausePicker from './CausePicker';
 import NextReviews from './NextReviews';
 import TopicChips from './TopicChips';
@@ -89,14 +90,25 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
       if (last?.result === 'wrong' && !isBusy) explain.mutate({ attemptId: last.attemptId, cause });
     },
   };
-  useKeys({
-    r: () => press.answer('right'),
-    w: () => press.answer('wrong'),
-    ' ': press.pause,
-    s: press.skip,
-    z: press.undo,
-    ...Object.fromEntries(WRONG_CAUSES.map((cause, index) => [String(index + 1), () => press.explain(cause)])),
-  });
+  const keys = [
+    ...(exercise
+      ? [
+          { key: 'r', name: 'Right', run: () => press.answer('right') },
+          { key: 'w', name: 'Wrong', run: () => press.answer('wrong') },
+          { key: ' ', name: 'Pause or resume', run: press.pause },
+          { key: 's', name: 'Skip', run: press.skip },
+        ]
+      : []),
+    { key: 'z', name: 'Undo', run: press.undo },
+    ...(last?.result === 'wrong'
+      ? WRONG_CAUSES.map((cause, index) => ({
+          key: String(index + 1),
+          name: `Went wrong: ${cause}`,
+          run: () => press.explain(cause),
+        }))
+      : []),
+  ];
+  useKeys(keys);
 
   // The session goes on at once after a wrong answer, so the question about it stays beside the next exercise.
   const why = last?.result === 'wrong' && (
@@ -188,9 +200,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
           </Button>
         </div>
       </article>
-      <p className="text-center text-xs text-base-content/70">
-        Keys: R right, W wrong, Space pause, S skip, Z undo{why && ', 1 to 3 why it went wrong'}
-      </p>
+      <KeyLine keys={keys} />
       {noteOpen && (
         <NoteModal
           exercise={exercise}
