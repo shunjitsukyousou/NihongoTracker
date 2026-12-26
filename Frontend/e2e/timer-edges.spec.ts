@@ -97,7 +97,7 @@ test('adds the presses of another window to an open form, and logs an exercise t
   await other.goto('/stem/session');
   await other.getByRole('button', { name: 'Change the number' }).click();
   await other.getByRole('textbox', { name: 'Exercise number' }).fill('1');
-  await other.getByRole('button', { name: 'Set' }).click();
+  await other.getByRole('button', { name: 'Set', exact: true }).click();
   await other.getByRole('button', { name: 'Right', exact: true }).click();
   await expect(other.getByText('1 of 2 right')).toBeVisible();
   // The open form stops the timer again, and keeps what the user wrote.

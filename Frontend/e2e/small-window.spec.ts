@@ -113,6 +113,8 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).toContainText('Paused');
 
   await page.goto('/browse');
+  // The page takes the call of the small window only after it loads.
+  await expect(page.getByRole('heading', { name: 'Browse' }).first()).toBeVisible();
   await timer.getByRole('button', { name: 'Log' }).click();
   const form = page.getByRole('dialog');
   await expect(form.getByRole('button', { name: 'Cancel' })).toBeVisible();
