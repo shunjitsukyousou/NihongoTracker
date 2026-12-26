@@ -69,6 +69,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `status.rs` keeps the status of each title and its repeats (rewatches, rereads, and replays). A repeat is a new pass. `POST /api/users/media/{type}/{id}/repeat` starts one for a completed title, `DELETE` cancels an open one and moves its logs to the pass before, and `PUT` with `count` sets the repeats, with the ones from before the app.
   - A log keeps its `pass`, and a missing value means the first one. A new log gets the current pass. An imported log gets the pass of its date. All logs count for XP, time, and statistics.
   - Progress and the automatic completion count only the logs of the current pass (`Log::pass`, `Passes`). A plan of the Immersion Planner keeps the pass of its start.
+  - The recent logs (`GET /api/users/{name}/recentlogs`) give `episodesDone`, the episodes of the current pass, when the log belongs to it. The button that logs the same again needs it.
   - A repeat counts when it is finished. `finished` keeps the dates of the earlier passes, and Wrapped counts each date.
 - `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the old TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
