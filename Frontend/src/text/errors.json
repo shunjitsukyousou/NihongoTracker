@@ -18,6 +18,9 @@
     "forbidden": "You do not have permission to do that",
     "invalidToken": "Your session is no longer valid. Please sign in again."
   },
+  "breaks": {
+    "invalidMinutes": "Enter 1 to 240 minutes"
+  },
   "common": {
     "internal": "Something went wrong on our side",
     "routeNotFound": "That page could not be found",
@@ -95,7 +98,10 @@
     "widgetNeedsVisible": "Each widget needs a visible flag"
   },
   "log": {
+    "deletedNotFound": "These logs are not in the list anymore",
+    "alreadyBack": "The app has this log again, for example from an import",
     "idsRequired": "The ids must be a non-empty list",
+    "moveMissesAmount": "{{count}} of {{total}} logs have no amount for the new type, so no log moved",
     "noneFoundOrForbidden": "No logs found, or they are not yours",
     "notFound": "Log not found",
     "notFoundOrForbidden": "That log does not exist or is not yours",
@@ -107,10 +113,11 @@
     "notFound": "Media not found",
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
-    "googleBooksKey": "Google Books refused the search. Add a free key to GOOGLE_BOOKS_API_KEY in File > Settings file, then start the app again.",
+    "nicknameLimit": "A title can have {{count}} nicknames of {{length}} characters",
+    "googleBooksKey": "Google Books refused the search. Add a free key in Settings, This computer.",
     "sourceUnavailable": "A media source did not answer. Try again later.",
     "videoNotFound": "Video not found",
-    "youtubeUnavailable": "YouTube did not answer. Try again later, or set YOUTUBE_API_KEY."
+    "youtubeUnavailable": "YouTube did not answer. Try again later, or add a key in Settings, This computer."
   },
   "mediaList": {
     "alreadyInList": "This title is already in the list",
@@ -122,6 +129,23 @@
     "titleRequired": "A list title is required",
     "titleTooLong": "The list title must be {{max}} characters or less",
     "tooManyEntries": "A list can have at most {{max}} titles"
+  },
+  "settingsFile": {
+    "failed": "The settings file did not work: {{problem}}",
+    "fixed": "The environment of this computer sets {{name}}, so the app cannot change it",
+    "invalidAddress": "Write a whole address that starts with http:// or https://",
+    "invalidPort": "Use a port from 1024 to 65535 that is not 3000",
+    "invalidValue": "This text has a space or another character that a setting cannot have",
+    "missing": "This server has no settings file",
+    "noRestart": "This server cannot restart itself. Stop it and start it again."
+  },
+  "dataFolder": {
+    "failed": "The choice was not saved. Try again.",
+    "inside": "Choose a folder outside the data folder",
+    "notEmpty": "This folder has a folder or a file with a name that the app needs. Choose another one.",
+    "notFound": "This folder does not exist",
+    "notWritable": "The app cannot write to this folder",
+    "same": "The data is already in this folder"
   },
   "tag": {
     "fieldsRequired": "Name and color are required",
@@ -219,8 +243,12 @@
   },
   "backup": {
     "notFound": "This backup does not exist anymore",
+    "itemNotFound": "The backup does not have this, or the app has it again",
+    "beforeChange": "The app could not make a safety backup, so nothing changed. Check the free space of the disk.",
     "invalidFile": "This file is not a NihongoTracker backup",
-    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version."
+    "tooNew": "A newer version of NihongoTracker made this backup. Install the newer version.",
+    "folderNotFound": "This folder does not exist. Write its full path.",
+    "folderInData": "Choose a folder outside the data folder of the app"
   },
   "sync": {
     "failed": "The sync with GitHub failed: {{message}}",
@@ -232,6 +260,7 @@
     "tokenRequired": "Enter a token."
   },
   "stem": {
+    "deletedLogNotFound": "These logs are not in the list anymore",
     "attemptNotFound": "This attempt no longer exists.",
     "difficultyRequired": "Rate the difficulty of each exercise, from 1 to 5.",
     "exerciseExists": "Another exercise already has this number.",

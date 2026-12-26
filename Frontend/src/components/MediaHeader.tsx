@@ -34,6 +34,7 @@ import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import QuickLog from '../components/QuickLog';
+import { TitleAgain } from './SameAgainButton';
 import ProgramActions from './programs/ProgramActions';
 import AddToListModal from '../components/AddToListModal';
 import { useUserDataStore } from '../store/userData';
@@ -43,6 +44,7 @@ import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { repeatingLabel } from '../utils/repeats';
+import TitleNicknames from './TitleNicknames';
 import TitleRepeats from './TitleRepeats';
 
 const getMediaTypeIcon = (type: string) => {
@@ -518,8 +520,9 @@ export default function MediaHeader() {
                               removalStats.total.xp
                             ).toLocaleString()} XP`
                           : ''}
-                        . Your level and streaks will be recalculated, and it
-                        cannot be undone.
+                        . Your level and streaks will be recalculated. You can
+                        restore the logs from "Deleted logs" in the settings for
+                        30 days.
                       </span>
                     </div>
                   ) : (
@@ -626,6 +629,7 @@ export default function MediaHeader() {
                   >
                     Log
                   </button>
+                  {user && media && <TitleAgain media={media} title={getMediaDisplayTitle(media)} />}
                   {/* The computer measures the time of its own programs. */}
                   {user && media && (
                     <button
@@ -655,6 +659,7 @@ export default function MediaHeader() {
                       Add to list
                     </button>
                   )}
+                  {user && media && <TitleNicknames media={media} />}
                   {/* YouTube channels have no status */}
                   {media?.type === 'video' && (
                     <button

@@ -2,6 +2,7 @@ import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
+import { offerTitle } from '../utils/untitledLog';
 import {
   ILoginResponse,
   ICreateLog,
@@ -105,6 +106,16 @@ export async function multiSearchMediaFn(params: {
   return answer.data || [];
 }
 
+/** The known titles with a text in one of their names, as `type:contentId`. */
+export async function getTitleMatchesFn(search: string) {
+  return (await api.get<string[]>('media/matches', { params: { search } })).data;
+}
+
+/** Replaces the nicknames of a title, and gives them without repeated ones. */
+export async function setNicknamesFn(type: string, mediaId: string, nicknames: string[]) {
+  return (await api.put<{ nicknames: string[] }>(`media/${type}/${mediaId}/nicknames`, { nicknames })).data.nicknames;
+}
+
 export async function getMediaFn(
   mediaId: string,
   mediaType: string,
@@ -133,7 +144,10 @@ export async function getTitleLanguageFn(type: string, mediaId: string) {
   return data.language;
 }
 
-export async function createLogFn(logValues: ICreateLog) {
+export const createLogFn = (logValues: ICreateLog) => createLogOnceFn(logValues);
+
+/** Creates a log. A second request with the same `key` gives the log of the first one. */
+export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
   // Ensure date is properly serialized with timezone information
   const logData = {
     ...logValues,
@@ -148,12 +162,13 @@ export async function createLogFn(logValues: ICreateLog) {
       newAchievements?: IAchievement[];
       celebration?: ILogCelebration;
     }
-  >(`logs`, logData);
+  >(`logs`, logData, key ? { headers: { 'Idempotency-Key': key } } : undefined);
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   revealAchievements(data?.newAchievements);
+  offerTitle(data);
   return data;
 }
 
@@ -337,9 +352,11 @@ export async function downloadBackupFn() {
 /** A backup that the server made by itself. */
 export interface SavedBackup {
   name: string;
-  kind: 'weekly' | 'update';
+  kind: 'weekly' | 'update' | 'change';
   /** Such as `2026-12-31`. */
   day: string;
+  /** The moment of the backup. A weekly one has only the day. */
+  at: string | null;
   bytes: number;
 }
 

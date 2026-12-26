@@ -145,6 +145,27 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
     Some(Change::Put(Kind::MediaStatus, key, status))
 }
 
+/// The status of a title after its deleted logs come back. `kept` has its statuses from before the
+/// deletes, the newest first. All logs must be of this title. A log can also replace a changed one.
+pub fn after_restore(store: &Store, back: &[Log], media: Option<&Value>, kept: &[&Value]) -> Option<Change> {
+    let log = back.first()?;
+    let id = log.media_id.as_deref()?;
+    let key = key(&log.kind, id);
+    let current = store.document(Kind::MediaStatus, &key);
+    let Some(before) = current.or(kept.first().copied()) else { return after_new_logs(store, back, media) };
+    let pass = pass_of(Some(before));
+    let ids: BTreeSet<&str> = back.iter().map(|log| log.id.as_str()).collect();
+    let logs = store.logs().filter(|other| other.kind == log.kind && other.media_id.as_deref() == Some(id));
+    let logs = logs.filter(|other| !ids.contains(other.id.as_str())).chain(back).filter(|log| log.pass() >= pass);
+    let mut status = evaluate(before.clone(), is_finished(&log.kind, media, logs));
+    // The title was finished on the old day, not on the day of the restore.
+    let finished = kept.iter().find(|kept| kept["completed"] == true && pass_of(Some(kept)) == pass);
+    if let Some(finished) = finished.filter(|_| status["completed"] == true && before["completed"] != true) {
+        status["completedAt"] = finished["completedAt"].clone();
+    }
+    (current != Some(&status)).then(|| Change::Put(Kind::MediaStatus, key, status))
+}
+
 /// Checks the statuses again after an edit or a deletion.
 pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change> {
     let changed: BTreeSet<&str> = before.iter().map(|log| log.id.as_str()).collect();
@@ -164,6 +185,32 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
         (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
     };
     titles.into_iter().filter_map(check).collect()
+}
+
+/// Checks the titles that logs left for another title. Only a log started a title that the owner never
+/// gave a status, so it leaves the list with its last log.
+pub fn after_leaving(store: &Store, left: &[Log]) -> Vec<Change> {
+    let mut changes = after_change(store, left, &[]);
+    let ids: BTreeSet<&str> = left.iter().map(|log| log.id.as_str()).collect();
+    let titles: BTreeSet<(&str, &str)> =
+        left.iter().filter_map(|log| Some((log.kind.as_str(), log.media_id.as_deref()?))).collect();
+    for (kind, id) in titles {
+        let is_here = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(id) && !ids.contains(log.id.as_str());
+        let title = key(kind, id);
+        let found = changes.iter().position(|change| matches!(change, Change::Put(_, key, _) if *key == title));
+        let status = match found.map(|index| &changes[index]) {
+            Some(Change::Put(_, _, status)) => Some(status),
+            _ => store.document(Kind::MediaStatus, &title),
+        };
+        let is_automatic = status.is_some_and(|status| {
+            status["status"] == "in_progress" && status["autoCompleteSuppressed"] != true && earlier_passes(status) == 0
+        });
+        if is_automatic && !store.logs().any(is_here) {
+            found.map(|index| changes.remove(index));
+            changes.push(Change::Delete(Kind::MediaStatus, title));
+        }
+    }
+    changes
 }
 
 /// The title of a request that changes the immersion list.

@@ -27,8 +27,7 @@ pub fn default_settings() -> Value {
         "statsLayout": [],
         "profileLayout": [],
         "notificationsLastViewedAt": null,
-        "insightsDigest": { "weekly": false, "monthly": false },
-        "lastSeenChangelogAt": null
+        "insightsDigest": { "weekly": false, "monthly": false }
     })
 }
 

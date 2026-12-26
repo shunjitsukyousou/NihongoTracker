@@ -44,7 +44,19 @@ export interface IPlaySession {
   seconds: number;
   /** The characters that a texthooker counted. Old sessions do not have them. */
   characters?: number;
+  /** The characters of each 5 minutes with the focus. */
+  parts?: number[];
   open: boolean;
+}
+
+/** The session that had the focus last. */
+export interface ICurrentPlaySession extends IPlaySession {
+  /** Its program has the focus now. */
+  counts: boolean;
+  /** The characters per hour of the last minutes. Null while there is no steady number. */
+  speed: number | null;
+  /** The usual speed, from the logs of the title or else of its type. It comes with `speed`. */
+  usualSpeed?: { speed: number; ofTitle: boolean };
 }
 
 export interface IProgramStatus {
@@ -156,6 +168,11 @@ export async function pickProgramFn() {
 
 export async function getPlaySessionsFn() {
   const { data } = await api.get<IPlaySession[]>('play-sessions');
+  return data;
+}
+
+export async function getCurrentPlaySessionFn() {
+  const { data } = await api.get<ICurrentPlaySession | null>('play-sessions/current');
   return data;
 }
 

@@ -118,6 +118,8 @@ pub enum Kind {
     StudyGoal,
     MediaStatus,
     MediaList,
+    /// The nicknames of a title. Its ID is `<type>:<contentId>`.
+    Nicknames,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
     /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
@@ -142,17 +144,20 @@ pub enum Kind {
     VnEnding,
     /// An Anki deck that counts toward a language.
     AnkiDeck,
+    /// A log that the owner deleted on this computer. See `deleted_logs.rs`.
+    DeletedLog,
 }
 
 impl Kind {
-    const ALL: [Kind; 20] = [
+    const ALL: [Kind; 22] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
-        Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
+        Kind::Nicknames, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
+        Kind::DeletedLog,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
-    /// sessions, texthooker sessions, and notifications belong to one computer.
+    /// sessions, texthooker sessions, notifications, and deleted logs belong to one computer.
     pub fn syncs(self) -> bool {
         !matches!(
             self,
@@ -164,6 +169,7 @@ impl Kind {
                 | Kind::PlaySession
                 | Kind::DetectedGame
                 | Kind::Notification
+                | Kind::DeletedLog
         )
     }
 
@@ -180,6 +186,7 @@ impl Kind {
             Kind::StudyGoal => "studyGoal",
             Kind::MediaStatus => "mediaStatus",
             Kind::MediaList => "mediaList",
+            Kind::Nicknames => "nicknames",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",
@@ -193,6 +200,7 @@ impl Kind {
             Kind::VnRoute => "vnRoute",
             Kind::VnEnding => "vnEnding",
             Kind::AnkiDeck => "ankiDeck",
+            Kind::DeletedLog => "deletedLog",
         }
     }
 }
@@ -268,6 +276,11 @@ impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         let cache = path.with_file_name("cache").join("titles.db");
         Self::load(Connection::open(path)?, Cache::open(&cache))
+    }
+
+    /// Opens the copy of a backup. It has no cache of titles, because its folder has other files too.
+    pub fn open_copy(path: &Path) -> Result<Self> {
+        Self::load(Connection::open(path)?, Cache::in_memory())
     }
 
     /// Moves the write-ahead log into the database file, so a copy of the file alone is complete.
@@ -588,9 +601,15 @@ impl Store {
         self.media.values().flatten()
     }
 
+    /// The difficulty of a title on the scale of the XP formula, from 0 to 100.
     pub fn difficulty(&self, media_id: &str) -> Option<f64> {
-        let items = self.media.get(media_id)?;
-        normalize_jiten(items.iter().find_map(|item| item["jitenDifficulty"].as_f64()))
+        normalize_jiten(self.jiten_difficulty(media_id))
+    }
+
+    /// The same difficulty on the scale of Jiten, from 0 to 5.
+    pub fn jiten_difficulty(&self, media_id: &str) -> Option<f64> {
+        let difficulty = self.media.get(media_id)?.iter().find_map(|item| item["jitenDifficulty"].as_f64());
+        difficulty.filter(|difficulty| *difficulty >= 0.0)
     }
 
     pub fn document(&self, kind: Kind, id: &str) -> Option<&Value> {

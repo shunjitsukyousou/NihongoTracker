@@ -250,11 +250,16 @@ impl App {
     fn phone_access(&self) -> Value {
         let port = self.phone_server().as_ref().map(|server| server.port);
         let problem = self.phone_problem().clone();
-        let addresses = || devices::addresses().into_iter().map(|ip| format!("{ip}:{}", port.unwrap_or_default()));
+        let addresses: Vec<String> = port.map_or_else(Vec::new, |port| {
+            devices::addresses().into_iter().map(|ip| format!("{ip}:{port}")).collect()
+        });
+        // Without a network, the name does not help either.
+        let fixed = port.filter(|_| !addresses.is_empty()).zip(devices::fixed_name());
         json!({
             "enabled": port.is_some() || problem.is_some(),
             "problem": problem,
-            "addresses": if port.is_some() { addresses().collect() } else { Vec::new() },
+            "fixedAddress": fixed.map(|(port, name)| format!("{name}:{port}")),
+            "addresses": addresses,
             "phones": devices::phones(&self.store()),
         })
     }

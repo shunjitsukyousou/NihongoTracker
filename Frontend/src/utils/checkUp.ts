@@ -1,5 +1,5 @@
 import type { IAnkiOverview } from '../api/ankiApi';
-import type { SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
+import type { BackupCopyStatus, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
 import type { IPhoneAccess } from '../api/phoneApi';
 import type { ISyncStatus } from '../api/syncApi';
 import { plural } from './plural';
@@ -16,7 +16,7 @@ export interface Check {
 
 type Format = (date: string) => string;
 
-export function checkBackup({ problem, newest }: WeeklyBackupStatus, dayText: Format): Check {
+export function checkBackup({ problem, newest }: Pick<WeeklyBackupStatus, 'problem' | 'newest'>, dayText: Format): Check {
   const last = newest ? `The newest one is from ${dayText(newest)}.` : 'There is none yet.';
   if (problem)
     return {
@@ -25,6 +25,18 @@ export function checkBackup({ problem, newest }: WeeklyBackupStatus, dayText: Fo
       help: 'Check that the disk has free space and that the app can write in its data folder (File > Data folder). The app tries again each hour.',
     };
   return { state: 'ok', text: newest ? last : `${last} The app makes the first one within an hour after your first log.` };
+}
+
+export function checkBackupCopy(copy: BackupCopyStatus | null, dayText: Format): Check {
+  if (!copy) return { state: 'off', text: 'The backups are only on the disk with your data.' };
+  const last = copy.newest ? `The newest copy is from ${dayText(copy.newest)}.` : 'There is no copy yet.';
+  if (copy.problem)
+    return {
+      state: 'problem',
+      text: `${copy.problem}. ${last}`,
+      help: 'Connect the drive, or choose another folder in the settings. The app tries again each hour.',
+    };
+  return { state: 'ok', text: last };
 }
 
 export function checkSync(status: ISyncStatus, ago: Format): Check {
@@ -88,7 +100,7 @@ export function checkSource({ name, state, problem }: SourceCheck): Check {
     text: problem ? `It did not answer: ${problem}` : 'It did not answer.',
     help:
       name in WITHOUT_KEY && NEEDS_KEY.test(problem ?? '')
-        ? 'Check its key in File > Settings file, and start the app again.'
+        ? 'Check its key in Settings, This computer.'
         : 'Its titles can be missing in a search. You can only wait until it answers again.',
   };
 }

@@ -1,6 +1,7 @@
 //! Starts the whole server. The command-line program and the desktop app share this code.
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::{env, fs};
 
 use tokio::sync::oneshot;
@@ -8,10 +9,12 @@ use tokio::task::JoinHandle;
 
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
+use crate::notices::Notifier;
+use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
-use crate::store::Store;
-use crate::{backup, paths, problems, user};
+use crate::store::{Kind, Store};
+use crate::{backup, data_move, paths, problems, user, whats_new};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -24,7 +27,15 @@ pub struct Options {
     /// Use a free port when `port` is in use, instead of failing.
     pub any_free_port: bool,
     pub frontend: Option<PathBuf>,
+    /// Shows messages of the operating system.
+    pub notifier: Option<Notifier>,
+    /// The file that the settings page changes. Without it, the settings come only from the environment.
+    pub settings: Option<Arc<SettingsFile>>,
+    /// Stops the program and starts it again.
+    pub restart: Option<Restart>,
 }
+
+pub type Restart = Arc<dyn Fn() + Send + Sync>;
 
 impl Options {
     /// The options from `HOST`, `PORT`, and `FRONTEND_PATH`.
@@ -34,6 +45,9 @@ impl Options {
             port: setting("PORT").and_then(|port| port.parse().ok()).unwrap_or(3000),
             any_free_port: false,
             frontend: setting("FRONTEND_PATH").map(PathBuf::from),
+            notifier: None,
+            settings: None,
+            restart: None,
         }
     }
 }
@@ -43,6 +57,8 @@ pub struct Running {
     pub address: SocketAddr,
     pub folder: PathBuf,
     pub database: PathBuf,
+    /// An update brought changes that the owner did not see on this computer yet.
+    pub has_news: bool,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -65,18 +81,30 @@ impl Running {
 }
 
 pub async fn start(options: Options) -> Result<Running, String> {
-    let folder = paths::data_folder();
+    let folder = match options.settings.clone() {
+        // A copy of the data can take a while.
+        Some(file) => tokio::task::spawn_blocking(move || data_move::run(&file, paths::data_folder()))
+            .await
+            .map_err(|error| format!("The move of the data stopped: {error}"))?,
+        None => paths::data_folder(),
+    };
     fs::create_dir_all(&folder).map_err(|error| format!("Cannot create {}: {error}", folder.display()))?;
     problems::keep_in(&folder);
     let database = folder.join("nihongotracker.db");
     backup::before_update(&folder)
         .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
+    let is_first_start = store.documents(Kind::User).next().is_none();
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
     match iana_time_zone::get_timezone() {
         Ok(zone) => user::take_time_zone(&mut store, &zone, chrono::Utc::now()).map_err(|error| error.to_string())?,
         Err(error) => problems::report(format!("Could not read the time zone of the computer: {error}")),
     }
+    // Nothing is new for somebody who never had an older version.
+    if is_first_start {
+        whats_new::mark_seen(&mut store, problems::version()).map_err(|error| error.to_string())?;
+    }
+    let has_news = whats_new::has_news(&store, problems::version());
     let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
 
     let host = options.host.as_str();
@@ -93,7 +121,10 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let phone_port = setting("PHONE_PORT").and_then(|port| port.parse().ok()).unwrap_or(DEFAULT_PHONE_PORT);
     let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue)
         .with_stem(stem)
+        .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
+        .with_notifier(options.notifier)
+        .with_settings_file(options.settings, options.restart)
         .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
@@ -111,5 +142,5 @@ pub async fn start(options: Options) -> Result<Running, String> {
         }
         app.close().await;
     });
-    Ok(Running { address, folder, database, stop, task })
+    Ok(Running { address, folder, database, has_news, stop, task })
 }

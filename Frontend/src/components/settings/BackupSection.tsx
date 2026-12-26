@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { DatabaseBackup, Download, Trash2, Upload } from 'lucide-react';
 import Spinner from '../ui/Spinner';
@@ -7,21 +8,26 @@ import { deleteSavedBackupFn, downloadBackupFn, getSavedBackupsFn, restoreBackup
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { downloadFile } from '../../utils/downloadFile';
-import { formatDateInTimezone } from '../../utils/timezone';
+import { backupDayText, backupMomentText } from '../../utils/savedBackups';
 import { usePhoneAccess } from '../../hooks/usePhoneAccess';
+import { useTimezone } from '../../hooks/useTimezone';
 import QueryError from '../ui/QueryError';
-
-const dayText = (day: string) =>
-  formatDateInTimezone(`${day}T00:00:00Z`, 'UTC', { year: 'numeric', month: 'short', day: 'numeric' });
+import { buttonClass } from '../ui/buttons';
+import BackupCopy from './BackupCopy';
 
 const sizeText = (bytes: number) => `${Math.max(bytes / 1024 / 1024, 0.1).toFixed(1)} MB`;
 
-const kindText = { weekly: 'Weekly', update: 'Before an update, without images' };
+const kindText = {
+  weekly: 'Weekly',
+  update: 'Before an update, without images',
+  change: 'Before a change of many logs, without images',
+};
 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
   const { data: computer } = usePhoneAccess();
   const queryClient = useQueryClient();
+  const { timezone } = useTimezone();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const download = useMutation({
@@ -63,6 +69,8 @@ export default function BackupSection() {
 
   const busy = download.isPending || restore.isPending || restoreSaved.isPending || deleteSaved.isPending;
 
+  const momentText = (backup: SavedBackup) => backupMomentText(backup, timezone);
+
   const confirmRestore = (from: string) =>
     confirmDialog(`Replace all your logs, settings, and images with ${from}? A copy of the current data stays in the data folder as nihongotracker-before-restore.db.`, {
       destructive: true,
@@ -70,13 +78,13 @@ export default function BackupSection() {
     });
 
   const chooseSaved = async (backup: SavedBackup) => {
-    if (await confirmRestore(`the backup of ${dayText(backup.day)}`)) restoreSaved.mutate(backup.name);
+    if (await confirmRestore(`the backup of ${momentText(backup)}`)) restoreSaved.mutate(backup.name);
   };
 
   const confirmDelete = async (backup: SavedBackup) => {
     const newest = saved.data?.find((other) => other.kind === 'weekly');
     const next = backup === newest ? ' The app then makes a new weekly backup when one is due.' : '';
-    const message = `Delete the backup of ${dayText(backup.day)}? You cannot undo this.${next}`;
+    const message = `Delete the backup of ${momentText(backup)}? You cannot undo this.${next}`;
     if (await confirmDialog(message, { destructive: true, confirmLabel: 'Delete backup' })) deleteSaved.mutate(backup.name);
   };
 
@@ -150,18 +158,25 @@ export default function BackupSection() {
         ) : (
           <ul className="mt-1 divide-y divide-base-300">
             {saved.data?.map((backup) => (
-              <li key={backup.name} className="flex items-center justify-between gap-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-sm">{dayText(backup.day)}</p>
+              <li key={backup.name} className="flex flex-wrap items-center gap-2 py-2">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="text-sm">{momentText(backup)}</p>
                   <p className="text-xs text-base-content/70">
                     {kindText[backup.kind]}, {sizeText(backup.bytes)}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <Link
+                    to={`/bring-back?backup=${encodeURIComponent(backup.name)}`}
+                    className={buttonClass({ appearance: 'ghost', size: 'sm' })}
+                    aria-label={`Choose items from the backup of ${momentText(backup)}`}
+                  >
+                    Choose items
+                  </Link>
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    aria-label={`Restore the backup of ${dayText(backup.day)}`}
+                    aria-label={`Restore the backup of ${momentText(backup)}`}
                     disabled={busy}
                     onClick={() => void chooseSaved(backup)}
                   >
@@ -171,7 +186,7 @@ export default function BackupSection() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm btn-square text-error"
-                    aria-label={`Delete the backup of ${dayText(backup.day)}`}
+                    aria-label={`Delete the backup of ${momentText(backup)}`}
                     disabled={busy}
                     onClick={() => void confirmDelete(backup)}
                   >
@@ -187,6 +202,7 @@ export default function BackupSection() {
           </ul>
         )}
       </section>
+      <BackupCopy dayText={backupDayText} />
     </div>
   );
 }

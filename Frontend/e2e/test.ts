@@ -22,6 +22,7 @@ function startServer(data: string) {
       LOCAL_USERNAME: 'learner',
       MEDIA_CACHE_ENABLED: 'false',
       ANKICONNECT_URL: '',
+      SETTINGS_FILE: join(data, 'settings.txt'),
       HTTP_PROXY: NO_INTERNET,
       HTTPS_PROXY: NO_INTERNET,
       ALL_PROXY: NO_INTERNET,

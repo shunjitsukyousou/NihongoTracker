@@ -59,7 +59,8 @@ test('adds a STEM goal, and a log moves it', async ({ page, request }) => {
 });
 
 test('adds a STEM goal with a date for a resource', async ({ page, request }) => {
-  const day = (fromToday: number) => new Date(Date.now() + fromToday * 86_400_000).toISOString().slice(0, 10);
+  // The app uses the time zone of the computer.
+  const day = (fromToday: number) => new Date(Date.now() + fromToday * 86_400_000).toLocaleDateString('sv');
   const topics = await (await request.get('/api/stem/topics')).json();
   const math = topics.find((topic: { name: string }) => topic.name === 'Math')._id;
   const answer = await request.post('/api/stem/resources', { data: { title: 'Spivak', kind: 'textbook', level: 3, topics: [math] } });

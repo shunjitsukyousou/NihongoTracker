@@ -2,29 +2,36 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, Pause, Pencil, Play, RotateCcw, SkipForward, Square, Timer, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import SessionTarget from '../../components/target/SessionTarget';
 import { BTN } from '../../components/ui/buttons';
+import SmallWindowButton from '../../components/smallWindow/SmallWindowButton';
 import DropdownSelect from '../../components/ui/DropdownSelect';
+import { KeyLine } from '../../components/ui/KeyCaps';
 import { PageLoader } from '../../components/ui/Spinner';
+import { useKeys } from '../../hooks/useKeys';
 import useNow from '../../hooks/useNow';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { changeStemTimer, stopSessionTimer, useProblemTimer, useSessionTimerStore } from '../../store/sessionTimer';
 import StartTimerButton from '../components/StartTimerButton';
+import StartTimerModal from '../components/StartTimerModal';
 import { MAX_NUMBER, whole } from '../logForm';
 import {
-  canUndo, cutAtLastPress, isForgotten, nextNumber, problemName, readTimer, setNumber, setSection, undoPress,
+  canUndo, cutAtLastPress, isForgotten, nextNumber, problemName, readTimer, setNumber, setSection, targetSource, undoPress,
   type ProblemTimer,
 } from '../problemTimer';
 import { useStemResource } from '../queries';
 import { confirmDiscard, pressTimer } from '../timerActions';
-import { useKeys } from '../useKeys';
 import LogFormScreen from './LogFormScreen';
 
 const timeText = (ms: number) => formatSessionTime(Math.floor(ms / 1000));
 const clockText = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** The problem timer. With `log=1`, it shows the log form of the timer. */
+/**
+ * The problem timer. With `log=1`, it shows the log form of the timer. The small window opens it with
+ * `start=1`, which asks for a new timer.
+ */
 export default function TimerScreen() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const timer = useProblemTimer();
   const ready = useSessionTimerStore((store) => store.ready);
   const isPaused = Boolean(timer && readTimer(timer, timer.startedAt).isPaused);
@@ -52,6 +59,7 @@ export default function TimerScreen() {
             <Timer className="h-10 w-10 text-base-content/70" aria-hidden="true" />
             <h1 className="text-lg font-semibold">No active timer</h1>
             <StartTimerButton className={BTN.primary} />
+            {params.get('start') === '1' && <StartTimerModal start={{}} onClose={() => setParams({}, { replace: true })} />}
           </div>
         )}
       </div>
@@ -78,14 +86,15 @@ function Run({ timer }: { timer: ProblemTimer }) {
     pressTimer('pause');
     navigate('/stem/session?log=1');
   };
-  useKeys({
-    r: () => pressTimer('right'),
-    w: () => pressTimer('wrong'),
-    ' ': pause,
-    s: () => pressTimer('skip'),
-    d: read,
-    z: undo,
-  });
+  const keys = [
+    { key: 'r', name: 'Right', run: () => pressTimer('right') },
+    { key: 'w', name: 'Wrong', run: () => pressTimer('wrong') },
+    { key: 'd', name: 'Reading', run: read },
+    { key: ' ', name: 'Pause or resume', run: pause },
+    { key: 's', name: 'Skip', run: () => pressTimer('skip') },
+    { key: 'z', name: 'Undo', run: undo },
+  ];
+  useKeys(keys);
 
   const answers = isReading ? (
     <Button variant="primary" size="lg" block onClick={read}>
@@ -105,7 +114,10 @@ function Run({ timer }: { timer: ProblemTimer }) {
   );
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-bold">Problem timer</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-3xl font-bold">Problem timer</h1>
+        <SmallWindowButton />
+      </div>
       {isForgotten(view, now) && (
         <div role="alert" className="surface space-y-3 border-warning p-4">
           <p>The last press was at {clockText(view.lastPressAt)}. Did you forget the timer?</p>
@@ -173,6 +185,7 @@ function Run({ timer }: { timer: ProblemTimer }) {
           </p>
           {isPaused && <span className="badge badge-warning">Paused</span>}
         </div>
+        <SessionTarget source={targetSource(timer, view)} />
         {answers}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Button size="sm" disabled={isReading} onClick={read}>
@@ -230,9 +243,7 @@ function Run({ timer }: { timer: ProblemTimer }) {
           </ol>
         </section>
       )}
-      <p className="text-center text-xs text-base-content/70">
-        Keys: R right, W wrong, D reading, Space pause, S skip, Z undo
-      </p>
+      <KeyLine keys={keys} />
     </div>
   );
 }

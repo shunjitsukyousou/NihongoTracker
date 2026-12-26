@@ -1,4 +1,4 @@
-import { devices } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
 import { addLog, choose, expect, test } from './test';
 
 const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices['Pixel 7'];
@@ -68,28 +68,54 @@ test('times a session, and logs it', async ({ page, request }) => {
   expect(Date.parse(log.endedAt)).toBeLessThanOrEqual(Date.parse(log.date));
 });
 
+test('asks for the real time of a forgotten session', async ({ page, request }) => {
+  const book = { type: 'book', pages: 10, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } };
+  for (const time of [40, 50, 60]) await addLog(request, { ...book, time });
+  await page.clock.install();
+  await page.goto('/book/test-1');
+  await page.getByRole('button', { name: 'Start session' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.clock.fastForward(7 * 60 * 60_000);
+  await page.getByRole('button', { name: 'Log session' }).click();
+
+  const question = page.getByRole('dialog').filter({ hasText: 'Did you forget the timer?' });
+  await expect(question).toContainText('It ran for 7 h');
+  await expect(question).toContainText('Usually 50 min');
+  await expect(question.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue('50');
+  const form = page.getByRole('dialog').filter({ hasText: 'Quick Log' });
+  await question.getByRole('button', { name: 'Keep all' }).click();
+  await expect(form.getByPlaceholder('Hours')).toHaveValue('7');
+  await form.getByRole('button', { name: '✕' }).click();
+
+  await page.getByRole('button', { name: 'Log session' }).click();
+  await question.getByRole('spinbutton', { name: 'Hours' }).fill('8');
+  await question.getByRole('button', { name: 'Use this time' }).click();
+  await expect(question).toContainText('Enter a time from 1 min to 7 h');
+  await question.getByRole('spinbutton', { name: 'Hours' }).fill('1');
+  await question.getByRole('spinbutton', { name: 'Minutes' }).fill('10');
+  await question.getByRole('button', { name: 'Use this time' }).click();
+  await expect(form.getByPlaceholder('Minutes')).toHaveValue('10');
+  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
+  await form.getByRole('button', { name: 'Log', exact: true }).click();
+
+  const logs = async () => await (await request.get('/api/users/learner/logs')).json();
+  await expect.poll(async () => (await logs()).length).toBe(4);
+  const log = (await logs()).find(({ time }: { time: number }) => time === 70);
+  // The end moves back with the time.
+  expect(Math.round((Date.parse(log.endedAt) - Date.parse(log.startedAt)) / 60_000)).toBe(70);
+});
+
 test('has no page that is wider than a phone', async ({ page, request }) => {
   // It opens many pages.
   test.slow();
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
   await addLog(request, { type: 'vn', time: 60, chars: 90000, description: 'Odd' });
-  const paths = ['/', '/day', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/user/learner/story', '/settings', '/check-up', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
+  const paths = ['/', '/day', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    // The page hides what is past its edge, so its own width does not show it. A part that scrolls is fine.
-    const outside = await page.evaluate(() => {
-      const isClipped = (element: Element) => {
-        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement)
-          if (getComputedStyle(parent).overflowX !== 'visible') return true;
-        return false;
-      };
-      return [...document.querySelectorAll('body *')]
-        .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !isClipped(element))
-        .map((element) => `${element.tagName} ${element.getAttribute('class')}`);
-    });
-    expect.soft(outside, path).toEqual([]);
+    expect.soft(await tooWide(page), path).toEqual([]);
   }
 });
 
@@ -115,3 +141,23 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
 });
+
+test('has a list of logs without a title that is not wider than a phone', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', time: 60, chars: 9000, description: 'A visual novel with a very long name' });
+  await page.goto('/log-check?tab=titles');
+  await expect(page.getByRole('article')).toBeVisible();
+  expect(await tooWide(page)).toEqual([]);
+});
+
+/** The page hides what is past its edge, so its own width does not show it. A part that scrolls is fine. */
+const tooWide = (page: Page) =>
+  page.evaluate(() => {
+    const isClipped = (element: Element) => {
+      for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement)
+        if (getComputedStyle(parent).overflowX !== 'visible') return true;
+      return false;
+    };
+    return [...document.querySelectorAll('body *')]
+      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !isClipped(element))
+      .map((element) => `${element.tagName} ${element.getAttribute('class')}`);
+  });

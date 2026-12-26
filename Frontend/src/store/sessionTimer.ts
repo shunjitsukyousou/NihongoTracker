@@ -4,7 +4,9 @@ import {
   getSessionState,
   isProblemTimer,
   pauseSession,
+  pauseTimerAt,
   resumeSession,
+  resumeTimerAfter,
   startProblemTimer,
   startSession,
   stopSession,
@@ -62,6 +64,14 @@ export function changeStemTimer(update: Parameters<typeof changeProblemTimer>[0]
 
 export function pauseSessionTimer() {
   return apply(pauseSession());
+}
+
+export function pauseForBreak(at: number) {
+  return apply(pauseTimerAt(at));
+}
+
+export function resumeAfterBreak(at: number) {
+  return apply(resumeTimerAfter(at));
 }
 
 export function resumeSessionTimer() {

@@ -421,6 +421,8 @@ export interface ILog {
   /** The real moments of the activity, from a timer or a tracked program. Most logs have none. */
   startedAt?: string;
   endedAt?: string;
+  /** The characters of each 5 minutes in a tracked program. No screen changes them. */
+  pace?: number[];
   /** The user chose only the day, so the time of `date` is not real. */
   dayOnly?: boolean;
   xp: number;
@@ -432,6 +434,8 @@ export interface ILog {
   vnRoute?: string | null;
   /** The watch or read of the title. A missing value means the first one. */
   pass?: number;
+  /** Only in the recent logs: the episodes of the current watch, when this log belongs to it. */
+  episodesDone?: number;
   checked?: LogMark[];
   media?: Pick<
     IContentMedia,
@@ -498,12 +502,12 @@ export interface IWrappedMedia {
 }
 
 /** What a card needs to show a title. */
-export type StoryMedia = Omit<IWrappedMedia, 'time' | 'xp'>;
+export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
-  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: StoryMedia | null }
-  | { kind: 'firstFinished'; type: ILog['type']; media: StoryMedia }
+  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
+  | { kind: 'firstFinished'; type: ILog['type']; media: TitleCard }
   /** The highest new level of the day. */
   | { kind: 'level'; level: number }
 );
@@ -559,6 +563,8 @@ export interface IWrappedStats {
   lastMedia: IWrappedMedia | null;
   genres: { genre: string; time: number }[];
   completed: { total: number; byType: Record<string, number> };
+  /** The titles that the owner finished, in this order. A title is in the list once. */
+  finished: TitleCard[];
   achievementsUnlocked: number;
 }
 
@@ -712,6 +718,8 @@ export interface IMediaDocument {
   genres?: string[];
   platforms?: string[];
   synonyms?: string[] | null;
+  /** Names of the owner for the search. The page of a title has them. */
+  nicknames?: string[];
   isAdult: boolean;
   isAdultImage?: boolean;
   /** VN only: screenshots on the VNDB CDN. */
@@ -1082,12 +1090,9 @@ export type NotificationType =
   | 'goal_completed'
   | 'streak_lost'
   | 'insights_digest'
-  | 'changelog'
   | 'system';
 
-export type NotificationSectionType =
-  | 'changelog'
-  | 'activity';
+export type NotificationSectionType = 'activity';
 
 export interface INotificationSummaryItem {
   id: string;
@@ -1485,6 +1490,16 @@ export interface IInsightsResponse {
   };
   comfort: IInsightsComfortTimeline[];
   digest: IInsightsDigestSettings;
+}
+
+/** The reading speed over the time of long sessions. */
+export interface ISlowDown {
+  sessions: number;
+  /** The speed of the 15 minutes before each moment, in percent of the first 30 minutes. */
+  points: { minutes: number; percent: number }[];
+  /** Null when no moment has a clear fall of the speed. */
+  slowsAfter: number | null;
+  percentAfter: number | null;
 }
 
 export interface IInsightsPeriodSummary {

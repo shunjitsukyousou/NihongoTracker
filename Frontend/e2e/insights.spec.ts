@@ -42,3 +42,19 @@ test('compares two periods of STEM, and shows the trend', async ({ page, request
   await expect(weekly).toBeChecked();
   await expect(row('Immersion time')).toContainText('1 h0 h');
 });
+
+test('shows when the reading slows down in long sessions', async ({ page, request }) => {
+  const pace = [...Array(12).fill(500), ...Array(6).fill(350), 1];
+  const session = { type: 'vn', time: 92, chars: 8101, description: 'Long session', pace };
+  for (let count = 0; count < 9; count += 1) await addLog(request, session);
+  await page.goto('/user/learner/stats?side=languages&tab=insights');
+  await expect(page.getByRole('heading', { name: 'Reading speed' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'When you slow down' })).toBeHidden();
+
+  await addLog(request, session);
+  await page.reload();
+  const card = page.getByRole('region', { name: 'When you slow down' });
+  await expect(card).toContainText('You read slower after about 60 minutes');
+  await expect(card).toContainText('30% slower than in the first 30 minutes, in 10 sessions');
+  await expect(card.locator('canvas')).toBeVisible();
+});

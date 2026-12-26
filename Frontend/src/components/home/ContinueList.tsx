@@ -25,7 +25,9 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
+import { sameAgain } from '../../utils/sameAgain';
 import QuickLog from '../QuickLog';
+import SameAgainButton from '../SameAgainButton';
 import ActionMenu from '../ui/ActionMenu';
 import Button from '../ui/Button';
 import { BTN } from '../ui/buttons';
@@ -135,6 +137,7 @@ export default function ContinueList() {
                 onLog={setLogging}
                 onStart={session.start}
                 onHide={(id) => hide.mutate(id)}
+                onRepeated={() => void refreshUser()}
               />
             ) : (
               <ResourceCard
@@ -210,7 +213,7 @@ function WorkCard({ cover, title, lang, to, kind, last, menu, children }: WorkCa
         </div>
         <p className="truncate text-sm text-base-content/70 tabular-nums">{kind}</p>
         <p className="truncate text-sm text-base-content/70 tabular-nums">{last}</p>
-        <div className="relative z-10 mt-auto flex w-fit gap-1 pt-1">{children}</div>
+        <div className="relative z-10 mt-auto flex w-fit flex-wrap gap-1 pt-1">{children}</div>
       </div>
     </article>
   );
@@ -221,15 +224,18 @@ function TitleCard({
   onLog,
   onStart,
   onHide,
+  onRepeated,
 }: {
   log: ILog;
   onLog: (media: IMediaDocument) => void;
   onStart: (media: IMediaDocument) => void;
   onHide: (mediaId: string) => void;
+  onRepeated: () => void;
 }) {
   const { formatRelativeDate } = useDateFormatting();
   const media = toMedia(log.media!, logLanguage(log));
   const title = getMediaDisplayTitle(media, log.description);
+  const again = sameAgain(log, log.episodesDone, (log.media as Partial<IMediaDocument>).episodes);
   return (
     <WorkCard
       cover={<MediaCover type={media.type} media={media} className={COVER} />}
@@ -258,6 +264,7 @@ function TitleCard({
       >
         <Timer className="h-4 w-4" aria-hidden="true" />
       </button>
+      {again && <SameAgainButton log={log} again={again} title={title} onChanged={onRepeated} />}
     </WorkCard>
   );
 }

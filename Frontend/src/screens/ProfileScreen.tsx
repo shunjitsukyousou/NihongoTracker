@@ -40,6 +40,7 @@ import {
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import { useTitleMatches } from '../hooks/useTitleMatches';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from '../components/ui/MarkdownContent';
 import {
@@ -128,6 +129,7 @@ function ProfileScreen() {
   const [showFullAbout, setShowFullAbout] = useState(false);
   const aboutContentRef = useRef<HTMLDivElement | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const isTitleMatch = useTitleMatches(searchTerm);
   const [filterType, setFilterType] = useState<
     | 'all'
     | 'anime'
@@ -591,17 +593,13 @@ function ProfileScreen() {
         const texts = [
           'content', 'summary', 'description', 'name', 'mediaTitle',
         ].map((key) => activity.metadata?.[key]);
-        if (activity.log) {
-          texts.push(
-            activity.log.description,
-            activity.log.media?.title?.contentTitleNative,
-            activity.log.media?.title?.contentTitleEnglish,
-            activity.log.media?.title?.contentTitleRomaji
+        const { log } = activity;
+        if (log) texts.push(log.description, log.mediaTitle);
+        const found =
+          Boolean(log?.mediaId && isTitleMatch(log.type, log.mediaId)) ||
+          texts.some(
+            (text) => typeof text === 'string' && text.toLowerCase().includes(term)
           );
-        }
-        const found = texts.some(
-          (text) => typeof text === 'string' && text.toLowerCase().includes(term)
-        );
         if (!found) return false;
       }
       if (!dateRange) return true;
@@ -629,7 +627,7 @@ function ProfileScreen() {
           return sortDirection === 'asc' ? -diff : diff;
         }),
     };
-  }, [postPages, searchTerm, dateRange, sortDirection, feedKind, filterType]);
+  }, [postPages, searchTerm, isTitleMatch, dateRange, sortDirection, feedKind, filterType]);
   // A pinned log shows above the feed, so it is not repeated in its place.
   const pinnedLogId = pinnedActivity?.log?._id ?? null;
 

@@ -5,6 +5,17 @@ export interface WeeklyBackupStatus {
   problem: string | null;
   /** The day of the newest weekly backup, such as `2026-12-31`. */
   newest: string | null;
+  /** The copies in another folder. Null when the owner chose none. */
+  copy: BackupCopyStatus | null;
+  /** Only the desktop app can show the folder dialog. */
+  canPickFolder: boolean;
+}
+
+export interface BackupCopyStatus {
+  folder: string;
+  /** The day of the last weekly backup in the folder. */
+  newest: string | null;
+  problem: string | null;
 }
 
 export interface SourceCheck {
@@ -20,6 +31,16 @@ export async function getWeeklyBackupFn() {
 
 export async function retryWeeklyBackupFn() {
   return (await api.post<WeeklyBackupStatus>('backup/weekly')).data;
+}
+
+/** Sets the folder for the copies of the weekly backups. Null stops them. */
+export async function setBackupFolderFn(folder: string | null) {
+  return (await api.put<WeeklyBackupStatus>('backup/folder', { folder })).data;
+}
+
+/** Opens the folder dialog of the system. Null means that the user canceled. */
+export async function pickBackupFolderFn() {
+  return (await api.post<{ path: string | null }>('backup/folder/pick')).data.path;
 }
 
 /** Sends a request to each source of titles, so call it only for the check-up page. */

@@ -33,6 +33,7 @@ async fn links_launches_and_unlinks_a_program() {
     assert_eq!(status, 204);
     assert_eq!(get(&page, "/programs/vn/v1").await, json!(null));
     assert_eq!(get(&page, "/play-sessions").await, json!([]));
+    assert_eq!(get(&page, "/play-sessions/current").await, json!(null));
 }
 
 #[tokio::test]

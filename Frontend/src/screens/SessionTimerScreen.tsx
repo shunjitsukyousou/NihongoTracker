@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Pause, Play, Square, Timer, NotebookPen } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getUserLogsFn } from '../api/trackerApi';
+import ForgottenTimerModal from '../components/ForgottenTimerModal';
 import QuickLog, { type QuickLogInitialValues } from '../components/QuickLog';
+import SmallWindowButton from '../components/smallWindow/SmallWindowButton';
+import SessionTarget from '../components/target/SessionTarget';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
@@ -14,22 +19,18 @@ import {
   useImmersionSession,
   useSessionTimerStore,
 } from '../store/sessionTimer';
-import { isProblemTimer, sessionElapsedMs, type ImmersionSession } from '../utils/sessionTimer';
-import { momentText } from '../utils/logTimes';
+import { useUserDataStore } from '../store/userData';
+import {
+  LONG_SESSION_MINUTES,
+  isForgottenSession,
+  sessionLogValues,
+  sessionMinutes,
+  usualMinutes,
+} from '../utils/forgottenTimer';
+import { isProblemTimer, sessionTargetSource, type ImmersionSession } from '../utils/sessionTimer';
 import { titleLang } from '../utils/mediaTitle';
 import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-
-/** The values of a paused session. It logs at least one minute. */
-function sessionLogValues(session: ImmersionSession): QuickLogInitialValues {
-  const total = Math.max(1, Math.floor(sessionElapsedMs(session) / 60000));
-  return {
-    hours: Math.floor(total / 60),
-    minutes: total % 60,
-    startedAt: momentText(session.startedAt),
-    endedAt: momentText(session.pausedAt),
-  };
-}
 
 export default function SessionTimerScreen() {
   const navigate = useNavigate();
@@ -38,6 +39,11 @@ export default function SessionTimerScreen() {
   const ready = useSessionTimerStore((store) => store.ready);
   const elapsed = useSessionElapsed(state);
   const [logValues, setLogValues] = useState<QuickLogInitialValues | null>(null);
+  /** The paused session that waits for its real time. */
+  const [forgotten, setForgotten] = useState<{ session: ImmersionSession; usual: number | null } | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
+  const queryClient = useQueryClient();
+  const username = useUserDataStore((store) => store.user?.username);
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const mediaKey = state ? `${state.media.type}:${state.media.contentId}` : '';
@@ -48,9 +54,31 @@ export default function SessionTimerScreen() {
     [mediaKey]
   );
 
-  const openLog = () => {
+  const readUsual = async ({ type, contentId }: ImmersionSession['media']) => {
+    try {
+      const params = { type, limit: 100 };
+      const logs = await queryClient.fetchQuery({
+        queryKey: ['logs', username, 'usualTime', params],
+        queryFn: () => getUserLogsFn(username!, params),
+        meta: { silentError: true },
+      });
+      return usualMinutes(logs, contentId);
+    } catch {
+      return null;
+    }
+  };
+
+  const openLog = async () => {
     const paused = state?.runningSince ? pauseSessionTimer() : state;
-    if (paused && !isProblemTimer(paused)) setLogValues(sessionLogValues(paused));
+    if (!paused || isProblemTimer(paused)) return;
+    const minutes = sessionMinutes(paused);
+    if (minutes > LONG_SESSION_MINUTES) {
+      setIsChecking(true);
+      const usual = await readUsual(paused.media);
+      setIsChecking(false);
+      if (isForgottenSession(minutes, usual)) return setForgotten({ session: paused, usual });
+    }
+    setLogValues(sessionLogValues(paused));
   };
 
   // The Log button of the session bar opens this screen with ?log=1.
@@ -58,7 +86,7 @@ export default function SessionTimerScreen() {
   useEffect(() => {
     if (!wantsLog || !ready) return;
     setSearchParams({}, { replace: true });
-    if (state) openLog();
+    if (state) void openLog();
     // Run once for each Log action.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsLog, ready]);
@@ -97,6 +125,9 @@ export default function SessionTimerScreen() {
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pt-28 pb-8">
+      <div className="flex justify-end empty:hidden">
+        <SmallWindowButton />
+      </div>
       <Link
         to={`/${state.media.type}/${state.media.contentId}`}
         className="surface flex items-center gap-4 p-4"
@@ -131,6 +162,9 @@ export default function SessionTimerScreen() {
         >
           {formatSessionTime(elapsed)}
         </p>
+        <div className="mt-2 w-full max-w-sm">
+          <SessionTarget source={sessionTargetSource(state, elapsed)} />
+        </div>
       </section>
 
       <div className="grid gap-3">
@@ -144,7 +178,7 @@ export default function SessionTimerScreen() {
           {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
           {running ? 'Pause' : 'Resume'}
         </Button>
-        <Button variant="primary" size="lg" block onClick={() => openLog()}>
+        <Button variant="primary" size="lg" block loading={isChecking} onClick={() => void openLog()}>
           <NotebookPen className="h-5 w-5" />
           Log session
         </Button>
@@ -159,6 +193,17 @@ export default function SessionTimerScreen() {
         </Button>
       </div>
 
+      {forgotten && (
+        <ForgottenTimerModal
+          minutes={sessionMinutes(forgotten.session)}
+          usual={forgotten.usual}
+          onClose={() => setForgotten(null)}
+          onSelect={(minutes) => {
+            setForgotten(null);
+            setLogValues({ ...sessionLogValues(forgotten.session, minutes), keptMinutes: minutes });
+          }}
+        />
+      )}
       <QuickLog
         open={logValues !== null}
         onClose={() => setLogValues(null)}

@@ -72,6 +72,38 @@ async fn the_computer_and_a_paired_phone_have_the_routes() {
 }
 
 #[tokio::test]
+async fn a_change_of_many_logs_makes_a_backup_first() {
+    let folder = folder();
+    let mut store = Store::in_memory().unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let app = router(App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory()), None);
+    let backups = || async { get(&app, "/backup/saved").await.as_array().unwrap().len() };
+    let mut ids = Vec::new();
+    for minutes in 1..=21 {
+        ids.push(add_study(&app, minutes).await["_id"].clone());
+    }
+    let edit = |ids: &[Value]| json!({ "ids": ids, "updates": { "date": "2026-02-20T12:00:00.000Z" } });
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", edit(&ids[..20])).await.0, 200);
+    let wrong = json!({ "ids": ids, "updates": {} });
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", wrong).await.0, 400);
+    assert_eq!(backups().await, 0, "a small or a wrong change makes no backup");
+    assert_eq!(call(&app, "PATCH", "/stem/logs/bulk", edit(&ids)).await.0, 200);
+    assert_eq!(backups().await, 1);
+
+    std::fs::remove_dir_all(folder.join("backups")).unwrap();
+    std::fs::write(folder.join("backups"), "").unwrap();
+    let (status, error) = call(&app, "DELETE", "/stem/logs/bulk", json!({ "ids": ids })).await;
+    assert_eq!((status, &error["code"]), (500, &json!("backup.beforeChange")));
+    assert_eq!(get(&app, "/stem/logs").await["total"], 21, "nothing changed");
+    std::fs::remove_file(folder.join("backups")).unwrap();
+    assert_eq!(call(&app, "DELETE", "/stem/logs/bulk", json!({ "ids": ids })).await.0, 200);
+    let name = get(&app, "/backup/saved").await[0]["name"].as_str().unwrap().to_string();
+    assert_eq!(call(&app, "POST", &format!("/backup/saved/{name}"), json!({})).await.0, 200);
+    assert_eq!(get(&app, "/stem/logs").await["total"], 21, "the backup has the deleted logs");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
 async fn languages_and_stem_do_not_mix() {
     let app = router(new_app(), None);
     add(&app, json!({ "type": "audio", "time": 30 })).await;
@@ -277,7 +309,7 @@ async fn an_install_without_stem_starts_and_its_language_data_stays() {
     let folder = folder();
     std::env::set_var("DATA_PATH", &folder);
     std::env::set_var("MEDIA_CACHE_ENABLED", "false");
-    let options = || Options { host: "127.0.0.1".into(), port: 0, any_free_port: true, frontend: None };
+    let options = || Options { port: 0, any_free_port: true, ..Options::from_env() };
     // The language data of a computer that never had STEM.
     let database = folder.join("nihongotracker.db");
     let mut store = Store::open(&database).unwrap();
@@ -386,4 +418,24 @@ async fn the_days_and_streaks_join_languages_and_stem() {
     assert_eq!((of(&both["ja"]), of(&both["zh"])), ((2, 2), (1, 1)));
     let math = get(&app, "/stem/topics").await[0]["_id"].as_str().unwrap().to_string();
     assert_eq!(of(&streaks["bySubject"][&math]), (2, 2));
+}
+
+#[tokio::test]
+async fn a_study_log_comes_back_from_a_backup() {
+    let folder = folder();
+    let mut store = Store::in_memory().unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let state = App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    let log = add_study(&app, 30).await;
+    state.weekly_backup("2026-01-01".parse().unwrap()).unwrap().unwrap();
+    let items = "/backup/saved/weekly-2026-01-01.ntbackup/items";
+    assert_eq!(call(&app, "DELETE", &format!("/stem/logs/{}", log["_id"].as_str().unwrap()), json!({})).await.0, 204);
+    let found = get(&app, items).await["stem"][0].clone();
+    assert_eq!((&found["_id"], &found["backup"]["minutes"], &found["now"]), (&log["_id"], &json!(30), &Value::Null));
+    let wanted = json!({ "stem": [log["_id"]] });
+    assert_eq!(call(&app, "POST", items, wanted.clone()).await.0, 200);
+    assert_eq!(get(&app, "/stem/logs").await["logs"], json!([log]));
+    assert_eq!(call(&app, "POST", items, wanted).await.0, 404);
+    let _ = std::fs::remove_dir_all(&folder);
 }

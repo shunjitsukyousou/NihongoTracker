@@ -11,6 +11,7 @@ export const stemKeys = {
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],
   /** The same logs in pages, for a list that loads more. */
   logPages: (filter: StemLogFilter = {}) => ['stem', 'logPages', filter],
+  deletedLogs: ['stem', 'deletedLogs'],
   log: (id: string) => ['stem', 'log', id],
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
   reviews: ['stem', 'reviews'],

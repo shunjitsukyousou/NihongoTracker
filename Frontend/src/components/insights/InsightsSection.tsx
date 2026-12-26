@@ -29,6 +29,7 @@ import ComparePeriods, {
   type CompareRow,
 } from "./ComparePeriods";
 import DigestCard from "./DigestCard";
+import SlowDownCard from "./SlowDownCard";
 
 const COMPARE_MONTHS = [3, 6, 12] as const;
 const BAND_COLORS = ["success", "info", "primary", "warning", "error"] as const;
@@ -438,6 +439,7 @@ export default function InsightsSection() {
             compareMonths={compareMonths}
             onCompareMonthsChange={setCompareMonths}
           />
+          <SlowDownCard />
           <ComfortCard data={query.data} />
           <ComparePeriods>
             {(periods) => <LanguageComparison periods={periods} />}

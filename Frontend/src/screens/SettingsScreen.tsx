@@ -52,6 +52,7 @@ import {
   PROFILE_WIDGET_META,
   resolveProfileLayout,
 } from '../utils/profileWidgets';
+import BreakSettings from '../components/breaks/BreakSettings';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
@@ -59,6 +60,7 @@ import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguage
 import KeybindingsSettings from '../components/settings/KeybindingsSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import BackupSection from '../components/settings/BackupSection';
+import ComputerSettings from '../components/settings/ComputerSettings';
 import ExportSection from '../components/settings/ExportSection';
 import SyncSection from '../components/settings/SyncSection';
 import { PercentCrop } from 'react-image-crop';
@@ -98,6 +100,7 @@ import {
   EyeOff,
   HelpCircle,
   ListChecks,
+  Undo2,
   Key,
   Copy,
   Check,
@@ -108,8 +111,12 @@ import {
   GripVertical,
   LayoutList,
   RotateCcw,
+  Megaphone,
   Stethoscope,
+  Monitor,
 } from 'lucide-react';
+import { useComputerSettings } from '../hooks/useComputerSettings';
+import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { buttonClass } from '../components/ui/buttons';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
@@ -340,7 +347,8 @@ type SettingsTab =
   | 'account'
   | 'preferences'
   | 'keybindings'
-  | 'advanced';
+  | 'advanced'
+  | 'computer';
 
 const TAB_CONFIG = [
   { id: 'profile', label: 'Profile', icon: UserRound },
@@ -349,6 +357,7 @@ const TAB_CONFIG = [
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
   { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
   { id: 'advanced', label: 'Data Management', icon: CloudDownload },
+  { id: 'computer', label: 'This computer', icon: Monitor },
 ] as const satisfies readonly {
   id: SettingsTab;
   label: string;
@@ -358,6 +367,8 @@ const TAB_CONFIG = [
 function SettingsScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const { data: computer } = usePhoneAccess();
+  const computerSettings = useComputerSettings();
   const { user, setUser } = useUserDataStore();
   const detectedTimezone = getUserTimezone();
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
@@ -366,6 +377,7 @@ function SettingsScreen() {
       : 'profile',
   );
   const [edited, setEdited] = useState(false);
+  const [computerEdited, setComputerEdited] = useState(false);
   const [apiKeys, setApiKeys] = useState<IApiKey[]>([]);
   const [apiKeyName, setApiKeyName] = useState('');
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<ICreatedApiKey | null>(
@@ -741,6 +753,8 @@ function SettingsScreen() {
             'user',
             'ImmersionList',
             'userStats',
+            // A large import makes a backup first.
+            'savedBackups',
           ].includes(query.queryKey[0] as string);
         },
       });
@@ -1487,6 +1501,7 @@ function SettingsScreen() {
     <div className="min-h-screen bg-base-200 pt-20">
       <UnsavedChangesGuard
         dirty={
+          computerEdited ||
           activeTab !== 'customization' &&
           (edited ||
             avatarHasPendingCrop ||
@@ -1537,7 +1552,7 @@ function SettingsScreen() {
             <div className="card surface sticky top-[calc(var(--site-header-offset)+1.5rem)] follow-site-header">
               <div className="card-body p-2">
                 <nav className="flex flex-row lg:flex-col gap-1">
-                  {TAB_CONFIG.map(({ id, label, icon: Icon }) => (
+                  {TAB_CONFIG.filter(({ id }) => id !== 'computer' || computerSettings).map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       type="button"
@@ -2001,6 +2016,8 @@ function SettingsScreen() {
                         />
                       </fieldset>
 
+                      <BreakSettings />
+
                       <div>
                         <label className="flex w-full cursor-pointer items-center justify-between gap-4">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -2070,6 +2087,10 @@ function SettingsScreen() {
 
             {activeTab === 'keybindings' && <KeybindingsSettings />}
 
+            {activeTab === 'computer' && computerSettings && (
+              <ComputerSettings settings={computerSettings} onEdit={setComputerEdited} />
+            )}
+
             {activeTab === 'advanced' && (
               <div className="space-y-6">
                 <PhoneAccessCard />
@@ -2084,13 +2105,18 @@ function SettingsScreen() {
                           Data Management
                         </h2>
                       </div>
-                      <Link
-                        to="/check-up"
-                        className={buttonClass({ size: 'sm', className: 'ml-auto' })}
-                      >
-                        <Stethoscope className="h-4 w-4" />
-                        App check-up
-                      </Link>
+                      <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        {computer && (
+                          <Link to="/whats-new" className={buttonClass({ size: 'sm' })}>
+                            <Megaphone className="h-4 w-4" />
+                            What's new
+                          </Link>
+                        )}
+                        <Link to="/check-up" className={buttonClass({ size: 'sm' })}>
+                          <Stethoscope className="h-4 w-4" />
+                          App check-up
+                        </Link>
+                      </div>
                     </div>
 
                     <div className="space-y-8">
@@ -2145,6 +2171,10 @@ function SettingsScreen() {
                       <Link to="/log-check" className="btn btn-outline w-full">
                         <ListChecks className="h-5 w-5" />
                         Check your logs
+                      </Link>
+                      <Link to="/deleted-logs" className="btn btn-outline w-full mt-2">
+                        <Undo2 className="h-5 w-5" />
+                        Deleted logs
                       </Link>
                       <ExportSection username={user?.username} />
                       <BackupSection />

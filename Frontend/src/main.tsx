@@ -31,11 +31,15 @@ const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
 const CheckUpScreen = lazy(() => import('./screens/CheckUpScreen.tsx'));
+const WhatsNewScreen = lazy(() => import('./screens/WhatsNewScreen.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const ListScreen = lazy(() => import('./screens/ListScreen.tsx'));
 const LogScreen = lazy(() => import('./screens/LogScreen.tsx'));
 const LogCheckScreen = lazy(() => import('./screens/LogCheckScreen.tsx'));
+const DeletedLogsScreen = lazy(() => import('./screens/DeletedLogsScreen.tsx'));
+const BringBackScreen = lazy(() => import('./screens/BringBackScreen.tsx'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
+const SmallWindowScreen = lazy(() => import('./screens/SmallWindowScreen.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
 const MediaHeader = lazy(() => import('./components/MediaHeader.tsx'));
 const NotFound = lazy(() => import('./screens/NotFound.tsx'));
@@ -88,6 +92,8 @@ const router = createBrowserRouter(
       element={<RootLayout />}
       errorElement={<RouteErrorBoundary />}
     >
+      {/* The small window has no header and no navigation. */}
+      <Route path="small-window" element={<SmallWindowScreen />} />
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<Dashboard />} />
         <Route path="login" element={<Navigate to="/" replace />} />
@@ -111,12 +117,15 @@ const router = createBrowserRouter(
         <Route path="session" element={<SessionTimerScreen />} />
         <Route index path="log" element={<LogScreen />} />
         <Route path="log-check" element={<LogCheckScreen />} />
+        <Route path="deleted-logs" element={<DeletedLogsScreen />} />
+        <Route path="bring-back" element={<BringBackScreen />} />
         <Route path="notifications" element={<NotificationsScreen />} />
         <Route path="recommendations" element={<RecommendationsScreen />} />
         <Route path="day" element={<DayScreen />} />
         <Route path="programs" element={<ProgramsScreen />} />
         <Route path="anki" element={<AnkiScreen />} />
         <Route path="check-up" element={<CheckUpScreen />} />
+        <Route path="whats-new" element={<WhatsNewScreen />} />
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="achievements" element={<AchievementsScreen />} />
         <Route path="stem" element={<StemLayout />}>

@@ -3,6 +3,7 @@ import type {
   IInsightsComparisonResponse,
   IInsightsDigestSettings,
   IInsightsResponse,
+  ISlowDown,
 } from '../types';
 
 export async function getInsightsFn(
@@ -12,6 +13,12 @@ export async function getInsightsFn(
   const { data } = await api.get<IInsightsResponse>('/insights', {
     params: { compareMonths, language },
   });
+  return data;
+}
+
+/** Null while there are not enough long sessions. */
+export async function getSlowDownFn(language?: string): Promise<ISlowDown | null> {
+  const { data } = await api.get<ISlowDown | null>('/insights/slow-down', { params: { language } });
   return data;
 }
 

@@ -40,7 +40,7 @@ Download `NihongoTracker_<version>_x64-setup.exe` from the newest `desktop-v*` r
 
 The app opens straight into your account, because it has no sign-in. On the first start it makes an account named `learner`. Change the name in Settings.
 
-**File > Settings file** opens `settings.txt` in the data folder. It holds API keys and other settings. [Server/README.md](Server/README.md#run-it) lists all settings.
+**Settings > This computer** has the API keys, the data folder, and the other settings of this computer. They are in the file `settings.txt`, which **File > Settings file** opens. [Server/README.md](Server/README.md#run-it) lists all settings.
 
 The app plays the role of the server for the phone and the browser on the same computer. Only the app on this computer can start programs, track play time, and download or restore a backup.
 
@@ -49,8 +49,10 @@ The app plays the role of the server for the phone and the browser on the same c
 The browser of your phone opens the app from your computer. There is nothing to install.
 
 1. In the desktop app, open **Settings > Data Management** and turn on **Phone**. If Windows asks, allow access on private networks.
-2. Open the address that it shows, such as `http://192.168.0.12:3001`, in the browser of the phone.
+2. Open the address that it shows, such as `http://my-pc.local:3001`, in the browser of the phone. If the phone does not find this name, use one of the addresses with numbers below it.
 3. Press **Show code** on the computer, and type the code on the phone. The phone stays connected.
+
+The name of the computer stays the same, so the phone stays connected when the network gives the computer a new number. An address with numbers can change, except the one of a VPN such as Tailscale. The browser keeps the connection for one address, so a phone needs a new code for each other address. After you change the name of the computer in the system, the phone needs the new name and a new code too.
 
 Add the page to the home screen of the phone to open it like an app. The computer must be on, and both devices must be in the same network. A VPN such as Tailscale also works, for example away from home. The connection uses HTTP without encryption, so use it only on a network that you trust.
 
@@ -64,7 +66,7 @@ The database, uploaded images, the title cache, and `settings.txt` are in one fo
 | macOS   | `~/Library/Application Support/NihongoTracker`   |
 | Linux   | `$XDG_DATA_HOME/nihongotracker`, else `~/.local/share/nihongotracker` |
 
-The setting `DATA_PATH` moves it, for example to a synced drive. The folder holds `nihongotracker.db` (all language data), `stem.db` (all STEM data), `uploads/` (avatars and banners), and `cache/` (titles from the sources, which the app downloads again when it is lost).
+**Settings > This computer > Data folder** moves the data to another folder at the next start. `settings.txt` stays in the first folder, and so does a copy of the old data. The folder holds `nihongotracker.db` (all language data), `stem.db` (all STEM data), `uploads/` (avatars and banners), and `cache/` (titles from the sources, which the app downloads again when it is lost).
 
 ### Backups
 
@@ -72,7 +74,11 @@ The setting `DATA_PATH` moves it, for example to a synced drive. The folder hold
 
 When an update of the app changes the database, the app first makes a backup in the folder `backups` of the data folder. It keeps the newest five. They hold no images.
 
-The app also makes a full backup in the same folder each week and keeps the newest four. **Settings > Data Management > Backup** lists all of these backups, with a button to restore one. They are on the same disk as your data, so copy one to another place now and then.
+The app does the same before a change that touches more than 20 logs: an import, or an edit or a delete of many logs, for the languages and STEM. It keeps the newest five of these too. When it cannot make the backup, it changes nothing.
+
+The app also makes a full backup in the same folder each week and keeps the newest four. **Settings > Data Management > Backup** lists all of these backups, with a button to restore one. They are on the same disk as your data, so choose a folder on another drive under **Copy the weekly backup to another drive**. The app then copies each weekly backup there too, in a folder with the name of the computer, and keeps the newest four. When the drive is not connected, the app tells you and tries again each hour.
+
+**Choose items** beside an automatic backup compares it with the app. It lists the titles and logs that the app does not have, and the ones that changed since, with both values. You can bring back one title or one log, and all other data stays as it is. To do this with a file that you downloaded, restore the whole file instead.
 
 **Export as CSV** writes all logs to a CSV file, and the import in the same tab reads such a file back. An import of the same file again skips the logs that it already added.
 

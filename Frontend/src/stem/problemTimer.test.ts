@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { adoptTopic, changeRow, checkForm, emptyForm, followTime, mergeTimed, readRows } from './logForm';
 import {
-  canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, press, readTimer, setNumber, setSection, timesOfTimer, undoPress,
+  canUndo, cutAtLastPress, formOfTimer, isForgotten, nextNumber, pauseAt, press, readTimer, resumeAt, setNumber, setSection, timesOfTimer, undoPress,
   type ProblemTimer, type TimerEvent, type TimerPress,
 } from './problemTimer';
 import { buildTopicTree } from './topicTree';
@@ -27,6 +27,30 @@ it('gives the first and the last moment of the study', () => {
   expect(timesOfTimer(presses('90:right 100:pause'), at(5000))).toEqual({ startedAt: text(0), endedAt: text(100) });
   expect(timesOfTimer(presses('90:pause 300:resume 400:pause'), at(5000)).endedAt).toBe(text(400));
   expect(timesOfTimer(cutAtLastPress(presses('90:right')), at(90_000)).endedAt).toBe(text(90));
+});
+
+describe('a break', () => {
+  const total = (state: ProblemTimer, second: number) => readTimer(state, at(second)).totalMs / 1000;
+
+  it('pauses the timer until the user continues', () => {
+    const paused = pauseAt(presses('90:right'), at(100));
+    expect(total(paused, 5000)).toBe(100);
+    expect(pauseAt(paused, at(100))).toBe(paused);
+    expect(total(resumeAt(paused, at(100), at(400)), 450)).toBe(150);
+  });
+
+  it('starts at a press that came before the window knew the break', () => {
+    const paused = pauseAt(presses('90:right 103:wrong'), at(100));
+    expect(total(paused, 5000)).toBe(103);
+    expect(types(resumeAt(paused, at(100), at(400)))).toBe('right wrong pause resume');
+  });
+
+  it('changes no pause and no run of the user', () => {
+    const own = presses('90:pause');
+    expect(resumeAt(pauseAt(own, at(100)), at(100), at(400))).toBe(own);
+    const later = presses('90:pause 200:resume');
+    expect(pauseAt(later, at(100))).toBe(later);
+  });
 });
 
 function eventOf(text: string): TimerEvent {

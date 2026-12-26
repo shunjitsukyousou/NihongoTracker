@@ -3,17 +3,24 @@
 mod accounts;
 mod anki;
 mod api;
+mod breaks;
+mod bring_back;
 mod common;
 mod current_media;
+mod deleted_logs;
 mod discovery;
 mod forecasts;
 mod languages;
 mod log_check;
 mod log_times;
 mod media;
+mod move_logs;
+mod nicknames;
 mod programs;
 mod repeats;
 mod rules;
+mod settings_file;
+mod slow_down;
 mod sources;
 mod story;
 mod study_day;
@@ -21,6 +28,7 @@ mod texthooker;
 mod transfer;
 mod uploads;
 mod vn_routes;
+mod whats_new;
 
 /// Cargo ignores a test file that has no `mod` line here.
 #[test]

@@ -1,4 +1,5 @@
 import type { LogTimes } from '../utils/logTimes';
+import type { TargetSource } from '../utils/sessionTarget';
 import type { LogForm } from './logForm';
 import type { AttemptResult, StemResourceDetail } from './types';
 
@@ -55,6 +56,12 @@ export interface TimerView {
   problems: TimedProblem[];
   lastPressAt: number;
 }
+
+/** The timer for its target, with the numbers of now. */
+export const targetSource = (timer: ProblemTimer, { totalMs, problems }: TimerView): TargetSource => ({
+  session: `timer:${timer.startedAt}`,
+  amounts: { minutes: totalMs / 60_000, exercises: problems.length },
+});
 
 export const problemName = ({ resourceId }: ProblemTimer, number: number) =>
   `${resourceId ? 'Exercise' : 'Problem'} ${number}`;
@@ -152,6 +159,20 @@ export function press(timer: ProblemTimer, type: TimerPress, at: number): Proble
     resume: isPaused,
   }[type];
   return fits ? { ...timer, events: [...timer.events, { type, at }] } : timer;
+}
+
+/** Pauses the timer at the start of a break, or at a press after it. A run that started after it stays. */
+export function pauseAt(timer: ProblemTimer, at: number): ProblemTimer {
+  const { isPaused, lastPressAt } = readTimer(timer, timer.startedAt);
+  const runningSince = timer.events.reduce((found, event) => (event.type === 'resume' ? event.at : found), timer.startedAt);
+  if (isPaused || runningSince > at) return timer;
+  return { ...timer, events: [...timer.events, { type: 'pause', at: Math.max(at, lastPressAt) }] };
+}
+
+/** Continues a timer that the break at `at` paused. */
+export function resumeAt(timer: ProblemTimer, at: number, now: number): ProblemTimer {
+  const last = timer.events[timer.events.length - 1];
+  return last?.type === 'pause' && last.at >= at ? press(timer, 'resume', now) : timer;
 }
 
 export const setNumber = (timer: ProblemTimer, number: number, at: number): ProblemTimer => ({

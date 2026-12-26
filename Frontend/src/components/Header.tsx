@@ -16,17 +16,22 @@ import {
   MonitorPlay,
   SquareStack,
   Atom,
+  Keyboard,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
 import SearchModal from './SearchModal';
+import ShortcutList from './ShortcutList';
+import { KeyCaps } from './ui/KeyCaps';
 import CreateLogButton from './CreateLogButton';
 import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
-import { useKeybindings } from '../hooks/useKeybindings';
+import { keybindingKeys, useKeybindings } from '../hooks/useKeybindings';
+import { currentKeys, useKeys } from '../hooks/useKeys';
 import { useProgramStatus } from '../hooks/useProgramStatus';
+import type { PageKey } from '../utils/keys';
 import { formatBadgeCount } from '../utils/notifications';
 
 function Header() {
@@ -36,6 +41,7 @@ function Header() {
   const navigate = useNavigate();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [listedKeys, setListedKeys] = useState<PageKey[] | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const isHeaderHidden = useAutoHideHeader(headerRef, {
     suspended: isSearchOpen,
@@ -58,11 +64,14 @@ function Header() {
     // An open dialog can hold a draft.
     if (pathname !== path && !document.querySelector('dialog[open]')) navigate(path);
   };
-  useKeybindings({
+  const actions = {
     search: () => setIsSearchOpen((previous) => !previous),
     languageLog: () => openLogForm('/log'),
     stemLog: () => openLogForm('/stem/log'),
-  });
+  };
+  useKeybindings(actions);
+  const listKeys = () => setListedKeys([...keybindingKeys(actions), ...currentKeys()]);
+  useKeys([{ key: '?', name: 'Keyboard shortcuts', everywhere: true, run: listKeys }]);
 
   if (!user) return null;
 
@@ -216,6 +225,19 @@ function Header() {
                     Settings
                   </Link>
                 </li>
+                <li className="pointer-coarse:hidden">
+                  <button
+                    type="button"
+                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                    onClick={() => {
+                      navigationDialogRef.current?.close();
+                      setListedKeys(currentKeys());
+                    }}
+                  >
+                    <Keyboard className="w-4 h-4" />
+                    Keyboard shortcuts
+                  </button>
+                </li>
               </ul>
               </div>
               <form method="dialog" className="modal-backdrop">
@@ -303,12 +325,7 @@ function Header() {
           >
             <Search className="w-4 h-4" />
             <span className="hidden min-[1750px]:inline text-xs text-base-content/70">
-              <kbd className="kbd kbd-xs">
-                {/Mac|iPod|iPhone|iPad/.test(navigator.userAgent)
-                  ? '⌘'
-                  : 'Ctrl'}
-              </kbd>{' '}
-              <kbd className="kbd kbd-xs">K</kbd>
+              <KeyCaps of="mod+k" />
             </span>
           </button>
 
@@ -369,6 +386,7 @@ function Header() {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
       />
+      <ShortcutList keys={listedKeys} onClose={() => setListedKeys(null)} />
     </div>
   );
 }

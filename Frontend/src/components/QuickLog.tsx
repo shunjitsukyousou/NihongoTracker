@@ -55,6 +55,8 @@ interface QuickLogProps {
   allowedTypes?: ILog['type'][];
   /** Show the session timer button when a media is preselected in the mobile app. */
   allowTimer?: boolean;
+  /** Puts the focus in the first amount, for a form that opens from the keyboard. */
+  focusAmount?: boolean;
 }
 
 export interface QuickLogInitialValues extends LogTimes {
@@ -65,11 +67,15 @@ export interface QuickLogInitialValues extends LogTimes {
   episodes?: number;
   volume?: number;
   chars?: number;
+  /** The characters of each 5 minutes. The form does not show them. */
+  pace?: number[];
   pages?: number;
   hours?: number;
   minutes?: number;
   /** Preselects the language, such as the one of a program. */
   language?: string;
+  /** A long time that the user already confirmed. */
+  keptMinutes?: number;
 }
 
 // Types that show an amount in the main form. The advanced options show the other amounts.
@@ -103,6 +109,7 @@ function QuickLog({
   initialValues,
   allowedTypes,
   allowTimer = true,
+  focusAmount = false,
 }: QuickLogProps) {
   const { user } = useUserDataStore();
   // `allowedTypes` narrows the list for callers that log into a fixed context
@@ -271,7 +278,8 @@ function QuickLog({
       if (defaultDuration === 0) {
         setDefaultDuration(24);
       }
-    } else {
+    } else if (logType) {
+      // A form that mounts open has no type yet, and must keep the duration of its title.
       setCustomDuration(undefined);
       setDefaultDuration(0);
     }
@@ -305,6 +313,13 @@ function QuickLog({
       setTimeEditedByHand(false);
     }
   }, [logType, defaultDuration, episodes, seededTimeType]);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  // The amounts show only after the form knows the type.
+  useEffect(() => {
+    if (!open || !focusAmount || !logType) return;
+    formRef.current?.querySelector<HTMLInputElement>('input[type="number"]')?.focus();
+  }, [open, focusAmount, logType]);
 
   const [bookSource, setBookSource] = useBookSource();
   const { data: searchResult, error: searchError, isLoading: isSearching } = useSearch(
@@ -523,7 +538,11 @@ function QuickLog({
       toast.error('Please fix validation errors');
       return;
     }
-    const marks = await askAboutOddLog({ type: logType, episodes, chars, pages, time: totalMinutes });
+    const marks = await askAboutOddLog(
+      { type: logType, episodes, chars, pages, time: totalMinutes },
+      undefined,
+      initialValues?.keptMinutes
+    );
     if (!marks) return;
 
     pendingVolumeRef.current = {
@@ -563,6 +582,7 @@ function QuickLog({
       time: totalMinutes || undefined,
       mediaId: contentId,
       chars,
+      pace: initialValues?.pace,
       pages,
       ...(unknownDate ? {} : momentOfLog(pickedDate, zone, initialValues)),
       unknownDate,
@@ -668,7 +688,7 @@ function QuickLog({
                 </button>
               </div>
 
-              <form onSubmit={logSubmit} className="flex flex-col gap-4">
+              <form ref={formRef} onSubmit={logSubmit} className="flex flex-col gap-4">
                 <div className="flex flex-col lg:flex-row gap-4">
                   <div className="flex flex-col gap-4 flex-grow min-w-0">
                     <Field label="Select the log type">
@@ -1019,7 +1039,7 @@ function QuickLog({
                                 <input
                                   type="number"
                                   min="0"
-                                  max="24"
+                                  max={Math.max(24, initialValues?.hours ?? 0)}
                                   onInput={preventNegativeValues}
                                   placeholder="Hours"
                                   className="input w-full"

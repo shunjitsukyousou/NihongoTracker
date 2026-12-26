@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleMinus, RefreshCw, Stethoscope } from 'lucide-react';
 import { toast } from 'react-toastify';
+import ProblemReport from '../components/ProblemReport';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
@@ -15,6 +16,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import {
   checkAnki,
   checkBackup,
+  checkBackupCopy,
   checkPhone,
   checkSource,
   checkSync,
@@ -109,6 +111,7 @@ export default function CheckUpScreen() {
 
   const checks = {
     backup: isComputer ? resultOf(backup, (status) => checkBackup(status, dayText)) : undefined,
+    copy: isComputer ? resultOf(backup, (status) => checkBackupCopy(status.copy, dayText)) : undefined,
     sync: isComputer ? resultOf(sync, (status) => checkSync(status, agoText)) : undefined,
     phone: phone.data ? checkPhone(phone.data) : undefined,
     anki: resultOf(anki, checkAnki),
@@ -136,6 +139,7 @@ export default function CheckUpScreen() {
             {summary}
           </p>
         </div>
+        <ProblemReport />
       </div>
 
       <section className="card surface">
@@ -152,6 +156,18 @@ export default function CheckUpScreen() {
                 )}
                 <Link to="/settings?tab=advanced" className={linkClass}>
                   Backups
+                </Link>
+              </CheckRow>
+            )}
+            {checks.copy !== undefined && (
+              <CheckRow name="Copy of the backup" check={checks.copy}>
+                {checks.copy?.state === 'problem' && (
+                  <Button size="sm" variant="primary" loading={retryBackup.isPending} onClick={() => retryBackup.mutate()}>
+                    Try again
+                  </Button>
+                )}
+                <Link to="/settings?tab=advanced" className={linkClass}>
+                  Folder
                 </Link>
               </CheckRow>
             )}

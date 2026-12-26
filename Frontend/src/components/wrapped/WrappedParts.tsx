@@ -100,7 +100,8 @@ export function WrappedFrame({
   owner: WrappedOwner;
   title: string;
   summary: string;
-  pills: ReactNode;
+  /** The column with the small numbers. Without it, the content has the whole width. */
+  pills?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -155,10 +156,14 @@ export function WrappedFrame({
           </div>
         </div>
       </header>
-      <div className="grid gap-4 p-5 @3xl:grid-cols-12 @3xl:p-8">
-        <div className="flex flex-col gap-2 @3xl:col-span-4 @5xl:col-span-3">{pills}</div>
-        <div className="grid gap-4 @3xl:col-span-8 @3xl:grid-cols-2 @5xl:col-span-9 @5xl:grid-cols-3">{children}</div>
-      </div>
+      {pills ? (
+        <div className="grid gap-4 p-5 @3xl:grid-cols-12 @3xl:p-8">
+          <div className="flex flex-col gap-2 @3xl:col-span-4 @5xl:col-span-3">{pills}</div>
+          <div className="grid gap-4 @3xl:col-span-8 @3xl:grid-cols-2 @5xl:col-span-9 @5xl:grid-cols-3">{children}</div>
+        </div>
+      ) : (
+        <div className="p-5 @3xl:p-8">{children}</div>
+      )}
     </article>
   );
 }

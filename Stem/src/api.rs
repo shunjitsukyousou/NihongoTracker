@@ -1,5 +1,5 @@
 //! The routes under `/api/stem`. `Server/` checks who can use them before a request arrives here.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::{FromRequest, Path, RawQuery, Request, State};
@@ -12,15 +12,16 @@ use serde_json::{json, Value};
 
 use crate::day::{self, Moments, ReviewSession};
 use crate::error::{Error, Result};
+use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{exercises, export, goals, input, insights, logs, resources, topics, wrapped};
+use crate::{backups, exercises, export, goals, input, insights, logs, resources, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -33,11 +34,12 @@ pub struct Stem {
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
     level_of: LevelOf,
+    before_many: Arc<dyn Fn(usize) -> Result<()> + Send + Sync>,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0 }
+        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0, before_many: Arc::new(|_| Ok(())) }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
@@ -57,6 +59,24 @@ impl Stem {
     pub fn with_levels(mut self, level_of: LevelOf) -> Self {
         self.level_of = level_of;
         self
+    }
+
+    /// Runs `guard` before a change or a delete of logs from a list, with the number of logs. An
+    /// error stops the change. The host makes its backup there.
+    pub fn with_guard(mut self, guard: impl Fn(usize) -> Result<()> + Send + Sync + 'static) -> Self {
+        self.before_many = Arc::new(guard);
+        self
+    }
+
+    /// Saves the changes of `plan` after the guard, and returns the number of logs. The guard locks
+    /// the store itself, so the first plan only checks the request.
+    fn change_many(&self, plan: impl Fn(&Store) -> Result<Plan>) -> Result<usize> {
+        let count = plan(&self.store())?.count;
+        (self.before_many)(count)?;
+        let mut store = self.store();
+        let Plan { changes, trash, count } = plan(&store)?;
+        store.apply_with_trash(changes, trash)?;
+        Ok(count)
     }
 
     /// The store with the schedule of its reviews. The day rule comes first, because the host can
@@ -97,6 +117,16 @@ impl Stem {
     /// The review sessions, for the day view of the host.
     pub fn review_sessions(&self) -> Vec<ReviewSession> {
         day::reviews(&self.store())
+    }
+
+    /// The logs of a backup that the app does not have, or has with other values.
+    pub fn backup_logs(&self, backup: &Store) -> Result<Value> {
+        Ok(serde_json::to_value(backups::differences(&self.store(), backup))?)
+    }
+
+    /// Brings logs of a backup back, and returns the number of them.
+    pub fn bring_back(&self, backup: &Store, ids: &BTreeSet<String>) -> Result<usize> {
+        backups::bring_back(&mut self.store(), backup, ids)
     }
 
     /// The lock itself, for the sync of `Server/`, which waits between two uses of the store.
@@ -283,11 +313,19 @@ async fn delete_log(State(stem): State<Stem>, Path(id): Path<String>) -> Result<
 }
 
 async fn change_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<UpdatedLogs> {
-    Ok(Json(UpdatedLogs { updated_count: logs::update_many(&mut stem.store(), &body)? }))
+    Ok(Json(UpdatedLogs { updated_count: stem.change_many(|store| logs::edits(store, &body))? }))
 }
 
 async fn delete_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<DeletedLogs> {
-    Ok(Json(DeletedLogs { deleted_count: logs::delete_many(&mut stem.store(), &body)? }))
+    Ok(Json(DeletedLogs { deleted_count: stem.change_many(|store| logs::removals(store, &body))? }))
+}
+
+async fn deleted_logs(State(stem): State<Stem>) -> Json<Vec<DeletedLogView>> {
+    Json(logs::deleted(&stem.store()))
+}
+
+async fn restore_logs(State(stem): State<Stem>, Body(body): Body) -> Answer<RestoredLogs> {
+    Ok(Json(RestoredLogs { restored_count: stem.change_many(|store| logs::restores(store, &body))? }))
 }
 
 async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<ExerciseView>> {
@@ -431,6 +469,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/sections/{id}", patch(change_section).delete(delete_section))
         .route("/logs", get(log_list).post(add_log))
         .route("/logs/bulk", patch(change_logs).delete(delete_logs))
+        .route("/logs/deleted", get(deleted_logs))
+        .route("/logs/deleted/restore", post(restore_logs))
         .route("/logs/{id}", get(log).patch(change_log).delete(delete_log))
         .route("/exercises", get(exercise_list))
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))

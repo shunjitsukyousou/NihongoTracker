@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
@@ -9,12 +11,13 @@ use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
-use crate::library::{match_score, BookSource, Limits, Results, SEARCHABLE};
+use crate::library::{BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
-use crate::media::{parse_type, pick};
+use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
-use crate::{status, user};
+use crate::title_match::Wanted;
+use crate::{nicknames, status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -33,13 +36,36 @@ fn not_found() -> ApiError {
 /// Searches the titles of the user and the sources. A search without a language looks for
 /// titles in all languages of the user.
 pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, limits: Limits) -> Results {
+    let text = Wanted::new(query);
+    let lost = nicknames::lost(&app.store(), kinds, &text);
+    app.keep(lost).await;
     let (own, wanted) = {
         let store = app.store();
-        let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(query, media) > 0.0);
+        let own = store.all_known().filter(|media| {
+            kinds.contains(&media_type(media)) && text.score(nicknames::all_names(&store, media)) > 0.0
+        });
         let wanted = language.map_or_else(|| languages::of_user(&store), |code| vec![code]);
-        (own.map(|media| pick(media, &FOUND)).collect(), wanted)
+        let found = |media: &Value| {
+            let id = media["contentId"].as_str().unwrap_or_default();
+            let mut found = pick(media, &FOUND);
+            found["nicknames"] = nicknames::of(&store, media_type(media), id).collect();
+            found
+        };
+        (own.map(found).collect(), wanted)
     };
     app.library.search(own, kinds, query, &wanted, limits).await
+}
+
+/// The titles of the user with a text in one of their names, as `type:contentId`. The filters of lists
+/// use it.
+pub async fn matches(State(app): State<App>, RawQuery(query): RawQuery) -> Json<BTreeSet<String>> {
+    let params = Params::new(query);
+    let wanted = Wanted::new(params.one("search").unwrap_or_default());
+    let store = app.store();
+    let found = store.all_known().filter(|media| names(media).any(|name| wanted.is_in(name)));
+    let found = found.filter_map(|media| Some((media_type(media).to_string(), media["contentId"].as_str()?.to_string())));
+    let nicknamed = nicknames::find(&store, |name| wanted.is_in(name));
+    Json(found.chain(nicknamed).map(|(kind, id)| format!("{kind}:{id}")).collect())
 }
 
 fn no_answer() -> ApiError {
@@ -81,15 +107,13 @@ fn read_language(params: &Params) -> Result<Option<String>> {
     }
 }
 
+/// Searches one type. No source searches channels, so a search of videos finds only the logged ones.
 pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Found> {
     let params = Params::new(query);
     let (Some(text), Some(kind)) = (params.one("search"), params.one("type")) else {
         return Err(ApiError::invalid("Invalid query parameters"));
     };
     let kind = parse_type(kind)?;
-    if !SEARCHABLE.contains(&kind) {
-        return Err(ApiError::new("immersionList.invalidMediaType", 400, "Unsupported media type"));
-    }
     if text.trim().is_empty() {
         return Ok(Found::default());
     }
@@ -187,7 +211,23 @@ pub async fn read(
     status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
     media["originalLanguage"] = json!(languages::to_show(&store, kind, &id));
+    media["nicknames"] = nicknames::of(&store, kind, &id).collect();
     Ok(Json(media))
+}
+
+pub async fn set_nicknames(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    Body(body): Body,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind)?;
+    let names = nicknames::read(&body)?;
+    if !names.is_empty() {
+        app.title(kind, &id).await?.ok_or_else(not_found)?;
+        app.keep(vec![(kind.into(), id.clone())]).await;
+    }
+    nicknames::set(&mut app.store(), kind, &id, &names)?;
+    Ok(Json(json!({ "nicknames": names })))
 }
 
 /// The titles that the users of AniList and VNDB connected to a title.
@@ -283,7 +323,7 @@ pub async fn unlist(
     if hidden {
         store.apply(changes)?;
     } else {
-        logs::remove(&mut store, logs, changes)?;
+        logs::remove(&app, &mut store, logs, changes)?;
     }
     Ok(Json(json!({
         "mediaId": id, "type": kind, "deletedLogs": if hidden { 0 } else { count }, "hidden": hidden,

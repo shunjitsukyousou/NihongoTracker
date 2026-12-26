@@ -1,16 +1,20 @@
 mod activities;
 mod anki;
+mod breaks;
 mod devices;
 mod discover;
 mod forecasts;
 mod lists;
 pub(crate) mod logs;
 mod media;
+mod move_logs;
 mod notifications;
 mod params;
+mod problems;
 mod programs;
 mod repairs;
 mod settings;
+mod settings_file;
 mod statistics;
 mod sync;
 mod tags;
@@ -18,6 +22,7 @@ mod texthooker;
 mod titles;
 mod transfer;
 mod vn_routes;
+mod whats_new;
 
 use std::collections::BTreeSet;
 use std::net::IpAddr;
@@ -38,14 +43,18 @@ use socketioxide::SocketIo;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
+use crate::breaks::Breaks;
 use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::library::{Library, Ref};
+use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
+use crate::server::Restart;
+use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
@@ -95,13 +104,24 @@ pub struct App {
     phone_problem: Arc<Mutex<Option<String>>>,
     /// Why the last weekly backup failed. `None` after a good check.
     backup_problem: Arc<Mutex<Option<BackupProblem>>>,
+    /// Why the last copy to the folder of the owner failed.
+    copy_problem: Arc<Mutex<Option<BackupProblem>>>,
+    /// Only one copy runs at a time.
+    copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
+    breaks: Arc<Mutex<Breaks>>,
+    /// Shows messages of the operating system. Only the desktop app has one.
+    notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
     repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
+    /// The version of the desktop app. `None` without it.
+    version: Option<String>,
+    settings: Option<Arc<SettingsFile>>,
+    restart: Option<Restart>,
 }
 
 impl App {
@@ -128,11 +148,18 @@ impl App {
             phone_server: Arc::default(),
             phone_problem: Arc::default(),
             backup_problem: Arc::default(),
+            copy_problem: Arc::default(),
+            copying: Arc::default(),
             tracker: Arc::default(),
+            breaks: Arc::default(),
+            notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
             anki: Arc::new(anki),
             stem: Stem::in_memory(),
+            version: None,
+            settings: None,
+            restart: None,
         };
         app.serve_rooms();
         app
@@ -147,6 +174,16 @@ impl App {
     /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
     fn stem_xp(&self) -> i64 {
         self.stem.xp().map_or(0, |xp| xp.whole())
+    }
+
+    pub fn with_version(mut self, version: Option<String>) -> Self {
+        self.version = version;
+        self
+    }
+
+    pub fn with_notifier(mut self, notifier: Option<Notifier>) -> Self {
+        self.notifier = notifier;
+        self
     }
 
     /// Sets the port that phones connect to. With 0, the system selects one.
@@ -165,6 +202,9 @@ impl App {
         let app = self.clone();
         tokio::spawn(async move {
             loop {
+                if let Err(error) = app.forget_deleted_logs(Utc::now()) {
+                    crate::problems::report(format!("Could not forget old deleted logs: {error}"));
+                }
                 if let Err(error) = app.send_digests(Utc::now()) {
                     crate::problems::report(format!("Insights digests failed: {error}"));
                 }
@@ -188,19 +228,55 @@ impl App {
         self.uploads.parent().map(PathBuf::from).unwrap_or_default()
     }
 
+    /// Makes a backup before a change of many logs. Call it after all checks and before the save. On an
+    /// error, stop the change.
+    fn back_up_before(&self, store: &Store, logs: usize) -> Result<()> {
+        crate::backup::before_change(store, &self.stem, &self.data_folder(), logs).map(drop)
+    }
+
     /// Makes the weekly backup when it is due. Returns its file. A failure makes a notification, and
     /// the next good check removes it.
     pub fn weekly_backup(&self, today: chrono::NaiveDate) -> Result<Option<PathBuf>> {
         let made = crate::backup::weekly(&self.store(), &self.stem, &self.uploads, &self.data_folder(), today);
-        let mut problem = self.backup_problem();
-        let noted = match &made {
-            Ok(_) => {
+        self.note_backup(&self.backup_problem, &crate::backup::WEEKLY, made.as_ref().err());
+        made
+    }
+
+    /// Copies the newest weekly backup to the folder of the owner, when the folder does not have it.
+    /// The backup in the data folder stays good when this fails.
+    pub fn copy_backup(&self) -> Result<()> {
+        let _one = self.copying.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let missing = crate::backup::missing_copy(&self.store(), &self.data_folder());
+        let copied = missing.map_or(Ok(()), |(backup, folder)| {
+            crate::backup::copy_to_folder(&backup, &folder)?;
+            crate::backup::note_copy(&mut self.store(), &backup, &folder)
+        });
+        self.note_backup(&self.copy_problem, &crate::backup::COPY, copied.as_ref().err());
+        copied
+    }
+
+    /// Runs the backup work that is due, and writes the failures to the log.
+    fn run_backups(&self) {
+        if let Err(error) = self.weekly_backup(Utc::now().date_naive()) {
+            crate::problems::report(format!("The weekly backup failed: {error}"));
+        }
+        if let Err(error) = self.copy_backup() {
+            crate::problems::report(format!("The copy of the weekly backup failed: {error}"));
+        }
+    }
+
+    /// Keeps the problem of a backup for the check-up page, and tells the owner once.
+    fn note_backup(&self, problem: &Mutex<Option<BackupProblem>>, job: &crate::backup::Job, error: Option<&ApiError>) {
+        let mut problem = problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let noted = match error {
+            None => {
                 *problem = None;
-                crate::backup::forget_failure(&mut self.store())
+                crate::backup::forget_failure(&mut self.store(), job)
             }
-            Err(error) => {
+            Some(error) => {
                 let is_told = problem.as_ref().is_some_and(|problem| problem.is_told);
-                let noted = if is_told { Ok(()) } else { crate::backup::note_failure(&mut self.store(), error, Utc::now()) };
+                let noted =
+                    if is_told { Ok(()) } else { crate::backup::note_failure(&mut self.store(), job, error, Utc::now()) };
                 *problem = Some(BackupProblem { message: error.message.clone(), is_told: noted.is_ok() });
                 noted
             }
@@ -208,11 +284,6 @@ impl App {
         if let Err(error) = noted {
             crate::problems::report(format!("Could not save the notification about the backup: {error}"));
         }
-        made
-    }
-
-    fn backup_problem(&self) -> MutexGuard<'_, Option<BackupProblem>> {
-        self.backup_problem.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The start of the app stays fast, because the first check comes later.
@@ -222,13 +293,16 @@ impl App {
             tokio::time::sleep(BACKUP_DELAY).await;
             loop {
                 let own = app.clone();
-                let made = tokio::task::spawn_blocking(move || own.weekly_backup(Utc::now().date_naive())).await;
-                if let Ok(Err(error)) = made {
-                    crate::problems::report(format!("The weekly backup failed: {error}"));
-                }
+                let _ = tokio::task::spawn_blocking(move || own.run_backups()).await;
                 tokio::time::sleep(BACKUP_INTERVAL).await;
             }
         });
+    }
+
+    /// Forgets the deleted logs of both sides that are too old to come back.
+    pub fn forget_deleted_logs(&self, now: chrono::DateTime<Utc>) -> Result<()> {
+        crate::deleted_logs::forget_old(&mut self.store(), now)?;
+        self.stem.forget_deleted_logs(now)
     }
 
     /// Sends the digests that are due at a moment. Returns the number sent.
@@ -516,6 +590,7 @@ fn api() -> Router<App> {
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))
+        .route("/insights/slow-down", get(statistics::slow_down))
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
         .route("/logs", post(logs::create))
@@ -523,6 +598,9 @@ fn api() -> Router<App> {
         .route("/logs/check", get(logs::check))
         .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
+        .route("/logs/untitled", get(logs::untitled))
+        .route("/logs/move", post(move_logs::save))
+        .route("/logs/move/preview", post(move_logs::preview))
         .route("/logs/stats/media", get(logs::title_stats))
         .route("/logs/stats/media/global", get(logs::title_stats))
         .route("/logs/media/recent", get(logs::of_title))
@@ -531,6 +609,8 @@ fn api() -> Router<App> {
             "/logs/logfileimport",
             post(transfer::import_file).layer(DefaultBodyLimit::max(crate::log_import::MAX_BYTES + 64 * 1024)),
         )
+        .route("/logs/deleted", get(logs::deleted))
+        .route("/logs/deleted/restore", post(logs::restore))
         .route("/logs/{id}", get(logs::read).patch(logs::update).delete(logs::delete))
         .route("/goals/daily", post(create_goal))
         // The same place in the address holds a username for GET and an ID for changes.
@@ -553,6 +633,7 @@ fn api() -> Router<App> {
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
         .route("/media/search", get(media::search))
+        .route("/media/matches", get(media::matches))
         .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
         .route("/media/browse/genres", get(discover::genres))
@@ -563,6 +644,7 @@ fn api() -> Router<App> {
         .route("/media/utils/card-image", get(media::card_image))
         .route("/media/{type}/{id}", get(media::read))
         .route("/media/{type}/{id}/related", get(media::related))
+        .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
@@ -592,6 +674,7 @@ fn api() -> Router<App> {
         .route("/phone/session", post(devices::pair).delete(devices::leave))
         .route("/api-keys", get(devices::keys).post(devices::create_key))
         .route("/api-keys/{id}", delete(devices::delete_key))
+        .route("/problems", get(problems::read).post(problems::add))
         .route("/anki", get(anki::overview))
         .route("/anki/decks", post(anki::attach))
         .route("/anki/decks/{id}", patch(anki::update).delete(anki::detach))
@@ -626,7 +709,13 @@ fn frontend(folder: PathBuf) -> Router<App> {
 /// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
     let api = if on_computer {
-        api().merge(programs::routes()).merge(transfer::routes()).merge(sync::routes())
+        api()
+            .merge(programs::routes())
+            .merge(breaks::routes())
+            .merge(transfer::routes())
+            .merge(sync::routes())
+            .merge(whats_new::routes())
+            .merge(settings_file::routes())
     } else {
         api()
     };
@@ -635,7 +724,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
         let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         (user::day_rule(&store), goals::week_starts_on(&store))
     };
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar)))
+    let own = app.clone();
+    let before_many = move |logs| own.back_up_before(&own.store(), logs);
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

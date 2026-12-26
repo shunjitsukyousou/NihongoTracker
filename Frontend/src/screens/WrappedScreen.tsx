@@ -11,9 +11,11 @@ import { getCardImageFn, getWrappedFn } from '../api/trackerApi';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
+import { BTN } from '../components/ui/buttons';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import BothWrappedCard from '../components/wrapped/BothWrappedCard';
+import CoverPoster from '../components/wrapped/CoverPoster';
 import LanguageWrappedCard from '../components/wrapped/LanguageWrappedCard';
 import StemWrappedCard from '../stem/components/StemWrappedCard';
 import { stemKeys } from '../stem/queryKeys';
@@ -77,6 +79,8 @@ export default function WrappedScreen() {
   const exportRef = useRef<HTMLDivElement | null>(null);
 
   const scope = useStudyScope();
+  // STEM has no covers of titles.
+  const showsCovers = searchParams.get('view') === 'covers' && scope !== 'stem';
   const chosenLanguage = useStatsLanguage();
   // The numbers of both sides together count all languages.
   const statsLanguage = scope === 'both' ? undefined : chosenLanguage;
@@ -99,15 +103,22 @@ export default function WrappedScreen() {
     queryFn: () => getStudyWrappedFn(yearParam, monthParam),
     enabled: scope === 'both',
   });
-  const queries = { languages: [languages], stem: [stem], both: [both, languages, stem] }[scope];
+  const queries = showsCovers
+    ? [languages]
+    : { languages: [languages], stem: [stem], both: [both, languages, stem] }[scope];
 
   const shown = queries[0].data;
   const period = { year: shown?.year ?? Number(today.slice(0, 4)), month: shown?.month ?? null };
   const years = shown?.availableYears ?? [];
   const texts = TEXTS[scope];
-  const fileName = `${texts.file}-${period.month === null ? 'wrapped' : 'recap'}-${username}-${periodKey(period)}.png`;
-  const shareTitle = `${username}'s ${texts.title}${periodTitle(period)}`;
-  const shareText = `My ${periodText(period)} in ${texts.study} on NihongoTracker.`;
+  const summaryFile = `${texts.file}-${period.month === null ? 'wrapped' : 'recap'}`;
+  const fileName = `${showsCovers ? 'covers' : summaryFile}-${username}-${periodKey(period)}.png`;
+  const shareTitle = showsCovers
+    ? `${username}'s finished titles of ${periodText(period)}`
+    : `${username}'s ${texts.title}${periodTitle(period)}`;
+  const shareText = showsCovers
+    ? `The titles that I finished in ${periodText(period)} on NihongoTracker.`
+    : `My ${periodText(period)} in ${texts.study} on NihongoTracker.`;
 
   useEffect(() => {
     if (!exporting) return;
@@ -150,17 +161,27 @@ export default function WrappedScreen() {
     };
   }, [exporting, fileName, shareTitle, shareText]);
 
+  const change = (values: Record<string, string | null>) =>
+    setSearchParams((current) => {
+      const changed = new URLSearchParams(current);
+      for (const [name, value] of Object.entries(values)) {
+        if (value === null) changed.delete(name);
+        else changed.set(name, value);
+      }
+      return changed;
+    }, KEEP_SCROLL);
   const months = startedMonths(period.year, today);
   const showPeriod = (year: number, month: number | null) => {
     const hasStarted = startedMonths(year, today).some((other) => other.month === month);
-    setSearchParams({ year: String(year), ...(month && hasStarted ? { month: String(month) } : {}) }, KEEP_SCROLL);
+    change({ year: String(year), month: month && hasStarted ? String(month) : null });
   };
 
   const failed = queries.find((query) => query.isError);
   const owner = { username, avatar: user?.avatar, banner: user?.banner };
   const blurAdult = loggedUser?.settings?.blurAdultContent ?? false;
-  const card =
-    scope === 'both'
+  const card = showsCovers
+    ? languages.data && <CoverPoster stats={languages.data} owner={owner} blurAdult={blurAdult} />
+    : scope === 'both'
       ? both.data &&
         languages.data &&
         stem.data && (
@@ -173,7 +194,24 @@ export default function WrappedScreen() {
   return (
     <div className="flex justify-center px-4 py-4 sm:px-6 sm:py-8">
       <div className="flex w-full max-w-7xl flex-col gap-4">
-        <StudyScopeSwitch />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StudyScopeSwitch />
+          {scope !== 'stem' && (
+            <div className="join" role="group" aria-label="View">
+              {[false, true].map((covers) => (
+                <button
+                  key={String(covers)}
+                  type="button"
+                  aria-pressed={covers === showsCovers}
+                  className={covers === showsCovers ? BTN.segmentActive : BTN.segment}
+                  onClick={() => change({ view: covers ? 'covers' : null })}
+                >
+                  {covers ? 'Covers' : 'Summary'}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {failed ? (
           <QueryError error={failed.error} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />
         ) : !card ? (

@@ -63,7 +63,8 @@ export default function PhoneAccessCard() {
 
   if (access === null) return <ThisPhone />;
   if (!access) return null;
-  const [address, ...others] = access.addresses;
+  const { fixedAddress } = access;
+  const [address, ...others] = fixedAddress ? [fixedAddress, ...access.addresses] : access.addresses;
 
   return (
     <div className="card surface">
@@ -93,12 +94,17 @@ export default function PhoneAccessCard() {
             <dl className="grid gap-4 sm:grid-cols-2">
               <div className="surface-muted p-4">
                 <dt className="text-sm text-base-content/70">Address</dt>
-                <dd className="select-all break-all font-mono text-xl font-semibold">
-                  {address ? `http://${address}` : 'No network found'}
+                <dd className="select-all wrap-break-word font-mono text-xl font-semibold">
+                  {address ? <LongAddress address={address} /> : 'No network found'}
                 </dd>
                 {others.length > 0 && (
-                  <dd className="mt-1 break-all text-xs text-base-content/70">
+                  <dd className="mt-1 wrap-break-word text-xs text-base-content/70">
                     {`If it does not answer, try: ${others.map((other) => `http://${other}`).join(', ')}`}
+                  </dd>
+                )}
+                {fixedAddress && (
+                  <dd className="mt-1 text-xs text-base-content/70">
+                    An address with numbers can change, and the phone then needs a new code.
                   </dd>
                 )}
               </div>
@@ -151,6 +157,19 @@ export default function PhoneAccessCard() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Breaks a long name before `.local`, not inside a word. */
+function LongAddress({ address }: { address: string }) {
+  const end = address.indexOf('.local');
+  if (end < 0) return `http://${address}`;
+  return (
+    <>
+      {`http://${address.slice(0, end)}`}
+      <wbr />
+      {address.slice(end)}
+    </>
   );
 }
 

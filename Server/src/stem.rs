@@ -2,9 +2,9 @@
 //! `stem.db`. This module is the only place that connects both: the routes, the sync, and the
 //! backups. Without the feature `stem`, it does nothing, and `stem.db` stays as it is.
 #[cfg(not(feature = "stem"))]
-pub use off::Stem;
+pub use off::{Copy, Stem};
 #[cfg(feature = "stem")]
-pub use on::Stem;
+pub use on::{Copy, Stem};
 
 /// The STEM study of one day.
 #[derive(Default)]
@@ -35,7 +35,7 @@ impl Xp {
 
 #[cfg(feature = "stem")]
 mod on {
-    use std::collections::{BTreeMap, HashMap, HashSet};
+    use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
     use std::fs;
     use std::path::Path;
 
@@ -112,12 +112,23 @@ mod on {
         }
 
         /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
-        /// review is due, and what a goal counts.
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+        /// review is due, and what a goal counts. `before_many` runs before a change of logs, with
+        /// their number, and an error stops the change.
+        pub fn routes<S: Clone + Send + Sync + 'static>(
+            &self,
+            calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
+            before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+        ) -> Router<S> {
             let week = calendar.clone();
             let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
                 let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
+            });
+            let stem = stem.with_guard(move |logs| {
+                before_many(logs).map_err(|error| {
+                    let ApiError { status, code, message, params } = error;
+                    nihongotracker_stem::Error { status, code, message, params }
+                })
             });
             Router::new().nest("/stem", router(stem))
         }
@@ -156,6 +167,10 @@ mod on {
         /// The XP of the tries of each day.
         pub fn xp_by_day(&self, rule: DayRule) -> BTreeMap<NaiveDate, f64> {
             self.0.xp_by_day(Box::new(move |date| rule.day_of(date)))
+        }
+
+        pub fn forget_deleted_logs(&self, now: chrono::DateTime<chrono::Utc>) -> Result<()> {
+            Ok(self.0.store().forget_deleted_logs(now)?)
         }
 
         pub fn checkpoint(&self) {
@@ -206,6 +221,16 @@ mod on {
             }
         }
 
+        /// The logs of a backup that the app does not have, or has with other values.
+        pub fn backup_logs(&self, backup: &Copy) -> Result<Value> {
+            Ok(self.0.backup_logs(&backup.store)?)
+        }
+
+        /// Brings logs of a backup back, and returns the number of them.
+        pub fn bring_back(&self, backup: &Copy, ids: &BTreeSet<String>) -> Result<usize> {
+            Ok(self.0.bring_back(&backup.store, ids)?)
+        }
+
         /// Replaces the data with the copy of a backup. The data of before goes to the file `before`.
         pub(crate) fn restore(&self, copy: Copy, before: &Path) -> Result<()> {
             let _ = fs::remove_file(before);
@@ -216,7 +241,7 @@ mod on {
     }
 
     /// The open copy of a backup. The database must close before its file goes.
-    pub(crate) struct Copy {
+    pub struct Copy {
         store: Store,
         _file: TempFile,
     }
@@ -224,7 +249,7 @@ mod on {
 
 #[cfg(not(feature = "stem"))]
 mod off {
-    use std::collections::{BTreeMap, HashMap};
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
     use std::path::Path;
 
     use axum::Router;
@@ -238,6 +263,9 @@ mod off {
 
     #[derive(Clone)]
     pub struct Stem;
+
+    /// A backup without STEM has nothing to read.
+    pub struct Copy;
 
     impl Stem {
         pub fn open(_folder: &Path) -> Result<Self> {
@@ -256,7 +284,11 @@ mod off {
             Self
         }
 
-        pub fn routes<S: Clone + Send + Sync + 'static>(&self, _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static) -> Router<S> {
+        pub fn routes<S: Clone + Send + Sync + 'static>(
+            &self,
+            _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
+            _before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+        ) -> Router<S> {
             Router::new()
         }
 
@@ -274,6 +306,10 @@ mod off {
 
         pub fn xp_by_day(&self, _rule: DayRule) -> BTreeMap<NaiveDate, f64> {
             BTreeMap::new()
+        }
+
+        pub fn forget_deleted_logs(&self, _now: chrono::DateTime<chrono::Utc>) -> Result<()> {
+            Ok(())
         }
 
         pub fn checkpoint(&self) {}
@@ -294,11 +330,19 @@ mod off {
             Ok(None)
         }
 
-        pub(crate) fn read_backup(&self, _bytes: &[u8]) -> Result<()> {
-            Ok(())
+        pub(crate) fn read_backup(&self, _bytes: &[u8]) -> Result<Copy> {
+            Ok(Copy)
         }
 
-        pub(crate) fn restore(&self, _copy: (), _before: &Path) -> Result<()> {
+        pub fn backup_logs(&self, _backup: &Copy) -> Result<serde_json::Value> {
+            Ok(serde_json::json!([]))
+        }
+
+        pub fn bring_back(&self, _backup: &Copy, _ids: &BTreeSet<String>) -> Result<usize> {
+            Err(crate::bring_back::nothing_found())
+        }
+
+        pub(crate) fn restore(&self, _copy: Copy, _before: &Path) -> Result<()> {
             Ok(())
         }
     }

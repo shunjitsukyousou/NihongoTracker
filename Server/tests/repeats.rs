@@ -34,6 +34,8 @@ async fn counts_a_repeat_when_it_is_finished() {
     assert_eq!((status, &started["status"], &started["pass"]), (200, &json!("in_progress"), &json!(2)));
     assert_eq!(started["repeatCount"], 0, "an open repeat does not count");
     assert_eq!(repeat(&app, "POST", json!({})).await.0, 409);
+    let recent = get(&app, "/users/learner/recentlogs").await;
+    assert_eq!((recent.as_array().unwrap().len(), recent[0].get("episodesDone")), (1, None), "the newest log finished the first pass");
 
     let log = watch(&app, 5).await;
     assert_eq!(log["pass"], 2);
@@ -41,7 +43,8 @@ async fn counts_a_repeat_when_it_is_finished() {
     assert_eq!((&open["mediaStatus"], &open["totalEpisodes"], &open["logCount"]), (&json!("in_progress"), &json!(5), &json!(3)));
     let current = get(&app, "/users/learner/current-media").await;
     assert_eq!(current[0]["progress"], json!({ "unit": "episodes", "current": 5, "total": 12 }));
-    assert_eq!(get(&app, "/users/learner/recentlogs").await.as_array().unwrap().len(), 1);
+    let recent = get(&app, "/users/learner/recentlogs").await;
+    assert_eq!((recent.as_array().unwrap().len(), &recent[0]["episodesDone"]), (1, &json!(5.0)), "only the current pass counts");
 
     watch(&app, 7).await;
     let media = get(&app, "/media/anime/7?username=learner").await;
@@ -51,6 +54,10 @@ async fn counts_a_repeat_when_it_is_finished() {
     let year = Utc::now().year();
     let wrapped = get(&app, &format!("/users/learner/wrapped?year={year}")).await;
     assert_eq!(wrapped["completed"]["total"], 2);
+    let finished = wrapped["finished"].as_array().unwrap();
+    assert_eq!((finished.len(), &finished[0]["mediaId"]), (1, &json!("7")), "a title is in the list once");
+    let other = get(&app, &format!("/users/learner/wrapped?year={year}&language=zh")).await;
+    assert_eq!((&other["completed"]["total"], &other["finished"]), (&json!(0), &json!([])));
 }
 
 #[tokio::test]

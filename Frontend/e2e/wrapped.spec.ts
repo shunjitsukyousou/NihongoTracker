@@ -79,3 +79,28 @@ test('shows the year of languages, of STEM, and of both', async ({ page, request
   await expect(card('STEM')).toHaveCount(0);
   await expect(card('Nihongo')).toBeVisible();
 });
+
+test('makes a poster of the finished titles', async ({ page, request }) => {
+  const finish = async (mediaId: string, title: string, day: string, fields: object = {}) => {
+    const mediaData = { contentTitleNative: title, ...fields };
+    await addLog(request, { type: 'vn', time: 60, mediaId, mediaData, date: at(day) });
+    const data = { type: 'vn', mediaId, status: 'completed', completedAt: at(day) };
+    expect((await request.post('/api/users/media/status', { data })).ok()).toBe(true);
+  };
+  await finish('v2', '犬の話', '05-01');
+  await finish('v1', '猫の話', '03-01');
+  await page.goto(`/user/learner/wrapped?year=${year - 1}`);
+  await page.getByRole('button', { name: 'Covers' }).click();
+  const poster = page.getByRole('article', { name: `Finished in ${year - 1}` });
+  await expect(poster).toContainText('2 titles finished');
+  await expect(poster.getByRole('link')).toHaveText(['猫の話', '犬の話']);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toBe(`covers-learner-${year - 1}.png`);
+
+  // The choice of the period keeps the view.
+  await choose(page, 'Month', 'April');
+  await expect(page.getByRole('article')).toContainText('No title finished this month.');
+  await page.getByRole('button', { name: 'Summary' }).click();
+  await expect(page.getByRole('article')).toHaveAccessibleName(`Recap April ${year - 1}`);
+});

@@ -52,6 +52,11 @@ pub async fn get(app: &Router, path: &str) -> Value {
     body
 }
 
+/// A text for the query of an address.
+pub fn encode(text: &str) -> String {
+    form_urlencoded::byte_serialize(text.as_bytes()).collect()
+}
+
 pub async fn add(app: &Router, body: Value) -> Value {
     let (status, log) = call(app, "POST", "/logs", body).await;
     assert_eq!(status, 200, "{log}");

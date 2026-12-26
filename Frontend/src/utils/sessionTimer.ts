@@ -1,5 +1,6 @@
-import type { ProblemTimer } from '../stem/problemTimer';
+import { pauseAt, readTimer, resumeAt, type ProblemTimer } from '../stem/problemTimer';
 import type { IMediaDocument } from '../types';
+import type { TargetSource } from './sessionTarget';
 
 /** The media fields that the session keeps to prefill the log. */
 export type SessionMedia = Pick<
@@ -32,6 +33,8 @@ export interface ImmersionSession {
   startedAt: number;
   /** The moment of the pause that runs now. Sessions of an older version have none. */
   pausedAt?: number;
+  /** The time of the run before that pause, in milliseconds. */
+  lastRunMs?: number;
 }
 
 /** The one session of this browser. */
@@ -89,6 +92,12 @@ export function sessionElapsedMs(state: ImmersionSession, now = Date.now()) {
   return accumulated + Math.max(0, now - state.runningSince);
 }
 
+/** An immersion session for its target. Nobody counts its characters. */
+export const sessionTargetSource = (session: ImmersionSession, seconds: number): TargetSource => ({
+  session: `timer:${session.startedAt}`,
+  amounts: { minutes: seconds / 60 },
+});
+
 export function startSession(input: SessionStartInput) {
   const now = Date.now();
   return write({ ...input, accumulatedMs: 0, runningSince: now, startedAt: now });
@@ -106,11 +115,35 @@ export function changeProblemTimer(update: (timer: ProblemTimer) => ProblemTimer
   return next === timer ? timer : write(next);
 }
 
-export function pauseSession() {
+export function isTimerRunning(state: SessionTimerState | null) {
+  if (!state) return false;
+  return isProblemTimer(state) ? !readTimer(state, state.startedAt).isPaused : Boolean(state.runningSince);
+}
+
+/** Pauses any timer at the start of a break. A run that started after it stays. */
+export function pauseTimerAt(at: number) {
+  const state = getSessionState();
+  if (isProblemTimer(state)) return changeProblemTimer((timer) => pauseAt(timer, at));
+  return state?.runningSince && state.runningSince < at ? pauseSession(at) : state;
+}
+
+/** Continues the timer that the break paused. A timer that the user paused before it stays. */
+export function resumeTimerAfter(at: number) {
+  const state = getSessionState();
+  if (isProblemTimer(state)) return changeProblemTimer((timer) => resumeAt(timer, at, Date.now()));
+  return state?.pausedAt === at ? resumeSession() : state;
+}
+
+export function pauseSession(now = Date.now()) {
   const state = getSessionState();
   if (!state || isProblemTimer(state) || !state.runningSince) return state;
-  const now = Date.now();
-  return write({ ...state, accumulatedMs: sessionElapsedMs(state, now), runningSince: null, pausedAt: now });
+  return write({
+    ...state,
+    accumulatedMs: sessionElapsedMs(state, now),
+    runningSince: null,
+    pausedAt: now,
+    lastRunMs: Math.max(0, now - state.runningSince),
+  });
 }
 
 export function resumeSession() {

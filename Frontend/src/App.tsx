@@ -1,5 +1,5 @@
 import Header from './components/Header';
-import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import MobileBottomNav from './components/MobileBottomNav';
@@ -120,6 +120,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'programs') return 'Programs';
   if (segments[0] === 'anki') return 'Anki';
   if (segments[0] === 'check-up') return 'App check-up';
+  if (segments[0] === 'whats-new') return "What's new";
   if (segments[0] === 'stem') return STEM_TITLES[segments[1]] ?? 'STEM';
 
   if (segments[0] === 'lists') {
@@ -141,6 +142,8 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'goals') return 'Goals';
   if (segments[0] === 'log') return 'Create Log';
   if (segments[0] === 'log-check') return 'Check your logs';
+  if (segments[0] === 'deleted-logs') return 'Deleted logs';
+  if (segments[0] === 'bring-back') return 'Bring back from a backup';
   if (segments[0] === 'session') return 'Session timer';
   return null;
 }
@@ -253,6 +256,18 @@ function ScrollToTop() {
   return null;
 }
 
+/** Lets the desktop app and the small window open a page here. */
+function PageOpener() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    window.openPage = (path) => navigate(path);
+    return () => {
+      delete window.openPage;
+    };
+  }, [navigate]);
+  return null;
+}
+
 function App() {
   const user = useUserDataStore((state) => state.user);
 
@@ -261,6 +276,7 @@ function App() {
     <div className="app-shell mobile-nav-shell">
       <TitleManager />
       <ScrollToTop />
+      <PageOpener />
       {user && <Header />}
       <ToastContainer autoClose={2000} position="bottom-right" />
       <main className="min-w-0 flex-1 bg-base-200">

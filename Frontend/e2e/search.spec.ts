@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { addLog, expect, test } from './test';
 
 test('says when the sources of a search do not answer', async ({ page }) => {
   await page.goto('/');
@@ -43,4 +43,110 @@ test('starts with the last type of the search', async ({ page }) => {
   await page.reload();
   await open();
   await expect(type).toHaveText('Manga');
+});
+
+test('logs a title from the search, and stays on the page', async ({ page, request }) => {
+  const short = { contentTitleNative: '猫の話', episodeDuration: 12 };
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: short });
+  await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+  const count = async () => (await (await request.get('/api/users/learner/logs')).json()).length;
+  await page.goto('/check-up');
+  const search = page.getByPlaceholder('Search media...');
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Quick Log' }) });
+  const find = async (text: string, title = text) => {
+    await expect(async () => {
+      if (!(await search.isVisible())) await page.keyboard.press('Control+k');
+      await expect(search).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await search.fill(text);
+    await expect(page.getByRole('button', { name: `Log ${title}` })).toBeVisible();
+  };
+
+  // The button works with a click, and with Enter when it has the focus.
+  await find('猫の本');
+  await page.getByRole('button', { name: 'Log 猫の本' }).click();
+  await expect(form.getByPlaceholder('Description')).toHaveValue('猫の本');
+  await form.getByRole('button', { name: '✕' }).click();
+  await find('猫の', '猫の本');
+  await page.getByRole('button', { name: 'Log 猫の本' }).press('Enter');
+  await expect(form).toBeVisible();
+  await form.getByRole('button', { name: '✕' }).click();
+
+  // Enter in the search still opens the page.
+  await find('猫の本');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/book\/test-1$/);
+  await page.goto('/check-up');
+
+  // The key logs the selected title. The form uses its length of an episode.
+  await find('猫の話');
+  await search.press('Shift+Enter');
+  await expect(search).toHaveCount(0);
+  const episodes = form.getByPlaceholder('Number of episodes');
+  await expect(episodes).toBeFocused();
+  await page.keyboard.type('2');
+  await expect(form.getByText('Total time: 0h 24m')).toBeVisible();
+
+  // A second search keeps the draft.
+  await find('猫の', '猫の話');
+  await page.keyboard.press('Escape');
+  await expect(episodes).toHaveValue('2');
+  await episodes.press('Enter');
+  await expect(form).toHaveCount(0);
+  await expect.poll(count).toBe(3);
+  const [log] = await (await request.get('/api/users/learner/logs')).json();
+  expect(log).toMatchObject({ type: 'anime', mediaId: '7', episodes: 2, time: 24 });
+  await expect(page).toHaveURL(/\/check-up$/);
+});
+
+test('finds a title in all forms of its characters', async ({ page, request }) => {
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: { contentTitleNative: '天官賜福' } });
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '8', mediaData: { contentTitleNative: 'ひぐらし' } });
+  const [chinese, japanese] = ['天官賜福', 'ひぐらし'].map((name) => page.getByRole('heading', { name }));
+
+  await page.goto('/user/learner/list');
+  await expect(chinese).toBeVisible();
+  await expect(japanese).toBeVisible();
+  const filter = page.getByPlaceholder('Search by title, romaji, or english...');
+  await filter.fill('赐福');
+  await expect(japanese).toHaveCount(0);
+  await expect(chinese).toBeVisible();
+  await filter.fill('ヒグラシ');
+  await expect(chinese).toHaveCount(0);
+  await expect(japanese).toBeVisible();
+});
+
+test('finds a title by its nickname', async ({ page, request }) => {
+  await addLog(request, { type: 'book', pages: 10, mediaId: 'b1', mediaData: { contentTitleNative: '吾輩は猫である' } });
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '8', mediaData: { contentTitleNative: 'ひぐらし' } });
+  await page.goto('/book/b1');
+  await page.getByRole('button', { name: 'Nicknames' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Nicknames' }) });
+  const field = form.getByRole('textbox', { name: 'New nickname' });
+  const names = form.getByRole('list', { name: 'Nicknames' }).getByRole('listitem');
+  for (const name of ['wagacat', 'soseki']) {
+    await field.fill(name);
+    await field.press('Enter');
+    await expect(names.filter({ hasText: name })).toBeVisible();
+    await expect(field).toHaveValue('');
+  }
+  await field.fill('Wagacat');
+  await field.press('Enter');
+  await expect(form.getByRole('alert')).toHaveText('This title has this nickname already.');
+  await expect(names).toHaveCount(2);
+  await form.getByRole('button', { name: 'Remove soseki' }).click();
+  await expect(names).toHaveText(['wagacat']);
+
+  // The page and the lists keep the real name.
+  await page.goto('/user/learner/list');
+  await page.getByPlaceholder('Search by title, romaji, or english...').fill('wagacat');
+  await expect(page.getByRole('heading', { name: 'ひぐらし' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '吾輩は猫である' })).toBeVisible();
+  const search = page.getByPlaceholder('Search media...');
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await search.fill('wagacat');
+  await expect(page.getByRole('button', { name: 'Log 吾輩は猫である' })).toBeVisible();
 });

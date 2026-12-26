@@ -20,7 +20,10 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/programs', 'Programs'],
   ['/anki', 'Anki'],
   ['/log-check', 'Check your logs'],
+  ['/deleted-logs', 'Deleted logs'],
+  ['/bring-back', 'Bring back from a backup'],
   ['/check-up', 'App check-up'],
+  ['/whats-new', "What's new"],
   ['/stem', 'STEM'],
   ['/stem/reviews', 'Reviews'],
   ['/stem/session', 'No active timer'],
@@ -34,6 +37,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/settings?tab=preferences', 'Languages'],
   ['/settings?tab=keybindings', 'Keybindings'],
   ['/settings?tab=advanced', 'Backup'],
+  ['/settings?tab=computer', 'Data folder'],
 ];
 
 test('opens each main page', async ({ page, request }) => {

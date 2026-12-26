@@ -11,15 +11,23 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 nihongotracker = { package = "nihongotracker-server", path = "../Server", features = ["file-dialog"] }
-tauri = { version = "2", features = ["devtools"] }
+tauri = { version = "2", features = ["devtools", "tray-icon"] }
+tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 serde_json = "1"
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "time"] }
 url = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.9"
+notify-rust = "4"
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
 
 # Names and lines for a backtrace. A debugger needs CARGO_PROFILE_DEV_DEBUG=true to show variables.
 [profile.dev]
