@@ -23,3 +23,10 @@ export function openInMainWindow(path: string) {
     window.open(path, '_blank');
   }
 }
+
+const SPEED_KEY = 'nihongo:small-window-speed';
+
+/** The choice of the user to see the characters and the reading speed. */
+export const showsSpeed = () => localStorage.getItem(SPEED_KEY) !== 'off';
+
+export const saveShowsSpeed = (shows: boolean) => localStorage.setItem(SPEED_KEY, shows ? 'on' : 'off');

@@ -17,13 +17,17 @@ interface SmallTimerProps {
   running: boolean;
   /** A line below the time. */
   detail?: ReactNode;
+  /** More numbers beside the time. */
+  aside?: ReactNode;
+  /** More buttons beside the title. */
+  tools?: ReactNode;
   /** The session with the numbers that its target can use. */
   source: TargetSource;
   children: ReactNode;
 }
 
 /** The layout of a session in the small window: its title, its time, and its buttons. */
-export default function SmallTimer({ title, lang, page, seconds, running, detail, source, children }: SmallTimerProps) {
+export default function SmallTimer({ title, lang, page, seconds, running, detail, aside, tools, source, children }: SmallTimerProps) {
   const target = useSessionTarget(source);
   const [setsTarget, setSetsTarget] = useState(false);
   if (setsTarget) return <TargetForm source={source} target={target} onClose={() => setSetsTarget(false)} />;
@@ -33,6 +37,7 @@ export default function SmallTimer({ title, lang, page, seconds, running, detail
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" lang={lang} title={title}>
           {title}
         </h1>
+        {tools}
         <Button
           appearance="ghost"
           size="xs"
@@ -55,9 +60,12 @@ export default function SmallTimer({ title, lang, page, seconds, running, detail
         </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center">
-        <p className={`font-mono text-4xl leading-none font-bold tabular-nums ${running ? '' : 'text-base-content/70'}`}>
-          {formatSessionTime(seconds)}
-        </p>
+        <div className="flex items-end justify-between gap-2">
+          <p className={`font-mono text-4xl leading-none font-bold tabular-nums ${running ? '' : 'text-base-content/70'}`}>
+            {formatSessionTime(seconds)}
+          </p>
+          {aside}
+        </div>
         <p className="mt-1 truncate text-xs text-base-content/70 tabular-nums">
           {!running && (detail ? 'Paused · ' : 'Paused')}
           {detail}
