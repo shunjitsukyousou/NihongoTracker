@@ -187,6 +187,16 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
     titles.into_iter().filter_map(check).collect()
 }
 
+/// Checks the status of a title whose length changes. `media` has the new length.
+pub fn after_new_length(store: &Store, kind: &str, id: &str, media: &Value) -> Option<Change> {
+    let key = key(kind, id);
+    let status = store.document(Kind::MediaStatus, &key)?;
+    let pass = pass_of(Some(status));
+    let logs = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id) && log.pass() >= pass);
+    let result = evaluate(status.clone(), is_finished(kind, Some(media), logs));
+    (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
+}
+
 /// Checks the titles that logs left for another title. Only a log started a title that the owner never
 /// gave a status, so it leaves the list with its last log.
 pub fn after_leaving(store: &Store, left: &[Log]) -> Vec<Change> {

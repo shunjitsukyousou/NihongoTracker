@@ -42,6 +42,7 @@ pub mod media;
 pub mod nicknames;
 pub mod notices;
 pub mod notifications;
+pub mod own_titles;
 pub mod paths;
 pub mod problems;
 pub mod programs;

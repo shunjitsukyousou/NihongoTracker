@@ -17,6 +17,7 @@ mod log_times;
 mod media;
 mod move_logs;
 mod nicknames;
+mod own_titles;
 mod programs;
 mod quizzes;
 mod repeats;

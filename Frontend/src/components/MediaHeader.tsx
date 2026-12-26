@@ -43,7 +43,9 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { isOwnTitle } from '../utils/ownTitles';
 import { repeatingLabel } from '../utils/repeats';
+import OwnTitleActions from './OwnTitleActions';
 import TitleCover from './TitleCover';
 import TitleNicknames from './TitleNicknames';
 import TitleRepeats from './TitleRepeats';
@@ -667,6 +669,7 @@ export default function MediaHeader() {
                   )}
                   {user && media && <TitleNicknames media={media} />}
                   {user && media && <TitleCover media={media} />}
+                  {user && media && isOwnTitle(media.contentId) && <OwnTitleActions media={media} />}
                   {/* YouTube channels have no status */}
                   {media?.type === 'video' && (
                     <button
