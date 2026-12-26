@@ -1,5 +1,5 @@
 import Header from './components/Header';
-import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import MobileBottomNav from './components/MobileBottomNav';
@@ -255,6 +255,18 @@ function ScrollToTop() {
   return null;
 }
 
+/** Lets the desktop app and the small window open a page here. */
+function PageOpener() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    window.openPage = (path) => navigate(path);
+    return () => {
+      delete window.openPage;
+    };
+  }, [navigate]);
+  return null;
+}
+
 function App() {
   const user = useUserDataStore((state) => state.user);
 
@@ -263,6 +275,7 @@ function App() {
     <div className="app-shell mobile-nav-shell">
       <TitleManager />
       <ScrollToTop />
+      <PageOpener />
       {user && <Header />}
       <ToastContainer autoClose={2000} position="bottom-right" />
       <main className="min-w-0 flex-1 bg-base-200">

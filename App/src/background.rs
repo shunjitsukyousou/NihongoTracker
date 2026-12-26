@@ -10,6 +10,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Webview, WebviewWindow, Wry};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+use url::Url;
 
 const TRAY: &str = "tray";
 /// The start with the computer adds this argument, so no window opens.
@@ -20,6 +21,8 @@ const TOLD_FILE: &str = "told-about-tray";
 const SHOW_FILE: &str = "show-window";
 
 pub const START_LABEL: &str = if cfg!(windows) { "Start with Windows" } else { "Start with the computer" };
+
+pub const TIMER_LABEL: &str = "Small timer window";
 
 /// Set while the app stops. After this, only a new start of the app shows a window.
 #[derive(Default)]
@@ -32,7 +35,7 @@ struct Reopen(AtomicBool);
 /// The menu item that shows if the app starts with the computer.
 struct StartItem(CheckMenuItem<Wry>);
 
-fn is_quitting(app: &AppHandle) -> bool {
+pub fn is_quitting(app: &AppHandle) -> bool {
     app.state::<Quitting>().0.load(Ordering::SeqCst)
 }
 
@@ -89,6 +92,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, "open", "Open", true, None::<&str>)?,
+            &MenuItem::with_id(app, "timer", TIMER_LABEL, true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
         ],
@@ -108,7 +112,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     tray.build(app).map(drop)
 }
 
-fn has_tray(app: &AppHandle) -> bool {
+pub fn has_tray(app: &AppHandle) -> bool {
     app.tray_by_id(TRAY).is_some()
 }
 
@@ -141,15 +145,32 @@ fn page(window: &WebviewWindow) -> &Webview {
 }
 
 pub fn show_window(app: &AppHandle) {
+    open_window(app, None);
+}
+
+/// Shows the window with a page of the app.
+pub fn show_page(app: &AppHandle, url: Url) {
+    open_window(app, Some(url));
+}
+
+fn open_window(app: &AppHandle, url: Option<Url>) {
     if is_quitting(app) {
         return;
     }
     let app = app.clone();
     // On Windows, a new window from an event handler blocks the app.
     tauri::async_runtime::spawn(async move {
-        let window = match crate::main_window(&app).map_or_else(|| crate::create_window(&app), Ok) {
-            Ok(window) => window,
-            Err(error) => return problems::report(format!("The window did not open: {error}")),
+        let window = match crate::main_window(&app) {
+            Some(window) => {
+                if let Some(url) = &url {
+                    crate::go_to(&window, url);
+                }
+                window
+            }
+            None => match crate::create_window(&app, url) {
+                Ok(window) => window,
+                Err(error) => return problems::report(format!("The window did not open: {error}")),
+            },
         };
         let _ = page(&window).show();
         let _ = window.show();
@@ -232,6 +253,7 @@ pub fn quit(app: &AppHandle) {
             let _ = app.save_window_state(window_state());
             let _ = window.destroy();
         }
+        crate::small_window::close(&app);
         crate::stop_server(&app).await;
         if app.state::<Reopen>().0.load(Ordering::SeqCst) {
             show_after_restart(&app);

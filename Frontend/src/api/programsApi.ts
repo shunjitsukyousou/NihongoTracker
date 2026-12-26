@@ -47,6 +47,12 @@ export interface IPlaySession {
   open: boolean;
 }
 
+/** The session that had the focus last. */
+export interface ICurrentPlaySession extends IPlaySession {
+  /** Its program has the focus now. */
+  counts: boolean;
+}
+
 export interface IProgramStatus {
   tracking: boolean;
   canPick: boolean;
@@ -156,6 +162,11 @@ export async function pickProgramFn() {
 
 export async function getPlaySessionsFn() {
   const { data } = await api.get<IPlaySession[]>('play-sessions');
+  return data;
+}
+
+export async function getCurrentPlaySessionFn() {
+  const { data } = await api.get<ICurrentPlaySession | null>('play-sessions/current');
   return data;
 }
 
