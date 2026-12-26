@@ -1,7 +1,6 @@
 import constellations from '../assets/avatar-frames/constellations.svg?raw';
 import type { AvatarFrame } from '../types';
 import { resizeAvatarCanvas } from './avatarCanvas';
-import { mountCanvasHeartFrame } from './canvasHeartFrame';
 import { DEFAULT_CONSTELLATION_COLOR, getConstellationColor } from './constellationColors';
 
 const turn = Math.PI * 2;
@@ -45,8 +44,8 @@ let artwork: Artwork | undefined;
 
 export function isCanvasAvatarFrame(
   frame?: AvatarFrame | null
-): frame is 'constellations' | 'hearts' {
-  return frame === 'constellations' || frame === 'hearts';
+): frame is 'constellations' {
+  return frame === 'constellations';
 }
 
 function loadArtwork(): Artwork {
@@ -219,8 +218,7 @@ function drawConstellations(
   ctx.globalAlpha = 1;
 }
 
-export async function mountCanvasAvatarFrame(host: HTMLElement, frame: 'constellations' | 'hearts', starColor?: string) {
-  if (frame === 'hearts') return mountCanvasHeartFrame(host);
+export async function mountCanvasAvatarFrame(host: HTMLElement, starColor?: string) {
   const art = loadArtwork();
   const color = getConstellationColor(starColor);
   const root = document.createElement('canvas');

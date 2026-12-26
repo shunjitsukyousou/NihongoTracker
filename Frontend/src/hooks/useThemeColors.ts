@@ -103,7 +103,7 @@ function toRGBA(color: string, alpha = 1): string {
 
 /**
  * Fallbacks are only used before the first paint or outside a browser. The
- * real values come from the active daisyUI theme.
+ * real values come from the daisyUI theme.
  */
 const FALLBACKS = {
   baseContent: '#000000',
@@ -139,30 +139,16 @@ export function useThemeColors(alpha = 1) {
   const [colors, setColors] = useState<ThemeColors>({ ...FALLBACKS });
 
   useEffect(() => {
-    const updateColors = () => {
-      const next = {} as ThemeColors;
-      (Object.keys(CSS_VARIABLES) as Array<keyof typeof FALLBACKS>).forEach(
-        (key) => {
-          next[key] = toRGBA(
-            getCssVariable(CSS_VARIABLES[key]) || FALLBACKS[key],
-            alpha
-          );
-        }
-      );
-      setColors(next);
-    };
-
-    updateColors();
-
-    // Recalcular si cambia el tema
-    const observer = new MutationObserver(updateColors);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      // Custom palettes set inline variables in the style attribute.
-      attributeFilter: ['data-theme', 'style'],
-    });
-
-    return () => observer.disconnect();
+    const next = {} as ThemeColors;
+    (Object.keys(CSS_VARIABLES) as Array<keyof typeof FALLBACKS>).forEach(
+      (key) => {
+        next[key] = toRGBA(
+          getCssVariable(CSS_VARIABLES[key]) || FALLBACKS[key],
+          alpha
+        );
+      }
+    );
+    setColors(next);
   }, [alpha]);
 
   return colors;

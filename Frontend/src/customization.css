@@ -1,93 +1,5 @@
 /* ─── Profile cosmetics ──────────────────────────────────────────────────────
-   Visuals for the customization options users equip in Settings › Customization.
-
-   These are hand-written classes rather than Tailwind utilities on purpose: the
-   class names are assembled at runtime from stored values (`avatar-frame--gold`,
-   `name-effect--shimmer`), which Tailwind's scanner cannot see, so utilities
-   would be purged out of the bundle.
-
-   Colors come in through custom properties (--name-color-1/2) so a single class
-   covers every color the user can pick. */
-
-/* ─── Name effects ────────────────────────────────────────────────────────── */
-
-.name-effect--gradient,
-.name-effect--shimmer {
-  background-image: linear-gradient(
-    90deg,
-    var(--name-color-1),
-    var(--name-color-2),
-    var(--name-color-1)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  /* The gradient replaces the fill, so the header's drop-shadow would show
-     through the transparent glyphs. */
-  text-shadow: none;
-}
-
-.name-effect--gradient {
-  background-size: 100% 100%;
-}
-
-.name-effect--shimmer {
-  background-size: 200% 100%;
-  animation: name-shimmer 4s linear infinite;
-}
-
-.name-effect--aura {
-  background-image: linear-gradient(
-    90deg,
-    var(--name-color-1),
-    #ffcc4d,
-    #63e6a5,
-    #4fc8ff,
-    #a78bfa,
-    var(--name-color-2),
-    var(--name-color-1)
-  );
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  animation:
-    name-aura-cycle 6s linear infinite,
-    name-aura-pulse var(--name-pulse-speed, 3s) ease-in-out infinite;
-}
-
-@keyframes name-aura-cycle {
-  from { background-position: 0% 50%; }
-  to { background-position: 200% 50%; }
-}
-
-@keyframes name-aura-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 0 var(--name-color-1));
-  }
-  50% {
-    filter: drop-shadow(0 0 var(--name-pulse-glow, 10.8px) var(--name-color-2));
-  }
-}
-
-.name-effect--glow {
-  color: var(--name-color-1);
-  text-shadow:
-    0 0 6px color-mix(in oklab, var(--name-color-2) 70%, transparent),
-    0 0 18px color-mix(in oklab, var(--name-color-2) 45%, transparent);
-}
-
-@keyframes name-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: 0% 0;
-  }
-}
+   Visuals for the customization options users equip in Settings › Customization. */
 
 /* ─── Avatar frames ──────────────────────────────────────────────────────────
    The frame is a padded ring drawn behind the avatar. Wrap the avatar in an
@@ -124,21 +36,7 @@
   border-radius: 9999px;
 }
 
-.avatar-frame--bronze {
-  background: linear-gradient(135deg, #e0a878, #cd7f32 45%, #7d4a1a);
-}
-
-.avatar-frame--silver {
-  background: linear-gradient(135deg, #f2f2f2, #c0c0c0 45%, #7a7a7a);
-}
-
-.avatar-frame--gold {
-  background: linear-gradient(135deg, #fff0a6, #ffd700 45%, #b8860b);
-}
-
-.avatar-frame--hearts,
 .avatar-frame--starlight,
-.avatar-frame--sigil,
 .avatar-frame--constellations,
 .avatar-frame--fireflies {
   position: relative;
@@ -146,9 +44,7 @@
   padding: 0;
 }
 
-.avatar-frame--hearts::before,
 .avatar-frame--starlight::before,
-.avatar-frame--sigil::before,
 .avatar-frame--constellations::before,
 .avatar-frame--fireflies::before {
   position: absolute;
@@ -163,16 +59,8 @@
   pointer-events: none;
 }
 
-.avatar-frame--hearts::before {
-  background-image: url('./assets/avatar-frames/hearts.svg?no-inline');
-}
-
 .avatar-frame--starlight::before {
   background-image: url('./assets/avatar-frames/starlight.svg?no-inline');
-}
-
-.avatar-frame--sigil::before {
-  background-image: url('./assets/avatar-frames/sigil.svg?no-inline');
 }
 
 .avatar-frame--fireflies::before {
@@ -183,9 +71,7 @@
   background-image: var(--frame-constellations-background, url('./assets/avatar-frames/constellations.svg?no-inline'));
 }
 
-.avatar-frame--hearts > *,
 .avatar-frame--starlight > *,
-.avatar-frame--sigil > *,
 .avatar-frame--constellations > *,
 .avatar-frame--fireflies > * {
   position: relative;
@@ -231,214 +117,25 @@
   will-change: transform, opacity;
 }
 
-:is(.avatar-frame, .avatar-frame--aura)[data-frame-active='false'],
-:is(.avatar-frame, .avatar-frame--aura)[data-frame-active='false']::before,
-:is(.avatar-frame, .avatar-frame--aura)[data-frame-active='false']::after,
-:is(.avatar-frame, .avatar-frame--aura)[data-frame-active='false'] > * {
-  animation-play-state: paused;
-}
-
-.avatar-frame--rainbow[data-frame-active='true']::before,
-.avatar-frame--rainbow[data-frame-active='true']::after,
-:is(.avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep)[data-frame-active='true']::before,
-:is(.avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep)[data-frame-active='true']::after,
-.avatar-frame--text[data-frame-active='true'] > .avatar-frame-text {
-  will-change: transform;
-}
-
-.avatar-frame--sakura[data-frame-active='true']::before,
-.avatar-frame--sakura[data-frame-active='true']::after,
-.avatar-frame--neon[data-frame-active='true']::before,
-.avatar-frame--neon[data-frame-active='true']::after {
-  will-change: opacity;
-}
-
-.avatar-frame--sakura {
-  background: linear-gradient(135deg, #ffe3ef, #f79ac0 50%, #d94f8a);
-  --frame-glow-duration: 3.2s;
-}
-
-.avatar-frame--neon {
-  background: linear-gradient(135deg, #6ef2ff, #2f7bff 55%, #a855f7);
-  --frame-glow-duration: 2s;
-}
-
-.avatar-frame--sakura,
-.avatar-frame--neon {
-  position: relative;
-  isolation: isolate;
-}
-
-.avatar-frame--sakura::before,
-.avatar-frame--sakura::after,
-.avatar-frame--neon::before,
-.avatar-frame--neon::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  content: '';
-  pointer-events: none;
-  animation: frame-glow var(--frame-glow-duration) ease-in-out infinite;
-}
-
-.avatar-frame--sakura::before,
-.avatar-frame--neon::before {
-  animation-delay: calc(var(--frame-glow-duration) * -0.5);
-}
-
-.avatar-frame--sakura::after,
-.avatar-frame--neon::after {
-  opacity: 0;
-}
-
-.avatar-frame--sakura::before {
-  box-shadow: 0 0 8px 1px rgba(217, 79, 138, 0.45);
-}
-
-.avatar-frame--sakura::after {
-  box-shadow: 0 0 16px 4px rgba(247, 154, 192, 0.7);
-}
-
-.avatar-frame--neon::before {
-  box-shadow: 0 0 10px 1px rgba(110, 242, 255, 0.6);
-}
-
-.avatar-frame--neon::after {
-  box-shadow: 0 0 20px 5px rgba(168, 85, 247, 0.7);
-}
-
-:is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal) {
-  position: relative;
-  isolation: isolate;
-  background: transparent;
-  --frame-period: 3s;
-}
-
-:is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal)::before,
-:is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal)::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  content: '';
-  pointer-events: none;
-  transform-origin: center;
-  background: var(--frame-gradient);
-  animation: frame-spin var(--frame-period) linear infinite;
-}
-
-:is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal)::after {
-  z-index: -2;
-  filter: blur(var(--frame-glow-radius, 12px));
-  opacity: 0.9;
-}
-
-.avatar-frame--rainbow {
-  --frame-gradient: conic-gradient(#ff0055, #ff5500, #ffcc00, #00ff66, #00ffff, #0066ff, #9900ff, #ff00aa, #ff0055);
-}
-
-.avatar-frame--segmented {
-  --frame-gradient: conic-gradient(var(--frame-color-1, #00ffcc) 0% 35%, var(--frame-color-2, #ffe600) 35% 65%, var(--frame-color-3, #ff0055) 65% 100%);
-  --frame-period: 2.5s;
-}
-
-.avatar-frame--segmented::after {
-  filter: none;
-  opacity: 0;
-}
-
-.avatar-frame--gradient {
-  --frame-gradient: conic-gradient(#a855f7, #ec4899, #3b82f6, #a855f7);
-}
-
-.avatar-frame--sweep {
-  --frame-gradient: conic-gradient(transparent 0deg 180deg, var(--frame-color-1, #00f2fe) 360deg);
-  --frame-period: 2s;
-}
-
-.avatar-frame--crystal {
-  background: #45c9ff;
-}
-
-.avatar-frame--crystal::before,
-.avatar-frame--crystal::after {
-  animation: none;
-}
-
-.avatar-frame--crystal::before {
-  background: #45c9ff;
-  border: 2px solid #e8fbff;
-  box-shadow: inset 0 0 0 2px #078cc7;
-}
-
-.avatar-frame--crystal::after {
-  background: #28baf4;
-  filter: blur(7px);
-  opacity: 0.8;
-}
-
-.avatar-frame > .avatar-frame-glass {
-  position: absolute;
-  inset: -3px;
-  z-index: 1;
-  overflow: hidden;
-  border-radius: 50%;
-  pointer-events: none;
-  background: none;
-}
-
-.avatar-frame-glass::before {
-  position: absolute;
-  top: 34%;
-  left: -70%;
-  width: 240%;
-  height: 32%;
-  content: '';
-  background: #fff;
-  animation: frame-glass-shine 2.5s ease-in-out infinite;
-}
-
-.avatar-frame--crystal[data-frame-active='true'] .avatar-frame-glass::before {
-  will-change: transform, opacity;
-}
-
-.avatar-frame[data-frame-active='false'] .avatar-frame-glass::before {
-  animation-play-state: paused;
-}
-
-@keyframes frame-glass-shine {
-  0%, 12% { transform: translate(-115%, -45%) rotate(45deg); opacity: 0; }
-  22% { opacity: 1; }
-  68% { transform: translate(115%, 45%) rotate(45deg); opacity: 1; }
-  82%, 100% { transform: translate(115%, 45%) rotate(45deg); opacity: 0; }
-}
-
-.avatar-frame--electric,
-.avatar-frame--petals,
-.avatar-frame--text {
+.avatar-frame--petals {
   position: relative;
   isolation: isolate;
   padding: 0;
   background: transparent;
 }
 
-:is(.avatar-frame--electric, .avatar-frame--petals)::before {
+.avatar-frame--petals::before {
   position: absolute;
   inset: -3.33%;
   z-index: -1;
-  border: 1.5px solid var(--frame-tint);
+  border: 1.5px solid #ff94c2;
   border-radius: inherit;
-  box-shadow: 0 0 8px var(--frame-tint);
+  box-shadow: 0 0 8px #ff94c2;
   content: '';
   pointer-events: none;
 }
 
-.avatar-frame--electric { --frame-tint: rgb(0 242 254 / 25%); }
-.avatar-frame--petals { --frame-tint: #ff94c2; }
-
-.avatar-frame > .avatar-frame-canvas,
-.avatar-frame > .avatar-frame-text {
+.avatar-frame > .avatar-frame-canvas {
   position: absolute;
   inset: -25%;
   width: 150%;
@@ -451,72 +148,6 @@
 
 .avatar-frame[data-frame-active='true'] > .avatar-frame-canvas {
   will-change: transform;
-}
-
-.avatar-frame-text {
-  animation: frame-spin 8s linear infinite;
-  transform-origin: center;
-  fill: var(--frame-color-1, #c084fc);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  dominant-baseline: central;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal)::before,
-  :is(.avatar-frame--rainbow, .avatar-frame--segmented, .avatar-frame--gradient, .avatar-frame--sweep, .avatar-frame--crystal)::after,
-  .avatar-frame-text,
-  .avatar-frame-glass::before { animation: none; }
-  .avatar-frame-glass::before { opacity: 0; }
-}
-
-/* The Consumer-tier frame is daisyUI's `aura`, not a ring we draw. It only
-   needs adapting to a circular avatar: `.aura` defaults its radius to
-   --radius-box, and it inherits the same `.avatar > div` squaring problem the
-   other frames undo above. Everything else — the conic gradient, the blurred
-   ::before/::after halos, the reduced-motion slowdown — comes from daisyUI. */
-.avatar-frame--aura {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  --aura-radius: 9999px;
-  /* Rotation period. daisyUI reads `--tw-duration` for it, falling back to 6s,
-     which on a ring this small reads as a still gradient. Set here instead of
-     with a Tailwind duration utility, which also sets `transition-duration` and
-     — `transition-property` being `all` by default — made every layout change
-     on the avatar animate for two seconds. */
-  --tw-duration: 2s;
-  flex: none;
-  aspect-ratio: auto;
-  overflow: visible;
-  line-height: 0;
-}
-
-.avatar-frame--aura > * {
-  flex: none;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 9999px;
-}
-
-@keyframes frame-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes frame-glow {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
 }
 
 /* Canvas animation uses SVG artwork for static fallback. */
@@ -555,31 +186,4 @@
 
 .banner-effect[data-canvas-ready='true'] .banner-effect-fallback {
   visibility: hidden;
-}
-
-/* Motion-sensitive visitors get the cosmetics without the movement. */
-/* daisyUI only slows `aura` down under reduced motion. This app's contract (see
-   the notice in Settings › Customization) is that animated cosmetics stop, so
-   the aura frame and its two halo pseudo-elements are stopped with the rest. */
-@media (prefers-reduced-motion: reduce) {
-  .name-effect--shimmer,
-  .name-effect--aura,
-  .avatar-frame--sakura,
-  .avatar-frame--neon,
-  .avatar-frame--sakura::before,
-  .avatar-frame--sakura::after,
-  .avatar-frame--neon::before,
-  .avatar-frame--neon::after,
-  .avatar-frame--rainbow,
-  .avatar-frame--rainbow::before,
-  .avatar-frame--aura,
-  .avatar-frame--aura::before,
-  .avatar-frame--aura::after {
-    animation: none !important;
-  }
-
-  .avatar-frame--sakura::after,
-  .avatar-frame--neon::after {
-    opacity: 0;
-  }
 }

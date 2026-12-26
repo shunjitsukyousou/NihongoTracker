@@ -53,11 +53,11 @@ import {
   resolveProfileLayout,
 } from '../utils/profileWidgets';
 import BreakSettings from '../components/breaks/BreakSettings';
-import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
 import CustomizationSettings from '../components/settings/CustomizationSettings';
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
+import KeybindingsSettings from '../components/settings/KeybindingsSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import BackupSection from '../components/settings/BackupSection';
 import ComputerSettings from '../components/settings/ComputerSettings';
@@ -85,6 +85,7 @@ import {
   Heading3,
   Image as ImageIcon,
   Italic,
+  Keyboard,
   KeyRound,
   Link as LinkIcon,
   List,
@@ -345,6 +346,7 @@ type SettingsTab =
   | 'customization'
   | 'account'
   | 'preferences'
+  | 'keybindings'
   | 'advanced'
   | 'computer';
 
@@ -353,6 +355,7 @@ const TAB_CONFIG = [
   { id: 'customization', label: 'Customization', icon: Palette },
   { id: 'account', label: 'Account', icon: ShieldCheck },
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
+  { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
   { id: 'advanced', label: 'Data Management', icon: CloudDownload },
   { id: 'computer', label: 'This computer', icon: Monitor },
 ] as const satisfies readonly {
@@ -1952,13 +1955,6 @@ function SettingsScreen() {
 
                     <div className="space-y-6">
                       <fieldset className="fieldset w-full p-0">
-                        <legend className="fieldset-legend font-medium">
-                          Theme
-                        </legend>
-                        <ThemeSwitcher />
-                      </fieldset>
-
-                      <fieldset className="fieldset w-full p-0">
                         <legend className="fieldset-legend font-medium gap-2">
                           Week starts on
                           {isPreferencesPending && (
@@ -2088,6 +2084,8 @@ function SettingsScreen() {
                 </div>
               </div>
             )}
+
+            {activeTab === 'keybindings' && <KeybindingsSettings />}
 
             {activeTab === 'computer' && computerSettings && (
               <ComputerSettings settings={computerSettings} onEdit={setComputerEdited} />

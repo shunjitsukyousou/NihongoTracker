@@ -2,7 +2,7 @@
 
 use axum::routing::post;
 use axum::{Json, Router};
-use crate::common::{call, get, server, server_with};
+use crate::common::{add, call, get, new_server, server, server_with};
 use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
@@ -98,6 +98,34 @@ async fn counts_a_review_once_for_the_most_specific_deck() {
     let overview = get(&app, "/anki").await;
     assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 2, "time": 90_000, "until": 200 }));
     assert_eq!(deck(&overview, "日本語::Kanji")["pending"], json!({ "reviews": 1, "time": 90_000, "until": 300 }));
+}
+
+#[tokio::test]
+async fn an_anki_log_gives_xp_outside_reading_and_listening() {
+    let app = new_server();
+    let (status, _) = call(&app, "POST", "/logs", json!({ "type": "anki", "description": "Mining" })).await;
+    assert_eq!(status, 400, "the time is required");
+    let log = add(&app, json!({ "type": "anki", "time": 60, "description": "Mining" })).await;
+    assert_eq!(log["xp"], 135);
+    let levels = get(&app, "/levels").await;
+    let languages = &levels["languages"];
+    let xp = [&languages["xp"], &languages["reading"]["xp"], &languages["listening"]["xp"]].map(|xp| xp.as_f64().unwrap());
+    assert_eq!(xp, [135.0, 0.0, 0.0]);
+
+    let path = format!("/logs/{}", log["_id"].as_str().unwrap());
+    let (_, edited) = call(&app, "PATCH", &path, json!({ "time": 20 })).await;
+    assert_eq!(edited["xp"], 45);
+}
+
+#[tokio::test]
+async fn an_other_log_gets_xp_when_it_becomes_an_anki_log() {
+    let app = new_server();
+    let log = add(&app, json!({ "type": "other", "time": 60, "description": "Anki: Mining" })).await;
+    assert_eq!(log["xp"], 0);
+    let (status, _) = call(&app, "PATCH", "/logs/bulk", json!({ "ids": [log["_id"]], "updates": { "type": "anki" } })).await;
+    assert_eq!(status, 200);
+    let logs = get(&app, "/users/learner/logs").await;
+    assert_eq!((&logs[0]["type"], &logs[0]["xp"]), (&json!("anki"), &json!(135)));
 }
 
 #[tokio::test]

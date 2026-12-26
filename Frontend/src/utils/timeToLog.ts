@@ -83,8 +83,9 @@ export const deckToLog = (deck: WaitingDeck): TimeToLog => ({
   until: deck.pending.until,
   name: deck.name,
   log: {
-    type: 'other',
-    description: `Anki: ${deck.name}`,
+    type: 'anki',
+    description: deck.name,
+    mediaTitle: deck.name,
     time: measuredMinutes(deck.pending.time / 1000),
     date: new Date(),
     language: deck.language,
