@@ -391,6 +391,10 @@ async fn saves_layouts_themes_and_customization() {
     assert_eq!(call(&app, "PATCH", "/users/settings/stats-layout", json!({ "layout": layout })).await.0, 200);
     let widgets = json!([{ "id": "about", "visible": false }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
+    let blocks = json!([{ "id": "waiting", "visible": false }, { "id": "today", "visible": true }]);
+    assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": blocks })).await.0, 200);
+    assert_eq!(get(&app, "/users/me").await["settings"]["homeLayout"], blocks);
+    assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": widgets })).await.0, 400, "a block of the profile");
     let twice = json!({ "layout": [widgets[0], widgets[0]] });
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
     let mut theme = json!({ "id": "a", "name": "Mine" });

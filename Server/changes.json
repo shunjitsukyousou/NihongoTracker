@@ -3,6 +3,7 @@
     "version": "1.1.1",
     "changes": [
       "Press ? on any page to see its keys.",
+      "Move and hide the parts of Home with the button at its top right.",
       "Connect a phone by scanning a QR code, in Settings, Data Management.",
       "Settings has a new page, This computer, for the API keys, with a test for each one, and for the other settings of settings.txt.",
       "Move your data to another folder or drive from Settings, This computer. The app copies it at the next start.",

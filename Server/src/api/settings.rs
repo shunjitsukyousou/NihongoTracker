@@ -56,6 +56,10 @@ pub async fn stats_layout(State(app): State<App>, Body(body): Body) -> Result<Js
     Ok(Json(settings::stats_layout(&mut app.store(), &body)?))
 }
 
+pub async fn home_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(settings::home_layout(&mut app.store(), &body)?))
+}
+
 pub async fn profile_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     Ok(Json(settings::profile_layout(&mut app.store(), &body)?))
 }

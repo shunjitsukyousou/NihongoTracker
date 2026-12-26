@@ -13,6 +13,8 @@ export interface ProfileWidgetLayout {
   visible: boolean;
 }
 
+export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'month' | 'onThisDay' | 'levelPicks';
+
 export interface IUser {
   _id: string;
   /** Free text shown instead of the username. It is not unique. */
@@ -42,6 +44,7 @@ export interface IUser {
     /** The languages that the user learns. The first one is the default of new logs. */
     immersionLanguages?: string[];
     profileLayout?: ProfileWidgetLayout[];
+    homeLayout?: { id: HomeBlockId; visible: boolean }[];
     notificationsLastViewedAt?: string | Date | null;
   };
   profileLayout?: ProfileWidgetLayout[];

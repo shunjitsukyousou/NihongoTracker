@@ -12,7 +12,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] Step 2 of the ideas on Windows (2026-12-24): one title and one STEM log back from a weekly backup with your own data, with the sync on, and the problem report in the desktop app.
 - [ ] Step 4 of the ideas on Windows and on a phone (2026-12-25): move logs with your own data and the sync on, the logs without a title, "Log all" with real programs and a real Anki, the question of a forgotten timer on a phone, "Same again" on the cards of Home, a Chinese search that asks AniList and VNDB with both kinds of characters, and a nickname on two computers.
 - [ ] Step 5 of the ideas on Windows (2026-12-26): the small window on top of a game in a window, without borders, and in full screen, on a second screen, and in the same place after a restart, the time of a tracked game in it, and a target of characters and the live reading speed with chibipop. The notification of a break over a game and in full screen, its button, and a break of a tracked game. "When you slow down" in Insights, after ten long sessions with chibipop.
-- [ ] Step 6 of the ideas on Windows (2026-12-26): the list of keys (press ?) with your own keyboard, and the keys of the View menu in it. Settings, This computer: a real key of each service with its test, the button that restarts the app, and a move of the data folder to another drive and back. A real phone that scans the QR code, with the name of the computer and with its numbers.
+- [ ] Step 6 of the ideas on Windows (2026-12-26): the list of keys (press ?) with your own keyboard, and the keys of the View menu in it. Settings, This computer: a real key of each service with its test, the button that restarts the app, and a move of the data folder to another drive and back. A real phone that scans the QR code, with the name of the computer and with its numbers. Your own order of Home on both computers, and the line of a hidden "Waiting for you" with real play time.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
 
@@ -69,9 +69,8 @@ The small window of the timer stays on top of a game or a PDF (`App/src/small_wi
 
 ### Step 6: The app and the phone
 
-The settings, the connection of the phone, and the parts that all pages share.
+Done on 2026-12-26.
 
-- [ ] **Your own Home:** move and hide the blocks of Home. Today Home has one fixed order: today, what waits for the owner, the titles to continue, the activity, the month, and titles for the level. The profile already lets the owner move and hide its blocks, and the settings keep that order on all computers, so Home can work the same way. Blocks that need attention, such as tracked play time, must be easy to find again after the owner hides them.
 
 ### Step 7: Pictures and details of titles
 

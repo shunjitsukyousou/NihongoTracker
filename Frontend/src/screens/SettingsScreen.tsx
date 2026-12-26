@@ -31,27 +31,11 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useUserDataStore } from '../store/userData';
 import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import {
   PROFILE_WIDGETS,
-  PROFILE_WIDGET_META,
   resolveProfileLayout,
 } from '../utils/profileWidgets';
+import { defaultLayout } from '../utils/blockLayout';
+import LayoutEditor from '../components/ui/LayoutEditor';
 import BreakSettings from '../components/breaks/BreakSettings';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
@@ -107,7 +91,6 @@ import {
   Plus,
   Eye,
   SplitSquareHorizontal,
-  GripVertical,
   LayoutList,
   RotateCcw,
   Megaphone,
@@ -2563,90 +2546,11 @@ function SettingsScreen() {
 // ─── Profile Layout Editor ───────────────────────────────────────────────────
 // Reorder + show/hide the widgets in the left column of your profile page.
 
-type SortableWidgetRowProps = {
-  id: string;
-  label: string;
-  description?: string;
-  visible: boolean;
-  onToggle: () => void;
-};
-
-function SortableWidgetRow({
-  id,
-  label,
-  description,
-  visible,
-  onToggle,
-}: SortableWidgetRowProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-    zIndex: isDragging ? 10 : undefined,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`flex items-center gap-3 rounded-lg border border-base-300 bg-base-100 p-3 ${
-        !visible ? 'opacity-60' : ''
-      }`}
-    >
-      <button
-        type="button"
-        className="cursor-grab touch-none text-base-content/70 hover:text-base-content/70 active:cursor-grabbing"
-        aria-label="Drag to reorder"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-      <div className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{label}</span>
-        {description && (
-          <p className="truncate text-xs text-base-content/70">{description}</p>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onToggle}
-        className="btn btn-ghost btn-sm btn-square"
-        title={visible ? 'Hide widget' : 'Show widget'}
-        aria-label={
-          visible ? 'Hide widget' : 'Show widget'
-        }
-      >
-        {visible ? (
-          <Eye className="h-4 w-4" />
-        ) : (
-          <EyeOff className="h-4 w-4 text-base-content/70" />
-        )}
-      </button>
-    </div>
-  );
-}
-
 function ProfileLayoutEditor() {
   const { user, setUser } = useUserDataStore();
   const queryClient = useQueryClient();
   const [layout, setLayout] = useState<ProfileWidgetLayout[]>(() =>
     resolveProfileLayout(user?.settings?.profileLayout),
-  );
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
   );
 
   const { mutate: save, isPending } = useMutation({
@@ -2681,23 +2585,8 @@ function ProfileLayoutEditor() {
     save(next);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = layout.findIndex((w) => w.id === active.id);
-    const newIndex = layout.findIndex((w) => w.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-    persist(arrayMove(layout, oldIndex, newIndex));
-  };
-
-  const toggleVisibility = (id: string) => {
-    persist(
-      layout.map((w) => (w.id === id ? { ...w, visible: !w.visible } : w)),
-    );
-  };
-
   const resetDefault = () => {
-    persist(PROFILE_WIDGETS.map((w) => ({ id: w.id, visible: true })));
+    persist(defaultLayout(PROFILE_WIDGETS));
   };
 
   return (
@@ -2725,35 +2614,7 @@ function ProfileLayoutEditor() {
           </button>
         </div>
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={layout.map((w) => w.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="flex flex-col gap-2">
-              {layout.map((w) => {
-                const meta = PROFILE_WIDGET_META[w.id];
-                if (!meta) return null;
-                return (
-                  <SortableWidgetRow
-                    key={w.id}
-                    id={w.id}
-                    label={meta.label}
-                    description={
-                      meta.description
-                    }
-                    visible={w.visible}
-                    onToggle={() => toggleVisibility(w.id)}
-                  />
-                );
-              })}
-            </div>
-          </SortableContext>
-        </DndContext>
+        <LayoutEditor blocks={PROFILE_WIDGETS} layout={layout} onChange={persist} />
 
         <p className="mt-3 text-xs text-base-content/70">
           Changes save automatically and apply to how everyone sees your profile.
