@@ -1,3 +1,4 @@
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::extract::{Path, State};
@@ -10,6 +11,8 @@ use tokio::time::timeout;
 
 use super::{App, Body, FromPhone, PhoneId};
 use crate::error::{ApiError, Result};
+use crate::rooms::Rooms;
+use crate::store::Store;
 use crate::{devices, texthooker, user};
 
 /// The address of a session has no type. The texthooker opens visual novels and games.
@@ -41,11 +44,12 @@ impl App {
         texthooker::create_for(&mut self.store(), &title)
     }
 
-    /// Registers the events of the live rooms.
+    /// Registers the events of the live rooms. The sockets keep these handlers, and the app keeps the sockets.
+    /// A handler with the whole app would thus keep the database open forever.
     pub(super) fn serve_rooms(&self) {
-        let app = self.clone();
+        let (store, rooms) = (self.store.clone(), self.rooms.clone());
         let connect = move |socket: SocketRef| {
-            app.connect_device(&socket);
+            connect_device(&store, &rooms, &socket);
             std::future::ready(())
         };
         let check = |socket: SocketRef| std::future::ready(Self::check_device(&socket));
@@ -62,37 +66,39 @@ impl App {
         socket.extensions.insert(phone);
         Ok(())
     }
+}
 
-    /// The work of each event runs before the next event, so the lines keep their order.
-    fn connect_device(&self, socket: &SocketRef) {
-        let app = self.clone();
-        socket.on("join_room", move |socket: SocketRef, Data(data): Data<Value>| {
-            let owner = user::owner(&app.store()).clone();
-            app.rooms.join(socket, &data, &owner, devices::secret());
-            std::future::ready(())
-        });
-        let app = self.clone();
-        socket.on("send_line", move |socket: SocketRef, Data(data): Data<Value>| {
-            app.rooms.send_line(&socket, &data);
-            std::future::ready(())
-        });
-        let app = self.clone();
-        socket.on("delete_lines", move |socket: SocketRef, Data(data): Data<Value>| {
-            app.rooms.delete_lines(&socket, &data);
-            std::future::ready(())
-        });
-        let app = self.clone();
-        socket.on("restore_lines", move |socket: SocketRef, Data(data): Data<Value>| {
-            app.rooms.restore_lines(&socket, &data);
-            std::future::ready(())
-        });
-        let app = self.clone();
-        socket.on_disconnect(move |socket: SocketRef| {
-            let owner = user::owner(&app.store()).clone();
-            app.rooms.leave(&socket, &owner);
-            std::future::ready(())
-        });
-    }
+fn owner(store: &Mutex<Store>) -> Value {
+    user::owner(&store.lock().unwrap_or_else(PoisonError::into_inner)).clone()
+}
+
+/// The work of each event runs before the next event, so the lines keep their order.
+fn connect_device(store: &Arc<Mutex<Store>>, rooms: &Arc<Rooms>, socket: &SocketRef) {
+    let (own_store, own_rooms) = (store.clone(), rooms.clone());
+    socket.on("join_room", move |socket: SocketRef, Data(data): Data<Value>| {
+        own_rooms.join(socket, &data, &owner(&own_store), devices::secret());
+        std::future::ready(())
+    });
+    let own_rooms = rooms.clone();
+    socket.on("send_line", move |socket: SocketRef, Data(data): Data<Value>| {
+        own_rooms.send_line(&socket, &data);
+        std::future::ready(())
+    });
+    let own_rooms = rooms.clone();
+    socket.on("delete_lines", move |socket: SocketRef, Data(data): Data<Value>| {
+        own_rooms.delete_lines(&socket, &data);
+        std::future::ready(())
+    });
+    let own_rooms = rooms.clone();
+    socket.on("restore_lines", move |socket: SocketRef, Data(data): Data<Value>| {
+        own_rooms.restore_lines(&socket, &data);
+        std::future::ready(())
+    });
+    let (own_store, own_rooms) = (store.clone(), rooms.clone());
+    socket.on_disconnect(move |socket: SocketRef| {
+        own_rooms.leave(&socket, &owner(&own_store));
+        std::future::ready(())
+    });
 }
 
 pub async fn recent(State(app): State<App>) -> Result<Json<Value>> {

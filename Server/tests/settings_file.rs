@@ -221,5 +221,7 @@ async fn checks_the_chosen_folder() {
     let (_, answer) = call(&app, "PUT", path, json!({ "folder": null })).await;
     assert_eq!((&answer["dataFolder"]["copies"], &answer["dataFolder"]["current"]), (&json!(false), &json!(current)));
     assert_eq!(minutes(&other).await, [99]);
+    // Windows deletes no file that is open.
+    drop(app);
     [current, other, full].iter().for_each(|folder| fs::remove_dir_all(folder).unwrap());
 }
