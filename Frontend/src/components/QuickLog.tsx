@@ -72,6 +72,8 @@ export interface QuickLogInitialValues extends LogTimes {
   minutes?: number;
   /** Preselects the language, such as the one of a program. */
   language?: string;
+  /** A long time that the user already confirmed. */
+  keptMinutes?: number;
 }
 
 // Types that show an amount in the main form. The advanced options show the other amounts.
@@ -533,7 +535,11 @@ function QuickLog({
       toast.error('Please fix validation errors');
       return;
     }
-    const marks = await askAboutOddLog({ type: logType, episodes, chars, pages, time: totalMinutes });
+    const marks = await askAboutOddLog(
+      { type: logType, episodes, chars, pages, time: totalMinutes },
+      undefined,
+      initialValues?.keptMinutes
+    );
     if (!marks) return;
 
     pendingVolumeRef.current = {
@@ -1029,7 +1035,7 @@ function QuickLog({
                                 <input
                                   type="number"
                                   min="0"
-                                  max="24"
+                                  max={Math.max(24, initialValues?.hours ?? 0)}
                                   onInput={preventNegativeValues}
                                   placeholder="Hours"
                                   className="input w-full"

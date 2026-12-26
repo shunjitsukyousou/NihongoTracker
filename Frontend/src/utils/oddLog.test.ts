@@ -54,6 +54,16 @@ describe('askAboutOddLog', () => {
     expect(await otherType).toEqual({ checked: ['odd'] });
   });
 
+  it('does not ask again about a long time that the user kept', async () => {
+    const long = { type: 'vn', time: 1500 } as const;
+    expect(await askAboutOddLog(long, undefined, 1500)).toEqual({ checked: ['odd'] });
+    expect(question()).toBeNull();
+    const changed = askAboutOddLog({ ...long, time: 1600 }, undefined, 1500);
+    expect(question()).not.toBeNull();
+    answer(false);
+    expect(await changed).toBeNull();
+  });
+
   it('asks about an old odd log that has no mark', async () => {
     const edited = askAboutOddLog(odd, odd);
     answer(true);

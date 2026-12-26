@@ -34,6 +34,7 @@ import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import QuickLog from '../components/QuickLog';
+import { TitleAgain } from './SameAgainButton';
 import ProgramActions from './programs/ProgramActions';
 import AddToListModal from '../components/AddToListModal';
 import { useUserDataStore } from '../store/userData';
@@ -627,6 +628,7 @@ export default function MediaHeader() {
                   >
                     Log
                   </button>
+                  {user && media && <TitleAgain media={media} title={getMediaDisplayTitle(media)} />}
                   {/* The computer measures the time of its own programs. */}
                   {user && media && (
                     <button

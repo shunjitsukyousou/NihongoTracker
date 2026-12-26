@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getLevelsFn } from '../api/levelsApi';
-import { getLogCheckFn } from '../api/logCheckApi';
+import { getLogCheckFn, getUntitledLogsFn } from '../api/logCheckApi';
 import GapForms from '../components/logCheck/GapForms';
 import OddLogs from '../components/logCheck/OddLogs';
+import UntitledLogs from '../components/logCheck/UntitledLogs';
 import StatsTabs from '../components/stats/StatsTabs';
 import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
@@ -13,10 +14,12 @@ import { useAddressFilters } from '../stem/useAddressFilters';
 import { numberText } from '../utils/numberText';
 import { xpChangeText } from '../utils/xpChange';
 
-/** The logs that look like typing errors, and the ones that miss an amount. */
+const TABS = ['odd', 'gaps', 'titles'] as const;
+
+/** The logs that look like typing errors, the ones that miss an amount, and the ones without a title. */
 export default function LogCheckScreen() {
   const { params, set } = useAddressFilters();
-  const tab = params.get('tab') === 'gaps' ? 'gaps' : 'odd';
+  const tab = TABS.find((name) => name === params.get('tab')) ?? 'odd';
   const [filledAt, setFilledAt] = useState<number | null>(null);
   // Each change of a log refreshes the keys with "logs", so this list and the totals stay correct.
   const check = useInfiniteQuery({
@@ -24,6 +27,13 @@ export default function LogCheckScreen() {
     queryFn: ({ pageParam }) => getLogCheckFn({ oddAfter: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.odd.next ?? undefined,
+    meta: { silentError: true },
+  });
+  const untitled = useInfiniteQuery({
+    queryKey: ['logs', 'untitled'],
+    queryFn: ({ pageParam }) => getUntitledLogsFn(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next ?? undefined,
     meta: { silentError: true },
   });
   // The levels at the start of the visit stay, to compare them at the end.
@@ -37,6 +47,7 @@ export default function LogCheckScreen() {
   const levels = useLevels();
 
   const first = check.data?.pages[0];
+  const list = tab === 'titles' ? untitled : check;
   const count = (total: number | undefined) => (total === undefined ? '' : ` (${numberText(total)})`);
   // The saved levels of another page can be older than the start of this one.
   const isCurrent = start.data && levels.data && levels.dataUpdatedAt >= start.dataUpdatedAt;
@@ -52,6 +63,7 @@ export default function LogCheckScreen() {
         tabs={[
           { id: 'odd', label: `Odd logs${count(first?.odd.total)}` },
           { id: 'gaps', label: `Gaps${count(first?.gaps.total)}` },
+          { id: 'titles', label: `No title${count(untitled.data?.pages[0].total)}` },
         ]}
         tab={tab}
         onChange={(next) => set('tab', next === 'odd' ? null : next)}
@@ -61,13 +73,20 @@ export default function LogCheckScreen() {
       </p>
       {tab === 'gaps' ? (
         <GapForms onFilled={() => setFilledAt((first) => first ?? Date.now())} />
-      ) : check.isPending ? (
+      ) : list.isPending ? (
         <PageLoader />
-      ) : check.isError ? (
-        <QueryError error={check.error} onRetry={() => void check.refetch()} retrying={check.isFetching} />
+      ) : list.isError ? (
+        <QueryError error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+      ) : tab === 'titles' ? (
+        <UntitledLogs
+          groups={untitled.data?.pages.flatMap((page) => page.groups) ?? []}
+          hasNextPage={untitled.hasNextPage}
+          isFetchingNextPage={untitled.isFetchingNextPage}
+          onLoadMore={() => void untitled.fetchNextPage()}
+        />
       ) : (
         <OddLogs
-          logs={check.data.pages.flatMap((page) => page.odd.logs)}
+          logs={check.data?.pages.flatMap((page) => page.odd.logs) ?? []}
           hasNextPage={check.hasNextPage}
           isFetchingNextPage={check.isFetchingNextPage}
           onLoadMore={() => void check.fetchNextPage()}
