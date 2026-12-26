@@ -1,0 +1,32 @@
+import { NotebookPen } from 'lucide-react';
+import { CUSTOM_PROGRAM, type ICurrentPlaySession } from '../../api/programsApi';
+import { titleLang } from '../../utils/mediaTitle';
+import { plural } from '../../utils/plural';
+import { LOG_SESSION, openInMainWindow } from '../../utils/smallWindow';
+import Button from '../ui/Button';
+import SmallTimer from './SmallTimer';
+
+/** The time of a tracked program in the small window. It runs only while the program has the focus. */
+export default function SmallPlaySession({ session }: { session: ICurrentPlaySession }) {
+  const { characters, media } = session;
+  return (
+    <SmallTimer
+      title={media.title.contentTitleNative}
+      lang={titleLang(media)}
+      page={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
+      seconds={session.seconds}
+      running={session.counts}
+      detail={characters ? `${characters.toLocaleString()} ${plural(characters, 'character', 'characters')}` : null}
+    >
+      <Button
+        variant="primary"
+        size="sm"
+        className="flex-1"
+        onClick={() => openInMainWindow(`/?${LOG_SESSION}=${encodeURIComponent(session._id)}`)}
+      >
+        <NotebookPen className="h-4 w-4" />
+        Log
+      </Button>
+    </SmallTimer>
+  );
+}

@@ -1,22 +1,20 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useDueReviews } from '../../stem/useDueReviews';
 import { useStudyScope } from '../../store/studyScope';
 import { plural } from '../../utils/plural';
+import { LOG_SESSION } from '../../utils/smallWindow';
 import DetectedGames from '../programs/DetectedGames';
 import UnloggedTime from './UnloggedTime';
 
 /** What waits for the user. Nothing shows when nothing waits. */
 export default function WaitingRow() {
   const scope = useStudyScope();
+  const [params] = useSearchParams();
   return (
     <div className="grid gap-3 empty:hidden md:grid-cols-2">
       {scope !== 'languages' && <DueReviews />}
-      {scope !== 'stem' && (
-        <>
-          <UnloggedTime />
-          <DetectedGames />
-        </>
-      )}
+      {(scope !== 'stem' || params.has(LOG_SESSION)) && <UnloggedTime />}
+      {scope !== 'stem' && <DetectedGames />}
     </div>
   );
 }

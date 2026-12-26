@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getUserLogsFn } from '../api/trackerApi';
 import ForgottenTimerModal from '../components/ForgottenTimerModal';
 import QuickLog, { type QuickLogInitialValues } from '../components/QuickLog';
+import SmallWindowButton from '../components/smallWindow/SmallWindowButton';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
@@ -123,6 +124,9 @@ export default function SessionTimerScreen() {
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pt-28 pb-8">
+      <div className="flex justify-end empty:hidden">
+        <SmallWindowButton />
+      </div>
       <Link
         to={`/${state.media.type}/${state.media.contentId}`}
         className="surface flex items-center gap-4 p-4"

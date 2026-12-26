@@ -142,6 +142,10 @@ A phone without a pairing gets 401, and `LocalOwnerGate` shows `PhoneConnect` fo
 The phone port uses HTTP, so the page is not a secure context. `crypto.randomUUID`, the clipboard, service workers, and `navigator.share` are missing there. Use `newOperationId` for an ID.
 The session timer (`utils/sessionTimer.ts`) keeps its state in localStorage and computes times from the clock, so it survives a reload. `store/sessionTimer.ts` mirrors it, and `SessionBar` shows it on other pages. It holds one session: an immersion session, or the STEM problem timer (`kind: "stem"`). Start an immersion session with `useStartSession`. Before the log of a very long session, `ForgottenTimerModal` asks for its real time, with the rules of `utils/forgottenTimer.ts`. The buttons of the session timer show only in a narrow window, because the desktop app tracks programs itself.
 
+### The small window
+
+`/small-window` (`SmallWindowScreen`) is a page without the header, outside `App`. The desktop app shows it in a window that stays on top (`App/src/small_window.rs`), and `openSmallWindow` from `utils/smallWindow.ts` opens it. It shows the session timer, the problem timer, or the tracked program (`GET /api/play-sessions/current`), all in the layout `SmallTimer`. It has place for a title, a time, a line, and one row of buttons, so put forms in the main window: `openInMainWindow` opens a page there, and `window.openPage` of `App.tsx` does it without a reload.
+
 ## Domain rules
 
 The server in `Server/` owns these rules. `Server/README.md` names the module of each one.

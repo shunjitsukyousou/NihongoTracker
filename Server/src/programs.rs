@@ -31,6 +31,9 @@ const MAX_TEXT: usize = 2048;
 /// The most characters that one request can add. A reader needs hours for them.
 const MAX_CHARACTERS: u64 = 100_000;
 
+/// The tracker steps every second. A program without a step for this time has no focus now.
+const COUNTS_NOW_SECONDS: i64 = 3;
+
 /// The type of a program without a title of the database. The user gives its name and log type.
 pub const CUSTOM: &str = "custom";
 const MAX_NAME: usize = 200;
@@ -487,6 +490,16 @@ impl Tracker {
         sessions.sort_by(|a, b| text(&b["startedAt"]).cmp(&text(&a["startedAt"])));
         sessions
     }
+
+    /// The open session that had the focus last. `counts` tells if its time runs now.
+    pub fn current(&self, store: &Store, now: DateTime<Utc>) -> Option<Value> {
+        let open = self.open.values().filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
+        let session = open.max_by_key(|session| last_seen(session))?;
+        let counts = last_seen(session).is_some_and(|seen| now - seen <= Duration::seconds(COUNTS_NOW_SECONDS));
+        let mut current = with_language(store, shown(session));
+        current["counts"] = json!(counts);
+        Some(current)
+    }
 }
 
 impl Tracker {
@@ -640,6 +653,23 @@ mod tests {
         // The next focus starts a new session.
         tracker.step(&mut store, Some(&window("game.exe")), later, 1.0).unwrap();
         assert_eq!(tracker.sessions(&store).len(), 2);
+    }
+
+    #[test]
+    fn gives_the_session_that_had_the_focus_last() {
+        let mut store = store_with_program("game.exe");
+        link(&mut store, "vn", "v2", &json!({ "path": full("/games/other.exe") })).unwrap();
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        assert!(tracker.current(&store, start).is_none());
+        tracker.step(&mut store, Some(&window("game.exe")), start, 60.0).unwrap();
+        tracker.step(&mut store, Some(&window("other.exe")), start + Duration::seconds(60), 5.0).unwrap();
+        let current = tracker.current(&store, start + Duration::seconds(61)).unwrap();
+        assert_eq!((&current["mediaId"], &current["seconds"], &current["counts"]), (&json!("v2"), &json!(5), &json!(true)));
+        let current = tracker.current(&store, start + Duration::seconds(90)).unwrap();
+        assert_eq!(current["counts"], false);
+        discard_session(&mut store, current["_id"].as_str().unwrap()).unwrap();
+        assert_eq!(tracker.current(&store, start + Duration::seconds(90)).unwrap()["mediaId"], "v1");
     }
 
     #[test]

@@ -80,6 +80,7 @@ const LogCheckScreen = lazy(() => import('./screens/LogCheckScreen.tsx'));
 const DeletedLogsScreen = lazy(() => import('./screens/DeletedLogsScreen.tsx'));
 const BringBackScreen = lazy(() => import('./screens/BringBackScreen.tsx'));
 const SessionTimerScreen = lazy(() => import('./screens/SessionTimerScreen.tsx'));
+const SmallWindowScreen = lazy(() => import('./screens/SmallWindowScreen.tsx'));
 const MediaDetails = lazy(() => import('./screens/MediaDetails.tsx'));
 const MediaHeader = lazy(() => import('./components/MediaHeader.tsx'));
 const NotFound = lazy(() => import('./screens/NotFound.tsx'));
@@ -132,6 +133,8 @@ const router = createBrowserRouter(
       element={<RootLayout />}
       errorElement={<RouteErrorBoundary />}
     >
+      {/* The small window has no header and no navigation. */}
+      <Route path="small-window" element={<SmallWindowScreen />} />
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<Dashboard />} />
         <Route path="login" element={<Navigate to="/" replace />} />

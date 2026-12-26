@@ -124,6 +124,12 @@ async fn sessions(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().sessions(&store)))
 }
 
+/// The session that the small window shows, or null.
+async fn current(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(app.tracker().current(&store, Utc::now()).unwrap_or(Value::Null))
+}
+
 /// Adds the characters that a texthooker on this computer read. The user still logs the session.
 async fn add_characters(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let store = app.store();
@@ -150,6 +156,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/play-sessions", get(sessions))
+        .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))
         .route("/play-sessions/{id}", delete(discard))
         .layer(from_fn(only_this_computer))

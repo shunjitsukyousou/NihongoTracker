@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod background;
+mod small_window;
 
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, PoisonError};
@@ -130,6 +131,21 @@ fn open_outside(app: &AppHandle, url: &Url) {
     }
 }
 
+/// Opens a page of the app in the main window, and each other page in the browser.
+fn open_link(app: &AppHandle, url: &Url) {
+    if is_app_url(url) {
+        background::show_page(app, url.clone());
+    } else {
+        open_outside(app, url);
+    }
+}
+
+/// Opens a page without a reload, so an open form can ask before it goes away.
+fn go_to(window: &WebviewWindow, url: &Url) {
+    let path = serde_json::json!(&url[url::Position::BeforePath..]);
+    let _ = window.eval(format!("(window.openPage ?? ((path) => location.assign(path)))({path})"));
+}
+
 fn frontend_folder(app: &AppHandle) -> Option<PathBuf> {
     let bundled = app.path().resource_dir().ok().map(|folder| folder.join("frontend"));
     if let Some(folder) = bundled.filter(|folder| folder.join("index.html").is_file()) {
@@ -144,12 +160,18 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(WINDOW)
 }
 
-fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+/// Creates the main window with a page of the app, or with Home.
+fn create_window(app: &AppHandle, page: Option<Url>) -> tauri::Result<WebviewWindow> {
     let for_navigation = app.clone();
     let for_new_window = app.clone();
     let started = START_PAGE.get().cloned();
-    let page = started.clone().map_or_else(|| WebviewUrl::App("index.html".into()), WebviewUrl::External);
-    let window = WebviewWindowBuilder::new(app, WINDOW, page)
+    let page = page.or_else(|| started.clone()).map_or_else(|| WebviewUrl::App("index.html".into()), WebviewUrl::External);
+    let builder = WebviewWindowBuilder::new(app, WINDOW, page);
+    // macOS has one menu for the whole app. On the other systems, a menu of the app would also be in
+    // the small window.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.menu(app.state::<MainMenu>().0.clone());
+    let window = builder
         .title("NihongoTracker")
         .inner_size(1280.0, 860.0)
         .min_inner_size(420.0, 480.0)
@@ -162,6 +184,10 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             false
         })
         .on_new_window(move |url, _features| {
+            if small_window::is_page(&url) {
+                small_window::show(&for_new_window);
+                return NewWindowResponse::Deny;
+            }
             if is_app_url(&url) {
                 return NewWindowResponse::Allow;
             }
@@ -175,6 +201,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     }
     Ok(window)
 }
+
+struct MainMenu(Menu<tauri::Wry>);
 
 fn create_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let start = CheckMenuItem::with_id(app, "start", background::START_LABEL, true, false, None::<&str>)?;
@@ -216,6 +244,7 @@ fn create_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &MenuItem::with_id(app, "forward", "Forward", true, Some("Alt+Right"))?,
             &MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?,
             &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "timer", background::TIMER_LABEL, true, None::<&str>)?,
             &PredefinedMenuItem::fullscreen(app, None)?,
             &MenuItem::with_id(app, "devtools", "Developer tools", true, Some("CmdOrCtrl+Shift+I"))?,
         ],
@@ -228,6 +257,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => background::show_window(app),
         "start" => background::toggle_start(app),
+        "timer" => small_window::show(app),
         "quit" => background::quit(app),
         "settings" => {
             let file = settings_file();
@@ -421,8 +451,13 @@ fn main() {
         .manage(UpdateCheck::default())
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } if background::hide_window(window.app_handle()) => {
-                api.prevent_close();
+            WindowEvent::CloseRequested { api, .. } if window.label() == WINDOW => {
+                if background::hide_window(window.app_handle()) {
+                    api.prevent_close();
+                } else {
+                    // The app then stops, and it cannot stop while another window is open.
+                    small_window::close(window.app_handle());
+                }
             }
             WindowEvent::Focused(true) => {
                 let app = window.app_handle().clone();
@@ -433,9 +468,12 @@ fn main() {
         .setup(|app| {
             problems::set_version(&app.package_info().version.to_string());
             background::set_up(app.handle());
-            app.set_menu(create_menu(app.handle())?)?;
+            let menu = create_menu(app.handle())?;
+            #[cfg(target_os = "macos")]
+            app.set_menu(menu.clone())?;
+            app.manage(MainMenu(menu));
             if !background::starts_hidden(app.handle()) {
-                create_window(app.handle())?;
+                create_window(app.handle(), None)?;
             }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -451,7 +489,10 @@ fn main() {
         // The last window closed. The other exits come after the server stopped.
         RunEvent::ExitRequested { code: None, api, .. } => {
             api.prevent_exit();
-            background::quit(app);
+            // With the tray, this was the small window, because the main window only hides.
+            if !background::has_tray(app) {
+                background::quit(app);
+            }
         }
         // Windows shuts down. After `quit`, no server runs here anymore.
         RunEvent::Exit => {
