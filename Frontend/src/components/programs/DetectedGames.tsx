@@ -1,18 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { Gamepad2 } from 'lucide-react';
 import Button from '../ui/Button';
 import TitleSearch from './TitleSearch';
 import type { SearchResultType } from '../../types';
 import {
-  getDetectedGamesFn,
   saveCustomProgramFn,
   saveProgramFn,
   type IDetectedGame,
   type IProgram,
 } from '../../api/programsApi';
-import { useProgramStatus } from '../../hooks/useProgramStatus';
+import { useDetectedGames } from '../../hooks/useDetectedGames';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatPlayTime } from '../../utils/playTime';
 
@@ -98,16 +97,8 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
 
 /** Games that had the focus but have no linked program. One confirmation links them. */
 export default function DetectedGames() {
-  const status = useProgramStatus();
-  const detected = useQuery({
-    queryKey: ['programs', 'detected'],
-    queryFn: getDetectedGamesFn,
-    enabled: Boolean(status?.tracking),
-    refetchInterval: 15_000,
-  });
-
-  const games = detected.data ?? [];
-  if (!status?.tracking || games.length === 0) return null;
+  const games = useDetectedGames();
+  if (games.length === 0) return null;
 
   return (
     <section className="card surface border-primary/40 md:col-span-2">

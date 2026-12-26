@@ -1,23 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { NotebookPen } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getAnkiOverviewFn, updateAnkiDeckFn } from '../../api/ankiApi';
 import { discardPlaySessionFn, getPlaySessionsFn, type IPlaySession } from '../../api/programsApi';
 import { createLogOnceFn } from '../../api/trackerApi';
-import { useProgramStatus } from '../../hooks/useProgramStatus';
+import { useUnloggedTime } from '../../hooks/useUnloggedTime';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { invalidateChangedLogs, invalidateLogScreenQueries } from '../../utils/logQueryInvalidation';
 import { confirmOddLogs, oddReasons, oddText } from '../../utils/oddLog';
 import { formatPlayTime } from '../../utils/playTime';
 import { plural } from '../../utils/plural';
-import { deckToLog, hasReviewTime, newestDecks, sessionToLog, type TimeToLog, type WaitingDeck } from '../../utils/timeToLog';
+import { deckToLog, newestDecks, sessionToLog, type TimeToLog, type WaitingDeck } from '../../utils/timeToLog';
 import AnkiTime from '../anki/AnkiTime';
 import PlaySessions from '../programs/PlaySessions';
 import Button from '../ui/Button';
-
-/** Anki answers slowly while it is busy, so each visit of Home does not ask it again. */
-const ANKI_STALE_TIME = 2 * 60_000;
 
 const toLogs = (sessions: IPlaySession[], decks: WaitingDeck[]) => [
   ...sessions.map(sessionToLog).filter((item) => item !== null),
@@ -29,22 +26,7 @@ const totalTime = (items: TimeToLog[]) =>
 
 /** The measured time without a log: the play time of the programs, and the reviews of Anki. */
 export default function UnloggedTime() {
-  const status = useProgramStatus();
-  const { data: sessions = [] } = useQuery({
-    queryKey: ['programs', 'sessions'],
-    queryFn: getPlaySessionsFn,
-    enabled: Boolean(status?.tracking),
-    refetchInterval: 30_000,
-  });
-  // Without an answer, Home shows no Anki time. The Anki page and the check-up tell why.
-  const { data: anki } = useQuery({
-    queryKey: ['anki'],
-    queryFn: getAnkiOverviewFn,
-    staleTime: ANKI_STALE_TIME,
-    retry: false,
-    meta: { silentError: true },
-  });
-  const decks = (anki?.decks ?? []).filter(hasReviewTime);
+  const { sessions, decks } = useUnloggedTime();
   return (
     <>
       <LogAll sessions={sessions} decks={decks} />
