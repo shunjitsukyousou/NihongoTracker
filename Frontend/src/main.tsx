@@ -19,49 +19,8 @@ import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
 import { installToastDefaults } from './utils/toastDefaults';
 import { readScannedCode } from './utils/pairingCode';
-import {
-  applyAppTheme,
-  getSelectedCustomTheme,
-  isCustomTheme,
-} from './utils/appTheme';
-import type { ICustomTheme } from './types';
 import { loadLocalOwnerFn } from './api/trackerApi';
 import { useUserDataStore } from './store/userData';
-
-function resolveInitialTheme() {
-  if (typeof window === 'undefined') {
-    return 'dark';
-  }
-
-  const savedTheme = localStorage.getItem('theme') || 'system';
-
-  if (savedTheme === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
-  }
-
-  return savedTheme;
-}
-
-if (typeof document !== 'undefined') {
-  let palette: ICustomTheme | undefined;
-  if (localStorage.getItem('theme') === 'custom') {
-    try {
-      const savedUser = JSON.parse(localStorage.getItem('userData') || '{}')
-        ?.state?.user;
-      palette = getSelectedCustomTheme(savedUser?.settings);
-    } catch {
-      /* Ignore malformed saved state. */
-    }
-  }
-  applyAppTheme(
-    localStorage.getItem('theme') === 'custom' && isCustomTheme(palette)
-      ? 'custom'
-      : resolveInitialTheme(),
-    palette,
-  );
-}
 
 if (typeof window !== 'undefined') {
   setupChunkLoadRecoveryListeners();

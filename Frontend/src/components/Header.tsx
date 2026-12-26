@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   User,
@@ -28,44 +28,17 @@ import NotificationBell from './NotificationBell';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import UserAvatar from './UserAvatar';
 import { useAutoHideHeader } from '../hooks/useAutoHideHeader';
+import { keybindingKeys, useKeybindings } from '../hooks/useKeybindings';
 import { currentKeys, useKeys } from '../hooks/useKeys';
 import { useProgramStatus } from '../hooks/useProgramStatus';
 import type { PageKey } from '../utils/keys';
 import { formatBadgeCount } from '../utils/notifications';
 
-type ThemeMode = 'dark' | 'light' | 'system' | 'custom';
-
-const normalizeThemeMode = (theme: string | null | undefined): ThemeMode => {
-  if (
-    theme === 'dark' ||
-    theme === 'light' ||
-    theme === 'system' ||
-    theme === 'custom'
-  ) {
-    return theme;
-  }
-
-  return 'system';
-};
-
-const resolveThemeForDocument = (theme: ThemeMode) => {
-  const selectedTheme = theme || 'system';
-
-  if (selectedTheme === 'system') {
-    if (typeof window !== 'undefined') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-
-    return true;
-  }
-
-  return selectedTheme !== 'light';
-};
-
 function Header() {
   const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [listedKeys, setListedKeys] = useState<PageKey[] | null>(null);
@@ -74,14 +47,6 @@ function Header() {
     suspended: isSearchOpen,
     resetKey: pathname,
   });
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    if (typeof window !== 'undefined') {
-      return normalizeThemeMode(localStorage.getItem('theme'));
-    }
-
-    return 'system';
-  });
-
   const equippedFrame = user?.customization?.avatarFrame;
 
   const totalCount = useNotificationCount();
@@ -95,38 +60,18 @@ function Header() {
     }
   }
 
-  useEffect(() => {
-    const onThemeChange = (e: CustomEvent) => {
-      setThemeMode(normalizeThemeMode(e.detail as string | null | undefined));
-    };
-    window.addEventListener('themeChange', onThemeChange as EventListener);
-    return () =>
-      window.removeEventListener('themeChange', onThemeChange as EventListener);
-  }, []);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const onSystemThemeChange = () => {
-      if (themeMode === 'system') {
-        document.documentElement.setAttribute(
-          'data-theme',
-          resolveThemeForDocument('system') ? 'dark' : 'light',
-        );
-      }
-    };
-
-    mediaQuery.addEventListener('change', onSystemThemeChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', onSystemThemeChange);
-    };
-  }, [themeMode]);
-
-  useKeys([
-    { key: 'mod+k', name: 'Search', everywhere: true, run: () => setIsSearchOpen((prev) => !prev) },
-    { key: '?', name: 'Keyboard shortcuts', everywhere: true, run: () => setListedKeys(currentKeys()) },
-  ]);
+  const openLogForm = (path: string) => {
+    // An open dialog can hold a draft.
+    if (pathname !== path && !document.querySelector('dialog[open]')) navigate(path);
+  };
+  const actions = {
+    search: () => setIsSearchOpen((previous) => !previous),
+    languageLog: () => openLogForm('/log'),
+    stemLog: () => openLogForm('/stem/log'),
+  };
+  useKeybindings(actions);
+  const listKeys = () => setListedKeys([...keybindingKeys(actions), ...currentKeys()]);
+  useKeys([{ key: '?', name: 'Keyboard shortcuts', everywhere: true, run: listKeys }]);
 
   if (!user) return null;
 

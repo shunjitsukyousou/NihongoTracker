@@ -56,13 +56,14 @@ test('logs the play time and the Anki time with one press', async ({ page, reque
   await expect(page.getByText('2 logs saved, 40 min')).toBeVisible();
   await expect(bar).toHaveCount(0);
 
-  const logs: { description: string; time: number; startedAt?: string }[] = await (await request.get('/api/users/learner/logs')).json();
+  const logs: { type: string; description: string; time: number; startedAt?: string }[] = await (await request.get('/api/users/learner/logs')).json();
   expect(logs.map(({ description, time }) => `${description} ${time}`).sort()).toEqual([
-    'Anki: Mining 15',
     'Game one 60',
     'Game three 10',
     'Game two 30',
+    'Mining 15',
   ]);
+  expect(logs.find(({ description }) => description === 'Mining')?.type).toBe('anki');
   expect(logs.find(({ description }) => description === 'Game one')?.startedAt).toBe('2026-12-20T10:00:00.000Z');
 });
 

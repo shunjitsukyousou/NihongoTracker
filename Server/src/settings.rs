@@ -7,7 +7,6 @@ use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
-use crate::customization::is_color;
 use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
 use crate::languages;
@@ -34,13 +33,6 @@ const PROFILE_WIDGETS: [&str; 9] = [
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
 const HOME_BLOCKS: [&str; 7] = ["today", "waiting", "continue", "activity", "month", "onThisDay", "levelPicks"];
-/// Keep this list aligned with the themes in the frontend.
-const BASE_THEMES: [&str; 19] = [
-    "light", "dark", "winter", "cupcake", "bumblebee", "emerald", "corporate", "valentine", "garden", "cmyk", "retro",
-    "forest", "synthwave", "halloween", "dracula", "night", "dim", "sunset", "abyss",
-];
-const THEME_COLORS: [&str; 5] = ["background", "foreground", "primary", "secondary", "accent"];
-const MAX_THEMES: usize = 10;
 const MAX_FAVORITES: usize = 50;
 const MAX_FAVORITE_NOTE: usize = 500;
 
@@ -361,59 +353,6 @@ pub fn hidden_recent_media(store: &Store) -> Vec<Value> {
         }))
     };
     hidden.filter_map(Value::as_str).filter_map(report).collect()
-}
-
-fn read_themes(value: &Value) -> Option<Vec<Value>> {
-    let items = value.as_array().filter(|items| items.len() <= MAX_THEMES)?;
-    let (mut ids, mut names) = (HashSet::new(), HashSet::new());
-    let mut themes = Vec::new();
-    for item in items {
-        let (id, name) = (item["id"].as_str()?, item["name"].as_str()?.trim());
-        let valid_id = (1..=64).contains(&id.len())
-            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
-        let valid_name = !name.is_empty() && length(name) <= 40;
-        if !valid_id || !valid_name || !ids.insert(id) || !names.insert(name.to_lowercase()) {
-            return None;
-        }
-        let mut theme = json!({ "id": id, "name": name });
-        for field in THEME_COLORS {
-            theme[field] = json!(item[field].as_str().filter(|color| is_color(color))?.to_lowercase());
-        }
-        themes.push(theme);
-    }
-    Some(themes)
-}
-
-fn base_theme(id: &str) -> Option<&str> {
-    id.strip_prefix("builtin:").filter(|name| BASE_THEMES.contains(name))
-}
-
-pub fn custom_themes(store: &mut Store, body: &Value) -> Result<Value> {
-    let profile_theme = &body["profileThemeId"];
-    let themes = read_themes(&body["themes"]).filter(|themes| {
-        let known = |id: &str| base_theme(id).is_some() || themes.iter().any(|theme| theme["id"] == id);
-        profile_theme.is_null() || profile_theme.as_str().is_some_and(known)
-    });
-    let Some(themes) = themes else {
-        return fail("customization.invalidValue", "Choose up to 10 named themes and a valid profile theme");
-    };
-    let change = user::change(store, |user| {
-        user["settings"]["customThemes"] = json!(themes);
-        user["settings"]["profileThemeId"] = profile_theme.clone();
-    });
-    store.apply(vec![change])?;
-    Ok(json!({ "themes": themes, "profileThemeId": profile_theme }))
-}
-
-/// The theme of the profile page: the colors of a saved theme, or the name of a built-in one.
-pub fn profile_theme(store: &Store) -> Option<(&'static str, Value)> {
-    let settings = &owner(store)["settings"];
-    let id = settings["profileThemeId"].as_str()?;
-    if let Some(name) = base_theme(id) {
-        return Some(("profileBaseTheme", json!(name)));
-    }
-    let theme = settings["customThemes"].as_array()?.iter().find(|theme| theme["id"] == id)?;
-    Some(("profileTheme", pick(theme, &THEME_COLORS)))
 }
 
 /// The favorites with their titles. The title is null when no source has it.

@@ -6,15 +6,15 @@ use serde_json::{json, Value};
 
 use crate::day::DayRule;
 use crate::languages;
-use crate::log::{category, date_text, positive, Category, Log};
+use crate::log::{category, date_text, positive, Category, Log, ANKI};
 use crate::media;
 use crate::stats::{has_episode_time, minutes, number, user_stats};
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
 
 /// The charts show the types in this order.
-pub const TYPES: [&str; 12] = [
-    "light-novel", "reading", "anime", "vn", "game", "video", "tv show", "movie", "manga", "audio", "book", "other",
+pub const TYPES: [&str; 13] = [
+    "light-novel", "reading", "anime", "vn", "game", "video", "tv show", "movie", "manga", "audio", "book", ANKI, "other",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

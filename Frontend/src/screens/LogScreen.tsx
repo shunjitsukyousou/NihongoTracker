@@ -920,7 +920,7 @@ function LogScreen() {
     // Prepare media data based on log type
     let mediaData = undefined;
 
-    if (logData.type !== 'video' && logData.type !== 'audio') {
+    if (logData.type !== 'video' && logData.type !== 'audio' && logData.type !== 'anki') {
       // Regular AniList content
       mediaData = {
         contentId: logData.mediaId,
@@ -1087,6 +1087,7 @@ function LogScreen() {
     'light-novel',
     'reading',
     'audio',
+    'anki',
     'manga',
     'movie',
     'book',
@@ -1561,7 +1562,7 @@ function LogScreen() {
                           <Field
                             label="Time Spent"
                             aside={
-                              ['video', 'audio', 'movie'].includes(
+                              ['video', 'audio', 'anki', 'movie'].includes(
                                 logData.type || ''
                               ) && (
                                 <span className="text-warning">

@@ -6,6 +6,7 @@ import {
   GamepadDirectional,
   MonitorPlay,
   Play,
+  SquareStack,
   Video,
   Volume2,
   type LucideIcon,
@@ -28,6 +29,7 @@ const ICONS: Record<LogType, LucideIcon> = {
   movie: Clapperboard,
   'tv show': MonitorPlay,
   book: BookOpen,
+  anki: SquareStack,
   other: Ellipsis,
 };
 

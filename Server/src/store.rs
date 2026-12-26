@@ -10,13 +10,13 @@ use serde_json::Value;
 use crate::cache::Cache;
 use crate::error::Result;
 use crate::languages;
-use crate::log::{date_text, Log};
+use crate::log::{date_text, Log, ANKI};
 use crate::media;
 use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -314,11 +314,29 @@ impl Store {
                 self.rename_owner(&local, &shared)?;
             }
         }
+        // The backup can be from before the Anki type.
+        self.convert_anki_logs()?;
         // The other computers must get the data of the backup, and lose the records that it does not have.
         if self.journal.is_some() {
             self.journal_all(true)?;
         }
         Ok(())
+    }
+
+    /// Older versions saved the time of Anki decks as `other` logs, which give no XP. Their description
+    /// starts with "Anki:". This gives them the Anki type and its XP.
+    fn convert_anki_logs(&mut self) -> Result<()> {
+        let old = self.logs.values().filter(|log| log.kind == "other" && log.description.starts_with("Anki:"));
+        let changes = old
+            .map(|before| {
+                let mut log = Log { kind: ANKI.into(), updated_at: chrono::Utc::now(), ..before.clone() };
+                let (xp, breakdown) = crate::xp::for_edited_log(self, before, &log);
+                log.xp = xp;
+                log.xp_breakdown = Some(breakdown);
+                Change::PutLog(Box::new(log))
+            })
+            .collect();
+        self.apply(changes)
     }
 
     fn copy_tables(&mut self) -> Result<()> {
@@ -370,7 +388,8 @@ impl Store {
                 // The stamps make a second read safe.
                 tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
             }
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            // The step to 7 needs the whole store, so it sets its version after it.
+            tx.pragma_update(None, "user_version", 6)?;
             tx.commit()?;
         }
         // An update starts the program again, so this version may know the records that the last
@@ -390,6 +409,10 @@ impl Store {
         if let Some(device) = store.sync_info("device").filter(|_| store.sync_info("journal").is_some()) {
             let newest: Option<String> = store.db.query_row("SELECT max(stamp) FROM sync_stamps", [], |row| row.get(0))?;
             store.journal = Some(Journal { device, last: newest.as_deref().map_or(0, stamp_time) });
+        }
+        if version < 7 {
+            store.convert_anki_logs()?;
+            store.db.pragma_update(None, "user_version", 7)?;
         }
         Ok(store)
     }
@@ -1121,6 +1144,40 @@ mod tests {
         let entry = serde_json::json!({ "t": "doc", "kind": "reaction", "id": "b", "s": "2-d", "b": {} });
         assert_eq!(store.apply_remote(&[entry]).unwrap(), 0, "an older computer can still send likes");
         assert!(store.db.query_row("SELECT 1 FROM documents WHERE kind = 'reaction'", [], |_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn gives_old_anki_logs_their_type_and_xp() {
+        let folder = std::env::temp_dir().join(format!("nihongotracker-anki-test-{}", crate::log::new_id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (path, backup) = (folder.join("nihongotracker.db"), folder.join("backup.db"));
+        let log = |id: &str, kind: &str, description: &str| {
+            let log = Log { id: id.into(), kind: kind.into(), description: description.into(), time: Some(60.0), ..Log::default() };
+            Change::PutLog(Box::new(log))
+        };
+        let found = |store: &Store, id: &str| store.log(id).map(|log| (log.kind.clone(), log.xp)).unwrap();
+        {
+            let mut store = Store::open(&path).unwrap();
+            store.start_journal("d").unwrap();
+            store.apply(vec![log("a", "other", "Anki: Mining"), log("b", "other", "Class"), log("c", "audio", "Anki: talk")]).unwrap();
+            store.db.pragma_update(None, "user_version", 6).unwrap();
+            store.copy_to(&backup).unwrap();
+        }
+        let mut store = Store::open(&path).unwrap();
+        assert_eq!(found(&store, "a"), ("anki".into(), 135));
+        assert_eq!(found(&store, "b"), ("other".into(), 0));
+        assert_eq!(found(&store, "c"), ("audio".into(), 0));
+        assert_eq!(store.sync_pending_count(), 4, "the other computers get only the changed log");
+
+        let Change::PutLog(own) = log("d", "other", "Anki: by choice") else { unreachable!() };
+        store.apply(vec![Change::PutLog(own)]).unwrap();
+        drop(store);
+        let mut store = Store::open(&path).unwrap();
+        assert_eq!(found(&store, "d").0, "other", "the update runs once");
+        store.replace_with(&backup).unwrap();
+        assert_eq!(found(&store, "a"), ("anki".into(), 135), "a restore of an old backup converts too");
+        drop(store);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

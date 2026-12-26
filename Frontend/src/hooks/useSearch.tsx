@@ -1,6 +1,7 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useDebounce } from './useDebounce';
+import { UNTITLED_TYPES } from '../utils/logTypes';
 import type { BookSource } from './useBookSource';
 import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
@@ -87,8 +88,9 @@ export default function useSearch(
     return descriptions[0].description;
   };
 
-  const baseEnabled = debouncedSearch.trim().length > 0 && type !== '';
-  const isEnabled = baseEnabled && (options?.enabled ?? true);
+  const hasTitles = type !== '' && !UNTITLED_TYPES.includes(type);
+  const isEnabled =
+    hasTitles && debouncedSearch.trim().length > 0 && (options?.enabled ?? true);
 
   const searchOnline = async () => {
       if (!debouncedSearch.trim() || !type) return [];
@@ -150,7 +152,7 @@ export default function useSearch(
     // Keep the last results visible while a new query is in flight so the
     // dropdown does not flash empty between keystrokes (book sources
     // can be slow).
-    placeholderData: keepPreviousData,
+    placeholderData: hasTitles ? keepPreviousData : undefined,
     retry: 1,
     staleTime: type === 'video' ? 5 * 60 * 1000 : 0, // Cache YouTube results for 5 minutes
   });

@@ -72,6 +72,7 @@ import {
 import { displayNameOf } from '../utils/displayName';
 import { invalidateChangedLogs } from '../utils/logQueryInvalidation';
 import { askAboutOddLog } from '../utils/oddLog';
+import { LOG_TYPE_OPTIONS, typeOptions } from '../utils/logTypes';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -190,7 +191,7 @@ function LogCard({
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const [isMoving, setIsMoving] = useState(false);
   // These types have no title on purpose.
-  const canMove = type !== 'audio' && type !== 'other';
+  const canMove = type !== 'audio' && type !== 'anki' && type !== 'other';
   const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
@@ -227,6 +228,9 @@ function LogCard({
     {}
   );
 
+  // The other forms do not offer the type "other", but a log that has it can keep it.
+  const editTypeOptions =
+    type === 'other' ? [...LOG_TYPE_OPTIONS, ...typeOptions(['other'])] : LOG_TYPE_OPTIONS;
   const typeConfig = mediaTypeConfig(type);
   const TypeIcon = typeConfig.icon;
   const typeLabel = typeConfig.label;
@@ -495,7 +499,7 @@ function LogCard({
         });
       }
     } else if (
-      (type === 'video' || type === 'audio' || type === 'movie') &&
+      ['video', 'audio', 'movie', 'anki', 'other'].includes(type) &&
       time
     ) {
       const timeStr = formatDuration(time);
@@ -503,7 +507,10 @@ function LogCard({
         label: 'Time',
         value: timeStr,
         icon: Clock,
-        tooltip: `${time} minutes of ${typeLabel.toLowerCase()} content`,
+        tooltip:
+          type === 'anki'
+            ? `${time} minutes of reviews`
+            : `${time} minutes of ${typeLabel.toLowerCase()} content`,
       });
     }
 
@@ -809,7 +816,7 @@ function LogCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
               {languageBadge}
-              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'other' && (
+              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'other' && (
                 <span className="badge badge-ghost badge-sm capitalize">{repeatWords(log.type).name}</span>
               )}
               <div
@@ -1452,7 +1459,7 @@ function LogCard({
                   <Field label="Type">
                     <DropdownSelect
                       className="select w-full"
-                      value={editData.type === 'other' ? '' : editData.type}
+                      value={editData.type}
                       onChange={(e) => {
                         const nextType = e.target.value as ILog['type'];
                         setEditData((prev) => ({
@@ -1478,42 +1485,11 @@ function LogCard({
                         }));
                       }}
                     >
-                      {editData.type === 'other' && (
-                        <option value="" disabled>
-                          Select the log type
+                      {editTypeOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
                         </option>
-                      )}
-                      <option value="light-novel">
-                        Light Novel
-                      </option>
-                      <option value="reading">
-                        Reading
-                      </option>
-                      <option value="anime">
-                        Anime
-                      </option>
-                      <option value="vn">Visual Novel</option>
-                      <option value="game">
-                        Video Game
-                      </option>
-                      <option value="video">
-                        Video
-                      </option>
-                      <option value="manga">
-                        Manga
-                      </option>
-                      <option value="book">
-                        Book
-                      </option>
-                      <option value="audio">
-                        Audio
-                      </option>
-                      <option value="movie">
-                        Movie
-                      </option>
-                      <option value="tv show">
-                        TV Show
-                      </option>
+                      ))}
                     </DropdownSelect>
                   </Field>
 
@@ -1718,7 +1694,6 @@ function LogCard({
                 className="btn btn-primary w-full sm:w-auto order-2 sm:order-1"
                 disabled={
                   loadingUpdateLog ||
-                  editData.type === 'other' ||
                   Object.keys(editErrors).length > 0
                 }
               >
