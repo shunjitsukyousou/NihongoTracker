@@ -1,63 +1,5 @@
-import type { AvatarFrame } from '../types';
-
-type EffectCanvas = HTMLCanvasElement;
-
-export function isProceduralFrame(frame?: AvatarFrame | null): boolean {
-  return frame === 'electric' || frame === 'petals';
-}
-
-export function drawProceduralFrame(
-  canvas: HTMLCanvasElement,
-  frame: AvatarFrame,
-  seconds: number,
-): void {
-  if (frame === 'petals')
-    updateSakuraCanvas(canvas, seconds * 0.54, [
-      '#ff94c2',
-      '#ffb8d9',
-      '#ffffff',
-    ]);
-  else if (frame === 'electric') drawElectric(canvas);
-}
-
-function drawElectric(canvas: HTMLCanvasElement): void {
-  // Use normal compositing to preserve transparency on Chromium GPU paths.
-  const ctx = canvas.getContext('2d', { alpha: true });
-  if (!ctx) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-  ctx.scale(canvas.width / 180, canvas.height / 180);
-  const colors = ['#00f2fe', '#a855f7'];
-  for (let layer = 0; layer < 2; layer++) {
-    const crest = layer === 0 ? 7 : 4;
-    const path = new Path2D();
-    for (let i = 0; i < 40; i++) {
-      const angle = (i / 40) * Math.PI * 2;
-      const jitter =
-        Math.random() < 0.22
-          ? Math.random() * crest * 0.7 + crest * 0.35
-          : (Math.random() - (layer === 0 ? 0.4 : 0.5)) *
-            crest *
-            (layer === 0 ? 0.45 : 0.5);
-      const radius = 64 + jitter;
-      const x = 90 + radius * Math.cos(angle);
-      const y = 90 + radius * Math.sin(angle);
-      if (i === 0) path.moveTo(x, y);
-      else path.lineTo(x, y);
-    }
-    path.closePath();
-    ctx.strokeStyle = colors[layer];
-    ctx.lineWidth = layer === 0 ? 2.2 : 1.4;
-    ctx.lineJoin = 'bevel';
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = layer === 0 ? 1 : 0.85;
-    ctx.shadowColor = colors[layer];
-    ctx.shadowBlur = layer === 0 ? 10 : 3;
-    ctx.stroke(path);
-    ctx.shadowBlur = 4;
-    ctx.stroke(path);
-  }
-  ctx.restore();
+export function drawPetals(canvas: HTMLCanvasElement, seconds: number): void {
+  updateSakuraCanvas(canvas, seconds * 0.54, ['#ff94c2', '#ffb8d9', '#ffffff']);
 }
 
 const SAKURA_PETAL_PRESETS = [
@@ -178,7 +120,7 @@ function initSakuraPollen() {
 }
 
 function updateSakuraCanvas(
-  canvas: EffectCanvas,
+  canvas: HTMLCanvasElement,
   time: number,
   colors: string[],
   orbitRadius = 66,

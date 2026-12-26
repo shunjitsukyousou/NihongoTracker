@@ -5,51 +5,12 @@ import { useAchievementRevealStore } from './achievementReveal';
 import { useLogCelebrationStore } from './logCelebration';
 import { stopSessionTimer } from './sessionTimer';
 import { ILoginResponse } from '../types';
-import {
-  applyAppTheme,
-  FREE_THEMES,
-  getSelectedCustomTheme,
-} from '../utils/appTheme';
 
 function clearAccountState() {
   queryClient.clear();
   useAchievementRevealStore.setState({ queue: [], suspended: false });
   useLogCelebrationStore.setState({ pending: null });
 }
-
-const resolveThemeForDocument = (theme: string) => {
-  if (theme === 'system') {
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-    ) {
-      return 'dark';
-    }
-
-    return 'light';
-  }
-
-  return theme;
-};
-
-const resetThemesForLoggedOutUser = () => {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return;
-  }
-
-  const currentTheme = localStorage.getItem('theme');
-  const nextTheme =
-    currentTheme && FREE_THEMES.includes(currentTheme) ? currentTheme : 'system';
-
-  localStorage.setItem('theme', nextTheme);
-  localStorage.removeItem('customThemeId');
-  document.documentElement.setAttribute(
-    'data-theme',
-    resolveThemeForDocument(nextTheme),
-  );
-  applyAppTheme(nextTheme);
-  window.dispatchEvent(new CustomEvent('themeChange', { detail: nextTheme }));
-};
 
 type userDataState = {
   user: ILoginResponse | null;
@@ -84,39 +45,17 @@ export const useUserDataStore = create(
       user: null,
       setUser: (user: ILoginResponse) => {
         if (useUserDataStore.getState().user?._id !== user._id) clearAccountState();
-        // Preserve current theme when setting user data
-        const currentTheme = localStorage.getItem('theme') || 'system';
         set((state) => ({ user: mergeUserState(state.user, user) }));
-        const currentUser = useUserDataStore.getState().user;
-        const nextTheme =
-          currentTheme === 'custom' &&
-          !getSelectedCustomTheme(currentUser?.settings)
-            ? 'system'
-            : currentTheme;
-        if (nextTheme !== currentTheme)
-          localStorage.setItem('theme', nextTheme);
-
-        // Restore theme if it was changed during user update
-        if (typeof document !== 'undefined') {
-          applyAppTheme(nextTheme, getSelectedCustomTheme(currentUser?.settings));
-          if (nextTheme !== currentTheme) {
-            window.dispatchEvent(
-              new CustomEvent('themeChange', { detail: nextTheme }),
-            );
-          }
-        }
       },
       logout: () => {
         stopSessionTimer();
         clearAccountState();
         set({ user: null });
-        resetThemesForLoggedOutUser();
         useUserDataStore.persist.clearStorage();
       },
       handleTokenExpiration: () => {
         clearAccountState();
         set({ user: null });
-        resetThemesForLoggedOutUser();
         useUserDataStore.persist.clearStorage();
       },
     }),

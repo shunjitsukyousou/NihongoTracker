@@ -67,7 +67,7 @@ describe('deckToLog', () => {
   it('saves the review time in the language of the deck', () => {
     const item = deckToLog(deck({ language: 'zh' }));
     expect(item).toMatchObject({ key: 'anki:d1:100', id: 'd1', until: 300 });
-    expect(item.log).toMatchObject({ type: 'other', description: 'Anki: 日本語', time: 2, language: 'zh' });
+    expect(item.log).toMatchObject({ type: 'anki', description: '日本語', mediaTitle: '日本語', time: 2, language: 'zh' });
   });
 });
 

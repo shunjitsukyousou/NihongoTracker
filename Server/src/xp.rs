@@ -4,7 +4,7 @@ use chrono::{DateTime, Duration, Utc};
 
 use crate::languages;
 use crate::level::continuous_level;
-use crate::log::{category, positive, Category, Log, XpBreakdown};
+use crate::log::{category, positive, Category, Log, XpBreakdown, ANKI};
 use crate::store::Store;
 
 pub const FORMULA_VERSION: i64 = 3;
@@ -114,6 +114,8 @@ fn episode_minutes(amounts: &Amounts) -> Option<f64> {
 /// Returns the minutes that count and whether characters prove them.
 fn credited_minutes(amounts: &Amounts, speed: Option<f64>) -> (f64, bool) {
     match category(amounts.kind) {
+        // The time counts for the main level and the language, but not for reading or listening.
+        None if amounts.kind == ANKI => (positive(amounts.time).unwrap_or(0.0), false),
         None => (0.0, false),
         Some(Category::Listening) => {
             (positive(amounts.time).or_else(|| episode_minutes(amounts)).unwrap_or(0.0), false)

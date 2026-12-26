@@ -5,7 +5,7 @@ test('lists the keys of the page', async ({ page }) => {
   await page.getByRole('button', { name: 'Search' }).waitFor();
   await page.keyboard.press('?');
   const list = page.getByRole('dialog', { includeHidden: false }).filter({ hasText: 'Keyboard shortcuts' });
-  await expect(list.getByRole('region', { name: 'Every page' })).toContainText('Search');
+  await expect(list.getByRole('region', { name: 'Every page' })).toContainText(/Search.*New language log.*New STEM log/s);
   await expect(list.getByRole('region', { name: 'This page' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);

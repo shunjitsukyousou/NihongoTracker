@@ -398,9 +398,14 @@ pub fn list(folder: &Path) -> Value {
     found.into_iter().map(|(_, backup)| backup).collect()
 }
 
-/// Reads one of the backups in `list`. Another name gives an error, so a request cannot read other files.
+/// Reads one of the backups in `list`. Another name gives an error, so a request cannot reach other files.
 pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
     fs::read(saved_path(folder, name)?).map_err(internal)
+}
+
+pub fn delete_saved(folder: &Path, name: &str) -> Result<()> {
+    let path = saved_path(folder, name)?;
+    fs::remove_file(path).map_err(|error| ApiError::new("common.internal", 500, format!("Could not delete the backup: {error}")))
 }
 
 fn saved_path(folder: &Path, name: &str) -> Result<PathBuf> {
@@ -657,7 +662,13 @@ mod tests {
         assert_eq!(other.logs().count(), 1);
         for wrong in ["mine.ntbackup", "../nihongotracker.db", "weekly-2026-01-01.ntbackup"] {
             assert_eq!(read_saved(&data, wrong).unwrap_err().code, "backup.notFound");
+            assert_eq!(delete_saved(&data, wrong).unwrap_err().code, "backup.notFound");
         }
+        assert!(data.join(UPDATE_FOLDER).join("mine.ntbackup").exists());
+        for name in [weeks[1].as_str(), "before-update-2026-01-05-100000-000-v3-1.ntbackup"] {
+            delete_saved(&data, name).unwrap();
+        }
+        assert_eq!(names(), [&weeks[0], &weeks[2], &weeks[3]].map(String::as_str));
     }
 
     #[test]

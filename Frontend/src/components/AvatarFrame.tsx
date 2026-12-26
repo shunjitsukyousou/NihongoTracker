@@ -1,14 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { AvatarFrame as Frame, IUserCustomization } from '../types';
 import {
   getAvatarFrameClass,
   getAvatarFrameStyle,
   hasAvatarFrame,
 } from '../utils/customization';
-import {
-  drawProceduralFrame,
-  isProceduralFrame,
-} from '../utils/proceduralAvatarFrames';
+import { drawPetals } from '../utils/petalsAvatarFrame';
 import {
   isDecorativeFrame,
   mountAvatarFrameLayers,
@@ -45,7 +42,6 @@ export default function AvatarFrame({
   const wrapper = useRef<HTMLSpanElement>(null);
   const overlay = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const textPathId = useId();
   const constellationColor = frame === 'constellations'
     ? getConstellationColor(customization?.frameColor1)
     : undefined;
@@ -63,8 +59,7 @@ export default function AvatarFrame({
       const elapsed = previous ? now - previous : 0;
       if (!previous || elapsed >= 28) {
         seconds += Math.min(elapsed, 50) / 1000;
-        if (canvas.current && frame)
-          drawProceduralFrame(canvas.current, frame, seconds);
+        if (canvas.current) drawPetals(canvas.current, seconds);
         previous = now;
       }
       tick = requestAnimationFrame(paint);
@@ -91,30 +86,13 @@ export default function AvatarFrame({
       host.hidden = reducedMotion.matches;
     };
     const resize = () => {
-      const referenceScale = container.clientWidth / 130;
-      const glow =
-        frame === 'gradient'
-          ? 15
-          : frame === 'segmented'
-            ? 14
-            : frame === 'rainbow'
-              ? 16
-              : 12;
-      container.style.setProperty(
-        '--frame-glow-radius',
-        `${referenceScale * glow}px`
-      );
-      container.style.setProperty(
-        '--frame-effect-scale',
-        String(container.clientWidth / 120)
-      );
       if (scene && host) {
         if ('resize' in scene) scene.resize();
         else scene.root.style.transform = `scale(${host.clientWidth / 240})`;
       }
-      if (canvas.current && frame) {
+      if (canvas.current) {
         resizeAvatarCanvas(canvas.current);
-        drawProceduralFrame(canvas.current, frame, seconds);
+        drawPetals(canvas.current, seconds);
       }
     };
     const observer = new IntersectionObserver(([entry]) => {
@@ -138,7 +116,7 @@ export default function AvatarFrame({
     if (host && (isDecorativeFrame(frame) || isCanvasAvatarFrame(frame)))
       void (
         isCanvasAvatarFrame(frame)
-          ? mountCanvasAvatarFrame(host, frame, constellationColor)
+          ? mountCanvasAvatarFrame(host, constellationColor)
           : mountAvatarFrameLayers(host, frame)
       )
         .then((mounted: FrameScene) => {
@@ -182,38 +160,12 @@ export default function AvatarFrame({
       style={getAvatarFrameStyle(frame, customization)}
     >
       {children}
-      {isProceduralFrame(frame) && (
+      {frame === 'petals' && (
         <canvas
           ref={canvas}
           className="avatar-frame-canvas"
           aria-hidden="true"
         />
-      )}
-      {frame === 'crystal' && (
-        <span className="avatar-frame-glass" aria-hidden="true" />
-      )}
-      {frame === 'text' && (
-        <svg
-          className="avatar-frame-text"
-          viewBox="0 0 240 240"
-          aria-hidden="true"
-        >
-          <defs>
-            <path
-              id={textPathId}
-              d="M120 22 a98 98 0 1 1 0 196 a98 98 0 1 1 0 -196"
-            />
-          </defs>
-          <text>
-            <textPath
-              href={`#${textPathId}`}
-              textLength="600"
-              lengthAdjust="spacingAndGlyphs"
-            >
-              {`${customization?.frameText?.trim() || '日本語を楽しもう'} ✦ ${customization?.frameText?.trim() || '日本語を楽しもう'} ✦ `}
-            </textPath>
-          </text>
-        </svg>
       )}
       {(isDecorativeFrame(frame) || isCanvasAvatarFrame(frame)) && (
         <span
