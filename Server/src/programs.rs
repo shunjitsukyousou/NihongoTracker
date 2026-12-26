@@ -31,6 +31,10 @@ const MAX_TEXT: usize = 2048;
 /// The most characters that one request can add. A reader needs hours for them.
 const MAX_CHARACTERS: u64 = 100_000;
 
+/// The characters of a session are kept for each part of this many seconds with the focus.
+pub const PART_SECONDS: f64 = 300.0;
+/// The live speed counts this many parts and the one that runs now.
+const LIVE_PARTS: usize = 3;
 /// The tracker steps every second. A program without a step for this time has no focus now.
 const COUNTS_NOW_SECONDS: i64 = 3;
 
@@ -376,6 +380,37 @@ fn shown(session: &Value) -> Value {
     session
 }
 
+/// The characters of each part of a session. A session of an older version has none.
+fn parts(session: &Value) -> Vec<u64> {
+    session["parts"].as_array().map_or_else(Vec::new, |parts| parts.iter().map(|part| part.as_u64().unwrap_or(0)).collect())
+}
+
+/// Adds characters to the part that runs now.
+fn add_to_part(session: &mut Value, characters: u64) {
+    let mut parts = parts(session);
+    let now = (seconds(session) / PART_SECONDS) as usize;
+    if parts.len() <= now {
+        parts.resize(now + 1, 0);
+    }
+    parts[now] += characters;
+    session["parts"] = json!(parts);
+}
+
+/// The characters per hour of the last 15 to 20 minutes. The parts before the first characters do not
+/// count, because the texthooker did not run then. The first minutes give no steady number.
+fn live_speed(session: &Value) -> Option<i64> {
+    let parts = parts(session);
+    let seconds = seconds(session);
+    let now = (seconds / PART_SECONDS) as usize;
+    let first = parts.iter().position(|part| *part > 0)?.max(now.saturating_sub(LIVE_PARTS));
+    let time = seconds - first as f64 * PART_SECONDS;
+    if time < PART_SECONDS {
+        return None;
+    }
+    let characters: u64 = parts.iter().skip(first).sum();
+    Some((characters as f64 / time * 3600.0).round() as i64)
+}
+
 impl Tracker {
     /// Adds `step` seconds to the program of the focused window. `None` means that no window counts,
     /// for example because the user is away.
@@ -491,13 +526,15 @@ impl Tracker {
         sessions
     }
 
-    /// The open session that had the focus last. `counts` tells if its time runs now.
+    /// The open session that had the focus last. `counts` tells if its time runs now, and `speed` is
+    /// the reading speed of the last minutes.
     pub fn current(&self, store: &Store, now: DateTime<Utc>) -> Option<Value> {
         let open = self.open.values().filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
         let session = open.max_by_key(|session| last_seen(session))?;
         let counts = last_seen(session).is_some_and(|seen| now - seen <= Duration::seconds(COUNTS_NOW_SECONDS));
         let mut current = with_language(store, shown(session));
         current["counts"] = json!(counts);
+        current["speed"] = json!(live_speed(session));
         Some(current)
     }
 }
@@ -538,6 +575,7 @@ impl Tracker {
                 return Ok(false);
             }
             session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
+            add_to_part(session, characters);
             return Ok(true);
         }
         let Some(found) = self.detected.get_mut(&program_id(&focus)) else { return Ok(false) };
@@ -709,6 +747,40 @@ mod tests {
         assert_eq!((&sessions[0]["characters"], &sessions[0]["open"]), (&json!(240), &json!(false)));
         assert!(!tracker.add_characters(&store, &body).unwrap(), "the session ended");
         assert_eq!(store.logs().count(), 0);
+    }
+
+    #[test]
+    fn computes_the_speed_of_the_last_minutes() {
+        let session = |seconds: f64, parts: &[u64]| json!({ "seconds": seconds, "parts": parts });
+        assert_eq!(live_speed(&json!({ "seconds": 4000.0 })), None, "nobody counted characters");
+        assert_eq!(live_speed(&session(299.0, &[500])), None, "the first minutes are not steady");
+        assert_eq!(live_speed(&session(600.0, &[1000])), Some(6000));
+        // The texthooker started late, and its first part is not over.
+        assert_eq!(live_speed(&session(1450.0, &[0, 0, 0, 0, 200])), None);
+        assert_eq!(live_speed(&session(1800.0, &[0, 0, 0, 0, 500, 500])), Some(6000));
+        // The fast start is long ago.
+        assert_eq!(live_speed(&session(2100.0, &[9000, 9000, 9000, 9000, 500, 500, 500])), Some(6000));
+        // The reader watched a long scene.
+        assert_eq!(live_speed(&session(2100.0, &[9000])), Some(0));
+    }
+
+    #[test]
+    fn keeps_the_characters_of_each_part() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        let mut read = |tracker: &mut Tracker, second: i64, characters: u64| {
+            tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(second), 200.0).unwrap();
+            tracker.add_characters(&store, &json!({ "path": full("/games/game.exe"), "characters": characters })).unwrap();
+        };
+        read(&mut tracker, 200, 10);
+        read(&mut tracker, 400, 20);
+        read(&mut tracker, 600, 30);
+        tracker.save(&mut store).unwrap();
+        let session = store.documents(Kind::PlaySession).next().unwrap();
+        assert_eq!((&session["parts"], &session["characters"]), (&json!([10, 20, 30]), &json!(60)));
+        let now = start + Duration::seconds(600);
+        assert_eq!(tracker.current(&store, now).unwrap()["speed"], 360);
     }
 
     #[test]

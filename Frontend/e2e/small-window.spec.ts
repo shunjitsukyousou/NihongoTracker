@@ -88,7 +88,8 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await context.route('**/api/programs/detected', (route) => route.fulfill({ json: [] }));
   await context.route('**/api/play-sessions', (route) => route.fulfill({ json: [session] }));
   let counts = true;
-  await context.route('**/api/play-sessions/current', (route) => route.fulfill({ json: { ...session, counts } }));
+  let speed: number | null = null;
+  await context.route('**/api/play-sessions/current', (route) => route.fulfill({ json: { ...session, counts, speed } }));
 
   await page.goto('/');
   const small = await openSmall(page);
@@ -97,6 +98,15 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).toContainText('1:02:05');
   await expect(timer).toContainText('12,000 characters');
   await expect(timer).not.toContainText('Paused');
+  await expect(timer).not.toContainText('chars/hour');
+  speed = 9800;
+  await expect(timer).toContainText('9,800');
+  await timer.getByRole('button', { name: 'Hide the reading speed' }).click();
+  await expect(timer).not.toContainText('9,800');
+  await expect(timer).not.toContainText('characters');
+  await small.reload();
+  await timer.getByRole('button', { name: 'Show the reading speed' }).click();
+  await expect(timer).toContainText('9,800');
   counts = false;
   await expect(timer).toContainText('Paused');
 

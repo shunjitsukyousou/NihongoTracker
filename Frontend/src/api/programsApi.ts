@@ -51,6 +51,8 @@ export interface IPlaySession {
 export interface ICurrentPlaySession extends IPlaySession {
   /** Its program has the focus now. */
   counts: boolean;
+  /** The characters per hour of the last minutes. Null while there is no steady number. */
+  speed: number | null;
 }
 
 export interface IProgramStatus {
