@@ -20,7 +20,7 @@ test('moves all logs of a title to the right one', async ({ page, request }) => 
 
   await expect(page).toHaveURL(/\/anime\/2$/);
   await expect(page.getByText('3 / 3 logs')).toBeVisible();
-  await expect(page.getByText('With a friend')).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: 'With a friend' })).toBeVisible();
 });
 
 test('says before the move that the type changes, and that an amount is missing', async ({ page, request }) => {
