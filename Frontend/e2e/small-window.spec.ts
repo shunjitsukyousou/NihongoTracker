@@ -99,7 +99,7 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).toContainText('1:02:05');
   await expect(timer).toContainText('12,000 characters');
   await expect(timer).not.toContainText('Paused');
-  await expect(timer).not.toContainText('chars/hour');
+  await expect(timer).not.toContainText('chars/h');
   speed = 9800;
   await expect(timer).toContainText('9,800');
   await expect(timer).toContainText('12% faster');

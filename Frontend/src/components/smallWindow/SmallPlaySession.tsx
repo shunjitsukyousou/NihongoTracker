@@ -56,11 +56,11 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
 
 /** The speed of the last 15 minutes, and how it compares with the usual one. */
 function ReadingSpeed({ speed, usual }: { speed: number; usual: ICurrentPlaySession['usualSpeed'] }) {
-  const hint = usual && `Your usual speed ${usual.ofTitle ? 'in this title' : 'for this type'} is ${numberText(usual.speed)} chars/hour`;
+  const hint = usual && `Your usual speed ${usual.ofTitle ? 'in this title' : 'for this type'} is ${numberText(usual.speed)} chars/h`;
   return (
     <p className="min-w-0 text-right text-xs text-base-content/70" title={hint}>
       <span className="block truncate">
-        <span className="text-lg leading-none font-semibold text-base-content tabular-nums">{numberText(speed)}</span> chars/hour
+        <span className="text-lg leading-none font-semibold text-base-content tabular-nums">{numberText(speed)}</span> chars/h
       </span>
       {usual && speed > 0 && <span className="block truncate">{paceText(speed, usual.speed)}</span>}
     </p>
