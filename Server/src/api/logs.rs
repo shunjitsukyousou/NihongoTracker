@@ -16,6 +16,7 @@ use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
 use crate::store::{Change, Kind, Store};
+use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
 use crate::{activity, deleted_logs, log_check, stats, user, vn_routes};
 
@@ -64,8 +65,8 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         Some(day) => day.succ_opt().map(|next| rule.start_of(next) - Duration::milliseconds(1)),
         None => date("end"),
     };
-    let text = params.one("search").map(str::to_lowercase);
-    let title = params.one("mediaTitle").map(|text| text.trim().to_lowercase()).filter(|text| !text.is_empty());
+    let wanted = |name| params.one(name).filter(|text| !text.trim().is_empty()).map(Wanted::new);
+    let (text, title) = (wanted("search"), wanted("mediaTitle"));
     let media_id = params.one("mediaId");
     let tags: Vec<&str> = params.all("tags").flat_map(|list| list.split(',')).map(str::trim).filter(|id| is_id(id)).collect();
     let all_tags = params.one("tagsMode").is_some_and(|mode| mode.eq_ignore_ascii_case("all"));
@@ -75,8 +76,8 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     }
     let sort = params.one("sortBy").unwrap_or("date");
 
-    let title_matches = |log: &Log, wanted: &str| {
-        let has = |text: &str| text.to_lowercase().contains(wanted);
+    let title_matches = |log: &Log, wanted: &Wanted| {
+        let has = |text: &str| wanted.is_in(text);
         log.media_title.as_deref().is_some_and(has)
             || log_view::media(store, log).is_some_and(|media| media::names(media).any(has))
     };
@@ -84,8 +85,8 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         .logs()
         .filter(|log| types.is_empty() || types.contains(&log.kind.as_str()))
         .filter(|log| start.is_none_or(|start| log.date >= start) && end.is_none_or(|end| log.date <= end))
-        .filter(|log| text.as_deref().is_none_or(|text| log.description.to_lowercase().contains(text)))
-        .filter(|log| title.as_deref().is_none_or(|title| title_matches(log, title)))
+        .filter(|log| text.as_ref().is_none_or(|text| text.is_in(&log.description) || title_matches(log, text)))
+        .filter(|log| title.as_ref().is_none_or(|title| title_matches(log, title)))
         .filter(|log| media_id.is_none_or(|id| log.media_id.as_deref() == Some(id)))
         .filter(|log| {
             let has = |id: &&str| log.tags.iter().any(|tag| tag == id);

@@ -98,3 +98,20 @@ test('logs a title from the search, and stays on the page', async ({ page, reque
   expect(log).toMatchObject({ type: 'anime', mediaId: '7', episodes: 2, time: 24 });
   await expect(page).toHaveURL(/\/check-up$/);
 });
+
+test('finds a title in all forms of its characters', async ({ page, request }) => {
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: { contentTitleNative: '天官賜福' } });
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '8', mediaData: { contentTitleNative: 'ひぐらし' } });
+  const [chinese, japanese] = ['天官賜福', 'ひぐらし'].map((name) => page.getByRole('heading', { name }));
+
+  await page.goto('/user/learner/list');
+  await expect(chinese).toBeVisible();
+  await expect(japanese).toBeVisible();
+  const filter = page.getByPlaceholder('Search by title, romaji, or english...');
+  await filter.fill('赐福');
+  await expect(japanese).toHaveCount(0);
+  await expect(chinese).toBeVisible();
+  await filter.fill('ヒグラシ');
+  await expect(chinese).toHaveCount(0);
+  await expect(japanese).toBeVisible();
+});

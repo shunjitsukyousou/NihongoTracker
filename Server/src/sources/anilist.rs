@@ -14,26 +14,34 @@ use crate::xp::round;
 const QUERY: &str = "
 query ($search: String, $ids: [Int], $type: MediaType, $format: MediaFormat, $perPage: Int) {
   Page(perPage: $perPage) {
-    media(id_in: $ids, search: $search, type: $type, format: $format, sort: SEARCH_MATCH) {
-      id
-      title { romaji english native }
-      type
-      format
-      coverImage { large }
-      episodes
-      duration
-      chapters
-      volumes
-      synonyms
-      genres
-      isAdult
-      countryOfOrigin
-      bannerImage
-      description
-      startDate { year month day }
-      endDate { year month day }
-    }
+    media(id_in: $ids, search: $search, type: $type, format: $format, sort: SEARCH_MATCH) { ...found }
   }
+}";
+/// One request with two texts, because AniList allows few requests in a minute.
+const QUERY_OF_TWO: &str = "
+query ($search: String, $other: String, $type: MediaType, $format: MediaFormat) {
+  Page { media(search: $search, type: $type, format: $format, sort: SEARCH_MATCH) { ...found } }
+  other: Page { media(search: $other, type: $type, format: $format, sort: SEARCH_MATCH) { ...found } }
+}";
+const FOUND: &str = "
+fragment found on Media {
+  id
+  title { romaji english native }
+  type
+  format
+  coverImage { large }
+  episodes
+  duration
+  chapters
+  volumes
+  synonyms
+  genres
+  isAdult
+  countryOfOrigin
+  bannerImage
+  description
+  startDate { year month day }
+  endDate { year month day }
 }";
 pub const PAGE_SIZE: usize = 50;
 
@@ -332,16 +340,23 @@ impl Sources {
         Ok(related(&data["Page"]["media"][0]))
     }
 
-    async fn anilist(&self, variables: Value) -> Result<Vec<Value>> {
-        let body = json!({ "query": QUERY, "variables": variables });
+    async fn anilist(&self, query: &str, variables: Value) -> Result<Vec<Value>> {
+        let body = json!({ "query": format!("{query}{FOUND}"), "variables": variables });
         let answer = self.post(&self.config.anilist, &body).await?;
-        Ok(items(&answer["data"]["Page"]["media"]).map(convert).collect())
+        let pages = ["Page", "other"].into_iter().flat_map(|page| items(&answer["data"][page]["media"]));
+        Ok(pages.map(convert).collect())
     }
 
-    pub async fn search_anilist(&self, kind: &str, query: &str) -> Result<Vec<Value>> {
+    /// `texts` has one text, or the same text in two kinds of characters.
+    pub async fn search_anilist(&self, kind: &str, texts: &[String]) -> Result<Vec<Value>> {
         let mut variables = variables(kind);
-        variables["search"] = json!(query);
-        let found = self.anilist(variables).await?;
+        variables["search"] = json!(texts[0]);
+        let mut query = QUERY;
+        if let Some(other) = texts.get(1) {
+            variables["other"] = json!(other);
+            query = QUERY_OF_TWO;
+        }
+        let found = self.anilist(query, variables).await?;
         // The manga search also finds novels.
         let found = found.into_iter().filter(|media| kind != "manga" || media["type"] == "manga");
         Ok(found.map(|media| as_kind(media, kind)).collect())
@@ -360,6 +375,6 @@ impl Sources {
         }
         variables["perPage"] = json!(PAGE_SIZE);
         variables["ids"] = json!(ids);
-        Ok(self.anilist(variables).await?.into_iter().map(|media| as_kind(media, kind)).collect())
+        Ok(self.anilist(QUERY, variables).await?.into_iter().map(|media| as_kind(media, kind)).collect())
     }
 }

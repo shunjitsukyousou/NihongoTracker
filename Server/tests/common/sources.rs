@@ -121,7 +121,11 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 let by_id = variables["ids"].as_array().is_none_or(|ids| ids.contains(&media["id"]));
                 by_id && (variables["format"] != "NOVEL" || media["format"] == "NOVEL")
             };
-            json!({ "data": { "Page": { "media": all.into_iter().filter(wanted).collect::<Vec<_>>() } } })
+            let mut data = json!({ "Page": { "media": all.into_iter().filter(wanted).collect::<Vec<_>>() } });
+            if variables["other"].is_string() {
+                data["other"] = json!({ "media": [anime(50, "斗罗大陆", "Douluo Dalu", json!(26))] });
+            }
+            json!({ "data": data })
         }
         "/vndb/vn" if body["sort"] == "votecount" && body["filters"].to_string().contains("zh-Hans") => {
             json!({ "results": [{ "id": "v2" }], "more": false })

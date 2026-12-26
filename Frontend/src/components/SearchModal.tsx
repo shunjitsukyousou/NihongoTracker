@@ -26,6 +26,7 @@ import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
+import { limitResults } from '../utils/searchResults';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
@@ -33,89 +34,7 @@ const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
   ...MEDIA_TYPE_OPTIONS,
 ];
 
-const SCORE_BOOST_CAP = 100;
-
-function normalizeSearchValue(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-// Heuristic: exact > prefix > substring, with earlier matches ranked higher.
-function scoreSearchMatch(query: string, candidate?: string | null): number {
-  if (!query || !candidate) return 0;
-  const target = candidate.toLowerCase();
-
-  if (target === query) return 1000;
-  if (target.startsWith(query)) {
-    return 800 - Math.min(target.length - query.length, SCORE_BOOST_CAP);
-  }
-
-  const index = target.indexOf(query);
-  if (index >= 0) {
-    return 600 - Math.min(index, SCORE_BOOST_CAP);
-  }
-
-  return 0;
-}
-
-function scoreSearchCandidates(
-  query: string,
-  candidates: Array<string | null | undefined>
-): number {
-  return candidates.reduce(
-    (best, candidate) => Math.max(best, scoreSearchMatch(query, candidate)),
-    0
-  );
-}
-
-// Round-robin results by media type so every type gets representation in the
-// top slice. Bucket order follows first appearance (DB relevance order), and
-// within each bucket the original order is preserved. Prevents any one type
-// (e.g. anime/manga) from crowding out light novels, visual novels, etc.
-function interleaveByType(items: SearchResultType[]): SearchResultType[] {
-  const buckets = new Map<string, SearchResultType[]>();
-  const order: string[] = [];
-
-  for (const item of items) {
-    let bucket = buckets.get(item.type);
-    if (!bucket) {
-      bucket = [];
-      buckets.set(item.type, bucket);
-      order.push(item.type);
-    }
-    bucket.push(item);
-  }
-
-  const result: SearchResultType[] = [];
-  let round = 0;
-  let addedThisRound = true;
-
-  while (addedThisRound) {
-    addedThisRound = false;
-    for (const type of order) {
-      const bucket = buckets.get(type)!;
-      if (round < bucket.length) {
-        result.push(bucket[round]);
-        addedThisRound = true;
-      }
-    }
-    round++;
-  }
-
-  return result;
-}
-
-function getMediaMatchScore(query: string, media: SearchResultType): number {
-  const title = media.title || {};
-  const rawSynonyms = (media as { synonyms?: unknown }).synonyms;
-  const synonyms = Array.isArray(rawSynonyms) ? (rawSynonyms as string[]) : [];
-
-  return scoreSearchCandidates(query, [
-    title.contentTitleNative,
-    title.contentTitleEnglish,
-    title.contentTitleRomaji,
-    ...synonyms,
-  ]);
-}
+const MAX_RESULTS = 15;
 
 function MediaResultRow({
   media,
@@ -283,12 +202,11 @@ function SearchModal({
           perPage: 3,
         });
         if (!controller.signal.aborted) {
-          const visibleMedia = hideAdultFromSearch
-            ? allMedia.filter((item) => !item.isAdult)
-            : allMedia;
-          // Round-robin by type so light novels / VNs / etc. are not
-          // crowded out of the top slice by anime & manga.
-          setMediaResults(interleaveByType(visibleMedia));
+          setMediaResults(
+            hideAdultFromSearch
+              ? allMedia.filter((item) => !item.isAdult)
+              : allMedia
+          );
         }
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -304,22 +222,13 @@ function SearchModal({
   }, [debouncedQuery, hideAdultFromSearch]);
 
   // Build combined results list for keyboard navigation
-  const normalizedQuery = normalizeSearchValue(debouncedQuery);
-  const allResults = useMemo<SearchResultType[]>(() => {
-    const filteredMedia =
+  const allResults = useMemo<SearchResultType[]>(
+    () =>
       mediaTypeFilter === 'all'
-        ? mediaResults.slice(0, 15)
-        : mediaResults.filter((media) => media.type === mediaTypeFilter);
-
-    return filteredMedia
-      .map((media, order) => ({
-        media,
-        order,
-        score: getMediaMatchScore(normalizedQuery, media),
-      }))
-      .sort((a, b) => b.score - a.score || a.order - b.order)
-      .map(({ media }) => media);
-  }, [mediaResults, mediaTypeFilter, normalizedQuery]);
+        ? limitResults(mediaResults, MAX_RESULTS)
+        : mediaResults.filter((media) => media.type === mediaTypeFilter),
+    [mediaResults, mediaTypeFilter]
+  );
 
   const allResultsRef = useRef(allResults);
   allResultsRef.current = allResults;

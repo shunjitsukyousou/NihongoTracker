@@ -59,7 +59,6 @@ Done on 2026-12-24.
 These save time each day, and they use the log forms and the search that exist.
 
 - [ ] **Nicknames for titles:** give a title a short name, and find it by this name in the search and in the log form. Today the search compares the text with the names and the synonyms of the sources, and the owner cannot add one. The search of the server, the order of the results in Ctrl+K, the page of all titles, and the search of a detected game must all know the nickname. Keep it apart from the title, because the app removes a title without logs from the database. It must sync. Two titles can have the same nickname, so the search shows both. The nickname is only for the search, and the pages still show the real name.
-- [ ] **Simplified or traditional:** find a Chinese title with either kind of characters. The search already ignores the difference between hiragana and katakana (`normalize` in `title_match.rs`), and it needs a table from traditional to simplified characters there. Turn both texts into simplified before they are compared, because one simplified character can stand for several traditional ones. The sources search with the text as the owner typed it, so ask them with both kinds, or a title that is not in the app stays missing. The page of all titles and the filter of the logs compare only lower case letters, so they also miss the kana. Use the same function there. Japanese has short forms of its own, such as 国 for 國, so check that Japanese results stay good.
 
 ### Step 5: The small window
 

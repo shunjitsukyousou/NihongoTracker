@@ -47,6 +47,7 @@ import DropdownSelect from '../components/ui/DropdownSelect';
 import Spinner from '../components/ui/Spinner';
 import ProgressBar from '../components/ProgressBar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import { useTitleMatches } from '../hooks/useTitleMatches';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { EPISODE_TYPES, getLogTypeLabel } from '../utils/logTypes';
 import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
@@ -168,6 +169,7 @@ function ListScreen() {
     : MEDIA_TYPES;
 
   const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const isTitleMatch = useTitleMatches(searchQuery);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(initialTypes);
   const [sortBy, setSortBy] = useState<SortOption>(
     sortOptions.includes(initialSort as SortOption)
@@ -414,15 +416,8 @@ function ListScreen() {
     let filtered = allMedia;
 
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (item) =>
-          item.title.contentTitleNative?.toLowerCase().includes(query) ||
-          item.title.contentTitleEnglish?.toLowerCase().includes(query) ||
-          item.title.contentTitleRomaji?.toLowerCase().includes(query) ||
-          item.synonyms?.some((synonym) =>
-            synonym.toLowerCase().includes(query),
-          ),
+      filtered = filtered.filter((item) =>
+        isTitleMatch(item.type, item.contentId),
       );
     }
 

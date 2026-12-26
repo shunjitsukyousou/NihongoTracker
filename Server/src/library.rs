@@ -7,16 +7,17 @@ use std::time::Duration;
 use futures_util::future::{join, join_all};
 use serde_json::Value;
 
-use crate::languages;
 use crate::catalogue::Catalogue;
+use crate::chinese;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
+use crate::languages;
 use crate::media::names;
 use crate::sources::vndb::BrowseFilter;
 use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
 use crate::taste::{self, Features};
-use crate::title_match::{normalize, score};
+use crate::title_match::{normalize, Wanted};
 
 pub const SEARCHABLE: [&str; 8] = ["anime", "manga", "light-novel", "vn", "movie", "game", "book", "tv show"];
 
@@ -117,8 +118,8 @@ pub fn has_language(kind: &str, id: &str) -> bool {
     }
 }
 
-pub fn match_score(query: &str, media: &Value) -> f64 {
-    score(query, names(media))
+pub fn match_score(wanted: &Wanted, media: &Value) -> f64 {
+    wanted.score(names(media))
 }
 
 /// Finds the same work under the ID of another source, such as a TV show of Jiten and of TVmaze.
@@ -150,10 +151,11 @@ impl Twins {
     }
 }
 
-/// Joins sources. A source that fails does not hide the titles of the others.
-fn joined(answers: impl IntoIterator<Item = (&'static str, Result<Vec<Value>>)>) -> Answer {
+/// Joins sources, each with one answer or more. A source that fails does not hide the titles of the
+/// others.
+fn joined(answers: impl IntoIterator<Item = (&'static str, Vec<Result<Vec<Value>>>)>) -> Answer {
     let (mut media, mut failed) = (Vec::new(), Vec::new());
-    for (name, answer) in answers {
+    for (name, answer) in answers.into_iter().flat_map(|(name, found)| found.into_iter().map(move |answer| (name, answer))) {
         match answer {
             Ok(found) => media.extend(found),
             Err(error) => {
@@ -163,6 +165,30 @@ fn joined(answers: impl IntoIterator<Item = (&'static str, Result<Vec<Value>>)>)
         }
     }
     (media, failed)
+}
+
+/// Joins the answers of one source of books. A failure counts only when there is no book.
+fn any_found(answers: Vec<Result<Vec<Value>>>) -> Result<Vec<Value>> {
+    let mut books = Vec::new();
+    let mut failure = None;
+    for answer in answers {
+        match answer {
+            Ok(found) => books.extend(found),
+            Err(error) => failure = Some(error),
+        }
+    }
+    match failure {
+        Some(error) if books.is_empty() => Err(error),
+        _ => Ok(books),
+    }
+}
+
+/// The texts for the sources. The sources do not know that simplified and traditional characters
+/// are the same, so a Chinese text goes to them in both.
+fn texts_to_ask(query: &str, wanted: &[String]) -> Vec<String> {
+    let has_chinese = wanted.iter().any(|code| languages::CHINESE.contains(&code.as_str()));
+    let other = chinese::other_kind(query).filter(|_| has_chinese);
+    std::iter::once(query.to_string()).chain(other).collect()
 }
 
 impl Library {
@@ -191,50 +217,50 @@ impl Library {
     }
 
     /// Google Books takes one language in each request.
-    async fn google_books(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
-        let found = join_all(wanted.iter().map(|code| self.sources.search_google_books(query, code))).await;
-        let mut books = Vec::new();
-        let mut failure = None;
-        for result in found {
-            match result {
-                Ok(found) => books.extend(found),
-                Err(error) => failure = Some(error),
-            }
-        }
-        match failure {
-            Some(error) if books.is_empty() => Err(error),
-            _ => Ok(books),
-        }
+    async fn google_books(&self, texts: &[String], wanted: &[String]) -> Result<Vec<Value>> {
+        let (query, other) = (&texts[0], texts.get(1));
+        let first = wanted.iter().map(|code| (query, code));
+        let others = other.into_iter().flat_map(|other| {
+            wanted.iter().filter(|code| languages::CHINESE.contains(&code.as_str())).map(move |code| (other, code))
+        });
+        let requests = first.chain(others).map(|(text, code)| self.sources.search_google_books(text, code));
+        any_found(join_all(requests).await)
+    }
+
+    async fn open_library(&self, texts: &[String], wanted: &[String]) -> Result<Vec<Value>> {
+        any_found(join_all(texts.iter().map(|text| self.sources.search_open_library(text, wanted))).await)
     }
 
     /// Asks a second source when the first one fails or has no book. Without a key, Google Books
     /// refuses most requests, so it comes last then. A chosen source answers alone.
-    async fn books(&self, query: &str, wanted: &[String], source: Option<BookSource>) -> Answer {
+    async fn books(&self, texts: &[String], wanted: &[String], source: Option<BookSource>) -> Answer {
         const OPEN_LIBRARY: &str = "Open Library";
         const GOOGLE_BOOKS: &str = "Google Books";
         match source {
             Some(BookSource::OpenLibrary) => {
-                return joined([(OPEN_LIBRARY, self.sources.search_open_library(query, wanted).await)]);
+                return joined([(OPEN_LIBRARY, vec![self.open_library(texts, wanted).await])]);
             }
-            Some(BookSource::GoogleBooks) => return joined([(GOOGLE_BOOKS, self.google_books(query, wanted).await)]),
+            Some(BookSource::GoogleBooks) => {
+                return joined([(GOOGLE_BOOKS, vec![self.google_books(texts, wanted).await])]);
+            }
             None => {}
         }
         let has_key = self.sources.has_google_books_key();
-        let google = self.google_books(query, wanted);
-        let open_library = self.sources.search_open_library(query, wanted);
+        let google = self.google_books(texts, wanted);
+        let open_library = self.open_library(texts, wanted);
         if has_key {
             let first = google.await;
             if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-                return joined([(GOOGLE_BOOKS, first)]);
+                return joined([(GOOGLE_BOOKS, vec![first])]);
             }
-            return joined([(GOOGLE_BOOKS, first), (OPEN_LIBRARY, open_library.await)]);
+            return joined([(GOOGLE_BOOKS, vec![first]), (OPEN_LIBRARY, vec![open_library.await])]);
         }
         let first = open_library.await;
         if first.as_ref().is_ok_and(|found| !found.is_empty()) {
-            return joined([(OPEN_LIBRARY, first)]);
+            return joined([(OPEN_LIBRARY, vec![first])]);
         }
         let is_missing = first.is_err();
-        let (media, mut failed) = joined([(OPEN_LIBRARY, first), (GOOGLE_BOOKS, google.await)]);
+        let (media, mut failed) = joined([(OPEN_LIBRARY, vec![first]), (GOOGLE_BOOKS, vec![google.await])]);
         if !is_missing {
             // Google Books often refuses a search without a key, and Open Library answered.
             failed.clear();
@@ -244,24 +270,26 @@ impl Library {
 
     async fn ask(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Answer {
         let sources = &self.sources;
+        let texts = &texts_to_ask(query, wanted);
+        let anilist = async || ("AniList", vec![sources.search_anilist(kind, texts).await]);
+        let jiten = async || ("Jiten", vec![self.jiten_search(kind, query, wanted).await]);
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
-            "anime" | "manga" | "light-novel" => joined([("AniList", sources.search_anilist(kind, query).await)]),
-            "vn" => joined([("VNDB", sources.search_vndb(query, wanted, limits.vns).await)]),
-            "book" => self.books(query, wanted, limits.books).await,
-            "movie" => {
-                let (a, b) = join(sources.search_anilist(kind, query), self.jiten_search(kind, query, wanted)).await;
-                joined([("AniList", a), ("Jiten", b)])
-            }
+            "anime" | "manga" | "light-novel" => joined([anilist().await]),
+            "vn" => joined([("VNDB", join_all(texts.iter().map(|text| sources.search_vndb(text, wanted, limits.vns))).await)]),
+            "book" => self.books(texts, wanted, limits.books).await,
+            "movie" => joined(<[_; 2]>::from(join(anilist(), jiten()).await)),
             "tv show" => {
-                let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_tvmaze(query, wanted)).await;
-                joined([("Jiten", a), ("TVmaze", b)])
+                let shows = join_all(texts.iter().map(|text| sources.search_tvmaze(text, wanted)));
+                let (jiten, shows) = join(jiten(), shows).await;
+                joined([jiten, ("TVmaze", shows)])
             }
             "game" if sources.config.igdb_keys.is_some() => {
-                let (a, b) = join(self.jiten_search(kind, query, wanted), sources.search_igdb(query, wanted)).await;
-                joined([("Jiten", a), ("IGDB", b)])
+                let games = join_all(texts.iter().map(|text| sources.search_igdb(text, wanted)));
+                let (jiten, games) = join(jiten(), games).await;
+                joined([jiten, ("IGDB", games)])
             }
-            "game" => joined([("Jiten", self.jiten_search(kind, query, wanted).await)]),
+            "game" => joined([jiten().await]),
             _ => Answer::default(),
         }
     }
@@ -300,13 +328,13 @@ impl Library {
         wanted: &[String],
         limits: Limits,
     ) -> Results {
-        let query = query.trim();
+        let (query, text) = (query.trim(), &Wanted::new(query));
         let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, limits))).await;
         let mut seen = HashSet::new();
         let mut twins = Twins::default();
         let mut results: Vec<(f64, Value)> = Vec::new();
         for media in own {
-            let score = match_score(query, &media);
+            let score = match_score(text, &media);
             if score > 0.0 && seen.insert(key(media_type(&media), media["contentId"].as_str().unwrap_or_default())) {
                 twins.add(&media);
                 results.push((score + OWN_BONUS, media));
@@ -318,7 +346,7 @@ impl Library {
         let popular: Vec<&Value> = catalogue
             .of(kinds)
             .map(|entry| &entry.media)
-            .filter(|media| has_japanese && match_score(query, media) > 0.0)
+            .filter(|media| has_japanese && match_score(text, media) > 0.0)
             .collect();
         let is_jiten = |media: &&&Value| jiten::deck_id(media["contentId"].as_str().unwrap_or_default()).is_some();
         // Browse shows the titles of the catalogue, so a search prefers their IDs.
@@ -330,7 +358,7 @@ impl Library {
             }
             seen.insert(key);
             twins.add(media);
-            results.push((match_score(query, media).max(LIVE_SCORE), media.clone()));
+            results.push((match_score(text, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
         let live_vns = live.iter().flat_map(|found| found.media.iter()).filter(|media| media_type(media) == "vn");

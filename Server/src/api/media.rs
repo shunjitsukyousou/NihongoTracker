@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
@@ -11,9 +13,10 @@ use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::{match_score, BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
-use crate::media::{parse_type, pick};
+use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
+use crate::title_match::Wanted;
 use crate::{status, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
@@ -34,12 +37,22 @@ fn not_found() -> ApiError {
 /// titles in all languages of the user.
 pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, limits: Limits) -> Results {
     let (own, wanted) = {
-        let store = app.store();
-        let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(query, media) > 0.0);
+        let (store, text) = (app.store(), Wanted::new(query));
+        let own = store.all_known().filter(|media| kinds.contains(&media_type(media)) && match_score(&text, media) > 0.0);
         let wanted = language.map_or_else(|| languages::of_user(&store), |code| vec![code]);
         (own.map(|media| pick(media, &FOUND)).collect(), wanted)
     };
     app.library.search(own, kinds, query, &wanted, limits).await
+}
+
+/// The titles of the user with a text in one of their names, as `type:contentId`. The filters of lists
+/// use it.
+pub async fn matches(State(app): State<App>, RawQuery(query): RawQuery) -> Json<BTreeSet<String>> {
+    let params = Params::new(query);
+    let wanted = Wanted::new(params.one("search").unwrap_or_default());
+    let store = app.store();
+    let found = store.all_known().filter(|media| names(media).any(|name| wanted.is_in(name)));
+    Json(found.filter_map(|media| Some(format!("{}:{}", media_type(media), media["contentId"].as_str()?))).collect())
 }
 
 fn no_answer() -> ApiError {

@@ -613,6 +613,7 @@ fn api() -> Router<App> {
         .route("/tags/{id}", patch(tags::update).delete(tags::delete))
         .route("/tags/user/{name}", get(tags::list))
         .route("/media/search", get(media::search))
+        .route("/media/matches", get(media::matches))
         .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
         .route("/media/browse/genres", get(discover::genres))
