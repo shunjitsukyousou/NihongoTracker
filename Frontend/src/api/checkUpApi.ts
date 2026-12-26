@@ -25,6 +25,16 @@ export interface SourceCheck {
   problem: string | null;
 }
 
+/** The covers of titles with a log or a status, and how many of them this computer has. */
+export interface KeptCovers {
+  wanted: number;
+  kept: number;
+}
+
+export async function getKeptCoversFn() {
+  return (await api.get<KeptCovers>('media/covers/kept')).data;
+}
+
 export async function getWeeklyBackupFn() {
   return (await api.get<WeeklyBackupStatus>('backup/weekly')).data;
 }

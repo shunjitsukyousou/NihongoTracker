@@ -54,6 +54,10 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `library.rs` never asks a source for such an ID, so the difficulty and the relations stay empty.
   - A new length checks the status again (`status::after_new_length`).
   - A title with logs cannot be deleted. The owner moves its logs to another title first, for example when a source has the work later. For this reason, the search shows the title of the source beside the own one.
+- `kept_covers.rs` keeps the covers of the titles with a log or a status in `cache/covers/`, so the pages show them without internet. The names of the files are hashes of the addresses.
+  - `App::keep_covers` looks for missing covers each 5 minutes and loads them one after another, with 2 seconds between them. `Images::download` checks the host and the size. The app asks a cover that its source refused again after a day.
+  - The page asks for `GET /api/media/utils/kept-cover?url=` when a cover does not load. The phone port has this route too. The exported pictures use the kept cover in the same way.
+  - The app removes a file when no title needs it. The backups and the sync skip these files, because each computer can load them again.
 - `sources/youtube.rs` reads YouTube videos, playlists, and channels without a key. Each lookup tries these ways in this order, and a way runs only when the ways before it fail or find nothing:
   1. InnerTube, the API of the YouTube web page (`POST /youtubei/v1/player` and `/youtubei/v1/browse`). It gives the length, the playlists, and the channels. The server reads the client version from the YouTube page at most once a day and keeps it in memory. When the page does not give it, the server uses a known version.
   2. oEmbed. It gives the title, the image, and the channel of a video, but no length and no playlists. A video from oEmbed has no `episodeDuration`. Its channel can have a handle such as `@name` as its ID, and InnerTube and the Data API read such a channel too.

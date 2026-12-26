@@ -6,10 +6,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use image::{ImageReader, Limits};
-use reqwest::{header, redirect, Client, Url};
+use reqwest::{header, redirect, Client, StatusCode, Url};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::kept_covers;
 use crate::uploads;
 
 /// The server reads only from these addresses, so a page cannot use it to reach other ones.
@@ -35,6 +36,28 @@ fn check(url: Url) -> Result<Url> {
     if is_plain && is_known { Ok(url) } else { Err(failed("Unsupported image URL")) }
 }
 
+/// Says if the server may read an address.
+pub fn is_source(address: &str) -> bool {
+    Url::parse(address).is_ok_and(|url| check(url).is_ok())
+}
+
+/// Why a download failed.
+#[derive(Debug)]
+pub enum Failure {
+    /// The host did not answer, or it cannot answer now.
+    NoAnswer,
+    Refused(&'static str),
+}
+
+impl From<Failure> for ApiError {
+    fn from(failure: Failure) -> Self {
+        failed(match failure {
+            Failure::NoAnswer => "Image download failed",
+            Failure::Refused(message) => message,
+        })
+    }
+}
+
 pub struct Images(Client);
 
 impl Default for Images {
@@ -46,37 +69,45 @@ impl Default for Images {
 }
 
 impl Images {
-    async fn download(&self, address: &str) -> Result<Vec<u8>> {
-        let mut url = check(Url::parse(address).map_err(|_| failed("Invalid image URL"))?)?;
+    pub async fn download(&self, address: &str) -> std::result::Result<Vec<u8>, Failure> {
+        let allowed = |url: Option<Url>| url.and_then(|url| check(url).ok()).ok_or(Failure::Refused("Unsupported image URL"));
+        let mut url = allowed(Url::parse(address).ok())?;
         for _ in 0..=MAX_REDIRECTS {
-            let error = |_| failed("Image download failed");
+            let error = |_| Failure::NoAnswer;
             let mut response = self.0.get(url.clone()).send().await.map_err(error)?;
             if response.status().is_redirection() {
                 let next = response.headers().get(header::LOCATION).and_then(|value| value.to_str().ok());
-                let next = next.and_then(|next| url.join(next).ok());
-                url = check(next.ok_or_else(|| failed("Image download failed"))?)?;
+                url = allowed(next.and_then(|next| url.join(next).ok()))?;
                 continue;
             }
-            if !response.status().is_success() {
-                return Err(failed("Image download failed"));
+            let status = response.status();
+            if status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS {
+                return Err(Failure::NoAnswer);
+            }
+            if !status.is_success() {
+                return Err(Failure::Refused("Image download failed"));
             }
             let mut bytes = Vec::new();
             while let Some(chunk) = response.chunk().await.map_err(error)? {
                 bytes.extend_from_slice(&chunk);
                 if bytes.len() > MAX_BYTES {
-                    return Err(failed("Image is too large"));
+                    return Err(Failure::Refused("Image is too large"));
                 }
             }
             return Ok(bytes);
         }
-        Err(failed("Too many image redirects"))
+        Err(Failure::Refused("Too many image redirects"))
     }
 
-    /// Reads an uploaded image from the disk, or downloads an image of a source.
+    /// Reads an uploaded image from the disk, or downloads an image of a source. Without an answer, the
+    /// kept cover takes its place.
     async fn read(&self, folder: &Path, address: &str) -> Result<Vec<u8>> {
         match uploads::path_of(folder, address) {
             Some(path) => fs::read(path).map_err(|_| failed("Image download failed")),
-            None => self.download(address).await,
+            None => match self.download(address).await {
+                Ok(bytes) => Ok(bytes),
+                Err(failure) => kept_covers::read(&kept_covers::folder(folder), address).ok_or_else(|| failure.into()),
+            },
         }
     }
 

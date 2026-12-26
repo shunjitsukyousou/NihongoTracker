@@ -27,6 +27,7 @@ pub mod goals;
 pub mod images;
 pub mod immersion_list;
 pub mod insights;
+pub mod kept_covers;
 pub mod languages;
 pub mod level;
 pub mod level_picks;

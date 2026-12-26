@@ -19,7 +19,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, kept_covers, nicknames, own_titles, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -354,6 +354,24 @@ pub async fn youtube_playlist(State(app): State<App>, RawQuery(query): RawQuery)
 pub async fn average_color(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let address = address(query, "imageUrl")?;
     Ok(Json(app.images.average_color(&app.uploads, &address).await?))
+}
+
+/// The copy of a cover on this computer, for a page that could not load it.
+pub async fn kept_cover(State(app): State<App>, RawQuery(query): RawQuery) -> Result<impl IntoResponse> {
+    let missing = || ApiError::new("media.coverNotKept", 404, "This cover is not on the computer");
+    let bytes = kept_covers::read(&kept_covers::folder(&app.uploads), &address(query, "url")?).ok_or_else(missing)?;
+    let format = image::guess_format(&bytes).map_err(|_| missing())?;
+    let headers = [
+        (header::CONTENT_TYPE, format.to_mime_type()),
+        (header::CACHE_CONTROL, "private, max-age=86400"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ];
+    Ok((headers, bytes))
+}
+
+pub async fn kept_covers(State(app): State<App>) -> Json<Value> {
+    let wanted = kept_covers::wanted(&app.store());
+    Json(kept_covers::status(&kept_covers::folder(&app.uploads), &wanted))
 }
 
 pub async fn card_image(State(app): State<App>, RawQuery(query): RawQuery) -> Result<impl IntoResponse> {

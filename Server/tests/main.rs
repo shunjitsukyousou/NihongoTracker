@@ -11,6 +11,7 @@ mod current_media;
 mod deleted_logs;
 mod discovery;
 mod forecasts;
+mod kept_covers;
 mod languages;
 mod log_check;
 mod log_times;
