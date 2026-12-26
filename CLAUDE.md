@@ -146,6 +146,8 @@ The session timer (`utils/sessionTimer.ts`) keeps its state in localStorage and 
 
 `/small-window` (`SmallWindowScreen`) is a page without the header, outside `App`. The desktop app shows it in a window that stays on top (`App/src/small_window.rs`), and `openSmallWindow` from `utils/smallWindow.ts` opens it. It shows the session timer, the problem timer, or the tracked program (`GET /api/play-sessions/current`), all in the layout `SmallTimer`. It has place for a title, a time, a line, and one row of buttons, so put forms in the main window: `openInMainWindow` opens a page there, and `window.openPage` of `App.tsx` does it without a reload.
 
+The target of a session (`utils/sessionTarget.ts`, `useSessionTarget`) stays in localStorage. It belongs to one session, or waits for the next one that counts its kind. Give each kind of session a `TargetSource` with the numbers that somebody counts for it: only a tracked program has characters.
+
 ## Domain rules
 
 The server in `Server/` owns these rules. `Server/README.md` names the module of each one.

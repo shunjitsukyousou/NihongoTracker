@@ -36,6 +36,39 @@ test('runs the problem timer from the small window', async ({ page }) => {
   await expect(timer.getByRole('heading')).toHaveText('Problem 1');
 });
 
+test('fills the bar of a target', async ({ page }) => {
+  await page.goto('/small-window');
+  // A target from before the session waits for it.
+  await page.getByRole('button', { name: 'Set a target' }).click();
+  await page.getByRole('button', { name: 'Exercises' }).click();
+  await page.getByRole('textbox', { name: 'Exercises' }).fill('0');
+  await page.getByRole('button', { name: 'Set target' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a number from 1 to 999.');
+  await page.getByRole('textbox', { name: 'Exercises' }).fill('2');
+  await page.getByRole('button', { name: 'Set target' }).click();
+  await expect(page.getByRole('button', { name: '2 exercises' })).toBeVisible();
+
+  await page.goto('/stem');
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Target in exercises' })).toHaveValue('2');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  const small = await openSmall(page);
+  await small.setViewportSize({ width: 260, height: 200 });
+  const bar = small.getByRole('progressbar', { name: 'Target' });
+  await expect(bar).toHaveAttribute('aria-valuetext', '0 of 2 exercises');
+  await small.getByRole('button', { name: 'Right' }).click();
+  await expect(bar).toHaveAttribute('aria-valuetext', '1 of 2 exercises');
+  await expect(small.getByRole('button', { name: 'Stop and log' })).toBeInViewport({ ratio: 1 });
+  await expect(small.getByRole('heading')).toBeInViewport({ ratio: 1 });
+
+  // The page of the timer changes the same target.
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Exercises' }).fill('1');
+  await page.getByRole('button', { name: 'Set target' }).click();
+  await expect(small.getByText('Target reached · 1 of 1 exercise')).toBeVisible();
+});
+
 test('shows a tracked program in the small window and logs it in the main one', async ({ page, context }) => {
   // The tests have no programs, so the pages get the session from here.
   const session = {
