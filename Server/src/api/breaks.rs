@@ -29,7 +29,7 @@ impl App {
         let Some(notifier) = &self.notifier else { return };
         let app = self.clone();
         notifier(Notice {
-            title: format!("{minutes} minutes without a break"),
+            title: format!("{minutes} {} without a break", if minutes == 1 { "minute" } else { "minutes" }),
             text: "Your timer pauses while you rest.".into(),
             button: Some(("Start break".into(), Arc::new(move || app.breaks().start(Utc::now())))),
         });

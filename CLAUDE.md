@@ -148,6 +148,8 @@ The session timer (`utils/sessionTimer.ts`) keeps its state in localStorage and 
 
 The target of a session (`utils/sessionTarget.ts`, `useSessionTarget`) stays in localStorage. It belongs to one session, or waits for the next one that counts its kind. Give each kind of session a `TargetSource` with the numbers that somebody counts for it: only a tracked program has characters.
 
+Breaks: `Server/src/breaks.rs` counts the study without a break, and `Server/src/notices.rs` with `App/src/notices.rs` shows a notification with one button. Use `App::notifier` for each new reminder of the system. `BreakSync` reports the timer of a page and pauses it when a break starts, so a new kind of timer needs a place in `isTimerRunning`, `pauseTimerAt`, and `resumeTimerAfter` of `utils/sessionTimer.ts`. `BreakOffer` and `BreakPanel` show the break in the small window.
+
 ## Domain rules
 
 The server in `Server/` owns these rules. `Server/README.md` names the module of each one.
