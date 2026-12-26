@@ -14,6 +14,7 @@ mod problems;
 mod programs;
 mod repairs;
 mod settings;
+mod settings_file;
 mod statistics;
 mod sync;
 mod tags;
@@ -52,6 +53,8 @@ use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
+use crate::server::Restart;
+use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
@@ -117,6 +120,8 @@ pub struct App {
     stem: Stem,
     /// The version of the desktop app. `None` without it.
     version: Option<String>,
+    settings: Option<Arc<SettingsFile>>,
+    restart: Option<Restart>,
 }
 
 impl App {
@@ -153,6 +158,8 @@ impl App {
             anki: Arc::new(anki),
             stem: Stem::in_memory(),
             version: None,
+            settings: None,
+            restart: None,
         };
         app.serve_rooms();
         app
@@ -703,7 +710,13 @@ fn frontend(folder: PathBuf) -> Router<App> {
 /// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
     let api = if on_computer {
-        api().merge(programs::routes()).merge(breaks::routes()).merge(transfer::routes()).merge(sync::routes()).merge(whats_new::routes())
+        api()
+            .merge(programs::routes())
+            .merge(breaks::routes())
+            .merge(transfer::routes())
+            .merge(sync::routes())
+            .merge(whats_new::routes())
+            .merge(settings_file::routes())
     } else {
         api()
     };

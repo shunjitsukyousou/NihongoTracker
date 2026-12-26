@@ -6,12 +6,13 @@ mod notices;
 mod small_window;
 
 use std::path::{Path, PathBuf};
-use std::sync::{OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
-use std::{env, fs};
+use std::fs;
 
 use nihongotracker::{paths, problems};
 use nihongotracker::server::{self, Options, Running};
+use nihongotracker::settings_file::SettingsFile;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -29,22 +30,6 @@ const UPDATE_URL: &str = match option_env!("NT_UPDATE_URL") {
     Some(url) => url,
     None => "https://github.com/shunjitsukyousou/NihongoTracker/releases/download/desktop-latest/latest.json",
 };
-
-const SETTINGS_TEMPLATE: &str = "# NihongoTracker settings. Remove the # at the start of a line to use it.
-# Save this file and open the app again to apply changes.
-
-# More results in game search: https://api-docs.igdb.com/#account-creation
-# IGDB_CLIENT_ID=
-# IGDB_CLIENT_SECRET=
-
-# Optional. YouTube links work without a key. The key is a last fallback when YouTube does not answer.
-# https://console.cloud.google.com/apis/library/youtube.googleapis.com
-# YOUTUBE_API_KEY=
-
-# Adds Google Books to the book search. Without a key, the search uses Open Library.
-# https://console.cloud.google.com/apis/library/books.googleapis.com
-# GOOGLE_BOOKS_API_KEY=
-";
 
 /// Exists after a crash until the next start.
 const CRASH_FILE: &str = "crash.txt";
@@ -66,27 +51,6 @@ const LAST_STOP: Duration = Duration::from_secs(4);
 #[derive(Default)]
 struct UpdateCheck(std::sync::Mutex<Option<SystemTime>>);
 
-fn settings_file() -> PathBuf {
-    paths::data_folder().join("settings.txt")
-}
-
-/// Copies the settings file into the environment. Values that the environment already has win.
-fn load_settings(file: &Path) {
-    let Ok(text) = fs::read_to_string(file) else { return };
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('#') {
-            continue;
-        }
-        let Some((name, value)) = line.split_once('=') else { continue };
-        let (name, value) = (name.trim(), value.trim().trim_matches('"'));
-        if !name.is_empty() && !value.is_empty() && env::var_os(name).is_none() {
-            // Safe here: no other thread runs yet.
-            env::set_var(name, value);
-        }
-    }
-}
-
 /// Records a crash. The release build ends at once after a panic and has no console, so without this
 /// the window only goes away.
 fn watch_crashes() {
@@ -98,7 +62,8 @@ fn watch_crashes() {
         default(info);
         // A debug build continues after a panic in a request.
         if cfg!(panic = "abort") {
-            let _ = fs::write(folder.join(CRASH_FILE), info.to_string());
+            // The folder is another one after a move of the data.
+            let _ = fs::write(paths::data_folder().join(CRASH_FILE), info.to_string());
         }
         problems::report(format!("Crash: {info}"));
     }));
@@ -261,12 +226,11 @@ fn on_menu(app: &AppHandle, id: &str) {
         "timer" => small_window::show(app),
         "quit" => background::quit(app),
         "settings" => {
-            let file = settings_file();
-            if !file.exists() {
-                let text = if cfg!(windows) { SETTINGS_TEMPLATE.replace('\n', "\r\n") } else { SETTINGS_TEMPLATE.into() };
-                let _ = fs::write(&file, text);
+            let settings = app.state::<Arc<SettingsFile>>();
+            match settings.make() {
+                Ok(file) => drop(app.opener().open_path(file.to_string_lossy(), None::<&str>)),
+                Err(error) => problems::report(format!("Could not write the settings file: {error}")),
             }
-            let _ = app.opener().open_path(file.to_string_lossy(), None::<&str>);
         }
         "data" => {
             let _ = app.opener().open_path(paths::data_folder().to_string_lossy(), None::<&str>);
@@ -329,6 +293,11 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
         any_free_port,
         frontend: frontend_folder(app),
         notifier: Some(notices::notifier(app)),
+        settings: Some(app.state::<Arc<SettingsFile>>().inner().clone()),
+        restart: Some(Arc::new({
+            let app = app.clone();
+            move || background::restart(&app)
+        })),
     };
     match server::start(options).await {
         Ok(running) => {
@@ -431,8 +400,9 @@ async fn check_for_updates(app: &AppHandle, asked: bool) {
 }
 
 fn main() {
+    // Safe only here, because no other thread runs yet.
+    let settings = Arc::new(SettingsFile::load());
     watch_crashes();
-    load_settings(&settings_file());
 
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _folder| {
@@ -449,6 +419,7 @@ fn main() {
     }
 
     let app = builder
+        .manage(settings)
         .manage(Server(Mutex::new(None)))
         .manage(UpdateCheck::default())
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))

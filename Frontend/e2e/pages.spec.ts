@@ -36,6 +36,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/settings?tab=account', 'Account'],
   ['/settings?tab=preferences', 'Languages'],
   ['/settings?tab=advanced', 'Backup'],
+  ['/settings?tab=computer', 'Data folder'],
 ];
 
 test('opens each main page', async ({ page, request }) => {

@@ -439,6 +439,10 @@ impl Sources {
         Ok(self.get(&format!("{}/{kind}", self.config.youtube), &query).await?.unwrap_or_default())
     }
 
+    pub(super) async fn youtube_key_works(&self) -> Result<()> {
+        self.api("i18nLanguages", &[("part", "id")]).await.map(drop)
+    }
+
     async fn api_items(&self, kind: &str, part: &str, ids: &[String]) -> Result<HashMap<String, Value>> {
         let mut found = HashMap::new();
         for ids in ids.chunks(PAGE_SIZE) {

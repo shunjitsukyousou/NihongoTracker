@@ -1,6 +1,7 @@
 //! Starts the whole server. The command-line program and the desktop app share this code.
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::{env, fs};
 
 use tokio::sync::oneshot;
@@ -9,10 +10,11 @@ use tokio::task::JoinHandle;
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
 use crate::notices::Notifier;
+use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
-use crate::{backup, paths, problems, user, whats_new};
+use crate::{backup, data_move, paths, problems, user, whats_new};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -27,7 +29,13 @@ pub struct Options {
     pub frontend: Option<PathBuf>,
     /// Shows messages of the operating system.
     pub notifier: Option<Notifier>,
+    /// The file that the settings page changes. Without it, the settings come only from the environment.
+    pub settings: Option<Arc<SettingsFile>>,
+    /// Stops the program and starts it again.
+    pub restart: Option<Restart>,
 }
+
+pub type Restart = Arc<dyn Fn() + Send + Sync>;
 
 impl Options {
     /// The options from `HOST`, `PORT`, and `FRONTEND_PATH`.
@@ -38,6 +46,8 @@ impl Options {
             any_free_port: false,
             frontend: setting("FRONTEND_PATH").map(PathBuf::from),
             notifier: None,
+            settings: None,
+            restart: None,
         }
     }
 }
@@ -71,7 +81,13 @@ impl Running {
 }
 
 pub async fn start(options: Options) -> Result<Running, String> {
-    let folder = paths::data_folder();
+    let folder = match options.settings.clone() {
+        // A copy of the data can take a while.
+        Some(file) => tokio::task::spawn_blocking(move || data_move::run(&file, paths::data_folder()))
+            .await
+            .map_err(|error| format!("The move of the data stopped: {error}"))?,
+        None => paths::data_folder(),
+    };
     fs::create_dir_all(&folder).map_err(|error| format!("Cannot create {}: {error}", folder.display()))?;
     problems::keep_in(&folder);
     let database = folder.join("nihongotracker.db");
@@ -108,6 +124,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
         .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
         .with_notifier(options.notifier)
+        .with_settings_file(options.settings, options.restart)
         .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));

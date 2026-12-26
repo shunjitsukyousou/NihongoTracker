@@ -19,6 +19,7 @@ mod nicknames;
 mod programs;
 mod repeats;
 mod rules;
+mod settings_file;
 mod slow_down;
 mod sources;
 mod story;
