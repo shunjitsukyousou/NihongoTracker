@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Pencil } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Pencil } from 'lucide-react';
 import { toast } from 'react-toastify';
 import type { ILog, IUpdateLogRequest } from '../types';
 import { updateLogsBulkFn } from '../api/trackerApi';
@@ -13,6 +13,7 @@ import DatePickerInput from './ui/DatePickerInput';
 import DropdownSelect from './ui/DropdownSelect';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import { languageName } from '../utils/immersionLanguages';
+import MoveLogsModal from './MoveLogsModal';
 import Field from './ui/Field';
 import TagSelector from './TagSelector';
 import { plural } from '../utils/plural';
@@ -261,6 +262,7 @@ export function BulkLogToolbar({
 }) {
   const [loadingAll, setLoadingAll] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const currentScope = useRef(scopeKey);
 
   useEffect(() => {
@@ -319,18 +321,32 @@ export function BulkLogToolbar({
                 {loadingAll ? 'Selecting...' : 'Select all results'}
               </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="w-4 h-4" />
-              Edit selection
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setMoving(true)}>
+                <ArrowRightLeft className="w-4 h-4" />
+                Move to a title
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="w-4 h-4" />
+                Edit selection
+              </button>
+            </div>
           </div>
         </div>
       )}
       <BulkLogEditDialog open={editing} onClose={() => setEditing(false)} selectedIds={selectedIds} onUpdated={() => setSelectedIds(new Set())} />
+      {moving && (
+        <MoveLogsModal
+          source={{ ids: [...selectedIds] }}
+          title="Move to a title"
+          onClose={() => setMoving(false)}
+          onMoved={() => setSelectedIds(new Set())}
+        />
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@ mod forecasts;
 mod lists;
 pub(crate) mod logs;
 mod media;
+mod move_logs;
 mod notifications;
 mod params;
 mod problems;
@@ -577,6 +578,8 @@ fn api() -> Router<App> {
         .route("/logs/check", get(logs::check))
         .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
+        .route("/logs/move", post(move_logs::save))
+        .route("/logs/move/preview", post(move_logs::preview))
         .route("/logs/stats/media", get(logs::title_stats))
         .route("/logs/stats/media/global", get(logs::title_stats))
         .route("/logs/media/recent", get(logs::of_title))

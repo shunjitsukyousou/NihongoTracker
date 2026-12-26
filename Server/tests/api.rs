@@ -2,8 +2,11 @@ use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
 use chrono::{Duration, Utc};
-use crate::common::{add, call, get, new_server, send, server};
+use crate::common::{add, app_with, call, get, new_server, send, server};
+use nihongotracker::api::router;
+use nihongotracker::catalogue::Catalogue;
 use nihongotracker::log::date_text;
+use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -42,7 +45,8 @@ async fn keeps_the_bonus_of_an_edited_log() {
 
 #[tokio::test]
 async fn stores_a_title_only_while_it_has_a_log() {
-    let app = new_server();
+    let state = app_with(Store::in_memory().unwrap(), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
     let body = json!({ "type": "anime", "episodes": 12, "mediaId": "7", "mediaData": { "contentTitleNative": "猫", "episodes": 12 } });
     let log = add(&app, body).await;
     let list = get(&app, "/users/learner/logs").await;
@@ -53,8 +57,9 @@ async fn stores_a_title_only_while_it_has_a_log() {
     call(&app, "PATCH", &path, json!({ "episodes": 3 })).await;
     assert_eq!(get(&app, "/users/learner/recentlogs").await[0]["media"]["title"]["contentTitleNative"], "猫");
     call(&app, "PATCH", &path, json!({ "mediaId": null })).await;
+    assert!(state.store().title("7", "anime").is_none(), "the title was removed");
     call(&app, "PATCH", &path, json!({ "mediaId": "7" })).await;
-    assert!(get(&app, "/users/learner/logs").await[0].get("media").is_none(), "the title was removed");
+    assert_eq!(get(&app, "/users/learner/logs").await[0]["media"]["contentId"], "7", "the title came back with its log");
 }
 
 #[tokio::test]
