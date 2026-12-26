@@ -15,7 +15,7 @@ use crate::log::{is_id, new_id, parse_date, Log, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::status;
-use crate::store::{media_type, Change, Kind, Store};
+use crate::store::{Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
 use crate::{activity, deleted_logs, log_check, nicknames, stats, user, vn_routes};
@@ -149,9 +149,14 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let store = app.owner(&name)?;
     let limit = Params::new(query).count("limit", 4);
     let hidden = user::owner(&store)["settings"]["hiddenRecentMedia"].as_array().cloned().unwrap_or_default();
+    let passes = status::Passes::read(&store);
     let mut newest: HashMap<&str, &Log> = HashMap::new();
+    let mut episodes: HashMap<(&str, &str), f64> = HashMap::new();
     for log in store.logs() {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
+        if matches!(log.kind.as_str(), "anime" | "tv show") && passes.has_current(log) {
+            *episodes.entry((&log.kind, id)).or_default() += log.episodes.unwrap_or(0.0);
+        }
         let best = newest.entry(id).or_insert(log);
         if (log.date, &log.id) > (best.date, &best.id) {
             *best = log;
@@ -166,6 +171,11 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let logs = logs.into_iter().take(limit).map(|log| {
         let mut body = present(&store, log, None)?;
         body["isAdult"] = json!(body["media"]["isAdult"].as_bool().unwrap_or(false));
+        // A log of an earlier pass finished the title, so the client offers no repeat of it.
+        let title = (log.kind.as_str(), log.media_id.as_deref().unwrap_or_default());
+        if let Some(done) = episodes.get(&title).filter(|_| passes.has_current(log)) {
+            body["episodesDone"] = json!(done);
+        }
         Ok(body)
     });
     Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
@@ -176,6 +186,12 @@ pub async fn check(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     let params = Params::new(query);
     let limit = params.count("limit", 20);
     Ok(Json(log_check::report(&app.store(), params.one("oddAfter"), params.one("gapsAfter"), limit)?))
+}
+
+/// The logs that have only a name.
+pub async fn untitled(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(log_check::untitled(&app.store(), params.one("after"), params.count("limit", 20))?))
 }
 
 pub async fn log_screen(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
@@ -265,9 +281,8 @@ fn set_amounts(log: &mut Log, body: &Value) -> Result<()> {
 }
 
 /// The title of a new log, from the data that the form sends.
-fn new_media(log: &Log, data: &Value) -> Option<Value> {
-    let id = log.media_id.as_deref()?;
-    if !data.is_object() || matches!(log.kind.as_str(), "audio" | "other") {
+fn new_media(kind: &str, id: &str, data: &Value) -> Option<Value> {
+    if !data.is_object() || matches!(kind, "audio" | "other") {
         return None;
     }
     let mut media = pick(
@@ -280,9 +295,64 @@ fn new_media(log: &Log, data: &Value) -> Option<Value> {
     );
     media["_id"] = json!(new_id());
     media["contentId"] = json!(id);
-    media["type"] = json!(log.kind);
+    media["type"] = json!(kind);
     media["title"] = pick(data, &TITLES);
     Some(media)
+}
+
+/// What the sources say about the title of a log. Ask them before you lock the store.
+#[derive(Default)]
+pub(super) struct Answers {
+    found: Option<Value>,
+    difficulty: Option<f64>,
+    /// Jiten did not answer.
+    is_pending: bool,
+}
+
+impl Answers {
+    /// The source has more details than the form sends in `data`.
+    pub async fn ask(app: &App, kind: &str, id: &str, data: &Value) -> Self {
+        let found = app.title_for_log(kind, id).await;
+        let difficulty = app.difficulty_for_log(kind, id, data).await;
+        Self { found, is_pending: difficulty.is_err(), difficulty: difficulty.unwrap_or(None) }
+    }
+}
+
+/// The title that a log gets. The store can miss it until the log is saved.
+#[derive(Default)]
+pub(super) struct LogTitle {
+    pub media: Option<Value>,
+    /// Saves the title when the store does not have it, or not its difficulty.
+    change: Option<Change>,
+    is_pending: bool,
+}
+
+impl LogTitle {
+    pub fn new(store: &Store, kind: &str, id: &str, answers: Answers, data: &Value) -> Self {
+        let known = store.title(id, kind).cloned();
+        let mut media = known.clone().or(answers.found).or_else(|| new_media(kind, id, data));
+        if let Some(media) = media.as_mut().filter(|media| media["jitenDifficulty"].is_null()) {
+            if answers.difficulty.is_some() {
+                media["jitenDifficulty"] = json!(answers.difficulty);
+            }
+        }
+        let change = media.clone().filter(|_| media != known).map(Change::PutMedia);
+        Self { media, change, is_pending: answers.is_pending }
+    }
+
+    /// The difficulty on the scale of the XP formula.
+    fn difficulty(&self) -> Option<f64> {
+        xp::normalize_jiten(self.media.as_ref().and_then(|media| media["jitenDifficulty"].as_f64()))
+    }
+
+    /// Copies to the log what depends on its title.
+    fn mark(&self, log: &mut Log) {
+        log.is_adult = self.media.as_ref().is_some_and(|media| media["isAdult"] == true);
+        log.extra.shift_remove(DIFFICULTY_PENDING);
+        if self.is_pending && self.difficulty().is_none() {
+            log.extra.insert(DIFFICULTY_PENDING.into(), json!(true));
+        }
+    }
 }
 
 pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
@@ -338,15 +408,10 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     if let Some(saved) = saved(&app.store()) {
         return Ok(Json(saved?));
     }
-    // The source has more details than the form sends.
-    let (found, new_difficulty) = match text(&body, "mediaId") {
-        Some(id) => {
-            let found = app.title_for_log(&kind, &id).await;
-            (found, app.difficulty_for_log(&kind, &id, &body["mediaData"]).await)
-        }
-        None => (None, Ok(None)),
+    let answers = match text(&body, "mediaId") {
+        Some(id) => Answers::ask(&app, &kind, &id, &body["mediaData"]).await,
+        None => Answers::default(),
     };
-    let (new_difficulty, no_answer) = (new_difficulty.as_ref().ok().copied().flatten(), new_difficulty.is_err());
     let mut store = app.store();
     // The same request can arrive twice while the source answers.
     if let Some(saved) = saved(&store) {
@@ -381,34 +446,25 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
 
-    let known = log_view::media(&store, &log).filter(|media| media_type(media) == log.kind).cloned();
-    let mut media = known.clone().or(found).or_else(|| new_media(&log, &body["mediaData"]));
+    let title = log.media_id.as_deref().map(|id| LogTitle::new(&store, &log.kind, id, answers, &body["mediaData"]));
+    let title = title.unwrap_or_default();
     // A client that knows no languages, such as an older app, sends none.
     let language = match languages::read(&body)? {
         Some(code) => code,
-        None => languages::for_new_log(&store, log.media_id.as_deref(), media.as_ref()),
+        None => languages::for_new_log(&store, log.media_id.as_deref(), title.media.as_ref()),
     };
     log.language = languages::stored(language);
-    if let Some(media) = media.as_mut().filter(|media| media["jitenDifficulty"].is_null() && new_difficulty.is_some()) {
-        media["jitenDifficulty"] = json!(new_difficulty);
-    }
-    let changed = media.clone().filter(|_| media != known);
-    let media = media.as_ref();
-    log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
-    let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
-    if difficulty.is_none() && no_answer {
-        log.extra.insert(DIFFICULTY_PENDING.into(), json!(true));
-    }
-    let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), difficulty);
+    title.mark(&mut log);
+    let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), title.difficulty());
     log.xp = xp;
     log.xp_breakdown = Some(breakdown);
 
     let stem_xp = app.stem_xp();
     let level_before = stats::user_stats(&store, user::day_rule(&store), now, stem_xp)["userLevel"].as_i64().unwrap_or(1);
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
-    changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), media));
+    changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), title.media.as_ref()));
     changes.extend(show_again(&store, &log));
-    changes.extend(changed.map(Change::PutMedia));
+    changes.extend(title.change);
     store.apply(changes)?;
 
     let mut result = serde_json::to_value(&log)?;
@@ -446,8 +502,20 @@ pub(super) fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Ve
     ids.into_iter().filter(|id| !in_use(id)).map(|id| Change::DeleteMedia(id.to_string())).collect()
 }
 
-/// Saves edited logs with new XP, statuses, and titles.
-fn save_edits(app: &App, store: &mut Store, before: Vec<Log>, mut after: Vec<Log>) -> Result<Vec<Log>> {
+/// The pass that the title of a log had on the date of the log.
+fn pass_of_date(store: &Store, log: &Log) -> i64 {
+    let status = log.media_id.as_deref().and_then(|id| store.document(Kind::MediaStatus, &status::key(&log.kind, id)));
+    status::pass_on(status, log.date)
+}
+
+/// Saves edited logs with new XP, statuses, and titles. With a `title`, all logs move to it from another one.
+pub(super) fn save_edits(
+    app: &App,
+    store: &mut Store,
+    before: Vec<Log>,
+    mut after: Vec<Log>,
+    title: Option<LogTitle>,
+) -> Result<Vec<Log>> {
     let now = Utc::now();
     for (old, new) in before.iter().zip(after.iter_mut()) {
         new.validate()?;
@@ -456,22 +524,50 @@ fn save_edits(app: &App, store: &mut Store, before: Vec<Log>, mut after: Vec<Log
             new.vn_route = None;
         }
         if (&old.kind, &old.media_id) != (&new.kind, &new.media_id) {
-            new.set_pass(current_pass(store, new));
+            new.set_pass(pass_of_date(store, new));
         }
-        let (xp, breakdown) = xp::for_edited_log(store, old, new);
+        let (xp, breakdown) = match &title {
+            Some(title) => {
+                title.mark(new);
+                xp::for_moved_log(store, old, new, title.difficulty())
+            }
+            None => xp::for_edited_log(store, old, new),
+        };
         new.xp = xp;
         new.xp_breakdown = Some(breakdown);
         new.updated_at = now;
     }
     let mut changes: Vec<Change> = after.iter().map(|log| Change::PutLog(Box::new(log.clone()))).collect();
-    changes.extend(status::after_change(store, &before, &after));
+    match title {
+        Some(title) => {
+            changes.extend(status::after_leaving(store, &before));
+            changes.extend(status::after_new_logs(store, &after, title.media.as_ref()));
+            changes.extend(after.first().and_then(|log| show_again(store, log)));
+            changes.extend(title.change);
+        }
+        None => changes.extend(status::after_change(store, &before, &after)),
+    }
     changes.extend(unlogged_media(store, &before, &after));
     app.back_up_before(store, after.len())?;
     store.apply(changes)?;
     Ok(after)
 }
 
+/// Asks the sources when a request gives a saved log another title.
+async fn ask_for_update(app: &App, id: &str, body: &Value) -> Result<Option<Answers>> {
+    let Some(media_id) = text(body, "mediaId") else { return Ok(None) };
+    let (kind, is_new) = {
+        let store = app.store();
+        let log = find(&store, id)?;
+        let kind = text(body, "type").unwrap_or_else(|| log.kind.clone());
+        let is_new = kind != log.kind || log.media_id.as_ref() != Some(&media_id);
+        (kind, is_new)
+    };
+    Ok(if is_new { Some(Answers::ask(app, &kind, &media_id, &body["mediaData"]).await) } else { None })
+}
+
 pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let answers = ask_for_update(&app, &id, &body).await?;
     let mut store = app.store();
     let before = find(&store, &id)?.clone();
     let mut log = before.clone();
@@ -518,11 +614,14 @@ pub async fn update(State(app): State<App>, Path(id): Path<String>, Body(body): 
     if let Some(marks) = marks {
         log.checked = marks;
     }
-    let saved = save_edits(&app, &mut store, vec![before], vec![log])?;
+    let is_moved = (&before.kind, &before.media_id) != (&log.kind, &log.media_id);
+    let title = answers.filter(|_| is_moved).zip(log.media_id.as_deref());
+    let title = title.map(|(answers, id)| LogTitle::new(&store, &log.kind, id, answers, &body["mediaData"]));
+    let saved = save_edits(&app, &mut store, vec![before], vec![log], title)?;
     Ok(Json(serde_json::to_value(&saved[0])?))
 }
 
-fn read_ids(body: &Value) -> Result<BTreeSet<String>> {
+pub(super) fn read_ids(body: &Value) -> Result<BTreeSet<String>> {
     let ids = body["ids"].as_array().filter(|ids| !ids.is_empty());
     let ids = ids.and_then(|ids| ids.iter().map(|id| id.as_str().filter(|id| is_id(id)).map(String::from)).collect());
     ids.ok_or_else(|| ApiError::new("log.idsRequired", 400, "ids must be a non-empty array of log IDs"))
@@ -599,7 +698,7 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
         patch.iter().for_each(|change| change(log));
         log_check::forget_marks(old, log);
     }
-    let saved = save_edits(&app, &mut store, before, after)?;
+    let saved = save_edits(&app, &mut store, before, after, None)?;
     Ok(Json(json!({ "updatedCount": saved.len() })))
 }
 

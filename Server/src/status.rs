@@ -187,6 +187,32 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
     titles.into_iter().filter_map(check).collect()
 }
 
+/// Checks the titles that logs left for another title. Only a log started a title that the owner never
+/// gave a status, so it leaves the list with its last log.
+pub fn after_leaving(store: &Store, left: &[Log]) -> Vec<Change> {
+    let mut changes = after_change(store, left, &[]);
+    let ids: BTreeSet<&str> = left.iter().map(|log| log.id.as_str()).collect();
+    let titles: BTreeSet<(&str, &str)> =
+        left.iter().filter_map(|log| Some((log.kind.as_str(), log.media_id.as_deref()?))).collect();
+    for (kind, id) in titles {
+        let is_here = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(id) && !ids.contains(log.id.as_str());
+        let title = key(kind, id);
+        let found = changes.iter().position(|change| matches!(change, Change::Put(_, key, _) if *key == title));
+        let status = match found.map(|index| &changes[index]) {
+            Some(Change::Put(_, _, status)) => Some(status),
+            _ => store.document(Kind::MediaStatus, &title),
+        };
+        let is_automatic = status.is_some_and(|status| {
+            status["status"] == "in_progress" && status["autoCompleteSuppressed"] != true && earlier_passes(status) == 0
+        });
+        if is_automatic && !store.logs().any(is_here) {
+            found.map(|index| changes.remove(index));
+            changes.push(Change::Delete(Kind::MediaStatus, title));
+        }
+    }
+    changes
+}
+
 /// The title of a request that changes the immersion list.
 pub fn read_title(kind: &Value, media_id: &Value) -> Result<(String, String)> {
     let id = media_id.as_str().map(String::from).or_else(|| media_id.as_i64().map(|id| id.to_string()));

@@ -578,9 +578,15 @@ impl Store {
         self.media.values().flatten()
     }
 
+    /// The difficulty of a title on the scale of the XP formula, from 0 to 100.
     pub fn difficulty(&self, media_id: &str) -> Option<f64> {
-        let items = self.media.get(media_id)?;
-        normalize_jiten(items.iter().find_map(|item| item["jitenDifficulty"].as_f64()))
+        normalize_jiten(self.jiten_difficulty(media_id))
+    }
+
+    /// The same difficulty on the scale of Jiten, from 0 to 5.
+    pub fn jiten_difficulty(&self, media_id: &str) -> Option<f64> {
+        let difficulty = self.media.get(media_id)?.iter().find_map(|item| item["jitenDifficulty"].as_f64());
+        difficulty.filter(|difficulty| *difficulty >= 0.0)
     }
 
     pub fn document(&self, kind: Kind, id: &str) -> Option<&Value> {

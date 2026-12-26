@@ -208,6 +208,17 @@ pub struct Log {
     pub extra: Map<String, Value>,
 }
 
+/// The amounts of a type. A log that moves to a title of another type needs one of them.
+pub fn amounts_of(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "anime" => &["episodes"],
+        "tv show" => &["episodes", "time"],
+        "vn" | "game" => &["time", "chars"],
+        "reading" | "light-novel" | "manga" | "book" => &["time", "chars", "pages"],
+        _ => &["time"],
+    }
+}
+
 pub fn positive(value: Option<f64>) -> Option<f64> {
     value.filter(|value| *value > 0.0)
 }
@@ -242,6 +253,17 @@ impl Log {
             self.date = date;
             (self.started_at, self.ended_at) = (None, None);
         }
+    }
+
+    /// Whether the log has an amount that counts for a type.
+    pub fn fits(&self, kind: &str) -> bool {
+        let amount = |field: &&str| match *field {
+            "episodes" => self.episodes,
+            "time" => self.time,
+            "chars" => self.chars,
+            _ => self.pages,
+        };
+        amounts_of(kind).iter().any(|field| positive(amount(field)).is_some())
     }
 
     /// Each type needs at least one amount, or the log has no immersion to count.

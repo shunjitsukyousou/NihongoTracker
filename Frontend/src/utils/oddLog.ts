@@ -59,15 +59,18 @@ const hasSameAmounts = (a: Amounts, b: Amounts) =>
 /**
  * Asks before a save of odd amounts. Gives the marks to send with the log, or null when the user
  * goes back. `saved` is the log before an edit: its confirmed amounts need no second question.
+ * `keptMinutes` is a time that the user confirmed a moment ago.
  */
 export async function askAboutOddLog(
   log: Amounts,
   saved?: Amounts & { checked?: LogMark[] },
+  keptMinutes?: number,
 ): Promise<{ checked?: LogMark[] } | null> {
   const reasons = oddReasons(log);
   if (!reasons.length) return {};
   if (saved?.checked?.includes('odd') && hasSameAmounts(log, saved)) return {};
-  if (!(await confirmOddLogs(reasons.map(oddText)))) return null;
+  const questions = reasons.filter(({ rule }) => rule !== 'long' || !keptMinutes || log.time !== keptMinutes);
+  if (questions.length && !(await confirmOddLogs(questions.map(oddText)))) return null;
   // The server forgets that a log is complete when its type changes, so do not send that mark again.
   const isComplete = saved?.type === log.type && saved?.checked?.includes('gaps');
   return { checked: isComplete ? ['odd', 'gaps'] : ['odd'] };

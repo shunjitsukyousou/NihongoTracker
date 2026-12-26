@@ -51,7 +51,8 @@ function extractYouTubeVideoId(input: string): string | null {
   return null;
 }
 
-function normalizeYouTubeUrl(input: string): string | null {
+/** The address of a video on YouTube, or null for another text. */
+export function normalizeYouTubeUrl(input: string): string | null {
   const videoId = extractYouTubeVideoId(input);
   return videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
 }

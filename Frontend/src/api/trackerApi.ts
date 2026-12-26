@@ -2,6 +2,7 @@ import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
 import { celebrateLog } from '../store/logCelebration';
+import { offerTitle } from '../utils/untitledLog';
 import {
   ILoginResponse,
   ICreateLog,
@@ -143,7 +144,10 @@ export async function getTitleLanguageFn(type: string, mediaId: string) {
   return data.language;
 }
 
-export async function createLogFn(logValues: ICreateLog) {
+export const createLogFn = (logValues: ICreateLog) => createLogOnceFn(logValues);
+
+/** Creates a log. A second request with the same `key` gives the log of the first one. */
+export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
   // Ensure date is properly serialized with timezone information
   const logData = {
     ...logValues,
@@ -158,12 +162,13 @@ export async function createLogFn(logValues: ICreateLog) {
       newAchievements?: IAchievement[];
       celebration?: ILogCelebration;
     }
-  >(`logs`, logData);
+  >(`logs`, logData, key ? { headers: { 'Idempotency-Key': key } } : undefined);
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   revealAchievements(data?.newAchievements);
+  offerTitle(data);
   return data;
 }
 
