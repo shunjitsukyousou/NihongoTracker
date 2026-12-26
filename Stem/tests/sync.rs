@@ -412,7 +412,7 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
     let number = random.random_range(1..12);
     let place = json!({ "sectionId": section, "number": number });
     let row = json!({ "where": place, "topics": [topic], "difficulty": 1 + number % 5, "result": result });
-    let request = match (random.random_range(0..16), log, exercise) {
+    let request = match (random.random_range(0..18), log, exercise) {
         (0, ..) => ("POST", "/topics".to_string(), json!({ "name": format!("T{step}"), "parents": [topic] })),
         (1, ..) => ("PATCH", format!("/topics/{topic}"), json!({ "parents": [other] })),
         (2, ..) => ("DELETE", format!("/topics/{topic}"), json!({})),
@@ -423,6 +423,8 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
         (7 | 8, _, Some(exercise)) => ("POST", format!("/exercises/{exercise}/attempts"), json!({ "result": result })),
         (9, _, Some(exercise)) => ("PATCH", format!("/exercises/{exercise}"), json!({ "where": place, "join": true })),
         (10, _, Some(exercise)) => ("DELETE", format!("/exercises/{exercise}"), json!({})),
+        (16, _, Some(exercise)) => ("POST", format!("/exercises/{exercise}/photos?kind=problem"), json!({})),
+        (17, _, Some(exercise)) => ("PATCH", format!("/exercises/{exercise}"), json!({ "problem": format!("Problem {step}") })),
         (11 | 12, ..) => {
             let status = ["not-started", "in-progress", "done"][random.random_range(0..3)];
             ("PATCH", format!("/sections/{}", section.unwrap_or_default()), json!({ "status": status }))
@@ -431,6 +433,76 @@ async fn change(app: &Computer, book: &str, random: &mut StdRng, step: i64) {
     };
     let (status, answer) = app.send(request.0, &request.1, None, request.2).await;
     assert!(status < 500, "{} {}: {answer}", request.0, request.1);
+}
+
+#[tokio::test]
+async fn problems_of_two_computers_join() {
+    let mut repository = Repository::default();
+    let (one, two, book, section) = with_book(&mut repository).await;
+    let log = json!({ "resourceId": book, "exercises": [row(&one, &section, 1, "wrong").await] });
+    let log = one.call("POST", "/logs", log).await;
+    let path = format!("/exercises/{}", log["exercises"][0]["exerciseId"].as_str().unwrap());
+    repository.sync(&one);
+    repository.sync(&two);
+
+    one.call("POST", &format!("{path}/photos?kind=problem"), json!({})).await;
+    one.call("PATCH", &path, json!({ "problem": "2 + 2" })).await;
+    later().await;
+    // This change of the exercise is newer, and the computer does not know the problem yet.
+    two.call("PATCH", &path, json!({ "note": "newer" })).await;
+    two.call("POST", &format!("{path}/photos?kind=work"), json!({})).await;
+    for computer in [&one, &two, &one] {
+        repository.sync(computer);
+    }
+    for computer in [&one, &two] {
+        let exercise = computer.get(&path).await;
+        assert_eq!((names(&exercise["photos"], "kind").join(" "), &exercise["note"], &exercise["problem"]), ("problem work".into(), &json!("newer"), &json!("2 + 2")));
+    }
+    assert_eq!(one.stem.pictures(), two.stem.pictures());
+
+    // A new photo in place of the old one, and then the delete of the exercise.
+    let old = id(&two.get(&path).await["photos"][0]);
+    two.call("POST", &format!("{path}/photos?kind=problem"), json!({})).await;
+    two.call("DELETE", &format!("/photos/{old}"), json!({})).await;
+    repository.sync(&two);
+    repository.sync(&one);
+    assert_eq!(names(&one.get(&path).await["photos"], "kind"), ["work", "problem"]);
+    assert_eq!(one.get(&path).await["photos"], two.get(&path).await["photos"]);
+    one.call("DELETE", &path, json!({})).await;
+    repository.sync(&one);
+    repository.sync(&two);
+    assert!(two.stem.pictures().is_empty());
+}
+
+#[tokio::test]
+async fn an_update_reads_the_problems_that_the_older_version_skipped() {
+    let folder = std::env::temp_dir().join(format!("stem-photos-update-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("stem.db");
+    let exercise = json!({ "_id": "e", "where": { "text": "Page 3" }, "difficulty": 1 });
+    let problem = json!({ "_id": "e", "text": "2 + 2" });
+    let photo = json!({ "_id": "p", "exerciseId": "e", "kind": "problem", "url": "/files/a.jpg", "createdAt": "2026-12-26T00:00:00.000Z" });
+    let entry = |kind: &str, id: &str, body: &Value| json!({ "kind": kind, "id": id, "s": "0000000000000001-x", "b": body });
+    let file = [entry("exercise", "e", &exercise), entry("photo", "p", &photo), entry("problem", "e", &problem)];
+    Store::open(&path).unwrap().apply_file("other/1", &file).unwrap();
+    // Version 5 skipped the kinds that it did not know.
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "DELETE FROM documents WHERE kind IN ('photo', 'problem'); DELETE FROM sync_stamps WHERE key IN ('photo/p', 'problem/e');
+         UPDATE sync_info SET value = 'skipped' WHERE key = 'applied:other/1'; PRAGMA user_version = 5;",
+    )
+    .unwrap();
+    drop(db);
+    let mut store = Store::open(&path).unwrap();
+    assert!(!store.applied().unwrap().contains("other/1"), "the update reads the file again");
+    store.apply_file("other/1", &file).unwrap();
+    let app = with(store);
+    app.call("POST", "/logs", json!({ "exercises": [{ "exerciseId": "e", "topics": [app.topic("Math").await], "difficulty": 1, "result": "right" }] })).await;
+    let shown = app.get("/exercises/e").await;
+    assert_eq!((&shown["problem"], &shown["photos"][0]["url"]), (&json!("2 + 2"), &json!("/files/a.jpg")));
+    drop(app);
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[tokio::test]

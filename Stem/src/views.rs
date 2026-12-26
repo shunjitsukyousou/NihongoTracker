@@ -16,6 +16,8 @@ pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
 pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];
 pub const GOAL_PERIODS: [&str; 3] = ["daily", "weekly", "dated"];
+/// What a photo of an exercise shows. A review shows only the problem, because the work has the answer.
+pub const PHOTO_KINDS: [&str; 2] = ["problem", "work"];
 pub const WRONG_CAUSES: [&str; 3] = ["concept", "calculation", "misread"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
@@ -209,6 +211,20 @@ pub struct ExerciseFields {
     pub unsure: bool,
     pub retired: bool,
     pub note: String,
+    /// What the problem says. Empty when the user did not write it.
+    pub problem: String,
+    /// The photos, oldest first.
+    pub photos: Vec<PhotoView>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemPhoto"))]
+pub struct PhotoView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[cfg_attr(test, ts(type = "PhotoKind"))]
+    pub kind: String,
+    pub url: String,
 }
 
 #[derive(Debug, Serialize)]

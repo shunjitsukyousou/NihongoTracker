@@ -2,7 +2,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use axum::extract::{FromRequest, Path, RawQuery, Request, State};
+use axum::body::Bytes;
+use axum::extract::{rejection::BytesRejection, DefaultBodyLimit, FromRequest, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
@@ -21,11 +22,14 @@ use crate::views::{
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, input, insights, logs, resources, topics, wrapped};
+use crate::{backups, exercises, export, goals, input, insights, logs, problems, resources, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
+
+/// Saves the file of a picture and returns its address.
+type SavePicture = Arc<dyn Fn(&[u8]) -> Result<String> + Send + Sync>;
 
 /// The store of the server. All copies share the same data.
 #[derive(Clone)]
@@ -35,11 +39,19 @@ pub struct Stem {
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
     level_of: LevelOf,
     before_many: Arc<dyn Fn(usize) -> Result<()> + Send + Sync>,
+    save_picture: SavePicture,
 }
 
 impl Stem {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(Mutex::new(store)), days: Arc::new(|| Box::new(|date| date.date_naive())), week: Arc::new(|| 1), level_of: |_| 0, before_many: Arc::new(|_| Ok(())) }
+        Self {
+            store: Arc::new(Mutex::new(store)),
+            days: Arc::new(|| Box::new(|date| date.date_naive())),
+            week: Arc::new(|| 1),
+            level_of: |_| 0,
+            before_many: Arc::new(|_| Ok(())),
+            save_picture: Arc::new(|_| Err(Error::internal("The host keeps no pictures"))),
+        }
     }
 
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
@@ -66,6 +78,18 @@ impl Stem {
     pub fn with_guard(mut self, guard: impl Fn(usize) -> Result<()> + Send + Sync + 'static) -> Self {
         self.before_many = Arc::new(guard);
         self
+    }
+
+    /// Sets how the host keeps the file of a picture. It returns the address of the file. The host must
+    /// keep the files of `pictures`.
+    pub fn with_pictures(mut self, save: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static) -> Self {
+        self.save_picture = Arc::new(save);
+        self
+    }
+
+    /// The addresses of all pictures that the records name.
+    pub fn pictures(&self) -> BTreeSet<String> {
+        self.store().photos().values().map(|photo| photo.url.clone()).collect()
     }
 
     /// Saves the changes of `plan` after the guard, and returns the number of logs. The guard locks
@@ -355,6 +379,35 @@ async fn delete_exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The body is the file of the photo. The store is free while the host writes it.
+async fn add_photo(
+    State(stem): State<Stem>,
+    Path(id): Path<String>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+    file: std::result::Result<Bytes, BytesRejection>,
+) -> Created<ExerciseDetail> {
+    let too_large = |_| {
+        let max = problems::MAX_BYTES / 1024 / 1024;
+        Error::new("stem.photoTooLarge", 413, format!("A photo can have at most {max} MB")).params(json!({ "max": max }))
+    };
+    let file = file.map_err(too_large)?;
+    let (params, operation) = (Params::new(query), operation(&headers)?);
+    let kind = params.one("kind").unwrap_or_default();
+    let is_new = problems::is_new_photo(&stem.store(), &id, kind, operation)?;
+    if is_new {
+        let url = (stem.save_picture)(&file)?;
+        problems::add_photo(&mut stem.store(), &id, kind, url, operation)?;
+    }
+    let (store, schedule) = stem.with_schedule();
+    Ok((StatusCode::CREATED, Json(exercises::read_one(&store, &schedule, &id)?)))
+}
+
+async fn delete_photo(State(stem): State<Stem>, Path(id): Path<String>) -> Result<StatusCode> {
+    problems::delete_photo(&mut stem.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn add_attempt(State(stem): State<Stem>, Path(id): Path<String>, headers: HeaderMap, Body(body): Body) -> Created<AddedAttempt> {
     let (mut store, schedule) = stem.with_schedule();
     let attempt_id = exercises::add_attempt(&mut store, &id, &body, operation(&headers)?)?;
@@ -475,6 +528,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/exercises", get(exercise_list))
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))
         .route("/exercises/{id}/attempts", post(add_attempt))
+        .route("/exercises/{id}/photos", post(add_photo).layer(DefaultBodyLimit::max(problems::MAX_BYTES)))
+        .route("/photos/{id}", delete(delete_photo))
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))

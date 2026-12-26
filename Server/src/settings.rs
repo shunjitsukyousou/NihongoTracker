@@ -199,7 +199,7 @@ pub fn update_profile(store: &mut Store, folder: &Path, form: &Form) -> Result<(
     let mut save = || {
         for (slot, image) in &images {
             let url = match image {
-                Some(file) => uploads::save(folder, *slot, file)?,
+                Some(file) => uploads::save(folder, slot.name(), file)?,
                 None if removes(form, *slot) => String::new(),
                 None => continue,
             };

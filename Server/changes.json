@@ -2,6 +2,7 @@
   {
     "version": "1.1.1",
     "changes": [
+      "Keep the problem on a STEM exercise, as a text or photos, so a review does not need the book. You can add photos of your work too.",
       "Anki time gives XP, and you can edit its logs. Your old Anki logs get their XP too.",
       "Open a new log with Ctrl+Shift+A, or a STEM log with Ctrl+Shift+S. Change the keys in Settings, Keybindings.",
       "Delete an automatic backup in Settings, Data Management.",

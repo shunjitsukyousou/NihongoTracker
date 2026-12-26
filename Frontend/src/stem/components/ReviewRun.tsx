@@ -2,12 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
-import Field from '../../components/ui/Field';
 import { KeyLine } from '../../components/ui/KeyCaps';
-import Modal from '../../components/ui/Modal';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useKeys } from '../../hooks/useKeys';
-import { getApiErrorMessage } from '../../utils/apiError';
 import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
@@ -19,6 +16,8 @@ import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs
 import { WRONG_CAUSES, type AttemptResult, type StemExercise, type WrongCause } from '../types';
 import { useDueReviews } from '../useDueReviews';
 import CausePicker from './CausePicker';
+import ExercisePhotos from './ExercisePhotos';
+import ExerciseTextModal from './ExerciseTextModal';
 import NextReviews from './NextReviews';
 import TopicChips from './TopicChips';
 import WatchTime from './WatchTime';
@@ -128,6 +127,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
 
   const { where, tries, lastResult, lastDate, note } = exercise;
   const done = session.answers.length;
+  const update = (change: Partial<StemExercise>) => setSession((current) => changed(current, exercise._id, change));
   const answers = (
     <div className="grid grid-cols-2 gap-3">
       <Button variant="error" size="lg" disabled={isBusy} onClick={() => press.answer('wrong')}>
@@ -165,6 +165,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
         <p className="text-sm text-base-content/80">
           Tried {tries} {plural(tries, 'time', 'times')} · last: {lastResult}, {formatDateOnly(lastDate)}
         </p>
+        <ExercisePhotos exercise={exercise} kind="problem" title="Problem" onChanged={update} />
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-line">{note || 'No note'}</p>
           <Button size="sm" appearance="ghost" onClick={() => setNoteOpen(true)}>
@@ -202,11 +203,12 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
       </article>
       <KeyLine keys={keys} />
       {noteOpen && (
-        <NoteModal
+        <ExerciseTextModal
           exercise={exercise}
+          field="note"
           onClose={() => setNoteOpen(false)}
           onSaved={(text) => {
-            setSession((current) => changed(current, exercise._id, { note: text }));
+            update({ note: text });
             setNoteOpen(false);
           }}
         />
@@ -249,42 +251,5 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
         </Button>
       </div>
     </div>
-  );
-}
-
-function NoteModal({ exercise, onClose, onSaved }: { exercise: StemExercise; onClose: () => void; onSaved: (note: string) => void }) {
-  const [note, setNote] = useState(exercise.note);
-  const save = useStemChange(
-    () => updateStemExerciseFn(exercise._id, { note: note.trim() }),
-    { showsError: true, onSuccess: () => onSaved(note.trim()) },
-  );
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={exerciseName(exercise.where)}
-      actions={
-        <>
-          <Button appearance="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}>
-            Save
-          </Button>
-        </>
-      }
-    >
-      <Field label="Note" error={save.error ? getApiErrorMessage(save.error) : undefined}>
-        {(id) => (
-          <textarea
-            id={id}
-            rows={3}
-            className="textarea w-full focus:textarea-primary"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        )}
-      </Field>
-    </Modal>
   );
 }

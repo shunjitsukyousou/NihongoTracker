@@ -14,9 +14,9 @@ const LOG_HEADERS: [&str; 18] = [
     "date", "resource", "kind", "sections", "subjects", "topics", "minutes", "firstPage", "lastPage", "pages", "units",
     "exercises", "right", "xp", "note", "startedAt", "endedAt", "dayOnly",
 ];
-const TRY_HEADERS: [&str; 16] = [
+const TRY_HEADERS: [&str; 17] = [
     "date", "resource", "section", "number", "text", "subjects", "topics", "difficulty", "result", "source", "seconds",
-    "xp", "unsure", "retired", "note", "cause",
+    "xp", "unsure", "retired", "note", "cause", "problem",
 ];
 
 fn text<T: ToString>(value: Option<T>) -> String {
@@ -139,6 +139,7 @@ pub fn try_file(store: &Store) -> Result<String> {
             flag(*retired),
             note.clone(),
             text(attempt.cause.as_ref()),
+            tried.problem.into(),
         ]
     };
     write(TRY_HEADERS, tries.into_iter().map(row))

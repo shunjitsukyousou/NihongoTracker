@@ -121,6 +121,8 @@ struct ExerciseInput {
     unsure: Option<bool>,
     retired: Option<bool>,
     note: Option<String>,
+    /// What the problem says.
+    problem: Option<String>,
 }
 
 /// A change of an exercise. `join` gives the attempts to the exercise that has the new number.
@@ -296,6 +298,7 @@ fn typescript() -> String {
     names("RESOURCE_STATUSES", "ResourceStatus", &RESOURCE_STATUSES);
     names("SECTION_STATUSES", "SectionStatus", &SECTION_STATUSES);
     names("WRONG_CAUSES", "WrongCause", &WRONG_CAUSES);
+    names("PHOTO_KINDS", "PhotoKind", &PHOTO_KINDS);
     names("GOAL_METRICS", "GoalMetric", &GOAL_METRICS);
     names("GOAL_PERIODS", "GoalPeriod", &GOAL_PERIODS);
     // JSON has no large integers, and all numbers here are small.
@@ -308,7 +311,7 @@ fn typescript() -> String {
     }
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
-        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
+        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
@@ -412,6 +415,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
         unsure: Some(true),
         retired: Some(true),
         note: text(note),
+        problem: text("What is the sum of the first ten squares?"),
     };
     let row = |number| LogRowInput {
         result: Some(Outcome::Wrong),

@@ -9,6 +9,7 @@ import type {
   LogChange,
   LogsChange,
   NewAttempt,
+  PhotoKind,
   ResourceChange,
   SectionChange,
   SettingsChange,
@@ -221,6 +222,19 @@ export async function updateStemExerciseFn(id: string, change: ExerciseChange) {
 
 export async function deleteStemExerciseFn(id: string) {
   await api.delete(`stem/exercises/${id}`);
+}
+
+/** Adds a photo that `shrinkPhoto` made. */
+export async function addStemPhotoFn(exerciseId: string, kind: PhotoKind, file: Blob, key: string) {
+  const { data } = await api.post<StemExerciseDetail>(`stem/exercises/${exerciseId}/photos`, file, {
+    params: { kind },
+    headers: { 'Content-Type': file.type, 'Idempotency-Key': key },
+  });
+  return data;
+}
+
+export async function deleteStemPhotoFn(id: string) {
+  await api.delete(`stem/photos/${id}`);
 }
 
 /** The reviews of today and of the coming days. */

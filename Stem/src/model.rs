@@ -346,6 +346,37 @@ pub struct Exercise {
     pub other: Other,
 }
 
+/// What a problem says, for a review without the book. It has the ID of its exercise. It is a record of
+/// its own, because the sync replaces a whole record. A newer change of the exercise on a computer that
+/// does not have the text yet would remove it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Problem {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub text: String,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
+/// A photo of a problem or of the work of the user. It is a record of its own, so the photos that two
+/// computers add to one exercise join, and a change of the exercise never removes one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Photo {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub exercise_id: String,
+    /// `problem` or `work`.
+    pub kind: String,
+    /// The address that the host gave the file. The file itself never changes.
+    pub url: String,
+    #[serde(with = "date")]
+    pub created_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AttemptResult"))]

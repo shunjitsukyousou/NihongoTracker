@@ -91,6 +91,8 @@ STEM screens are in `Frontend/src/stem/screens/` and share `StemLayout`. A new r
 
 New logs and tries send an `Idempotency-Key`, so a repeated save gives the same record. A change sends only the fields that differ: `changedFields`, and `changedParts` for a log.
 
+Problem of an exercise: `ExercisePhotos` shows the text and the photos on the page of the exercise and in a review, and `ExerciseRow` has them in the log form. A review shows only the photos of the problem, because the ones of the work have the answer. `shrinkPhoto` in `stem/photos.ts` makes each photo smaller and upright before the upload, so send photos only through it. The log form uploads its photos after the save of the log (`photosToAdd`). `Stem/src/problems.rs` keeps the records, and `Server/src/uploads.rs` keeps the files. Read their parts in both READMEs before you add another kind of picture.
+
 Reviews: `useDueReviews` gives the reviews of today, and `stem/reviewSession.ts` has the queue and the undo of a session. `stem/savedReviewRun.ts` keeps an open session for a reload. Answers go through `answerReviewFn`. Measure time with `stem/stopwatch.ts`, which stores moments and not a counter. The server computes due days, so never store them.
 
 Language statistics: `StatsScreen` has the tabs, the period, and the filters. `components/stats/` has the tabs Overview, Reading, and Timeline. Its `StatsParts.tsx` and `StatsTabs.tsx` have the tiles, charts, bars, and tabs that STEM uses too, and `utils/statsReport.ts` computes their numbers with tests. The page filters the types itself, so a type is not in the request. With Both, the chart above has the language and the period (`hasChoices`).

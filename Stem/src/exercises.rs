@@ -1,4 +1,5 @@
-//! Exercises and their attempts. An exercise is where a problem is, not what it says.
+//! Exercises and their attempts. An exercise is where a problem is, and `problems.rs` has what
+//! the problem says.
 //!
 //! An exercise without attempts does not exist for the user, but its record stays. So an attempt
 //! that arrives from another computer after a deletion still finds its exercise.
@@ -9,13 +10,14 @@ use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::input;
-use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Place};
+use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Photo, Place};
+use crate::problems;
 use crate::resources;
 use crate::reviews::Schedule;
 use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
-use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, Source, TriedCounts, WRONG_CAUSES};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, PhotoView, Source, TriedCounts, WRONG_CAUSES};
 use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
@@ -37,6 +39,10 @@ pub struct Tried<'a> {
     pub attempts: Vec<&'a Attempt>,
     /// The XP of each attempt.
     pub xp: Vec<f64>,
+    /// What the problem says.
+    pub problem: &'a str,
+    /// The photos, oldest first.
+    pub photos: Vec<&'a Photo>,
 }
 
 impl Tried<'_> {
@@ -70,17 +76,25 @@ pub fn tried(store: &Store) -> Vec<Tried<'_>> {
         attempts.entry(&attempt.exercise_id).or_default().push(attempt);
     }
     let scheduler = Fsrs::default();
+    let mut photos = problems::photos(store);
     let found = store.exercises().values().filter_map(|exercise| {
         let mut attempts = attempts.remove(exercise.id.as_str())?;
         attempts.sort_by_key(|attempt| (attempt.date, attempt.order, &attempt.id));
         let xp = xp::of_tries(store, &scheduler, exercise, &attempts);
-        Some(Tried { exercise, attempts, xp })
+        let photos = photos.remove(exercise.id.as_str()).unwrap_or_default();
+        Some(Tried { exercise, attempts, xp, problem: problems::text(store, &exercise.id), photos })
     });
     found.collect()
 }
 
 fn find<'a>(store: &'a Store, id: &str) -> Result<Tried<'a>> {
     tried(store).into_iter().find(|tried| tried.exercise.id == id).ok_or_else(not_found)
+}
+
+/// Checks that the user has an exercise, which means that it has an attempt.
+pub fn check(store: &Store, id: &str) -> Result<()> {
+    let has_try = store.attempts().values().any(|attempt| attempt.exercise_id == id);
+    if has_try && store.exercises().contains_key(id) { Ok(()) } else { Err(not_found()) }
 }
 
 /// The numbers of each topic, with the exercises of the topics below it.
@@ -103,7 +117,8 @@ pub fn counts<'a>(group: Vec<&Tried<'a>>, count: Option<i64>, last_number: Optio
     ExerciseCounts { tried: group.len(), right, count, last_number }
 }
 
-fn fields(store: &Store, tree: &Tree, exercise: &Exercise) -> ExerciseFields {
+fn fields(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseFields {
+    let exercise = tried.exercise;
     let place = &exercise.place;
     let resource = place.resource_id.as_ref().and_then(|id| store.resources().get(id));
     let section = place.section_id.as_ref().and_then(|id| store.sections().get(id));
@@ -117,7 +132,13 @@ fn fields(store: &Store, tree: &Tree, exercise: &Exercise) -> ExerciseFields {
         unsure: exercise.unsure,
         retired: exercise.retired,
         note: exercise.note.clone(),
+        problem: tried.problem.into(),
+        photos: tried.photos.iter().map(|photo| photo_view(photo)).collect(),
     }
+}
+
+fn photo_view(photo: &Photo) -> PhotoView {
+    PhotoView { id: photo.id.clone(), kind: photo.kind.clone(), url: photo.url.clone() }
 }
 
 pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> ExerciseView {
@@ -125,7 +146,7 @@ pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> E
     let (first, last) = (tried.attempts[0], tried.attempts[tried.attempts.len() - 1]);
     ExerciseView {
         id: tried.exercise.id.clone(),
-        fields: fields(store, tree, tried.exercise),
+        fields: fields(store, tree, tried),
         tries: tried.attempts.len(),
         first_result: first.result,
         last_result: last.result,
@@ -144,7 +165,7 @@ fn row(store: &Store, tree: &Tree, tried: &Tried, attempt: &Attempt) -> LogRow {
         seconds: attempt.seconds,
         cause: attempt.cause.clone(),
         xp: tried.xp_of(attempt),
-        fields: fields(store, tree, tried.exercise),
+        fields: fields(store, tree, tried),
     }
 }
 
@@ -364,6 +385,9 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         store.attempts().values().filter(|attempt| attempt.log_id.as_deref() == Some(of.log)).collect();
     let mut exercises: BTreeMap<String, Exercise> = BTreeMap::new();
     let mut attempts: Vec<Attempt> = Vec::new();
+    // The exercises that rows left for another number, with the new one.
+    let mut moved: Vec<(String, String)> = Vec::new();
+    let mut texts: BTreeMap<String, String> = BTreeMap::new();
     for (order, row) in (0..).zip(rows) {
         let old = match row["attemptId"].as_str() {
             Some(id) => Some(*before.iter().find(|attempt| attempt.id == id).ok_or_else(attempt_not_found)?),
@@ -381,6 +405,12 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         let (exercise_id, place) = locate(store, of, row, &id, old_exercise)?;
         let saved = store.exercises().get(&exercise_id);
         let known = exercises.remove(&exercise_id).or_else(|| saved.filter(|saved| tried.contains(saved.id.as_str())).cloned());
+        if let Some(old) = old_exercise.filter(|old| old.id != exercise_id) {
+            moved.push((old.id.clone(), exercise_id.clone()));
+        }
+        if let Some(text) = problems::read(row)? {
+            texts.insert(exercise_id.clone(), text);
+        }
         let mut fields = row.clone();
         let mut exercise = match (known, old_exercise) {
             (Some(exercise), _) => exercise,
@@ -443,6 +473,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         .filter(|exercise| store.exercises().get(&exercise.id) != Some(exercise))
         .map(Change::put)
         .collect();
+    changes.extend(problems::changes(store, &moved_problems(store, of, moved, &attempts), texts));
     let gone = before.iter().filter(|old| !attempts.iter().any(|attempt| attempt.id == old.id));
     changes.extend(gone.map(|old| Change::Delete(Kind::Attempt, old.id.clone())));
     let count = attempts.len();
@@ -451,8 +482,17 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
     Ok(Rows { changes, topics, count })
 }
 
+/// The moves of the problems of wrong numbers to the right ones. An exercise that keeps a try keeps its
+/// problem too.
+fn moved_problems(store: &Store, of: &RowsOf, moved: Vec<(String, String)>, attempts: &[Attempt]) -> Vec<(String, String)> {
+    let others = store.attempts().values().filter(|attempt| attempt.log_id.as_deref() != Some(of.log));
+    let stayed = attempts.iter().filter(|attempt| store.attempts().get(&attempt.id).is_some_and(|old| old.exercise_id == attempt.exercise_id));
+    let kept: HashSet<&str> = others.chain(stayed).map(|attempt| attempt.exercise_id.as_str()).collect();
+    moved.into_iter().filter(|(old, _)| !kept.contains(old.as_str())).collect()
+}
+
 /// Changes an exercise and returns its ID. Another place gives another ID, and the attempts move
-/// with it. With `join`, the exercise at the new place gets the attempts.
+/// with it. With `join`, the exercise at the new place gets the attempts and the problem.
 pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let (exercise, attempts): (Exercise, Vec<Attempt>) = {
         let tried = find(store, id)?;
@@ -472,12 +512,16 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     };
     changed.place = place;
     check_text(&changed, has_wrong)?;
+    let texts = problems::read(body)?.map(|text| (target.clone(), text)).into_iter().collect();
     if target == exercise.id {
-        store.apply(vec![Change::put(changed)])?;
+        let mut changes = problems::changes(store, &[], texts);
+        changes.push(Change::put(changed));
+        store.apply(changes)?;
         return Ok(target);
     }
-    let mut changes: Vec<Change> = Vec::new();
-    if find(store, &target).is_ok() {
+    // Another exercise can get the old number, and it has another problem.
+    let mut changes = problems::changes(store, &[(exercise.id, target.clone())], texts);
+    if check(store, &target).is_ok() {
         if body["join"] != true {
             let message = "Another exercise already has this number";
             return Err(Error::new("stem.exerciseExists", 409, message));
@@ -493,10 +537,11 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     Ok(target)
 }
 
-/// Deletes all attempts of an exercise.
+/// Deletes all attempts of an exercise, and its problem.
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     let attempts = find(store, id)?.attempts;
-    let changes = attempts.iter().map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
+    let mut changes: Vec<Change> = attempts.iter().map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
+    changes.extend(problems::removals(store, id));
     store.apply(changes)
 }
 
@@ -545,10 +590,12 @@ pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<Strin
     Ok(exercise)
 }
 
-/// Takes an attempt back.
+/// Takes an attempt back. Without its last attempt, the exercise goes, and its problem too.
 pub fn delete_attempt(store: &mut Store, id: &str) -> Result<()> {
-    if !store.attempts().contains_key(id) {
-        return Err(attempt_not_found());
+    let exercise = store.attempts().get(id).ok_or_else(attempt_not_found)?.exercise_id.clone();
+    let mut changes = vec![Change::Delete(Kind::Attempt, id.into())];
+    if store.attempts().values().filter(|attempt| attempt.exercise_id == exercise).count() == 1 {
+        changes.extend(problems::removals(store, &exercise));
     }
-    store.apply(vec![Change::Delete(Kind::Attempt, id.into())])
+    store.apply(changes)
 }

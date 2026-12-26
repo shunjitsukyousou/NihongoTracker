@@ -1,4 +1,5 @@
 import type { LogMoment } from '../utils/logTimes';
+import type { NewPhoto } from './photos';
 import type { TopicTree } from './topicTree';
 import type {
   AttemptResult,
@@ -8,6 +9,7 @@ import type {
   StemExercise,
   StemLog,
   StemLogRow,
+  StemPhoto,
   StemResourceDetail,
   StemSection,
   WrongCause,
@@ -38,6 +40,10 @@ export interface FormRow {
   shares: Record<string, number> | null;
   unsure: boolean | null;
   note: string | null;
+  /** What the problem says. */
+  problem: string | null;
+  /** The photos that go to the server after the log. */
+  photos: NewPhoto[];
   timeMinutes: string;
   timeSeconds: string;
   /** The row in the saved log. */
@@ -47,8 +53,8 @@ export interface FormRow {
 }
 
 /** The fields that belong to the exercise, and not to one try of it. */
-type ExerciseFields = Pick<FormRow, 'difficulty' | 'topics' | 'shares' | 'unsure' | 'note'>;
-const EXERCISE_FIELDS = ['difficulty', 'topics', 'shares', 'unsure', 'note'] as const;
+type ExerciseFields = Pick<FormRow, 'difficulty' | 'topics' | 'shares' | 'unsure' | 'note' | 'problem'>;
+const EXERCISE_FIELDS = ['difficulty', 'topics', 'shares', 'unsure', 'note', 'problem'] as const;
 
 /** The exercises of one topic in one section. */
 export interface FormGroup {
@@ -178,6 +184,8 @@ function newRow(group: string, offset: number): FormRow {
     shares: null,
     unsure: null,
     note: null,
+    problem: null,
+    photos: [],
     timeMinutes: '',
     timeSeconds: '',
   };
@@ -396,7 +404,7 @@ export interface RowView {
   /** Null when the row has no valid number, or when it has a text. */
   number: number | null;
   /** The saved values of the exercise. Null for a new one. */
-  exercise: (Pick<StemLogRow, 'topics' | 'shares' | 'unsure' | 'note'> & { difficulty: Rating | null }) | null;
+  exercise: (Pick<StemLogRow, 'topics' | 'shares' | 'unsure' | 'note' | 'problem'> & { difficulty: Rating | null }) | null;
   /** An earlier row has the first try of this exercise, and gives this one its values. */
   isRepeat: boolean;
   /** The last try of the exercise, when the row has a new try of it. */
@@ -412,6 +420,9 @@ export interface RowView {
   shares: Record<string, number> | null;
   unsure: boolean;
   note: string;
+  problem: string;
+  /** The saved photos of the exercise at this place. */
+  photos: StemPhoto[];
 }
 
 export function subjectsOf(tree: TopicTree, topics: string[]): string[] {
@@ -492,6 +503,8 @@ export function readRows(form: LogForm, { exercises, tree, log }: FormData): Row
         shares: fits ? shares : null,
         unsure: row.unsure ?? exercise?.unsure ?? false,
         note: row.note ?? exercise?.note ?? '',
+        problem: row.problem ?? exercise?.problem ?? '',
+        photos: (samePlace ? saved : known)?.photos ?? [],
       });
     }
   }
@@ -669,12 +682,22 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, momen
         ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
         ...(row.unsure === null ? {} : { unsure: view.unsure }),
         ...(row.note === null ? {} : { note: view.note.trim() }),
+        ...(row.problem === null ? {} : { problem: view.problem.trim() }),
         ...(seconds === (saved?.seconds ?? null) ? {} : { seconds }),
         // The server removes the cause of a try that becomes right.
         ...(row.result === 'right' || row.cause === (saved?.cause ?? null) ? {} : { cause: row.cause }),
       };
     }),
   };
+}
+
+/** The new photos of the form, each with the exercise that its row has in the saved log. */
+export function photosToAdd(views: RowView[], saved: StemLog): { exerciseId: string; photo: NewPhoto }[] {
+  return views.flatMap(({ row }, index) => {
+    // The server keeps the order of the rows that the form sent, but an unchanged log is not sent.
+    const own = row.saved ? saved.exercises.find((other) => other.attemptId === row.saved!.attemptId) : saved.exercises[index];
+    return own ? row.photos.map((photo) => ({ exerciseId: own.exerciseId, photo })) : [];
+  });
 }
 
 /**
