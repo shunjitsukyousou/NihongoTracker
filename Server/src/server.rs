@@ -10,8 +10,8 @@ use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
 use crate::sources::Config;
 use crate::stem::Stem;
-use crate::store::Store;
-use crate::{backup, paths, problems, user};
+use crate::store::{Kind, Store};
+use crate::{backup, paths, problems, user, whats_new};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -43,6 +43,8 @@ pub struct Running {
     pub address: SocketAddr,
     pub folder: PathBuf,
     pub database: PathBuf,
+    /// An update brought changes that the owner did not see on this computer yet.
+    pub has_news: bool,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -72,11 +74,17 @@ pub async fn start(options: Options) -> Result<Running, String> {
     backup::before_update(&folder)
         .map_err(|error| format!("Cannot make a backup before the update, so the data stays as it was: {error}"))?;
     let mut store = Store::open(&database).map_err(|error| format!("Cannot open the database: {error}"))?;
+    let is_first_start = store.documents(Kind::User).next().is_none();
     user::ensure_owner(&mut store, setting("LOCAL_USERNAME")).map_err(|error| error.to_string())?;
     match iana_time_zone::get_timezone() {
         Ok(zone) => user::take_time_zone(&mut store, &zone, chrono::Utc::now()).map_err(|error| error.to_string())?,
         Err(error) => problems::report(format!("Could not read the time zone of the computer: {error}")),
     }
+    // Nothing is new for somebody who never had an older version.
+    if is_first_start {
+        whats_new::mark_seen(&mut store, problems::version()).map_err(|error| error.to_string())?;
+    }
+    let has_news = whats_new::has_news(&store, problems::version());
     let stem = Stem::open(&folder).map_err(|error| format!("Cannot open the STEM database: {error}"))?;
 
     let host = options.host.as_str();
@@ -93,6 +101,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let phone_port = setting("PHONE_PORT").and_then(|port| port.parse().ok()).unwrap_or(DEFAULT_PHONE_PORT);
     let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue)
         .with_stem(stem)
+        .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
         .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;
@@ -111,5 +120,5 @@ pub async fn start(options: Options) -> Result<Running, String> {
         }
         app.close().await;
     });
-    Ok(Running { address, folder, database, stop, task })
+    Ok(Running { address, folder, database, has_news, stop, task })
 }

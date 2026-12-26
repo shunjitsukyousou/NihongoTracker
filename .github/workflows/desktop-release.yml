@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, for example 0.2.0. Empty: the next patch version'
+        description: 'Version, for example 0.2.0. Empty: the newest one in Server/changes.json, or the next patch version'
         required: false
         type: string
 
@@ -48,13 +48,16 @@ jobs:
           elif [ -n "$INPUT_VERSION" ]; then
             VERSION="${INPUT_VERSION#v}"
           else
-            # Without a version, use the next patch version after the newest desktop-v tag.
+            # Without a version, use the newest version of Server/changes.json. When its release exists,
+            # use the next patch version after the newest desktop-v tag.
             # Stop when the tags cannot be read, so a run never restarts the versions at 0.0.1.
             TAGS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --jq '.[].ref')" || exit 1
             LATEST="$(printf '%s\n' "$TAGS" \
               | sed -nE 's#^refs/tags/desktop-v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sort -V | tail -n 1)"
             IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST:-0.0.0}"
             VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+            WRITTEN="$(node -p "require('./Server/changes.json')[0].version")" || exit 1
+            VERSION="$(printf '%s\n' "$VERSION" "$WRITTEN" | sort -V | tail -n 1)"
           fi
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::The version must use the X.Y.Z format. Received: '$VERSION'"

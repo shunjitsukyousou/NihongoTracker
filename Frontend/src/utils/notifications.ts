@@ -3,7 +3,6 @@ import {
   Bell,
   Flag,
   Flame,
-  Megaphone,
   Target,
   TrendingUp,
   Trophy,
@@ -21,7 +20,6 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   goal_completed: Target,
   streak_lost: Flame,
   insights_digest: TrendingUp,
-  changelog: Megaphone,
   system: Bell,
 };
 
@@ -34,7 +32,6 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
   vn_ending_rejected: 'text-error bg-error/10',
   streak_lost: 'text-error bg-error/10',
   insights_digest: 'text-accent bg-accent/10',
-  changelog: 'text-primary bg-primary/10',
 };
 
 /**
@@ -49,7 +46,6 @@ const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   vn_ending_rejected: 'bg-error text-error-content',
   streak_lost: 'bg-error text-error-content',
   insights_digest: 'bg-accent text-accent-content',
-  changelog: 'bg-primary text-primary-content',
   system: 'bg-neutral text-neutral-content',
 };
 
@@ -71,10 +67,6 @@ export function getNotificationBadgeAccent(type?: string): string {
   );
 }
 
-/**
- * Stored notifications carry their own `link`. The derived changelog
- * notification needs a fallback.
- */
 export function getNotificationLink(item: INotificationListItem): string {
   if (item.link) {
     return item.link;

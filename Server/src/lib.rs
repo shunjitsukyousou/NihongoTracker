@@ -62,5 +62,6 @@ pub mod title_match;
 pub mod uploads;
 pub mod user;
 pub mod vn_routes;
+pub mod whats_new;
 pub mod wrapped;
 pub mod xp;

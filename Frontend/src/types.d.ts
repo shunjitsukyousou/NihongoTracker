@@ -1144,12 +1144,9 @@ export type NotificationType =
   | 'goal_completed'
   | 'streak_lost'
   | 'insights_digest'
-  | 'changelog'
   | 'system';
 
-export type NotificationSectionType =
-  | 'changelog'
-  | 'activity';
+export type NotificationSectionType = 'activity';
 
 export interface INotificationSummaryItem {
   id: string;

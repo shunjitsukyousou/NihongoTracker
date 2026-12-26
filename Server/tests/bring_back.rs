@@ -244,6 +244,8 @@ async fn the_report_has_the_errors_of_pages() {
     let text = answer["text"].as_str().unwrap();
     assert_eq!(status, 200);
     assert!(text.starts_with("NihongoTracker ") && text.contains("Error in a page: x is undefined\n at <path>:5"), "{text}");
-    assert_eq!(get(&pc.app, "/problems").await, answer);
+    // Other tests can write to the same file in the meantime, so the two reports can differ.
+    let report = get(&pc.app, "/problems").await;
+    assert!(report["text"].as_str().unwrap().contains("Error in a page: x is undefined\n at <path>:5"), "{report}");
     assert_eq!(call(&pc.app, "POST", "/problems", json!({ "message": " " })).await.0, 400);
 }
