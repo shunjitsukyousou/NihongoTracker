@@ -2,6 +2,7 @@
 pub mod activity;
 pub mod anki;
 pub mod backup;
+pub mod breaks;
 pub mod bring_back;
 pub mod api;
 pub mod attention;
@@ -37,6 +38,7 @@ pub mod log_view;
 pub mod long_term_goals;
 pub mod media;
 pub mod nicknames;
+pub mod notices;
 pub mod notifications;
 pub mod paths;
 pub mod problems;

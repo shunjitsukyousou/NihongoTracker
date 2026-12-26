@@ -52,6 +52,7 @@ import {
   PROFILE_WIDGET_META,
   resolveProfileLayout,
 } from '../utils/profileWidgets';
+import BreakSettings from '../components/breaks/BreakSettings';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import TimezonePicker from '../components/TimezonePicker';
 import TagManager from '../components/TagManager';
@@ -2010,6 +2011,8 @@ function SettingsScreen() {
                           disabled={isPending || isPreferencesPending}
                         />
                       </fieldset>
+
+                      <BreakSettings />
 
                       <div>
                         <label className="flex w-full cursor-pointer items-center justify-between gap-4">

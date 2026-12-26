@@ -69,6 +69,38 @@ test('fills the bar of a target', async ({ page }) => {
   await expect(small.getByText('Target reached · 1 of 1 exercise')).toBeVisible();
 });
 
+test('pauses the timer during a break', async ({ page, request }) => {
+  await page.goto('/stem');
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  const small = await openSmall(page);
+  const timer = small.getByRole('region', { name: 'Timer' });
+  await expect(timer).toBeVisible();
+  // The button of the notification does the same.
+  await request.post('/api/breaks/start');
+  const rest = small.getByRole('region', { name: 'Break' });
+  await expect(rest).toBeVisible();
+  await expect(page.getByText('Paused')).toBeVisible();
+  await rest.getByRole('button', { name: 'Continue' }).click();
+  await expect(timer).not.toContainText('Paused');
+  await expect(page.getByText('Paused')).toHaveCount(0);
+  await expect.poll(async () => (await (await request.get('/api/breaks')).json()).restingSince).toBeNull();
+});
+
+test('sets the time until a break', async ({ page, request }) => {
+  const minutes = async () => (await (await request.get('/api/breaks')).json()).minutes;
+  await page.goto('/settings?tab=preferences');
+  const field = page.getByRole('textbox', { name: 'Minutes until a break' });
+  await expect(field).toHaveValue('50');
+  await field.fill('30');
+  await field.press('Enter');
+  await expect.poll(minutes).toBe(30);
+  // The switch moves when the server answers, so `uncheck` is too early.
+  await page.getByRole('checkbox', { name: 'Remind me to take a break' }).click();
+  await expect(field).toHaveCount(0);
+  expect(await minutes()).toBeNull();
+});
+
 test('shows a tracked program in the small window and logs it in the main one', async ({ page, context }) => {
   // The tests have no programs, so the pages get the session from here.
   const session = {

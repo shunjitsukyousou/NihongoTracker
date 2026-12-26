@@ -21,6 +21,7 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 - When the window closes, the app stays in the tray and the server continues. The window is only hidden, so an open form stays. The first time, a message says this and offers to start the app with Windows.
 - A click on the tray icon or a second start of the app shows the window.
 - **View > Small timer window** or the same item of the tray opens the small window (`src/small_window.rs`), which stays on top of other windows. A game in real full screen still covers it. It has no commands of the app: it opens a page with `window.open`, and the app catches this and shows the page in the main window. A closed small window ends, and the app keeps its place.
+- `src/notices.rs` shows the messages of the server as notifications, without a sound. Windows shows them only for an installed app, because the installer registers its name. A debug build uses the name of PowerShell. Windows can hold them back while a game is in full screen.
 - **File > Start with Windows** starts the app at sign-in with `--background`, which opens no window. The uninstaller removes this entry.
 - **Quit** in the tray or in the **File** menu stops the server and closes the database before the program ends. When the user opens the app again in the meantime, the app starts again. A shutdown of Windows also stops the server first, for at most 4 seconds.
 - On Linux, the tray needs `libayatana-appindicator3`. Without it, the app stops when the window closes.

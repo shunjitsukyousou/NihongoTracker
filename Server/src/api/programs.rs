@@ -8,18 +8,20 @@ use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
 use super::{is_from_app, App, Body};
+use crate::breaks::limit;
 use crate::error::{ApiError, Result};
+use crate::foreground::Focus;
 use crate::{foreground, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
 const MAX_STEP_SECONDS: f64 = 5.0;
 
-async fn only_this_computer(request: Request, next: Next) -> Response {
+pub(super) async fn only_this_computer(request: Request, next: Next) -> Response {
     if is_from_app(request.headers()) {
         next.run(request).await
     } else {
@@ -40,27 +42,42 @@ impl App {
         self.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// Counts the time of the programs and of the study without a break, every second.
     pub(super) fn start_focus_tracker(&self) {
-        if !foreground::SUPPORTED {
-            return;
-        }
         let app = self.clone();
         tokio::spawn(async move {
             let mut last = Instant::now();
             loop {
                 tokio::time::sleep(STEP).await;
-                let step = last.elapsed().as_secs_f64();
+                let elapsed = last.elapsed().as_secs_f64();
                 last = Instant::now();
                 let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
                 let focus = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS);
-                let step = if step > MAX_STEP_SECONDS { 0.0 } else { step };
-                let mut store = app.store();
-                let mut tracker = app.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                if let Err(error) = tracker.step(&mut store, focus.as_ref(), Utc::now(), step) {
-                    crate::problems::report(format!("The focus tracker failed: {error}"));
+                if let Some(minutes) = app.count_second(focus, Utc::now(), elapsed) {
+                    app.offer_break(minutes);
                 }
             }
         });
+    }
+}
+
+impl App {
+    /// Counts a step of the tracker. Gives the minutes of study when a break is due.
+    fn count_second(&self, focus: Option<Focus>, now: DateTime<Utc>, elapsed: f64) -> Option<i64> {
+        let slept = elapsed > MAX_STEP_SECONDS;
+        let mut store = self.store();
+        let mut tracker = self.tracker();
+        let mut breaks = self.breaks();
+        let focus = focus
+            .filter(|focus| !programs::is_linked(&store, focus) || breaks.lets_count(focus.idle_seconds, now));
+        if let Err(error) = tracker.step(&mut store, focus.as_ref(), now, if slept { 0.0 } else { elapsed }) {
+            crate::problems::report(format!("The focus tracker failed: {error}"));
+        }
+        if slept {
+            breaks.rest(elapsed);
+            return None;
+        }
+        breaks.step(tracker.counted(now), elapsed, limit(&store))
     }
 }
 

@@ -8,6 +8,7 @@ use tokio::task::JoinHandle;
 
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
+use crate::notices::Notifier;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
@@ -24,6 +25,8 @@ pub struct Options {
     /// Use a free port when `port` is in use, instead of failing.
     pub any_free_port: bool,
     pub frontend: Option<PathBuf>,
+    /// Shows messages of the operating system.
+    pub notifier: Option<Notifier>,
 }
 
 impl Options {
@@ -34,6 +37,7 @@ impl Options {
             port: setting("PORT").and_then(|port| port.parse().ok()).unwrap_or(3000),
             any_free_port: false,
             frontend: setting("FRONTEND_PATH").map(PathBuf::from),
+            notifier: None,
         }
     }
 }
@@ -103,6 +107,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
         .with_stem(stem)
         .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
+        .with_notifier(options.notifier)
         .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));

@@ -161,6 +161,20 @@ export function press(timer: ProblemTimer, type: TimerPress, at: number): Proble
   return fits ? { ...timer, events: [...timer.events, { type, at }] } : timer;
 }
 
+/** Pauses the timer at the start of a break, or at a press after it. A run that started after it stays. */
+export function pauseAt(timer: ProblemTimer, at: number): ProblemTimer {
+  const { isPaused, lastPressAt } = readTimer(timer, timer.startedAt);
+  const runningSince = timer.events.reduce((found, event) => (event.type === 'resume' ? event.at : found), timer.startedAt);
+  if (isPaused || runningSince > at) return timer;
+  return { ...timer, events: [...timer.events, { type: 'pause', at: Math.max(at, lastPressAt) }] };
+}
+
+/** Continues a timer that the break at `at` paused. */
+export function resumeAt(timer: ProblemTimer, at: number, now: number): ProblemTimer {
+  const last = timer.events[timer.events.length - 1];
+  return last?.type === 'pause' && last.at >= at ? press(timer, 'resume', now) : timer;
+}
+
 export const setNumber = (timer: ProblemTimer, number: number, at: number): ProblemTimer => ({
   ...timer,
   events: [...timer.events, { type: 'number', at, number }],

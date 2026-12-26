@@ -1,5 +1,6 @@
 mod activities;
 mod anki;
+mod breaks;
 mod devices;
 mod discover;
 mod forecasts;
@@ -41,11 +42,13 @@ use socketioxide::SocketIo;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
+use crate::breaks::Breaks;
 use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::library::{Library, Ref};
+use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
@@ -103,6 +106,9 @@ pub struct App {
     /// Only one copy runs at a time.
     copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
+    breaks: Arc<Mutex<Breaks>>,
+    /// Shows messages of the operating system. Only the desktop app has one.
+    notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
@@ -140,6 +146,8 @@ impl App {
             copy_problem: Arc::default(),
             copying: Arc::default(),
             tracker: Arc::default(),
+            breaks: Arc::default(),
+            notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
             anki: Arc::new(anki),
@@ -163,6 +171,11 @@ impl App {
 
     pub fn with_version(mut self, version: Option<String>) -> Self {
         self.version = version;
+        self
+    }
+
+    pub fn with_notifier(mut self, notifier: Option<Notifier>) -> Self {
+        self.notifier = notifier;
         self
     }
 
@@ -689,7 +702,7 @@ fn frontend(folder: PathBuf) -> Router<App> {
 /// backups.
 fn services(app: &App, on_computer: bool) -> Router<App> {
     let api = if on_computer {
-        api().merge(programs::routes()).merge(transfer::routes()).merge(sync::routes()).merge(whats_new::routes())
+        api().merge(programs::routes()).merge(breaks::routes()).merge(transfer::routes()).merge(sync::routes()).merge(whats_new::routes())
     } else {
         api()
     };
