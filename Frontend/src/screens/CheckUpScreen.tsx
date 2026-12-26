@@ -8,7 +8,7 @@ import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import { buttonClass } from '../components/ui/buttons';
-import { checkSourcesFn, getWeeklyBackupFn, retryWeeklyBackupFn } from '../api/checkUpApi';
+import { checkSourcesFn, getKeptCoversFn, getWeeklyBackupFn, retryWeeklyBackupFn } from '../api/checkUpApi';
 import { getAnkiOverviewFn } from '../api/ankiApi';
 import { getSyncStatusFn, runSyncFn } from '../api/syncApi';
 import { usePhoneAccess } from '../hooks/usePhoneAccess';
@@ -17,6 +17,7 @@ import {
   checkAnki,
   checkBackup,
   checkBackupCopy,
+  checkCovers,
   checkPhone,
   checkSource,
   checkSync,
@@ -86,6 +87,7 @@ export default function CheckUpScreen() {
   const isComputer = Boolean(phone.data);
   const backup = useQuery({ queryKey: ['weeklyBackup'], queryFn: getWeeklyBackupFn, enabled: isComputer });
   const sync = useQuery({ queryKey: ['syncStatus'], queryFn: getSyncStatusFn, enabled: isComputer });
+  const covers = useQuery({ queryKey: ['keptCovers'], queryFn: getKeptCoversFn, enabled: isComputer });
   const anki = useQuery({ queryKey: ['anki'], queryFn: getAnkiOverviewFn });
   const sources = useQuery({
     queryKey: ['sourceCheck'],
@@ -114,6 +116,7 @@ export default function CheckUpScreen() {
     copy: isComputer ? resultOf(backup, (status) => checkBackupCopy(status.copy, dayText)) : undefined,
     sync: isComputer ? resultOf(sync, (status) => checkSync(status, agoText)) : undefined,
     phone: phone.data ? checkPhone(phone.data) : undefined,
+    covers: isComputer ? resultOf(covers, checkCovers) : undefined,
     anki: resultOf(anki, checkAnki),
   };
   const sourceChecks = (sources.data ?? []).map((source) => ({ ...source, check: checkSource(source) }));
@@ -195,6 +198,7 @@ export default function CheckUpScreen() {
                 </Link>
               </CheckRow>
             )}
+            {checks.covers !== undefined && <CheckRow name="Covers without internet" check={checks.covers} />}
             <CheckRow name="Anki" check={checks.anki}>
               <Link to="/anki" className={linkClass}>
                 Anki

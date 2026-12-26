@@ -88,7 +88,7 @@ Done on 2026-12-26.
 
 The photos of the STEM exercises made the storage for pictures of the owner. The backup and the sync copy its files (`uploads.rs` in `Server/README.md`).
 
-- [ ] **Covers without internet:** keep the covers of the logged titles on the computer. Today the database has only the address of a cover, and each page loads it from the web. The server already downloads covers from the known sources for the exported pictures, with a limit for the size, but it does not keep them. The files can be in `cache/`, because the app can load them again, so the backup and the sync do not need them. "Your own covers" is different, because nobody can load those again. Keep only the covers of titles with a log or a status, not all of Browse. The phone gets them from the server too. When a cover fails, use the kept one, and load the missing ones slowly in the background.
+- [ ] **Own covers from a backup:** the page that brings single items back from a backup (`/bring-back`) does not bring the covers that the owner gave a title. A restore of the whole backup does.
 
 ### Step 8: Games and visual novels
 

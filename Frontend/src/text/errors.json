@@ -111,6 +111,7 @@
   },
   "media": {
     "notFound": "Media not found",
+    "coverNotKept": "This cover is not on the computer",
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
     "noOwnCover": "This title has no cover of your own.",

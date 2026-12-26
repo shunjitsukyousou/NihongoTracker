@@ -49,6 +49,7 @@ use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
+use crate::kept_covers;
 use crate::library::{Library, Ref};
 use crate::notices::Notifier;
 use crate::presence::Presence;
@@ -200,6 +201,7 @@ impl App {
         self.start_sync();
         self.start_repairs();
         self.start_backups();
+        self.keep_covers();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -223,6 +225,25 @@ impl App {
             loop {
                 app.refresh_catalogue().await;
                 tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+            }
+        });
+    }
+
+    /// Loads the covers that this computer does not have, slowly.
+    fn keep_covers(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            let folder = kept_covers::folder(&app.uploads);
+            let mut missed = kept_covers::Missed::default();
+            tokio::time::sleep(FIRST_COVERS).await;
+            loop {
+                let wanted = kept_covers::wanted(&app.store());
+                let images = &app.images;
+                let download = |address: String| async move { images.download(&address).await };
+                if let Err(error) = kept_covers::update(&folder, &wanted, &mut missed, COVER_PAUSE, download).await {
+                    crate::problems::report(format!("Could not keep the covers on this computer: {error}"));
+                }
+                tokio::time::sleep(COVER_INTERVAL).await;
             }
         });
     }
@@ -560,6 +581,13 @@ fn images(folder: &FilePath) -> Router<App> {
     Router::new().nest_service(uploads::URL, files)
 }
 
+/// The start of the app has more important requests.
+const FIRST_COVERS: Duration = Duration::from_secs(60);
+/// The time between two looks for missing covers.
+const COVER_INTERVAL: Duration = Duration::from_secs(5 * 60);
+/// The time between two downloads, so the hosts of the covers get few requests.
+const COVER_PAUSE: Duration = Duration::from_secs(2);
+
 /// A deck can have thousands of cards.
 const MAX_QUIZ_BYTES: usize = 16 * 1024 * 1024;
 
@@ -658,6 +686,8 @@ fn api() -> Router<App> {
         .route("/media/youtube/playlist", get(media::youtube_playlist))
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
+        .route("/media/utils/kept-cover", get(media::kept_cover))
+        .route("/media/covers/kept", get(media::kept_covers))
         .route("/media/{type}/{id}", get(media::read))
         .route("/media/{type}/{id}/update", get(media::preview_update).post(media::save_update))
         .route("/own-titles", post(media::add_own_title))
