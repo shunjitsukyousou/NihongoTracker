@@ -64,12 +64,12 @@ impl App {
         Some(media)
     }
 
-    /// The Jiten difficulty for the XP of a log. `data` is the title that the form sends. An error
+    /// The Jiten difficulty for the XP of a log, on the scale of Jiten. `data` is the title that the form sends. An error
     /// means that Jiten did not answer in time.
     pub async fn difficulty_for_log(&self, kind: &str, id: &str, data: &Value) -> Result<Option<f64>> {
         let (media, difficulty) = {
             let store = self.store();
-            (store.known(id, kind).cloned(), store.difficulty(id))
+            (store.known(id, kind).cloned(), store.jiten_difficulty(id))
         };
         if difficulty.is_some() || !LISTED.contains(&kind) {
             return Ok(difficulty);

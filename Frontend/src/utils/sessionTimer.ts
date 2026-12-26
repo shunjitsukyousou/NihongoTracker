@@ -32,6 +32,8 @@ export interface ImmersionSession {
   startedAt: number;
   /** The moment of the pause that runs now. Sessions of an older version have none. */
   pausedAt?: number;
+  /** The time of the run before that pause, in milliseconds. */
+  lastRunMs?: number;
 }
 
 /** The one session of this browser. */
@@ -110,7 +112,13 @@ export function pauseSession() {
   const state = getSessionState();
   if (!state || isProblemTimer(state) || !state.runningSince) return state;
   const now = Date.now();
-  return write({ ...state, accumulatedMs: sessionElapsedMs(state, now), runningSince: null, pausedAt: now });
+  return write({
+    ...state,
+    accumulatedMs: sessionElapsedMs(state, now),
+    runningSince: null,
+    pausedAt: now,
+    lastRunMs: Math.max(0, now - state.runningSince),
+  });
 }
 
 export function resumeSession() {

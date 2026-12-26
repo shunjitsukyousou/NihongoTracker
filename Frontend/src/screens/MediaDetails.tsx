@@ -1,4 +1,4 @@
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import {
   OutletMediaContextType,
   ILog,
@@ -11,6 +11,7 @@ import { numberWithCommas } from '../utils/utils';
 import { effectiveLogMinutes } from '../utils/immersionTime';
 import LogCard from '../components/LogCard';
 import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
+import MoveLogsModal from '../components/MoveLogsModal';
 import { useState, useEffect, useRef } from 'react';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
@@ -27,6 +28,7 @@ import {
   LineChart,
   BarChart3,
   BookOpen,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
@@ -53,6 +55,8 @@ function MediaDetails() {
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
+  const [isMovingLogs, setIsMovingLogs] = useState(false);
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<
     'all' | 'today' | 'week' | 'month' | 'year' | 'custom'
@@ -1576,7 +1580,7 @@ function MediaDetails() {
 
             <div className="card surface">
               <div className="card-body">
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
                   <h2 className="card-title text-xl flex items-center gap-2">
                     <svg
                       className="w-5 h-5"
@@ -1594,8 +1598,14 @@ function MediaDetails() {
                     Recent Activity
                   </h2>
                   {logsArray.length > 0 && (
-                    <div className="badge badge-neutral">
-                      {filteredLogs.length} / {logsArray.length} logs
+                    <div className="flex items-center gap-2">
+                      <div className="badge badge-neutral">
+                        {filteredLogs.length} / {logsArray.length} logs
+                      </div>
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setIsMovingLogs(true)}>
+                        <ArrowRightLeft className="w-4 h-4" />
+                        Move all logs
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1983,6 +1993,14 @@ function MediaDetails() {
           </div>
         </div>
       </div>
+      {isMovingLogs && mediaDocument && (
+        <MoveLogsModal
+          source={{ from: { type: mediaDocument.type, mediaId: mediaDocument.contentId } }}
+          type={mediaDocument.type}
+          onClose={() => setIsMovingLogs(false)}
+          onMoved={(title) => void navigate(`/${encodeURIComponent(title.type)}/${encodeURIComponent(title.contentId)}`)}
+        />
+      )}
     </div>
   );
 }
