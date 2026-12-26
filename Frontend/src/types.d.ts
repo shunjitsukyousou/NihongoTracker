@@ -489,6 +489,8 @@ export interface ILog {
   vnRoute?: string | null;
   /** The watch or read of the title. A missing value means the first one. */
   pass?: number;
+  /** Only in the recent logs: the episodes of the current watch, when this log belongs to it. */
+  episodesDone?: number;
   checked?: LogMark[];
   media?: Pick<
     IContentMedia,

@@ -5,11 +5,8 @@ import {
   IMediaDocument,
 } from '../types';
 import ProgressChart from '../components/ProgressChart';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  getUserLogsFn,
-  updateMediaCompletionStatusFn,
-} from '../api/trackerApi';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { updateMediaCompletionStatusFn } from '../api/trackerApi';
 import { numberWithCommas } from '../utils/utils';
 import { effectiveLogMinutes } from '../utils/immersionTime';
 import LogCard from '../components/LogCard';
@@ -34,6 +31,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import { useTitleLogs } from '../hooks/useTitleLogs';
 import RelatedTitles from '../components/RelatedTitles';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
@@ -97,29 +95,7 @@ function MediaDetails() {
   ]);
 
   // Get user's logs for this media
-  const { data: logs, isLoading: logsLoading } = useQuery({
-    queryKey: [
-      username,
-      'logs',
-      'media',
-      mediaDocument?.contentId,
-      mediaDocument?.type,
-    ],
-    queryFn: () => {
-      if (!username || !mediaDocument?.contentId || !mediaDocument?.type) {
-        throw new Error('Username, media ID and type are required');
-      }
-      return getUserLogsFn(username, {
-        mediaId: mediaDocument.contentId,
-        type: mediaDocument.type,
-        limit: 0,
-        page: 1,
-      });
-    },
-    enabled: !!username && !!mediaDocument?.contentId && !!mediaDocument?.type,
-    staleTime: 10 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-  });
+  const { data: logs, isLoading: logsLoading } = useTitleLogs(username, mediaDocument);
 
   const dateRange = (() => {
     switch (dateFilter) {

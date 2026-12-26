@@ -148,9 +148,14 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let store = app.owner(&name)?;
     let limit = Params::new(query).count("limit", 4);
     let hidden = user::owner(&store)["settings"]["hiddenRecentMedia"].as_array().cloned().unwrap_or_default();
+    let passes = status::Passes::read(&store);
     let mut newest: HashMap<&str, &Log> = HashMap::new();
+    let mut episodes: HashMap<(&str, &str), f64> = HashMap::new();
     for log in store.logs() {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
+        if matches!(log.kind.as_str(), "anime" | "tv show") && passes.has_current(log) {
+            *episodes.entry((&log.kind, id)).or_default() += log.episodes.unwrap_or(0.0);
+        }
         let best = newest.entry(id).or_insert(log);
         if (log.date, &log.id) > (best.date, &best.id) {
             *best = log;
@@ -165,6 +170,11 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let logs = logs.into_iter().take(limit).map(|log| {
         let mut body = present(&store, log, None)?;
         body["isAdult"] = json!(body["media"]["isAdult"].as_bool().unwrap_or(false));
+        // A log of an earlier pass finished the title, so the client offers no repeat of it.
+        let title = (log.kind.as_str(), log.media_id.as_deref().unwrap_or_default());
+        if let Some(done) = episodes.get(&title).filter(|_| passes.has_current(log)) {
+            body["episodesDone"] = json!(done);
+        }
         Ok(body)
     });
     Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
