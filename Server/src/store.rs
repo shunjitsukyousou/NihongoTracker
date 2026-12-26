@@ -146,14 +146,18 @@ pub enum Kind {
     AnkiDeck,
     /// A log that the owner deleted on this computer. See `deleted_logs.rs`.
     DeletedLog,
+    /// The cards of a quiz. See `quizzes.rs`.
+    QuizDeck,
+    /// The answers of one finished quiz.
+    QuizReport,
 }
 
 impl Kind {
-    const ALL: [Kind; 22] = [
+    const ALL: [Kind; 24] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
-        Kind::DeletedLog,
+        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
@@ -201,6 +205,8 @@ impl Kind {
             Kind::VnEnding => "vnEnding",
             Kind::AnkiDeck => "ankiDeck",
             Kind::DeletedLog => "deletedLog",
+            Kind::QuizDeck => "quizDeck",
+            Kind::QuizReport => "quizReport",
         }
     }
 }

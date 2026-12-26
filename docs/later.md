@@ -16,6 +16,18 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The problem on the exercise (2026-12-26): a photo from the camera of a real phone, and one from the gallery, in a review and in the log form. The photos of the desktop app on Windows, also from a file that an iPhone made (HEIC). One photo and one text on two computers with the real sync, and after a restore of a backup. Update both computers, because the older version does not show the photos.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
+- [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, a STEM quiz, and the page on a real phone with its keyboard open.
+
+## Quizzes
+
+Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details of each step.
+
+- [ ] Step 2: add missed cards to Anki, and make a quiz from an Anki deck
+- [ ] Step 3: the log type `quiz`, STEM logs for STEM quizzes, and the time that waits on Home
+- [ ] Step 4: test quizzes, with a wait before the next try
+- [ ] Step 5: quiz achievements
+- [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
+- [ ] Step 7: built-in decks, when there is a word list with a clear license
 
 ## After phase 5
 
@@ -220,6 +232,6 @@ Done.
 The plan leaves these out. Do not add them unless the owner asks.
 
 - STEM in the app search (Ctrl+K)
-- Achievements and lists for STEM
+- Achievements and lists for STEM, except the achievements of the quizzes
 - XP for study time in STEM
 - Programming as a subject (dropped by the owner on 2026-12-23)

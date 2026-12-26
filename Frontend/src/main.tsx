@@ -34,6 +34,7 @@ const App = lazy(() => import('./App.tsx'));
 const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
+const QuizScreen = lazy(() => import('./screens/QuizScreen.tsx'));
 const CheckUpScreen = lazy(() => import('./screens/CheckUpScreen.tsx'));
 const WhatsNewScreen = lazy(() => import('./screens/WhatsNewScreen.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
@@ -128,6 +129,7 @@ const router = createBrowserRouter(
         <Route path="day" element={<DayScreen />} />
         <Route path="programs" element={<ProgramsScreen />} />
         <Route path="anki" element={<AnkiScreen />} />
+        <Route path="quiz" element={<QuizScreen />} />
         <Route path="check-up" element={<CheckUpScreen />} />
         <Route path="whats-new" element={<WhatsNewScreen />} />
         <Route path="settings" element={<SettingsScreen />} />

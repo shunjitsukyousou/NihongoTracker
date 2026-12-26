@@ -44,6 +44,7 @@ pub mod notifications;
 pub mod paths;
 pub mod problems;
 pub mod programs;
+pub mod quizzes;
 pub mod presence;
 pub mod server;
 pub mod rooms;

@@ -17,6 +17,7 @@ import {
   SquareStack,
   Atom,
   Keyboard,
+  MessageCircleQuestionMark,
 } from 'lucide-react';
 
 import { useUserDataStore } from '../store/userData';
@@ -183,6 +184,15 @@ function Header() {
                 </li>
                 <li>
                   <Link
+                    to="/quiz"
+                    className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
+                  >
+                    <MessageCircleQuestionMark className="w-4 h-4" />
+                    Quiz
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     to="/stem"
                     className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                   >
@@ -296,6 +306,14 @@ function Header() {
                   to="/anki"
                 >
                   Anki
+                </Link>
+              </li>
+              <li className="hidden min-[1450px]:block">
+                <Link
+                  className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
+                  to="/quiz"
+                >
+                  Quiz
                 </Link>
               </li>
               <li>

@@ -12,6 +12,7 @@ mod notifications;
 mod params;
 mod problems;
 mod programs;
+mod quizzes;
 mod repairs;
 mod settings;
 mod settings_file;
@@ -557,6 +558,9 @@ fn images(folder: &FilePath) -> Router<App> {
     Router::new().nest_service(uploads::URL, files)
 }
 
+/// A deck can have thousands of cards.
+const MAX_QUIZ_BYTES: usize = 16 * 1024 * 1024;
+
 fn api() -> Router<App> {
     Router::new()
         .route("/", get(|| async { Json(json!({ "message": "API Working" })) }))
@@ -688,6 +692,17 @@ fn api() -> Router<App> {
         .route("/anki", get(anki::overview))
         .route("/anki/decks", post(anki::attach))
         .route("/anki/decks/{id}", patch(anki::update).delete(anki::detach))
+        .route("/quiz/decks", get(quizzes::decks).post(quizzes::create_deck).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
+        .route(
+            "/quiz/decks/{id}",
+            get(quizzes::deck)
+                .patch(quizzes::update_deck)
+                .delete(quizzes::delete_deck)
+                .layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
+        )
+        .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
+        .route("/quiz/reports/{id}", delete(quizzes::delete_report))
+        .route("/quiz/mistakes", get(quizzes::mistakes))
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))
