@@ -260,9 +260,12 @@ async fn counts_goals_for_one_language() {
 
 mod search {
     use crate::common::sources::Sources;
-    use crate::common::{call, get, server_with};
+    use crate::common::{add, call, encode, get, server_with};
+    use axum::body::Body;
+    use axum::http::Request;
     use nihongotracker::store::Store;
     use serde_json::{json, Value};
+    use tower::ServiceExt;
 
     fn ids(list: &Value) -> Vec<&str> {
         list.as_array().unwrap().iter().map(|item| item["contentId"].as_str().unwrap()).collect()
@@ -289,9 +292,66 @@ mod search {
 
         get(&app, "/media/search?type=book&search=%E6%9C%AC").await;
         assert_eq!(sources.take("language%3Ajpn+OR+language%3Achi"), 1, "one request for all languages");
-        get(&app, "/media/search?type=vn&search=%E7%89%A9%E8%AA%9E2").await;
+        get(&app, "/media/search?type=vn&search=%E7%8C%AB%E3%81%AE").await;
         assert_eq!(sources.take("zh-Hans"), 1, "VNDB looks for Chinese releases too");
         let (status, _) = call(&app, "GET", "/media/search?type=vn&search=x&language=chinese", json!({})).await;
         assert_eq!(status, 400);
+    }
+
+    /// The sources compare characters as they are, so a Chinese text goes to them in both kinds.
+    #[tokio::test]
+    async fn asks_the_sources_with_both_kinds_of_chinese_characters() {
+        let (sources, config) = Sources::start().await;
+        let app = server_with(Store::in_memory().unwrap(), config);
+        let requests = async |kind: &str, text: &str| {
+            sources.all();
+            let found = get(&app, &format!("/media/search?type={kind}&search={}", encode(text))).await;
+            // VNDB gets another request for the adult VNs.
+            let searches = sources.all().into_iter().filter(|request| request.contains("earch"));
+            (ids(&found).join(" "), searches.collect::<Vec<_>>())
+        };
+        assert_eq!(requests("vn", "斗羅大陸").await.1.len(), 1, "the user does not learn Chinese");
+
+        call(&app, "PUT", "/users/me/immersion-languages", json!({ "languages": ["ja", "zh"] })).await;
+        for (typed, other) in [("斗羅大陸", "斗罗大陆"), ("三体", "三體")] {
+            let (_, vns) = requests("vn", typed).await;
+            assert_eq!(vns.iter().filter(|request| request.contains(other)).count(), 1, "{vns:?}");
+            assert!(vns.iter().any(|request| request.contains(typed)), "{vns:?}");
+        }
+        let (found, anime) = requests("anime", "斗羅大陸").await;
+        assert_eq!(anime.len(), 1, "AniList gets both texts in one request");
+        assert!(anime[0].contains("斗羅大陸") && anime[0].contains("斗罗大陆"));
+        assert!(found.starts_with("50"), "the title in the other kind comes first: {found}");
+        for japanese in ["猫の国", "機動戦士", "Cat"] {
+            assert_eq!(requests("vn", japanese).await.1.len(), 1, "{japanese}");
+        }
+
+        // One of the two requests failed, so titles can be missing.
+        sources.refuse("龙族", 503);
+        let request = Request::get(format!("/api/media/search?type=vn&search={}", encode("龍族"))).body(Body::empty()).unwrap();
+        assert_eq!(app.clone().oneshot(request).await.unwrap().headers()["x-failed-sources"], "VNDB");
+    }
+
+    /// A title has names in one kind of characters, and the owner types the other one.
+    #[tokio::test]
+    async fn filters_find_all_forms_of_a_title() {
+        let (_, config) = Sources::start().await;
+        let app = server_with(Store::in_memory().unwrap(), config);
+        for (kind, id, name, amount) in [("anime", "a1", "天官賜福", "episodes"), ("vn", "v90", "ひぐらしの国", "chars")] {
+            let title = json!({ "contentTitleNative": name });
+            add(&app, json!({ "type": kind, "mediaId": id, "mediaData": title, amount: 1, "description": "x" })).await;
+        }
+        let own = get(&app, &format!("/media/search?type=anime&search={}", encode("天官赐福"))).await;
+        assert_eq!(own[0]["contentId"], "a1");
+        let matches = async |text: &str| get(&app, &format!("/media/matches?search={}", encode(text))).await;
+        assert_eq!(matches("赐福").await, json!(["anime:a1"]));
+        assert_eq!(matches("ヒグラシ").await, json!(["vn:v90"]));
+        assert_eq!(matches("國").await, json!(["vn:v90"]));
+        assert_eq!(matches("犬").await, json!([]));
+        for (field, text, found) in [("search", "赐福", "a1"), ("mediaTitle", "ヒグラシ", "v90"), ("mediaTitle", " 國 ", "v90")] {
+            let logs = get(&app, &format!("/users/learner/logs?{field}={}", encode(text))).await;
+            assert_eq!((logs.as_array().unwrap().len(), &logs[0]["mediaId"]), (1, &json!(found)), "{field} {text}");
+        }
+        assert_eq!(get(&app, "/users/learner/logs?search=X&mediaTitle=").await.as_array().unwrap().len(), 2, "a description");
     }
 }

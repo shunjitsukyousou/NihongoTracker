@@ -8,6 +8,8 @@ use crate::store::Store;
 use crate::user;
 
 pub const JAPANESE: &str = "ja";
+/// Chinese and Cantonese.
+pub const CHINESE: [&str; 2] = ["zh", "yue"];
 pub const MAX_LANGUAGES: usize = 12;
 
 /// Reads an ISO 639 code. Only the main part stays, so `zh-TW` and `zh` count as one language.

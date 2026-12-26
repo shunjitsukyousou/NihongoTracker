@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { getGanttDataFn } from '../../api/trackerApi';
 import { useTimezone } from '../../hooks/useTimezone';
+import { useTitleMatches } from '../../hooks/useTitleMatches';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import type { DayRange, PeriodName } from '../../utils/period';
 import { STATS_TYPES } from '../../utils/statsReport';
@@ -46,11 +47,9 @@ export default function StatsTimeline({ username, types, period, range }: StatsT
     staleTime: 1000 * 60 * 5,
     placeholderData: keepPreviousData,
   });
-  const text = search.trim().toLowerCase();
+  const isTitleMatch = useTitleMatches(search);
   const items = (data ?? []).filter(
-    ({ type, title, titleEnglish }) =>
-      (types.length === STATS_TYPES.length || types.includes(type)) &&
-      (!text || [title, titleEnglish].some((name) => name?.toLowerCase().includes(text))),
+    ({ type, mediaId }) => (types.length === STATS_TYPES.length || types.includes(type)) && isTitleMatch(type, mediaId),
   );
   return (
     <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Timeline">

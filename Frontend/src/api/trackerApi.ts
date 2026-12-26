@@ -105,6 +105,11 @@ export async function multiSearchMediaFn(params: {
   return answer.data || [];
 }
 
+/** The known titles with a text in one of their names, as `type:contentId`. */
+export async function getTitleMatchesFn(search: string) {
+  return (await api.get<string[]>('media/matches', { params: { search } })).data;
+}
+
 export async function getMediaFn(
   mediaId: string,
   mediaType: string,

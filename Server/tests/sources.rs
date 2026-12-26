@@ -1,7 +1,7 @@
 //! Compares titles of the live sources with the results of the TypeScript server.
 use crate::common::sources::Sources;
 use nihongotracker::sources::{anilist, google_books, igdb, jiten, tvmaze, vndb, youtube};
-use nihongotracker::title_match::score;
+use nihongotracker::title_match::Wanted;
 use serde_json::{json, Value};
 
 fn rows(name: &str) -> Vec<Value> {
@@ -49,7 +49,7 @@ fn reads_the_original_language() {
 #[test]
 fn scores_are_the_same() {
     for row in rows("scores") {
-        let found = score(row[0].as_str().unwrap(), row[1].as_array().unwrap().iter().filter_map(Value::as_str));
+        let found = Wanted::new(row[0].as_str().unwrap()).score(row[1].as_array().unwrap().iter().filter_map(Value::as_str));
         assert!((found - row[2].as_f64().unwrap()).abs() < 1e-9, "{row}: {found}");
     }
 }
