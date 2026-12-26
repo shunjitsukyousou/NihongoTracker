@@ -53,6 +53,8 @@ export interface ICurrentPlaySession extends IPlaySession {
   counts: boolean;
   /** The characters per hour of the last minutes. Null while there is no steady number. */
   speed: number | null;
+  /** The usual speed, from the logs of the title or else of its type. It comes with `speed`. */
+  usualSpeed?: { speed: number; ofTitle: boolean };
 }
 
 export interface IProgramStatus {

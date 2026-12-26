@@ -10,10 +10,12 @@ use serde_json::{json, Value};
 use crate::detection;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
+use crate::insights::has_speed;
 use crate::languages;
-use crate::log::{date_text, new_id, parse_date, LOG_TYPES};
+use crate::log::{date_text, new_id, parse_date, Log, LOG_TYPES};
 use crate::media;
 use crate::store::{Change, Kind, Store};
+use crate::xp;
 
 /// A session ends when its program has not had the focus for this time.
 pub const SESSION_GAP_MINUTES: i64 = 10;
@@ -35,6 +37,9 @@ const MAX_CHARACTERS: u64 = 100_000;
 pub const PART_SECONDS: f64 = 300.0;
 /// The live speed counts this many parts and the one that runs now.
 const LIVE_PARTS: usize = 3;
+/// The logs of a title that give its usual speed, newest first, and the minutes that they need together.
+const USUAL_LOGS: usize = 10;
+const USUAL_MINUTES: f64 = 60.0;
 /// The tracker steps every second. A program without a step for this time has no focus now.
 const COUNTS_NOW_SECONDS: i64 = 3;
 
@@ -411,6 +416,26 @@ fn live_speed(session: &Value) -> Option<i64> {
     Some((characters as f64 / time * 3600.0).round() as i64)
 }
 
+/// The usual characters per hour in the title of a session, and if they come from its own logs. A
+/// new title gives the usual speed of its type and language.
+fn usual_speed(store: &Store, session: &Value) -> Option<(f64, bool)> {
+    let id = session["mediaId"].as_str().unwrap_or_default();
+    let is_custom = session["type"] == CUSTOM;
+    let mut logs: Vec<&Log> =
+        store.logs().filter(|log| !is_custom && log.media_id.as_deref() == Some(id) && has_speed(log)).collect();
+    logs.sort_by_key(|log| std::cmp::Reverse(log.date));
+    logs.truncate(USUAL_LOGS);
+    let minutes: f64 = logs.iter().filter_map(|log| log.time).sum();
+    if minutes >= USUAL_MINUTES {
+        let characters: f64 = logs.iter().filter_map(|log| log.chars).sum();
+        return Some((characters / minutes * 60.0, true));
+    }
+    let kind = if is_custom { session["logType"].as_str()? } else { session["type"].as_str()? };
+    let title = (!is_custom).then_some(id);
+    let language = languages::for_new_log(store, title, title.and_then(|id| store.known(id, kind)));
+    Some((xp::title_reading_speed(store, kind, &language)?, false))
+}
+
 impl Tracker {
     /// Adds `step` seconds to the program of the focused window. `None` means that no window counts,
     /// for example because the user is away.
@@ -527,14 +552,19 @@ impl Tracker {
     }
 
     /// The open session that had the focus last. `counts` tells if its time runs now, and `speed` is
-    /// the reading speed of the last minutes.
+    /// the reading speed of the last minutes. With a speed comes the usual one of the title.
     pub fn current(&self, store: &Store, now: DateTime<Utc>) -> Option<Value> {
         let open = self.open.values().filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
         let session = open.max_by_key(|session| last_seen(session))?;
         let counts = last_seen(session).is_some_and(|seen| now - seen <= Duration::seconds(COUNTS_NOW_SECONDS));
         let mut current = with_language(store, shown(session));
         current["counts"] = json!(counts);
-        current["speed"] = json!(live_speed(session));
+        let speed = live_speed(session);
+        current["speed"] = json!(speed);
+        // The usual speed reads all logs, so it waits until there is something to compare.
+        if let Some((usual, of_title)) = speed.and_then(|_| usual_speed(store, session)) {
+            current["usualSpeed"] = json!({ "speed": usual.round() as i64, "ofTitle": of_title });
+        }
         Some(current)
     }
 }
@@ -765,8 +795,35 @@ mod tests {
     }
 
     #[test]
+    fn compares_with_the_title_and_then_with_its_type() {
+        let mut store = store_with_program("game.exe");
+        crate::user::ensure_owner(&mut store, None).unwrap();
+        let session = json!({ "type": "vn", "mediaId": "v1" });
+        assert_eq!(usual_speed(&store, &session), None);
+        let mut count = 0;
+        let mut add = |store: &mut Store, media: &str, chars: u64, time: u64| {
+            count += 1;
+            let log: Log = serde_json::from_value(json!({
+                "_id": format!("log-{count}"), "user": "me", "type": "vn", "mediaId": media, "chars": chars, "time": time, "xp": 0,
+                "date": format!("2026-03-{count:02}T10:00:00.000Z"),
+                "createdAt": "2026-03-01T10:00:00.000Z", "updatedAt": "2026-03-01T10:00:00.000Z",
+            }))
+            .unwrap();
+            store.apply(vec![Change::PutLog(Box::new(log))]).unwrap();
+        };
+        add(&mut store, "v2", 12_000, 60);
+        add(&mut store, "v1", 4000, 30);
+        assert_eq!(usual_speed(&store, &session), Some((10_000.0, false)), "half an hour of the title says little");
+        add(&mut store, "v1", 14_000, 60);
+        assert_eq!(usual_speed(&store, &session), Some((12_000.0, true)));
+        let custom = json!({ "type": CUSTOM, "logType": "vn", "mediaId": "v1" });
+        assert_eq!(usual_speed(&store, &custom), Some((12_000.0, false)));
+    }
+
+    #[test]
     fn keeps_the_characters_of_each_part() {
         let mut store = store_with_program("game.exe");
+        crate::user::ensure_owner(&mut store, None).unwrap();
         let mut tracker = Tracker::default();
         let start = Utc::now();
         let mut read = |tracker: &mut Tracker, second: i64, characters: u64| {

@@ -89,7 +89,8 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await context.route('**/api/play-sessions', (route) => route.fulfill({ json: [session] }));
   let counts = true;
   let speed: number | null = null;
-  await context.route('**/api/play-sessions/current', (route) => route.fulfill({ json: { ...session, counts, speed } }));
+  const usualSpeed = { speed: 8750, ofTitle: true };
+  await context.route('**/api/play-sessions/current', (route) => route.fulfill({ json: { ...session, counts, speed, ...(speed && { usualSpeed }) } }));
 
   await page.goto('/');
   const small = await openSmall(page);
@@ -98,9 +99,10 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).toContainText('1:02:05');
   await expect(timer).toContainText('12,000 characters');
   await expect(timer).not.toContainText('Paused');
-  await expect(timer).not.toContainText('chars/hour');
+  await expect(timer).not.toContainText('chars/h');
   speed = 9800;
   await expect(timer).toContainText('9,800');
+  await expect(timer).toContainText('12% faster');
   await timer.getByRole('button', { name: 'Hide the reading speed' }).click();
   await expect(timer).not.toContainText('9,800');
   await expect(timer).not.toContainText('characters');

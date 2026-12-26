@@ -4,7 +4,7 @@
     "changes": [
       "A small window shows the timer on top of a game or a PDF. Open it from the tray, the View menu, or a timer.",
       "Set a target for a session in minutes, characters, or exercises, and watch its bar fill.",
-      "The small window shows your reading speed in a game while chibipop counts the characters.",
+      "The small window shows your reading speed in a game while chibipop counts the characters, and if you are faster or slower than usual.",
       "The app stays in the tray when you close its window. Choose in the File menu if it starts with Windows.",
       "Log a title from the search (Ctrl+K), without its page.",
       "Log one more episode with one press, on the cards of Continue and on the page of the title.",
