@@ -1,4 +1,7 @@
-//! Finds the logs that look like typing errors, and the reading logs without the amounts for a speed.
+//! Finds the logs that look like typing errors, the reading logs without the amounts for a speed, and
+//! the logs that have a name but no title.
+use std::collections::HashMap;
+
 use chrono::DateTime;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -6,8 +9,10 @@ use serde_json::{json, Value};
 use crate::error::{ApiError, Result};
 use crate::insights::{chars_per_hour, MAX_PLAUSIBLE_SPEED};
 use crate::log::{category, positive, Category, Log};
-use crate::log_view::{present, LIST_MEDIA};
+use crate::log_view::{present, typed_name, LIST_MEDIA};
+use crate::media::pick;
 use crate::stats::minutes;
+use crate::status::LISTED;
 use crate::store::Store;
 use crate::xp::{chars_per_page, round, MIN_PLAUSIBLE_SPEED};
 
@@ -20,6 +25,9 @@ const MAX_MINUTES: f64 = 24.0 * 60.0;
 /// The types that are only text. A game, a VN, or a manga can have few characters in a long time.
 const TEXT_TYPES: [&str; 3] = ["light-novel", "reading", "book"];
 const MAX_LIMIT: usize = 100;
+/// What the page shows of a log without a title, to choose a part of a group.
+const UNTITLED_FIELDS: [&str; 9] =
+    ["_id", "date", "dayOnly", "unknownDate", "time", "chars", "pages", "episodes", "volume"];
 
 /// Why a log is odd. `value` has characters per hour for `fast` and `slow`, and minutes for `long`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -100,8 +108,20 @@ fn place(log: &Log) -> (i64, &str) {
     (log.date.timestamp_millis(), &log.id)
 }
 
-/// The logs of a list after the cursor `after`. The cursor names a date and an ID and not a page,
-/// because each change of the owner makes the list shorter.
+/// A cursor names a date and an ID and not a page, because each change of the owner makes the list shorter.
+fn cursor(log: &Log) -> String {
+    let (date, id) = place(log);
+    format!("{date}_{id}")
+}
+
+fn read_cursor(text: Option<&str>) -> Result<Option<(i64, &str)>> {
+    let Some(text) = text else { return Ok(None) };
+    let cursor = text.split_once('_').and_then(|(date, id)| Some((date.parse::<i64>().ok()?, id)));
+    let cursor = cursor.filter(|(date, _)| DateTime::from_timestamp_millis(*date).is_some());
+    cursor.map(Some).ok_or_else(|| ApiError::invalid("Validation Error: cursor"))
+}
+
+/// The logs of a list after the cursor `after`.
 fn list(
     store: &Store,
     after: Option<&str>,
@@ -110,12 +130,7 @@ fn list(
     field: &str,
     check: impl Fn(&Log) -> Option<Value>,
 ) -> Result<Value> {
-    let after = after.map(|text| {
-        let cursor = text.split_once('_').and_then(|(date, id)| Some((date.parse::<i64>().ok()?, id)));
-        cursor.filter(|(date, _)| DateTime::from_timestamp_millis(*date).is_some())
-            .ok_or_else(|| ApiError::invalid("Validation Error: cursor"))
-    });
-    let after = after.transpose()?;
+    let after = read_cursor(after)?;
     let mut found: Vec<(&Log, Value)> =
         store.logs().filter(|log| !is_marked(log, mark)).filter_map(|log| Some((log, check(log)?))).collect();
     let total = found.len();
@@ -123,10 +138,7 @@ fn list(
     found.sort_by(|(a, _), (b, _)| place(b).cmp(&place(a)));
     let has_more = found.len() > limit;
     found.truncate(limit);
-    let next = found.last().filter(|_| has_more).map(|(log, _)| {
-        let (date, id) = place(log);
-        format!("{date}_{id}")
-    });
+    let next = found.last().filter(|_| has_more).map(|(log, _)| cursor(log));
     let logs = found.into_iter().map(|(log, result)| {
         let mut body = present(store, log, Some(&LIST_MEDIA))?;
         body[field] = result;
@@ -148,6 +160,33 @@ pub fn report(store: &Store, odd_after: Option<&str>, gaps_after: Option<&str>, 
             (!fields.is_empty()).then(|| json!(fields))
         })?,
     }))
+}
+
+/// The logs without a title, in groups with the same type and name. The group with the newest log comes first.
+/// `total` counts all groups. Audio, free reading, and other activities have no title on purpose.
+pub fn untitled(store: &Store, after: Option<&str>, limit: usize) -> Result<Value> {
+    let (after, limit) = (read_cursor(after)?, limit.clamp(1, MAX_LIMIT));
+    let has_none = |log: &&Log| log.media_id.as_deref().unwrap_or_default().is_empty();
+    let mut groups: HashMap<(&str, &str, &str), Vec<&Log>> = HashMap::new();
+    for log in store.logs().filter(has_none).filter(|log| LISTED.contains(&log.kind.as_str())) {
+        let name = typed_name(log);
+        // Two logs without a name have nothing in common.
+        let id = if name.is_empty() { log.id.as_str() } else { "" };
+        groups.entry((&log.kind, name, id)).or_default().push(log);
+    }
+    let total = groups.len();
+    let mut groups: Vec<_> = groups.into_iter().collect();
+    groups.iter_mut().for_each(|(_, logs)| logs.sort_by(|a, b| place(b).cmp(&place(a))));
+    groups.retain(|(_, logs)| after.is_none_or(|after| place(logs[0]) < after));
+    groups.sort_by(|(_, a), (_, b)| place(b[0]).cmp(&place(a[0])));
+    let has_more = groups.len() > limit;
+    groups.truncate(limit);
+    let next = groups.last().filter(|_| has_more).map(|(_, logs)| cursor(logs[0]));
+    let groups = groups.into_iter().map(|((kind, name, _), logs)| {
+        let logs = logs.into_iter().map(|log| Ok(pick(&serde_json::to_value(log)?, &UNTITLED_FIELDS)));
+        Ok(json!({ "type": kind, "name": name, "logs": logs.collect::<Result<Vec<_>>>()? }))
+    });
+    Ok(json!({ "total": total, "groups": groups.collect::<Result<Vec<_>>>()?, "next": next }))
 }
 
 #[cfg(test)]

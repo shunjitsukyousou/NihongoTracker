@@ -1,4 +1,4 @@
-import { devices } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
 import { addLog, choose, expect, test } from './test';
 
 const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices['Pixel 7'];
@@ -78,18 +78,7 @@ test('has no page that is wider than a phone', async ({ page, request }) => {
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    // The page hides what is past its edge, so its own width does not show it. A part that scrolls is fine.
-    const outside = await page.evaluate(() => {
-      const isClipped = (element: Element) => {
-        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement)
-          if (getComputedStyle(parent).overflowX !== 'visible') return true;
-        return false;
-      };
-      return [...document.querySelectorAll('body *')]
-        .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !isClipped(element))
-        .map((element) => `${element.tagName} ${element.getAttribute('class')}`);
-    });
-    expect.soft(outside, path).toEqual([]);
+    expect.soft(await tooWide(page), path).toEqual([]);
   }
 });
 
@@ -115,3 +104,23 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
 });
+
+test('has a list of logs without a title that is not wider than a phone', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', time: 60, chars: 9000, description: 'A visual novel with a very long name' });
+  await page.goto('/log-check?tab=titles');
+  await expect(page.getByRole('article')).toBeVisible();
+  expect(await tooWide(page)).toEqual([]);
+});
+
+/** The page hides what is past its edge, so its own width does not show it. A part that scrolls is fine. */
+const tooWide = (page: Page) =>
+  page.evaluate(() => {
+    const isClipped = (element: Element) => {
+      for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement)
+        if (getComputedStyle(parent).overflowX !== 'visible') return true;
+      return false;
+    };
+    return [...document.querySelectorAll('body *')]
+      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1 && !isClipped(element))
+      .map((element) => `${element.tagName} ${element.getAttribute('class')}`);
+  });
