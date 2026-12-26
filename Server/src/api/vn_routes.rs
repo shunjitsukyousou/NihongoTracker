@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::sources::vndb;
-use crate::vn_routes;
+use crate::{own_titles, vn_routes};
 
 fn not_found() -> ApiError {
     ApiError::new("vnRoute.mediaNotFound", 404, "Visual novel not found")
@@ -23,9 +23,14 @@ async fn characters(app: &App, id: &str) -> Vec<Value> {
     }
 }
 
+/// Whether an ID can be the one of a VN, from VNDB or from the owner.
+fn has_routes(id: &str) -> bool {
+    vndb::is_vn_id(id) || own_titles::is_own(id)
+}
+
 /// Checks that a VN exists before something new refers to it.
 async fn existing_vn(app: &App, id: &str) -> Result<()> {
-    let found = vndb::is_vn_id(id) && app.title("vn", id).await.ok().flatten().is_some();
+    let found = has_routes(id) && app.title("vn", id).await.ok().flatten().is_some();
     if found {
         Ok(())
     } else {
@@ -39,7 +44,7 @@ async fn list(app: &App, id: &str) -> Value {
 }
 
 pub async fn routes(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    if !vndb::is_vn_id(&id) {
+    if !has_routes(&id) {
         return Err(not_found());
     }
     Ok(Json(list(&app, &id).await))
@@ -77,7 +82,7 @@ pub async fn delete_route(State(app): State<App>, Path(id): Path<String>) -> Res
 }
 
 pub async fn endings(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    if !vndb::is_vn_id(&id) {
+    if !has_routes(&id) {
         return Err(not_found());
     }
     Ok(Json(vn_routes::endings(&app.store(), &id)))

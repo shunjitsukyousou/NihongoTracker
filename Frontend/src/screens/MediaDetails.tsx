@@ -37,6 +37,7 @@ import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
+import { isOwnTitle } from '../utils/ownTitles';
 
 const difficultyLevels = [
   ['Beginner', '#4caf50'],
@@ -275,7 +276,7 @@ function MediaDetails() {
       (acc, log) => acc + (log.chars ?? 0),
       0
     );
-    const totalCharCount = mediaDocument?.jiten?.mainDeck.characterCount || 0;
+    const totalCharCount = mediaDocument?.jiten?.mainDeck.characterCount || mediaDocument?.characters || 0;
     const totalSeriesVolumes =
       mediaDocument?.volumes ?? mediaDocument?.jiten?.subDecks?.length ?? 0;
     const latestVolumeLog = currentPassLogs(sortedLogs, mediaDocument?.pass).find(
@@ -404,6 +405,7 @@ function MediaDetails() {
     remainingChars,
   } = calculations;
 
+  const isOwn = isOwnTitle(mediaDocument?.contentId);
   const percentRemaining =
     totalCharCount > 0 ? Math.max(0, 100 - readingPercentage) : 0;
 
@@ -845,22 +847,20 @@ function MediaDetails() {
                     </>
                   )}
 
-                  {mediaDocument?.jiten?.mainDeck.characterCount ? (
+                  {totalCharCount > 0 && (
                     <div className="flex items-center gap-3">
                       <span className="font-medium text-base-content/70 min-w-20">
                         Characters:
                       </span>
                       <span>
-                        {numberWithCommas(
-                          mediaDocument.jiten.mainDeck.characterCount
-                        )}
+                        {numberWithCommas(totalCharCount)}
                       </span>
                     </div>
-                  ) : null}
+                  )}
 
-                  <div className="divider my-4"></div>
+                  {!isOwn && <div className="divider my-4"></div>}
 
-                  <div>
+                  <div hidden={isOwn}>
                     <h3 className="font-semibold text-base-content/70 mb-3 flex items-center gap-2">
                       <svg
                         className="w-4 h-4"

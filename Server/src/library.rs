@@ -13,6 +13,7 @@ use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::languages;
 use crate::media::names;
+use crate::own_titles::is_own;
 use crate::sources::vndb::BrowseFilter;
 use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
@@ -112,6 +113,7 @@ fn key(kind: &str, id: &str) -> String {
 /// Whether the source of a title gives its original language.
 pub fn has_language(kind: &str, id: &str) -> bool {
     match kind {
+        _ if is_own(id) => false,
         "anime" | "movie" | "manga" | "light-novel" | "vn" | "tv show" => true,
         "book" => open_library::work_id(id).is_none(),
         _ => jiten::deck_id(id).is_some(),
@@ -336,7 +338,10 @@ impl Library {
         for media in own {
             let score = match_score(text, &media);
             if score > 0.0 && seen.insert(key(media_type(&media), media["contentId"].as_str().unwrap_or_default())) {
-                twins.add(&media);
+                // The owner moves the logs of an own title when a source has the work, so the search shows both.
+                if !is_own(media["contentId"].as_str().unwrap_or_default()) {
+                    twins.add(&media);
+                }
                 results.push((score + OWN_BONUS, media));
             }
         }
@@ -375,6 +380,7 @@ impl Library {
             return sources.jiten_title(kind, id).await;
         }
         match kind {
+            _ if is_own(id) => Ok(None),
             "anime" | "movie" | "manga" | "light-novel" => {
                 Ok(sources.anilist_titles(kind, &[id]).await?.into_iter().next())
             }
@@ -472,6 +478,9 @@ impl Library {
 
     /// The same details, or an error when Jiten did not answer.
     pub async fn jiten_answer(&self, kind: &str, id: &str, media: &Value) -> Result<Option<Arc<Value>>> {
+        if is_own(id) {
+            return Ok(None);
+        }
         let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
         let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
         if let Some(detail) = self.details.get(&key) {
@@ -548,6 +557,9 @@ impl Library {
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if is_own(vn_id) {
+            return Ok(Arc::default());
+        }
         if let Some(characters) = self.characters.get(vn_id) {
             return Ok(characters);
         }

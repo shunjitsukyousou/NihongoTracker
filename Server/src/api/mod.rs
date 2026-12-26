@@ -659,6 +659,8 @@ fn api() -> Router<App> {
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
         .route("/media/{type}/{id}", get(media::read))
+        .route("/own-titles", post(media::add_own_title))
+        .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
         .route(

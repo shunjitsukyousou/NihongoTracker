@@ -2,7 +2,8 @@
   {
     "version": "1.1.2",
     "changes": [
-      "Give a title a cover of your own, with the button Change cover on its page. You can go back to the original one."
+      "Give a title a cover of your own, with the button Change cover on its page. You can go back to the original one.",
+      "Add a visual novel or a book that no source has, from the search (Ctrl+K) or the log form."
     ]
   },
   {

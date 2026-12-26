@@ -243,6 +243,13 @@
     "portFailed": "Port {{port}} is in use by another program",
     "wrongCode": "This code is not valid. Show a new code on the computer."
   },
+  "ownTitle": {
+    "hasLogs": "Move or delete the logs of this title first",
+    "invalidLength": "Enter a whole number above 0",
+    "invalidType": "Only a visual novel or a book can be added by hand",
+    "nameRequired": "Enter a name with at most {{max}} characters",
+    "notFound": "You did not add this title"
+  },
   "programs": {
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "A link needs the file name of the program to track it, such as game.exe.",

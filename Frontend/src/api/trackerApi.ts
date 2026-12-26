@@ -132,6 +132,26 @@ export async function markCoverFn(type: string, mediaId: string, isAdult: boolea
   return (await api.patch<TitleCover>(`media/${type}/${mediaId}/cover`, { isAdult })).data;
 }
 
+/** What the owner types for a title that no source has. Null means unknown. */
+export interface OwnTitleValues {
+  name: string;
+  characters: number | null;
+  pageCount: number | null;
+  language: string;
+}
+
+export async function addOwnTitleFn(type: string, values: OwnTitleValues) {
+  return (await api.post<IMediaDocument>('own-titles', { type, ...values })).data;
+}
+
+export async function changeOwnTitleFn(mediaId: string, values: OwnTitleValues) {
+  return (await api.put<IMediaDocument>(`own-titles/${mediaId}`, values)).data;
+}
+
+export async function deleteOwnTitleFn(mediaId: string) {
+  await api.delete(`own-titles/${mediaId}`);
+}
+
 /** Goes back to the cover of the source. */
 export async function resetCoverFn(type: string, mediaId: string) {
   return (await api.delete<TitleCover>(`media/${type}/${mediaId}/cover`)).data;

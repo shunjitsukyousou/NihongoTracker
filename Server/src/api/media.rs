@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{header, HeaderValue};
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use futures_util::future::join_all;
@@ -19,7 +19,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, nicknames, status, uploads, user};
+use crate::{covers, nicknames, own_titles, status, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -235,6 +235,19 @@ pub async fn set_nicknames(
     }
     nicknames::set(&mut app.store(), kind, &id, &names)?;
     Ok(Json(json!({ "nicknames": names })))
+}
+
+pub async fn add_own_title(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(own_titles::create(&mut app.store(), &body)?))
+}
+
+pub async fn change_own_title(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(own_titles::update(&mut app.store(), &id, &body)?))
+}
+
+pub async fn delete_own_title(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    own_titles::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The cover of a title for the page, after a change.
