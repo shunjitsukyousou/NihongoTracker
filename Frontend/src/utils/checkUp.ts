@@ -100,7 +100,7 @@ export function checkSource({ name, state, problem }: SourceCheck): Check {
     text: problem ? `It did not answer: ${problem}` : 'It did not answer.',
     help:
       name in WITHOUT_KEY && NEEDS_KEY.test(problem ?? '')
-        ? 'Check its key in File > Settings file, and start the app again.'
+        ? 'Check its key in Settings, This computer.'
         : 'Its titles can be missing in a search. You can only wait until it answers again.',
   };
 }

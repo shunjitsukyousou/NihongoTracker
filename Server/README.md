@@ -26,10 +26,16 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 | `GITHUB_API_URL` | Address of the GitHub API for the sync | `https://api.github.com` |
 | `ANKICONNECT_URL` | Address of AnkiConnect for the Anki page. Empty turns it off | `http://127.0.0.1:8765` |
 | `ANKICONNECT_KEY` | API key of AnkiConnect, when its settings require one | None |
+| `SETTINGS_FILE` | A file with these settings, for the page Settings > This computer. The desktop app always has one, `settings.txt` | None |
 
 ## Design
 
 - One person uses the app, so every request acts as the owner.
+- `settings_file.rs` reads and changes `settings.txt` (`GET` and `PUT /api/settings-file`, only on the main port and without API keys). The file keeps its comments and the lines that the app does not know.
+  - The server never sends a key back, only if it is set. `POST /api/settings-file/test` tests the typed or the saved key with one request to its service.
+  - The program copies the file into its environment at the start, so a change needs a restart. It notes the copied names in `NIHONGOTRACKER_FROM_FILE`, because a restart passes the environment on, and an old value must not win over the file.
+  - A new setting for the page needs a line in `SETTINGS`, and a field in `ComputerSettings.tsx`.
+- `data_move.rs` moves the data folder. The page only writes the note `move-data.txt`, and the next start copies the data before the databases open. The copy is in a folder of its own until it is complete and SQLite checked it. Only then does `DATA_PATH` change, and the old data goes to `moved-data-<date>` in the old folder. When a step fails, the app uses the old folder, a notification says why, and the next start tries again. The app never deletes data here. A folder that has data already is used only after a second yes, and then nothing is copied.
 - `store.rs` keeps the data in SQLite and a copy in memory. `Store::apply` saves all changes of a request or none.
 - Totals, levels, and streaks come from the logs on each request. The database does not store them.
 - The database keeps only logged titles. `cache.rs` keeps the titles of lists, statuses, favorites, and nicknames in `cache/titles.db`. You can delete this file, because `App::restore` reads lost titles again.

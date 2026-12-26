@@ -47,4 +47,15 @@ impl Sources {
         ];
         join_all(checks).await
     }
+
+    /// Tests one key. YouTube works without its key, so the test asks only the service that needs it.
+    pub async fn check_key(&self, name: &str) -> Option<Value> {
+        let config = &self.config;
+        Some(match name {
+            "googleBooks" => check(name, config.google_books_key.is_some(), self.google_book(GOOGLE_BOOK)).await,
+            "igdb" => check(name, config.igdb_keys.is_some(), self.igdb_game("igdb-1")).await,
+            "youtube" => check(name, config.youtube_key.is_some(), self.youtube_key_works()).await,
+            _ => return None,
+        })
+    }
 }

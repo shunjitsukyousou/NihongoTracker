@@ -309,7 +309,7 @@ async fn an_install_without_stem_starts_and_its_language_data_stays() {
     let folder = folder();
     std::env::set_var("DATA_PATH", &folder);
     std::env::set_var("MEDIA_CACHE_ENABLED", "false");
-    let options = || Options { host: "127.0.0.1".into(), port: 0, any_free_port: true, frontend: None, notifier: None };
+    let options = || Options { port: 0, any_free_port: true, ..Options::from_env() };
     // The language data of a computer that never had STEM.
     let database = folder.join("nihongotracker.db");
     let mut store = Store::open(&database).unwrap();

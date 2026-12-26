@@ -242,6 +242,12 @@ pub fn toggle_start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { set_start(&app, !starts_with_computer(&app)) });
 }
 
+/// Stops the app and starts it again.
+pub fn restart(app: &AppHandle) {
+    app.state::<Reopen>().0.store(true, Ordering::SeqCst);
+    quit(app);
+}
+
 /// Stops the server so that the database closes, and then ends the program.
 pub fn quit(app: &AppHandle) {
     if app.state::<Quitting>().0.swap(true, Ordering::SeqCst) {

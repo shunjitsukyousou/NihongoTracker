@@ -115,10 +115,10 @@
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
     "nicknameLimit": "A title can have {{count}} nicknames of {{length}} characters",
-    "googleBooksKey": "Google Books refused the search. Add a free key to GOOGLE_BOOKS_API_KEY in File > Settings file, then start the app again.",
+    "googleBooksKey": "Google Books refused the search. Add a free key in Settings, This computer.",
     "sourceUnavailable": "A media source did not answer. Try again later.",
     "videoNotFound": "Video not found",
-    "youtubeUnavailable": "YouTube did not answer. Try again later, or set YOUTUBE_API_KEY."
+    "youtubeUnavailable": "YouTube did not answer. Try again later, or add a key in Settings, This computer."
   },
   "mediaList": {
     "alreadyInList": "This title is already in the list",
@@ -130,6 +130,23 @@
     "titleRequired": "A list title is required",
     "titleTooLong": "The list title must be {{max}} characters or less",
     "tooManyEntries": "A list can have at most {{max}} titles"
+  },
+  "settingsFile": {
+    "failed": "The settings file did not work: {{problem}}",
+    "fixed": "The environment of this computer sets {{name}}, so the app cannot change it",
+    "invalidAddress": "Write a whole address that starts with http:// or https://",
+    "invalidPort": "Use a port from 1024 to 65535 that is not 3000",
+    "invalidValue": "This text has a space or another character that a setting cannot have",
+    "missing": "This server has no settings file",
+    "noRestart": "This server cannot restart itself. Stop it and start it again."
+  },
+  "dataFolder": {
+    "failed": "The choice was not saved. Try again.",
+    "inside": "Choose a folder outside the data folder",
+    "notEmpty": "This folder has a folder or a file with a name that the app needs. Choose another one.",
+    "notFound": "This folder does not exist",
+    "notWritable": "The app cannot write to this folder",
+    "same": "The data is already in this folder"
   },
   "tag": {
     "fieldsRequired": "Name and color are required",

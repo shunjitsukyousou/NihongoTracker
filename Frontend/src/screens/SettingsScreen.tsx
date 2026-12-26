@@ -60,6 +60,7 @@ import CustomizationSettings from '../components/settings/CustomizationSettings'
 import ImmersionLanguagesSettings from '../components/settings/ImmersionLanguagesSettings';
 import PhoneAccessCard from '../components/settings/PhoneAccessCard';
 import BackupSection from '../components/settings/BackupSection';
+import ComputerSettings from '../components/settings/ComputerSettings';
 import ExportSection from '../components/settings/ExportSection';
 import SyncSection from '../components/settings/SyncSection';
 import { PercentCrop } from 'react-image-crop';
@@ -111,7 +112,9 @@ import {
   RotateCcw,
   Megaphone,
   Stethoscope,
+  Monitor,
 } from 'lucide-react';
+import { useComputerSettings } from '../hooks/useComputerSettings';
 import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { buttonClass } from '../components/ui/buttons';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
@@ -342,7 +345,8 @@ type SettingsTab =
   | 'customization'
   | 'account'
   | 'preferences'
-  | 'advanced';
+  | 'advanced'
+  | 'computer';
 
 const TAB_CONFIG = [
   { id: 'profile', label: 'Profile', icon: UserRound },
@@ -350,6 +354,7 @@ const TAB_CONFIG = [
   { id: 'account', label: 'Account', icon: ShieldCheck },
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
   { id: 'advanced', label: 'Data Management', icon: CloudDownload },
+  { id: 'computer', label: 'This computer', icon: Monitor },
 ] as const satisfies readonly {
   id: SettingsTab;
   label: string;
@@ -360,6 +365,7 @@ function SettingsScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { data: computer } = usePhoneAccess();
+  const computerSettings = useComputerSettings();
   const { user, setUser } = useUserDataStore();
   const detectedTimezone = getUserTimezone();
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
@@ -368,6 +374,7 @@ function SettingsScreen() {
       : 'profile',
   );
   const [edited, setEdited] = useState(false);
+  const [computerEdited, setComputerEdited] = useState(false);
   const [apiKeys, setApiKeys] = useState<IApiKey[]>([]);
   const [apiKeyName, setApiKeyName] = useState('');
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<ICreatedApiKey | null>(
@@ -1491,6 +1498,7 @@ function SettingsScreen() {
     <div className="min-h-screen bg-base-200 pt-20">
       <UnsavedChangesGuard
         dirty={
+          computerEdited ||
           activeTab !== 'customization' &&
           (edited ||
             avatarHasPendingCrop ||
@@ -1541,7 +1549,7 @@ function SettingsScreen() {
             <div className="card surface sticky top-[calc(var(--site-header-offset)+1.5rem)] follow-site-header">
               <div className="card-body p-2">
                 <nav className="flex flex-row lg:flex-col gap-1">
-                  {TAB_CONFIG.map(({ id, label, icon: Icon }) => (
+                  {TAB_CONFIG.filter(({ id }) => id !== 'computer' || computerSettings).map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       type="button"
@@ -2079,6 +2087,10 @@ function SettingsScreen() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {activeTab === 'computer' && computerSettings && (
+              <ComputerSettings settings={computerSettings} onEdit={setComputerEdited} />
             )}
 
             {activeTab === 'advanced' && (

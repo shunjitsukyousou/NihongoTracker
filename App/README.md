@@ -16,7 +16,7 @@ The build needs Node.js 22 or later, npm 11, and Rust. On Windows, Rust also nee
 
 - The server uses port 3000, so the address stays the same between starts. The saved settings of the window, the browser extension and a phone on a USB cable need it. When another program uses the port, the app asks: try again, or use a free port for this run.
 - `errors.log` in the data folder (**File > Data folder**) has the problems of the server and each crash. After a crash, the next start shows a message. **App check-up > Problem report** shows the end of this file without your folders and names, to copy it.
-- **File > Settings file** opens `settings.txt` in the data folder. The app reads it at start. Values in the environment win.
+- **File > Settings file** opens `settings.txt`, which stays in the default data folder also when `DATA_PATH` names another one. The app reads it at start (`SettingsFile::load`, before other threads run). Values in the environment win. The page Settings > This computer changes the same file, and its button restarts the app through `background::restart`.
 - Links to other sites open in the browser.
 - When the window closes, the app stays in the tray and the server continues. The window is only hidden, so an open form stays. The first time, a message says this and offers to start the app with Windows.
 - A click on the tray icon or a second start of the app shows the window.
