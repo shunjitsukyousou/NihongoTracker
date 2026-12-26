@@ -44,6 +44,28 @@ test('opens the app in the browser of a phone with the code of the computer', as
   expect((await (await request.get('/api/phone')).json()).phones).toEqual([]);
 });
 
+test('connects a phone that scans the picture of the computer', async ({ page, request }) => {
+  const access = await (await request.put('/api/phone', { data: { enabled: true } })).json();
+  const phone = `http://127.0.0.1:${access.addresses[0].split(':')[1]}`;
+  const sent: string[] = [];
+  page.on('request', (other) => sent.push(other.url()));
+  const newCode = async () => (await (await request.post('/api/phone/code')).json()).code as string;
+
+  // An old picture does not work, and the form for a code stays.
+  const old = await newCode();
+  const code = await newCode();
+  await page.goto(`${phone}/#code=${old === code ? '000000' : old}`);
+  await expect(page.getByRole('alert')).toContainText('This code is not valid');
+  // The camera can open the next one in the same tab.
+  await page.evaluate((next) => { window.location.hash = `code=${next}`; }, code);
+  await expect(page.getByRole('region', { name: 'Activity' })).toBeVisible();
+  expect(page.url()).toBe(`${phone}/`);
+  await page.goBack();
+  expect(page.url()).not.toContain(code);
+  expect(sent.filter((url) => url.includes(code))).toEqual([]);
+  expect((await (await request.get('/api/phone')).json()).phones).toHaveLength(1);
+});
+
 test('times a session, and logs it', async ({ page, request }) => {
   await addLog(request, { type: 'book', time: 60, pages: 40, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
   await page.goto('/book/test-1');

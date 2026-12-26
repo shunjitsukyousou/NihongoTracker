@@ -1,16 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import { FRONTEND, PROGRAM } from './paths';
 
-/** Nothing listens here, so AniList, VNDB, and the other sources always fail in the same way. */
-const NO_INTERNET = 'http://127.0.0.1:9';
-
-function startServer(data: string) {
+function startServer(data: string, proxy: string) {
   return spawn(PROGRAM, {
     env: {
       ...process.env,
@@ -23,9 +21,9 @@ function startServer(data: string) {
       MEDIA_CACHE_ENABLED: 'false',
       ANKICONNECT_URL: '',
       SETTINGS_FILE: join(data, 'settings.txt'),
-      HTTP_PROXY: NO_INTERNET,
-      HTTPS_PROXY: NO_INTERNET,
-      ALL_PROXY: NO_INTERNET,
+      HTTP_PROXY: proxy,
+      HTTPS_PROXY: proxy,
+      ALL_PROXY: proxy,
       NO_PROXY: '',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -41,12 +39,24 @@ async function addressOf(server: ChildProcess): Promise<string> {
 }
 
 /** Each test gets a server of its own with an empty database, and fails when the page throws. */
-export const test = base.extend<{ pageErrors: void }>({
-  // Playwright needs the empty pattern for a fixture that uses no other one.
-  // eslint-disable-next-line no-empty-pattern
-  baseURL: async ({}, run) => {
+export const test = base.extend<{ pageErrors: void }, { noInternet: string }>({
+  // This proxy closes each connection, so AniList, VNDB, and the other sources always fail in the same way.
+  // A port without a program is not enough. Windows tries such a connection for two seconds before it fails.
+  noInternet: [
+    // Playwright needs the empty pattern for a fixture that uses no other one.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, run) => {
+      const proxy = createServer((socket) => socket.on('error', () => {}).destroy());
+      proxy.listen(0, '127.0.0.1');
+      await once(proxy, 'listening');
+      await run(`http://127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+      proxy.close();
+    },
+    { scope: 'worker' },
+  ],
+  baseURL: async ({ noInternet }, run) => {
     const data = await mkdtemp(join(tmpdir(), 'nihongotracker-test-'));
-    const server = startServer(data);
+    const server = startServer(data, noInternet);
     try {
       await run(await addressOf(server));
     } finally {

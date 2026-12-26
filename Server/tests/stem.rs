@@ -439,3 +439,88 @@ async fn a_study_log_comes_back_from_a_backup() {
     assert_eq!(call(&app, "POST", items, wanted).await.0, 404);
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// An image with noise, so its file is large.
+fn photo(side: u32) -> Vec<u8> {
+    let noise = image::RgbImage::from_fn(side, side, |x, y| image::Rgb([(x * y) as u8, (x * 7 + y * 13) as u8, (x ^ (y * 31)) as u8]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    noise.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+    bytes.into_inner()
+}
+
+async fn upload(app: &Router, exercise: &str, bytes: Vec<u8>) -> (u16, Value) {
+    let request = Request::post(format!("/api/stem/exercises/{exercise}/photos?kind=problem"));
+    send(app, request.header("content-type", "image/png").body(Body::from(bytes)).unwrap()).await
+}
+
+/// A server with files, and one wrong exercise in one log.
+async fn with_exercise(folder: &std::path::Path) -> (App, Router, Value) {
+    let mut store = Store::in_memory().unwrap();
+    ensure_owner(&mut store, None).unwrap();
+    let state = App::new(store, folder.join("uploads"), Config::default(), Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    let row = json!({ "where": { "text": "Page 3" }, "topics": [algebra(&app).await], "difficulty": 1, "result": "wrong" });
+    let (status, log) = call(&app, "POST", "/stem/logs", json!({ "exercises": [row] })).await;
+    assert_eq!(status, 201, "{log}");
+    (state, app, log)
+}
+
+#[tokio::test]
+async fn an_exercise_keeps_a_photo() {
+    let folder = folder();
+    let (_, app, log) = with_exercise(&folder).await;
+    let exercise = log["exercises"][0]["exerciseId"].as_str().unwrap();
+    let bytes = photo(1200);
+    assert!(bytes.len() > 2 * 1024 * 1024, "larger than the other requests can be");
+    let (status, answer) = upload(&app, exercise, bytes.clone()).await;
+    assert_eq!(status, 201, "{answer}");
+    let url = answer["photos"][0]["url"].as_str().unwrap();
+    let file = app.clone().oneshot(Request::get(url).body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!((file.status().as_u16(), &file.headers()["content-type"]), (200, &"image/png".parse().unwrap()));
+    assert!(axum::body::to_bytes(file.into_body(), usize::MAX).await.unwrap() == bytes);
+
+    let (status, answer) = upload(&app, exercise, b"<svg onload='alert(1)'/>".to_vec()).await;
+    assert_eq!((status, &answer["code"]), (400, &json!("upload.invalidPhotoType")), "the content decides the type");
+    let files = std::fs::read_dir(folder.join("uploads/exercises")).unwrap().count();
+    assert_eq!(files, 1);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
+async fn a_photo_comes_back_from_a_backup() {
+    let folder = folder();
+    let (state, app, log) = with_exercise(&folder).await;
+    let exercise = log["exercises"][0]["exerciseId"].as_str().unwrap();
+    let photos = upload(&app, exercise, photo(8)).await.1["photos"].clone();
+    let file = folder.join("uploads/exercises").join(photos[0]["url"].as_str().unwrap().rsplit('/').next().unwrap());
+    let bytes = std::fs::read(&file).unwrap();
+    state.weekly_backup("2026-01-01".parse().unwrap()).unwrap().unwrap();
+    let saved = "/backup/saved/weekly-2026-01-01.ntbackup";
+    let shown = || async { get(&app, &format!("/stem/exercises/{exercise}")).await["photos"].clone() };
+
+    // The exercise is gone, and its photo was unused for so long that the file is gone too.
+    let day = |text: &str| text.parse::<chrono::NaiveDate>().unwrap();
+    call(&app, "DELETE", &format!("/stem/exercises/{exercise}"), json!({})).await;
+    state.forget_unused_pictures(day("2026-02-01")).unwrap();
+    state.forget_unused_pictures(day("2026-03-03")).unwrap();
+    assert!(file.exists(), "30 days did not pass");
+    state.forget_unused_pictures(day("2026-03-04")).unwrap();
+    assert!(!file.exists());
+    let (status, answer) = call(&app, "POST", &format!("{saved}/items"), json!({ "stem": [log["_id"]] })).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!((shown().await, std::fs::read(&file).unwrap()), (photos.clone(), bytes.clone()));
+
+    // A photo that an exercise has again starts a new time.
+    state.forget_unused_pictures(day("2026-06-01")).unwrap();
+    assert!(file.exists());
+    call(&app, "DELETE", &format!("/stem/photos/{}", photos[0]["_id"].as_str().unwrap()), json!({})).await;
+    state.forget_unused_pictures(day("2026-06-02")).unwrap();
+    assert!(file.exists());
+
+    // A restore of the whole backup.
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(shown().await, json!([]));
+    assert_eq!(call(&app, "POST", saved, json!({})).await.0, 200);
+    assert_eq!((shown().await, std::fs::read(&file).unwrap()), (photos, bytes));
+    let _ = std::fs::remove_dir_all(&folder);
+}

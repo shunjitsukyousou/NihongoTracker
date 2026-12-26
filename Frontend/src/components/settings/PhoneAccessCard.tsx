@@ -14,18 +14,30 @@ import { PHONE_ACCESS_KEY, usePhoneAccess } from '../../hooks/usePhoneAccess';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { pairingAddress } from '../../utils/pairingCode';
 import Button from '../ui/Button';
+import DropdownSelect from '../ui/DropdownSelect';
+import QrCode from '../ui/QrCode';
 
 /** Lets the browser of a phone open the app of this computer. There, it only disconnects the phone. */
 export default function PhoneAccessCard() {
   const queryClient = useQueryClient();
-  const [code, setCode] = useState<IPhoneCode | null>(null);
+  const [code, setCode] = useState<(IPhoneCode & { shownAt: number; phones: number }) | null>(null);
+  // The address in the picture, when the owner chose another one.
+  const [chosen, setChosen] = useState<string | null>(null);
   // The new phone appears in the list while the user looks at the code.
-  const { data: access } = usePhoneAccess(Boolean(code));
+  const { data: access, dataUpdatedAt } = usePhoneAccess(Boolean(code));
 
   const phoneCount = access?.phones.length ?? 0;
   // A code connects one phone, so hide it after a change of the list.
   useEffect(() => setCode(null), [phoneCount]);
+  // Some wrong tries end the code early. The answers from before the code do not know it yet.
+  const isEnded = Boolean(code && access && !access.hasCode && dataUpdatedAt > code.shownAt && phoneCount === code.phones);
+  useEffect(() => {
+    if (!isEnded) return;
+    setCode(null);
+    toast.info('The code ended. Show a new one.');
+  }, [isEnded]);
   useEffect(() => {
     if (!code) return undefined;
     const left = new Date(code.expiresAt).getTime() - Date.now();
@@ -47,7 +59,11 @@ export default function PhoneAccessCard() {
   });
   const create = useMutation({
     mutationFn: createPhoneCodeFn,
-    onSuccess: setCode,
+    onSuccess: async (next) => {
+      // An answer from before the code must not end it.
+      await queryClient.cancelQueries({ queryKey: PHONE_ACCESS_KEY });
+      setCode({ ...next, shownAt: Date.now(), phones: phoneCount });
+    },
     onError,
   });
   const remove = useMutation({ mutationFn: removePhoneFn, onSuccess: save, onError });
@@ -64,7 +80,9 @@ export default function PhoneAccessCard() {
   if (access === null) return <ThisPhone />;
   if (!access) return null;
   const { fixedAddress } = access;
-  const [address, ...others] = fixedAddress ? [fixedAddress, ...access.addresses] : access.addresses;
+  const all = fixedAddress ? [fixedAddress, ...access.addresses] : access.addresses;
+  const [address, ...others] = all;
+  const scanned = chosen !== null && all.includes(chosen) ? chosen : address;
 
   return (
     <div className="card surface">
@@ -129,6 +147,35 @@ export default function PhoneAccessCard() {
                 </dd>
               </div>
             </dl>
+            {code && scanned && (
+              <div className="surface-muted flex flex-col items-center gap-4 p-4 sm:flex-row sm:items-start">
+                <QrCode
+                  text={pairingAddress(scanned, code.code)}
+                  label="QR code with the address and the code"
+                  className="w-52 shrink-0 rounded-box"
+                />
+                <div className="min-w-0 space-y-3 text-sm">
+                  <p>Scan it with the camera of your phone. Only the browser that opens it stays connected.</p>
+                  {others.length > 0 && (
+                    <label className="block space-y-1">
+                      <span className="text-base-content/70">If the phone does not find the page, use another address:</span>
+                      <DropdownSelect
+                        aria-label="Address in the QR code"
+                        className="w-full"
+                        value={scanned}
+                        onChange={(event) => setChosen(event.target.value)}
+                      >
+                        {all.map((other) => (
+                          <option key={other} value={other}>
+                            {other}
+                          </option>
+                        ))}
+                      </DropdownSelect>
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
             <p className="text-xs text-base-content/70">If Windows asks, allow access on private networks. The connection is not encrypted, so use it only on a network that you trust.</p>
           </>
         )}

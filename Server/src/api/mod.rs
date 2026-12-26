@@ -206,6 +206,9 @@ impl App {
                 if let Err(error) = app.forget_deleted_logs(Utc::now()) {
                     crate::problems::report(format!("Could not forget old deleted logs: {error}"));
                 }
+                if let Err(error) = app.forget_unused_pictures(Utc::now().date_naive()) {
+                    crate::problems::report(format!("Could not look for unused photos: {error}"));
+                }
                 if let Err(error) = app.send_digests(Utc::now()) {
                     crate::problems::report(format!("Insights digests failed: {error}"));
                 }
@@ -304,6 +307,12 @@ impl App {
     pub fn forget_deleted_logs(&self, now: chrono::DateTime<Utc>) -> Result<()> {
         crate::deleted_logs::forget_old(&mut self.store(), now)?;
         self.stem.forget_deleted_logs(now)
+    }
+
+    /// Deletes the photos that no exercise had for 30 days.
+    pub fn forget_unused_pictures(&self, today: chrono::NaiveDate) -> Result<()> {
+        let Some(in_use) = self.stem.pictures() else { return Ok(()) };
+        uploads::forget_unused(&mut self.store(), &self.uploads, &in_use, today)
     }
 
     /// Sends the digests that are due at a moment. Returns the number sent.
@@ -565,6 +574,7 @@ fn api() -> Router<App> {
         .route("/users/me/immersion-languages", put(settings::immersion_languages))
         .route("/users/settings/stats-layout", patch(settings::stats_layout))
         .route("/users/settings/profile-layout", patch(settings::profile_layout))
+        .route("/users/settings/home-layout", patch(settings::home_layout))
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/export/csv", get(transfer::export_csv))
@@ -741,7 +751,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     };
     let own = app.clone();
     let before_many = move |logs| own.back_up_before(&own.store(), logs);
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many)))
+    let folder = app.uploads.clone();
+    let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, bytes);
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

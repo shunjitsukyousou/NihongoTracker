@@ -31,6 +31,8 @@ const PROFILE_WIDGETS: [&str; 9] = [
     "profileStats", "about", "favorites", "currentMedia", "progressStats", "immersionActivity", "immersionGoals",
     "duels", "achievements",
 ];
+/// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
+const HOME_BLOCKS: [&str; 7] = ["today", "waiting", "continue", "activity", "month", "onThisDay", "levelPicks"];
 const MAX_FAVORITES: usize = 50;
 const MAX_FAVORITE_NOTE: usize = 500;
 
@@ -197,7 +199,7 @@ pub fn update_profile(store: &mut Store, folder: &Path, form: &Form) -> Result<(
     let mut save = || {
         for (slot, image) in &images {
             let url = match image {
-                Some(file) => uploads::save(folder, *slot, file)?,
+                Some(file) => uploads::save(folder, slot.name(), file)?,
                 None if removes(form, *slot) => String::new(),
                 None => continue,
             };
@@ -261,6 +263,19 @@ fn known_id(item: &Value, known: &[&str], code: &'static str) -> Result<()> {
 }
 
 pub fn profile_layout(store: &mut Store, body: &Value) -> Result<Value> {
+    let layout = block_layout(body, &PROFILE_WIDGETS)?;
+    set(store, "profileLayout", layout.clone())?;
+    Ok(json!({ "message": "Profile layout updated successfully", "profileLayout": layout }))
+}
+
+pub fn home_layout(store: &mut Store, body: &Value) -> Result<Value> {
+    let layout = block_layout(body, &HOME_BLOCKS)?;
+    set(store, "homeLayout", layout.clone())?;
+    Ok(json!({ "message": "Home layout updated successfully", "homeLayout": layout }))
+}
+
+/// The order of the blocks of a page, with the hidden ones.
+fn block_layout(body: &Value, known: &[&str]) -> Result<Value> {
     let Some(widgets) = body["layout"].as_array() else {
         return fail("layout.mustBeArrayOfWidgets", "Layout must be an array of widgets");
     };
@@ -269,7 +284,7 @@ pub fn profile_layout(store: &mut Store, body: &Value) -> Result<Value> {
         if !widget.is_object() {
             return fail("layout.widgetMustBeObject", "Each widget must be an object");
         }
-        known_id(widget, &PROFILE_WIDGETS, "layout.invalidWidgetId")?;
+        known_id(widget, known, "layout.invalidWidgetId")?;
         if !seen.insert(widget["id"].as_str()) {
             let error = ApiError::new("layout.duplicateWidgetId", 400, format!("Duplicate widget id: {}", widget["id"]));
             return Err(error.params(json!({ "id": widget["id"] })));
@@ -278,9 +293,7 @@ pub fn profile_layout(store: &mut Store, body: &Value) -> Result<Value> {
             return fail("layout.widgetNeedsVisible", "Each widget must have a boolean visible field");
         }
     }
-    let layout: Vec<Value> = widgets.iter().map(|widget| pick(widget, &["id", "visible"])).collect();
-    set(store, "profileLayout", json!(layout))?;
-    Ok(json!({ "message": "Profile layout updated successfully", "profileLayout": layout }))
+    Ok(widgets.iter().map(|widget| pick(widget, &["id", "visible"])).collect())
 }
 
 pub fn digest(store: &mut Store, body: &Value) -> Result<Value> {

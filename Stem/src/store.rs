@@ -11,11 +11,11 @@ use rusqlite::{params, Connection, Transaction};
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, Log, Resource, Section, Settings, Topic};
+use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, Log, Photo, Problem, Resource, Section, Settings, Topic};
 use crate::seeds;
 
 /// Raise this for each new kind of record, so the server makes a backup before the update.
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
@@ -73,11 +73,14 @@ pub enum Kind {
     Attempt,
     Settings,
     Goal,
+    Photo,
+    Problem,
 }
 
 impl Kind {
-    const ALL: [Kind; 8] = [
+    const ALL: [Kind; 10] = [
         Kind::Topic, Kind::Resource, Kind::Section, Kind::Exercise, Kind::Log, Kind::Attempt, Kind::Settings, Kind::Goal,
+        Kind::Photo, Kind::Problem,
     ];
 
     fn name(self) -> &'static str {
@@ -90,6 +93,8 @@ impl Kind {
             Kind::Attempt => "attempt",
             Kind::Settings => "settings",
             Kind::Goal => "goal",
+            Kind::Photo => "photo",
+            Kind::Problem => "problem",
         }
     }
 
@@ -112,6 +117,8 @@ pub enum Record {
     Attempt(Attempt),
     Settings(Settings),
     Goal(Goal),
+    Photo(Photo),
+    Problem(Problem),
 }
 
 impl Record {
@@ -125,6 +132,8 @@ impl Record {
             Kind::Attempt => Self::Attempt(serde_json::from_value(body)?),
             Kind::Settings => Self::Settings(serde_json::from_value(body)?),
             Kind::Goal => Self::Goal(serde_json::from_value(body)?),
+            Kind::Photo => Self::Photo(serde_json::from_value(body)?),
+            Kind::Problem => Self::Problem(serde_json::from_value(body)?),
         })
     }
 
@@ -138,6 +147,8 @@ impl Record {
             Self::Attempt(record) => serde_json::to_value(record),
             Self::Settings(record) => serde_json::to_value(record),
             Self::Goal(record) => serde_json::to_value(record),
+            Self::Photo(record) => serde_json::to_value(record),
+            Self::Problem(record) => serde_json::to_value(record),
         }
     }
 
@@ -151,6 +162,8 @@ impl Record {
             Self::Attempt(record) => (Kind::Attempt, &record.id),
             Self::Settings(record) => (Kind::Settings, &record.id),
             Self::Goal(record) => (Kind::Goal, &record.id),
+            Self::Photo(record) => (Kind::Photo, &record.id),
+            Self::Problem(record) => (Kind::Problem, &record.id),
         }
     }
 }
@@ -164,7 +177,7 @@ macro_rules! records {
         })*
     };
 }
-records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal);
+records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal, Photo, Problem);
 
 #[derive(Clone, Debug)]
 pub enum Change {
@@ -256,6 +269,8 @@ pub struct Store {
     attempts: BTreeMap<String, Attempt>,
     settings: BTreeMap<String, Settings>,
     goals: BTreeMap<String, Goal>,
+    photos: BTreeMap<String, Photo>,
+    problems: BTreeMap<String, Problem>,
     deleted_logs: BTreeMap<String, DeletedLog>,
     /// Names this database in the sync. It is not the device ID of the language database, because a
     /// new `stem.db` must not write to the files of the one before it.
@@ -317,6 +332,8 @@ impl Store {
             attempts: BTreeMap::new(),
             settings: BTreeMap::new(),
             goals: BTreeMap::new(),
+            photos: BTreeMap::new(),
+            problems: BTreeMap::new(),
             deleted_logs: BTreeMap::new(),
             device: String::new(),
             last_stamp: 0,
@@ -450,6 +467,8 @@ impl Store {
                 Record::Attempt(record) => drop(self.attempts.insert(record.id.clone(), record)),
                 Record::Settings(record) => drop(self.settings.insert(record.id.clone(), record)),
                 Record::Goal(record) => drop(self.goals.insert(record.id.clone(), record)),
+                Record::Photo(record) => drop(self.photos.insert(record.id.clone(), record)),
+                Record::Problem(record) => drop(self.problems.insert(record.id.clone(), record)),
             },
             Change::Delete(kind, id) => match kind {
                 Kind::Topic => drop(self.topics.remove(&id)),
@@ -460,6 +479,8 @@ impl Store {
                 Kind::Attempt => drop(self.attempts.remove(&id)),
                 Kind::Settings => drop(self.settings.remove(&id)),
                 Kind::Goal => drop(self.goals.remove(&id)),
+                Kind::Photo => drop(self.photos.remove(&id)),
+                Kind::Problem => drop(self.problems.remove(&id)),
             },
         }
     }
@@ -496,6 +517,14 @@ impl Store {
         &self.goals
     }
 
+    pub fn photos(&self) -> &BTreeMap<String, Photo> {
+        &self.photos
+    }
+
+    pub fn problems(&self) -> &BTreeMap<String, Problem> {
+        &self.problems
+    }
+
     fn record(&self, kind: Kind, id: &str) -> Option<Record> {
         match kind {
             Kind::Topic => self.topics.get(id).cloned().map(Record::Topic),
@@ -506,6 +535,8 @@ impl Store {
             Kind::Attempt => self.attempts.get(id).cloned().map(Record::Attempt),
             Kind::Settings => self.settings.get(id).cloned().map(Record::Settings),
             Kind::Goal => self.goals.get(id).cloned().map(Record::Goal),
+            Kind::Photo => self.photos.get(id).cloned().map(Record::Photo),
+            Kind::Problem => self.problems.get(id).cloned().map(Record::Problem),
         }
     }
 
@@ -519,6 +550,8 @@ impl Store {
             .chain(self.attempts.values().cloned().map(Record::Attempt))
             .chain(self.settings.values().cloned().map(Record::Settings))
             .chain(self.goals.values().cloned().map(Record::Goal))
+            .chain(self.photos.values().cloned().map(Record::Photo))
+            .chain(self.problems.values().cloned().map(Record::Problem))
     }
 }
 

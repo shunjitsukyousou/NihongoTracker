@@ -28,6 +28,7 @@ cargo clippy --all-targets
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
+| `problems.rs` | What the problem of an exercise says, and photos of it and of the work |
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-7 from the crate `fsrs` |
 | `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
@@ -72,8 +73,16 @@ cargo clippy --all-targets
 - `Stem::backup_logs` compares the logs of a backup with the ones here, and `Stem::bring_back` brings single logs back with their tries, exercises, topics, and resource. A changed log loses the tries that its version in the backup does not have.
 - An attempt names its log in `logId`. An attempt from the review screen has none.
 - A wrong attempt can have a `cause`: `concept`, `calculation`, or `misread`. A change to right removes it. `/stats` counts the wrong tries and their time by cause, and it gives the tries without one as null.
-- An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise.
+- An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise with the same problem.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
+
+### Problems and photos
+
+- An exercise can have the text of its problem and up to 12 photos. Both are optional. A photo shows the problem or the work (`PHOTO_KINDS`). The review screen shows only the problem, because the work has the answer.
+- The text (`Problem`) and each photo (`Photo`) are records of their own, apart from the exercise. The sync replaces a whole record. So a newer change of the exercise on another computer never removes a text or a photo that this computer does not know yet.
+- A problem belongs to a number. It stays when only the log is deleted, and it shows again when the log comes back or the number has a new try. It goes when the user deletes the exercise or takes its last try back.
+- When an exercise moves to another number, its problem moves too. At an exercise that has a problem already, both texts and all photos stay. An older version of the app does not know this, so a move there leaves the problem at the old number.
+- This crate keeps no files. The host saves the file of a photo (`Stem::with_pictures`) and gives its address. `Stem::pictures` lists the addresses in use, for the sync, the backups, and the removal of old files. The file of an address never changes.
 
 ### The year
 
@@ -123,6 +132,7 @@ cargo clippy --all-targets
 - `stem.db` has a device ID of its own. A new `stem.db` must not write to the files of the one before it.
 - Each entry is `{ "kind", "id", "s", "b" }`: the kind, the ID, the stamp, and the record, or null for a deletion.
 - A record keeps the fields that this version does not know.
+- The host copies the files of the photos (`Server/src/sync.rs`). It sends each file before the record that names it.
 - For a new kind of record, raise `SCHEMA_VERSION`, so an update makes a backup first. A file with records that this version cannot read gets the value `skipped`, and each start of the program reads it again. So the new version finds the records that the old one skipped.
 
 ## Types of the frontend
@@ -160,6 +170,8 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
 | `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |
+| `/exercises/{id}/photos` | `POST` with the file as the body (JPEG, PNG, or WebP, at most 8 MB), `kind` (`problem` or `work`), and an optional `Idempotency-Key` |
+| `/photos/{id}` | `DELETE` |
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |

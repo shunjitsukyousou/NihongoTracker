@@ -26,6 +26,7 @@ pub fn default_settings() -> Value {
         "hiddenRecentMedia": [],
         "statsLayout": [],
         "profileLayout": [],
+        "homeLayout": [],
         "notificationsLastViewedAt": null,
         "insightsDigest": { "weekly": false, "monthly": false }
     })

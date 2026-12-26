@@ -269,7 +269,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 
 ### Exercise
 
-An exercise is one problem that you tried. The app knows where it is, not what it says.
+An exercise is one problem that you tried. The app knows where it is. Since 2026-12-26, it can also keep what the problem says, as a text and photos (`Stem/README.md`).
 
 ```json
 {

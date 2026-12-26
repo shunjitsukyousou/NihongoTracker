@@ -1,14 +1,18 @@
-//! The avatar and banner files. Each upload gets a new name, so browsers can keep the files.
+//! The pictures of the owner: the avatar, the banner, and the photos of STEM exercises. Each upload gets
+//! a new name and never changes, so browsers can keep the files, and the sync and the backups copy each
+//! one only once.
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use gif::{DecodeOptions, DisposalMethod, Encoder, Frame};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::log::new_id;
+use crate::store::Store;
 use crate::xp::round;
 
 pub const URL: &str = "/api/uploads";
@@ -22,6 +26,15 @@ const TYPES: [(&str, &str); 5] = [
     ("image/webp", "webp"),
     ("image/svg+xml", "svg"),
 ];
+
+/// The folders whose files the records of the app name. `forget_unused` deletes a file of them when no
+/// record names it anymore. The profile deletes its own files at once.
+const NAMED_BY_RECORDS: [&str; 1] = ["exercises"];
+/// A deleted photo can still come back with a backup or from another computer.
+const KEEP_DAYS: i64 = 30;
+/// The value of the sync with the unused files and the days when the app first found them unused. These
+/// values stay on this computer.
+const UNUSED: &str = "unusedPictures";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
@@ -153,16 +166,33 @@ pub fn crop_gif(bytes: &[u8], crop: Crop) -> Result<Vec<u8>> {
     Ok(result)
 }
 
-/// Saves a file and returns its address.
-pub fn save(folder: &Path, slot: Slot, file: &File) -> Result<String> {
+/// Writes a new file. A write that stops leaves no file with this name, so nothing takes a part of a
+/// picture for the whole one.
+pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let part = path.with_extension("part");
+    let mut file = fs::File::create(&part)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&part, path)
+}
+
+/// Saves a photo of an exercise and returns its address. The content decides the type.
+pub fn save_photo(folder: &Path, bytes: &[u8]) -> Result<String> {
+    let format = image::guess_format(bytes).ok();
+    let mime = format.map(|format| format.to_mime_type()).filter(|mime| ["image/jpeg", "image/png", "image/webp"].contains(mime));
+    let mime = mime.ok_or_else(|| ApiError::new("upload.invalidPhotoType", 400, "Only photos are allowed (JPEG, PNG, WebP)"))?;
+    save(folder, "exercise", &File { mime: mime.into(), bytes: bytes.to_vec() })
+}
+
+/// Saves a file in the folder of its kind, such as `avatars` for `avatar`, and returns its address.
+pub fn save(folder: &Path, name: &str, file: &File) -> Result<String> {
     let extension = TYPES.iter().find(|(mime, _)| *mime == file.mime).map_or("bin", |(_, extension)| extension);
-    let name = slot.name();
     let key = format!("{name}s/{name}-{}-{}.{extension}", Utc::now().timestamp_millis(), new_id());
-    let write = || {
-        fs::create_dir_all(folder.join(format!("{name}s")))?;
-        fs::File::create_new(folder.join(&key))?.write_all(&file.bytes)
-    };
-    write().map_err(|error: std::io::Error| {
+    write(&folder.join(&key), &file.bytes).map_err(|error: std::io::Error| {
         crate::problems::report(format!("Could not save an upload: {error}"));
         ApiError::new("upload.storageFailed", 500, "Error uploading file to storage")
     })?;
@@ -185,4 +215,30 @@ pub fn delete(folder: &Path, url: &str) {
         }
         _ => {}
     }
+}
+
+/// Deletes the photos that no record names for `KEEP_DAYS`. `in_use` has the addresses of the others.
+pub fn forget_unused(store: &mut Store, folder: &Path, in_use: &BTreeSet<String>, today: NaiveDate) -> Result<()> {
+    let known = store.sync_info(UNUSED).unwrap_or_default();
+    let known: BTreeMap<String, NaiveDate> = serde_json::from_str(&known).unwrap_or_default();
+    let mut unused = BTreeMap::new();
+    for name in NAMED_BY_RECORDS {
+        let Ok(files) = fs::read_dir(folder.join(name)) else { continue };
+        for file in files.flatten() {
+            let url = format!("{URL}/{name}/{}", file.file_name().to_string_lossy());
+            if in_use.contains(&url) {
+                continue;
+            }
+            let since = known.get(&url).copied().unwrap_or(today);
+            if (today - since).num_days() > KEEP_DAYS {
+                delete(folder, &url);
+            } else {
+                unused.insert(url, since);
+            }
+        }
+    }
+    if unused != known {
+        store.set_sync_info(&[(UNUSED, Some(&json!(unused).to_string()))])?;
+    }
+    Ok(())
 }

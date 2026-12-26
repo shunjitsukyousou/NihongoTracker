@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   changeGroup, changedParts, changeRow, checkForm, emptyForm, formOfLog, hasErrors, logOfForm, readRows, removeRow, setCount,
-  withResource, withSections, type FormData, type FormGroup, type LogForm,
+  photosToAdd, withResource, withSections, type FormData, type FormGroup, type LogForm,
 } from './logForm';
 import { buildTopicTree } from './topicTree';
 import type { StemExercise, StemLog, StemLogRow, StemResourceDetail, StemTopic } from './types';
@@ -148,6 +148,21 @@ describe('a saved log', () => {
   } as unknown as StemLog;
   const saved = { ...data, log };
   const send = (form: LogForm) => logOfForm(form, readRows(form, saved), saved);
+
+  it('sends the problem only after a change, and finds the exercise of each new photo', () => {
+    const photo = (key: string) => ({ key, kind: 'problem' as const, file: new Blob(), preview: `blob:${key}` });
+    let form = formOfLog(log, '2026-12-01');
+    expect(send(form).exercises![0]).not.toHaveProperty('problem');
+    form = changeRow(form, form.rows[0].key, { problem: ' 2 + 2 ', photos: [photo('old')] });
+    form = setCount(form, form.groups[0], 3);
+    form = changeRow(form, form.rows[2].key, { photos: [photo('new')] });
+    expect(send(form).exercises![0]).toMatchObject({ problem: '2 + 2' });
+    // The order of the saved rows can differ from the one of the form, but not for new rows.
+    const answer = { ...log, exercises: [row(14), row(31), row(32)] } as StemLog;
+    expect(photosToAdd(readRows(form, saved), answer).map(({ exerciseId, photo: { key } }) => [exerciseId, key])).toEqual([
+      ['s1/14', 'old'], ['s1/32', 'new'],
+    ]);
+  });
 
   it('sends the same log when nothing changes', () => {
     const form = formOfLog(log, '2026-12-01');

@@ -19,7 +19,8 @@ pub fn computer() -> Computer {
 }
 
 pub fn with(store: Store) -> Computer {
-    let stem = Stem::new(store);
+    // Each file gets an address of its own, as in `Server/`.
+    let stem = Stem::new(store).with_pictures(|_| Ok(format!("/files/{:016x}.jpg", rand::random::<u64>())));
     Computer { app: router(stem.clone()), stem }
 }
 

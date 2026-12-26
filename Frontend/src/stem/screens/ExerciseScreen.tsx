@@ -11,6 +11,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { zonedDayTimeToUtc } from '../../utils/timezone';
 import { plural } from '../../utils/plural';
 import ExerciseEditModal from '../components/ExerciseEditModal';
+import ExercisePhotos from '../components/ExercisePhotos';
 import ExerciseMoveModal from '../components/ExerciseMoveModal';
 import ResultMark from '../components/ResultMark';
 import TopicChips from '../components/TopicChips';
@@ -60,9 +61,10 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
     onSuccess: () => attempts.length === 1 && leave(),
   });
 
+  const hasProblem = Boolean(exercise.problem || exercise.photos.length);
   const askDelete = async () => {
     const confirmed = await confirmDialog(
-      `This deletes ${attempts.length === 1 ? 'its try' : `its ${attempts.length} tries`}. The logs stay. You cannot undo this.`,
+      `This deletes ${attempts.length === 1 ? 'its try' : `its ${attempts.length} tries`}${hasProblem ? ', and its text and photos' : ''}. The logs stay. You cannot undo this.`,
       { title: `Delete “${exerciseName(where)}”?`, destructive: true },
     );
     if (confirmed) remove.mutate(undefined);
@@ -70,7 +72,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const askDeleteTry = async (attempt: StemAttempt) => {
     const confirmed = await confirmDialog(
       attempts.length === 1
-        ? 'This is its only try, so the exercise goes too.'
+        ? `This is its only try, so the exercise goes too${hasProblem ? ', with its text and photos' : ''}.`
         : 'You cannot undo this.',
       { title: `Delete the try of ${formatDateOnly(attempt.date)}?`, destructive: true },
     );
@@ -127,6 +129,11 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
           <p className="text-sm break-words whitespace-pre-line">{exercise.note}</p>
         )}
       </header>
+
+      <div className="surface space-y-6 p-4 sm:p-6">
+        <ExercisePhotos exercise={exercise} kind="problem" title="Problem" />
+        <ExercisePhotos exercise={exercise} kind="work" title="Your work" />
+      </div>
 
       <section className="space-y-3" aria-labelledby="stem-tries">
         <h2 id="stem-tries" className="text-xl font-semibold">

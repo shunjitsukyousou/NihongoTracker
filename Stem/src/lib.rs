@@ -14,6 +14,7 @@ mod input;
 mod insights;
 mod logs;
 mod model;
+mod problems;
 mod resources;
 mod reviews;
 mod scheduler;

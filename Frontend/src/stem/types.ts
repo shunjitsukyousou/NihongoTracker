@@ -47,6 +47,12 @@ export const WRONG_CAUSES = [
 ] as const;
 export type WrongCause = (typeof WRONG_CAUSES)[number];
 
+export const PHOTO_KINDS = [
+  'problem',
+  'work',
+] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
+
 export const GOAL_METRICS = [
   'minutes',
   'exercises',
@@ -247,6 +253,12 @@ export type StemTopicDetail = {
   exercises: TriedCounts;
 };
 
+export type StemPhoto = {
+  _id: string;
+  kind: PhotoKind;
+  url: string;
+};
+
 export type ExerciseFields = {
   where: ExercisePlace;
   resourceTitle: string | null;
@@ -258,6 +270,10 @@ export type ExerciseFields = {
   unsure: boolean;
   retired: boolean;
   note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
 };
 
 export type StemExercise = {
@@ -278,6 +294,10 @@ export type StemExercise = {
   unsure: boolean;
   retired: boolean;
   note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
 };
 
 export type StemAttempt = {
@@ -316,6 +336,10 @@ export type StemExerciseDetail = {
   unsure: boolean;
   retired: boolean;
   note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
 };
 
 /** The answer to a new attempt: its exercise, and the ID of the attempt for an undo. */
@@ -339,6 +363,10 @@ export type AddedAttempt = {
   unsure: boolean;
   retired: boolean;
   note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
 };
 
 /** A day with the number of its reviews. */
@@ -383,6 +411,10 @@ export type StemLogRow = {
   unsure: boolean;
   retired: boolean;
   note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
 };
 
 export type LogResource = {
@@ -634,6 +666,8 @@ export type ExerciseInput = {
   unsure?: boolean;
   retired?: boolean;
   note?: string;
+  /** What the problem says. */
+  problem?: string;
 };
 
 /** A change of an exercise. `join` gives the attempts to the exercise that has the new number. */
@@ -647,6 +681,8 @@ export type ExerciseChange = {
   unsure?: boolean;
   retired?: boolean;
   note?: string;
+  /** What the problem says. */
+  problem?: string;
 };
 
 /**
@@ -668,6 +704,8 @@ export type LogRowInput = {
   unsure?: boolean;
   retired?: boolean;
   note?: string;
+  /** What the problem says. */
+  problem?: string;
 };
 
 /** The fields of a log. `exercises` is the whole list, so an attempt that no row names goes. */

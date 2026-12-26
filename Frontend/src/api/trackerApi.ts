@@ -25,6 +25,7 @@ import {
   ITag,
   SearchResultType,
   ProfileWidgetLayout,
+  HomeBlockId,
   ICustomizationOptionsResponse,
   IUserCustomization,
   IGanttMediaItem,
@@ -778,6 +779,10 @@ export async function updateProfileLayoutFn(
     profileLayout: ProfileWidgetLayout[];
   }>('users/settings/profile-layout', { layout });
   return data;
+}
+
+export async function updateHomeLayoutFn(layout: { id: HomeBlockId; visible: boolean }[]) {
+  await api.patch('users/settings/home-layout', { layout });
 }
 
 export interface IFavoriteInput {

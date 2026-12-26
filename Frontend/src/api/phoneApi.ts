@@ -10,6 +10,8 @@ export interface IPhoneAccess {
   fixedAddress: string | null;
   /** These have numbers. The address that the phone most likely reaches comes first. */
   addresses: string[];
+  /** The code of now still works. It ends after some time, wrong tries, or a new phone. */
+  hasCode: boolean;
   phones: { _id: string; name: string; createdAt: string; lastUsedAt: string }[];
 }
 

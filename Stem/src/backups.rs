@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{Error, Result};
+use crate::exercises;
+use crate::problems;
 use crate::model::{date_text, Attempt, Log};
 use crate::resources;
 use crate::store::{Change, Kind, Store, Trash};
@@ -108,6 +110,11 @@ fn named(store: &Store, backup: &Store, logs: &[&Log], tries: &[&Attempt]) -> Ve
         topics.extend(&exercise.topics);
         if !store.exercises().contains_key(&exercise.id) {
             changes.push(Change::put((*exercise).clone()));
+        }
+        // An exercise with a try has the problem that the user wants. The delete of an exercise also
+        // removed its problem, so that one comes back.
+        if exercises::check(store, &exercise.id).is_err() {
+            changes.extend(problems::missing(store, backup, &exercise.id));
         }
     }
     let mut seen = BTreeSet::new();

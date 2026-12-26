@@ -55,6 +55,11 @@ impl PairingCode {
         json!({ "code": code, "expiresAt": date_text(&(Utc::now() + CODE_TIME)) })
     }
 
+    /// The last code can still connect a phone.
+    pub fn is_open(&self) -> bool {
+        self.open().as_ref().is_some_and(|pairing| pairing.end > Instant::now())
+    }
+
     pub fn clear(&self) {
         *self.open() = None;
     }

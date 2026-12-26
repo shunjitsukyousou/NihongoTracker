@@ -391,6 +391,10 @@ async fn saves_layouts_and_customization() {
     assert_eq!(call(&app, "PATCH", "/users/settings/stats-layout", json!({ "layout": layout })).await.0, 200);
     let widgets = json!([{ "id": "about", "visible": false }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
+    let blocks = json!([{ "id": "waiting", "visible": false }, { "id": "today", "visible": true }]);
+    assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": blocks })).await.0, 200);
+    assert_eq!(get(&app, "/users/me").await["settings"]["homeLayout"], blocks);
+    assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": widgets })).await.0, 400, "a block of the profile");
     let twice = json!({ "layout": [widgets[0], widgets[0]] });
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
     let change = json!({ "avatarFrame": "petals", "frameColor1": "#AABBCC", "signatureStat": "logs" });
@@ -450,6 +454,8 @@ async fn keeps_the_data_after_a_restart() {
     let before = add(&app, json!({ "type": "vn", "time": 12.5, "chars": 2000, "mediaId": "v2", "mediaData": { "contentTitleNative": "空" } })).await;
     let user = get(&app, "/users/me").await;
     drop(app);
+    // SQLite removes this file when the last connection closes.
+    assert!(!std::path::Path::new(&format!("{}-wal", file.display())).exists(), "something still holds the database");
     let app = server(Store::open(&file).unwrap());
     assert_eq!(get(&app, "/users/me").await["_id"], user["_id"]);
     let log = get(&app, "/users/learner/logs").await[0].clone();

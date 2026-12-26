@@ -260,6 +260,7 @@ impl App {
             "problem": problem,
             "fixedAddress": fixed.map(|(port, name)| format!("{name}:{port}")),
             "addresses": addresses,
+            "hasCode": self.pairing.is_open(),
             "phones": devices::phones(&self.store()),
         })
     }

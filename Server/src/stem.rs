@@ -50,7 +50,7 @@ mod on {
     use super::{Study, StudyDay, Xp};
     use crate::level::continuous_level;
     use crate::study_day::{Moments, Reviews, Span, StemDay};
-    use crate::sync::{is_new_remote, receive, send, Records, Remote, Report};
+    use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
 
     impl From<nihongotracker_stem::Error> for ApiError {
         fn from(error: nihongotracker_stem::Error) -> Self {
@@ -113,23 +113,24 @@ mod on {
 
         /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
         /// review is due, and what a goal counts. `before_many` runs before a change of logs, with
-        /// their number, and an error stops the change.
+        /// their number, and an error stops the change. `save_picture` keeps the file of a photo.
         pub fn routes<S: Clone + Send + Sync + 'static>(
             &self,
             calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
             before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+            save_picture: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static,
         ) -> Router<S> {
             let week = calendar.clone();
             let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
                 let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
             });
-            let stem = stem.with_guard(move |logs| {
-                before_many(logs).map_err(|error| {
-                    let ApiError { status, code, message, params } = error;
-                    nihongotracker_stem::Error { status, code, message, params }
-                })
-            });
+            let failed = |error: ApiError| {
+                let ApiError { status, code, message, params } = error;
+                nihongotracker_stem::Error { status, code, message, params }
+            };
+            let stem = stem.with_guard(move |logs| before_many(logs).map_err(failed));
+            let stem = stem.with_pictures(move |bytes| save_picture(bytes).map_err(failed));
             Router::new().nest("/stem", router(stem))
         }
 
@@ -173,6 +174,12 @@ mod on {
             Ok(self.0.store().forget_deleted_logs(now)?)
         }
 
+        /// The addresses of the pictures that the records name. Without STEM, nobody knows them, so this
+        /// is `None` and all files must stay.
+        pub fn pictures(&self) -> Option<BTreeSet<String>> {
+            Some(self.0.pictures())
+        }
+
         pub fn checkpoint(&self) {
             self.0.store().checkpoint();
         }
@@ -185,7 +192,7 @@ mod on {
             Ok(self.0.store().forget_repository()?)
         }
 
-        pub(crate) async fn sync<R: Remote>(&self, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
+        pub(crate) async fn sync<R: Remote>(&self, uploads: &Path, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
             let device = {
                 let mut store = self.0.store();
                 let device = store.device().to_string();
@@ -196,6 +203,7 @@ mod on {
                 device
             };
             let received = receive(self.0.shared(), remote, files, &device).await?;
+            sync_pictures(uploads, remote, files, self.0.pictures().into_iter().collect()).await?;
             let sent = send(self.0.shared(), remote, &device).await?;
             Ok(Report { received, sent })
         }
@@ -288,6 +296,7 @@ mod off {
             &self,
             _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
             _before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
+            _save_picture: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static,
         ) -> Router<S> {
             Router::new()
         }
@@ -312,6 +321,10 @@ mod off {
             Ok(())
         }
 
+        pub fn pictures(&self) -> Option<BTreeSet<String>> {
+            None
+        }
+
         pub fn checkpoint(&self) {}
 
         pub fn pending_count(&self) -> i64 {
@@ -322,7 +335,7 @@ mod off {
             Ok(())
         }
 
-        pub(crate) async fn sync<R: Remote>(&self, _remote: &R, _files: &HashMap<String, String>) -> Result<Report> {
+        pub(crate) async fn sync<R: Remote>(&self, _uploads: &Path, _remote: &R, _files: &HashMap<String, String>) -> Result<Report> {
             Ok(Report::default())
         }
 
