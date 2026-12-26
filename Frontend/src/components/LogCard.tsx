@@ -33,6 +33,7 @@ import {
   Pin,
   PinOff,
   TriangleAlert,
+  ArrowRightLeft,
 } from 'lucide-react';
 
 import {
@@ -48,6 +49,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTimezone } from '../hooks/useTimezone';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from './ui/MarkdownContent';
+import MoveLogsModal from './MoveLogsModal';
 import { MentionButton } from './mentions/MentionPicker';
 import {
   getDayKeyInTimezone,
@@ -186,6 +188,10 @@ function LogCard({
       ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
       : `${minutes}m`;
   const deleteModalRef = useRef<HTMLDialogElement>(null);
+  const [isMoving, setIsMoving] = useState(false);
+  // These types have no title on purpose.
+  const canMove = type !== 'audio' && type !== 'other';
+  const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
   const closeEdit = () => editModalRef.current?.close();
@@ -714,6 +720,14 @@ function LogCard({
                         Edit
                       </button>
                     </li>
+                    {canMove && (
+                      <li>
+                        <button onClick={() => setIsMoving(true)} className="gap-2">
+                          <ArrowRightLeft className="w-4 h-4" />
+                          {moveLabel}
+                        </button>
+                      </li>
+                    )}
                     <li>
                       <button
                         onClick={() => deleteModalRef.current?.showModal()}
@@ -1239,6 +1253,16 @@ function LogCard({
           <button aria-label="Close modal">close</button>
         </form>
       </dialog>
+
+      {isMoving && (
+        <MoveLogsModal
+          source={{ ids: [log._id] }}
+          title={moveLabel}
+          query={log.mediaId ? '' : customTitle || description?.trim()}
+          type={type}
+          onClose={() => setIsMoving(false)}
+        />
+      )}
 
       <dialog
         ref={deleteModalRef}

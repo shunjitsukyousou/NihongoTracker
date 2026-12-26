@@ -81,15 +81,13 @@ fn read_language(params: &Params) -> Result<Option<String>> {
     }
 }
 
+/// Searches one type. No source searches channels, so a search of videos finds only the logged ones.
 pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Found> {
     let params = Params::new(query);
     let (Some(text), Some(kind)) = (params.one("search"), params.one("type")) else {
         return Err(ApiError::invalid("Invalid query parameters"));
     };
     let kind = parse_type(kind)?;
-    if !SEARCHABLE.contains(&kind) {
-        return Err(ApiError::new("immersionList.invalidMediaType", 400, "Unsupported media type"));
-    }
     if text.trim().is_empty() {
         return Ok(Found::default());
     }

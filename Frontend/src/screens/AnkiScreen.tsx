@@ -22,19 +22,12 @@ import { useTimezone } from '../hooks/useTimezone';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
 import { languageName } from '../utils/immersionLanguages';
+import { formatPlayTime } from '../utils/playTime';
 import { plural } from '../utils/plural';
 
 const QUERY_KEY = ['anki'];
 
-function minutesOf(milliseconds: number) {
-  return Math.max(1, Math.round(milliseconds / 60_000));
-}
-
-function duration(milliseconds: number) {
-  const minutes = minutesOf(milliseconds);
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
+const duration = (milliseconds: number) => formatPlayTime(milliseconds / 1000);
 
 /** The start of the current day of the user, with the day start hour. */
 function startOfDay(dayStartHour: number) {
@@ -45,12 +38,6 @@ function startOfDay(dayStartHour: number) {
   return start.getTime();
 }
 
-/** The deck and the reviews that a log covers. The reviews stay fixed while the form is open. */
-interface LogTarget {
-  deck: IAnkiDeck;
-  pending: IAnkiPending | null;
-}
-
 export default function AnkiScreen() {
   const queryClient = useQueryClient();
   const languages = useImmersionLanguages();
@@ -58,7 +45,7 @@ export default function AnkiScreen() {
   const [deckName, setDeckName] = useState('');
   const [language, setLanguage] = useState('');
   const [countToday, setCountToday] = useState(true);
-  const [logging, setLogging] = useState<LogTarget | null>(null);
+  const [logging, setLogging] = useState<IAnkiDeck | null>(null);
 
   const overview = useQuery({
     queryKey: QUERY_KEY,
@@ -247,7 +234,7 @@ export default function AnkiScreen() {
                           </option>
                         ))}
                       </DropdownSelect>
-                      <Button size="sm" variant="primary" onClick={() => setLogging({ deck, pending })}>
+                      <Button size="sm" variant="primary" onClick={() => setLogging(deck)}>
                         <NotebookPen className="size-4" />
                         Log
                       </Button>
@@ -284,22 +271,7 @@ export default function AnkiScreen() {
         ))
       )}
 
-      {logging && (
-        <AnkiLogModal
-          key={logging.deck._id}
-          deck={logging.deck}
-          initialMinutes={logging.pending?.time ? minutesOf(logging.pending.time) : 0}
-          onClose={() => setLogging(null)}
-          onLogged={async () => {
-            const target = logging;
-            setLogging(null);
-            if (target.pending && target.pending.until > target.deck.loggedUntil) {
-              await updateAnkiDeckFn(target.deck._id, { loggedUntil: target.pending.until }).catch(onError);
-            }
-            await refresh();
-          }}
-        />
-      )}
+      {logging && <AnkiLogModal deck={logging} onClose={() => setLogging(null)} />}
     </PageContainer>
   );
 }

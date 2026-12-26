@@ -99,6 +99,7 @@
     "deletedNotFound": "These logs are not in the list anymore",
     "alreadyBack": "The app has this log again, for example from an import",
     "idsRequired": "The ids must be a non-empty list",
+    "moveMissesAmount": "{{count}} of {{total}} logs have no amount for the new type, so no log moved",
     "noneFoundOrForbidden": "No logs found, or they are not yours",
     "notFound": "Log not found",
     "notFoundOrForbidden": "That log does not exist or is not yours",
