@@ -60,7 +60,7 @@ test('times problems and logs all of them', async ({ page, request, context }) =
   await expect(problem.getByRole('heading')).toHaveText('Exercise 1');
   await page.getByRole('button', { name: 'Change the number' }).click();
   await page.getByRole('textbox', { name: 'Exercise number' }).fill('9');
-  await page.getByRole('button', { name: 'Set' }).click();
+  await page.getByRole('button', { name: 'Set', exact: true }).click();
   await expect(problem.getByRole('heading')).toHaveText('Exercise 9');
   await minutes(page, 4);
   await page.reload();

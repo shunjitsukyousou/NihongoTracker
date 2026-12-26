@@ -6,6 +6,7 @@ import { getUserLogsFn } from '../api/trackerApi';
 import ForgottenTimerModal from '../components/ForgottenTimerModal';
 import QuickLog, { type QuickLogInitialValues } from '../components/QuickLog';
 import SmallWindowButton from '../components/smallWindow/SmallWindowButton';
+import SessionTarget from '../components/target/SessionTarget';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
@@ -26,7 +27,7 @@ import {
   sessionMinutes,
   usualMinutes,
 } from '../utils/forgottenTimer';
-import { isProblemTimer, type ImmersionSession } from '../utils/sessionTimer';
+import { isProblemTimer, sessionTargetSource, type ImmersionSession } from '../utils/sessionTimer';
 import { titleLang } from '../utils/mediaTitle';
 import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
@@ -161,6 +162,9 @@ export default function SessionTimerScreen() {
         >
           {formatSessionTime(elapsed)}
         </p>
+        <div className="mt-2 w-full max-w-sm">
+          <SessionTarget source={sessionTargetSource(state, elapsed)} />
+        </div>
       </section>
 
       <div className="grid gap-3">

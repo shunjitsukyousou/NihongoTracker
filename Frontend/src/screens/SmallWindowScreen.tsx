@@ -1,18 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Timer } from 'lucide-react';
+import { Target, Timer } from 'lucide-react';
 import { getCurrentPlaySessionFn } from '../api/programsApi';
 import SmallPlaySession from '../components/smallWindow/SmallPlaySession';
 import SmallSession from '../components/smallWindow/SmallSession';
+import TargetForm from '../components/target/TargetForm';
 import Button from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
 import LocalOwnerGate from '../contexts/LocalOwnerGate';
 import { useProgramStatus } from '../hooks/useProgramStatus';
+import { useSessionTarget } from '../hooks/useSessionTarget';
 import SmallProblemTimer from '../stem/components/SmallProblemTimer';
 import { useSessionTimerStore } from '../store/sessionTimer';
 import { useStudyScope } from '../store/studyScope';
 import { useUserDataStore } from '../store/userData';
 import { isProblemTimer } from '../utils/sessionTimer';
+import { numberText } from '../utils/numberText';
+import { TARGET_LABELS, type TargetSource } from '../utils/sessionTarget';
 import { openInMainWindow } from '../utils/smallWindow';
 
 /** The small window that the desktop app keeps on top. It shows the session that runs now. */
@@ -40,7 +44,6 @@ export default function SmallWindowScreen() {
 /** A timer of the user comes first, because the user started it. */
 function CurrentSession() {
   const { state, ready } = useSessionTimerStore();
-  const scope = useStudyScope();
   const status = useProgramStatus();
   const { data: played } = useQuery({
     queryKey: ['programs', 'sessions', 'current'],
@@ -54,15 +57,34 @@ function CurrentSession() {
   if (isProblemTimer(state)) return <SmallProblemTimer timer={state} />;
   if (state) return <SmallSession session={state} />;
   if (played) return <SmallPlaySession session={played} />;
+  return <NoSession tracksPrograms={Boolean(status?.tracking)} />;
+}
+
+/** A target that the user sets here waits for the next session. */
+function NoSession({ tracksPrograms }: { tracksPrograms: boolean }) {
+  const hasStem = useStudyScope() !== 'languages';
+  const [setsTarget, setSetsTarget] = useState(false);
+  const source: TargetSource = {
+    session: null,
+    amounts: { minutes: 0, ...(tracksPrograms ? { chars: 0 } : {}), ...(hasStem ? { exercises: 0 } : {}) },
+  };
+  const target = useSessionTarget(source);
+  if (setsTarget) return <TargetForm source={source} target={target} onClose={() => setSetsTarget(false)} />;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3">
       <h1 className="text-sm font-medium">No session</h1>
-      {scope !== 'languages' && (
-        <Button variant="primary" size="sm" onClick={() => openInMainWindow('/stem/session?start=1')}>
-          <Timer className="h-4 w-4" />
-          Start timer
+      <div className="flex flex-wrap justify-center gap-2">
+        {hasStem && (
+          <Button variant="primary" size="sm" onClick={() => openInMainWindow('/stem/session?start=1')}>
+            <Timer className="h-4 w-4" />
+            Start timer
+          </Button>
+        )}
+        <Button size="sm" onClick={() => setSetsTarget(true)}>
+          <Target className="h-4 w-4" />
+          {target ? `${numberText(target.amount)} ${TARGET_LABELS[target.kind].toLowerCase()}` : 'Set a target'}
         </Button>
-      )}
+      </div>
     </div>
   );
 }

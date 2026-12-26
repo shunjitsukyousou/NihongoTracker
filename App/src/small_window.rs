@@ -21,8 +21,8 @@ fn create(app: &AppHandle) -> tauri::Result<Option<WebviewWindow>> {
     let for_new_window = app.clone();
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page))
         .title("NihongoTracker")
-        .inner_size(320.0, 200.0)
-        .min_inner_size(260.0, 170.0)
+        .inner_size(320.0, 220.0)
+        .min_inner_size(260.0, 200.0)
         .always_on_top(true)
         .skip_taskbar(true)
         .minimizable(false)

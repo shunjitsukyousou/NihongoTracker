@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, Pause, Pencil, Play, RotateCcw, SkipForward, Square, Timer, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import SessionTarget from '../../components/target/SessionTarget';
 import { BTN } from '../../components/ui/buttons';
 import SmallWindowButton from '../../components/smallWindow/SmallWindowButton';
 import DropdownSelect from '../../components/ui/DropdownSelect';
@@ -13,7 +14,7 @@ import StartTimerButton from '../components/StartTimerButton';
 import StartTimerModal from '../components/StartTimerModal';
 import { MAX_NUMBER, whole } from '../logForm';
 import {
-  canUndo, cutAtLastPress, isForgotten, nextNumber, problemName, readTimer, setNumber, setSection, undoPress,
+  canUndo, cutAtLastPress, isForgotten, nextNumber, problemName, readTimer, setNumber, setSection, targetSource, undoPress,
   type ProblemTimer,
 } from '../problemTimer';
 import { useStemResource } from '../queries';
@@ -182,6 +183,7 @@ function Run({ timer }: { timer: ProblemTimer }) {
           </p>
           {isPaused && <span className="badge badge-warning">Paused</span>}
         </div>
+        <SessionTarget source={targetSource(timer, view)} />
         {answers}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Button size="sm" disabled={isReading} onClick={read}>

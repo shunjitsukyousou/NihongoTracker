@@ -10,7 +10,7 @@ declare global {
 }
 
 /** Opens the small window. The desktop app keeps it on top of other windows, and a browser cannot. */
-export const openSmallWindow = () => window.open(PATH, 'nihongotracker-timer', 'popup,width=320,height=200');
+export const openSmallWindow = () => window.open(PATH, 'nihongotracker-timer', 'popup,width=320,height=220');
 
 /** Opens a page from the small window in the main window. */
 export function openInMainWindow(path: string) {

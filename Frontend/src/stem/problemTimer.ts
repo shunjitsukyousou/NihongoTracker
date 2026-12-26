@@ -1,4 +1,5 @@
 import type { LogTimes } from '../utils/logTimes';
+import type { TargetSource } from '../utils/sessionTarget';
 import type { LogForm } from './logForm';
 import type { AttemptResult, StemResourceDetail } from './types';
 
@@ -55,6 +56,12 @@ export interface TimerView {
   problems: TimedProblem[];
   lastPressAt: number;
 }
+
+/** The timer for its target, with the numbers of now. */
+export const targetSource = (timer: ProblemTimer, { totalMs, problems }: TimerView): TargetSource => ({
+  session: `timer:${timer.startedAt}`,
+  amounts: { minutes: totalMs / 60_000, exercises: problems.length },
+});
 
 export const problemName = ({ resourceId }: ProblemTimer, number: number) =>
   `${resourceId ? 'Exercise' : 'Problem'} ${number}`;
