@@ -450,6 +450,8 @@ async fn keeps_the_data_after_a_restart() {
     let before = add(&app, json!({ "type": "vn", "time": 12.5, "chars": 2000, "mediaId": "v2", "mediaData": { "contentTitleNative": "空" } })).await;
     let user = get(&app, "/users/me").await;
     drop(app);
+    // SQLite removes this file when the last connection closes.
+    assert!(!std::path::Path::new(&format!("{}-wal", file.display())).exists(), "something still holds the database");
     let app = server(Store::open(&file).unwrap());
     assert_eq!(get(&app, "/users/me").await["_id"], user["_id"]);
     let log = get(&app, "/users/learner/logs").await[0].clone();
