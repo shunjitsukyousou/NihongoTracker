@@ -60,6 +60,14 @@ impl Cache {
         self.titles.get(&(kind.to_string(), id.to_string()))
     }
 
+    pub fn get_mut(&mut self, id: &str, kind: &str) -> Option<&mut Value> {
+        self.titles.get_mut(&(kind.to_string(), id.to_string()))
+    }
+
+    pub fn all_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        self.titles.values_mut()
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Value> {
         self.titles.values()
     }

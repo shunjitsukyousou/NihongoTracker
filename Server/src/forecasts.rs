@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use serde_json::{json, Value};
 
+use crate::covers;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log};
@@ -235,7 +236,12 @@ fn with_progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let mut plan = plan.clone();
     plan["progress"] = progress(store, &plan, now);
     let title = plan["mediaType"].as_str().zip(plan["mediaId"].as_str());
-    plan["originalLanguage"] = json!(title.and_then(|(kind, id)| languages::to_show(store, kind, id)));
+    let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
+    let cover = title.map(|(kind, id)| covers::current(store, kind, id, &plan["mediaImage"]));
+    plan["originalLanguage"] = json!(language);
+    if let Some(cover) = cover.filter(Value::is_string) {
+        plan["mediaImage"] = cover;
+    }
     plan
 }
 

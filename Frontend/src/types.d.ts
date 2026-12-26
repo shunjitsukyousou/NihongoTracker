@@ -725,6 +725,8 @@ export interface IMediaDocument {
   nicknames?: string[];
   isAdult: boolean;
   isAdultImage?: boolean;
+  /** The values of the source, while the title shows a cover of the owner. Only the page of a title has them. */
+  sourceCover?: { contentImage?: string | null; isAdult?: boolean; isAdultImage?: boolean } | null;
   /** VN only: screenshots on the VNDB CDN. */
   screenshots?: IMediaScreenshot[];
   jitenDifficulty?: number | null;

@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use tokio::time::timeout;
 
 use super::App;
+use crate::covers;
 use crate::error::{ApiError, Result};
 use crate::library::{has_language, Ref};
 use crate::log::new_id;
@@ -31,7 +32,11 @@ impl App {
         let known = self.store().known(id, kind).cloned();
         match known {
             Some(media) => Ok(Some(media)),
-            None => self.library.title(kind, id).await,
+            None => {
+                let mut found = self.library.title(kind, id).await?;
+                found.iter_mut().for_each(|media| covers::apply(&self.store(), media));
+                Ok(found)
+            }
         }
     }
 

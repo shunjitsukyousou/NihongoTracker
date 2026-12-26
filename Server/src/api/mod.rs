@@ -309,10 +309,12 @@ impl App {
         self.stem.forget_deleted_logs(now)
     }
 
-    /// Deletes the photos that no exercise had for 30 days.
+    /// Deletes the photos that no exercise and no title had for 30 days.
     pub fn forget_unused_pictures(&self, today: chrono::NaiveDate) -> Result<()> {
-        let Some(in_use) = self.stem.pictures() else { return Ok(()) };
-        uploads::forget_unused(&mut self.store(), &self.uploads, &in_use, today)
+        let Some(mut in_use) = self.stem.pictures() else { return Ok(()) };
+        let mut store = self.store();
+        in_use.extend(crate::covers::pictures(&store));
+        uploads::forget_unused(&mut store, &self.uploads, &in_use, today)
     }
 
     /// Sends the digests that are due at a moment. Returns the number sent.
@@ -659,6 +661,13 @@ fn api() -> Router<App> {
         .route("/media/{type}/{id}", get(media::read))
         .route("/media/{type}/{id}/related", get(media::related))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
+        .route(
+            "/media/{type}/{id}/cover",
+            put(media::set_cover)
+                .patch(media::mark_cover)
+                .delete(media::reset_cover)
+                .layer(DefaultBodyLimit::max(uploads::MAX_BYTES)),
+        )
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
@@ -752,7 +761,7 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     let own = app.clone();
     let before_many = move |logs| own.back_up_before(&own.store(), logs);
     let folder = app.uploads.clone();
-    let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, bytes);
+    let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
     Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture)))
 }
 

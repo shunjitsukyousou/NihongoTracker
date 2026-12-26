@@ -3,7 +3,7 @@ import { ImagePlus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Button from '../../components/ui/Button';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { shrinkPhoto } from '../photos';
+import { shrinkPhoto } from '../../utils/photos';
 
 /** Opens the photos of the device. A phone also offers its camera. */
 export default function AddPhotoButton({ label, loading = false, onAdd }: {

@@ -117,6 +117,26 @@ export async function setNicknamesFn(type: string, mediaId: string, nicknames: s
   return (await api.put<{ nicknames: string[] }>(`media/${type}/${mediaId}/nicknames`, { nicknames })).data.nicknames;
 }
 
+type TitleCover = Pick<IMediaDocument, 'contentImage' | 'isAdult' | 'isAdultImage' | 'sourceCover'>;
+
+/** Replaces the cover of a title with a picture that `shrinkPhoto` made. */
+export async function setCoverFn(type: string, mediaId: string, picture: Blob, isAdult: boolean) {
+  const { data } = await api.put<TitleCover>(`media/${type}/${mediaId}/cover`, picture, {
+    params: { adult: isAdult },
+    headers: { 'Content-Type': picture.type },
+  });
+  return data;
+}
+
+export async function markCoverFn(type: string, mediaId: string, isAdult: boolean) {
+  return (await api.patch<TitleCover>(`media/${type}/${mediaId}/cover`, { isAdult })).data;
+}
+
+/** Goes back to the cover of the source. */
+export async function resetCoverFn(type: string, mediaId: string) {
+  return (await api.delete<TitleCover>(`media/${type}/${mediaId}/cover`)).data;
+}
+
 export async function getMediaFn(
   mediaId: string,
   mediaType: string,

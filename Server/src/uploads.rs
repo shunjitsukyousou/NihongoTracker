@@ -1,6 +1,6 @@
-//! The pictures of the owner: the avatar, the banner, and the photos of STEM exercises. Each upload gets
-//! a new name and never changes, so browsers can keep the files, and the sync and the backups copy each
-//! one only once.
+//! The pictures of the owner: the avatar, the banner, the photos of STEM exercises, and the own covers of
+//! titles. Each upload gets a new name and never changes, so browsers can keep the files, and the sync and
+//! the backups copy each one only once.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -29,7 +29,7 @@ const TYPES: [(&str, &str); 5] = [
 
 /// The folders whose files the records of the app name. `forget_unused` deletes a file of them when no
 /// record names it anymore. The profile deletes its own files at once.
-const NAMED_BY_RECORDS: [&str; 1] = ["exercises"];
+const NAMED_BY_RECORDS: [&str; 2] = ["exercises", "covers"];
 /// A deleted photo can still come back with a backup or from another computer.
 const KEEP_DAYS: i64 = 30;
 /// The value of the sync with the unused files and the days when the app first found them unused. These
@@ -180,12 +180,12 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     fs::rename(&part, path)
 }
 
-/// Saves a photo of an exercise and returns its address. The content decides the type.
-pub fn save_photo(folder: &Path, bytes: &[u8]) -> Result<String> {
+/// Saves a photo as `name`, such as `exercise` or `cover`, and returns its address. The content decides the type.
+pub fn save_photo(folder: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     let format = image::guess_format(bytes).ok();
     let mime = format.map(|format| format.to_mime_type()).filter(|mime| ["image/jpeg", "image/png", "image/webp"].contains(mime));
     let mime = mime.ok_or_else(|| ApiError::new("upload.invalidPhotoType", 400, "Only photos are allowed (JPEG, PNG, WebP)"))?;
-    save(folder, "exercise", &File { mime: mime.into(), bytes: bytes.to_vec() })
+    save(folder, name, &File { mime: mime.into(), bytes: bytes.to_vec() })
 }
 
 /// Saves a file in the folder of its kind, such as `avatars` for `avatar`, and returns its address.
