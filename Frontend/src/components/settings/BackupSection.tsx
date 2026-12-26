@@ -1,9 +1,9 @@
 import { useRef, type ChangeEvent } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { DatabaseBackup, Download, Upload } from 'lucide-react';
+import { DatabaseBackup, Download, Trash2, Upload } from 'lucide-react';
 import Spinner from '../ui/Spinner';
-import { downloadBackupFn, getSavedBackupsFn, restoreBackupFn, restoreSavedBackupFn, type SavedBackup } from '../../api/trackerApi';
+import { deleteSavedBackupFn, downloadBackupFn, getSavedBackupsFn, restoreBackupFn, restoreSavedBackupFn, type SavedBackup } from '../../api/trackerApi';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { downloadFile } from '../../utils/downloadFile';
@@ -21,6 +21,7 @@ const kindText = { weekly: 'Weekly', update: 'Before an update, without images' 
 /** Backup download and restore. The server allows both only from this computer. */
 export default function BackupSection() {
   const { data: computer } = usePhoneAccess();
+  const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const download = useMutation({
@@ -50,7 +51,17 @@ export default function BackupSection() {
     },
   });
 
-  const busy = download.isPending || restore.isPending || restoreSaved.isPending;
+  const deleteSaved = useMutation({
+    mutationFn: deleteSavedBackupFn,
+    onSuccess: () => toast.success('Backup deleted'),
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['weeklyBackup'] });
+      return saved.refetch();
+    },
+  });
+
+  const busy = download.isPending || restore.isPending || restoreSaved.isPending || deleteSaved.isPending;
 
   const confirmRestore = (from: string) =>
     confirmDialog(`Replace all your logs, settings, and images with ${from}? A copy of the current data stays in the data folder as nihongotracker-before-restore.db.`, {
@@ -60,6 +71,13 @@ export default function BackupSection() {
 
   const chooseSaved = async (backup: SavedBackup) => {
     if (await confirmRestore(`the backup of ${dayText(backup.day)}`)) restoreSaved.mutate(backup.name);
+  };
+
+  const confirmDelete = async (backup: SavedBackup) => {
+    const newest = saved.data?.find((other) => other.kind === 'weekly');
+    const next = backup === newest ? ' The app then makes a new weekly backup when one is due.' : '';
+    const message = `Delete the backup of ${dayText(backup.day)}? You cannot undo this.${next}`;
+    if (await confirmDialog(message, { destructive: true, confirmLabel: 'Delete backup' })) deleteSaved.mutate(backup.name);
   };
 
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -139,16 +157,31 @@ export default function BackupSection() {
                     {kindText[backup.kind]}, {sizeText(backup.bytes)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  aria-label={`Restore the backup of ${dayText(backup.day)}`}
-                  disabled={busy}
-                  onClick={() => void chooseSaved(backup)}
-                >
-                  {restoreSaved.isPending && restoreSaved.variables === backup.name && <Spinner size="sm" />}
-                  Restore
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    aria-label={`Restore the backup of ${dayText(backup.day)}`}
+                    disabled={busy}
+                    onClick={() => void chooseSaved(backup)}
+                  >
+                    {restoreSaved.isPending && restoreSaved.variables === backup.name && <Spinner size="sm" />}
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm btn-square text-error"
+                    aria-label={`Delete the backup of ${dayText(backup.day)}`}
+                    disabled={busy}
+                    onClick={() => void confirmDelete(backup)}
+                  >
+                    {deleteSaved.isPending && deleteSaved.variables === backup.name ? (
+                      <Spinner size="sm" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

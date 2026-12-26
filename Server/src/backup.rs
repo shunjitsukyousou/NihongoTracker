@@ -254,13 +254,21 @@ pub fn list(folder: &Path) -> Value {
     found.into_iter().map(|(_, backup)| backup).collect()
 }
 
-/// Reads one of the backups in `list`. Another name gives an error, so a request cannot read other files.
-pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
+/// The file of a backup in `list`. Another name gives an error, so a request cannot reach other files.
+fn find_saved(folder: &Path, name: &str) -> Result<PathBuf> {
     let backups = folder.join(UPDATE_FOLDER);
-    let found = [WEEKLY_PREFIX, UPDATE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
-    let path = found.into_iter().find(|path| path.file_name().is_some_and(|own| own == name));
-    let path = path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))?;
-    fs::read(path).map_err(internal)
+    let mut found = [WEEKLY_PREFIX, UPDATE_PREFIX].iter().flat_map(|prefix| saved(&backups, prefix));
+    let path = found.find(|path| path.file_name().is_some_and(|own| own == name));
+    path.ok_or_else(|| ApiError::new("backup.notFound", 404, "This backup does not exist anymore"))
+}
+
+pub fn read_saved(folder: &Path, name: &str) -> Result<Vec<u8>> {
+    fs::read(find_saved(folder, name)?).map_err(internal)
+}
+
+pub fn delete_saved(folder: &Path, name: &str) -> Result<()> {
+    let path = find_saved(folder, name)?;
+    fs::remove_file(path).map_err(|error| ApiError::new("common.internal", 500, format!("Could not delete the backup: {error}")))
 }
 
 /// Keeps the newest backups of `before_update`. Of the backups with the same
@@ -491,7 +499,13 @@ mod tests {
         assert_eq!(other.logs().count(), 1);
         for wrong in ["mine.ntbackup", "../nihongotracker.db", "weekly-2026-01-01.ntbackup"] {
             assert_eq!(read_saved(&data, wrong).unwrap_err().code, "backup.notFound");
+            assert_eq!(delete_saved(&data, wrong).unwrap_err().code, "backup.notFound");
         }
+        assert!(data.join(UPDATE_FOLDER).join("mine.ntbackup").exists());
+        for name in [weeks[1].as_str(), "before-update-2026-01-05-100000-000-v3-1.ntbackup"] {
+            delete_saved(&data, name).unwrap();
+        }
+        assert_eq!(names(), [&weeks[0], &weeks[2], &weeks[3]].map(String::as_str));
     }
 
     #[test]

@@ -138,12 +138,17 @@ async fn restore_saved(State(app): State<App>, Path(name): Path<String>) -> Resu
     Ok(Json(json!({ "message": "Backup restored" })))
 }
 
+async fn delete_saved(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
+    backup::delete_saved(&app.data_folder(), &name)?;
+    Ok(Json(json!({ "message": "Backup deleted" })))
+}
+
 /// A backup holds all data, and a restore replaces it, so only this computer can use them.
 async fn only_this_computer(request: Request, next: Next) -> Response {
     if is_from_app(request.headers()) {
         next.run(request).await
     } else {
-        ApiError::new("auth.forbidden", 403, "Only this computer can download or restore a backup").into_response()
+        ApiError::new("auth.forbidden", 403, "Only this computer can use backups").into_response()
     }
 }
 
@@ -152,6 +157,6 @@ pub fn routes() -> Router<App> {
         .route("/backup", get(backup_file).post(restore).layer(DefaultBodyLimit::max(backup::MAX_BYTES)))
         .route("/backup/weekly", get(weekly_status).post(retry_weekly))
         .route("/backup/saved", get(saved_backups))
-        .route("/backup/saved/{name}", post(restore_saved))
+        .route("/backup/saved/{name}", post(restore_saved).delete(delete_saved))
         .layer(from_fn(only_this_computer))
 }

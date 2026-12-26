@@ -224,6 +224,12 @@ async fn restores_the_weekly_backup() {
     assert_eq!(times(&get(&app, "/users/learner/logs").await), [30]);
     let (status, error) = call(&app, "POST", "/backup/saved/..%2Fnihongotracker.db", json!({})).await;
     assert_eq!((status, &error["code"]), (404, &json!("backup.notFound")));
+
+    let path = format!("/backup/saved/{name}");
+    let delete = || call(&app, "DELETE", &path, json!({}));
+    assert_eq!(delete().await.0, 200);
+    assert_eq!(get(&app, "/backup/saved").await, json!([]));
+    assert_eq!(delete().await.1["code"], "backup.notFound");
 }
 
 /// An app with one log and its data folder.

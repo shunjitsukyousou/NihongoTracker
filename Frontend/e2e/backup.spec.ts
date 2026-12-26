@@ -52,6 +52,25 @@ test('restores an automatic backup', async ({ page }) => {
   expect(restored).toContain(`/api/backup/saved/${name}`);
 });
 
+test('deletes an automatic backup', async ({ page }) => {
+  let backups = [
+    { name: 'weekly-2026-12-20.ntbackup', kind: 'weekly', day: '2026-12-20', bytes: 10 },
+    { name: 'weekly-2026-12-13.ntbackup', kind: 'weekly', day: '2026-12-13', bytes: 10 },
+  ];
+  await page.route('**/api/backup/saved', (route) => route.fulfill({ json: backups }));
+  await page.route('**/api/backup/saved/*', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    backups = backups.filter(({ name }) => !route.request().url().endsWith(name));
+    return route.fulfill({ json: { message: 'Backup deleted' } });
+  });
+  await page.goto('/settings?tab=advanced');
+  const list = page.getByRole('region', { name: 'Automatic backups' });
+  await list.getByRole('button', { name: 'Delete the backup of Dec 13, 2026' }).click();
+  await page.getByRole('button', { name: 'Delete backup' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(list.getByText('Dec 20, 2026')).toBeVisible();
+});
+
 test('downloads the logs of both sides and the exercises as CSV', async ({ page, request }) => {
   const topics = await (await request.get('/api/stem/topics')).json();
   const topic = topics.find((other: { name: string }) => other.name === 'Algebra')._id;
