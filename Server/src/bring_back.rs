@@ -13,7 +13,7 @@ use crate::log_view::{present, LIST_MEDIA};
 use crate::media::pick;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::user::owner_id;
-use crate::{status, vn_routes};
+use crate::{nicknames, status, vn_routes};
 
 /// The fields of a status that the owner sees. The others change by themselves.
 const STATUS: [&str; 8] =
@@ -145,6 +145,12 @@ fn operations(store: &Store) -> HashMap<&str, &str> {
     store.logs().filter_map(|log| Some((log.client_operation_id.as_deref()?, log.id.as_str()))).collect()
 }
 
+/// The nicknames of titles that have none in the app.
+fn nicknames<'a>(store: &'a Store, backup: &'a Store) -> impl Iterator<Item = &'a Value> {
+    let has_none = |(kind, id): Ref| nicknames::of(store, &kind, &id).next().is_none();
+    backup.documents(Kind::Nicknames).filter(move |record| nicknames::title_of(record).is_some_and(has_none))
+}
+
 /// The differences of one title.
 #[derive(Default)]
 struct Title {
@@ -153,6 +159,7 @@ struct Title {
     missing_routes: usize,
     missing_endings: usize,
     missing_status: bool,
+    missing_nicknames: bool,
     status: Value,
     routes: Vec<Value>,
 }
@@ -197,6 +204,9 @@ pub fn differences(store: &Store, backup: &Store) -> Result<Value> {
             titles.entry((kind, id)).or_default().missing_status = true;
         }
     }
+    for title in nicknames(store, backup).filter_map(nicknames::title_of) {
+        titles.entry(title).or_default().missing_nicknames = true;
+    }
     let vn = |record: &Value| ("vn".to_string(), text(record, "mediaId").to_string());
     routes.missing.iter().for_each(|route| titles.entry(vn(route)).or_default().missing_routes += 1);
     routes.endings.iter().for_each(|ending| titles.entry(vn(ending)).or_default().missing_endings += 1);
@@ -214,7 +224,7 @@ pub fn differences(store: &Store, backup: &Store) -> Result<Value> {
                 "type": kind, "mediaId": id, "media": media, "logs": title.logs, "status": title.status, "routes": title.routes,
                 "missing": {
                     "logs": title.missing_logs, "status": title.missing_status,
-                    "routes": title.missing_routes, "endings": title.missing_endings,
+                    "routes": title.missing_routes, "endings": title.missing_endings, "nicknames": title.missing_nicknames,
                 },
             })
         })
@@ -284,6 +294,12 @@ pub fn plan(store: &Store, backup: &Store, wanted: &Wanted) -> Plan {
             let mut ending = now.clone();
             ending["route"] = old["route"].clone();
             changes.push(Change::Put(Kind::VnEnding, id.into(), ending));
+        }
+    }
+
+    for record in nicknames(store, backup) {
+        if let Some((kind, id)) = nicknames::title_of(record).filter(|title| wanted.titles.contains(title)) {
+            changes.push(Change::Put(Kind::Nicknames, nicknames::key(&kind, &id), record.clone()));
         }
     }
 

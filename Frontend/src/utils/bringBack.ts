@@ -70,13 +70,14 @@ export function searchItems<T extends MissingItem | ChangedItem>(items: T[], sea
 }
 
 /** Such as "5 logs, status, 2 routes". */
-export function missingText({ logs, status, routes, endings }: BackupTitle['missing']): string {
+export function missingText({ logs, status, routes, endings, nicknames }: BackupTitle['missing']): string {
   const count = (value: number, one: string, many: string) => value > 0 && `${numberText(value)} ${plural(value, one, many)}`;
   return [
     count(logs, 'log', 'logs'),
     status && 'status',
     count(routes, 'route', 'routes'),
     count(endings, 'ending', 'endings'),
+    nicknames && 'nicknames',
   ]
     .filter(Boolean)
     .join(', ');

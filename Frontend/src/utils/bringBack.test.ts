@@ -24,7 +24,7 @@ const title: BackupTitle = {
   logs: [item('gone', {}), item('other', { episodes: 3 }, { episodes: 2 })],
   status: { now: { status: 'dropped' }, backup: { status: 'completed' } },
   routes: [],
-  missing: { logs: 1, status: false, routes: 0, endings: 0 },
+  missing: { logs: 1, status: false, routes: 0, endings: 0, nicknames: false },
 };
 const items: BackupItems = {
   titles: [title, { ...title, mediaId: '8', media: null, logs: [], missing: { ...title.missing, logs: 0 } }],
@@ -55,7 +55,7 @@ describe('splitItems', () => {
 
 describe('the texts of the items', () => {
   it('names what is missing and the amounts', () => {
-    expect(missingText({ logs: 2, status: true, routes: 1, endings: 0 })).toBe('2 logs, status, 1 route');
+    expect(missingText({ logs: 2, status: true, routes: 1, endings: 0, nicknames: true })).toBe('2 logs, status, 1 route, nicknames');
     expect(amountText(version({ episodes: 1, time: 24, pages: 0 }))).toBe('1 episode, 24 min');
   });
 

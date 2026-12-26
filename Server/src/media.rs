@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::Ref;
+use crate::nicknames;
 use crate::store::{media_type, Kind, Store};
 use crate::user::owner;
 
@@ -26,9 +27,9 @@ pub fn latin_name(media: &Value) -> Option<&str> {
     TITLES.iter().rev().find_map(|name| media["title"][*name].as_str().filter(|text| !text.is_empty()))
 }
 
-/// All titles and synonyms.
+/// All titles and synonyms, and the nicknames that a search result has.
 pub fn names(media: &Value) -> impl Iterator<Item = &str> {
-    let synonyms = media["synonyms"].as_array().into_iter().flatten();
+    let synonyms = ["synonyms", "nicknames"].into_iter().flat_map(|field| media[field].as_array().into_iter().flatten());
     TITLES.iter().map(|name| &media["title"][*name]).chain(synonyms).filter_map(Value::as_str)
 }
 
@@ -72,7 +73,8 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
     known.ok_or_else(|| ApiError::new("immersionList.invalidMediaType", 400, "Invalid media type"))
 }
 
-/// The titles of the list statuses, media lists, favorites, texthooker sessions, and forecasts.
+/// The titles of the list statuses, media lists, favorites, texthooker sessions, forecasts,
+/// and nicknames.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
@@ -82,7 +84,8 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let entries = lists.chain(favorites).filter_map(|entry| reference(entry, "mediaType", "mediaId"));
     let sessions = store.documents(Kind::TextSession).filter_map(|session| reference(session, "mediaType", "mediaId"));
     let forecasts = store.documents(Kind::Forecast).filter_map(|plan| reference(plan, "mediaType", "mediaId"));
-    statuses.chain(entries).chain(sessions).chain(forecasts).collect()
+    let nicknames = store.documents(Kind::Nicknames).filter_map(nicknames::title_of);
+    statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).collect()
 }
 
 /// The person who wrote a review or a comment.

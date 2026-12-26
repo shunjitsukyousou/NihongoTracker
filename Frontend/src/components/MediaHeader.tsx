@@ -44,6 +44,7 @@ import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { repeatingLabel } from '../utils/repeats';
+import TitleNicknames from './TitleNicknames';
 import TitleRepeats from './TitleRepeats';
 
 const getMediaTypeIcon = (type: string) => {
@@ -658,6 +659,7 @@ export default function MediaHeader() {
                       Add to list
                     </button>
                   )}
+                  {user && media && <TitleNicknames media={media} />}
                   {/* YouTube channels have no status */}
                   {media?.type === 'video' && (
                     <button

@@ -42,7 +42,7 @@ export interface BackupTitle extends TitleRef {
   status: Versions<BackupStatus> | null;
   routes: (Versions<BackupRoute> & { _id: string })[];
   /** What the app does not have. */
-  missing: { logs: number; status: boolean; routes: number; endings: number };
+  missing: { logs: number; status: boolean; routes: number; endings: number; nicknames: boolean };
 }
 
 /** What a backup has and the app does not have, or has with other values. */

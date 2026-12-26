@@ -111,6 +111,11 @@ export async function getTitleMatchesFn(search: string) {
   return (await api.get<string[]>('media/matches', { params: { search } })).data;
 }
 
+/** Replaces the nicknames of a title, and gives them without repeated ones. */
+export async function setNicknamesFn(type: string, mediaId: string, nicknames: string[]) {
+  return (await api.put<{ nicknames: string[] }>(`media/${type}/${mediaId}/nicknames`, { nicknames })).data.nicknames;
+}
+
 export async function getMediaFn(
   mediaId: string,
   mediaType: string,
