@@ -93,6 +93,6 @@ test('scores a title, sorts by the score, and copies the scores', async ({ page,
   await page.getByRole('button', { name: 'Copy scores for a tier list' }).click();
   await expect(page.getByText('Copied 2 scores.')).toBeVisible();
   // The clipboard of Windows has other line ends.
-  const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', '');
+  const text = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '');
   expect(text).toContain('- [長い話](https://vndb.org/v1) - 9\n- [春の歌](https://anilist.co/anime/7) - 6');
 });
