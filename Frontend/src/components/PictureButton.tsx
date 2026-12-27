@@ -19,7 +19,7 @@ interface PictureButtonProps {
   className?: string;
 }
 
-/** Saves or copies the card around it as an image. Mark a control that the image must not show with `data-no-picture`. A button shows only with `aria-pressed`. */
+/** Saves or copies the card around it as an image. Mark a control that the image must not show with `data-no-picture`. A `btn` shows only with `aria-pressed`. */
 export default function PictureButton({ title, details, className = '' }: PictureButtonProps) {
   const pageDetails = use(PictureDetails);
   const { timezone, dayStartHour } = useTimezone();

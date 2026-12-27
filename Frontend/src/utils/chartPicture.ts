@@ -83,8 +83,8 @@ function pictureOf(card: HTMLElement, { title, details, source }: PictureTexts):
   [...copy.querySelectorAll('canvas')].forEach((canvas, index) => canvas.replaceWith(copyCanvas(canvases[index])));
   const bars = [...card.querySelectorAll('progress')];
   [...copy.querySelectorAll('progress')].forEach((bar, index) => bar.replaceWith(copyBar(bars[index])));
-  // A pressed button says what the chart shows. The others only do something on the page.
-  copy.querySelectorAll('[data-no-picture], button:not([aria-pressed])').forEach((control) => control.remove());
+  // A choice with `aria-pressed` says what the chart shows. The other `btn` buttons only do something on the page.
+  copy.querySelectorAll('[data-no-picture], .btn:not([aria-pressed])').forEach((control) => control.remove());
   copy.querySelectorAll<HTMLElement>('.overflow-x-auto').forEach((part) => {
     part.style.overflow = 'visible';
   });
