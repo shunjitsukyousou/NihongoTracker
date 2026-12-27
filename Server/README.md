@@ -54,6 +54,12 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `library.rs` never asks a source for such an ID, so the difficulty and the relations stay empty.
   - A new length checks the status again (`status::after_new_length`).
   - A title with logs cannot be deleted. The owner moves its logs to another title first, for example when a source has the work later. For this reason, the search shows the title of the source beside the own one.
+- `reading_titles.rs` makes a title for each log of the type `reading`, from its name or its link. These are own titles, so they have a page and a place in the immersion list. The ID is a hash of the name or the link, so all computers make the same one.
+  - A log with a known link, a known name, or the old name of a renamed title gets that title. `add_missing` gives a title to the logs that have only a name: at the start, after an import, a restore, or an edit, and in each repair (for the logs from the sync).
+  - `mediaLink` of a new log is the address of a page, and a link in place of the name counts too. `link_page.rs` reads the name and the picture of the page (Open Graph), and the picture becomes the own cover. `GET /api/media/utils/link?url=` gives the same values to the form.
+  - `mediaAuthor` is the author. Without it, the domain of the link is the author.
+  - When the page does not answer, the link stays as the name, and a repair asks for the page again.
+  - `link_page.rs` refuses the addresses of this computer and of the home network, also after a redirect.
 - `kept_covers.rs` keeps the covers of the titles with a log or a status in `cache/covers/`, so the pages show them without internet. The names of the files are hashes of the addresses.
   - `App::keep_covers` looks for missing covers each 5 minutes and loads them one after another, with 2 seconds between them. `Images::download` checks the host and the size. The app asks a cover that its source refused again after a day.
   - The page asks for `GET /api/media/utils/kept-cover?url=` when a cover does not load. The phone port has this route too. The exported pictures use the kept cover in the same way.

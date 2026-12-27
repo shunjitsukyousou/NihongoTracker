@@ -1280,6 +1280,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "csv",
+ "encoding_rs",
  "form_urlencoded",
  "futures-util",
  "gethostname",

@@ -53,6 +53,7 @@ use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
+use crate::link_page::Pages;
 use crate::kept_covers;
 use crate::library::Library;
 use crate::notices::Notifier;
@@ -97,6 +98,7 @@ pub struct App {
     uploads: Arc<PathBuf>,
     library: Arc<Library>,
     images: Arc<Images>,
+    pages: Arc<Pages>,
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
     rooms: Arc<Rooms>,
@@ -146,11 +148,13 @@ impl App {
             .max_buffer_size(MAX_SOCKET_EVENTS)
             .build_layer();
         let anki = crate::anki::AnkiConnect::new(&sources.anki, sources.anki_key.clone());
+        let pages = Pages::new(sources.local_links);
         let app = Self {
             store: Arc::new(Mutex::new(store)),
             uploads: Arc::new(uploads),
             library: Arc::new(Library::new(sources, catalogue)),
             images: Arc::default(),
+            pages: Arc::new(pages),
             sockets,
             socket_layer,
             rooms: Arc::default(),
@@ -717,6 +721,7 @@ fn api() -> Router<App> {
         .route("/media/youtube/playlist", get(media::youtube_playlist))
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
+        .route("/media/utils/link", get(media::link))
         .route("/media/utils/kept-cover", get(media::kept_cover))
         .route("/releases/watch", get(release_alerts::watch))
         .route("/media/covers/kept", get(media::kept_covers))

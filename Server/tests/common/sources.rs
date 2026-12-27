@@ -359,6 +359,16 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             return StatusCode::from_u16(code).unwrap().into_response();
         }
     }
+    if path == "/page" {
+        let html = r#"<title>Site</title><meta property="og:title" content="猫の記事"><meta property="og:image" content="/cover.png">"#;
+        return ([("content-type", "text/html; charset=utf-8")], html).into_response();
+    }
+    if path == "/moved" {
+        return (StatusCode::FOUND, [("location", "/page")]).into_response();
+    }
+    if path == "/cover.png" {
+        return b"\x89PNG\r\n\x1a\n".into_response();
+    }
     if path == "/yt/" {
         return r#"<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261201.01.00"});</script>"#.into_response();
     }
@@ -385,6 +395,7 @@ impl Sources {
             youtube: format!("{base}/youtube"),
             youtube_web: format!("{base}/yt"),
             youtube_key: Some("secret".into()),
+            local_links: true,
             ..Config::default()
         };
         (sources, config)

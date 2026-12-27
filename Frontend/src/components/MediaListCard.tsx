@@ -23,6 +23,7 @@ const ENTRY_NOUNS: Record<MediaListMediaType, [string, string]> = {
   'tv show': ['show', 'shows'],
   game: ['game', 'games'],
   book: ['book', 'books'],
+  reading: ['text', 'texts'],
 };
 
 function entryNouns(list: IMediaList): [string, string] {
