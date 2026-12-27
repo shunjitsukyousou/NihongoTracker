@@ -7,6 +7,7 @@ use std::process::Command;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
+use crate::chibipop;
 use crate::covers;
 use crate::detection;
 use crate::error::{ApiError, Result};
@@ -57,7 +58,7 @@ fn text(value: &Value) -> String {
 }
 
 /// A link such as `steam://rungameid/1234`. Other programs open it.
-fn is_link(path: &str) -> bool {
+pub fn is_link(path: &str) -> bool {
     path.split_once("://").is_some_and(|(scheme, rest)| {
         !rest.is_empty()
             && scheme.len() > 1
@@ -66,7 +67,7 @@ fn is_link(path: &str) -> bool {
     })
 }
 
-fn file_name(path: &str) -> &str {
+pub fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
@@ -165,12 +166,28 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
     }
     let program_key = key(kind, id);
     let old = store.document(Kind::Program, &program_key);
+    let folder = |field: &str| match body[field].as_str().map(|folder| folder.trim().trim_matches('"')) {
+        Some("") => Ok(Some(Value::Null)),
+        Some(folder) if !Path::new(folder).is_absolute() => {
+            Err(ApiError::new("programs.invalidFolder", 400, "Enter the full path of the folder"))
+        }
+        Some(folder) => Ok(Some(json!(folder.chars().take(MAX_TEXT).collect::<String>()))),
+        None => Ok(None),
+    };
+    // A request without a folder keeps the old one. The folder of the game goes when the program moved.
+    let game_folder = folder("folder")?
+        .unwrap_or_else(|| old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()));
+    let saves_folder = folder("savesFolder")?.unwrap_or_else(|| old.map_or(Value::Null, |old| old["savesFolder"].clone()));
+    let chibipop = body["chibipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["chibipop"] == true));
     let program = json!({
         "_id": program_key,
         "mediaId": id,
         "type": kind,
         "path": path,
+        "folder": game_folder,
+        "savesFolder": saves_folder,
         "arguments": text(&body["arguments"]),
+        "chibipop": chibipop,
         "processName": process,
         "track": track,
         "media": media,
@@ -178,6 +195,14 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "createdAt": old.map_or_else(|| json!(date_text(&Utc::now())), |old| old["createdAt"].clone()),
         "launchedAt": old.map_or(Value::Null, |old| old["launchedAt"].clone()),
     });
+    if body["chibipop"] == true {
+        let typed = text(&body["chibipopPath"]);
+        if !typed.is_empty() {
+            chibipop::set_path(store, &typed)?;
+        } else if chibipop::path(store).is_none() {
+            return Err(ApiError::new("programs.chibipopPath", 400, "Choose the program file of chibipop"));
+        }
+    }
     store.apply(vec![Change::Put(Kind::Program, program_key, program.clone())])?;
     Ok(program)
 }
@@ -186,7 +211,40 @@ pub fn unlink(store: &mut Store, kind: &str, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::Program, key(kind, id))])
 }
 
-fn not_linked() -> ApiError {
+/// The folder of the game: the one that the owner chose, or else the one of the program. A link has none,
+/// and a program directly on a drive does not own the whole drive.
+pub fn folder_of(program: &Value) -> Option<String> {
+    if let Some(folder) = program["folder"].as_str() {
+        return Some(folder.into());
+    }
+    let path = program["path"].as_str().filter(|path| !is_link(path))?;
+    let folder = Path::new(path).parent().filter(|folder| folder.parent().is_some())?;
+    Some(folder.display().to_string())
+}
+
+/// Shows the folder of a game in the file manager of the system.
+pub fn open_folder(program: &Value) -> Result<()> {
+    let folder = folder_of(program).unwrap_or_default();
+    if !Path::new(&folder).is_dir() {
+        let message = format!("{folder} does not exist");
+        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": folder })));
+    }
+    show_folder(&folder).map_err(failed)
+}
+
+#[cfg(windows)]
+fn show_folder(folder: &str) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    // Explorer reads a comma as the end of the path when there are no quotes.
+    Command::new("explorer.exe").raw_arg(format!("\"{folder}\"")).spawn().map(drop)
+}
+
+#[cfg(not(windows))]
+fn show_folder(folder: &str) -> std::io::Result<()> {
+    open_link(folder)
+}
+
+pub fn not_linked() -> ApiError {
     ApiError::new("programs.notFound", 404, "No program is linked to this title")
 }
 
@@ -214,33 +272,47 @@ pub fn open_windows(store: &Store, windows: Vec<Focus>) -> Vec<Value> {
 /// Starts the program and records the time, so the tracker prefers it when programs share a file name.
 pub fn launch(store: &mut Store, kind: &str, id: &str) -> Result<Value> {
     let mut program = read(store, kind, id).ok_or_else(not_linked)?;
+    check(&text(&program["path"]))?;
+    // The game starts last, so it gets the focus.
+    let problem = (program["chibipop"] == true).then(|| chibipop::start(chibipop::path(store).as_deref())).flatten();
     start(&program)?;
     program["launchedAt"] = json!(date_text(&Utc::now()));
     store.apply(vec![Change::Put(Kind::Program, key(kind, id), program.clone())])?;
+    program["chibipopError"] = json!(problem);
     Ok(program)
+}
+
+fn check(path: &str) -> Result<()> {
+    if is_link(path) || Path::new(path).is_file() {
+        return Ok(());
+    }
+    let message = format!("{path} does not exist");
+    Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })))
+}
+
+fn failed(error: std::io::Error) -> ApiError {
+    let error = error.to_string();
+    ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
+        .params(json!({ "error": error }))
 }
 
 fn start(program: &Value) -> Result<()> {
     let path = text(&program["path"]);
-    let arguments = text(&program["arguments"]);
-    let failed = |error: std::io::Error| {
-        let error = error.to_string();
-        ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
-            .params(json!({ "error": error }))
-    };
     if is_link(&path) {
         return open_link(&path).map_err(failed);
     }
-    let file = Path::new(&path);
-    if !file.is_file() {
-        let message = format!("{path} does not exist");
-        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })));
-    }
+    start_file(&path, &text(&program["arguments"]))
+}
+
+/// Starts a program file in its own folder.
+pub fn start_file(path: &str, arguments: &str) -> Result<()> {
+    check(path)?;
+    let file = Path::new(path);
     let mut command = Command::new(file);
     if let Some(folder) = file.parent() {
         command.current_dir(folder);
     }
-    add_arguments(&mut command, &arguments);
+    add_arguments(&mut command, arguments);
     // The program continues after the server stops, so nothing waits for it.
     command.spawn().map(drop).map_err(failed)
 }
@@ -291,8 +363,15 @@ fn is_focused(program: &Value, focus: &Focus) -> bool {
     !tracks_own_file || focus.path.is_empty() || same_path(&path, &focus.path)
 }
 
+/// The file that the tracker looks for. It has a path only when the program tracks its own file.
+pub fn tracked_file(program: &Value) -> Focus {
+    let (process, path) = (text(&program["processName"]), text(&program["path"]));
+    let tracks_own_file = !is_link(&path) && file_name(&path).eq_ignore_ascii_case(&process);
+    Focus { process, path: if tracks_own_file { path } else { String::new() }, ..Focus::default() }
+}
+
 /// Finds the program of the focused window. When programs match, the last launched one wins.
-fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
+pub fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
     store
         .documents(Kind::Program)
         .filter(|program| is_focused(program, focus))
@@ -320,6 +399,8 @@ struct Detection {
     engine: Option<&'static str>,
     seconds: f64,
     characters: u64,
+    /// None while nobody counts them.
+    lookups: Option<u64>,
     first_seen: DateTime<Utc>,
     last_seen: DateTime<Utc>,
 }
@@ -348,6 +429,7 @@ impl Detection {
             "class": self.focus.class,
             "seconds": self.seconds,
             "characters": self.characters,
+            "lookups": self.lookups,
             "firstSeenAt": date_text(&self.first_seen),
             "lastSeenAt": date_text(&self.last_seen),
         })
@@ -367,6 +449,7 @@ impl Detection {
             focus,
             seconds: seconds(saved),
             characters: saved["characters"].as_u64().unwrap_or(0),
+            lookups: saved["lookups"].as_u64(),
             first_seen: date("firstSeenAt")?,
             last_seen: date("lastSeenAt")?,
         })
@@ -600,6 +683,7 @@ impl Tracker {
             engine: detection::engine(focus),
             seconds: 0.0,
             characters: 0,
+            lookups: None,
             first_seen: now,
             last_seen: now,
         });
@@ -609,12 +693,16 @@ impl Tracker {
         found.last_seen = now;
     }
 
-    /// Adds the characters that a texthooker read in the program at `path`. They go to the open
-    /// session or detection of the program. Returns false when there is none. This makes no log.
+    /// Adds the characters that a texthooker read in the program at `path`, and the words that the
+    /// user looked up when it counts them (`lookups`). They go to the open session or detection of the program. Returns false when there is none. This makes no log.
     pub fn add_characters(&mut self, store: &Store, body: &Value) -> Result<bool> {
         let path = text(&body["path"]);
         let characters = body["characters"].as_u64().unwrap_or(0);
-        if path.is_empty() || !(1..=MAX_CHARACTERS).contains(&characters) {
+        let lookups = body["lookups"].as_u64();
+        let is_empty = characters == 0 && lookups.unwrap_or(0) == 0;
+        let is_number = |field: &str| body[field].is_null() || body[field].is_u64();
+        let is_wrong = !is_number("characters") || !is_number("lookups");
+        if path.is_empty() || is_empty || is_wrong || characters.max(lookups.unwrap_or(0)) > MAX_CHARACTERS {
             return Err(ApiError::invalid("Invalid path or character count"));
         }
         let focus = Focus { process: file_name(&path).into(), path, ..Focus::default() };
@@ -624,12 +712,18 @@ impl Tracker {
             if store.document(Kind::PlaySession, &text(&session["_id"])).is_none() {
                 return Ok(false);
             }
-            session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
-            add_to_part(session, characters);
+            if characters > 0 {
+                session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
+                add_to_part(session, characters);
+            }
+            if let Some(lookups) = lookups {
+                session["lookups"] = json!(session["lookups"].as_u64().unwrap_or(0) + lookups);
+            }
             return Ok(true);
         }
         let Some(found) = self.detected.get_mut(&program_id(&focus)) else { return Ok(false) };
         found.characters += characters;
+        found.lookups = lookups.map(|lookups| lookups + found.lookups.unwrap_or(0)).or(found.lookups);
         Ok(true)
     }
 
@@ -664,6 +758,7 @@ impl Tracker {
             "lastSeenAt": date_text(&found.last_seen),
             "seconds": found.seconds,
             "characters": found.characters,
+            "lookups": found.lookups,
             "open": open,
         });
         store.apply(vec![
@@ -861,17 +956,40 @@ mod tests {
     }
 
     #[test]
+    fn counts_the_lookups_only_when_a_texthooker_sends_them() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        tracker.step(&mut store, Some(&window("game.exe")), Utc::now(), 90.0).unwrap();
+        let send = |tracker: &mut Tracker, body: Value| {
+            let mut body = body;
+            body["path"] = json!(full("/games/game.exe"));
+            tracker.add_characters(&store, &body)
+        };
+        send(&mut tracker, json!({ "characters": 100 })).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["lookups"], Value::Null, "an old texthooker counts none");
+        send(&mut tracker, json!({ "characters": 100, "lookups": 0 })).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["lookups"], 0);
+        send(&mut tracker, json!({ "characters": 0, "lookups": 3 })).unwrap();
+        let session = &tracker.sessions(&store)[0];
+        assert_eq!((&session["lookups"], &session["characters"]), (&json!(3), &json!(200)));
+        for wrong in [json!({}), json!({ "characters": 0, "lookups": 0 }), json!({ "characters": 5, "lookups": -1 })] {
+            assert!(send(&mut tracker, wrong).is_err());
+        }
+    }
+
+    #[test]
     fn keeps_the_characters_of_a_detected_game() {
         let mut store = Store::in_memory().unwrap();
         let mut tracker = Tracker::default();
         let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
         let now = Utc::now();
         tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
-        let body = json!({ "path": full("/games/sakura.exe"), "characters": 50 });
+        let body = json!({ "path": full("/games/sakura.exe"), "characters": 50, "lookups": 2 });
         assert!(tracker.add_characters(&store, &body).unwrap());
         let program = link(&mut store, "vn", "v1", &json!({ "path": full("/games/sakura.exe") })).unwrap();
         tracker.adopt(&mut store, &full("/games/sakura.exe"), &program, now).unwrap();
-        assert_eq!(tracker.sessions(&store)[0]["characters"], 50);
+        let session = &tracker.sessions(&store)[0];
+        assert_eq!((&session["characters"], &session["lookups"]), (&json!(50), &json!(2)));
     }
 
     #[test]

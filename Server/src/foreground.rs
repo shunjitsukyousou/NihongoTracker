@@ -20,14 +20,10 @@ pub const SUPPORTED: bool = cfg!(windows);
 
 /// Reads the program, title, and class of a window.
 #[cfg(windows)]
-fn describe(window: windows_sys::Win32::Foundation::HWND) -> Option<Focus> {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
+pub(crate) fn describe(window: windows_sys::Win32::Foundation::HWND) -> Option<Focus> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW, GetWindowThreadProcessId};
 
-    // SAFETY: Each call gets valid pointers to local values. The process handle closes before the return.
+    // SAFETY: Each call gets valid pointers to local values.
     unsafe {
         if window.is_null() {
             return None;
@@ -37,18 +33,7 @@ fn describe(window: windows_sys::Win32::Foundation::HWND) -> Option<Focus> {
         if process_id == 0 {
             return None;
         }
-        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
-        if handle.is_null() {
-            return None;
-        }
-        let mut buffer = [0u16; 1024];
-        let mut length = buffer.len() as u32;
-        let found = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut length);
-        CloseHandle(handle);
-        if found == 0 {
-            return None;
-        }
-        let path = String::from_utf16_lossy(&buffer[..length as usize]);
+        let path = path_of(process_id)?;
         let process = path.rsplit(['\\', '/']).next().unwrap_or_default().to_string();
 
         let mut text = [0u16; 512];
@@ -180,6 +165,62 @@ pub fn windows() -> Vec<Focus> {
         .filter_map(describe)
         .filter(|window| seen.insert(window.path.to_lowercase()))
         .collect()
+}
+
+/// The path of the file of a process.
+#[cfg(windows)]
+fn path_of(process_id: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    // SAFETY: Each call gets valid pointers to local values. The process handle closes before the return.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
+        if handle.is_null() {
+            return None;
+        }
+        let mut buffer = [0u16; 1024];
+        let mut length = buffer.len() as u32;
+        let found = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut length);
+        CloseHandle(handle);
+        (found != 0).then(|| String::from_utf16_lossy(&buffer[..length as usize]))
+    }
+}
+
+/// Tells whether a program with this file name runs. With a path, a program with the same name in another
+/// folder does not count.
+#[cfg(windows)]
+pub fn is_running(name: &str, path: &str) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+
+    // SAFETY: The calls get a valid handle and a valid local value. The handle closes before the return.
+    unsafe {
+        let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if list == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(list, &mut entry) != 0;
+        let mut found = false;
+        while more && !found {
+            let length = entry.szExeFile.iter().position(|unit| *unit == 0).unwrap_or(entry.szExeFile.len());
+            found = String::from_utf16_lossy(&entry.szExeFile[..length]).to_lowercase() == name.to_lowercase()
+                && (path.is_empty() || path_of(entry.th32ProcessID).is_none_or(|own| own.to_lowercase() == path.to_lowercase()));
+            more = Process32NextW(list, &mut entry) != 0;
+        }
+        CloseHandle(list);
+        found
+    }
+}
+
+#[cfg(not(windows))]
+pub fn is_running(_name: &str, _path: &str) -> bool {
+    false
 }
 
 #[cfg(not(windows))]

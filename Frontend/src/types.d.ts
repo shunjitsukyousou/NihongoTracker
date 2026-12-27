@@ -426,6 +426,8 @@ export interface ILog {
   endedAt?: string;
   /** The characters of each 5 minutes in a tracked program. No screen changes them. */
   pace?: number[];
+  /** The words that the user looked up, counted by chibipop. A log without it has no count. */
+  lookups?: number;
   /** The user chose only the day, so the time of `date` is not real. */
   dayOnly?: boolean;
   xp: number;
@@ -622,15 +624,21 @@ export interface IVnRoute {
   type: VnRouteType;
   spoiler: number;
   completedByMe: boolean;
+  createdAt: string;
+  /** The IDs of the routes that must be finished before this one opens. */
+  after: string[];
   /** Totals of the logs that name the route. Null when no log names it. */
   stats: { chars: number; time: number; logs: number } | null;
 }
 
 export interface IVnRoutesResponse {
   characters: IVnCharacter[];
+  /** In the order to play them. */
   routes: IVnRoute[];
   /** Route of the viewer's most recent log of this VN. */
   myLastRouteId: string | null;
+  /** The first route in the order to play that is not finished. */
+  nextRouteId: string | null;
 }
 
 export type VnEndingKind = 'main' | 'good' | 'true' | 'normal' | 'bad' | 'harem' | 'other';

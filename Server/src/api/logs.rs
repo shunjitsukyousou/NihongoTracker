@@ -439,6 +439,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         updated_at: now,
         kind,
         pace: slow_down::read_pace(&body["pace"]),
+        lookups: body["lookups"].as_u64(),
         ..Log::default()
     };
     set_amounts(&mut log, &body)?;

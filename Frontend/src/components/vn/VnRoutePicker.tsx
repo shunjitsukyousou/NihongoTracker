@@ -4,7 +4,7 @@ import Field from '../ui/Field';
 import DropdownSelect from '../ui/DropdownSelect';
 import { getVnRoutesFn } from '../../api/vnRoutesApi';
 import { VN_ROUTE_TYPES } from '../../hooks/useVnRoutes';
-import { NO_VN_ROUTE, vnRouteLabel, type VnRouteChoice } from '../../utils/vnRoutes';
+import { isHiddenRoute, NO_VN_ROUTE, routeForNewLog, vnRouteLabel, type VnRouteChoice } from '../../utils/vnRoutes';
 
 function encode(choice: VnRouteChoice): string {
   switch (choice.kind) {
@@ -24,7 +24,7 @@ interface VnRoutePickerProps {
   mediaId: string;
   value: VnRouteChoice;
   onChange: (choice: VnRouteChoice) => void;
-  /** Preselect the route of the user's last log of this VN. Off when editing a log. */
+  /** Preselect the route of the last log of this VN, or the next one. Off when editing a log. */
   preselectLast?: boolean;
 }
 
@@ -45,9 +45,8 @@ export default function VnRoutePicker({
   useEffect(() => {
     if (!preselectLast || !data || preselectedFor.current === mediaId) return;
     preselectedFor.current = mediaId;
-    if (value.kind === 'none' && data.myLastRouteId) {
-      onChange({ kind: 'route', routeId: data.myLastRouteId });
-    }
+    const routeId = routeForNewLog(data);
+    if (value.kind === 'none' && routeId) onChange({ kind: 'route', routeId });
   }, [data, mediaId, onChange, preselectLast, value.kind]);
 
   const selectedRouteId = value.kind === 'route' ? value.routeId : null;
@@ -58,7 +57,8 @@ export default function VnRoutePicker({
         route._id === selectedRouteId ||
         route.spoiler === 0 ||
         route.completedByMe ||
-        route._id === data?.myLastRouteId
+        route._id === data?.myLastRouteId ||
+        route._id === data?.nextRouteId
     )
     .sort((a, b) => VN_ROUTE_TYPES.indexOf(a.type) - VN_ROUTE_TYPES.indexOf(b.type));
   const hasCommon = routes.some((route) => route.type === 'common');
@@ -93,7 +93,9 @@ export default function VnRoutePicker({
           {!hasCommon && <option value="common">Common route</option>}
           {routes.map((route) => (
             <option key={route._id} value={`route:${route._id}`}>
-              {vnRouteLabel(route)}
+              {preselectLast && isHiddenRoute(route) && route._id === data?.nextRouteId && route._id !== data?.myLastRouteId
+                ? 'Next route (hidden)'
+                : vnRouteLabel(route)}
             </option>
           ))}
           {newCharacters.map((character) => (

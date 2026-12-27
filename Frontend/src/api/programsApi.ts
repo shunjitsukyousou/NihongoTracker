@@ -17,9 +17,15 @@ export interface IProgram {
   /** The log type of a custom program. Null for a program of a title. */
   logType: ILog['type'] | null;
   path: string;
+  /** The folder of the game, when it is not the one of the program. */
+  folder?: string | null;
+  /** The folder that the app copies when the game closes. */
+  savesFolder?: string | null;
   arguments: string;
   processName: string;
   track: boolean;
+  /** Start chibipop together with this program. */
+  chibipop?: boolean;
   media: ProgramMedia;
   createdAt: string;
   launchedAt: string | null;
@@ -27,9 +33,17 @@ export interface IProgram {
 
 export interface IProgramInput {
   path: string;
+  /** An empty text means the folder of the program. Without the field, the folder stays. */
+  folder?: string;
+  /** An empty text stops the copies of the saves. */
+  savesFolder?: string;
   arguments: string;
   processName: string;
   track: boolean;
+  /** Without the field, the choice stays. */
+  chibipop?: boolean;
+  /** Sets the path of chibipop for all programs of this computer. */
+  chibipopPath?: string;
 }
 
 export interface IPlaySession {
@@ -44,6 +58,8 @@ export interface IPlaySession {
   seconds: number;
   /** The characters that a texthooker counted. Old sessions do not have them. */
   characters?: number;
+  /** The words that the user looked up. Without a number, nobody counted them. */
+  lookups?: number | null;
   /** The characters of each 5 minutes with the focus. */
   parts?: number[];
   open: boolean;
@@ -62,6 +78,13 @@ export interface ICurrentPlaySession extends IPlaySession {
 export interface IProgramStatus {
   tracking: boolean;
   canPick: boolean;
+  /** The path of chibipop on this computer. */
+  chibipop: string | null;
+}
+
+/** An empty path removes it. */
+export async function setChibipopFn(path: string) {
+  await api.put('programs/chibipop', { path });
 }
 
 /** Gives null where programs are not available, such as on the phone port. */
@@ -157,13 +180,66 @@ export async function removeProgramFn(type: string, contentId: string) {
 }
 
 export async function launchProgramFn(type: string, contentId: string) {
-  const { data } = await api.post<IProgram>(`${programPath(type, contentId)}/launch`);
+  /** `chibipopError` says why chibipop did not start. The game started anyway. */
+  const { data } = await api.post<IProgram & { chibipopError: string | null }>(`${programPath(type, contentId)}/launch`);
   return data;
+}
+
+/** What is on the disk for a linked program. */
+export interface IProgramOnDisk {
+  _id: string;
+  /** `away` is a drive that is not connected, and `unknown` is a link. */
+  state: 'installed' | 'missing' | 'away' | 'unknown';
+  folder: string | null;
+  /** Null before the count, and for a folder that is not there. */
+  bytes: number | null;
+  isFinished: boolean;
+}
+
+export interface IDisk {
+  programs: IProgramOnDisk[];
+  totalBytes: number;
+  isCounting: boolean;
+}
+
+export async function getDiskFn() {
+  const { data } = await api.get<IDisk>('programs/disk');
+  return data;
+}
+
+export async function openProgramFolderFn(type: string, contentId: string) {
+  await api.post(`${programPath(type, contentId)}/open-folder`);
 }
 
 export async function pickProgramFn() {
   const { data } = await api.post<{ path: string | null }>('programs/pick');
   return data.path;
+}
+
+export async function pickFolderFn() {
+  const { data } = await api.post<{ path: string | null }>('programs/pick-folder');
+  return data.path;
+}
+
+/** A folder with a game, in the folder of the games. */
+export interface IGameFolder {
+  folder: string;
+  name: string;
+  /** Search text from the name of the folder. */
+  query: string;
+  /** The paths of its programs. The first one is probably the game. */
+  programs: string[];
+  /** The ID of a program that is already in this folder. */
+  linked: string | null;
+}
+
+export async function getGameFoldersFn() {
+  const { data } = await api.get<{ folder: string | null; exists: boolean; games: IGameFolder[] }>('programs/games');
+  return data;
+}
+
+export async function setGamesFolderFn(folder: string) {
+  await api.put('programs/games', { folder });
 }
 
 export async function getPlaySessionsFn() {
