@@ -140,7 +140,9 @@ pub async fn immersion_list(
         (_, Some("false" | "incomplete")) => "incomplete",
         _ => "all",
     };
-    Ok(Json(immersion_list::list(&store, filter)))
+    let mut list = immersion_list::list(&store, filter);
+    app.add_known_words(&mut list);
+    Ok(Json(list))
 }
 
 pub async fn immersion_list_stats(

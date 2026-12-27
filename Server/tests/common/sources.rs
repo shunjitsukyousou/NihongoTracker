@@ -359,6 +359,9 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             return StatusCode::from_u16(code).unwrap().into_response();
         }
     }
+    if path == "/jiten/media-deck/5/download" {
+        return "\"Word\",\"Occurences\"\n\"の\",\"90\"\n\"猫\",\"6\"\n\"犬\",\"2\"\n".into_response();
+    }
     if path == "/yt/" {
         return r#"<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261201.01.00"});</script>"#.into_response();
     }

@@ -9,6 +9,7 @@ use tokio::task::JoinHandle;
 
 use crate::api::{router, App, DEFAULT_PHONE_PORT};
 use crate::catalogue::Catalogue;
+use crate::known_words::KnownWords;
 use crate::notices::Notifier;
 use crate::settings_file::SettingsFile;
 use crate::sources::Config;
@@ -121,6 +122,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
     let phone_port = setting("PHONE_PORT").and_then(|port| port.parse().ok()).unwrap_or(DEFAULT_PHONE_PORT);
     let app = App::new(store, folder.join("uploads"), Config::from_env(), catalogue)
         .with_stem(stem)
+        .with_known_words(KnownWords::open(&folder.join("cache").join("words.db")))
         .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
         .with_notifier(options.notifier)

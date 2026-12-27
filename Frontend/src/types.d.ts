@@ -841,6 +841,8 @@ export interface IMediaDocument {
   quietSince?: string | null;
   /** The score of the owner, from 1 to 10. */
   score?: number | null;
+  /** The estimated percentage of the words that the owner knows, from the Anki cards. */
+  knownWords?: number | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;

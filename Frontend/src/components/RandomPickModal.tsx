@@ -30,6 +30,13 @@ const EMPTY_LABELS = {
 
 const SCOPES: RandomPickScope[] = ['planning', 'backlog'];
 
+const KNOWN_CHOICES = [
+  { percent: 0, label: 'Any' },
+  { percent: 70, label: '70%' },
+  { percent: 80, label: '80%' },
+  { percent: 90, label: '90%' },
+];
+
 interface RandomPickModalProps {
   onClose: () => void;
   username?: string;
@@ -45,6 +52,7 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
   // The pick follows from this number, so it also changes with the scope and the time.
   const [draw, setDraw] = useState<{ value: number; previous: string | null }>(() => ({ value: Math.random(), previous: null }));
   const [time, setTime] = useState('');
+  const [leastKnown, setLeastKnown] = useState(0);
   const free = readFreeMinutes(time);
   const hasTime = time.trim() !== '';
 
@@ -61,7 +69,8 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
     characterCounts: extra?.characterCounts,
   };
   const plan = (item: IMediaDocument) => (free ? planTonight(item, free, speeds) : null);
-  const fitting = hasTime ? media.filter((item) => plan(item)) : media;
+  const hasKnown = media.some((item) => typeof item.knownWords === 'number');
+  const fitting = media.filter((item) => (!hasTime || plan(item)) && (!leastKnown || (item.knownWords ?? -1) >= leastKnown));
   const pick = pickRandomMedia(fitting, scope, draw.previous, () => draw.value);
   const pickPlan = pick && plan(pick);
   const image = pick ? pick.contentImage || pick.coverImage : null;
@@ -133,6 +142,26 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
             </div>
           )}
         </Field>
+        {hasKnown && (
+          <div className="space-y-1">
+            <p className="text-sm font-medium" id="least-known">
+              Known words, at least
+            </p>
+            <div className="join w-full" role="group" aria-labelledby="least-known">
+              {KNOWN_CHOICES.map(({ percent, label }) => (
+                <button
+                  key={percent}
+                  type="button"
+                  aria-pressed={leastKnown === percent}
+                  className={`flex-1 ${leastKnown === percent ? BTN.segmentActive : BTN.segment}`}
+                  onClick={() => setLeastKnown(percent)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {hasTime && isLoading ? (
           <div className="flex justify-center py-6"><Spinner /></div>
         ) : pick ? (
@@ -153,12 +182,19 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
                 {getMediaDisplayTitle(pick)}
               </span>
               {pickPlan && <span className="block text-sm">{planText(pickPlan)}</span>}
+              {typeof pick.knownWords === 'number' && (
+                <span className="block text-sm">{`You know about ${pick.knownWords}% of its words`}</span>
+              )}
               <span className="block text-sm text-base-content/70">Open the title page</span>
             </span>
           </Link>
         ) : (
           <p className="text-sm text-base-content/70">
-            {free ? 'No title with a known length fits in this time.' : EMPTY_LABELS[scope]}
+            {leastKnown
+              ? 'No title with so many known words matches.'
+              : free
+                ? 'No title with a known length fits in this time.'
+                : EMPTY_LABELS[scope]}
           </p>
         )}
       </div>

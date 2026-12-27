@@ -4,6 +4,7 @@ mod breaks;
 mod devices;
 mod discover;
 mod forecasts;
+mod known_words;
 mod lists;
 pub(crate) mod logs;
 mod media;
@@ -32,7 +33,7 @@ mod whats_new;
 
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, RawQuery, Request, State};
@@ -57,6 +58,7 @@ use crate::kept_covers;
 use crate::library::Library;
 use crate::notices::Notifier;
 use crate::presence::Presence;
+use crate::known_words::KnownWords;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::server::Restart;
@@ -130,6 +132,10 @@ pub struct App {
     /// Only one search for voice actors runs at a time.
     reading_casts: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
+    /// Lock the store first when both are necessary.
+    known_words: Arc<Mutex<KnownWords>>,
+    /// Starts the search for the words of titles at once.
+    words_wanted: Arc<tokio::sync::Notify>,
     stem: Stem,
     /// The version of the desktop app. `None` without it.
     version: Option<String>,
@@ -173,6 +179,8 @@ impl App {
             repairing: Arc::default(),
             reading_casts: Arc::default(),
             anki: Arc::new(anki),
+            known_words: Arc::new(Mutex::new(KnownWords::in_memory())),
+            words_wanted: Arc::default(),
             stem: Stem::in_memory(),
             version: None,
             settings: None,
@@ -186,6 +194,16 @@ impl App {
     pub fn with_stem(mut self, stem: Stem) -> Self {
         self.stem = stem;
         self
+    }
+
+    /// Sets the file of the known words. Without this, they stay only in memory.
+    pub fn with_known_words(mut self, words: KnownWords) -> Self {
+        self.known_words = Arc::new(Mutex::new(words));
+        self
+    }
+
+    fn words(&self) -> MutexGuard<'_, KnownWords> {
+        self.known_words.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
@@ -217,6 +235,7 @@ impl App {
         self.start_sync();
         self.start_repairs();
         self.start_release_alerts();
+        self.start_known_words();
         self.start_backups();
         self.keep_covers();
         let app = self.clone();
@@ -770,6 +789,9 @@ fn api() -> Router<App> {
         .route("/problems", get(problems::read).post(problems::add))
         .route("/anki", get(anki::overview))
         .route("/anki/decks", post(anki::attach))
+        .route("/anki/words", get(known_words::report))
+        .route("/anki/decks/{id}/fields", get(known_words::fields))
+        .route("/anki/decks/{id}/words", put(known_words::choose))
         .route("/anki/decks/{id}", patch(anki::update).delete(anki::detach))
         .route("/quiz/decks", get(quizzes::decks).post(quizzes::create_deck).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route(

@@ -45,3 +45,46 @@ test('edits an old Anki log, which has the type Other', async ({ page, request }
   await expect(form).toBeHidden();
   await expect(log).toContainText('202 XP');
 });
+
+test('estimates the known words of a title', async ({ page, request }) => {
+  for (const [mediaId, name] of [['v1', '易しい話'], ['v2', '難しい話']]) {
+    const mediaData = { contentTitleNative: name };
+    await addLog(request, { type: 'vn', mediaId, mediaData, chars: 3000, time: 30 });
+  }
+  await request.post('/api/anki/decks', { data: { name: 'Mining', language: 'ja' } });
+  // The tests have no Anki and no Jiten.
+  await page.route('**/api/anki/decks/*/fields', (route) =>
+    route.fulfill({
+      json: { fields: [{ name: 'Sentence', example: '猫がいる' }, { name: 'Word', example: '猫' }], suggested: 'Word' },
+    }));
+  await page.route('**/api/anki/decks/*/words', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ field: 'Word' });
+    await route.fulfill({ json: { isOn: true, words: 1234, readAt: null, titles: 0, waiting: 2 } });
+  });
+  await page.route('**/api/users/learner/immersionlist*', async (route) => {
+    const response = await route.fetch();
+    const list = await response.json();
+    for (const title of list.vn) title.knownWords = title.contentId === 'v1' ? 91 : 62;
+    await route.fulfill({ response, json: list });
+  });
+
+  await page.goto('/anki');
+  await page.getByRole('button', { name: 'Known words' }).click();
+  const words = page.getByRole('dialog').filter({ hasText: 'Field with the word' });
+  await expect(words.getByRole('radio', { name: 'Word' })).toBeChecked();
+  await words.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('1,234 known words')).toBeVisible();
+
+  await page.goto('/user/learner/list');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  const table = page.getByRole('table', { name: 'All titles' });
+  await table.getByRole('button', { name: 'Known words' }).click();
+  await expect(table.locator('tbody').getByRole('link')).toHaveText(['易しい話', '難しい話']);
+  await expect(table.getByRole('row', { name: /易しい話/ })).toContainText('91%');
+
+  await page.getByRole('button', { name: 'Pick for me' }).click();
+  const pick = page.getByRole('dialog').filter({ hasText: 'What should I start next?' });
+  await pick.getByRole('button', { name: 'Whole backlog' }).click();
+  await pick.getByRole('button', { name: '80%' }).click();
+  await expect(pick.getByRole('link')).toContainText('You know about 91% of its words');
+});

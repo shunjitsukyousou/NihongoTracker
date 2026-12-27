@@ -8,9 +8,10 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, year, Failure, Sources};
+use super::{description, items, request, request_text, text, title, year, Failure, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
+use crate::known_words::has_kanji;
 use crate::languages;
 
 const ID_PREFIX: &str = "jiten-";
@@ -172,6 +173,18 @@ fn compact(text: &str) -> String {
     text.to_lowercase().chars().filter(|letter| !letter.is_whitespace() && !MARKS.contains(*letter)).collect()
 }
 
+fn read_words(text: &str) -> Result<Vec<(String, u64)>> {
+    let failed = || Failure::Other("Jiten gave an unknown word list".into());
+    let mut rows = csv::Reader::from_reader(text.as_bytes());
+    let names = rows.headers().map_err(|_| failed())?.clone();
+    let column = |wanted: &[&str]| names.iter().position(|name| wanted.contains(&name.trim_start_matches('\u{feff}')));
+    let word = column(&["Word"]).ok_or_else(failed)?;
+    // Jiten writes the name of this column with one R.
+    let count = column(&["Occurences", "Occurrences"]).ok_or_else(failed)?;
+    let row = |row: csv::StringRecord| Some((row.get(word)?.trim().to_string(), row.get(count)?.parse().ok()?));
+    Ok(rows.records().filter_map(|record| row(record.ok()?)).filter(|(word, _)| has_kanji(word)).collect())
+}
+
 impl Sources {
     pub async fn search_jiten(&self, kind: &str, query: &str) -> Result<Vec<Value>> {
         let url = format!("{}/media-deck/get-media-decks", self.config.jiten);
@@ -233,6 +246,20 @@ impl Sources {
         let url = format!("{}/media-deck/{id}/detail", self.config.jiten);
         let detail = self.get(&url, &[]).await?;
         Ok(detail.map(|mut detail| detail["data"].take()).filter(|data| data["mainDeck"]["deckId"] == id))
+    }
+
+    /// The words with kanji of a deck, with their number in the text. `None` means that Jiten does not have the deck.
+    pub async fn jiten_words(&self, id: u64) -> Result<Option<Vec<(String, u64)>>> {
+        let url = format!("{}/media-deck/{id}/download", self.config.jiten);
+        // The complete list as a CSV file, with the most frequent words first.
+        let options = json!({
+            "format": 2, "downloadType": 1, "order": 3, "excludeKana": true, "excludeExampleSentences": true,
+        });
+        let request = self.http.post(url).json(&options).timeout(LIST_TIMEOUT);
+        match request_text(request).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => Ok(None),
+            answer => read_words(&answer?).map(Some),
+        }
     }
 
     pub async fn jiten_title(&self, kind: &str, content_id: &str) -> Result<Option<Value>> {

@@ -1,4 +1,4 @@
-import type { IAnkiOverview } from '../api/ankiApi';
+import type { IAnkiOverview, IKnownWords } from '../api/ankiApi';
 import type { BackupCopyStatus, KeptCovers, ReleaseWatch, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
 import type { IPhoneAccess } from '../api/phoneApi';
 import type { ISyncStatus } from '../api/syncApi';
@@ -43,6 +43,14 @@ export function checkCovers({ wanted, kept }: KeptCovers): Check {
   if (!wanted) return { state: 'ok', text: 'No title has a cover from the internet yet.' };
   const text = `${kept} of ${wanted} ${plural(wanted, 'cover is', 'covers are')} on this computer.`;
   return { state: 'ok', text: kept < wanted ? `${text} The app loads the others slowly.` : text };
+}
+
+export function checkKnownWords({ isOn, words, readAt, titles, waiting }: IKnownWords, ago: Format): Check {
+  if (!isOn) return { state: 'off', text: 'No Japanese deck has a word field.' };
+  if (!readAt) return { state: 'ok', text: 'The app reads the words when Anki is open.' };
+  const known = `${words} known ${plural(words, 'word', 'words')} from Anki, last read ${ago(readAt)}.`;
+  const done = `${titles} ${plural(titles, 'title has', 'titles have')} an estimate.`;
+  return { state: 'ok', text: waiting ? `${known} ${done} The app still reads ${waiting} from Jiten, slowly.` : `${known} ${done}` };
 }
 
 export function checkReleases({ watched, waiting, checkedAt }: ReleaseWatch, ago: Format): Check {

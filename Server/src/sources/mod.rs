@@ -192,14 +192,22 @@ impl From<reqwest::Error> for Failure {
     }
 }
 
-async fn request<T: DeserializeOwned>(request: RequestBuilder) -> std::result::Result<T, Failure> {
+async fn answer_of(request: RequestBuilder) -> std::result::Result<reqwest::Response, Failure> {
     let response = request.send().await?;
     let code = response.status();
     if !code.is_success() {
         let seconds = response.headers().get(header::RETRY_AFTER).and_then(|value| value.to_str().ok()?.parse().ok());
         return Err(Failure::Status { code, retry_after: seconds });
     }
-    Ok(response.json().await?)
+    Ok(response)
+}
+
+async fn request<T: DeserializeOwned>(request: RequestBuilder) -> std::result::Result<T, Failure> {
+    Ok(answer_of(request).await?.json().await?)
+}
+
+async fn request_text(request: RequestBuilder) -> std::result::Result<String, Failure> {
+    Ok(answer_of(request).await?.text().await?)
 }
 
 /// Sends a request. `None` means that the service does not know the item.
