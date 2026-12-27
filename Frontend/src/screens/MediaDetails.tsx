@@ -410,6 +410,7 @@ function MediaDetails() {
       mediaDocument?.type === 'game' ||
       mediaDocument?.type === 'manga' ||
       mediaDocument?.type === 'light-novel' ||
+      mediaDocument?.type === 'reading' ||
       mediaDocument?.type === 'book') &&
     totalCharCount > 0 &&
     readingPercentage >= 100;
@@ -600,7 +601,7 @@ function MediaDetails() {
     );
   }
 
-  const isReading = ['vn', 'game', 'manga', 'light-novel', 'book'].includes(mediaDocument?.type ?? '');
+  const isReading = ['vn', 'game', 'manga', 'light-novel', 'reading', 'book'].includes(mediaDocument?.type ?? '');
   const hasCharsLeft = isReading && progressTotalChars > 0 && !effectiveIsCompleted;
 
   return (

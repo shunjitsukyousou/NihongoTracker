@@ -21,7 +21,7 @@ use crate::library::Ref;
 use crate::log::new_id;
 use crate::status::LISTED;
 use crate::store::Store;
-use crate::{backup, bring_back, foreground, log_export, log_import, user};
+use crate::{backup, bring_back, foreground, log_export, log_import, reading_titles, user};
 
 /// The time for the titles of imported logs. A log without its title still imports.
 const TITLES_TIMEOUT: Duration = Duration::from_secs(60);
@@ -103,6 +103,7 @@ pub async fn import_file(State(app): State<App>, parts: Multipart) -> Result<Jso
     let imported = built.logs.len();
     app.back_up_before(&store, imported)?;
     store.apply(built.changes)?;
+    reading_titles::add_missing(&mut store)?;
     if built.untitled > 0 {
         app.repair_soon();
     }
@@ -226,6 +227,7 @@ async fn bring_items_back(State(app): State<App>, Path(name): Path<String>, Body
             changes.extend(unlogged_media(&store, &before, &back));
             app.back_up_before(&store, back.len())?;
             store.apply(changes)?;
+            reading_titles::add_missing(&mut store)?;
         }
         if let Some(copy) = backup.stem.as_ref().filter(|_| !stem_logs.is_empty()) {
             app.back_up_before(&app.store(), stem_logs.len())?;

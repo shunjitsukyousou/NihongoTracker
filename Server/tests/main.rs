@@ -27,6 +27,7 @@ mod own_titles;
 mod programs;
 mod quizzes;
 mod releases;
+mod reading_titles;
 mod repeats;
 mod rules;
 mod saved_lines;

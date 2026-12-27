@@ -11,6 +11,7 @@ use crate::insights::{chars_per_hour, MAX_PLAUSIBLE_SPEED};
 use crate::log::{category, positive, Category, Log};
 use crate::log_view::{present, typed_name, LIST_MEDIA};
 use crate::media::pick;
+use crate::reading_titles::READING;
 use crate::stats::minutes;
 use crate::status::LISTED;
 use crate::store::Store;
@@ -163,12 +164,12 @@ pub fn report(store: &Store, odd_after: Option<&str>, gaps_after: Option<&str>, 
 }
 
 /// The logs without a title, in groups with the same type and name. The group with the newest log comes first.
-/// `total` counts all groups. Audio, free reading, and other activities have no title on purpose.
+/// `total` counts all groups. Audio and other activities have no title on purpose, and free reading makes its own.
 pub fn untitled(store: &Store, after: Option<&str>, limit: usize) -> Result<Value> {
     let (after, limit) = (read_cursor(after)?, limit.clamp(1, MAX_LIMIT));
     let has_none = |log: &&Log| log.media_id.as_deref().unwrap_or_default().is_empty();
     let mut groups: HashMap<(&str, &str, &str), Vec<&Log>> = HashMap::new();
-    for log in store.logs().filter(has_none).filter(|log| LISTED.contains(&log.kind.as_str())) {
+    for log in store.logs().filter(has_none).filter(|log| log.kind != READING && LISTED.contains(&log.kind.as_str())) {
         let name = typed_name(log);
         // Two logs without a name have nothing in common.
         let id = if name.is_empty() { log.id.as_str() } else { "" };

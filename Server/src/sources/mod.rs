@@ -51,6 +51,8 @@ pub struct Config {
     /// Empty turns it off.
     pub anki: String,
     pub anki_key: Option<String>,
+    /// Lets the links of free reading go to this computer. Only tests use it.
+    pub local_links: bool,
     /// Multiplies the pauses between the requests of background work. Tests use 0.
     pub pace: u32,
 }
@@ -75,6 +77,7 @@ impl Config {
             igdb_keys: setting("IGDB_CLIENT_ID").zip(setting("IGDB_CLIENT_SECRET")),
             anki: setting("ANKICONNECT_URL").unwrap_or_else(|| crate::anki::DEFAULT_URL.into()),
             anki_key: setting("ANKICONNECT_KEY"),
+            local_links: false,
             pace: 1,
         }
     }

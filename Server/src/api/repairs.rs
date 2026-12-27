@@ -10,11 +10,13 @@ use super::App;
 use crate::error::Result;
 use crate::genres;
 use crate::library::{has_language, Ref, FEATURES_AT_ONCE};
+use crate::link_page::Page;
 use crate::log::{new_id, Log, DIFFICULTY_PENDING};
 use crate::media::release_year;
+use crate::reading_titles::{self, READING};
 use crate::status::LISTED;
 use crate::store::{media_type, Change, Kind, Store};
-use crate::{makers, releases, status, xp};
+use crate::{covers, makers, releases, status, uploads, xp};
 
 const FIRST: Duration = Duration::from_secs(60);
 const INTERVAL: Duration = Duration::from_secs(30 * 60);
@@ -32,6 +34,8 @@ pub(super) struct Asked {
     details: BTreeSet<Ref>,
     /// The IDs of VNs.
     genres: BTreeSet<String>,
+    /// The IDs of the titles of free reading whose page the app asked for its name.
+    pages: BTreeSet<String>,
 }
 
 /// The titles of logs that the store does not have.
@@ -80,8 +84,46 @@ impl App {
         });
     }
 
+    /// Reads a page with its picture, and saves the picture. A page that does not answer must not stop a log.
+    pub(super) async fn read_link(&self, link: &str) -> Option<(Page, Option<String>)> {
+        let page = self.pages.read(&reading_titles::read_link(link)?).await?;
+        let has_cover = {
+            let store = self.store();
+            let id = reading_titles::of_link(&store, link).and_then(|title| title["contentId"].as_str());
+            id.is_some_and(|id| covers::of(&store, READING, id).is_some())
+        };
+        let picture = match page.picture.as_deref().filter(|_| !has_cover) {
+            Some(address) => self.pages.picture(address).await,
+            None => None,
+        };
+        let picture = picture.and_then(|bytes| uploads::save_photo(&self.uploads, "cover", &bytes).ok());
+        Some((page, picture))
+    }
+
+    /// Gives a title to the logs of free reading that came without one, such as from another computer, and
+    /// reads the pages of the links that are still the name of their title.
+    async fn repair_reading_titles(&self, asked: &mut BTreeSet<String>) {
+        if let Err(error) = reading_titles::add_missing(&mut self.store()) {
+            crate::problems::report(format!("Could not add the titles of free reading: {error}"));
+        }
+        let unread = reading_titles::unread(&self.store());
+        for (id, link) in unread {
+            if !asked.insert(id.clone()) {
+                continue;
+            }
+            let Some((page, picture)) = self.read_link(&link).await else { continue };
+            let mut store = self.store();
+            let Some(title) = store.document(Kind::OwnTitle, &id).cloned() else { continue };
+            let changes = reading_titles::after_reading(&store, &title, &page.name, picture.as_deref());
+            if let Err(error) = store.apply(changes) {
+                crate::problems::report(format!("Could not save the name of a link: {error}"));
+            }
+        }
+    }
+
     pub async fn repair(&self) {
         let Ok(mut asked) = self.repairing.try_lock() else { return };
+        self.repair_reading_titles(&mut asked.pages).await;
         let missing = missing_titles(&self.store());
         for part in missing.chunks(BATCH) {
             for title in self.library.many(part).await {

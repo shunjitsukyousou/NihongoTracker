@@ -18,6 +18,7 @@ use crate::languages;
 use crate::library::{BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{names, parse_type, pick};
+use crate::reading_titles::{self, READING};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
@@ -151,13 +152,14 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     let text = params.one("search").map(str::trim).filter(|text| text.chars().count() >= 2);
     let text = text.ok_or_else(|| ApiError::invalid("Search query too short"))?;
     let limit = params.count("perPage", 3);
-    let mut counts = [0; SEARCHABLE.len()];
-    let mut found = find(&app, &SEARCHABLE, text, read_language(&params)?, Limits::default()).await;
+    let kinds = [&SEARCHABLE[..], &[READING]].concat();
+    let mut counts = vec![0; kinds.len()];
+    let mut found = find(&app, &kinds, text, read_language(&params)?, Limits::default()).await;
     if found.incomplete && found.titles.is_empty() {
         return Err(no_answer());
     }
     found.titles.retain(|(_, media)| {
-        let Some(index) = SEARCHABLE.iter().position(|kind| *kind == media_type(media)) else { return false };
+        let Some(index) = kinds.iter().position(|kind| *kind == media_type(media)) else { return false };
         counts[index] += 1;
         counts[index] <= limit
     });
@@ -326,6 +328,32 @@ pub async fn reset_cover(State(app): State<App>, Path((kind, id)): Path<(String,
     let mut store = app.store();
     covers::reset(&mut store, kind, &id)?;
     Ok(cover(&store, kind, &id))
+}
+
+/// The name and the picture of a link, as a search result for the log form. A link that the owner logged
+/// before gives its title.
+pub async fn link(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let failed = || ApiError::new("media.linkNotRead", 404, "Could not read this page");
+    let link = reading_titles::read_link(&address(query, "url")?).ok_or_else(failed)?;
+    let known = {
+        let store = app.store();
+        let title = reading_titles::of_link(&store, link.as_str());
+        let id = title.and_then(|title| title["contentId"].as_str());
+        id.and_then(|id| store.known(id, READING)).map(|title| {
+            let mut found = pick(title, &FOUND);
+            found["link"] = json!(link.as_str());
+            found
+        })
+    };
+    if let Some(known) = known {
+        return Ok(Json(known));
+    }
+    let page = app.pages.read(&link).await.ok_or_else(failed)?;
+    Ok(Json(json!({
+        "contentId": "", "type": READING, "title": { "contentTitleNative": page.name },
+        "authors": reading_titles::site(link.as_str()).into_iter().collect::<Vec<_>>(),
+        "contentImage": page.picture, "isAdult": false, "link": link.as_str(),
+    })))
 }
 
 /// The titles that the users of AniList and VNDB connected to a title.

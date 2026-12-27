@@ -51,6 +51,7 @@ const getMediaTypeIcon = (type: string) => {
       return <Play className="text-lg" />;
     case 'manga':
     case 'light-novel':
+    case 'reading':
       return <Book className="text-lg" />;
     case 'movie':
     case 'video':
@@ -422,7 +423,8 @@ export default function MediaHeader() {
       mediaType !== 'light-novel' &&
       mediaType !== 'movie' &&
       mediaType !== 'tv show' &&
-      mediaType !== 'book'
+      mediaType !== 'book' &&
+      mediaType !== 'reading'
     ) {
       navigate('/404');
     }

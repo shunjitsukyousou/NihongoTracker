@@ -26,6 +26,8 @@ import { Timer } from 'lucide-react';
 import { useStartSession } from '../hooks/useStartSession';
 import VnRoutePicker from './vn/VnRoutePicker';
 import BookSourceSelect from './BookSourceSelect';
+import { useReadingPage } from '../hooks/useReadingPage';
+import { isLink } from '../utils/readingLink';
 import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import DatePickerInput from './ui/DatePickerInput';
@@ -338,6 +340,8 @@ function QuickLog({
     }
   );
 
+  const reading = useReadingPage(logType, logDescription, searchResult, (title) => handleSuggestionClick(title));
+
   useEffect(() => {
     if (!open) {
       lastSeedRef.current = null;
@@ -501,6 +505,7 @@ function QuickLog({
     setDateInput('');
     setTimeEditedByHand(false);
     setSeededTimeType(null);
+    reading.reset();
     lastSeedRef.current = null;
     onClose();
   }
@@ -514,7 +519,12 @@ function QuickLog({
 
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
     e.preventDefault();
-    setLogDescription(e.target.value);
+    const name = e.target.value;
+    setLogDescription(name);
+    if (!reading.isReading) return;
+    reading.rename(name);
+    setContentId(undefined);
+    if (!name.trim() || isLink(name)) setCoverImage(undefined);
   }
 
   // Validate form before submission
@@ -585,6 +595,7 @@ function QuickLog({
           : undefined,
       time: totalMinutes || undefined,
       mediaId: contentId,
+      ...reading.fields,
       chars,
       pace: initialValues?.pace,
       lookups: initialValues?.lookups,
@@ -637,7 +648,8 @@ function QuickLog({
     } else {
       // Handle regular media
       setLogDescription(group.title.contentTitleNative);
-      setContentId(group.contentId);
+      setContentId(group.contentId || undefined);
+      if (reading.isReading) reading.take(group);
       setCoverImage(group.coverImage || group.contentImage);
       setIsAdultMedia(group.isAdult);
       setIsAdultImageMedia(group.isAdultImage ?? false);
@@ -782,6 +794,22 @@ function QuickLog({
                             </ul>
                           </div>
                         </Field>
+
+                        {reading.isReading && (
+                          <Field label="Author (optional)">
+                            {(id) => (
+                              <input
+                                id={id}
+                                type="text"
+                                className="input w-full"
+                                maxLength={300}
+                                value={reading.author}
+                                lang={textLang(reading.author, language.value)}
+                                onChange={(event) => reading.setAuthor(event.target.value)}
+                              />
+                            )}
+                          </Field>
+                        )}
 
                         <Field
                           label="Comment (optional)"

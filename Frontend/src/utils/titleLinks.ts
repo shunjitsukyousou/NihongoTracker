@@ -10,7 +10,7 @@ export interface TitleLink {
 /** The pages of a title on other sites. */
 export function titleLinks(media: IMediaPage): TitleLink[] {
   const { type, contentId } = media;
-  if (isOwnTitle(contentId)) return [];
+  if (isOwnTitle(contentId)) return media.link ? [{ name: 'Open the page', url: media.link }] : [];
   const links: TitleLink[] = [];
   const add = (name: string, url: string | null) => {
     if (url) links.push({ name, url });
