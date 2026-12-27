@@ -20,7 +20,7 @@ use crate::title_match::normalize;
 pub const FOLDER: &str = "game-saves";
 /// The newest copies of a game that stay.
 const COPIES: usize = 10;
-const TIME: &str = "%Y-%m-%d-%H%M%S-%3f";
+pub const TIME: &str = "%Y-%m-%d-%H%M%S-%3f";
 /// A folder of saves is small. More than this means that the owner chose a folder of something else.
 const MAX_BYTES: u64 = 500 * 1024 * 1024;
 const MAX_FILES: usize = 5000;
@@ -79,13 +79,16 @@ fn copy_files(from: &Path, files: &Files, to: &Path) -> io::Result<()> {
     })
 }
 
-/// The folder with the copies of one program. The ID has a colon, which a folder cannot have.
-fn copies_of(data: &Path, program: &str) -> PathBuf {
-    let name: String = program.chars().map(|c| if c.is_ascii_alphanumeric() || "-_".contains(c) { c } else { '-' }).collect();
-    data.join(FOLDER).join(name)
+/// The folder of a program or a title. Its ID has a colon, which a folder cannot have.
+pub fn folder_name(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || "-_".contains(c) { c } else { '-' }).collect()
 }
 
-fn moment(name: &str) -> Option<DateTime<Utc>> {
+fn copies_of(data: &Path, program: &str) -> PathBuf {
+    data.join(FOLDER).join(folder_name(program))
+}
+
+pub fn moment(name: &str) -> Option<DateTime<Utc>> {
     NaiveDateTime::parse_from_str(name, TIME).ok().map(|time| time.and_utc())
 }
 

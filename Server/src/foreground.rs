@@ -20,7 +20,7 @@ pub const SUPPORTED: bool = cfg!(windows);
 
 /// Reads the program, title, and class of a window.
 #[cfg(windows)]
-fn describe(window: windows_sys::Win32::Foundation::HWND) -> Option<Focus> {
+pub(crate) fn describe(window: windows_sys::Win32::Foundation::HWND) -> Option<Focus> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW, GetWindowThreadProcessId};
 
     // SAFETY: Each call gets valid pointers to local values.
