@@ -24,7 +24,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { LOG_TYPE_OPTIONS } from '../../utils/logTypes';
 import { titleLang } from '../../utils/mediaTitle';
 import { useProgramForm } from '../../hooks/useProgramForm';
-import { ProgramFolderField, ProgramOptionFields, ProgramPathField } from './ProgramFields';
+import { ProgramFolderFields, ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
 type Mode = 'title' | 'custom';
 type Target = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
@@ -250,7 +250,11 @@ export default function ProgramEditorModal({ open, onClose, program, status }: P
           )}
         </div>
 
-        <ProgramFolderField program={values} canPick={status.canPick} />
+        <ProgramFolderFields
+          program={values}
+          canPick={status.canPick}
+          title={mode === 'title' ? (target?.title.contentTitleNative ?? '') : ''}
+        />
         <ProgramOptionFields program={values} tracking={status.tracking} />
       </div>
     </Modal>

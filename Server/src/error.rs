@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 /// An error for the client. The frontend shows its text for `code`, or `message` when it has no
 /// text, so each code must exist in `Frontend/src/text/errors.json`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ApiError {
     pub status: u16,
     pub code: &'static str,

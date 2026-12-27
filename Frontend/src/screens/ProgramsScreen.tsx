@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { AppWindow, FolderOpen, FolderSearch, MonitorPlay, Plus, Settings2 } from 'lucide-react';
+import { AppWindow, FolderOpen, FolderSearch, Save, MonitorPlay, Plus, Settings2 } from 'lucide-react';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner, { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
 import ProgramEditorModal from '../components/programs/ProgramEditorModal';
+import GameSavesModal from '../components/programs/GameSavesModal';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import {
   CUSTOM_PROGRAM, getDiskFn, getProgramsFn, launchProgramFn, openProgramFolderFn, type IProgram,
@@ -36,6 +37,7 @@ export default function ProgramsScreen() {
     enabled: Boolean(status),
   });
 
+  const [savesOf, setSavesOf] = useState<IProgram | null>(null);
   const [filter, setFilter] = useState<DiskFilter>('all');
   const [order, setOrder] = useState<DiskOrder>('launched');
   const disk = useQuery({
@@ -182,6 +184,12 @@ export default function ProgramsScreen() {
                           Open folder
                         </Button>
                       )}
+                      {program.savesFolder && (
+                        <Button size="sm" appearance="ghost" onClick={() => setSavesOf(program)}>
+                          <Save className="size-4" />
+                          Saves
+                        </Button>
+                      )}
                       <Button size="sm" appearance="ghost" onClick={() => setEditing(program)}>
                         <Settings2 className="size-4" />
                         Edit program
@@ -195,6 +203,7 @@ export default function ProgramsScreen() {
         </>
       )}
 
+      {savesOf && <GameSavesModal program={savesOf} onClose={() => setSavesOf(null)} />}
       <ProgramEditorModal
         open={editing !== undefined}
         onClose={() => setEditing(undefined)}

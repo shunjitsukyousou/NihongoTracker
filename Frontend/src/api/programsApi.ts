@@ -19,6 +19,8 @@ export interface IProgram {
   path: string;
   /** The folder of the game, when it is not the one of the program. */
   folder?: string | null;
+  /** The folder that the app copies when the game closes. */
+  savesFolder?: string | null;
   arguments: string;
   processName: string;
   track: boolean;
@@ -33,6 +35,8 @@ export interface IProgramInput {
   path: string;
   /** An empty text means the folder of the program. Without the field, the folder stays. */
   folder?: string;
+  /** An empty text stops the copies of the saves. */
+  savesFolder?: string;
   arguments: string;
   processName: string;
   track: boolean;
