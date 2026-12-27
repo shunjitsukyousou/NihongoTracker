@@ -114,7 +114,14 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             movie["format"] = json!("MOVIE");
             let mut novel = anime(21, "猫の本", "Neko no Hon", Value::Null);
             (novel["type"], novel["format"]) = (json!("MANGA"), json!("NOVEL"));
+            let tag = |id: i64, name: &str, spoils: bool| {
+                json!({ "id": id, "name": name, "rank": 90, "category": "Theme", "isMediaSpoiler": spoils })
+            };
             let media = json!({
+                "format": "TV", "status": "FINISHED", "season": "SUMMER", "seasonYear": 2020, "source": "LIGHT_NOVEL",
+                "averageScore": 82, "genres": ["Drama"], "tags": [tag(1, "Cats", false), tag(2, "Secret", true)],
+                "studios": { "nodes": [{ "id": 5, "name": "Neko Studio", "isAnimationStudio": true }] },
+                "staff": { "edges": [{ "role": "Director", "node": { "id": 6, "name": { "full": "Taro Neko" } } }] },
                 "relations": { "edges": [
                     { "relationType": "CHARACTER", "node": anime(3, "犬物語", "Inumonogatari", json!(12)) },
                     { "relationType": "SUMMARY", "node": movie },
@@ -217,7 +224,15 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 vn["image"] = json!({ "url": "https://t.vndb.org/cv/1.jpg", "sexual": 2 });
                 vn
             };
-            json!({ "results": [{ "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)] }] })
+            let tag = |id: &str, name: &str, spoiler: i64| {
+                json!({ "id": id, "name": name, "category": "cont", "rating": 3, "spoiler": spoiler, "lie": false })
+            };
+            json!({ "results": [{
+                "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)],
+                "released": "2004-04-28", "devstatus": 0, "length_minutes": 3000, "votecount": 100, "rating": 75.5,
+                "tags": [tag("g1", "Drama", 0), tag("g2", "Cats", 0), tag("g3", "Secret", 1)],
+                "developers": [{ "id": "p1", "name": "Neko Soft" }],
+            }] })
         }
         // The makers. One person wrote and directed both VNs, with another name in v2.
         "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("developers.original")) => {

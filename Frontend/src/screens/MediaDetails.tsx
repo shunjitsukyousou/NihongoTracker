@@ -4,7 +4,6 @@ import {
   ILog,
   IMediaDocument,
 } from '../types';
-import { jitenLevel } from '../constants/jitenLevels';
 import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateMediaCompletionStatusFn } from '../api/trackerApi';
@@ -28,7 +27,6 @@ import {
   Zap,
   LineChart,
   BarChart3,
-  BookOpen,
   ArrowRightLeft,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
@@ -37,22 +35,19 @@ import TitleCalendar from '../components/title/TitleCalendar';
 import ComparePasses from '../components/title/ComparePasses';
 import SpeedByVolume from '../components/title/SpeedByVolume';
 import RelatedTitles from '../components/RelatedTitles';
-import VnNextRoute from '../components/vn/VnNextRoute';
 import LookupRate from '../components/LookupRate';
 import SavedLines from '../components/savedLines/SavedLines';
 import GamePictures from '../components/programs/GamePictures';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
-import { igdbLink } from '../utils/igdbLink';
-import { currentPassLogs, repeatingLabel } from '../utils/repeats';
+import { currentPassLogs } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
-import { isOwnTitle } from '../utils/ownTitles';
 import PictureButton from '../components/PictureButton';
 import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 function MediaDetails() {
-  const { mediaDocument, mediaType, username } =
+  const { mediaDocument, username } =
     useOutletContext<OutletMediaContextType>();
   const { user: currentUser } = useUserDataStore();
   const { getCurrentTime, getDayBounds, formatDateOnly } = useDateFormatting();
@@ -398,7 +393,6 @@ function MediaDetails() {
     remainingChars,
   } = calculations;
 
-  const isOwn = isOwnTitle(mediaDocument?.contentId);
   const percentRemaining =
     totalCharCount > 0 ? Math.max(0, 100 - readingPercentage) : 0;
 
@@ -438,30 +432,6 @@ function MediaDetails() {
   const effectiveIsCompleted =
     !!mediaDocument?.isCompleted || shouldAutoCompleteMedia;
 
-  // Status badge shown on the Media Details card. Falls back to the presence of
-  // logs so untouched media reads "Not started" instead of "In progress".
-  const statusBadge: { label: string; className: string } = (() => {
-    if (effectiveIsCompleted)
-      return { label: 'Completed', className: 'badge-success' };
-
-    switch (mediaDocument?.mediaStatus) {
-      case 'dropped':
-        return { label: 'Dropped', className: 'badge-error' };
-      case 'paused':
-        return { label: 'Paused', className: 'badge-warning' };
-      case 'planning':
-        return { label: 'Planning', className: 'badge-info' };
-      case 'in_progress':
-        return {
-          label: repeatingLabel(mediaDocument) ?? 'In progress',
-          className: 'badge-outline',
-        };
-      default:
-        return logsArray.length > 0
-          ? { label: 'In progress', className: 'badge-outline' }
-          : { label: 'Not started', className: 'badge-ghost' };
-    }
-  })();
   const useCurrentVolumeProgress =
     isVolumeBasedMedia && currentVolumeCharCount > 0;
   const progressCharsRead = isVolumeBasedMedia
@@ -512,12 +482,8 @@ function MediaDetails() {
     shouldAutoCompleteMedia,
   ]);
 
-  // Get difficulty info
-  const difficultyInfo = jitenLevel(mediaDocument?.jiten?.mainDeck.difficulty);
-
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
-  const igdbGameUrl = mediaDocument?.type === 'game' ? igdbLink(mediaDocument) : null;
 
   const episodeProgressPercentage =
     totalEpisodeCount > 0
@@ -675,345 +641,19 @@ function MediaDetails() {
   return (
     <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
+        <div className="mb-6 space-y-6 empty:hidden">
+          {mediaDocument && (
+            <RelatedTitles
+              // The next title starts with short lists.
+              key={`${mediaDocument.type}:${mediaDocument.contentId}`}
+              type={mediaDocument.type}
+              contentId={mediaDocument.contentId}
+              blurAdult={currentUser?.settings?.blurAdultContent ?? true}
+            />
+          )}
+        </div>
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6">
           <div className="space-y-6 min-w-0">
-            <div className="card surface">
-              <div className="card-body">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-                  <h2 className="card-title text-xl flex items-center gap-2 mb-0">
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    Media Details
-                  </h2>
-
-                  {mediaDocument && (
-                    <div className="flex flex-col gap-1 sm:items-end">
-                      <div
-                        className={
-                          mediaDocument.isCompleted && mediaDocument.completedAt
-                            ? 'tooltip tooltip-bottom sm:tooltip-left before:max-w-[calc(100vw-2rem)] before:whitespace-normal before:break-words'
-                            : ''
-                        }
-                        data-tip={
-                          mediaDocument.isCompleted && mediaDocument.completedAt
-                            ? `Completed at ${formatDateOnly(
-                                new Date(mediaDocument.completedAt)
-                              )}`
-                            : undefined
-                        }
-                      >
-                        <span
-                          className={`badge ${statusBadge.className} ${
-                            effectiveIsCompleted && mediaDocument.completedAt
-                              ? 'cursor-help'
-                              : ''
-                          }`}
-                        >
-                          {statusBadge.label}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="font-medium text-base-content/70 min-w-20">
-                      Type:
-                    </span>
-                    <div className="badge badge-primary badge-lg capitalize font-medium">
-                      {mediaDocument?.type === 'vn'
-                        ? 'visual novel'
-                        : mediaDocument?.type === 'game'
-                          ? 'video game'
-                          : mediaDocument?.type === 'light-novel'
-                            ? 'light novel'
-                            : mediaDocument?.type || mediaType}
-                    </div>
-                  </div>
-
-                  {difficultyInfo && (
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium text-base-content/70 min-w-20">
-                        Difficulty:
-                      </span>
-                      <div
-                        className="badge badge-lg gap-2"
-                        style={{
-                          backgroundColor: difficultyInfo.color,
-                          color: 'white',
-                        }}
-                      >
-                        <div className="w-2 h-2 rounded-full bg-white/80"></div>
-                        <span>{difficultyInfo.name}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {mediaDocument?.type === 'vn' && <VnNextRoute mediaId={mediaDocument.contentId} />}
-
-                  {(mediaType === 'anime' || mediaType === 'tv show') && (
-                    <>
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium text-base-content/70 min-w-20">
-                          Episodes:
-                        </span>
-                        <span>{mediaDocument?.episodes ?? 'Unknown'}</span>
-                      </div>
-                      {mediaType === 'anime' && (
-                        <div className="flex items-center gap-3">
-                          <span className="font-medium text-base-content/70 min-w-20">
-                            Duration:
-                          </span>
-                          <span>
-                            {mediaDocument?.episodeDuration &&
-                            mediaDocument.episodeDuration >= 60
-                              ? `${Math.floor(mediaDocument.episodeDuration / 60)}h `
-                              : ''}
-                            {mediaDocument?.episodeDuration &&
-                            mediaDocument.episodeDuration % 60 > 0
-                              ? `${mediaDocument.episodeDuration % 60}m`
-                              : 'Unknown'}
-                          </span>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {mediaType === 'book' && (
-                    <>
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium text-base-content/70 min-w-20">
-                          Pages:
-                        </span>
-                        <span>{mediaDocument?.pageCount ?? 'Unknown'}</span>
-                      </div>
-                      {mediaDocument?.authors &&
-                        mediaDocument.authors.length > 0 && (
-                          <div className="flex items-center gap-3">
-                            <span className="font-medium text-base-content/70 min-w-20">
-                              Authors:
-                            </span>
-                            <span>{mediaDocument.authors.join(', ')}</span>
-                          </div>
-                        )}
-                      {mediaDocument?.publishedDate && (
-                        <div className="flex items-center gap-3">
-                          <span className="font-medium text-base-content/70 min-w-20">
-                            Published:
-                          </span>
-                          <span>{mediaDocument.publishedDate}</span>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {(mediaType === 'manga' || mediaType === 'light-novel') && (
-                    <>
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium text-base-content/70 min-w-20">
-                          Volumes:
-                        </span>
-                        <span>{mediaDocument?.volumes ?? 'Unknown'}</span>
-                      </div>
-                      {mediaType === 'manga' && (
-                        <div className="flex items-center gap-3">
-                          <span className="font-medium text-base-content/70 min-w-20">
-                            Chapters:
-                          </span>
-                          <span>{mediaDocument?.chapters ?? 'Unknown'}</span>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {totalCharCount > 0 && (
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium text-base-content/70 min-w-20">
-                        Characters:
-                      </span>
-                      <span>
-                        {numberWithCommas(totalCharCount)}
-                      </span>
-                    </div>
-                  )}
-
-                  {!isOwn && <div className="divider my-4"></div>}
-
-                  <div hidden={isOwn}>
-                    <h3 className="font-semibold text-base-content/70 mb-3 flex items-center gap-2">
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.102m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-                        />
-                      </svg>
-                      External Links
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {(mediaDocument?.type === 'anime' ||
-                        mediaDocument?.type === 'manga' ||
-                        mediaDocument?.type === 'light-novel') && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={`https://anilist.co/${
-                            mediaDocument?.type === 'anime' ? 'anime' : 'manga'
-                          }/${mediaDocument?.contentId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          AniList
-                        </a>
-                      )}
-                      {mediaDocument?.contentId?.startsWith('tvmaze-') && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={`https://www.tvmaze.com/shows/${mediaDocument.contentId.slice('tvmaze-'.length)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          TVmaze
-                        </a>
-                      )}
-                      {mediaDocument?.type === 'vn' && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={`https://vndb.org/${mediaDocument?.contentId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                            />
-                          </svg>
-                          VNDB
-                        </a>
-                      )}
-                      {mediaDocument?.type === 'book' &&
-                        mediaDocument?.contentId?.startsWith('gbooks-') && (
-                          <a
-                            className="btn btn-outline btn-sm gap-2"
-                            href={`https://books.google.com/books?id=${mediaDocument.contentId.replace(
-                              /^gbooks-/,
-                              ''
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                              />
-                            </svg>
-                            Google Books
-                          </a>
-                        )}
-                      {mediaDocument?.type === 'book' &&
-                        mediaDocument?.contentId?.startsWith('olib-') && (
-                          <a
-                            className="btn btn-outline btn-sm gap-2"
-                            href={`https://openlibrary.org/works/${mediaDocument.contentId.replace(
-                              /^olib-/,
-                              ''
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <BookOpen className="size-4" />
-                            Open Library
-                          </a>
-                        )}
-                      {igdbGameUrl && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={igdbGameUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          IGDB
-                        </a>
-                      )}
-                      {mediaDocument?.type === 'video' && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={`https://www.youtube.com/channel/${mediaDocument?.contentId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <svg
-                            className="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                          </svg>
-                          YouTube
-                        </a>
-                      )}
-                      {mediaDocument?.jiten?.mainDeck && (
-                        <a
-                          className="btn btn-outline btn-sm gap-2"
-                          href={`https://jiten.moe/decks/media/${mediaDocument.jiten.mainDeck.deckId}/detail`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                            />
-                          </svg>
-                          Jiten
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {mediaDocument && (
               <SavedLines media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
             )}
@@ -1990,16 +1630,6 @@ function MediaDetails() {
                 )}
               </div>
             </div>
-
-            {mediaDocument && (
-              <RelatedTitles
-                // The next title starts with short lists.
-                key={`${mediaDocument.type}:${mediaDocument.contentId}`}
-                type={mediaDocument.type}
-                contentId={mediaDocument.contentId}
-                blurAdult={currentUser?.settings?.blurAdultContent ?? true}
-              />
-            )}
           </div>
         </div>
       </div>

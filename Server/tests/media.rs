@@ -198,6 +198,11 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     assert_eq!(types(&found["relations"]), ["light-novel", "movie", "anime"]);
     assert_eq!(ids(&found["recommendations"], "contentId"), ["2"], "a title that the users vote down does not show");
     assert_eq!(found["recommendations"][0]["votes"], 40);
+    assert_eq!(found["facts"], json!({
+        "score": 82.0, "votes": null, "format": "tv", "status": "finished", "season": "summer", "year": 2020,
+        "source": "light_novel", "minutes": null, "genres": ["Drama"], "tags": ["Cats"], "makers": ["Neko Studio"],
+        "directors": ["Taro Neko"], "writers": [],
+    }), "a spoiler does not show");
     // The user has the movie as an anime.
     let movie = json!({ "type": "anime", "episodes": 1, "mediaId": "30", "mediaData": { "contentTitleNative": "猫の映画" } });
     add(&app, movie).await;
@@ -210,8 +215,13 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     let first = &found["relations"][0];
     assert_eq!((&first["contentId"], &first["isUnofficial"], &first["isAdultImage"]), (&json!("v2"), &json!(true), &json!(true)));
     assert_eq!(found["recommendations"], json!([]));
+    assert_eq!(found["facts"], json!({
+        "score": 75.5, "votes": 100, "format": null, "status": "finished", "season": null, "year": 2004,
+        "source": null, "minutes": 3000, "genres": ["Drama"], "tags": ["Cats"], "makers": ["Neko Soft"],
+        "directors": [], "writers": [],
+    }));
 
-    let nothing = json!({ "relations": [], "recommendations": [] });
+    let nothing = json!({ "relations": [], "recommendations": [], "facts": null });
     assert_eq!(get(&app, "/media/anime/999/related").await, nothing);
     sources.set_down(true);
     assert_eq!(get(&app, "/media/book/olib-OL5W/related").await, nothing, "only AniList and VNDB have relations");
