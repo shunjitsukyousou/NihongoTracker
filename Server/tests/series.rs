@@ -94,3 +94,38 @@ async fn the_speed_has_only_the_first_read() {
     let title = &get(&app, "/series/book/abc").await["titles"][0];
     assert_eq!((&title["firstReadSpeed"], &title["total"]["chars"]), (&json!(6000), &json!(79000)));
 }
+
+#[tokio::test]
+async fn offers_the_sequel_of_a_title() {
+    let (sources, app) = start().await;
+    let next = |kind: &'static str, id: &'static str| {
+        let app = app.clone();
+        async move { get(&app, &format!("/series/{kind}/{id}/next")).await }
+    };
+    let set = |id: &'static str, status: &'static str| {
+        let app = app.clone();
+        async move { call(&app, "POST", "/users/media/status", json!({ "type": "anime", "mediaId": id, "status": status })).await }
+    };
+    let found = next("anime", "1").await;
+    assert_eq!((found.as_array().unwrap().len(), &found[0]["contentId"]), (1, &json!("2")), "a movie and a song are no sequels");
+    assert_eq!((&found[0]["isOut"], &found[0]["released"], &found[0]["mediaStatus"]), (&json!(true), &json!("2022-04"), &Value::Null));
+    assert_eq!(next("anime", "2").await, json!([]));
+
+    set("2", "planning").await;
+    assert_eq!(next("anime", "1").await[0]["mediaStatus"], "planning");
+    set("2", "completed").await;
+    assert_eq!(next("anime", "1").await, json!([]));
+
+    // A book has only the series of the owner.
+    for (id, year) in [("b1", 2001), ("b2", 2003), ("b3", 2002)] {
+        let media = json!({ "contentTitleNative": id, "publishedDate": year.to_string() });
+        add(&app, json!({ "type": "book", "time": 30, "mediaId": id, "mediaData": media })).await;
+        call(&app, "POST", "/users/media/status", json!({ "type": "book", "mediaId": id, "status": "planning" })).await;
+        call(&app, "POST", "/series/book/b1/titles", json!({ "type": "book", "mediaId": id })).await;
+    }
+    let found = next("book", "b1").await;
+    assert_eq!(found.as_array().unwrap().iter().map(|title| title["contentId"].as_str().unwrap()).collect::<Vec<_>>(), ["b3"]);
+
+    sources.set_down(true);
+    assert_eq!(next("vn", "v9").await, json!([]), "a source that does not answer gives no offer");
+}

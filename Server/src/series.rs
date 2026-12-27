@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::covers;
@@ -90,7 +90,7 @@ impl Choices {
     }
 
     /// The other titles that the owner put into one series with a title.
-    fn mates<'a>(&'a self, place: &str) -> impl Iterator<Item = &'a String> {
+    pub fn mates<'a>(&'a self, place: &str) -> impl Iterator<Item = &'a String> {
         let group = self.group(place).map(String::from);
         self.0.iter().filter(move |(_, choice)| group.is_some() && choice.group == group).map(|(place, _)| place)
     }
@@ -305,9 +305,45 @@ pub fn remove(store: &mut Store, title: &Ref) -> Result<()> {
     save(store, vec![Choice { title: title.clone(), group: None, is_removed: true }])
 }
 
+/// Tells whether a title is out on a day. A date without a day or a month counts when its month or year is over.
+pub fn is_out(released: &str, today: NaiveDate) -> bool {
+    let today = today.to_string();
+    let part = today.get(..released.len()).unwrap_or(&today);
+    released < part || (released == part && released.len() == today.len())
+}
+
+/// The sequels of a title that the source knows.
+pub fn sequels(place: &str, nodes: &Nodes) -> BTreeSet<String> {
+    let relations = nodes.get(place).into_iter().flatten().flat_map(|node| &node.relations);
+    relations.filter(|(relation, _)| relation == "sequel").map(|(_, other)| other.clone()).collect()
+}
+
+/// The titles that the owner can start after a title, the first release first. A title that the owner
+/// started, finished, or dropped, or took out of the series, is not one.
+pub fn to_start(store: &Store, mut titles: Vec<Title>, choices: &Choices, today: NaiveDate) -> Vec<Value> {
+    titles.sort_by_key(|title| (title.released.is_none(), title.released.clone(), title.place.clone()));
+    let open = titles.into_iter().filter(|title| !choices.is_removed(&title.place)).filter_map(|mut title| {
+        own_type(store, &mut title.card);
+        let key = key(title.card["type"].as_str()?, title.card["contentId"].as_str()?);
+        let status = store.document(Kind::MediaStatus, &key).map_or(&Value::Null, |status| &status["status"]);
+        if !status.is_null() && status != "planning" && status != "paused" {
+            return None;
+        }
+        covers::apply_to_card(store, &mut title.card);
+        title.card["mediaStatus"] = status.clone();
+        title.card["isOut"] = json!(title.released.as_deref().is_some_and(|released| is_out(released, today)));
+        title.card["released"] = json!(title.released);
+        Some(title.card)
+    });
+    open.collect()
+}
+
 /// A title that no source of relations has, such as a book.
 pub fn plain_title(place: String, media: &Value) -> Title {
-    let released = media["airingStartDate"].as_str().map(String::from).or(media["releaseYear"].as_i64().map(|year| year.to_string()));
+    // A moment has the time after its day.
+    let date = ["airingStartDate", "publishedDate"].iter().filter_map(|field| media[*field].as_str()).find(|date| !date.is_empty());
+    let day = date.map(|date| date.split('T').next().unwrap_or(date).to_string());
+    let released = day.or(media["releaseYear"].as_i64().map(|year| year.to_string()));
     Title { place, card: card(media), released }
 }
 
@@ -349,6 +385,16 @@ mod tests {
         assert_eq!(places(&walk("1", &nodes, &none)), ["1", "3"]);
         assert_eq!(places(&walk("2", &nodes, &none)), ["2"], "the main story does not count for the spin-off");
         assert_eq!(places(&walk("3", &nodes, &none)), ["1", "3"]);
+    }
+
+    #[test]
+    fn knows_if_a_title_is_out() {
+        let today = NaiveDate::from_ymd_opt(2026, 5, 10).unwrap();
+        for (released, expected) in [
+            ("2026-05-10", true), ("2026-05-11", false), ("2026-04", true), ("2026-05", false), ("2025", true), ("2026", false),
+        ] {
+            assert_eq!(is_out(released, today), expected, "{released}");
+        }
     }
 
     #[test]
