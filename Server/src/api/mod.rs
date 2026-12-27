@@ -629,6 +629,7 @@ fn api() -> Router<App> {
         .route("/users/{name}/recentlogs", get(logs::recent))
         .route("/users/{name}/stats", get(statistics::report))
         .route("/users/{name}/genres", get(statistics::genres))
+        .route("/users/{name}/makers", get(statistics::makers))
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/story", get(statistics::story))

@@ -253,7 +253,13 @@ pub async fn save_update(State(app): State<App>, Path((kind, id)): Path<(String,
     let kind = parse_type(&kind).map_err(|_| not_found())?;
     let expired = || ApiError::new("media.updateExpired", 409, "Read the info of this title again");
     let newer = app.library.update_of(kind, &id).ok_or_else(expired)?;
-    title_update::save(&mut app.store(), kind, &id, &newer)?;
+    {
+        let mut store = app.store();
+        title_update::save(&mut store, kind, &id, &newer)?;
+        // Without its record, the app reads the makers of the title again.
+        store.apply(vec![Change::Delete(Kind::TitleMakers, status::key(kind, &id))])?;
+    }
+    app.repair_soon();
     Ok(StatusCode::NO_CONTENT)
 }
 

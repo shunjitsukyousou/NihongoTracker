@@ -144,3 +144,18 @@ test('shows the numbers of a period by type, with filters', async ({ page, reque
   await tabs.getByRole('button', { name: 'Timeline' }).click();
   await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('本');
 });
+
+test('shows the makers with the most time', async ({ page, request }) => {
+  const book = (id: string, name: string, authors: string[]) => ({ mediaId: id, mediaData: { contentTitleNative: name, authors } });
+  await addLog(request, { type: 'book', time: 60, ...book('b1', '猫の本', ['猫太郎']) });
+  await addLog(request, { type: 'book', time: 30, ...book('b2', '犬の本', ['猫太郎', '犬次郎']) });
+  await addLog(request, { type: 'vn', time: 90, mediaId: 'v1', mediaData: { contentTitleNative: '物語' } });
+  await page.goto('/user/learner/stats?tab=makers');
+  await expect(page.getByText('No title with a known studio in this period.')).toBeVisible();
+  await expect(page.getByText(/^The makers of 1 title are still missing/)).toBeVisible();
+  await page.getByRole('group', { name: 'Makers' }).getByRole('button', { name: 'Writers' }).click();
+  const writers = page.getByRole('region', { name: 'Writers' });
+  await expect(writers.getByRole('button')).toHaveText([/猫太郎1.5 h2 titles/, /犬次郎30 min1 title/]);
+  await writers.getByRole('button', { name: /猫太郎/ }).click();
+  await expect(writers.getByRole('list').nth(1).getByRole('listitem')).toHaveText([/猫の本1 h/, /犬の本30 min/]);
+});

@@ -7,6 +7,7 @@ use super::{description, items, request, text, title, Failure, Related, Sources}
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
+use crate::makers;
 use crate::media::card;
 use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
@@ -73,6 +74,10 @@ const TASTE_FIELDS: &str = "
   genres
   tags { id name rank category isMediaSpoiler isGeneralSpoiler isAdult }
   staff(perPage: 25, sort: [RELEVANCE, ID]) { edges { role node { id name { full } } } }
+  studios(isMain: true) { nodes { id name isAnimationStudio } }";
+const MAKER_FIELDS: &str = "
+  id
+  staff(perPage: 25, sort: [RELEVANCE, ID]) { edges { role node { id name { full native } } } }
   studios(isMain: true) { nodes { id name isAnimationStudio } }";
 const MEDIA_FIELDS: &str = "
   type
@@ -240,16 +245,43 @@ fn plain_role(role: &str) -> String {
     plain.trim().to_string()
 }
 
+/// The IDs start with `a`, so they never match the IDs of VNDB.
+fn staff_id(node: &Value) -> String {
+    format!("as{}", node["id"])
+}
+
+fn studio_id(node: &Value) -> String {
+    format!("ast{}", node["id"])
+}
+
+/// The makers of a title for its record. AniList gives no voice actors in lists.
+pub fn makers(media: &Value) -> Vec<Value> {
+    let mut found = Vec::new();
+    for studio in items(&media["studios"]["nodes"]).filter(|studio| studio["isAnimationStudio"] == true) {
+        makers::add(&mut found, makers::maker("studio", &studio_id(studio), text(studio, "name").unwrap_or_default(), None));
+    }
+    for edge in items(&media["staff"]["edges"]) {
+        let role = plain_role(edge["role"].as_str().unwrap_or_default());
+        let (node, names) = (&edge["node"], &edge["node"]["name"]);
+        for (own, roles) in [("writer", &WRITERS[..]), ("director", &DIRECTORS[..])] {
+            if roles.contains(&role.as_str()) {
+                let name = text(names, "full").unwrap_or_default();
+                makers::add(&mut found, makers::maker(own, &staff_id(node), name, text(names, "native").map(str::trim)));
+            }
+        }
+    }
+    found
+}
+
 /// The features of a title for the recommendations. Spoiler tags are not in it, because the app
-/// shows features as reasons. AniList gives no voice actors in lists. The IDs start with `a`, so
-/// they never match the IDs of VNDB.
+/// shows features as reasons. AniList gives no voice actors in lists.
 pub fn features(media: &Value) -> Features {
     let name = |value: &Value| value["name"].as_str().unwrap_or_default().to_string();
     let people = |roles: &[&str]| {
         let mut found: Vec<Feature> = Vec::new();
         for edge in items(&media["staff"]["edges"]) {
             let Some(full) = text(&edge["node"]["name"], "full") else { continue };
-            let id = format!("as{}", edge["node"]["id"]);
+            let id = staff_id(&edge["node"]);
             let has_role = edge["role"].as_str().is_some_and(|role| roles.contains(&plain_role(role).as_str()));
             if has_role && !found.iter().any(|person| person.id == id) {
                 found.push(Feature { id, name: full.into(), w: 1.0 });
@@ -277,7 +309,7 @@ pub fn features(media: &Value) -> Features {
         writers: people(&WRITERS),
         directors: people(&DIRECTORS),
         seiyuu: Vec::new(),
-        developers: studios.map(|studio| Feature { id: format!("ast{}", studio["id"]), name: name(studio), w: 1.0 }).collect(),
+        developers: studios.map(|studio| Feature { id: studio_id(studio), name: name(studio), w: 1.0 }).collect(),
     }
 }
 
@@ -333,6 +365,14 @@ impl Sources {
         let query = format!("query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ {TASTE_FIELDS} }} }} }}");
         let data = self.graphql(&query, json!({ "ids": ids })).await?;
         Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), features(media))).collect())
+    }
+
+    /// The makers of titles by ID. One request can have at most `PAGE_SIZE` IDs.
+    pub async fn anilist_makers(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Vec<Value>)>, Failure> {
+        let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+        let query = format!("query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ {MAKER_FIELDS} }} }} }}");
+        let data = self.graphql(&query, json!({ "ids": ids })).await?;
+        Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), makers(media))).collect())
     }
 
     pub async fn anilist_related(&self, id: u32) -> std::result::Result<Related, Failure> {

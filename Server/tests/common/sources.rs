@@ -105,6 +105,23 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             let is_known = body["variables"]["ids"][0] == 1;
             json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
         }
+        // The makers of the anime 1. Its writer also wrote the VN v1, with another ID.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("full native")) => {
+            let staff = |id: i64, role: &str, full: &str, native: &str| {
+                json!({ "role": role, "node": { "id": id, "name": { "full": full, "native": native } } })
+            };
+            let media = json!({
+                "id": 1,
+                "staff": { "edges": [
+                    staff(7, "Script (eps 1-3)", "Neko Tarou", "猫 太郎"),
+                    staff(8, "Director", "Inu Jirou", "犬次郎"),
+                    staff(9, "Key Animation", "Tori", "鳥"),
+                ] },
+                "studios": { "nodes": [{ "id": 3, "name": "Neko Studio", "isAnimationStudio": true }] },
+            });
+            let is_known = body["variables"]["ids"].as_array().is_some_and(|ids| ids.contains(&json!(1)));
+            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+        }
         "/anilist" => {
             let variables = &body["variables"];
             let manga = |id, format| {
@@ -147,6 +164,26 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 vn
             };
             json!({ "results": [{ "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)] }] })
+        }
+        // The makers. One person wrote and directed both VNs, with another name in v2.
+        "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("developers.original")) => {
+            let text = body["filters"].to_string();
+            let person = |id: &str, name: &str, original: &str| json!({ "id": id, "name": name, "original": original });
+            let details = |id: &str| {
+                let name = if id == "v1" { "猫太郎" } else { "ねこ" };
+                let member = |role: &str| {
+                    let mut member = person("s5", "Neko Tarou", name);
+                    member["role"] = json!(role);
+                    member
+                };
+                json!({
+                    "id": id, "staff": [member("scenario"), member("director"), member("scenario"), member("art")],
+                    "developers": [person("p1", "Neko Soft", "猫ソフト")],
+                    "va": [{ "staff": person("s1", "Voice", "声") }, { "staff": person("s1", "Voice", "声") }],
+                })
+            };
+            let ids = ["v1", "v2"].into_iter().filter(|id| text.contains(&format!("\"{id}\"")));
+            json!({ "results": ids.map(details).collect::<Vec<_>>() })
         }
         "/vndb/vn" => {
             let text = body["filters"].to_string();

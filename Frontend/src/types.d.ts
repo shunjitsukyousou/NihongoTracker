@@ -509,6 +509,29 @@ export interface IWrappedMedia {
 /** What a card needs to show a title. */
 export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
+export type TimedTitle = TitleCard & { time: number };
+
+/** A studio or a person. One with several names has the name with the most time. */
+export interface IMaker {
+  id: number;
+  name: string;
+  original: string | null;
+  minutes: number;
+  titleCount: number;
+  /** The titles with the most time. */
+  titles: TimedTitle[];
+}
+
+/** The answer of `GET /users/:username/makers`. The makers with the most time come first. */
+export interface IMakerReport {
+  studios: IMaker[];
+  writers: IMaker[];
+  directors: IMaker[];
+  voices: IMaker[];
+  /** The titles whose makers the app did not read yet. */
+  waiting: number;
+}
+
 /** The answer of `GET /users/:username/genres`. Times are in minutes. */
 export interface IGenreReport {
   /** The longest time first. A title counts in full for each of its genres. */
@@ -517,7 +540,7 @@ export interface IGenreReport {
     minutes: number;
     titleCount: number;
     /** The titles with the most time. */
-    top: (TitleCard & { time: number })[];
+    top: TimedTitle[];
     days: { day: string; minutes: number }[];
   }[];
   /** The time of the titles with a genre, each one time. */

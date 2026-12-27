@@ -17,6 +17,7 @@ mod kept_covers;
 mod languages;
 mod log_check;
 mod log_times;
+mod makers;
 mod media;
 mod move_logs;
 mod nicknames;
