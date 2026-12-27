@@ -34,10 +34,11 @@ const lengthText = (length?: number) => (length ? String(length) : '');
 export default function OwnTitleModal({ media, initialName = '', initialType, onClose, onSaved }: OwnTitleModalProps) {
   const queryClient = useQueryClient();
   const languages = useImmersionLanguages();
-  const [type, setType] = useState<OwnType>((media?.type ?? initialType) === 'book' ? 'book' : 'vn');
+  const [type, setType] = useState<OwnType | 'reading'>(media?.type === 'reading' ? 'reading' : (media?.type ?? initialType) === 'book' ? 'book' : 'vn');
   const [name, setName] = useState(media?.title.contentTitleNative ?? initialName.trim());
   const [characters, setCharacters] = useState(lengthText(media?.characters));
   const [pages, setPages] = useState(lengthText(media?.pageCount));
+  const [author, setAuthor] = useState(media?.authors?.join(', ') ?? '');
   const [language, setLanguage] = useState(media?.originalLanguage || languages[0]);
   const [cover, setCover] = useState<{ picture: Blob; url: string } | null>(null);
   const [coverError, setCoverError] = useState('');
@@ -49,6 +50,7 @@ export default function OwnTitleModal({ media, initialName = '', initialType, on
     characters: readLength(characters),
     pageCount: type === 'book' ? readLength(pages) : null,
     language,
+    ...(type === 'reading' && { author }),
   };
   const lengthError = (length: number | null | undefined) =>
     submitted && length === undefined ? 'Enter a whole number above 0.' : undefined;
@@ -121,6 +123,20 @@ export default function OwnTitleModal({ media, initialName = '', initialType, on
             />
           )}
         </Field>
+        {type === 'reading' && (
+          <Field label="Author" aside="optional">
+            {(id) => (
+              <input
+                id={id}
+                className="input w-full focus:input-primary"
+                value={author}
+                maxLength={300}
+                lang={textLang(author, language)}
+                onChange={(event) => setAuthor(event.target.value)}
+              />
+            )}
+          </Field>
+        )}
         <div className="grid gap-x-3 sm:grid-cols-2">
           <Field label="Characters" aside="optional" error={lengthError(values.characters)}>
             {(id) => (

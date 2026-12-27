@@ -15,7 +15,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
-use crate::{backup, data_move, paths, problems, user, whats_new};
+use crate::{backup, data_move, paths, problems, reading_titles, user, whats_new};
 
 /// Reads a setting from the environment. Empty values count as missing.
 pub fn setting(name: &str) -> Option<String> {
@@ -101,6 +101,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
         Ok(zone) => user::take_time_zone(&mut store, &zone, chrono::Utc::now()).map_err(|error| error.to_string())?,
         Err(error) => problems::report(format!("Could not read the time zone of the computer: {error}")),
     }
+    reading_titles::add_missing(&mut store).map_err(|error| error.to_string())?;
     // Nothing is new for somebody who never had an older version.
     if is_first_start {
         whats_new::mark_seen(&mut store, problems::version()).map_err(|error| error.to_string())?;

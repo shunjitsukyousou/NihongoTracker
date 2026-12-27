@@ -14,6 +14,7 @@ use crate::library::has_language;
 use crate::log::{is_id, new_id, next_moment, parse_date, Log, ANKI, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
+use crate::reading_titles::{self, Typed, READING};
 use crate::status;
 use crate::store::{Change, Kind, Store};
 use crate::title_match::Wanted;
@@ -394,6 +395,26 @@ fn celebration(store: &Store, log: &Log, level_before: i64, stem_xp: i64) -> Val
     result
 }
 
+fn with_author(mut title: Value, body: &Value) -> Value {
+    if let Some(author) = body["mediaAuthor"].as_str() {
+        reading_titles::set_author(&mut title, author);
+    }
+    title
+}
+
+/// Saves another author for a title of free reading that the owner logs again.
+fn new_author(store: &Store, log: &Log, body: &Value) -> Option<Change> {
+    let id = log.media_id.as_deref().filter(|_| log.kind == READING)?;
+    let saved = store.document(Kind::OwnTitle, id)?;
+    let title = with_author(saved.clone(), body);
+    (title["authors"] != saved["authors"]).then(|| Change::Put(Kind::OwnTitle, id.into(), title))
+}
+
+/// The name that a request has for a log without a title.
+fn typed_text(body: &Value) -> Option<String> {
+    text(body, "mediaTitle").or_else(|| text(body, "description"))
+}
+
 pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body) -> Result<Json<Value>> {
     let key = headers.get("idempotency-key").map(|key| key.to_str().unwrap_or_default().to_string());
     if key.as_deref().is_some_and(|key| {
@@ -411,6 +432,14 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let answers = match text(&body, "mediaId") {
         Some(id) => Answers::ask(&app, &kind, &id, &body["mediaData"]).await,
         None => Answers::default(),
+    };
+    let typed = match kind == READING && text(&body, "mediaId").is_none() {
+        true => Typed::new(typed_text(&body).as_deref().unwrap_or_default(), body["mediaLink"].as_str()),
+        false => None,
+    };
+    let page = match typed.as_ref().and_then(Typed::link) {
+        Some(link) => app.read_link(link).await,
+        None => None,
     };
     let mut store = app.store();
     // The same request can arrive twice while the source answers.
@@ -445,16 +474,33 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     set_amounts(&mut log, &body)?;
     set_moments(&mut log, &body)?;
     log.validate()?;
+    let known = typed.as_ref().and_then(|typed| typed.find(&store)).cloned();
+    if let Some(id) = known.as_ref().and_then(|title| title["contentId"].as_str()) {
+        reading_titles::attach(&mut log, id);
+    }
     log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
 
     let title = log.media_id.as_deref().map(|id| LogTitle::new(&store, &log.kind, id, answers, &body["mediaData"]));
-    let title = title.unwrap_or_default();
+    let mut title = title.unwrap_or_default();
     // A client that knows no languages, such as an older app, sends none.
     let language = match languages::read(&body)? {
         Some(code) => code,
         None => languages::for_new_log(&store, log.media_id.as_deref(), title.media.as_ref()),
     };
+    let mut of_page = Vec::new();
+    if let Some(typed) = typed {
+        let own = known.unwrap_or_else(|| {
+            let new = with_author(typed.title(&language), &body);
+            title.change = Some(Change::PutMedia(new.clone()));
+            title.media = Some(new.clone());
+            new
+        });
+        reading_titles::attach(&mut log, own["contentId"].as_str().unwrap_or_default());
+        if let Some((page, picture)) = page {
+            of_page = reading_titles::after_reading(&store, &with_author(own, &body), &page.name, picture.as_deref());
+        }
+    }
     log.language = languages::stored(language);
     title.mark(&mut log);
     let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), title.difficulty());
@@ -468,6 +514,9 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), title.media.as_ref()));
     changes.extend(show_again(&store, &log));
     changes.extend(title.change);
+    // These come after the new title, because they change it.
+    changes.extend(new_author(&store, &log, &body));
+    changes.extend(of_page);
     store.apply(changes)?;
 
     let mut result = serde_json::to_value(&log)?;
@@ -554,7 +603,8 @@ pub(super) fn save_edits(
     changes.extend(unlogged_media(store, &before, &after));
     app.back_up_before(store, after.len())?;
     store.apply(changes)?;
-    Ok(after)
+    reading_titles::add_missing(store)?;
+    Ok(after.into_iter().map(|log| store.log(&log.id).cloned().unwrap_or(log)).collect())
 }
 
 /// Asks the sources when a request gives a saved log another title.
@@ -754,6 +804,7 @@ pub async fn restore(State(app): State<App>, Body(body): Body) -> Result<Json<Va
     let (changes, count) = deleted_logs::restore(&store, &ids, Utc::now())?;
     app.back_up_before(&store, count)?;
     store.apply(changes)?;
+    reading_titles::add_missing(&mut store)?;
     Ok(Json(json!({ "restoredCount": count })))
 }
 

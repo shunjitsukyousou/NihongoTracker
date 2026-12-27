@@ -30,6 +30,7 @@ import {
   BarChart3,
   BookOpen,
   ArrowRightLeft,
+  ExternalLink,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
@@ -416,6 +417,7 @@ function MediaDetails() {
       mediaDocument?.type === 'game' ||
       mediaDocument?.type === 'manga' ||
       mediaDocument?.type === 'light-novel' ||
+      mediaDocument?.type === 'reading' ||
       mediaDocument?.type === 'book') &&
     totalCharCount > 0 &&
     readingPercentage >= 100;
@@ -815,6 +817,23 @@ function MediaDetails() {
                           </span>
                           <span>{mediaDocument.publishedDate}</span>
                         </div>
+                      )}
+                    </>
+                  )}
+
+                  {mediaType === 'reading' && (
+                    <>
+                      {mediaDocument?.authors && mediaDocument.authors.length > 0 && (
+                        <div className="flex items-center gap-3">
+                          <span className="font-medium text-base-content/70 min-w-20">Author:</span>
+                          <span className="min-w-0 break-words">{mediaDocument.authors.join(', ')}</span>
+                        </div>
+                      )}
+                      {mediaDocument?.link && (
+                        <a className="btn btn-outline btn-sm gap-2" href={mediaDocument.link} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="h-4 w-4" />
+                          Open the page
+                        </a>
                       )}
                     </>
                   )}
@@ -1274,6 +1293,7 @@ function MediaDetails() {
                     mediaDocument?.type === 'game' ||
                     mediaDocument?.type === 'manga' ||
                     mediaDocument?.type === 'light-novel' ||
+                    mediaDocument?.type === 'reading' ||
                     mediaDocument?.type === 'book') &&
                     totalCharsRead > 0 && (
                       <div className="card surface hover:shadow-lg transition-shadow">
@@ -1311,6 +1331,7 @@ function MediaDetails() {
                     mediaDocument?.type === 'game' ||
                     mediaDocument?.type === 'manga' ||
                     mediaDocument?.type === 'light-novel' ||
+                    mediaDocument?.type === 'reading' ||
                     mediaDocument?.type === 'book') &&
                     progressTotalChars > 0 &&
                     !effectiveIsCompleted && (
@@ -1358,6 +1379,7 @@ function MediaDetails() {
                     mediaDocument?.type === 'game' ||
                     mediaDocument?.type === 'manga' ||
                     mediaDocument?.type === 'light-novel' ||
+                    mediaDocument?.type === 'reading' ||
                     mediaDocument?.type === 'book') &&
                     readingSpeed > 0 && (
                       <div className="card surface hover:shadow-lg transition-shadow">
@@ -1401,6 +1423,7 @@ function MediaDetails() {
                   mediaDocument?.type === 'game' ||
                   mediaDocument?.type === 'manga' ||
                   mediaDocument?.type === 'light-novel' ||
+                  mediaDocument?.type === 'reading' ||
                   mediaDocument?.type === 'book') &&
                   progressTotalChars > 0 &&
                   !effectiveIsCompleted && (

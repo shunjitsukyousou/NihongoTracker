@@ -3,7 +3,8 @@ import { isAxiosError } from 'axios';
 import { useDebounce } from './useDebounce';
 import { UNTITLED_TYPES } from '../utils/logTypes';
 import type { BookSource } from './useBookSource';
-import { searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
+import { isLink } from '../utils/readingLink';
+import { readLinkFn, searchMediaFn, searchYouTubeVideoFn } from '../api/trackerApi';
 import {
   SearchResultType,
   IMediaDescription,
@@ -132,6 +133,10 @@ export default function useSearch(
         } else {
           return []; // No results for non-YouTube video searches
         }
+      }
+
+      if (type === 'reading' && isLink(debouncedSearch)) {
+        return [{ ...(await readLinkFn(debouncedSearch.trim())), askedLink: debouncedSearch.trim() }];
       }
 
       // The server searches stored media and the live sources together.

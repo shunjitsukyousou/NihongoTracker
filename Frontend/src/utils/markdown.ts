@@ -18,6 +18,7 @@ export const MENTIONABLE_MEDIA_TYPES = [
   'movie',
   'tv show',
   'book',
+  'reading',
 ] as const;
 
 export type MentionableMediaType = (typeof MENTIONABLE_MEDIA_TYPES)[number];
