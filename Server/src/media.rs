@@ -74,14 +74,15 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
     known.ok_or_else(|| ApiError::new("immersionList.invalidMediaType", 400, "Invalid media type"))
 }
 
-/// The titles of the list statuses, media lists, favorites, texthooker sessions, forecasts,
+/// The titles of the list statuses, media lists, favorites, pinned characters, texthooker sessions, forecasts,
 /// nicknames, and own covers.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
     let statuses = statuses.filter_map(|status| reference(status, "type", "mediaId"));
     let lists = store.documents(Kind::MediaList).filter_map(|list| list["entries"].as_array()).flatten();
-    let favorites = store.documents(Kind::User).filter_map(|user| user["favorites"].as_array()).flatten();
+    let users = store.documents(Kind::User).flat_map(|user| [&user["favorites"], &user["favoriteCharacters"]]);
+    let favorites = users.filter_map(Value::as_array).flatten();
     let entries = lists.chain(favorites).filter_map(|entry| reference(entry, "mediaType", "mediaId"));
     let sessions = store.documents(Kind::TextSession).filter_map(|session| reference(session, "mediaType", "mediaId"));
     let forecasts = store.documents(Kind::Forecast).filter_map(|plan| reference(plan, "mediaType", "mediaId"));

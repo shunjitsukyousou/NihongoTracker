@@ -8,8 +8,10 @@ use tokio::time::timeout;
 use super::App;
 use crate::covers;
 use crate::error::{ApiError, Result};
+use crate::genres;
 use crate::library::{has_language, Ref};
 use crate::log::new_id;
+use crate::makers;
 use crate::media;
 use crate::sources::jiten;
 use crate::status::LISTED;
@@ -66,6 +68,9 @@ impl App {
             Err(_) => return None,
         };
         media["_id"] = json!(new_id());
+        if genres::is_waiting(&media) || makers::has_source(kind, id) {
+            self.repair_soon();
+        }
         Some(media)
     }
 

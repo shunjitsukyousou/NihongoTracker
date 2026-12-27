@@ -9,7 +9,7 @@ interface StatsTabsProps<Id extends string> {
 
 export default function StatsTabs<Id extends string>({ tabs, tab, onChange, label: name = 'Part of the statistics' }: StatsTabsProps<Id>) {
   return (
-    <div className="tabs tabs-border flex-nowrap border-b border-base-300" role="group" aria-label={name}>
+    <div className="tabs tabs-border flex-wrap border-b border-base-300" role="group" aria-label={name}>
       {tabs.map(({ id, label, shortLabel }) => (
         <button
           key={id}

@@ -19,6 +19,11 @@ export const PROFILE_WIDGETS: BlockMeta<ProfileWidgetId>[] = [
 
   },
   {
+    id: 'favoriteCharacters',
+    label: 'Favorite Characters',
+
+  },
+  {
     id: 'currentMedia',
     label: 'Current Content',
     description: 'Up to three works you have logged recently and have not finished, and up to three active STEM resources.',

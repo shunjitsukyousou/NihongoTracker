@@ -28,7 +28,6 @@ mod transfer;
 mod vn_routes;
 mod whats_new;
 
-use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -53,7 +52,7 @@ use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::kept_covers;
-use crate::library::{Library, Ref};
+use crate::library::Library;
 use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
@@ -125,7 +124,7 @@ pub struct App {
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
-    repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
+    repairing: Arc<tokio::sync::Mutex<repairs::Asked>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
     /// The version of the desktop app. `None` without it.
@@ -621,6 +620,8 @@ fn api() -> Router<App> {
         .route("/users/settings/home-layout", patch(settings::home_layout))
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
+        .route("/users/favorite-characters", get(media::favorite_characters).patch(media::arrange_favorite_characters))
+        .route("/users/favorite-characters/{id}", delete(media::unpin_character))
         .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/{name}/immersion-presence", get(devices::presence))
@@ -629,6 +630,8 @@ fn api() -> Router<App> {
         .route("/users/{name}/logs", get(logs::list))
         .route("/users/{name}/recentlogs", get(logs::recent))
         .route("/users/{name}/stats", get(statistics::report))
+        .route("/users/{name}/genres", get(statistics::genres))
+        .route("/users/{name}/makers", get(statistics::makers))
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/story", get(statistics::story))
@@ -707,6 +710,9 @@ fn api() -> Router<App> {
         .route("/own-titles", post(media::add_own_title))
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
+        .route("/media/vn/{id}/voices", get(media::voices))
+        .route("/media/{type}/{id}/characters", get(media::characters))
+        .route("/media/{type}/{id}/characters/{character}/favorite", put(media::pin_character))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
         .route(
             "/media/{type}/{id}/cover",

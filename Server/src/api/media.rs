@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
@@ -19,7 +20,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, kept_covers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -253,7 +254,13 @@ pub async fn save_update(State(app): State<App>, Path((kind, id)): Path<(String,
     let kind = parse_type(&kind).map_err(|_| not_found())?;
     let expired = || ApiError::new("media.updateExpired", 409, "Read the info of this title again");
     let newer = app.library.update_of(kind, &id).ok_or_else(expired)?;
-    title_update::save(&mut app.store(), kind, &id, &newer)?;
+    {
+        let mut store = app.store();
+        title_update::save(&mut store, kind, &id, &newer)?;
+        // Without its record, the app reads the makers of the title again.
+        store.apply(vec![Change::Delete(Kind::TitleMakers, status::key(kind, &id))])?;
+    }
+    app.repair_soon();
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -333,6 +340,51 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    Ok(Json(json!(*app.library.characters_of(kind, &id).await?)))
+}
+
+pub async fn favorite_characters(State(app): State<App>) -> Json<Value> {
+    Json(json!(favorite_characters::list(&app.store())))
+}
+
+pub async fn arrange_favorite_characters(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::arrange(&mut store, &body)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
+}
+
+pub async fn pin_character(
+    State(app): State<App>,
+    Path((kind, id, character)): Path<(String, String, String)>,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let characters = app.library.characters_of(kind, &id).await?;
+    let found = characters.iter().find(|item| item["characterId"] == character);
+    let found = found.ok_or_else(|| ApiError::new("favorites.unknownCharacter", 404, "This title has no such character"))?;
+    favorite_characters::pin(&mut app.store(), kind, &id, found)?;
+    // The profile shows the title of a pin, also when it has no log.
+    app.restore().await;
+    Ok(Json(json!(favorite_characters::list(&app.store()))))
+}
+
+pub async fn unpin_character(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::unpin(&mut store, &id)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
+}
+
+/// The voice actors of the characters of a VN, and where the owner heard them before.
+pub async fn voices(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let saved = makers::of_vn(&app.store(), &id);
+    let makers = match saved {
+        Some(makers) => Arc::new(makers),
+        None => app.library.vn_makers(&id).await?,
+    };
+    Ok(Json(makers::heard(&app.store(), &id, &makers)))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {

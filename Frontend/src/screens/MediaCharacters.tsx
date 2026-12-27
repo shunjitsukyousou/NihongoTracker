@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Navigate, useOutletContext } from 'react-router-dom';
-import { Check, Eye, EyeOff, Plus } from 'lucide-react';
+import { Navigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Eye, EyeOff, Headphones, Plus } from 'lucide-react';
+import { getVnVoicesFn } from '../api/vnRoutesApi';
 import { useUserDataStore } from '../store/userData';
 import {
   useVnEndings,
@@ -9,6 +11,8 @@ import {
   VN_ROUTE_TYPES,
   VN_SPOILER_LEVELS,
 } from '../hooks/useVnRoutes';
+import CharacterCard from '../components/characters/CharacterCard';
+import TitleCharacters from '../components/characters/TitleCharacters';
 import VnCharacterModal from '../components/vn/VnCharacterModal';
 import {
   VnEndingBadges,
@@ -35,7 +39,9 @@ import type {
   VnCharacterRole,
   VnRouteType,
 } from '../types';
+import { hasCharacters } from '../utils/characters';
 import { plural } from '../utils/plural';
+import { heardTitles } from '../utils/voices';
 import { ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../constants/labels';
 
 const CHARACTERS_GROUPS_LABELS = {
@@ -58,16 +64,32 @@ function firstRoute(routes: IVnRoute[]): IVnRoute | undefined {
 export default function MediaCharacters() {
   const { mediaDocument } = useOutletContext<OutletMediaContextType>();
   const { user } = useUserDataStore();
+  if (!mediaDocument) return <PageLoader />;
+  if (mediaDocument.type === 'vn') return <VnCharacters />;
+  if (!hasCharacters(mediaDocument.type, mediaDocument.contentId)) return <Navigate to=".." replace />;
+  return <TitleCharacters media={mediaDocument} blurAdult={user?.settings?.blurAdultContent ?? true} />;
+}
+
+function VnCharacters() {
+  const { mediaDocument } = useOutletContext<OutletMediaContextType>();
+  const { user } = useUserDataStore();
   const loggedIn = Boolean(user);
   const blurAdult = user?.settings?.blurAdultContent ?? true;
-  const isVn = mediaDocument?.type === 'vn';
-  const actions = useVnRoutes(isVn ? mediaDocument?.contentId : undefined);
+  const actions = useVnRoutes(mediaDocument?.contentId);
   const { data, isLoading, isError, refetch } = actions.query;
-  const endingActions = useVnEndings(isVn ? mediaDocument?.contentId : undefined);
+  const endingActions = useVnEndings(mediaDocument?.contentId);
   const endingsQuery = endingActions.query;
+  // The page works without the voices, so an error only hides them.
+  const voicesQuery = useQuery({
+    queryKey: ['vnVoices', mediaDocument?.contentId],
+    queryFn: () => getVnVoicesFn(mediaDocument!.contentId),
+    enabled: Boolean(mediaDocument),
+  });
 
   const [showSpoilers, setShowSpoilers] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  // A pin of the profile opens its character.
+  const [selectedId, setSelectedId] = useState(params.get('character'));
   const [endingsOpen, setEndingsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   /** The character that a new ending starts with. Undefined while the form is closed. */
@@ -113,7 +135,6 @@ export default function MediaCharacters() {
     setSelectedId(characterId);
   };
 
-  if (mediaDocument && !isVn) return <Navigate to=".." replace />;
   if (isLoading || !mediaDocument) return <PageLoader />;
 
   const characters = data?.characters ?? [];
@@ -150,49 +171,39 @@ export default function MediaCharacters() {
     const route = firstRoute(routesByCharacter.get(character.characterId) ?? []);
     const hasRoute = route && (showSpoilers || route.spoiler === 0);
     const endings = endingsByCharacter.get(character.characterId);
+    const heard = heardTitles(voicesQuery.data?.[character.characterId], showSpoilers);
     return (
       <li key={character.characterId} className="flex flex-col gap-1">
-        <button
-          type="button"
-          className="group flex w-full flex-col gap-2 text-left"
-          onClick={() => openCharacter(character.characterId, false)}
+        <CharacterCard
+          character={character}
+          language={mediaDocument.originalLanguage}
+          blurAdult={blurAdult}
+          onOpen={() => openCharacter(character.characterId, false)}
+          badges={
+            hasRoute && (
+              <>
+                <span className={`absolute left-2 top-2 ${VN_ROUTE_BADGE[route.type]}`}>
+                  {ROUTE_TYPE_LABELS[route.type]}
+                </span>
+                {route.completedByMe && (
+                  <span
+                    className="badge badge-success badge-sm absolute right-2 top-2"
+                    title="Finished"
+                  >
+                    <Check className="w-3 h-3" />
+                  </span>
+                )}
+              </>
+            )
+          }
         >
-          <div className="relative aspect-3/4 w-full overflow-hidden rounded-box bg-base-300">
-            {character.image ? (
-              <img
-                src={character.image}
-                alt=""
-                loading="lazy"
-                className={`size-full object-cover object-top transition-transform group-hover:scale-105 ${
-                  blurAdult && character.isAdultImage ? 'blur-md' : ''
-                }`}
-              />
-            ) : (
-              <div className="flex size-full items-center justify-center text-3xl text-base-content/70">
-                {character.name.slice(0, 1)}
-              </div>
-            )}
-            {hasRoute && (
-              <span className={`absolute left-2 top-2 ${VN_ROUTE_BADGE[route.type]}`}>
-                {ROUTE_TYPE_LABELS[route.type]}
-              </span>
-            )}
-            {hasRoute && route.completedByMe && (
-              <span
-                className="badge badge-success badge-sm absolute right-2 top-2"
-                title="Finished"
-              >
-                <Check className="w-3 h-3" />
-              </span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{character.name}</p>
-            {character.original && (
-              <p className="truncate text-xs text-base-content/70">{character.original}</p>
-            )}
-          </div>
-        </button>
+          {heard > 0 && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-base-content/70">
+              <Headphones className="h-3 w-3 shrink-0" aria-hidden="true" />
+              Heard in {heard} {plural(heard, 'title', 'titles')}
+            </p>
+          )}
+        </CharacterCard>
         {endings && (
           <button
             type="button"
@@ -322,8 +333,10 @@ export default function MediaCharacters() {
       <VnCharacterModal
         key={selected?.characterId}
         character={selected}
+        title={{ type: 'vn', mediaId: mediaDocument.contentId, language: mediaDocument.originalLanguage }}
         routes={selected ? (routesByCharacter.get(selected.characterId) ?? []) : []}
         endings={selected ? endingsByCharacter.get(selected.characterId) : undefined}
+        voices={selected ? voicesQuery.data?.[selected.characterId] : undefined}
         endingsOpen={endingsOpen}
         onAddEnding={loggedIn ? openEndingForm : undefined}
         onDeleteEnding={loggedIn ? deleteEnding : undefined}

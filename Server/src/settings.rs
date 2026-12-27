@@ -27,9 +27,9 @@ const STATS_CARDS: [&str; 19] = [
     "pagesRead", "logCountChart", "timeDistributionChart", "xpDistributionChart", "readingSpeedChart",
     "progressTimelineChart",
 ];
-const PROFILE_WIDGETS: [&str; 9] = [
-    "profileStats", "about", "favorites", "currentMedia", "progressStats", "immersionActivity", "immersionGoals",
-    "duels", "achievements",
+const PROFILE_WIDGETS: [&str; 10] = [
+    "profileStats", "about", "favorites", "favoriteCharacters", "currentMedia", "progressStats", "immersionActivity",
+    "immersionGoals", "duels", "achievements",
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
 const HOME_BLOCKS: [&str; 7] = ["today", "waiting", "continue", "activity", "month", "onThisDay", "levelPicks"];
@@ -355,6 +355,21 @@ pub fn hidden_recent_media(store: &Store) -> Vec<Value> {
     hidden.filter_map(Value::as_str).filter_map(report).collect()
 }
 
+/// The note of a favorite title or character. An empty note is no note.
+pub fn favorite_note(item: &Value) -> Result<Option<&str>> {
+    if item["note"].is_null() {
+        return Ok(None);
+    }
+    let Some(note) = item["note"].as_str().map(str::trim) else {
+        return fail("immersionList.noteMustBeString", "Note must be a string");
+    };
+    if length(note) > MAX_FAVORITE_NOTE {
+        let error = ApiError::new("favorites.noteTooLong", 400, format!("Note must be {MAX_FAVORITE_NOTE} characters or fewer"));
+        return Err(error.params(json!({ "max": MAX_FAVORITE_NOTE })));
+    }
+    Ok(Some(note).filter(|note| !note.is_empty()))
+}
+
 /// The favorites with their titles. The title is null when no source has it.
 pub fn favorites(store: &Store) -> Vec<Value> {
     let saved = owner(store)["favorites"].as_array().into_iter().flatten();
@@ -394,17 +409,8 @@ pub fn update_favorites(store: &mut Store, body: &Value) -> Result<()> {
         let old = saved.iter().find(|old| old["mediaId"] == id && old["mediaType"] == kind);
         let added = old.map_or(&now, |old| &old["addedAt"]);
         let mut favorite = json!({ "mediaId": id, "mediaType": kind, "order": order, "addedAt": added });
-        if !item["note"].is_null() {
-            let Some(note) = item["note"].as_str().map(str::trim) else {
-                return fail("immersionList.noteMustBeString", "Note must be a string");
-            };
-            if length(note) > MAX_FAVORITE_NOTE {
-                let message = format!("Note must be {MAX_FAVORITE_NOTE} characters or fewer");
-                return limit("favorites.noteTooLong", MAX_FAVORITE_NOTE, message);
-            }
-            if !note.is_empty() {
-                favorite["note"] = json!(note);
-            }
+        if let Some(note) = favorite_note(item)? {
+            favorite["note"] = json!(note);
         }
         favorites.push(favorite);
     }

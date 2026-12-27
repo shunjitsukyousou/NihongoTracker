@@ -2,6 +2,7 @@ export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
   | 'favorites'
+  | 'favoriteCharacters'
   | 'currentMedia'
   | 'progressStats'
   | 'immersionActivity'
@@ -509,6 +510,47 @@ export interface IWrappedMedia {
 /** What a card needs to show a title. */
 export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
+export type TimedTitle = TitleCard & { time: number };
+
+/** A studio or a person. One with several names has the name with the most time. */
+export interface IMaker {
+  id: number;
+  name: string;
+  original: string | null;
+  minutes: number;
+  titleCount: number;
+  /** The titles with the most time. */
+  titles: TimedTitle[];
+}
+
+/** The answer of `GET /users/:username/makers`. The makers with the most time come first. */
+export interface IMakerReport {
+  studios: IMaker[];
+  writers: IMaker[];
+  directors: IMaker[];
+  voices: IMaker[];
+  /** The titles whose makers the app did not read yet. */
+  waiting: number;
+}
+
+/** The answer of `GET /users/:username/genres`. Times are in minutes. */
+export interface IGenreReport {
+  /** The longest time first. A title counts in full for each of its genres. */
+  genres: {
+    name: string;
+    minutes: number;
+    titleCount: number;
+    /** The titles with the most time. */
+    top: TimedTitle[];
+    days: { day: string; minutes: number }[];
+  }[];
+  /** The time of the titles with a genre, each one time. */
+  minutes: number;
+  minutesWithout: number;
+  /** The visual novels whose genres the app did not read yet. */
+  waiting: number;
+}
+
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
   | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
@@ -610,11 +652,25 @@ export interface IVnCharacter {
   spoiler: number;
   /** Plain text that can contain `[spoiler]` tags. */
   description: string | null;
-  age: number | null;
+  /** AniList also has ages such as `17-18`. */
+  age: number | string | null;
   height: number | null;
   birthMonth: number | null;
   birthDay: number | null;
   bloodType: string | null;
+}
+
+/** Another character of a voice actor, in the titles that the owner logged. */
+export interface IHeardCharacter extends Pick<IVnCharacter, 'characterId' | 'name' | 'original' | 'image' | 'isAdultImage'> {
+  /** `spoiler` is the spoiler level of the character in this title. */
+  titles: (TitleCard & { spoiler: number })[];
+}
+
+export interface IVnVoice {
+  id: string;
+  name: string;
+  original: string | null;
+  others: IHeardCharacter[];
 }
 
 export interface IVnRoute {
@@ -1414,6 +1470,20 @@ export interface IMediaListEntry {
   media: IMediaDocument | null;
 }
 
+/** A character that the owner pinned to the profile. */
+export interface IFavoriteCharacter {
+  characterId: string;
+  name: string;
+  original: string | null;
+  image: string | null;
+  isAdultImage: boolean;
+  mediaId: string;
+  mediaType: MediaListMediaType;
+  addedAt: string;
+  note?: string;
+  /** Null when no source has the title. */
+  media: IMediaDocument | null;
+}
 export interface IFavoriteEntry {
   mediaId: string;
   mediaType: MediaListMediaType;

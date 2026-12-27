@@ -34,7 +34,7 @@ const OWN_BONUS: f64 = 0.05;
 /// Requests to one service at the same time.
 const PARALLEL: usize = 4;
 /// VNDB refuses large answers, and the features of a VN are large.
-const FEATURES_AT_ONCE: usize = 25;
+pub const FEATURES_AT_ONCE: usize = 25;
 
 /// The answer of the source of one type.
 #[derive(Clone, Default)]
@@ -102,6 +102,8 @@ pub struct Library {
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     related: Expiring<Related>,
+    /// The makers of VNs that the owner did not log.
+    makers: Expiring<Arc<Vec<Value>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
@@ -208,6 +210,7 @@ impl Library {
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             related: Expiring::new(MAX_ENTRIES),
+            makers: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
@@ -427,7 +430,13 @@ impl Library {
         if id.starts_with("igdb-") && self.sources.config.igdb_keys.is_none() {
             return Err(ApiError::new("media.igdbKey", 502, "IGDB needs a key"));
         }
-        let media = self.fetch(kind, id).await?;
+        let mut media = self.fetch(kind, id).await?;
+        if let Some(media) = media.as_mut().filter(|_| kind == "vn") {
+            // The other request for a VN has no tags. Without an answer, the saved genres stay.
+            if let Some(entry) = self.sources.vn_entries(&[id]).await.ok().and_then(|mut found| found.pop()) {
+                media["genres"] = entry.media["genres"].clone();
+            }
+        }
         if let Some(media) = &media {
             self.titles.set(key(kind, id), media.clone(), KEEP);
             self.updates.set(key(kind, id), media.clone(), KEEP);
@@ -589,6 +598,36 @@ impl Library {
         };
         self.related.set(key, related.clone(), KEEP_DETAILS);
         Ok(related)
+    }
+
+    /// The makers of a VN. This function does not store them.
+    pub async fn vn_makers(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if !vndb::is_vn_id(vn_id) {
+            return Ok(Arc::default());
+        }
+        if let Some(makers) = self.makers.get(vn_id) {
+            return Ok(makers);
+        }
+        let found = self.sources.vn_makers(&[vn_id]).await?.pop();
+        let makers = Arc::new(found.map(|(_, makers)| makers).unwrap_or_default());
+        self.makers.set(vn_id.to_string(), makers.clone(), KEEP_DETAILS);
+        Ok(makers)
+    }
+
+    /// The characters of a title. Only VNDB and AniList have them.
+    pub async fn characters_of(&self, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+        if kind == "vn" {
+            return self.characters(id).await;
+        }
+        let number = id.parse().ok().filter(|_| ["anime", "movie", "manga", "light-novel"].contains(&kind));
+        let Some(number) = number else { return Ok(Arc::default()) };
+        // AniList has one series of IDs for all its types, and an ID of VNDB starts with a letter.
+        if let Some(characters) = self.characters.get(id) {
+            return Ok(characters);
+        }
+        let characters = Arc::new(self.sources.anilist_characters(number).await?);
+        self.characters.set(id.to_string(), characters.clone(), KEEP_DETAILS);
+        Ok(characters)
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
