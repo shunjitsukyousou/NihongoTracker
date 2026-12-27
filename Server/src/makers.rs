@@ -22,6 +22,10 @@ use crate::wrapped::title_report;
 pub const VERSION: i64 = 2;
 /// The parts of the answer, with the role of their makers in a record.
 const GROUPS: [(&str, &str); 4] = [("studios", "studio"), ("writers", "writer"), ("directors", "director"), ("voices", "voice")];
+/// AniList gives voice actors for the characters of these types.
+const VOICED_THERE: [&str; 2] = ["anime", "movie"];
+/// What a voice actor keeps of a character.
+pub const OF_CHARACTER: [&str; 6] = ["characterId", "name", "original", "image", "isAdultImage", "spoiler"];
 const MAX_MAKERS: usize = 100;
 const MAX_TITLES: usize = 30;
 
@@ -64,6 +68,20 @@ fn is_read(store: &Store, kind: &str, id: &str) -> bool {
     store.document(Kind::TitleMakers, &key(kind, id)).is_some_and(|record| record["version"] == VERSION)
 }
 
+pub fn has_cast(kind: &str, id: &str) -> bool {
+    VOICED_THERE.contains(&kind) && id.parse::<u32>().is_ok()
+}
+
+/// Whether the record has everything. The voice actors of AniList come later than the other makers.
+fn is_complete(store: &Store, kind: &str, id: &str) -> bool {
+    is_read(store, kind, id) && !lacks_cast(store, kind, id)
+}
+
+fn lacks_cast(store: &Store, kind: &str, id: &str) -> bool {
+    let record = store.document(Kind::TitleMakers, &key(kind, id));
+    has_cast(kind, id) && record.is_some_and(|record| record["hasCast"] != true)
+}
+
 fn logged(store: &Store) -> BTreeSet<Ref> {
     store.logs().filter_map(|log| Some((log.kind.clone(), log.media_id.clone()?))).collect()
 }
@@ -72,6 +90,21 @@ fn logged(store: &Store) -> BTreeSet<Ref> {
 pub fn missing(store: &Store) -> Vec<Ref> {
     let titles = logged(store).into_iter();
     titles.filter(|(kind, id)| has_source(kind, id) && !is_read(store, kind, id)).collect()
+}
+
+/// The titles whose record waits for the voice actors.
+pub fn without_cast(store: &Store) -> Vec<Ref> {
+    logged(store).into_iter().filter(|(kind, id)| is_read(store, kind, id) && lacks_cast(store, kind, id)).collect()
+}
+
+/// The record of a title with its voice actors. `None` when the title lost its record.
+pub fn with_cast(store: &Store, kind: &str, id: &str, cast: &[Value]) -> Option<Value> {
+    let mut record = store.document(Kind::TitleMakers, &key(kind, id)).filter(|_| is_read(store, kind, id))?.clone();
+    let makers = record["makers"].as_array_mut()?;
+    makers.retain(|maker| maker["role"] != "voice");
+    makers.extend(cast.iter().cloned());
+    record["hasCast"] = json!(true);
+    Some(record)
 }
 
 /// The keys of the records of titles that lost their last log.
@@ -162,35 +195,63 @@ fn voices(makers: &[Value]) -> impl Iterator<Item = (&Value, &Value)> {
     actors.flat_map(|actor| actor["characters"].as_array().into_iter().flatten().map(move |character| (actor, character)))
 }
 
-/// The makers of a VN when the app has its record.
-pub fn of_vn(store: &Store, id: &str) -> Option<Vec<Value>> {
-    let record = store.document(Kind::TitleMakers, &key("vn", id)).filter(|_| is_read(store, "vn", id))?;
+/// The makers of a title when the app has its voice actors.
+pub fn with_voices(store: &Store, kind: &str, id: &str) -> Option<Vec<Value>> {
+    let record = store.document(Kind::TitleMakers, &key(kind, id)).filter(|_| is_complete(store, kind, id))?;
     record["makers"].as_array().cloned()
 }
 
-/// The voice actors of each character of a VN, with the other characters that the owner heard from them in
-/// titles with a log. The page hides the ones whose `spoiler` is above 0.
-pub fn heard(store: &Store, id: &str, makers: &[Value]) -> Value {
-    let mut times: HashMap<&str, f64> = HashMap::new();
-    for log in store.logs().filter(|log| log.kind == "vn") {
-        *times.entry(log.media_id.as_deref().unwrap_or_default()).or_default() += minutes(log);
+/// Whether two characters of one actor are one: the same ID, or the same original name on two sources.
+fn is_one(a: &Value, b: &Value) -> bool {
+    let id = |character: &Value| character["characterId"].as_str().unwrap_or_default().to_string();
+    let name = |character: &Value| character["original"].as_str().map(plain).filter(|name| !name.is_empty());
+    let is_of_anilist = |character: &Value| id(character).starts_with("ac");
+    id(a) == id(b) || (is_of_anilist(a) != is_of_anilist(b) && name(a).is_some() && name(a) == name(b))
+}
+
+/// Adds a title to a character. A source can have two records of one character in a title, and then the
+/// lower spoiler level counts.
+fn add_title(role: &mut Value, title: Value) {
+    let Some(titles) = role["titles"].as_array_mut() else { return };
+    let is_same = |known: &&mut Value| known["type"] == title["type"] && known["mediaId"] == title["mediaId"];
+    match titles.iter_mut().find(is_same) {
+        Some(known) if title["spoiler"].as_i64() < known["spoiler"].as_i64() => *known = title,
+        Some(_) => {}
+        None => titles.push(title),
     }
-    let mut titles: Vec<(&str, &Value)> = store
+}
+
+/// The voice actors of each character of a title, with the other characters that the owner heard from them in
+/// titles with a log. The page hides the ones whose `spoiler` is above 0.
+pub fn heard(store: &Store, kind: &str, id: &str, makers: &[Value]) -> Value {
+    let mut times: HashMap<(&str, &str), f64> = HashMap::new();
+    for log in store.logs() {
+        *times.entry((&log.kind, log.media_id.as_deref().unwrap_or_default())).or_default() += minutes(log);
+    }
+    let mut titles: Vec<((&str, &str), &[Value])> = store
         .documents(Kind::TitleMakers)
-        .filter_map(|record| Some((record["mediaId"].as_str()?, record)))
-        .filter(|(other, record)| *other != id && record["type"] == "vn" && times.contains_key(other))
+        .filter_map(|record| {
+            let title = (record["type"].as_str()?, record["mediaId"].as_str()?);
+            Some((title, record["makers"].as_array()?.as_slice()))
+        })
+        .filter(|(title, _)| *title != (kind, id) && times.contains_key(title))
         .collect();
-    titles.sort_by(|a, b| times[b.0].total_cmp(&times[a.0]).then(a.0.cmp(b.0)));
+    titles.sort_by(|(a, _), (b, _)| times[b].total_cmp(&times[a]).then(a.cmp(b)));
+    let mut same = Same::default();
+    let all = titles.iter().flat_map(|(_, makers)| makers.iter()).chain(makers);
+    all.filter(|maker| maker["role"] == "voice").for_each(|actor| {
+        same.join(actor);
+    });
     // The characters of each actor, in the order of the time of their titles.
-    let mut roles: HashMap<&str, Vec<Value>> = HashMap::new();
-    for (other, record) in titles {
-        let Some(media) = store.title(other, "vn") else { continue };
-        for (actor, character) in voices(record["makers"].as_array().map(Vec::as_slice).unwrap_or_default()) {
-            let known = roles.entry(actor["id"].as_str().unwrap_or_default()).or_default();
-            let mut title = title_report(store, "vn", media);
+    let mut roles: HashMap<usize, Vec<Value>> = HashMap::new();
+    for ((kind, id), makers) in titles {
+        let Some(media) = store.title(id, kind) else { continue };
+        for (actor, character) in voices(makers) {
+            let known = roles.entry(same.join(actor)).or_default();
+            let mut title = title_report(store, kind, media);
             title["spoiler"] = character["spoiler"].clone();
-            match known.iter_mut().find(|role| role["characterId"] == character["characterId"]) {
-                Some(role) => role["titles"].as_array_mut().into_iter().for_each(|titles| titles.push(title.clone())),
+            match known.iter_mut().find(|role| is_one(role, character)) {
+                Some(role) => add_title(role, title),
                 None => {
                     let mut role = pick(character, &["characterId", "name", "original", "image", "isAdultImage"]);
                     role["titles"] = json!([title]);
@@ -202,9 +263,9 @@ pub fn heard(store: &Store, id: &str, makers: &[Value]) -> Value {
     let mut heard = json!({});
     for (actor, character) in voices(makers) {
         let Some(own) = character["characterId"].as_str() else { continue };
-        let others = roles.get(actor["id"].as_str().unwrap_or_default()).into_iter().flatten();
+        let others = roles.get(&same.join(actor)).into_iter().flatten();
         let mut voice = pick(actor, &["id", "name", "original"]);
-        voice["others"] = others.filter(|role| role["characterId"] != own).cloned().collect();
+        voice["others"] = others.filter(|role| !is_one(role, character)).cloned().collect();
         match heard[own].as_array_mut() {
             Some(voices) => voices.push(voice),
             None => heard[own] = json!([voice]),
@@ -254,7 +315,7 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
         (field.to_string(), json!(makers))
     };
     let mut report: Value = GROUPS.into_iter().map(|names| group(names, &mut same)).collect();
-    let waiting = times.keys().filter(|(kind, id)| has_source(kind, id) && !is_read(store, kind, id));
+    let waiting = times.keys().filter(|(kind, id)| has_source(kind, id) && !is_complete(store, kind, id));
     report["waiting"] = json!(waiting.count());
     report
 }

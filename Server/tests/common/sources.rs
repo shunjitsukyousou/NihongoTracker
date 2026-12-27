@@ -130,7 +130,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
         }
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("CharacterConnection")) => {
-            let role = |id: i64, role: &str, about: &str| json!({ "role": role, "node": {
+            // The actor of the VNs has two characters here too. The character 12 is c2 of the VN v1.
+            let actor = |id: i64, name: &str, language: &str| json!({ "id": id, "name": { "full": "Voice", "native": name }, "languageV2": language });
+            let actors = |id: i64| if id == 13 { json!([]) } else { json!([actor(77, "声", "Japanese"), actor(78, "Dub", "English")]) };
+            let role = |id: i64, role: &str, about: &str| json!({ "role": role, "voiceActors": actors(id), "node": {
                 "id": id, "name": { "full": format!("Neko {id}"), "native": format!("猫 {id}") }, "age": "17-",
                 "image": { "large": format!("https://s4.anilist.co/{id}.jpg") }, "description": about,
             } });
@@ -139,8 +142,7 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 "isAdult": false, "page1": { "edges": [first, role(12, "SUPPORTING", "")] },
                 "page2": { "edges": [role(12, "BACKGROUND", ""), role(13, "BACKGROUND", "")] },
             });
-            let is_known = body["variables"]["ids"][0] == 1;
-            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+            json!({ "data": { "Media": if body["variables"]["id"] == 1 { media } else { Value::Null } } })
         }
         // The makers of the anime 1. Its writer also wrote the VN v1, with another ID.
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("full native")) => {
@@ -223,7 +225,8 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             let person = |id: &str, name: &str, original: &str| json!({ "id": id, "name": name, "original": original });
             let role = |id: &str, vns: &[(&str, i64)]| {
                 let vns: Vec<Value> = vns.iter().map(|(id, spoiler)| json!({ "id": id, "role": "main", "spoiler": spoiler })).collect();
-                json!({ "staff": person("s1", "Voice", "声"), "character": { "id": id, "name": id, "original": null, "vns": vns } })
+                let original = if id == "c2" { json!("猫12") } else { Value::Null };
+                json!({ "staff": person("s1", "Voice", "声"), "character": { "id": id, "name": id, "original": original, "vns": vns } })
             };
             let details = |id: &str| {
                 let name = if id == "v1" { "猫太郎" } else { "ねこ" };

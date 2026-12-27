@@ -1,10 +1,16 @@
 import api from './axiosConfig';
-import type { IFavoriteCharacter, IVnCharacter } from '../types';
+import type { ICharacterVoice, IFavoriteCharacter, IVnCharacter } from '../types';
 
 const FAVORITES = '/users/favorite-characters';
 
 export async function getCharactersFn(type: string, mediaId: string): Promise<IVnCharacter[]> {
   const { data } = await api.get<IVnCharacter[]>(`/media/${type}/${mediaId}/characters`);
+  return data;
+}
+
+/** The voice actors of each character by its ID, and where the owner heard them before. */
+export async function getVoicesFn(type: string, mediaId: string): Promise<Record<string, ICharacterVoice[]>> {
+  const { data } = await api.get<Record<string, ICharacterVoice[]>>(`/media/${type}/${mediaId}/voices`);
   return data;
 }
 

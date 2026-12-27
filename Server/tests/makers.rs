@@ -43,7 +43,7 @@ async fn joins_the_makers_of_all_sources() {
     // The name with the most time shows, and the authors of books are writers.
     assert_eq!(rows(&report, "writers"), [("猫太郎", 115, 4), ("鳥", 5, 1)], "{}", report["writers"]);
     assert_eq!(rows(&report, "directors"), [("猫太郎", 90, 2), ("犬次郎", 20, 1)]);
-    assert_eq!(rows(&report, "voices"), [("声", 90, 2)]);
+    assert_eq!(rows(&report, "voices"), [("声", 110, 3)], "an anime and a VN have the same actor");
     let titles = report["writers"][0]["titles"].as_array().unwrap();
     let ids: Vec<_> = titles.iter().map(|title| (title["mediaId"].as_str().unwrap(), title["time"].as_i64().unwrap())).collect();
     assert_eq!(ids, [("v1", 60), ("v2", 30), ("1", 20), ("b1", 5)]);
@@ -114,4 +114,37 @@ async fn finds_the_other_characters_of_a_voice() {
     assert_eq!(get(&app, "/media/vn/own-1/voices").await, json!({}));
     sources.set_down(true);
     assert_eq!(call(&app, "GET", "/media/vn/v7/voices", Value::Null).await.0, 502);
+}
+
+#[tokio::test]
+async fn hears_a_voice_in_a_vn_and_in_an_anime() {
+    let (sources, state, app) = start().await;
+    let names = |heard: &Value, character: &str| -> Vec<String> {
+        let roles = heard[character][0]["others"].as_array().unwrap().iter();
+        roles.map(|role| format!("{} {}", role["name"].as_str().unwrap(), role["titles"][0]["type"].as_str().unwrap())).collect()
+    };
+    add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v1" })).await;
+    state.repair().await;
+    let heard = get(&app, "/media/anime/1/voices").await;
+    assert_eq!(names(&heard, "ac11"), ["c1 vn", "c2 vn"], "an anime without a log shows its actors");
+    assert_eq!(heard["ac11"].as_array().unwrap().len(), 1, "without the actor of the dub");
+    assert_eq!(names(&heard, "ac12"), ["c1 vn"], "c2 is the same character in the VN");
+    assert_eq!(heard["ac13"], Value::Null);
+    sources.take("/");
+    assert_eq!(get(&app, "/media/anime/1/characters").await.as_array().unwrap().len(), 3);
+    assert_eq!(sources.take("/"), 0, "one request gives the characters and the voices");
+
+    add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "1" })).await;
+    assert_eq!(names(&get(&app, "/media/vn/v1/voices").await, "c1"), Vec::<String>::new());
+    sources.refuse("CharacterConnection", 500);
+    state.repair().await;
+    assert_eq!(get(&app, PATH).await["waiting"], 1, "the next repair asks for the voices again");
+    state.repair().await;
+    assert_eq!(get(&app, PATH).await["waiting"], 0);
+    let heard = get(&app, "/media/vn/v1/voices").await;
+    assert_eq!((names(&heard, "c1"), names(&heard, "c2")), (vec!["Neko 11 anime".into(), "Neko 12 anime".into()], vec!["Neko 11 anime".into()]));
+
+    assert_eq!(get(&app, "/media/manga/20/voices").await, json!({}));
+    sources.refuse("CharacterConnection", 404);
+    assert_eq!(get(&app, "/media/anime/9/voices").await, json!({}), "AniList does not know this title");
 }

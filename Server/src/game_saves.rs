@@ -125,7 +125,12 @@ pub fn copy(data: &Path, program: &str, folder: &str, now: DateTime<Utc>) -> Res
     if files(source)? != found {
         return Err(ApiError::new("saves.changing", 409, "The game changed its saves during the copy. Try again."));
     }
-    let name = now.format(TIME).to_string();
+    // Two copies can come in one millisecond, and each one needs a name of its own.
+    let mut time = now;
+    while old.contains(&time.format(TIME).to_string()) {
+        time += chrono::Duration::milliseconds(1);
+    }
+    let name = time.format(TIME).to_string();
     fs::rename(&part, copies.join(&name)).map_err(failed)?;
     for old in old.iter().rev().skip(COPIES - 1) {
         fs::remove_dir_all(copies.join(old)).map_err(failed)?;
@@ -362,6 +367,9 @@ mod tests {
         let list = list(&data, "vn:v1");
         assert_eq!((list.len(), &list[0]["files"], &list[0]["bytes"]), (COPIES, &json!(1), &json!(7)));
         assert_eq!(list[0]["folder"], json!(folder));
+
+        save(saves.join("slots").join("1.sav"), "same moment");
+        assert!(copy(17).is_some_and(|name| name != list[0]["name"]), "two copies of one moment stay apart");
 
         fs::remove_file(saves.join("slots").join("1.sav")).unwrap();
         assert!(copy(20).is_none(), "an empty folder does not push out the good copies");

@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { IHeardCharacter, IVnVoice } from '../../types';
+import type { IHeardCharacter, ICharacterVoice } from '../../types';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { shownRoles } from '../../utils/voices';
 import Button from '../ui/Button';
 
 const FIRST_ROLES = 6;
 
-interface VnVoicesProps {
-  voices: IVnVoice[];
+interface CharacterVoicesProps {
+  voices: ICharacterVoice[];
   showSpoilers: boolean;
   blurAdult: boolean;
 }
 
 /** The voice actors of a character, and their other characters in the titles that the owner logged. */
-export default function VnVoices({ voices, showSpoilers, blurAdult }: VnVoicesProps) {
+export default function CharacterVoices({ voices, showSpoilers, blurAdult }: CharacterVoicesProps) {
   return (
     <section className="flex flex-col gap-3" aria-label="Voice">
       <h4 className="font-semibold">Voice</h4>
@@ -25,7 +25,7 @@ export default function VnVoices({ voices, showSpoilers, blurAdult }: VnVoicesPr
   );
 }
 
-function Voice({ voice, showSpoilers, blurAdult }: { voice: IVnVoice; showSpoilers: boolean; blurAdult: boolean }) {
+function Voice({ voice, showSpoilers, blurAdult }: { voice: ICharacterVoice; showSpoilers: boolean; blurAdult: boolean }) {
   const [showsAll, setShowsAll] = useState(false);
   const roles = shownRoles(voice, showSpoilers);
   const shown = showsAll ? roles : roles.slice(0, FIRST_ROLES);
@@ -50,7 +50,7 @@ function Voice({ voice, showSpoilers, blurAdult }: { voice: IVnVoice; showSpoile
           )}
         </>
       ) : (
-        <p className="text-sm text-base-content/70">You did not hear this voice in another visual novel with a log.</p>
+        <p className="text-sm text-base-content/70">You did not hear this voice in another title with a log.</p>
       )}
     </div>
   );
@@ -72,7 +72,7 @@ function Role({ role, blurAdult }: { role: IHeardCharacter; blurAdult: boolean }
       <div className="min-w-0 text-sm">
         <p className="font-medium break-words">{role.original ?? role.name}</p>
         {role.titles.map((title) => (
-          <Link key={title.mediaId} to={`/vn/${title.mediaId}`} className="block truncate text-base-content/70 hover:underline" lang={titleLang(title)}>
+          <Link key={`${title.type}:${title.mediaId}`} to={`/${title.type}/${title.mediaId}`} className="block truncate text-base-content/70 hover:underline" lang={titleLang(title)}>
             {getMediaDisplayTitle(title, title.mediaId)}
           </Link>
         ))}

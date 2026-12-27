@@ -21,6 +21,8 @@ const INTERVAL: Duration = Duration::from_secs(30 * 60);
 const BATCH: usize = 50;
 /// AniList allows 30 requests in a minute, and the owner can search at the same time.
 const MAKERS_PAUSE: Duration = Duration::from_secs(4);
+/// AniList does not work now after this many errors, so the next repair asks again.
+const MAX_FAILURES: usize = 3;
 
 /// The titles that their source answered for, although it did not have the value. They wait until the
 /// app starts again.
@@ -91,6 +93,40 @@ impl App {
         if let Err(error) = self.add_makers().await {
             crate::problems::report(format!("Could not save the makers of a title: {error}"));
         }
+        // The voice actors of many anime take minutes, and another repair does not wait for them.
+        drop(asked);
+        if let Err(error) = self.add_casts().await {
+            crate::problems::report(format!("Could not save the voice actors of a title: {error}"));
+        }
+    }
+
+    /// Reads the voice actors of the logged anime. AniList gives them for one title at a time.
+    async fn add_casts(&self) -> Result<()> {
+        let Ok(_reading) = self.reading_casts.try_lock() else { return Ok(()) };
+        let mut failures = 0;
+        let titles = makers::without_cast(&self.store());
+        for (index, (kind, id)) in titles.iter().enumerate() {
+            if index > 0 {
+                self.library.sources.pause(MAKERS_PAUSE).await;
+            }
+            let Ok(number) = id.parse() else { continue };
+            match self.library.sources.anilist_cast(number).await {
+                Ok((_, cast)) => {
+                    let mut store = self.store();
+                    if let Some(record) = makers::with_cast(&store, kind, id, &cast) {
+                        store.apply(vec![Change::Put(Kind::TitleMakers, status::key(kind, id), record)])?;
+                    }
+                }
+                Err(error) => {
+                    crate::problems::report(format!("Could not read the voice actors of a title: {error}"));
+                    failures += 1;
+                    if failures == MAX_FAILURES {
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Reads the makers of the logged titles, and forgets the ones of titles without a log.

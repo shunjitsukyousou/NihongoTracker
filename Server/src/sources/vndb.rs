@@ -219,9 +219,7 @@ pub fn makers(vn: &Value) -> Vec<Value> {
     for voice in items(&vn["va"]) {
         let mut actor = maker("voice", &voice["staff"]);
         let character = convert_character(&voice["character"], vn["id"].as_str().unwrap_or_default());
-        let character = character.map(|character| {
-            pick(&character, &["characterId", "name", "original", "image", "isAdultImage", "spoiler"])
-        });
+        let character = character.map(|character| pick(&character, &makers::OF_CHARACTER));
         actor["characters"] = character.into_iter().collect();
         makers::add(&mut found, actor);
     }

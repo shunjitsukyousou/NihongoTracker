@@ -16,7 +16,7 @@ const GROUPS = {
   studios: { label: 'Studios', empty: 'No title with a known studio in this period.' },
   writers: { label: 'Writers', empty: 'No title with a known writer in this period.' },
   directors: { label: 'Directors', empty: 'No title with a known director in this period.' },
-  voices: { label: 'Voice actors', empty: 'No visual novel with known voice actors in this period.' },
+  voices: { label: 'Voice actors', empty: 'No title with a known voice actor in this period.' },
 } satisfies Partial<Record<keyof IMakerReport, { label: string; empty: string }>>;
 type Group = keyof typeof GROUPS;
 

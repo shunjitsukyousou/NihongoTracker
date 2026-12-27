@@ -5,7 +5,6 @@ import type {
   IVnEndingsResponse,
   IVnRouteCreateResponse,
   IVnRoutesResponse,
-  IVnVoice,
   VnRouteType,
 } from '../types';
 
@@ -75,10 +74,4 @@ export async function createVnEndingFn(
 
 export async function deleteVnEndingFn(endingId: string): Promise<void> {
   await api.delete(`/vn-routes/endings/${endingId}`);
-}
-
-/** The voice actors of each character by its ID, and where the owner heard them before. */
-export async function getVnVoicesFn(mediaId: string): Promise<Record<string, IVnVoice[]>> {
-  const { data } = await api.get<Record<string, IVnVoice[]>>(`/media/vn/${mediaId}/voices`);
-  return data;
 }

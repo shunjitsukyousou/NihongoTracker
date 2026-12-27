@@ -126,6 +126,8 @@ pub struct App {
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
     repairing: Arc<tokio::sync::Mutex<repairs::Asked>>,
+    /// Only one search for voice actors runs at a time.
+    reading_casts: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
     /// The version of the desktop app. `None` without it.
@@ -168,6 +170,7 @@ impl App {
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
+            reading_casts: Arc::default(),
             anki: Arc::new(anki),
             stem: Stem::in_memory(),
             version: None,
@@ -712,7 +715,7 @@ fn api() -> Router<App> {
         .route("/own-titles", post(media::add_own_title))
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
-        .route("/media/vn/{id}/voices", get(media::voices))
+        .route("/media/{type}/{id}/voices", get(media::voices))
         .route("/media/{type}/{id}/characters", get(media::characters))
         .route("/media/{type}/{id}/characters/{character}/favorite", put(media::pin_character))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
