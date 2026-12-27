@@ -131,3 +131,33 @@ async fn shows_what_is_on_the_disk() {
     assert_eq!(call(&page, "POST", "/programs/vn/v9/open-folder", json!({})).await.0, 404);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[tokio::test]
+async fn starts_a_game_without_chibipop() {
+    let page = new_server();
+    let program = if cfg!(windows) { "C:\\Windows\\System32\\whoami.exe" } else { "/bin/true" };
+    let with = |path: String| json!({ "path": program, "chibipop": true, "chibipopPath": path });
+    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(String::new())).await.1["code"], "programs.chibipopPath");
+    let folder = std::env::temp_dir().join(format!("nihongotracker-chibipop-{}", nihongotracker::log::new_id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let chibipop = folder.join("chibipop-test.exe");
+    let path = chibipop.display().to_string();
+    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(path.clone())).await.0, 404, "the file is not there");
+    std::fs::write(&chibipop, "no program").unwrap();
+    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(path.clone())).await.0, 200);
+    assert_eq!(get(&page, "/programs/status").await["chibipop"], json!(path));
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    let (status, launched) = call(&page, "POST", "/programs/vn/v1/launch", json!({})).await;
+    assert_eq!(status, 200, "the game starts anyway: {launched}");
+    assert!(launched["chibipopError"].as_str().unwrap().contains("does not exist"), "{launched}");
+    assert_eq!(get(&page, "/programs/vn/v1").await["chibipopError"], json!(null), "the problem is not saved");
+
+    let (_, kept) = call(&page, "PUT", "/programs/vn/v1", json!({ "path": program })).await;
+    assert_eq!(kept["chibipop"], true, "a request without the field keeps the choice");
+    call(&page, "PUT", "/programs/vn/v1", json!({ "path": program, "chibipop": false })).await;
+    let (_, launched) = call(&page, "POST", "/programs/vn/v1/launch", json!({})).await;
+    assert_eq!(launched["chibipopError"], json!(null));
+    assert_eq!(call(&page, "PUT", "/programs/chibipop", json!({ "path": "" })).await.0, 204);
+    assert_eq!(get(&page, "/programs/status").await["chibipop"], json!(null));
+}

@@ -55,6 +55,7 @@ export default function ProgramsScreen() {
     onSuccess: (program) => {
       void queryClient.invalidateQueries({ queryKey: ['programs'] });
       toast.success(`${program.media.title.contentTitleNative} started`);
+      if (program.chibipopError) toast.warn(`chibipop did not start. ${program.chibipopError}`);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
