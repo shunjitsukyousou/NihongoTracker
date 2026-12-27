@@ -487,6 +487,31 @@ async fn an_exercise_keeps_a_photo() {
 }
 
 #[tokio::test]
+async fn keeps_the_files_of_quizzes_until_no_deck_needs_them() {
+    let folder = folder();
+    let (state, app, _) = with_exercise(&folder).await;
+    let cards = json!([{ "question": "[sound:a.mp3]", "answers": ["a"] }]);
+    let deck = json!({ "channel": "ja", "name": "n5", "title": "N5", "cards": cards });
+    let (_, deck) = call(&app, "POST", "/quiz/decks", deck).await;
+    let path = format!("/quiz/decks/{}", deck["_id"].as_str().unwrap());
+    let request = Request::put(format!("/api{path}/files/a.mp3")).body(Body::from("sound")).unwrap();
+    assert_eq!(send(&app, request).await.0, 204);
+    let files = || std::fs::read_dir(folder.join("uploads/quiz-audio")).unwrap().count();
+    let forget = |day: &str| state.forget_unused_pictures(day.parse().unwrap()).unwrap();
+    let backup = state.weekly_backup("2026-01-01".parse().unwrap()).unwrap().unwrap();
+    assert!(!std::fs::read(backup).unwrap().windows(11).any(|part| part == b"quiz-audio/"), "a backup has no audio");
+    forget("2026-01-01");
+    forget("2026-03-01");
+    assert_eq!(files(), 1);
+    call(&app, "DELETE", &path, json!({})).await;
+    forget("2026-03-02");
+    assert_eq!(files(), 1);
+    forget("2026-04-02");
+    assert_eq!(files(), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[tokio::test]
 async fn a_photo_comes_back_from_a_backup() {
     let folder = folder();
     let (state, app, log) = with_exercise(&folder).await;

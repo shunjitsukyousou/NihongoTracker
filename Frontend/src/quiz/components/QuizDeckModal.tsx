@@ -1,8 +1,10 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileUp } from 'lucide-react';
+import { FileUp, Paperclip } from 'lucide-react';
 import {
+  addQuizAudioFn,
   addQuizDeckFn,
+  addQuizImageFn,
   getQuizDeckFn,
   quizKeys,
   updateQuizDeckFn,
@@ -10,6 +12,7 @@ import {
   type QuizDeckInput,
 } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
+import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import QueryError from '../../components/ui/QueryError';
@@ -17,8 +20,20 @@ import { PageLoader } from '../../components/ui/Spinner';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { cardsText, readCards } from '../cards';
+import { plural } from '../../utils/plural';
+import {
+  cardsText,
+  columnLabels,
+  guessColumns,
+  readCardFile,
+  readCards,
+  tableCards,
+  type CardTable,
+  type TableChoice,
+} from '../cards';
+import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import { shrinkPhoto } from '../../utils/photos';
 
 interface QuizDeckModalProps {
   channel: QuizChannel;
@@ -43,7 +58,17 @@ export default function QuizDeckModal({ channel, deckId, onClose }: QuizDeckModa
   );
 }
 
-type Errors = Partial<Record<'name' | 'title' | 'cards', string>>;
+type Errors = Partial<Record<'name' | 'title' | 'cards' | 'files', string>>;
+
+/** An image of a card needs less detail than a photo of a page, and a deck can have hundreds. */
+const IMAGE_PIXELS = 800_000;
+/** The limits of the server. */
+const MAX_IMAGES = 1000;
+const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
+
+/** The first names of a list, because thousands can be missing. */
+const someNames = (names: string[]) =>
+  names.length > 3 ? `${names.slice(0, 3).join(', ')}, and ${names.length - 3} more` : names.join(', ');
 
 function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: FullQuizDeck; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -56,14 +81,70 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
   }));
   const [draft, setDraft] = useState(first);
   const [errors, setErrors] = useState<Errors>({});
+  /** The last file, until the owner edits its cards by hand. */
+  const [source, setSource] = useState<{ table: CardTable; choice: TableChoice } | null>(null);
+  const mediaRef = useRef<HTMLInputElement>(null);
+  /** The images and the audio that the owner added, by name. */
+  const [added, setAdded] = useState<ReadonlyMap<string, File>>(new Map());
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  /** What an earlier try of the save did already. The images have their addresses. */
+  const sent = useRef({ deckId: deck?._id, files: new Map<File, string>() });
+
   const save = useMutation({
-    mutationFn: (input: QuizDeckInput) => (deck ? updateQuizDeckFn(deck._id, input) : addQuizDeckFn(input)),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['quiz'] });
-      onClose();
+    mutationFn: async (input: Omit<QuizDeckInput, 'images'>) => {
+      const wanted = filesOf(input.cards);
+      const waiting = wanted.filter(({ name }) => added.has(name) && !sent.current.files.has(added.get(name)!));
+      let done = 0;
+      setProgress({ done, total: waiting.length });
+      const send = (kind: string, upload: (name: string, file: File) => Promise<string>) =>
+        forEachAtOnce(waiting.filter((file) => file.kind === kind), async ({ name }) => {
+          const file = added.get(name)!;
+          sent.current.files.set(file, await upload(name, file));
+          done += 1;
+          setProgress({ done, total: waiting.length });
+        });
+      await send('image', async (name, file) => {
+        const small = await shrinkPhoto(file, IMAGE_PIXELS).catch(() => {
+          throw new Error(`The app cannot read ${name}. Save it as JPEG or PNG first.`);
+        });
+        return addQuizImageFn(small);
+      });
+      const images: Record<string, string> = {};
+      for (const { kind, name } of wanted) {
+        const file = added.get(name);
+        const url = file ? sent.current.files.get(file) : deck?.images?.[name];
+        if (kind === 'image' && url) images[name] = url;
+      }
+      // The audio needs the ID of the quiz, so the quiz comes first.
+      const { deckId } = sent.current;
+      const saved = await (deckId ? updateQuizDeckFn(deckId, { ...input, images }) : addQuizDeckFn({ ...input, images }));
+      sent.current.deckId = saved._id;
+      await send('sound', async (name, file) => {
+        await addQuizAudioFn(saved._id, name, file);
+        return name;
+      });
     },
+    onSuccess: onClose,
+    // A save can fail after the quiz is there.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['quiz'] }),
   });
-  const isDirty = (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
+
+  // Thousands of cards take longer to read than the time between two keys.
+  const cardsLater = useDeferredValue(draft.cards);
+  const files = useMemo(() => {
+    const wanted = filesOf(readCards(cardsLater).cards);
+    const ownSounds = new Set(filesOf(deck?.cards ?? []).filter(({ kind }) => kind === 'sound').map(({ name }) => name));
+    const gone = new Set(deck?.missingAudio);
+    const isHere = ({ kind, name }: (typeof wanted)[number]) =>
+      added.has(name) || (kind === 'image' ? Boolean(deck?.images?.[name]) : ownSounds.has(name) && !gone.has(name));
+    const names = new Set(wanted.map(({ name }) => name));
+    return {
+      wanted,
+      missing: wanted.filter((file) => !isHere(file)).map(({ name }) => name),
+      unused: [...added.keys()].filter((name) => !names.has(name)),
+    };
+  }, [cardsLater, added, deck]);
+  const isDirty = added.size > 0 || (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
   const change = (fields: Partial<typeof first>) => {
     setDraft({ ...draft, ...fields });
     setErrors({});
@@ -74,20 +155,37 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
     if (!isDirty || (await confirmDialog('Discard your changes?', { destructive: true, confirmLabel: 'Discard' }))) onClose();
   };
 
+  const chooseColumns = (table: CardTable, choice: TableChoice) => {
+    setSource({ table, choice });
+    change({ cards: cardsText(tableCards(table, choice).cards) });
+  };
+
   const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // The same file can be chosen again.
     event.target.value = '';
     if (!file) return;
     const text = await file.text();
-    const { cards, badLine, title, instructions } = readCards(text);
-    // The rows of a file with a mistake stay as they are, so the line number fits.
+    const read = readCardFile(text);
+    if ('table' in read) return chooseColumns(read.table, guessColumns(read.table));
+    const { cards, title, instructions } = read.deck;
+    setSource(null);
     change({
-      cards: badLine ? text : cardsText(cards),
+      cards: cardsText(cards),
       title: draft.title || (title ?? '').slice(0, 60),
       instructions: draft.instructions || (instructions ?? ''),
     });
-    if (badLine) setErrors({ cards: `Line ${badLine} needs a question and an answer.` });
+  };
+
+  const addFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const chosen = [...(event.target.files ?? [])];
+    event.target.value = '';
+    const isFit = (file: File) => kindOfFile(file.name) === 'image' || (kindOfFile(file.name) === 'sound' && file.size <= MAX_AUDIO_BYTES);
+    const refused = chosen.filter((file) => !isFit(file)).map(({ name }) => name);
+    setAdded(new Map([...added, ...chosen.filter(isFit).map((file) => [fileName(file.name), file] as const)]));
+    setErrors({
+      files: refused.length ? `Only images and audio up to 8 MB work, so these are left out: ${someNames(refused)}` : undefined,
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -100,6 +198,9 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
       cards: badLine
         ? `Line ${badLine} needs a question and an answer.`
         : cards.length ? undefined : 'Add at least one card.',
+      files: filesOf(cards).filter(({ kind }) => kind === 'image').length > MAX_IMAGES
+        ? `A quiz can have at most ${MAX_IMAGES} images.`
+        : undefined,
     };
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
@@ -178,7 +279,10 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
               spellCheck={false}
               placeholder={'駅, えき, Station\n後, あと; のち, After'}
               value={draft.cards}
-              onChange={(event) => change({ cards: event.target.value })}
+              onChange={(event) => {
+                setSource(null);
+                change({ cards: event.target.value });
+              }}
             />
           )}
         </Field>
@@ -194,6 +298,45 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
           <FileUp className="h-4 w-4" />
           Read a CSV or Kotoba file
         </Button>
+        <input
+          ref={mediaRef}
+          type="file"
+          multiple
+          className="hidden"
+          aria-label="Images and audio"
+          accept={FILE_TYPES}
+          onChange={addFiles}
+        />
+        <Button size="sm" className="mt-2 ml-2" onClick={() => mediaRef.current?.click()}>
+          <Paperclip className="h-4 w-4" />
+          Add images and audio
+        </Button>
+        {source && <ColumnChoice {...source} onChange={(choice) => chooseColumns(source.table, choice)} />}
+        <div className="mt-3 space-y-1 text-sm break-words" role="status">
+          {files.missing.length > 0 && (
+            <p className="text-warning">
+              {files.missing.length} {plural(files.missing.length, 'file is', 'files are')} missing: {someNames(files.missing)}
+            </p>
+          )}
+          {files.unused.length > 0 && (
+            <p className="text-base-content/70">
+              No card names {someNames(files.unused)}. Write the name on a card, such as [sound:eki.mp3] or [image:eki.jpg].
+            </p>
+          )}
+          {files.wanted.some(({ kind }) => kind === 'sound') && (
+            <p className="text-base-content/70">Audio stays on this computer. The sync and the backups leave it out.</p>
+          )}
+          {save.isPending && progress.total > 0 && (
+            <p>
+              {progress.done} of {progress.total} {plural(progress.total, 'file', 'files')} saved
+            </p>
+          )}
+        </div>
+        {errors.files && (
+          <p role="alert" className="mt-3 text-sm text-error">
+            {errors.files}
+          </p>
+        )}
         {save.error && (
           <p role="alert" className="mt-3 text-sm text-error">
             {getApiErrorMessage(save.error)}
@@ -201,5 +344,64 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
         )}
       </form>
     </Modal>
+  );
+}
+
+interface ColumnChoiceProps {
+  table: CardTable;
+  choice: TableChoice;
+  onChange: (choice: TableChoice) => void;
+}
+
+const COLUMN_PARTS = [
+  ['question', 'Question'],
+  ['answers', 'Answers'],
+  ['note', 'Note'],
+  ['image', 'Image'],
+  ['audio', 'Audio'],
+] as const;
+
+/** Selects the column of the file for each part of a card. */
+function ColumnChoice({ table, choice, onChange }: ColumnChoiceProps) {
+  const { skipped } = tableCards(table, choice);
+  const columns = columnLabels(table, choice.hasNames).map((label, column) => (
+    <option key={column} value={column}>
+      {label}
+    </option>
+  ));
+  return (
+    <div className="mt-3">
+      <div className="grid gap-x-4 sm:grid-cols-3">
+        {COLUMN_PARTS.map(([part, label]) => (
+          <Field key={part} label={label}>
+            {(id) => (
+              <DropdownSelect
+                id={id}
+                className="select w-full"
+                value={choice[part] ?? ''}
+                onChange={({ target: { value } }) => onChange({ ...choice, [part]: value ? Number(value) : null })}
+              >
+                {part !== 'question' && part !== 'answers' && <option value="">None</option>}
+                {columns}
+              </DropdownSelect>
+            )}
+          </Field>
+        ))}
+      </div>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={choice.hasNames}
+          onChange={(event) => onChange({ ...choice, hasNames: event.target.checked })}
+        />
+        The first row has the names of the columns
+      </label>
+      {skipped > 0 && (
+        <p role="status" className="mt-2 text-sm text-warning">
+          {skipped} {plural(skipped, 'row has', 'rows have')} no question or no answer, so {plural(skipped, 'it is', 'they are')} left out.
+        </p>
+      )}
+    </div>
   );
 }

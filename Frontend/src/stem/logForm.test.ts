@@ -89,6 +89,13 @@ describe('an exercise that has a try', () => {
     expect(logOfForm(form, [view], data).exercises).toEqual([{ where: { sectionId: 's1', number: 14 }, result: 'right' }]);
   });
 
+  it('gives a change the row of now', () => {
+    const photo = (key: string) => ({ key, kind: 'work' as const, file: new Blob(), preview: '' });
+    const add = (current: LogForm, key: string) =>
+      changeRow(current, form.rows[0].key, (row) => ({ photos: [...row.photos, photo(key)] }));
+    expect(add(add(form, 'a'), 'b').rows[0].photos.map(({ key }) => key)).toEqual(['a', 'b']);
+  });
+
   it('sends a field that the user changes', () => {
     const changed = changeRow(form, form.rows[0].key, { difficulty: 5, unsure: true });
     expect(logOfForm(changed, readRows(changed, data), data).exercises![0]).toMatchObject({ difficulty: 5, unsure: true });

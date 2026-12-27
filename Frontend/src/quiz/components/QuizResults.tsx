@@ -21,6 +21,7 @@ import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
+import CardContent from './CardContent';
 
 const PAGE = 20;
 const PLACE = 'min-h-0 flex-1 overflow-y-auto p-4';
@@ -31,12 +32,16 @@ function AnswerRow({ answer, language }: { answer: QuizAnswer; language: string 
   const missed = answer.typed ? `You typed ${answer.typed}` : 'No answer';
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-      <span className="min-w-24 text-xl break-words" lang={textLang(answer.question, language)}>
-        {answer.question}
+      <span className="min-w-24 text-xl break-words">
+        <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={textLang(answer.question, language)} />
       </span>
       <span className="min-w-32 flex-1">
         {answer.answer}
-        {answer.note && <span className="block text-sm text-base-content/70">{answer.note}</span>}
+        {answer.note && (
+          <span className="block text-sm text-base-content/70">
+            <CardContent isSmall text={answer.note} deckId={answer.deckId} />
+          </span>
+        )}
       </span>
       <span className={answer.right ? 'text-success' : 'text-error'}>{answer.right ? 'Right' : missed}</span>
       <span className="text-sm tabular-nums text-base-content/70">{answer.seconds.toFixed(1)} s</span>
@@ -134,13 +139,14 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
       <ul className="divide-y divide-base-content/10">
         {mistakes.map((card) => (
           <li key={`${card.deckId} ${card.question}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-            <span className="min-w-24 text-xl break-words" lang={textLang(card.question, languageOf(channel))}>
-              {card.question}
+            <span className="min-w-24 text-xl break-words">
+              <CardContent isSmall text={card.question} deckId={card.deckId} lang={textLang(card.question, languageOf(channel))} />
             </span>
             <span className="min-w-32 flex-1">
               {card.answers.join(', ')}
               <span className="block text-sm text-base-content/70">
-                {[card.note, card.deckTitle].filter(Boolean).join(' · ')}
+                {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} /> · </>}
+                {card.deckTitle}
               </span>
             </span>
             <span className="text-error">

@@ -3,6 +3,7 @@ import { SendHorizontal } from 'lucide-react';
 import type { QuizDeck } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import type { QuizChannel } from '../channels';
+import { fileUrl, splitFiles } from '../cardFiles';
 import { QUESTION_MS, questionMs, type QuizRun } from '../run';
 import type { QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
@@ -25,6 +26,19 @@ function TimeBar({ run }: { run: QuizRun | null }) {
       value={run ? QUESTION_MS - questionMs(run, now) : QUESTION_MS}
     />
   );
+}
+
+/** Loads the files of the next question, because it comes without a pause. */
+function useNextFiles(run: QuizRun | null) {
+  const next = run?.cards[run.answers.length + 1];
+  useEffect(() => {
+    if (!next) return;
+    for (const { kind, name } of splitFiles(next.question).files) {
+      const file = kind === 'image' ? new Image() : new Audio();
+      if (file instanceof HTMLAudioElement) file.preload = 'auto';
+      file.src = fileUrl(next.deckId, name);
+    }
+  }, [next]);
 }
 
 /** An empty chat starts with the list of quizzes. */
@@ -57,6 +71,8 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
   const inputRef = useRef<HTMLInputElement>(null);
   const shown = messages.length ? messages : [FIRST];
   const isWrong = Boolean(run?.tries);
+  const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
+  useNextFiles(run);
 
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -93,6 +109,7 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
               onAddDeck={onAddDeck}
               onOpenReports={onOpenReports}
               onRetry={(id, report) => void retry(id, report)}
+              isAsked={message.id === asked}
             />
           ))}
         </ul>

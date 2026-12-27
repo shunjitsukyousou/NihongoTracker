@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::languages;
+use crate::quiz_files;
 use crate::log::{date_text, is_id, new_id, parse_date};
 use crate::store::{Change, Kind, Store};
 
@@ -82,10 +83,13 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
     cards.iter().enumerate().map(read).collect()
 }
 
-/// The deck without its cards, which can be thousands.
+/// The deck without its cards and images, which can be thousands.
 fn summary(deck: &Value) -> Value {
     let mut view = deck.clone();
     view["cards"] = json!(deck["cards"].as_array().map_or(0, Vec::len));
+    if let Some(view) = view.as_object_mut() {
+        view.remove("images");
+    }
     view
 }
 
@@ -119,6 +123,9 @@ fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> 
     }
     if is_new || body.get("cards").is_some() {
         deck["cards"] = json!(read_cards(&body["cards"])?);
+    }
+    if body.get("images").is_some() {
+        deck["images"] = quiz_files::read_images(&body["images"])?;
     }
     let is_twin =
         |other: &Value| other["_id"] != deck["_id"] && other["channel"] == deck["channel"] && other["name"] == deck["name"];

@@ -25,9 +25,15 @@ export interface QuizDeck extends QuizDeckFields {
   updatedAt: string;
 }
 
-export type FullQuizDeck = Omit<QuizDeck, 'cards'> & { cards: QuizCard[] };
+export type FullQuizDeck = Omit<QuizDeck, 'cards'> & {
+  cards: QuizCard[];
+  /** The addresses of the images by the names that the cards use. */
+  images?: Record<string, string>;
+  /** The audio files that the cards name and this computer does not have. */
+  missingAudio: string[];
+};
 
-export type QuizDeckInput = QuizDeckFields & { cards: QuizCard[] };
+export type QuizDeckInput = QuizDeckFields & { cards: QuizCard[]; images: Record<string, string> };
 
 export interface QuizAnswer {
   deckId: string;
@@ -81,6 +87,19 @@ export async function addQuizDeckFn(deck: QuizDeckInput) {
 
 export async function updateQuizDeckFn(id: string, deck: QuizDeckInput) {
   return (await api.patch<QuizDeck>(`quiz/decks/${id}`, deck)).data;
+}
+
+/** Adds an image that `shrinkPhoto` made, and gives its address. */
+export async function addQuizImageFn(file: Blob) {
+  const { data } = await api.post<{ url: string }>('quiz/images', file, { headers: { 'Content-Type': file.type } });
+  return data.url;
+}
+
+/** Keeps an audio file of a deck on this computer. */
+export async function addQuizAudioFn(deckId: string, name: string, file: Blob) {
+  await api.put(`quiz/decks/${deckId}/files/${encodeURIComponent(name)}`, file, {
+    headers: { 'Content-Type': 'application/octet-stream' },
+  });
 }
 
 export async function deleteQuizDeckFn(id: string) {

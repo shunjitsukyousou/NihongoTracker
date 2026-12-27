@@ -53,6 +53,7 @@ pub mod own_titles;
 pub mod paths;
 pub mod problems;
 pub mod programs;
+pub mod quiz_files;
 pub mod quizzes;
 pub mod presence;
 pub mod saved_lines;

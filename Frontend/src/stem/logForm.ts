@@ -342,10 +342,14 @@ const hasSureNumber = ({ number, timed, saved }: FormRow) =>
 const isSameExercise = (one: FormRow, other: FormRow) =>
   one.group === other.group && Number(one.number) === Number(other.number) && hasSureNumber(one) && hasSureNumber(other);
 
+/** The fields that change. A function gets the row of now, for a change that ends later, such as a photo. */
+export type RowChange = Partial<FormRow> | ((row: FormRow) => Partial<FormRow>);
+
 /** Changes a row. A field of the exercise also changes in its other tries of this form. */
-export function changeRow(form: LogForm, key: string, change: Partial<FormRow>): LogForm {
+export function changeRow(form: LogForm, key: string, update: RowChange): LogForm {
   const row = form.rows.find((other) => other.key === key);
   if (!row) return form;
+  const change = typeof update === 'function' ? update(row) : update;
   const changed = { ...row, ...change };
   const shared: Partial<ExerciseFields> = Object.fromEntries(
     EXERCISE_FIELDS.filter((field) => field in change).map((field) => [field, change[field]]),
