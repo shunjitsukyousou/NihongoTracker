@@ -57,8 +57,8 @@ test('shows the study of both sides', async ({ page, request }) => {
 
   const tabs = page.getByRole('group', { name: 'Part of the statistics' });
   await tabs.getByRole('button', { name: 'Exercises' }).click();
-  await expect(page.getByRole('region', { name: 'Right answers' })).toContainText('50% right on the first try');
-  await expect(page.getByRole('region', { name: 'Right answers' })).toContainText('Right in reviews0%');
+  await expect(page.getByRole('region', { name: 'Right answers', exact: true })).toContainText('50% right on the first try');
+  await expect(page.getByRole('region', { name: 'Right answers', exact: true })).toContainText('Right in reviews0%');
   await expect(page.getByRole('region', { name: 'Hardest sections' })).toContainText('LimitsCalculus · 2 of 4 right first try');
   await expect(page.getByRole('region', { name: 'Most often wrong' })).toContainText('Exercise 2Calculus › Limits · wrong 2 times');
   await tabs.getByRole('button', { name: 'Topics' }).click();
