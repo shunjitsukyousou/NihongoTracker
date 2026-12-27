@@ -210,6 +210,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - One sync carries both databases. STEM has files of its own in `stem/devices/<device>/`. A version without STEM does not read them.
 - A backup has the copy of `stem.db` in the table `backup_databases`. A version without STEM ignores this table. A backup from before STEM does not change the STEM data. A restore keeps the STEM data of before in `stem-before-restore.db`.
 
+- `years.rs` has a row for each year of the languages (`GET /api/users/:username/years`). A streak ends with its year, as in Wrapped. The logs and the finished titles without a known date are in `undated`. Wrapped counts such a log in the year of its saved date.
+
 ### Languages
 
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.

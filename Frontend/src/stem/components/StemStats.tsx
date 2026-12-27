@@ -21,6 +21,7 @@ import StemInsights from './StemInsights';
 import StemStatsExercises from './StemStatsExercises';
 import StemStatsOverview from './StemStatsOverview';
 import StemStatsTopics from './StemStatsTopics';
+import StemYearTable from './StemYearTable';
 import TopicFilter from './TopicFilter';
 
 const TABS = [
@@ -42,7 +43,10 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
       {tab === 'insights' ? (
         <StemInsights />
       ) : tab === 'years' ? (
-        <YearRace scope={hasPeriod ? 'stem' : 'both'} />
+        <>
+          <YearRace scope={hasPeriod ? 'stem' : 'both'} />
+          <StemYearTable />
+        </>
       ) : (
         <Report tab={tab} hasPeriod={hasPeriod} />
       )}

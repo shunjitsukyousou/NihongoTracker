@@ -61,6 +61,29 @@ pub fn finishes(status: &Value) -> Vec<DateTime<Utc>> {
     earlier.chain(current).filter_map(|pass| pass["completedAt"].as_str().and_then(parse_date)).collect()
 }
 
+/// A title with the dates on which the user finished it.
+pub struct Finished<'a> {
+    pub kind: &'a str,
+    pub id: &'a str,
+    pub dates: Vec<DateTime<Utc>>,
+    /// The number of passes that the user finished without a known date.
+    pub undated: usize,
+}
+
+/// All titles with a status. A finished title has no language of its own, so its logs give it when
+/// the store shows only one language.
+pub fn finished_titles(store: &Store) -> impl Iterator<Item = Finished<'_>> {
+    store.documents(Kind::MediaStatus).filter_map(|status| {
+        let kind = status["type"].as_str().unwrap_or_default();
+        let id = status["mediaId"].as_str().unwrap_or_default();
+        let dates = finishes(status);
+        let passes = earlier_passes(status) as usize + usize::from(status["completed"] == true);
+        let is_of_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(id);
+        let is_shown = passes > 0 && (store.scope().is_none() || store.logs().any(is_of_title));
+        is_shown.then(|| Finished { kind, id, undated: passes.saturating_sub(dates.len()), dates })
+    })
+}
+
 fn earlier_passes(status: &Value) -> i64 {
     status["finished"].as_array().map_or(0, |finished| finished.len() as i64)
 }
