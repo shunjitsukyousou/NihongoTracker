@@ -156,7 +156,7 @@ test('shows the makers with the most time', async ({ page, request }) => {
   await expect(page.getByText(/^The makers of 1 title are still missing/)).toBeVisible();
   await page.getByRole('group', { name: 'Makers' }).getByRole('button', { name: 'Writers' }).click();
   const writers = page.getByRole('region', { name: 'Writers' });
-  await expect(writers.getByRole('button')).toHaveText([/猫太郎1.5 h2 titles/, /犬次郎30 min1 title/]);
+  await expect(writers.getByRole('listitem').getByRole('button')).toHaveText([/猫太郎1.5 h2 titles/, /犬次郎30 min1 title/]);
   await writers.getByRole('button', { name: /猫太郎/ }).click();
   await expect(writers.getByRole('list').nth(1).getByRole('listitem')).toHaveText([/猫の本1 h/, /犬の本30 min/]);
 });
