@@ -1490,6 +1490,8 @@ export type ISeriesTitle = ISeriesCard & {
   isCompleted: boolean;
   mediaStatus: NonNullable<IMediaDocument['mediaStatus']> | null;
   total: ISeriesTotal;
+  /** The characters per hour of the first read. Null without characters and a time. */
+  firstReadSpeed: number | null;
 };
 
 /** The answer of `GET /series/:type/:id`. The titles come in the order of their release. */

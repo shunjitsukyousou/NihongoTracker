@@ -5,6 +5,7 @@ import { numberText } from '../../utils/numberText';
 import { chartBuckets } from '../../utils/period';
 import { loggedDays, readingSpeed, speedByDifficulty, summarize, type TypeStats } from '../../utils/statsReport';
 import LineChart from '../LineChart';
+import { SpeedBars } from './StatsParts';
 
 interface StatsReadingProps {
   /** The numbers of the chosen types. */
@@ -25,7 +26,6 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
   const first = from ?? logged.from;
   const last = logged.to && logged.to > to ? logged.to : to;
   const levels = speedByDifficulty(difficulties);
-  const fastest = Math.max(...levels.map((level) => level.speed));
   const facts = [
     { label: 'Characters', value: numberText(summary.chars) },
     { label: 'Characters per day', value: numberText(summary.averageChars) },
@@ -80,17 +80,7 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
       {levels.length > 0 && (
         <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Speed by Jiten difficulty">
           <h2 className="font-semibold">Speed by Jiten difficulty</h2>
-          <ul className="space-y-3 text-sm">
-            {levels.map((level) => (
-              <li key={level.label} className="flex items-center gap-3">
-                <span className="w-12 shrink-0 font-medium tabular-nums">{level.label}</span>
-                <span className="min-w-0 flex-1" aria-hidden="true">
-                  <span className="block h-2.5 rounded-r-full bg-primary" style={{ width: `${(level.speed / fastest) * 100}%` }} />
-                </span>
-                <span className="shrink-0 text-right whitespace-nowrap text-base-content/70 tabular-nums">{numberText(level.speed)} per hour</span>
-              </li>
-            ))}
-          </ul>
+          <SpeedBars rows={levels.map(({ label, speed }) => ({ id: label, label, speed }))} />
         </section>
       )}
     </div>

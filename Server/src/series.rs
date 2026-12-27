@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::covers;
 use crate::error::Result;
 use crate::library::Ref;
-use crate::log::{date_text, new_id, Log};
+use crate::log::{date_text, new_id, positive, Log};
 use crate::media::card;
 use crate::sources::vndb;
 use crate::stats::minutes;
@@ -181,6 +181,14 @@ impl Sum<'_> {
             "lastLogDate": dates().max().map(|date: DateTime<Utc>| date_text(&date)),
         })
     }
+
+    /// Characters per hour. A reread is usually faster, so it does not count here.
+    fn first_read_speed(&self) -> Option<i64> {
+        let counted = self.logs.iter().filter(|log| log.pass() == 1);
+        let amounts = counted.filter_map(|log| Some((positive(log.chars)?, positive(log.time)?)));
+        let (chars, time) = amounts.fold((0.0, 0.0), |sum, log| (sum.0 + log.0, sum.1 + log.1));
+        (time > 0.0).then(|| (chars * 60.0 / time).round() as i64)
+    }
 }
 
 /// A title of the series before the answer has the numbers of the owner.
@@ -223,7 +231,9 @@ pub fn report(store: &Store, start: &str, mut titles: Vec<Title>, choices: &Choi
             row["released"] = json!(title.released);
             row["isCompleted"] = json!(status["completed"] == true);
             row["mediaStatus"] = status["status"].clone();
-            row["total"] = sums[&(kind, id)].report();
+            let sum = &sums[&(kind, id)];
+            row["total"] = sum.report();
+            row["firstReadSpeed"] = json!(sum.first_read_speed());
             row
         })
         .collect();

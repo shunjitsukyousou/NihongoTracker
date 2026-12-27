@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Streak } from '../../api/studyApi';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
 import { changeText } from '../../utils/statsText';
 import { getLocale } from '../../utils/timezone';
@@ -107,6 +108,26 @@ export function RankedBars({ rows, chosen, onChange }: RankedBarsProps) {
               />
             </span>
           </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A bar for each reading speed, in the order of the rows. */
+export function SpeedBars({ rows }: { rows: { id: string; label: string; lang?: string; speed: number }[] }) {
+  const fastest = Math.max(...rows.map(({ speed }) => speed));
+  return (
+    <ul className="space-y-3 text-sm">
+      {rows.map(({ id, label, lang, speed }) => (
+        <li key={id}>
+          <p className="flex justify-between gap-3">
+            <span className="min-w-0 font-medium break-words tabular-nums" lang={lang}>{label}</span>
+            <span className="shrink-0 text-base-content/70 tabular-nums">{numberText(speed)} per hour</span>
+          </p>
+          <div className="mt-1.5 h-2 rounded-full bg-base-300" aria-hidden="true">
+            <div className="h-2 rounded-full bg-primary" style={{ width: `${(speed / fastest) * 100}%` }} />
+          </div>
         </li>
       ))}
     </ul>
