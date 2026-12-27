@@ -18,7 +18,7 @@ use crate::{nicknames, status, vn_routes};
 /// The fields of a status that the owner sees. The others change by themselves.
 const STATUS: [&str; 8] =
     ["status", "completed", "completedAt", "hiddenFromList", "pass", "startedAt", "finished", "untrackedRepeats"];
-const ROUTE: [&str; 4] = ["name", "type", "spoiler", "completed"];
+const ROUTE: [&str; 5] = ["name", "type", "spoiler", "completed", "order"];
 
 /// What the owner wants back.
 #[derive(Default)]

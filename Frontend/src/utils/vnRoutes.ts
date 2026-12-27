@@ -1,6 +1,6 @@
 import { createVnRouteFn } from '../api/vnRoutesApi';
 import { ROUTE_TYPE_LABELS } from '../constants/labels';
-import type { IVnRoute } from '../types';
+import type { IVnRoute, IVnRoutesResponse } from '../types';
 
 /** Name that the backend gives the common route when the user gives none. */
 const VN_COMMON_ROUTE_NAME = 'Common route';
@@ -25,6 +25,25 @@ export function vnRouteLabel(
   return route.type === 'common' && route.name === VN_COMMON_ROUTE_NAME
     ? ROUTE_TYPE_LABELS.common
     : route.name;
+}
+
+/** Whether the name of a route can spoil the VN. A finished route has nothing more to spoil. */
+export function isHiddenRoute(route: Pick<IVnRoute, 'spoiler' | 'completedByMe'>): boolean {
+  return route.spoiler > 0 && !route.completedByMe;
+}
+
+/** The name to show in a place where a spoiler must not show. */
+export function safeRouteLabel(route: IVnRoute, showSpoilers = false): string {
+  return isHiddenRoute(route) && !showSpoilers ? 'Hidden route' : vnRouteLabel(route);
+}
+
+/**
+ * The route that a new log starts with: the one of the last log, or the next one when that route is
+ * finished.
+ */
+export function routeForNewLog({ routes, myLastRouteId, nextRouteId }: IVnRoutesResponse): string | null {
+  const last = routes.find((route) => route._id === myLastRouteId);
+  return last?.completedByMe && nextRouteId ? nextRouteId : myLastRouteId;
 }
 
 /**

@@ -706,6 +706,7 @@ fn api() -> Router<App> {
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
         .route("/media-recommendations/taste", get(discover::taste))
         .route("/vn-routes/media/{id}", get(vn_routes::routes).post(vn_routes::add_route))
+        .route("/vn-routes/media/{id}/order", put(vn_routes::set_order))
         .route("/vn-routes/media/{id}/endings", get(vn_routes::endings).post(vn_routes::add_ending))
         .route("/vn-routes/endings/{id}", delete(vn_routes::delete_ending))
         .route("/vn-routes/{id}", patch(vn_routes::update_route).delete(vn_routes::delete_route))

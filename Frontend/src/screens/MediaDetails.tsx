@@ -33,6 +33,7 @@ import {
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
 import RelatedTitles from '../components/RelatedTitles';
+import VnNextRoute from '../components/vn/VnNextRoute';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { igdbLink } from '../utils/igdbLink';
@@ -771,6 +772,8 @@ function MediaDetails() {
                       </div>
                     </div>
                   )}
+
+                  {mediaDocument?.type === 'vn' && <VnNextRoute mediaId={mediaDocument.contentId} />}
 
                   {(mediaType === 'anime' || mediaType === 'tv show') && (
                     <>

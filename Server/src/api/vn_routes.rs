@@ -64,6 +64,11 @@ pub async fn update_route(State(app): State<App>, Path(id): Path<String>, Body(b
     Ok(Json(list(&app, &media_id).await))
 }
 
+pub async fn set_order(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    vn_routes::set_order(&mut app.store(), &id, &body)?;
+    Ok(Json(list(&app, &id).await))
+}
+
 pub async fn finish(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
     let media_id = vn_routes::update(&mut app.store(), &id, &json!({ "completed": true }))?;
     Ok(Json(list(&app, &media_id).await))
