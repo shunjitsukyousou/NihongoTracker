@@ -14,7 +14,7 @@ test('joins titles into one series and counts all of it', async ({ page, request
   await expect(titles.getByRole('listitem')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Add a title' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a title to the series' });
+  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Add a title to the series' }) });
   await dialog.getByRole('button', { name: 'Type' }).click();
   await page.getByRole('option', { name: 'Visual Novel' }).click();
   await dialog.getByLabel('Search').fill('猫のゲーム');
