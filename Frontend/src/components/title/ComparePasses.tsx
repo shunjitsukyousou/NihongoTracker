@@ -12,8 +12,8 @@ export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IM
   const { type, pass: current = 1, isCompleted, repeatCount = 0, trackedRepeats = 0 } = media;
   const passes = passNumbers(logs, { timezone, dayStartHour, weekStartsOn: 1 });
   if (passes.length < 2) return null;
-  const { name, first } = repeatWords(type);
-  const title = `${first} and ${plural(passes.length - 1, name, `${name}s`)}`;
+  const { name, names, first } = repeatWords(type);
+  const title = `${first} and ${plural(passes.length - 1, name, names)}`;
   const change = passChangeText(type, passes);
   const counted = repeatCount - trackedRepeats;
 
@@ -42,7 +42,7 @@ export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IM
         />
         {counted > 0 && (
           <p className="text-xs text-base-content/70">
-            {`${counted} ${plural(counted, name, `${name}s`)} from before the app ${plural(counted, 'has', 'have')} no logs.`}
+            {`${counted} ${plural(counted, name, names)} from before the app ${plural(counted, 'has', 'have')} no logs.`}
           </p>
         )}
       </div>
