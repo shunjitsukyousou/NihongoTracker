@@ -29,6 +29,8 @@ import {
   ICustomizationOptionsResponse,
   IUserCustomization,
   IGanttMediaItem,
+  IGenreReport,
+  IMakerReport,
   IAchievement,
   ILogCelebration,
   IPendingAchievement,
@@ -488,6 +490,30 @@ export async function getRecentLogsFn(username: string | undefined, limit: numbe
     throw new Error('Username is required to fetch recent logs');
   }
   const { data } = await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit } });
+  return data;
+}
+
+/** The filters of the statistics. No `type` means all types. */
+export interface StatsRequest {
+  type?: string[];
+  language?: string;
+  start?: string;
+  end?: string;
+  timezone?: string;
+  dayStartHour?: number;
+  includedTags?: string;
+  excludedTags?: string;
+}
+
+/** The time of each genre. */
+export async function getGenresFn(username: string, params: StatsRequest): Promise<IGenreReport> {
+  const { data } = await api.get<IGenreReport>(`users/${username}/genres`, { params });
+  return data;
+}
+
+/** The time of the studios, the writers, the directors, and the voice actors. */
+export async function getMakersFn(username: string, params: StatsRequest): Promise<IMakerReport> {
+  const { data } = await api.get<IMakerReport>(`users/${username}/makers`, { params });
   return data;
 }
 

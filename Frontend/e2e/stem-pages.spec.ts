@@ -62,7 +62,7 @@ test('finds, changes, and deletes logs in the list', async ({ page, request }) =
   await bar.getByRole('button', { name: 'Select shown' }).click();
   await expect(bar).toContainText('2 logs selected');
   await bar.getByRole('button', { name: 'Add topics' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Functions' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Functions', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Updated 2 logs')).toBeVisible();
   await expect(cards.first()).toContainText('Functions');

@@ -98,7 +98,7 @@ test('logs an exercise of two subjects without a resource', async ({ page, reque
   await row.getByRole('button', { name: /^Details of/ }).click();
   await row.getByRole('button', { name: 'Topic', exact: true }).click();
   const more = page.getByRole('dialog');
-  await more.getByRole('button', { name: 'Functions' }).click();
+  await more.getByRole('button', { name: 'Functions', exact: true }).click();
   await more.getByRole('button', { name: 'Select' }).click();
   await row.getByRole('slider').fill('30');
   await page.getByRole('button', { name: 'Save log' }).click();

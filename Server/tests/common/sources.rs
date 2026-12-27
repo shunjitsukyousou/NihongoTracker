@@ -85,6 +85,30 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             media.truncate(if is_anime { 2 } else { 0 });
             json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
         }
+        // The anime 1 has a sequel, a movie, and the novel 21. The anime 3 only has the same characters.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("node { id format }")) => {
+            let title = |id: i64, format: &str, year: i64, links: &[(&str, i64)]| {
+                let mut media = anime(id, &format!("猫{id}"), "Neko", Value::Null);
+                (media["format"], media["startDate"]) = (json!(format), json!({ "year": year, "month": 4, "day": null }));
+                if format == "NOVEL" {
+                    media["type"] = json!("MANGA");
+                }
+                let edges = links.iter().map(|(relation, id)| json!({ "relationType": relation, "node": { "id": id, "format": "TV" } }));
+                let song = json!({ "relationType": "SEQUEL", "node": { "id": 99, "format": "MUSIC" } });
+                media["relations"] = json!({ "edges": edges.chain([song]).collect::<Vec<_>>() });
+                media
+            };
+            let all = [
+                title(1, "TV", 2020, &[("SEQUEL", 2), ("CHARACTER", 3), ("SUMMARY", 30), ("SOURCE", 21)]),
+                title(2, "TV", 2022, &[("PREQUEL", 1)]),
+                title(3, "TV", 2023, &[("CHARACTER", 1)]),
+                title(21, "NOVEL", 2015, &[("ADAPTATION", 1)]),
+                title(30, "MOVIE", 2021, &[("PARENT", 1)]),
+            ];
+            let ids = &body["variables"]["ids"];
+            let found = all.into_iter().filter(|media| ids.as_array().is_some_and(|ids| ids.contains(&media["id"])));
+            json!({ "data": { "Page": { "media": found.collect::<Vec<_>>() } } })
+        }
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("relations")) => {
             let mut movie = anime(30, "猫の映画", "Neko Movie", json!(1));
             movie["format"] = json!("MOVIE");
@@ -103,6 +127,36 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 ] },
             });
             let is_known = body["variables"]["ids"][0] == 1;
+            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("CharacterConnection")) => {
+            let role = |id: i64, role: &str, about: &str| json!({ "role": role, "node": {
+                "id": id, "name": { "full": format!("Neko {id}"), "native": format!("猫 {id}") }, "age": "17-",
+                "image": { "large": format!("https://s4.anilist.co/{id}.jpg") }, "description": about,
+            } });
+            let first = role(11, "MAIN", "__Height:__ 160 cm. ~!She is a [cat](https://anilist.co/1).!~");
+            let media = json!({
+                "isAdult": false, "page1": { "edges": [first, role(12, "SUPPORTING", "")] },
+                "page2": { "edges": [role(12, "BACKGROUND", ""), role(13, "BACKGROUND", "")] },
+            });
+            let is_known = body["variables"]["ids"][0] == 1;
+            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+        }
+        // The makers of the anime 1. Its writer also wrote the VN v1, with another ID.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("full native")) => {
+            let staff = |id: i64, role: &str, full: &str, native: &str| {
+                json!({ "role": role, "node": { "id": id, "name": { "full": full, "native": native } } })
+            };
+            let media = json!({
+                "id": 1,
+                "staff": { "edges": [
+                    staff(7, "Script (eps 1-3)", "Neko Tarou", "猫 太郎"),
+                    staff(8, "Director", "Inu Jirou", "犬次郎"),
+                    staff(9, "Key Animation", "Tori", "鳥"),
+                ] },
+                "studios": { "nodes": [{ "id": 3, "name": "Neko Studio", "isAnimationStudio": true }] },
+            });
+            let is_known = body["variables"]["ids"].as_array().is_some_and(|ids| ids.contains(&json!(1)));
             json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
         }
         "/anilist" => {
@@ -139,6 +193,21 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "results": found.map(|(id, _)| json!({ "id": id })).collect::<Vec<_>>() })
         }
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
+        // The VN v3 is an unofficial sequel of v1.
+        "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("released,titles.lang") && fields.contains("relations")) => {
+            let text = body["filters"].to_string();
+            let title = |id: &str| {
+                let mut vn = vn(id);
+                let link = |id: &str, relation: &str, official: bool| json!({ "id": id, "relation": relation, "relation_official": official });
+                (vn["released"], vn["relations"]) = match id {
+                    "v1" => (json!("2004-01-30"), json!([link("v2", "seq", true), link("v3", "seq", false)])),
+                    _ => (json!("TBA"), json!([link("v1", "preq", true)])),
+                };
+                vn
+            };
+            let ids = ["v1", "v2", "v3"].into_iter().filter(|id| text.contains(&format!("\"{id}\"")));
+            json!({ "results": ids.map(title).collect::<Vec<_>>() })
+        }
         "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("relations")) => {
             let relation = |id: &str, relation: &str, official: bool| {
                 let mut vn = vn(id);
@@ -147,6 +216,34 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 vn
             };
             json!({ "results": [{ "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)] }] })
+        }
+        // The makers. One person wrote and directed both VNs, with another name in v2.
+        "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("developers.original")) => {
+            let text = body["filters"].to_string();
+            let person = |id: &str, name: &str, original: &str| json!({ "id": id, "name": name, "original": original });
+            let role = |id: &str, vns: &[(&str, i64)]| {
+                let vns: Vec<Value> = vns.iter().map(|(id, spoiler)| json!({ "id": id, "role": "main", "spoiler": spoiler })).collect();
+                json!({ "staff": person("s1", "Voice", "声"), "character": { "id": id, "name": id, "original": null, "vns": vns } })
+            };
+            let details = |id: &str| {
+                let name = if id == "v1" { "猫太郎" } else { "ねこ" };
+                let member = |role: &str| {
+                    let mut member = person("s5", "Neko Tarou", name);
+                    member["role"] = json!(role);
+                    member
+                };
+                json!({
+                    "id": id, "staff": [member("scenario"), member("director"), member("scenario"), member("art")],
+                    "developers": [person("p1", "Neko Soft", "猫ソフト")],
+                    "va": match id {
+                        // The actor has two characters in v1, and c1 is in both VNs. In v2, one more character is a spoiler.
+                        "v1" => json!([role("c1", &[("v1", 0), ("v2", 0)]), role("c2", &[("v1", 0)])]),
+                        _ => json!([role("c1", &[("v1", 0), ("v2", 0)]), role("c3", &[("v2", 0)]), role("c4", &[("v2", 2)])]),
+                    },
+                })
+            };
+            let ids = ["v1", "v2"].into_iter().filter(|id| text.contains(&format!("\"{id}\"")));
+            json!({ "results": ids.map(details).collect::<Vec<_>>() })
         }
         "/vndb/vn" => {
             let text = body["filters"].to_string();

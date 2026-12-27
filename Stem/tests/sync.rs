@@ -96,7 +96,7 @@ async fn the_first_topics_do_not_double_and_do_not_undo_a_change() {
     for computer in [&two, &late] {
         assert_eq!(shown(computer).await, shown(&one).await);
         let topics = names(&computer.get("/topics").await, "name");
-        assert_eq!(topics.len(), 43);
+        assert_eq!(topics.len(), 441);
         assert!(topics.contains(&"Algebra 1".into()));
     }
 }
@@ -344,7 +344,7 @@ async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     app.call("PATCH", &format!("/topics/{algebra}"), json!({ "order": 9 })).await;
     let mut store = app.stem.store();
     store.start_sending().unwrap();
-    let sent = store.pending(100).unwrap().into_iter().map(|(_, text)| serde_json::from_str::<Value>(&text).unwrap());
+    let sent = store.pending(1000).unwrap().into_iter().map(|(_, text)| serde_json::from_str::<Value>(&text).unwrap());
     let sent = sent.into_iter().find(|entry| entry["id"] == algebra.as_str()).unwrap();
     assert_eq!((&sent["b"]["icon"], &sent["b"]["order"]), (&json!("sigma"), &json!(9)));
     // An older version saved this field, and no version reads it now.
@@ -366,36 +366,39 @@ fn opens_a_file_again() {
 }
 
 /// Random changes and syncs on three computers. In the end, all of them must show the same data.
-#[tokio::test]
-async fn random_changes_give_the_same_data_everywhere() {
-    for seed in 0..6 {
-        let mut random = StdRng::seed_from_u64(seed);
-        let mut repository = Repository::default();
-        let computers = [computer(), with(Store::in_memory().unwrap()), computer()];
-        let book = computers[0].add_book(&[]).await;
-        for name in ["1", "2", "3"] {
-            computers[0].add_section(&book, name).await;
+#[test]
+fn random_changes_give_the_same_data_everywhere() {
+    let run = |seed| tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(random_changes(seed));
+    std::thread::scope(|threads| (0..6).for_each(|seed| drop(threads.spawn(move || run(seed)))));
+}
+
+async fn random_changes(seed: u64) {
+    let mut random = StdRng::seed_from_u64(seed);
+    let mut repository = Repository::default();
+    let computers = [computer(), with(Store::in_memory().unwrap()), computer()];
+    let book = computers[0].add_book(&[]).await;
+    for name in ["1", "2", "3"] {
+        computers[0].add_section(&book, name).await;
+    }
+    for computer in &computers {
+        repository.sync(computer);
+    }
+    for step in 0..150 {
+        let computer = &computers[random.random_range(0..3)];
+        change(computer, &book, &mut random, step).await;
+        if random.random_range(0..6) == 0 {
+            repository.sync(&computers[random.random_range(0..3)]);
         }
+    }
+    for _ in 0..2 {
         for computer in &computers {
             repository.sync(computer);
         }
-        for step in 0..150 {
-            let computer = &computers[random.random_range(0..3)];
-            change(computer, &book, &mut random, step).await;
-            if random.random_range(0..6) == 0 {
-                repository.sync(&computers[random.random_range(0..3)]);
-            }
-        }
-        for _ in 0..2 {
-            for computer in &computers {
-                repository.sync(computer);
-            }
-        }
-        let first = shown(&computers[0]).await;
-        assert!(first[2]["total"].as_i64().unwrap() > 5, "the changes made logs");
-        for computer in &computers[1..] {
-            assert_eq!(shown(computer).await, first, "seed {seed}");
-        }
+    }
+    let first = shown(&computers[0]).await;
+    assert!(first[2]["total"].as_i64().unwrap() > 5, "the changes made logs");
+    for computer in &computers[1..] {
+        assert_eq!(shown(computer).await, first, "seed {seed}");
     }
 }
 
@@ -607,4 +610,32 @@ async fn a_deleted_log_stays_after_a_restart_for_30_days() {
     assert_eq!(app.get("/logs/deleted").await, json!([]));
     drop(app);
     let _ = std::fs::remove_file(&file);
+}
+
+/// Two computers change links and marks before a sync.
+#[tokio::test]
+async fn links_and_marks_of_skills_join() {
+    let (one, two) = (computer(), computer());
+    let chain = one.topic("Math/Calculus/Chain rule").await;
+    let lines = one.topic("Math/Geometry/Equations of a line").await;
+    let mean = one.topic("Math/Calculus/Mean value theorem").await;
+    let path = |id: &str| format!("/skills/{id}");
+    let needs = |skills: &Value, id: &str| skills.as_array().unwrap().iter().find(|skill| skill["_id"] == id).unwrap()["needs"].clone();
+    let with = |list: Value, id: &str| json!([list.as_array().unwrap().clone(), vec![json!(id)]].concat());
+    let before = one.get("/skills").await;
+    // Together, these links make a loop.
+    one.call("PATCH", &path(&chain), json!({ "needs": with(needs(&before, &chain), &mean), "known": true })).await;
+    two.call("PATCH", &path(&mean), json!({ "needs": with(needs(&before, &mean), &chain) })).await;
+    two.call("PATCH", &path(&lines), json!({ "known": false })).await;
+    two.call("PATCH", &path(&mean), json!({ "known": true })).await;
+    let mut repository = Repository::default();
+    for computer in [&one, &two, &one, &two] {
+        repository.sync(computer);
+    }
+    let (first, second) = (one.get("/skills").await, two.get("/skills").await);
+    assert_eq!(first, second);
+    let has = |id: &str, need: &str| needs(&first, id).as_array().unwrap().contains(&json!(need));
+    assert!(has(&chain, &mean) != has(&mean, &chain), "one link of the loop stays");
+    let known = |id: &str| first.as_array().unwrap().iter().find(|skill| skill["_id"] == id).unwrap()["known"].clone();
+    assert_eq!((known(&chain), known(&mean)), (json!("marked"), json!("marked")));
 }

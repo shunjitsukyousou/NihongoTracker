@@ -1,6 +1,6 @@
 //! Finds titles in the live sources. Answers stay in memory for a short time, so typing in a
 //! search field and opening a result do not ask a source twice. Nothing in here stores a title.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,6 +14,7 @@ use crate::expiring::Expiring;
 use crate::languages;
 use crate::media::names;
 use crate::own_titles::is_own;
+use crate::series::{Node, Nodes};
 use crate::sources::vndb::BrowseFilter;
 use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
@@ -27,6 +28,8 @@ const KEEP_DETAILS: Duration = Duration::from_secs(24 * 60 * 60);
 /// A source that failed gets a new request after this time.
 const RETRY: Duration = Duration::from_secs(30);
 const MAX_ENTRIES: usize = 1000;
+/// One series can have many titles.
+const MAX_NODES: usize = 5000;
 /// A live result can match a title that the app does not see, so it still gets a score.
 const LIVE_SCORE: f64 = 0.3;
 /// Titles of the user come before live results with an equal match.
@@ -34,7 +37,7 @@ const OWN_BONUS: f64 = 0.05;
 /// Requests to one service at the same time.
 const PARALLEL: usize = 4;
 /// VNDB refuses large answers, and the features of a VN are large.
-const FEATURES_AT_ONCE: usize = 25;
+pub const FEATURES_AT_ONCE: usize = 25;
 
 /// The answer of the source of one type.
 #[derive(Clone, Default)]
@@ -102,6 +105,10 @@ pub struct Library {
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     related: Expiring<Related>,
+    /// The makers of VNs that the owner did not log.
+    makers: Expiring<Arc<Vec<Value>>>,
+    /// The titles of series. `None` means that the source does not know the title.
+    nodes: Expiring<Option<Arc<Node>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
@@ -208,6 +215,8 @@ impl Library {
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             related: Expiring::new(MAX_ENTRIES),
+            makers: Expiring::new(MAX_ENTRIES),
+            nodes: Expiring::new(MAX_NODES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
@@ -427,7 +436,13 @@ impl Library {
         if id.starts_with("igdb-") && self.sources.config.igdb_keys.is_none() {
             return Err(ApiError::new("media.igdbKey", 502, "IGDB needs a key"));
         }
-        let media = self.fetch(kind, id).await?;
+        let mut media = self.fetch(kind, id).await?;
+        if let Some(media) = media.as_mut().filter(|_| kind == "vn") {
+            // The other request for a VN has no tags. Without an answer, the saved genres stay.
+            if let Some(entry) = self.sources.vn_entries(&[id]).await.ok().and_then(|mut found| found.pop()) {
+                media["genres"] = entry.media["genres"].clone();
+            }
+        }
         if let Some(media) = &media {
             self.titles.set(key(kind, id), media.clone(), KEEP);
             self.updates.set(key(kind, id), media.clone(), KEEP);
@@ -506,6 +521,15 @@ impl Library {
         found
     }
 
+    fn jiten_key(kind: &str, id: &str, media: &Value) -> String {
+        format!("{kind}:{id}:{}", media["jitenDeckId"])
+    }
+
+    /// The Jiten details of an answer from before. `None` means that the app must ask.
+    pub fn known_jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Option<Arc<Value>>> {
+        if is_own(id) { Some(None) } else { self.details.get(&Self::jiten_key(kind, id, media)) }
+    }
+
     /// The Jiten details of a title. A failure only hides them.
     pub async fn jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Arc<Value>> {
         self.jiten_answer(kind, id, media).await.unwrap_or_default()
@@ -517,7 +541,7 @@ impl Library {
             return Ok(None);
         }
         let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
-        let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
+        let key = Self::jiten_key(kind, id, media);
         if let Some(detail) = self.details.get(&key) {
             return if detail.is_none() && self.unanswered.get(&key).is_some() { Err(no_answer()) } else { Ok(detail) };
         }
@@ -589,6 +613,72 @@ impl Library {
         };
         self.related.set(key, related.clone(), KEEP_DETAILS);
         Ok(related)
+    }
+
+    /// Reads titles with their relations for the page of a series, and adds them to `nodes`. Says if a source
+    /// did not answer.
+    pub async fn series_titles(&self, places: &BTreeSet<String>, nodes: &mut Nodes) -> bool {
+        let mut asked: [Vec<&str>; 2] = Default::default();
+        for place in places {
+            if let Some(node) = self.nodes.get(place) {
+                nodes.insert(place.clone(), node);
+            } else if vndb::is_vn_id(place) {
+                asked[0].push(place);
+            } else if place.parse::<u32>().is_ok() {
+                asked[1].push(place);
+            } else {
+                nodes.insert(place.clone(), None);
+            }
+        }
+        let [vns, others] = asked;
+        let mut has_failed = false;
+        for (is_vn, ids) in vns.chunks(vndb::PAGE_SIZE).map(|ids| (true, ids)).chain(others.chunks(anilist::PAGE_SIZE).map(|ids| (false, ids))) {
+            let answer = if is_vn { self.sources.vn_series(ids).await } else { self.sources.anilist_series(ids).await };
+            let mut found: HashMap<String, Node> = match answer {
+                Ok(found) => found.into_iter().collect(),
+                Err(error) => {
+                    crate::problems::report(format!("Could not read the titles of a series: {error}"));
+                    has_failed = true;
+                    continue;
+                }
+            };
+            for id in ids {
+                let node = found.remove(*id).map(Arc::new);
+                self.nodes.set(id.to_string(), node.clone(), KEEP_DETAILS);
+                nodes.insert(id.to_string(), node);
+            }
+        }
+        has_failed
+    }
+
+    /// The makers of a VN. This function does not store them.
+    pub async fn vn_makers(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if !vndb::is_vn_id(vn_id) {
+            return Ok(Arc::default());
+        }
+        if let Some(makers) = self.makers.get(vn_id) {
+            return Ok(makers);
+        }
+        let found = self.sources.vn_makers(&[vn_id]).await?.pop();
+        let makers = Arc::new(found.map(|(_, makers)| makers).unwrap_or_default());
+        self.makers.set(vn_id.to_string(), makers.clone(), KEEP_DETAILS);
+        Ok(makers)
+    }
+
+    /// The characters of a title. Only VNDB and AniList have them.
+    pub async fn characters_of(&self, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+        if kind == "vn" {
+            return self.characters(id).await;
+        }
+        let number = id.parse().ok().filter(|_| ["anime", "movie", "manga", "light-novel"].contains(&kind));
+        let Some(number) = number else { return Ok(Arc::default()) };
+        // AniList has one series of IDs for all its types, and an ID of VNDB starts with a letter.
+        if let Some(characters) = self.characters.get(id) {
+            return Ok(characters);
+        }
+        let characters = Arc::new(self.sources.anilist_characters(number).await?);
+        self.characters.set(id.to_string(), characters.clone(), KEEP_DETAILS);
+        Ok(characters)
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

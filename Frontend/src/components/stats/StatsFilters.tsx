@@ -11,9 +11,11 @@ interface StatsFiltersProps {
   username: string;
   /** The timeline uses only the types. */
   onlyTypes: boolean;
+  /** The genres have no daily average. */
+  hasAverage: boolean;
 }
 
-export default function StatsFilters({ values, onChange, username, onlyTypes }: StatsFiltersProps) {
+export default function StatsFilters({ values, onChange, username, onlyTypes, hasAverage }: StatsFiltersProps) {
   const { types, includedTags, excludedTags, onlyImmersedDays } = values;
   const change = (fields: Partial<StatsFilterValues>) => onChange({ ...values, ...fields });
   const toggle = (type: string) => {
@@ -56,15 +58,17 @@ export default function StatsFilters({ values, onChange, username, onlyTypes }: 
               onExcludeChange={(tags) => change({ excludedTags: tags, includedTags: includedTags.filter((tag) => !tags.includes(tag)) })}
               username={username}
             />
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-primary checkbox-sm"
-                checked={onlyImmersedDays}
-                onChange={(event) => change({ onlyImmersedDays: event.target.checked })}
-              />
-              Average of immersed days only
-            </label>
+            {hasAverage && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-primary checkbox-sm"
+                  checked={onlyImmersedDays}
+                  onChange={(event) => change({ onlyImmersedDays: event.target.checked })}
+                />
+                Average of immersed days only
+              </label>
+            )}
           </>
         )}
         {countFilters(values) > 0 && (

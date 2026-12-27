@@ -53,7 +53,6 @@ Some of these are close to an idea that the owner saved. The line then names the
 ## STEM
 
 - **Topics you are forgetting:** the topics without study for weeks, the weakest first. The statistics already show the topics without study in the last 30 days. (2026-12-24)
-- **What to learn first:** links between topics that build on each other. (2026-12-24)
 - **Your solution, hidden:** a worked solution on an exercise that opens only after the answer in a review. (2026-12-24)
 - **Paste a screenshot:** put a problem on an exercise with Ctrl+V. "The problem on the exercise" is saved, with a photo or text. (2026-12-24)
 - **Review limit:** the most reviews in a day, with the rest on the next days. (2026-12-24)

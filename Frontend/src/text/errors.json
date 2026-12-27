@@ -39,7 +39,8 @@
     "mediaIdRequired": "Each favorite needs a valid media ID",
     "mustBeArray": "Favorites must be a list",
     "noteTooLong": "The note must be {{max}} characters or fewer",
-    "tooMany": "You can save at most {{max}} favorites"
+    "tooMany": "You can save at most {{max}} favorites",
+    "unknownCharacter": "This title does not have that character now. Load the page again."
   },
   "goal": {
     "studyExists": "You already have a combined goal for this period. Change that one.",
@@ -127,7 +128,10 @@
     "alreadyInList": "This title is already in the list",
     "descriptionTooLong": "The description must be {{max}} characters or less",
     "entryNotFound": "This title is not in the list",
+    "fillsItself": "This list fills itself. Change its filter to change its titles.",
+    "hasTitles": "This list already has titles, so it cannot fill itself",
     "invalidEntry": "Choose a valid title for the list",
+    "invalidFilter": "Check the filter of the list",
     "notFound": "List not found",
     "noteTooLong": "Notes must be {{max}} characters or less",
     "titleRequired": "A list title is required",
@@ -345,6 +349,8 @@
     "titleRequired": "Enter a title for the resource.",
     "tooManyPhotos": "An exercise can have at most {{max}} photos.",
     "tooManySections": "A resource can have at most {{max}} sections.",
+    "notASkill": "Only a topic below a field can have prerequisites.",
+    "skillLoop": "A skill cannot need itself, or a skill that needs it.",
     "topicExists": "There would be two topics with the name {{name}} in the same place.",
     "topicLoop": "A topic cannot be below itself.",
     "topicNameRequired": "Enter a name for the topic.",

@@ -16,13 +16,13 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, input, insights, logs, problems, resources, topics, wrapped};
+use crate::{backups, exercises, export, goals, input, insights, logs, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -243,6 +243,17 @@ async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body
     let mut store = stem.store();
     let target = topics::merge(&mut store, &id, &body)?;
     Ok(Json(topics::read_one(&store, &target)?))
+}
+
+async fn skill_list(State(stem): State<Stem>) -> Json<Vec<SkillView>> {
+    Json(skills::list(&stem.store()))
+}
+
+/// The answer has all skills, because a mark also counts for the skills below it.
+async fn change_skill(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<Vec<SkillView>> {
+    let mut store = stem.store();
+    skills::update(&mut store, &id, &body)?;
+    Ok(Json(skills::list(&store)))
 }
 
 async fn resource_list(State(stem): State<Stem>) -> Json<Vec<ResourceView>> {
@@ -518,6 +529,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/topics/{id}", get(topic).patch(change_topic).delete(delete_topic))
         .route("/topics/order", put(order_topics))
         .route("/topics/{id}/merge", post(merge_topic))
+        .route("/skills", get(skill_list))
+        .route("/skills/{id}", patch(change_skill))
         .route("/resources", get(resource_list).post(add_resource))
         .route("/resources/{id}", get(resource).patch(change_resource).delete(delete_resource))
         .route("/resources/{id}/sections", post(add_section))

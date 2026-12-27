@@ -19,6 +19,7 @@ mod resources;
 mod reviews;
 mod scheduler;
 mod seeds;
+mod skills;
 mod stats;
 mod store;
 mod topics;

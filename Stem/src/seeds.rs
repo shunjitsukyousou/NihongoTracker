@@ -1,6 +1,8 @@
 //! The topics of a new database. All computers give them the same IDs, so a sync does not double
-//! them. Never change the IDs. Add new fields at the end of a list.
+//! them. Never change the IDs. Add new fields at the end of a list. `skills.rs` has the topics below the
+//! fields.
 use crate::model::Topic;
+use crate::skills;
 
 const SUBJECTS: [(&str, &str, &[&str]); 4] = [
     (
@@ -9,6 +11,9 @@ const SUBJECTS: [(&str, &str, &[&str]); 4] = [
         &[
             "Algebra", "Functions", "Geometry", "Trigonometry", "Combinatorics", "Probability and statistics",
             "Sequences", "Calculus", "Number theory",
+            "Sets and logic", "Vectors", "Complex numbers", "Infinite series", "Linear algebra",
+            "Multivariable calculus", "Vector calculus", "Differential equations", "Fourier and Laplace transforms",
+            "Numerical methods",
         ],
     ),
     (
@@ -37,14 +42,13 @@ const SUBJECTS: [(&str, &str, &[&str]); 4] = [
     ),
 ];
 
-fn topic(subject: usize, field: usize, name: &str, color: Option<&str>) -> Topic {
-    let id = |field: usize| format!("57e0{subject:010}{field:010}");
+fn topic(id: String, name: &str, parent: Option<String>, color: Option<&str>, order: usize) -> Topic {
     Topic {
-        id: id(field),
+        id,
         name: name.into(),
-        parents: if field == 0 { Vec::new() } else { vec![id(0)] },
+        parents: parent.into_iter().collect(),
         color: color.map(String::from),
-        order: if field == 0 { subject } else { field } as i64,
+        order: order as i64,
         archived: false,
         deleted: false,
         merged_into: None,
@@ -52,11 +56,20 @@ fn topic(subject: usize, field: usize, name: &str, color: Option<&str>) -> Topic
     }
 }
 
+fn id_of(subject: usize, field: usize) -> String {
+    format!("57e0{subject:010}{field:010}")
+}
+
 pub fn topics() -> Vec<Topic> {
     let mut topics = Vec::new();
     for (subject, (name, color, fields)) in (1..).zip(SUBJECTS) {
-        topics.push(topic(subject, 0, name, Some(color)));
-        topics.extend((1..).zip(fields).map(|(field, name)| topic(subject, field, name, None)));
+        topics.push(topic(id_of(subject, 0), name, None, Some(color), subject));
+        for (field, field_name) in (1..).zip(fields) {
+            let id = id_of(subject, field);
+            topics.push(topic(id.clone(), field_name, Some(id_of(subject, 0)), None, field));
+            let skills = skills::all().filter(|skill| skill.subject == name && skill.field == *field_name);
+            topics.extend((1..).zip(skills).map(|(order, skill)| topic(skill.id.clone(), skill.name, Some(id.clone()), None, order)));
+        }
     }
     topics
 }

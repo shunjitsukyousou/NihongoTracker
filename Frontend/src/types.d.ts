@@ -2,6 +2,7 @@ export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
   | 'favorites'
+  | 'favoriteCharacters'
   | 'currentMedia'
   | 'progressStats'
   | 'immersionActivity'
@@ -509,6 +510,47 @@ export interface IWrappedMedia {
 /** What a card needs to show a title. */
 export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
+export type TimedTitle = TitleCard & { time: number };
+
+/** A studio or a person. One with several names has the name with the most time. */
+export interface IMaker {
+  id: number;
+  name: string;
+  original: string | null;
+  minutes: number;
+  titleCount: number;
+  /** The titles with the most time. */
+  titles: TimedTitle[];
+}
+
+/** The answer of `GET /users/:username/makers`. The makers with the most time come first. */
+export interface IMakerReport {
+  studios: IMaker[];
+  writers: IMaker[];
+  directors: IMaker[];
+  voices: IMaker[];
+  /** The titles whose makers the app did not read yet. */
+  waiting: number;
+}
+
+/** The answer of `GET /users/:username/genres`. Times are in minutes. */
+export interface IGenreReport {
+  /** The longest time first. A title counts in full for each of its genres. */
+  genres: {
+    name: string;
+    minutes: number;
+    titleCount: number;
+    /** The titles with the most time. */
+    top: TimedTitle[];
+    days: { day: string; minutes: number }[];
+  }[];
+  /** The time of the titles with a genre, each one time. */
+  minutes: number;
+  minutesWithout: number;
+  /** The visual novels whose genres the app did not read yet. */
+  waiting: number;
+}
+
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
   | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
@@ -610,11 +652,25 @@ export interface IVnCharacter {
   spoiler: number;
   /** Plain text that can contain `[spoiler]` tags. */
   description: string | null;
-  age: number | null;
+  /** AniList also has ages such as `17-18`. */
+  age: number | string | null;
   height: number | null;
   birthMonth: number | null;
   birthDay: number | null;
   bloodType: string | null;
+}
+
+/** Another character of a voice actor, in the titles that the owner logged. */
+export interface IHeardCharacter extends Pick<IVnCharacter, 'characterId' | 'name' | 'original' | 'image' | 'isAdultImage'> {
+  /** `spoiler` is the spoiler level of the character in this title. */
+  titles: (TitleCard & { spoiler: number })[];
+}
+
+export interface IVnVoice {
+  id: string;
+  name: string;
+  original: string | null;
+  others: IHeardCharacter[];
 }
 
 export interface IVnRoute {
@@ -1406,6 +1462,8 @@ export interface IRelatedTitlesResponse {
 }
 
 export interface IMediaListEntry {
+  /** The estimated length, in a list that fills itself. */
+  hours?: number | null;
   mediaId: string;
   mediaType: MediaListMediaType;
   note?: string;
@@ -1414,6 +1472,58 @@ export interface IMediaListEntry {
   media: IMediaDocument | null;
 }
 
+/** A title as the lists and the relations show it. */
+export type ISeriesCard = Pick<
+  IMediaDocument,
+  'contentId' | 'type' | 'title' | 'contentImage' | 'coverImage' | 'isAdult' | 'isAdultImage' | 'originalLanguage'
+>;
+
+/** The numbers of the owner for a title or a series. */
+export interface ISeriesTotal {
+  logs: number;
+  minutes: number;
+  chars: number;
+  episodes: number;
+  pages: number;
+  firstLogDate: string | null;
+  lastLogDate: string | null;
+}
+
+export type ISeriesTitle = ISeriesCard & {
+  /** Such as `2006-01-07`, or only the year. */
+  released: string | null;
+  isCompleted: boolean;
+  mediaStatus: NonNullable<IMediaDocument['mediaStatus']> | null;
+  total: ISeriesTotal;
+};
+
+/** The answer of `GET /series/:type/:id`. The titles come in the order of their release. */
+export interface ISeries {
+  titles: ISeriesTitle[];
+  /** Titles of the relations that the owner took out. */
+  removed: ISeriesCard[];
+  total: ISeriesTotal & { titles: number; finished: number };
+  /** The owner took the title of the address out of its series. */
+  isRemoved: boolean;
+  /** A source did not answer. */
+  isIncomplete: boolean;
+  hasMore: boolean;
+}
+
+/** A character that the owner pinned to the profile. */
+export interface IFavoriteCharacter {
+  characterId: string;
+  name: string;
+  original: string | null;
+  image: string | null;
+  isAdultImage: boolean;
+  mediaId: string;
+  mediaType: MediaListMediaType;
+  addedAt: string;
+  note?: string;
+  /** Null when no source has the title. */
+  media: IMediaDocument | null;
+}
 export interface IFavoriteEntry {
   mediaId: string;
   mediaType: MediaListMediaType;
@@ -1423,6 +1533,17 @@ export interface IFavoriteEntry {
   media: IMediaDocument | null;
 }
 
+/** The filter of a list that fills itself. An empty part allows all. */
+export interface IListFilter {
+  search: string;
+  types: MediaListMediaType[];
+  statuses: (NonNullable<IMediaDocument['mediaStatus']> | 'unset')[];
+  /** ISO 639 codes. */
+  languages: string[];
+  genres: string[];
+  minHours: number | null;
+  maxHours: number | null;
+}
 export interface IMediaList {
   _id: string;
   user: IUser;
@@ -1436,8 +1557,14 @@ export interface IMediaList {
   clonedFrom?: { _id: string; title: string; user: string } | string | null;
   createdAt?: string;
   updatedAt?: string;
+  /** Set for a list that fills itself. */
+  filter?: IListFilter | null;
   /** Only present on list detail responses. */
   entries?: IMediaListEntry[];
+  /** The titles of a list that fills itself whose length is not known. */
+  unknown?: IMediaListEntry[];
+  /** The titles whose length the app did not look for yet. */
+  waiting?: number;
   /** Only present on browse/profile card responses. */
   preview?: IMediaDocument[];
   /** Only present on the "my lists" response when a media query is given. */
