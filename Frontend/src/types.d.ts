@@ -998,9 +998,12 @@ export interface youtubeChannelInfo {
   channelDescription: string;
 }
 
+/** What a goal counts. `titles` are finished titles. */
+export type GoalType = 'time' | 'chars' | 'episodes' | 'pages' | 'titles';
+
 export interface IDailyGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1049,7 +1052,7 @@ export type GoalMediaType =
 
 export interface ILongTermGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1066,7 +1069,7 @@ export interface ILongTermGoal {
 export interface ILongTermGoalProgress {
   goalId: string;
   totalProgress: number; // Current total progress
-  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal
+  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal, below 1 only for titles
   remainingDays: number;
   remainingTarget: number;
   isOnTrack: boolean; // Whether current pace will meet the goal

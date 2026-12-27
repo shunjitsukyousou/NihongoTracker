@@ -321,6 +321,7 @@ function ListScreen() {
       if (username) {
         queryClient.invalidateQueries({ queryKey: ['recentLogs', username] });
       }
+      invalidateProgressQueries(queryClient);
     },
     onError: (mutationError) => {
       console.error('Failed to update media status:', mutationError);

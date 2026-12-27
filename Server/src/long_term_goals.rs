@@ -3,7 +3,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::goals::{amounts, counts, is_media_type, metric, read_language, week_start, METRICS};
+use crate::goals::{check_types, entries, read_language, week_start, TITLES};
 use crate::log::{date_text, new_id, parse_date};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
@@ -21,15 +21,14 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     let today = rule.day_of(now);
     let week = week_start(store, today);
     let (start, target) = (date(goal, "startDate").date_naive(), date(goal, "targetDate").date_naive());
-    let metric = metric(goal);
+    let is_titles = goal["type"] == TITLES;
 
     let (mut total, mut in_day, mut in_week, mut in_month) = (0.0, 0.0, 0.0, 0.0);
-    for log in store.logs().filter(|log| log.date <= now && counts(goal, log)) {
-        let day = rule.day_of(log.date);
+    for (date, amount) in entries(store, goal).filter(|(date, _)| *date <= now) {
+        let day = rule.day_of(date);
         if day < start || day > target {
             continue;
         }
-        let amount = amounts(store, log)[metric];
         total += amount;
         let add = |sum: &mut f64, inside: bool| *sum += if inside { amount } else { 0.0 };
         add(&mut in_day, day == today);
@@ -48,17 +47,21 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
         Some("monthly") => (remaining / periods(30) as f64, "this month"),
         _ => (remaining / periods(1) as f64, "today"),
     };
+    // Less than one title stays a part of one. A rounded one would ask for a title each day.
+    let required = if is_titles && required < 1.0 { required } else { required.ceil() };
 
     // The pace is linear, from the start of the first day to the end of the target day.
     let clock = (now - Duration::hours(rule.start_hour)).with_timezone(&rule.tz).naive_local();
     let begin = start.and_time(chrono::NaiveTime::MIN);
     let length = ((target - start).num_days() + 1) as f64 * 86400.0;
     let expected = wanted * ((clock - begin).num_seconds() as f64 / length).clamp(0.0, 1.0);
+    // Titles come one by one, so the pace waits until the next one is due.
+    let expected = if is_titles { expected.floor() } else { expected };
 
     json!({
         "goalId": goal["_id"],
         "totalProgress": number(total),
-        "requiredPerTimeframe": number(required.ceil()),
+        "requiredPerTimeframe": number(required),
         "remainingDays": days,
         "remainingTarget": number(remaining),
         "isOnTrack": remaining <= 0.0 || total >= expected,
@@ -98,12 +101,7 @@ fn edit(mut goal: Value, body: &Value, today: NaiveDate, now: DateTime<Utc>) -> 
     if goal["totalTarget"].as_f64().is_none_or(|target| target < 1.0) {
         return Err(ApiError::new("goal.totalTargetPositive", 400, "Total target must be greater than 0"));
     }
-    if !goal["type"].as_str().is_some_and(|kind| METRICS.contains(&kind)) {
-        return Err(ApiError::new("goal.invalidType", 400, "Invalid goal type"));
-    }
-    if !goal["mediaType"].is_null() && !is_media_type(&goal["mediaType"]) {
-        return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
-    }
+    check_types(&goal)?;
     goal["language"] = read_language(&goal["language"])?;
     if !goal["displayTimeframe"].as_str().is_some_and(|name| ["daily", "weekly", "monthly"].contains(&name)) {
         return Err(ApiError::new("goal.invalidTimeframe", 400, "Invalid display timeframe"));
