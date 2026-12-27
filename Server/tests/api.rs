@@ -257,11 +257,21 @@ async fn reports_statistics() {
         let stats = get(&app, &format!("/users/learner/stats?{query}")).await;
         assert_eq!(stats["totals"]["totalTimeHours"], hours, "{query}");
     }
+    add(&app, json!({ "type": "vn", "time": 30, "mediaId": "v2", "mediaData": { "contentTitleNative": "犬" }, "date": week_ago })).await;
+    let old = date_text(&(Utc::now() - Duration::days(9)));
+    add(&app, json!({ "type": "vn", "time": 30, "mediaId": "v2", "date": old })).await;
+    for (titles, hours, days) in [("vn:v1", 1, 1), ("vn:v2", 1, 3), ("vn:v1,vn:v2", 2, 10), ("anime:v1", 0, 1)] {
+        let totals = get(&app, &format!("/users/learner/stats?titles={titles}")).await["totals"].clone();
+        assert_eq!((&totals["totalTimeHours"], &totals["dayCount"]), (&json!(hours), &json!(days)), "{titles}");
+    }
+    let row = get(&app, "/users/learner/gantt?titles=vn:v2").await;
+    assert_eq!((row.as_array().unwrap().len(), &row[0]["mediaId"]), (1, &json!("v2")));
+
     for query in ["timeRange=never", "type=nothing", "start=soon", "timezone=Moon"] {
         assert_eq!(call(&app, "GET", &format!("/users/learner/stats?{query}"), json!({})).await.0, 400, "{query}");
     }
 
-    let timeline = get(&app, "/users/learner/gantt").await;
+    let timeline = get(&app, "/users/learner/gantt?titles=vn:v1").await;
     assert_eq!((&timeline[0]["title"], &timeline[0]["activeDates"]), (&json!("本"), &json!([day(0)])));
     let list = get(&app, "/users/learner/immersionlist").await;
     assert_eq!((&list["vn"][0]["totalChars"], &list["vn"][0]["mediaStatus"]), (&json!(9000), &json!("in_progress")));

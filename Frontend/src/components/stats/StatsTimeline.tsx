@@ -4,7 +4,6 @@ import { Search } from 'lucide-react';
 import { getGanttDataFn } from '../../api/trackerApi';
 import { useTimezone } from '../../hooks/useTimezone';
 import { useTitleMatches } from '../../hooks/useTitleMatches';
-import { useStatsLanguage } from '../../store/statsLanguage';
 import type { DayRange, PeriodName } from '../../utils/period';
 import { STATS_TYPES } from '../../utils/statsReport';
 import { timelineRange } from '../../utils/timelineRange';
@@ -26,24 +25,26 @@ const SORTS = {
 interface StatsTimelineProps {
   username: string;
   types: string[];
+  /** Only these titles, as the request has them. */
+  titles?: string;
+  language?: string;
   period: PeriodName;
   range: DayRange;
 }
 
 /** A bar for each title from its first to its last log. */
-export default function StatsTimeline({ username, types, period, range }: StatsTimelineProps) {
+export default function StatsTimeline({ username, types, titles, language, period, range }: StatsTimelineProps) {
   const [sort, setSort] = useState<keyof typeof SORTS>('title-asc');
   const [minLogs, setMinLogs] = useState('');
   const [maxLogs, setMaxLogs] = useState('');
   const [search, setSearch] = useState('');
   const { timezone } = useTimezone();
-  const language = useStatsLanguage();
   const timeFilter = period === 'total' ? 'all' : period === 'today' ? 'custom' : period;
   const [customStart, customEnd] = timeFilter === 'custom' ? [range.from ?? '', range.to ?? ''] : ['', ''];
   const { start, end } = timelineRange(timeFilter, customStart, customEnd);
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ['gantt', username, timezone, start, end, language],
-    queryFn: () => getGanttDataFn(username, { language, timezone, start, end }),
+    queryKey: ['gantt', username, timezone, start, end, language, titles],
+    queryFn: () => getGanttDataFn(username, { language, timezone, start, end, titles }),
     staleTime: 1000 * 60 * 5,
     placeholderData: keepPreviousData,
   });

@@ -8,7 +8,7 @@ use super::{media, App};
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::log::is_id;
-use crate::statistics::{self, Query, Range, TYPES};
+use crate::statistics::{self, Query, Range, Titles, TYPES};
 use crate::store::Store;
 use crate::{genres, immersion_list, insights, makers, story, user, wrapped};
 
@@ -52,6 +52,7 @@ fn read_query(store: &Store, params: &Params) -> Result<Query> {
         rule: rule(params, user::day_rule(store))?,
         included_tags: tags(params, "includedTags"),
         excluded_tags: tags(params, "excludedTags"),
+        titles: Titles::parse(params.one("titles")),
         top_media: params.count("topMedia", 0).min(MAX_TOP_MEDIA),
     })
 }
@@ -79,7 +80,9 @@ pub async fn timeline(
     // The chart draws calendar days, so the day start hour does not apply.
     let rule = DayRule::new(rule(&params, user::day_rule(&store))?.tz.name(), 0);
     let kind = params.one("type").filter(|kind| *kind != "all");
-    Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
+    let titles = Titles::parse(params.one("titles"));
+    let (start, end) = (date(&params, "start")?, date(&params, "end")?);
+    Ok(Json(json!(statistics::timeline(&store, rule, kind, &titles, start, end))))
 }
 
 /// The makers with the most time in a period.

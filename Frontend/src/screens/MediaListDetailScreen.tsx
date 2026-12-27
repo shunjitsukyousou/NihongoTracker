@@ -36,6 +36,8 @@ import { IMediaListEntry } from '../types';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
+import TitleStatsLink from '../components/title/TitleStatsLink';
+import { useOwnTitles } from '../hooks/useOwnTitles';
 import FilledList from '../components/lists/FilledList';
 import MediaListFormModal, {
   MediaListFormValues,
@@ -247,6 +249,8 @@ function MediaListDetailScreen() {
     onError: () => toast.error('Could not delete the list'),
   });
 
+  const { titles: ownTitles } = useOwnTitles();
+
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -284,6 +288,7 @@ function MediaListDetailScreen() {
   }
 
   const entries = isEditing ? draftEntries : (list.entries ?? []);
+  const loggedTitles = (list.entries ?? []).flatMap(({ mediaType, mediaId }) => ownTitles.get(`${mediaType}:${mediaId}`) ?? []);
 
   return (
     <div className="min-h-screen bg-base-200 pt-28 pb-16 px-4">
@@ -340,6 +345,7 @@ function MediaListDetailScreen() {
           <div className="flex flex-wrap items-center gap-2 mt-5">
             {!isEditing && (
               <>
+                <TitleStatsLink titles={loggedTitles} />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
