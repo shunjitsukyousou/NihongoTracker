@@ -33,4 +33,9 @@ test('watches a finished title again', async ({ page, request }) => {
   await form.getByRole('textbox').fill('3');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(repeats).toContainText('Rewatched 3 times');
+  await page.reload();
+  const both = page.getByRole('region', { name: 'First watch and rewatch' });
+  await expect(both.getByRole('row', { name: 'Time' })).toContainText('4.8 h');
+  await expect(both.getByRole('columnheader')).toHaveText(['First watch', 'Rewatch 1']);
+  await expect(both).toContainText('2 rewatches from before the app have no logs.');
 });

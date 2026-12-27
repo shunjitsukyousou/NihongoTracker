@@ -2,9 +2,9 @@ import type { ILog, IMediaDocument } from '../types';
 
 type Repeated = Pick<IMediaDocument, 'type' | 'mediaStatus' | 'pass'>;
 
-const WATCH = { again: 'Rewatching', done: 'Rewatched', name: 'rewatch', first: 'First watch' };
-const READ = { again: 'Rereading', done: 'Reread', name: 'reread', first: 'First read' };
-const PLAY = { again: 'Replaying', done: 'Replayed', name: 'replay', first: 'First play' };
+const WATCH = { again: 'Rewatching', done: 'Rewatched', name: 'rewatch', names: 'rewatches', first: 'First watch' };
+const READ = { again: 'Rereading', done: 'Reread', name: 'reread', names: 'rereads', first: 'First read' };
+const PLAY = { again: 'Replaying', done: 'Replayed', name: 'replay', names: 'replays', first: 'First play' };
 
 /** The words for a repeat of a title: rewatch, reread, or replay. */
 export function repeatWords(type: IMediaDocument['type']) {

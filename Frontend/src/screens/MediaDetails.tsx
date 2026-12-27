@@ -33,6 +33,7 @@ import {
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
 import TitleCalendar from '../components/title/TitleCalendar';
+import ComparePasses from '../components/title/ComparePasses';
 import SpeedByVolume from '../components/title/SpeedByVolume';
 import RelatedTitles from '../components/RelatedTitles';
 import VnNextRoute from '../components/vn/VnNextRoute';
@@ -1588,6 +1589,7 @@ function MediaDetails() {
             </div>
 
             {mediaDocument && <TitleCalendar logs={logsArray} type={mediaDocument.type} />}
+            {mediaDocument && <ComparePasses logs={logsArray} media={mediaDocument} />}
             {mediaDocument && <SpeedByVolume logs={logsArray} type={mediaDocument.type} />}
 
             <div className="card surface">
