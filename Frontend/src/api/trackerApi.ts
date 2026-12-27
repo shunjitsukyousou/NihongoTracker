@@ -319,6 +319,7 @@ export interface MediaStatusAnswer {
   repeatCount: number;
   trackedRepeats: number;
   finishDates: string[];
+  score: number | null;
   /** This change finished the title. */
   justFinished?: boolean;
   newAchievements?: IAchievement[];
@@ -350,6 +351,11 @@ export async function setMediaStatusFn(payload: StatusChange) {
 export async function keepTitleFn(type: IMediaDocument['type'], mediaId: string) {
   const path = `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/keep`;
   return (await api.post<MediaStatusAnswer>(path)).data;
+}
+
+export async function setScoreFn(type: IMediaDocument['type'], mediaId: string, score: number | null) {
+  const path = `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/score`;
+  return (await api.put<MediaStatusAnswer>(path, { score })).data;
 }
 
 const repeatPath = (type: IMediaDocument['type'], mediaId: string) =>

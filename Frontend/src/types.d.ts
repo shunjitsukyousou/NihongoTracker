@@ -815,6 +815,8 @@ export interface IMediaDocument {
   charsPerHour?: number | null;
   /** Since when nothing happened with a title in progress (immersion list only). */
   quietSince?: string | null;
+  /** The score of the owner, from 1 to 10. */
+  score?: number | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;

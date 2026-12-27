@@ -67,6 +67,7 @@
   "immersionList": {
     "invalidMediaType": "That media type is not valid",
     "invalidRepeatCount": "Enter a whole number that is not less than the repeats in your history",
+    "invalidScore": "A score is a whole number from 1 to 10",
     "invalidSource": "That source is not valid",
     "invalidStatus": "That status is not valid",
     "mediaIdAndTypeRequired": "A media ID and type are required",

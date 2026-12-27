@@ -61,6 +61,7 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
     entry["isCompleted"] = json!(status["completed"] == true);
     entry["completedAt"] = status["completedAt"].clone();
     entry["mediaStatus"] = status["status"].clone();
+    entry["score"] = status["score"].clone();
     let last = logs.iter().map(|log| log.date).max();
     entry["quietSince"] = json!(status::quiet_since(status, last).as_ref().map(date_text));
     status::add_repeats(&mut entry, status);

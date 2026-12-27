@@ -19,9 +19,9 @@ const HEADERS: [&str; 17] = [
 ];
 
 /// The table of the list has the first columns with the same names. Put new columns at the end.
-const TITLE_HEADERS: [&str; 17] = [
+const TITLE_HEADERS: [&str; 18] = [
     "Title", "Type", "Status", "Characters per hour", "Hours", "Characters", "First log", "Last log", "Logs", "XP",
-    "Times finished", "Last finished", "Romaji title", "English title", "Original language", "Source", "ID",
+    "Times finished", "Last finished", "Romaji title", "English title", "Original language", "Source", "ID", "Score",
 ];
 
 fn flag(value: bool) -> String {
@@ -132,6 +132,7 @@ pub fn titles(store: &Store) -> Result<String> {
                 text(&title["originalLanguage"]),
                 source(kind, &id).into(),
                 id,
+                amount(&title["score"]),
             ]
         })
     });

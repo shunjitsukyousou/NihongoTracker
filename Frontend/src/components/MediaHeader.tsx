@@ -50,6 +50,7 @@ import OwnTitleActions from './OwnTitleActions';
 import TitleCover from './TitleCover';
 import TitleUpdate from './TitleUpdate';
 import TitleNicknames from './TitleNicknames';
+import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
 
 const getMediaTypeIcon = (type: string) => {
@@ -788,6 +789,7 @@ export default function MediaHeader() {
                           </ul>
                         </div>
                       </div>
+                      <TitleScore media={media} />
                       <TitleRepeats media={media} />
                     </div>
                   )}

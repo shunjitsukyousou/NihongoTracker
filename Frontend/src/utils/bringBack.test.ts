@@ -72,8 +72,9 @@ describe('the texts of the items', () => {
   });
 
   it('shows the changes of a status and a route', () => {
-    expect(statusChanges({ status: 'in_progress' }, { status: 'completed', hiddenFromList: false }, dateText)).toEqual([
+    expect(statusChanges({ status: 'in_progress' }, { status: 'completed', hiddenFromList: false, score: 8 }, dateText)).toEqual([
       { label: 'Status', now: 'In progress', backup: 'Completed' },
+      { label: 'Your score', now: 'None', backup: '8' },
     ]);
     expect(routeChanges({ name: 'Umi', type: 'main' }, { name: 'Sora', type: 'main', spoiler: 0 })).toEqual([
       { label: 'Name', now: 'Umi', backup: 'Sora' },

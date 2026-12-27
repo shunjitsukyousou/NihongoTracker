@@ -193,3 +193,21 @@ async fn knows_since_when_a_title_is_quiet() {
     call(&app, "POST", "/users/media/status", paused).await;
     assert_eq!(entry(&app).await["quietSince"], Value::Null, "only a title in progress goes cold");
 }
+
+#[tokio::test]
+async fn keeps_the_score_of_a_title() {
+    let app = new_server();
+    let path = "/users/media/anime/7/score";
+    assert_eq!(call(&app, "PUT", path, json!({ "score": 8 })).await.0, 404, "the title is not in the list");
+    watch(&app, 12).await;
+    for score in [json!(0), json!(11), json!(7.5), json!("8")] {
+        assert_eq!(call(&app, "PUT", path, json!({ "score": score })).await.1["code"], "immersionList.invalidScore");
+    }
+    assert_eq!(call(&app, "PUT", path, json!({ "score": 8 })).await.1["score"], 8);
+    repeat(&app, "POST", json!({})).await;
+    watch(&app, 1).await;
+    assert_eq!(entry(&app).await["score"], 8, "a repeat keeps the score");
+    assert_eq!(get(&app, "/media/anime/7?username=learner").await["score"], 8);
+    call(&app, "PUT", path, json!({ "score": null })).await;
+    assert_eq!(entry(&app).await["score"], Value::Null);
+}

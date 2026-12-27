@@ -217,6 +217,7 @@ pub async fn read(
     media["completedAt"] = status["completedAt"].clone();
     media["autoCompleteSuppressed"] = json!(status["autoCompleteSuppressed"] == true);
     media["mediaStatus"] = status["status"].clone();
+    media["score"] = status["score"].clone();
     status::add_repeats(&mut media, status);
     media["jiten"] = json!(detail.as_deref());
     media["originalLanguage"] = json!(languages::to_show(&store, kind, &id));
@@ -443,6 +444,15 @@ pub async fn set_status(State(app): State<App>, Body(body): Body) -> Result<Json
 pub async fn keep_title(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
     Ok(Json(status::keep(&mut app.store(), &kind, &id)?))
+}
+
+pub async fn set_score(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    Body(body): Body,
+) -> Result<Json<Value>> {
+    let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
+    Ok(Json(status::set_score(&mut app.store(), &kind, &id, &body["score"])?))
 }
 
 pub async fn start_again(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
