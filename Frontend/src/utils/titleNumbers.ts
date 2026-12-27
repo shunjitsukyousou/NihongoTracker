@@ -47,6 +47,11 @@ export function passNumbers(logs: CountedLog[], rule: DayRule): (TitleNumbers & 
     .map((pass) => ({ pass, ...titleNumbers(logs.filter((log) => (log.pass ?? 1) === pass), rule) }));
 }
 
+const DAY = 86_400_000;
+/** The days from one day to another, with both of them. The rounding takes the hour of a clock change away. */
+const daysFrom = (first: string, last: string) =>
+  Math.round((parseDateValue(last)!.getTime() - parseDateValue(first)!.getTime()) / DAY) + 1;
+
 /** Such as "Reread 1 was 42% faster than the first read". Null without a speed in the first pass and a later one. */
 export function passChangeText(type: IMediaDocument['type'], passes: { pass: number; speed: number | null }[]): string | null {
   const read = passes.filter(({ speed }) => speed);
@@ -68,7 +73,8 @@ export function numberRows(columns: TitleNumbers[]): { label: string; values: st
     ['Characters', ({ chars }) => amount(chars)],
     ['Episodes', ({ episodes }) => amount(episodes)],
     ['Pages', ({ pages }) => amount(pages)],
-    ['Days', ({ days }) => amount(days)],
+    ['Days with a log', ({ days }) => amount(days)],
+    ['Days from first to last', ({ firstDay, lastDay }) => amount(firstDay && lastDay ? daysFrom(firstDay, lastDay) : 0)],
     ['First day', ({ firstDay }) => day(firstDay)],
     ['Last day', ({ lastDay }) => day(lastDay)],
   ];

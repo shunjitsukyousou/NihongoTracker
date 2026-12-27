@@ -31,14 +31,15 @@ describe('passChangeText', () => {
 
 describe('numberRows', () => {
   it('leaves out what no column has', () => {
-    const rows = numberRows(passNumbers([log(1, 90, 6000), log(2, 60, undefined, 2)], rule));
+    const rows = numberRows(passNumbers([log(1, 60, 6000), log(4, 30, undefined), log(2, 60, undefined, 2)], rule));
     expect(rows).toEqual([
       { label: 'Time', values: ['1.5 h', '1 h'] },
-      { label: 'Characters per hour', values: ['4,000', '-'] },
+      { label: 'Characters per hour', values: ['6,000', '-'] },
       { label: 'Characters', values: ['6,000', '-'] },
-      { label: 'Days', values: ['1', '1'] },
+      { label: 'Days with a log', values: ['2', '1'] },
+      { label: 'Days from first to last', values: ['4', '1'] },
       { label: 'First day', values: ['Mar 1, 2026', 'Mar 2, 2026'] },
-      { label: 'Last day', values: ['Mar 1, 2026', 'Mar 2, 2026'] },
+      { label: 'Last day', values: ['Mar 4, 2026', 'Mar 2, 2026'] },
     ]);
   });
 });
