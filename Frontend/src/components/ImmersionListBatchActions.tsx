@@ -27,6 +27,7 @@ import CompareLink from './title/CompareLink';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
 import { plural } from '../utils/plural';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 
 type BatchAction =
   | { kind: 'status'; status: MediaStatus }
@@ -125,6 +126,7 @@ export default function ImmersionListBatchActions({
       void queryClient.invalidateQueries({
         queryKey: ['recentLogs', username],
       });
+      invalidateProgressQueries(queryClient);
       if (action.kind === 'list' || action.kind === 'create') {
         void queryClient.invalidateQueries({ queryKey: ['myMediaLists'] });
         void queryClient.invalidateQueries({ queryKey: ['mediaLists'] });

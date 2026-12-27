@@ -47,6 +47,7 @@ import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
 import { isOwnTitle } from '../utils/ownTitles';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import PictureButton from '../components/PictureButton';
 import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
@@ -173,6 +174,7 @@ function MediaDetails() {
           queryKey: ['ImmersionList', currentUser.username],
         });
       }
+      invalidateProgressQueries(queryClient);
     },
     onError: () => {
       autoCompletionTriggerRef.current = null;

@@ -1,5 +1,5 @@
 export type GoalPeriod = { startDate: string; targetDate: string };
-export type GoalPeriodPreset = 'today' | 'thisWeek' | 'thisMonth' | 'nextDays';
+export type GoalPeriodPreset = 'today' | 'thisWeek' | 'thisMonth' | 'thisYear' | 'nextDays';
 
 export function goalInputDate(value: string | Date): string {
   return (typeof value === 'string' ? value : value.toISOString()).slice(0, 10);
@@ -35,6 +35,9 @@ export function goalPeriodFromPreset(
   } else if (preset === 'thisMonth') {
     start.setUTCDate(1);
     end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  } else if (preset === 'thisYear') {
+    start.setUTCMonth(0, 1);
+    end.setUTCMonth(11, 31);
   } else if (preset === 'nextDays') {
     end.setUTCDate(end.getUTCDate() + days - 1);
   }

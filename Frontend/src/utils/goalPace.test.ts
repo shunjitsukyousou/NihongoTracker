@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalTimeframePace } from './goalPace';
+import { daysPerTitle, goalTimeframePace } from './goalPace';
 
 const base = {
   totalTarget: 1_000_000,
@@ -82,5 +82,19 @@ describe('goalTimeframePace', () => {
 
     expect(pace.requirement).toBe(100_000);
     expect(pace.percentage).toBe(0);
+  });
+});
+
+describe('daysPerTitle', () => {
+  const year = { requiredPerTimeframe: 10 / 365, remainingTarget: 10, remainingDays: 364 };
+
+  it('gives the days for each title that is left', () => {
+    expect(daysPerTitle(year)).toBe(36);
+    expect(daysPerTitle({ ...year, remainingTarget: 2, remainingDays: 2 })).toBe(1);
+  });
+
+  it('gives nothing when a period needs a full title, or the goal is over', () => {
+    expect(daysPerTitle({ ...year, requiredPerTimeframe: 2 })).toBeNull();
+    expect(daysPerTitle({ ...year, requiredPerTimeframe: 0 })).toBeNull();
   });
 });

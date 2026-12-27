@@ -16,8 +16,9 @@ import {
   updateDailyGoalFn,
   createLongTermGoalFn
 } from '../api/trackerApi';
-import { IDailyGoal, ILongTermGoal } from '../types';
-import { goalMediaTypes } from '../utils/goalMediaTypes';
+import { GoalType, IDailyGoal, ILongTermGoal } from '../types';
+import { keptMediaType, mediaTypesForGoal } from '../utils/goalMediaTypes';
+import { goalUnit } from '../utils/goalUnits';
 
 import {
   Plus,
@@ -26,6 +27,7 @@ import {
   Save,
   CircleX,
   Clock5,
+  BookCheck,
   BookOpen,
   Play,
   FileText,
@@ -41,28 +43,33 @@ const goalTypeConfig = {
   time: {
     label: 'Time (minutes)',
     icon: Clock5,
-    color: 'text-primary',
-    unit: 'min'
+    color: 'text-primary'
   },
   chars: {
     label: 'Characters',
     icon: BookOpen,
-    color: 'text-secondary',
-    unit: 'chars'
+    color: 'text-secondary'
   },
   episodes: {
     label: 'Episodes',
     icon: Play,
-    color: 'text-accent',
-    unit: 'ep'
+    color: 'text-accent'
   },
   pages: {
     label: 'Pages',
     icon: FileText,
-    color: 'text-info',
-    unit: 'pages'
+    color: 'text-info'
+  },
+  titles: {
+    label: 'Finished titles',
+    icon: BookCheck,
+    color: 'text-primary'
   }
 };
+
+/** The target after a change of the type. The amounts of the other types are too large for titles. */
+const targetFor = (type: GoalType, target: number, titles: number) =>
+  type === 'titles' ? titles : target;
 
 interface GoalsModalProps {
   isOpen: boolean;
@@ -417,15 +424,27 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                           : newLongTermGoal.type
                       }
                       onChange={(e) => {
+                        const type = e.target.value as GoalType;
                         if (goalDuration !== 'long-term') {
                           setNewGoal({
                             ...newGoal,
-                            type: e.target.value as IDailyGoal['type']
+                            type,
+                            mediaType: keptMediaType(type, newGoal.mediaType),
+                            target: targetFor(type, newGoal.target, 1)
                           });
                         } else {
                           setNewLongTermGoal({
                             ...newLongTermGoal,
-                            type: e.target.value as ILongTermGoal['type']
+                            type,
+                            mediaType: keptMediaType(
+                              type,
+                              newLongTermGoal.mediaType
+                            ),
+                            totalTarget: targetFor(
+                              type,
+                              newLongTermGoal.totalTarget,
+                              12
+                            )
                           });
                         }
                         setErrors({});
@@ -458,7 +477,11 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                       }}
                     >
                       <option value="">All Media Types</option>
-                      {goalMediaTypes.map((mediaType) => (
+                      {mediaTypesForGoal(
+                        goalDuration === 'long-term'
+                          ? newLongTermGoal.type
+                          : newGoal.type
+                      ).map((mediaType) => (
                         <option key={mediaType} value={mediaType}>
                           {MEDIA_TYPE_LABELS[mediaType]}
                         </option>
@@ -689,9 +712,19 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               className="select select-sm w-full"
                               value={editGoal.type || goal.type}
                               onChange={(e) => {
+                                const type = e.target.value as GoalType;
                                 setEditGoal({
                                   ...editGoal,
-                                  type: e.target.value as IDailyGoal['type']
+                                  type,
+                                  mediaType: keptMediaType(
+                                    type,
+                                    editGoal.mediaType
+                                  ),
+                                  target: targetFor(
+                                    type,
+                                    editGoal.target || goal.target,
+                                    1
+                                  )
                                 });
                                 setErrors({});
                               }}
@@ -721,7 +754,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                             <option value="">
                               All Media Types
                             </option>
-                            {goalMediaTypes.map((mediaType) => (
+                            {mediaTypesForGoal(editGoal.type || goal.type).map((mediaType) => (
                               <option key={mediaType} value={mediaType}>
                                 {MEDIA_TYPE_LABELS[mediaType]}
                               </option>
@@ -829,7 +862,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                                   ` · ${languageName(goal.language)}`}
                               </p>
                               <p className="text-sm text-base-content/70">
-                                {`Target: ${formatProgress(goal.target, goal.type)} ${config.unit}`}
+                                {`Target: ${formatProgress(goal.target, goal.type)} ${goalUnit(goal.type, goal.target)}`}
                                 {!goal.isActive && ' (Inactive)'}
                               </p>
                             </div>

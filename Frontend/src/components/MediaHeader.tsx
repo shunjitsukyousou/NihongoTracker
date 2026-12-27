@@ -247,6 +247,7 @@ export default function MediaHeader() {
             queryKey: ['recentLogs', targetUsername],
           });
         }
+        invalidateProgressQueries(queryClient);
         toast.success(
           data.status
             ? `Marked as ${STATUS_CONFIG[data.status].label.toLowerCase()}.`

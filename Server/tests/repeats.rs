@@ -211,3 +211,63 @@ async fn keeps_the_score_of_a_title() {
     call(&app, "PUT", path, json!({ "score": null })).await;
     assert_eq!(entry(&app).await["score"], Value::Null);
 }
+
+#[tokio::test]
+async fn counts_finished_titles_for_goals() {
+    let app = new_server();
+    let finish = |kind: &'static str, id: &'static str, language: &'static str| {
+        let media = json!({ "contentTitleNative": "本", "characters": 100 });
+        add(&app, json!({ "type": kind, "chars": 100, "time": 5, "mediaId": id, "mediaData": media, "language": language }))
+    };
+    finish("vn", "v1", "ja").await;
+    finish("vn", "v2", "zh").await;
+    finish("manga", "3", "ja").await;
+    watch(&app, 5).await;
+
+    let short = |body: Value| call(&app, "POST", "/goals/daily", body);
+    let (status, all) = short(json!({ "type": "titles", "target": 3, "cadence": "weekly" })).await;
+    assert_eq!(status, 201, "{all}");
+    let (_, vn) = short(json!({ "type": "titles", "target": 5, "mediaType": "vn" })).await;
+    let (_, zh) = short(json!({ "type": "titles", "target": 5, "language": "zh" })).await;
+    let goals = get(&app, "/goals/daily/learner").await;
+    let progress = |goal: &Value| goals["goalProgress"][goal["_id"].as_str().unwrap()].clone();
+    assert_eq!((progress(&all), progress(&vn), progress(&zh)), (json!(3), json!(2), json!(1)), "an open title does not count");
+    assert_eq!(goals["weeklyProgress"]["completed"]["time"], false, "a goal in titles completes no other total");
+    for media_type in ["video", "audio"] {
+        let (status, error) = short(json!({ "type": "titles", "target": 1, "mediaType": media_type })).await;
+        assert_eq!((status, &error["code"]), (400, &json!("goal.invalidType")), "nobody finishes a {media_type}");
+    }
+
+    let day = |offset: i64| (Utc::now() + Duration::days(offset)).date_naive().to_string();
+    let year = json!({ "type": "titles", "totalTarget": 12, "mediaType": "vn", "startDate": day(0), "targetDate": day(364) });
+    let (status, goal) = call(&app, "POST", "/goals/long-term", year).await;
+    assert_eq!(status, 201, "{goal}");
+    let progress = &goal["progress"];
+    assert_eq!((&progress["totalProgress"], &progress["progressToday"], &progress["isOnTrack"]), (&json!(2), &json!(2), &json!(true)));
+    assert_eq!(progress["requiredPerTimeframe"], 10.0 / 365.0, "a day does not need a full title");
+
+    // A finished repeat counts again, and an open one does not.
+    call(&app, "POST", "/users/media/vn/v1/repeat", json!({})).await;
+    let read = || async { get(&app, "/goals/long-term/learner").await["goals"][0]["progress"]["totalProgress"].clone() };
+    assert_eq!(read().await, 2);
+    finish("vn", "v1", "ja").await;
+    assert_eq!(read().await, 3);
+    let last_year = date_text(&(Utc::now() - Duration::days(400)));
+    let old = json!({ "mediaId": "v2", "type": "vn", "status": "completed", "completedAt": last_year });
+    assert_eq!(call(&app, "POST", "/users/media/status", old).await.0, 200);
+    assert_eq!(read().await, 2, "a title from before the goal does not count");
+}
+
+#[tokio::test]
+async fn waits_for_the_next_title_before_a_goal_is_behind() {
+    let app = new_server();
+    let day = |offset: i64| (Utc::now() + Duration::days(offset)).date_naive().to_string();
+    let on_track = |first: i64| {
+        let body = json!({ "type": "titles", "totalTarget": 2, "startDate": day(first), "targetDate": day(first + 99), "displayTimeframe": "monthly" });
+        let app = app.clone();
+        async move { call(&app, "POST", "/goals/long-term", body).await.1["progress"].clone() }
+    };
+    let early = on_track(-40).await;
+    assert_eq!((&early["isOnTrack"], &early["requiredPerTimeframe"]), (&json!(true), &json!(1)));
+    assert_eq!(on_track(-60).await["isOnTrack"], false);
+}
