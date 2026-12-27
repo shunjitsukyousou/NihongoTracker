@@ -30,6 +30,7 @@ const TYPE_ORDER: MediaListMediaType[] = [
   'movie',
   'tv show',
   'book',
+  'reading',
 ];
 
 /** Module scope: key names, never text. */

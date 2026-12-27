@@ -37,10 +37,11 @@ export const MEDIA_TYPE_OPTIONS = typeOptions([
   'movie',
   'tv show',
   'book',
+  'reading',
 ]);
 
-/** The types that no source has titles for, so a search finds nothing. */
-export const UNTITLED_TYPES: readonly string[] = ['reading', 'audio', 'anki', 'other'];
+/** The types without titles, so a search finds nothing. */
+export const UNTITLED_TYPES: readonly string[] = ['audio', 'anki', 'other'];
 
 /** The types with a reading speed. */
 export const READING_TYPES = [

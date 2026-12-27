@@ -149,6 +149,7 @@ const MEDIA_TYPE_ICONS: Record<string, typeof Play> = {
   movie: Clapperboard,
   'tv show': MonitorPlay,
   book: Book,
+  reading: Book,
 };
 
 function ListScreen() {
@@ -170,6 +171,7 @@ function ListScreen() {
     'movie',
     'tv show',
     'book',
+    'reading',
   ];
   const sortOptions: SortOption[] = ['title', 'type', 'recent', 'score'];
   const viewOptions: ViewMode[] = ['grid', 'list', 'table'];
@@ -433,6 +435,10 @@ function ListScreen() {
         ...item,
         category: 'book' as const,
       })),
+      ...(immersionList.reading || []).map((item) => ({
+        ...item,
+        category: 'reading' as const,
+      })),
     ];
   })();
 
@@ -502,6 +508,7 @@ function ListScreen() {
       'movie',
       'tv show',
       'book',
+      'reading',
     ];
 
     filteredAndSortedMedia.forEach((item) => {
@@ -1373,6 +1380,12 @@ function MediaCard({
       bg: 'bg-[#7c6cf0]/10',
       border: 'border-[#7c6cf0]/30',
     },
+    reading: {
+      icon: Book,
+      color: 'text-[#ec4899]',
+      bg: 'bg-[#ec4899]/10',
+      border: 'border-[#ec4899]/30',
+    },
   };
 
   const config = typeConfig[media.type as keyof typeof typeConfig];
@@ -1700,6 +1713,11 @@ function MediaListItem({
       icon: Book,
       color: 'text-[#7c6cf0]',
       bg: 'bg-[#7c6cf0]/10',
+    },
+    reading: {
+      icon: Book,
+      color: 'text-[#ec4899]',
+      bg: 'bg-[#ec4899]/10',
     },
   };
 

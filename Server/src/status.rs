@@ -10,7 +10,8 @@ use crate::log::{date_text, new_id, parse_date, Log};
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
 
-pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
+pub const LISTED: [&str; 10] =
+    ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book", "reading"];
 pub const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
 const MAX_REPEATS: i64 = 999;
 const MAX_SCORE: i64 = 10;

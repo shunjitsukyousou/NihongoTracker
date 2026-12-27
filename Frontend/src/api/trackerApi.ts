@@ -163,12 +163,19 @@ export async function saveTitleUpdateFn(type: string, mediaId: string) {
   await api.post(`media/${type}/${mediaId}/update`);
 }
 
+/** The name, the cover, and the author of a page for a log of free reading. */
+export async function readLinkFn(url: string) {
+  return (await api.get<IMediaDocument>('media/utils/link', { params: { url } })).data;
+}
+
 /** What the owner types for a title that no source has. Null means unknown. */
 export interface OwnTitleValues {
   name: string;
   characters: number | null;
   pageCount: number | null;
   language: string;
+  /** Only free reading has it. */
+  author?: string;
 }
 
 export async function addOwnTitleFn(type: string, values: OwnTitleValues) {
