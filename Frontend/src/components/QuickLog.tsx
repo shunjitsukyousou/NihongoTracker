@@ -71,6 +71,7 @@ export interface QuickLogInitialValues extends LogTimes {
   chars?: number;
   /** The characters of each 5 minutes. The form does not show them. */
   pace?: number[];
+  lookups?: number;
   pages?: number;
   hours?: number;
   minutes?: number;
@@ -586,6 +587,7 @@ function QuickLog({
       mediaId: contentId,
       chars,
       pace: initialValues?.pace,
+      lookups: initialValues?.lookups,
       pages,
       ...(unknownDate ? {} : momentOfLog(pickedDate, zone, initialValues)),
       unknownDate,

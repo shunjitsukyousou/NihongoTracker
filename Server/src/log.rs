@@ -202,6 +202,10 @@ pub struct Log {
     /// `slow_down.rs` reads them. No screen changes them after the save.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pace: Vec<u64>,
+    /// The words that the user looked up, from a tracked program with chibipop. A log without a
+    /// count has none, because zero lookups is also a count. No screen changes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookups: Option<u64>,
     /// The user chose only the day, so the time in `date` is not real. Logs from before this field
     /// do not have it, also when their day was chosen.
     #[serde(default, skip_serializing_if = "is_false")]

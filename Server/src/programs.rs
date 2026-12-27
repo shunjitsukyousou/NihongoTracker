@@ -399,6 +399,8 @@ struct Detection {
     engine: Option<&'static str>,
     seconds: f64,
     characters: u64,
+    /// None while nobody counts them.
+    lookups: Option<u64>,
     first_seen: DateTime<Utc>,
     last_seen: DateTime<Utc>,
 }
@@ -427,6 +429,7 @@ impl Detection {
             "class": self.focus.class,
             "seconds": self.seconds,
             "characters": self.characters,
+            "lookups": self.lookups,
             "firstSeenAt": date_text(&self.first_seen),
             "lastSeenAt": date_text(&self.last_seen),
         })
@@ -446,6 +449,7 @@ impl Detection {
             focus,
             seconds: seconds(saved),
             characters: saved["characters"].as_u64().unwrap_or(0),
+            lookups: saved["lookups"].as_u64(),
             first_seen: date("firstSeenAt")?,
             last_seen: date("lastSeenAt")?,
         })
@@ -679,6 +683,7 @@ impl Tracker {
             engine: detection::engine(focus),
             seconds: 0.0,
             characters: 0,
+            lookups: None,
             first_seen: now,
             last_seen: now,
         });
@@ -688,12 +693,16 @@ impl Tracker {
         found.last_seen = now;
     }
 
-    /// Adds the characters that a texthooker read in the program at `path`. They go to the open
-    /// session or detection of the program. Returns false when there is none. This makes no log.
+    /// Adds the characters that a texthooker read in the program at `path`, and the words that the
+    /// user looked up when it counts them (`lookups`). They go to the open session or detection of the program. Returns false when there is none. This makes no log.
     pub fn add_characters(&mut self, store: &Store, body: &Value) -> Result<bool> {
         let path = text(&body["path"]);
         let characters = body["characters"].as_u64().unwrap_or(0);
-        if path.is_empty() || !(1..=MAX_CHARACTERS).contains(&characters) {
+        let lookups = body["lookups"].as_u64();
+        let is_empty = characters == 0 && lookups.unwrap_or(0) == 0;
+        let is_number = |field: &str| body[field].is_null() || body[field].is_u64();
+        let is_wrong = !is_number("characters") || !is_number("lookups");
+        if path.is_empty() || is_empty || is_wrong || characters.max(lookups.unwrap_or(0)) > MAX_CHARACTERS {
             return Err(ApiError::invalid("Invalid path or character count"));
         }
         let focus = Focus { process: file_name(&path).into(), path, ..Focus::default() };
@@ -703,12 +712,18 @@ impl Tracker {
             if store.document(Kind::PlaySession, &text(&session["_id"])).is_none() {
                 return Ok(false);
             }
-            session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
-            add_to_part(session, characters);
+            if characters > 0 {
+                session["characters"] = json!(session["characters"].as_u64().unwrap_or(0) + characters);
+                add_to_part(session, characters);
+            }
+            if let Some(lookups) = lookups {
+                session["lookups"] = json!(session["lookups"].as_u64().unwrap_or(0) + lookups);
+            }
             return Ok(true);
         }
         let Some(found) = self.detected.get_mut(&program_id(&focus)) else { return Ok(false) };
         found.characters += characters;
+        found.lookups = lookups.map(|lookups| lookups + found.lookups.unwrap_or(0)).or(found.lookups);
         Ok(true)
     }
 
@@ -743,6 +758,7 @@ impl Tracker {
             "lastSeenAt": date_text(&found.last_seen),
             "seconds": found.seconds,
             "characters": found.characters,
+            "lookups": found.lookups,
             "open": open,
         });
         store.apply(vec![
@@ -940,17 +956,40 @@ mod tests {
     }
 
     #[test]
+    fn counts_the_lookups_only_when_a_texthooker_sends_them() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        tracker.step(&mut store, Some(&window("game.exe")), Utc::now(), 90.0).unwrap();
+        let send = |tracker: &mut Tracker, body: Value| {
+            let mut body = body;
+            body["path"] = json!(full("/games/game.exe"));
+            tracker.add_characters(&store, &body)
+        };
+        send(&mut tracker, json!({ "characters": 100 })).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["lookups"], Value::Null, "an old texthooker counts none");
+        send(&mut tracker, json!({ "characters": 100, "lookups": 0 })).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["lookups"], 0);
+        send(&mut tracker, json!({ "characters": 0, "lookups": 3 })).unwrap();
+        let session = &tracker.sessions(&store)[0];
+        assert_eq!((&session["lookups"], &session["characters"]), (&json!(3), &json!(200)));
+        for wrong in [json!({}), json!({ "characters": 0, "lookups": 0 }), json!({ "characters": 5, "lookups": -1 })] {
+            assert!(send(&mut tracker, wrong).is_err());
+        }
+    }
+
+    #[test]
     fn keeps_the_characters_of_a_detected_game() {
         let mut store = Store::in_memory().unwrap();
         let mut tracker = Tracker::default();
         let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
         let now = Utc::now();
         tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
-        let body = json!({ "path": full("/games/sakura.exe"), "characters": 50 });
+        let body = json!({ "path": full("/games/sakura.exe"), "characters": 50, "lookups": 2 });
         assert!(tracker.add_characters(&store, &body).unwrap());
         let program = link(&mut store, "vn", "v1", &json!({ "path": full("/games/sakura.exe") })).unwrap();
         tracker.adopt(&mut store, &full("/games/sakura.exe"), &program, now).unwrap();
-        assert_eq!(tracker.sessions(&store)[0]["characters"], 50);
+        let session = &tracker.sessions(&store)[0];
+        assert_eq!((&session["characters"], &session["lookups"]), (&json!(50), &json!(2)));
     }
 
     #[test]

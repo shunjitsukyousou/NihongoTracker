@@ -426,6 +426,8 @@ export interface ILog {
   endedAt?: string;
   /** The characters of each 5 minutes in a tracked program. No screen changes them. */
   pace?: number[];
+  /** The words that the user looked up, counted by chibipop. A log without it has no count. */
+  lookups?: number;
   /** The user chose only the day, so the time of `date` is not real. */
   dayOnly?: boolean;
   xp: number;
