@@ -24,6 +24,12 @@ export async function getGamePicturesFn(type: string, id: string) {
   return data;
 }
 
+/** Adds a picture that `shrinkPhoto` made. */
+export async function addGamePictureFn(type: string, id: string, picture: Blob) {
+  const { data } = await api.post<{ name: string }>(place(type, id), picture, { headers: { 'Content-Type': picture.type } });
+  return data;
+}
+
 export async function deleteGamePictureFn(type: string, id: string, name: string) {
   await api.delete(`${place(type, id)}/${name}`);
 }

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, ChevronLeft, ChevronRight, EyeOff, Trash2 } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Camera, ChevronLeft, ChevronRight, EyeOff, Quote, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { deleteGamePictureFn, gamePictureUrl, getGamePicturesFn } from '../../api/gamePicturesApi';
+import { deleteGamePictureFn, gamePictureUrl } from '../../api/gamePicturesApi';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
+import { gamePicturesKey, isAdultWork, useGamePictures } from '../../hooks/useGamePictures';
 import type { IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import SavedLineModal from '../savedLines/SavedLineModal';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
 
@@ -15,32 +17,27 @@ const FIRST = 9;
 
 /** The pictures that the owner took in the game. They are only on this computer. */
 export default function GamePictures({ media, blurAdult }: {
-  media: Pick<IMediaDocument, 'type' | 'contentId' | 'isAdult'>;
+  media: IMediaDocument;
   blurAdult: boolean;
 }) {
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
   const [open, setOpen] = useState<string | null>(null);
   const [showsAll, setShowsAll] = useState(false);
-  const queryKey = ['gamePictures', media.type, media.contentId];
-  const { data: pictures = [] } = useQuery({
-    queryKey,
-    queryFn: () => getGamePicturesFn(media.type, media.contentId),
-    staleTime: 0,
-    // The owner comes back from the game with new pictures.
-    refetchOnWindowFocus: 'always',
-  });
+  const [lineWith, setLineWith] = useState<string | null>(null);
+  const pictures = useGamePictures(media);
   const remove = useMutation({
     mutationFn: (name: string) => deleteGamePictureFn(media.type, media.contentId, name),
     onSuccess: () => {
       setOpen(null);
-      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: gamePicturesKey(media) });
+      void queryClient.invalidateQueries({ queryKey: ['savedLines', media.type, media.contentId] });
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
   if (pictures.length === 0) return null;
 
-  const isBlurred = blurAdult && media.isAdult;
+  const isBlurred = blurAdult && isAdultWork(media);
   const index = pictures.findIndex(({ name }) => name === open);
   const current = pictures[index];
   const urlOf = (name: string) => gamePictureUrl(media.type, media.contentId, name);
@@ -96,6 +93,16 @@ export default function GamePictures({ media, blurAdult }: {
               <Button appearance="ghost" size="sm" aria-label="Previous picture" disabled={pictures.length < 2} onClick={() => step(-1)}>
                 <ChevronLeft className="size-4" />
               </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setLineWith(current.name);
+                  setOpen(null);
+                }}
+              >
+                <Quote className="size-4" />
+                Save a line with it
+              </Button>
               <Button variant="error" appearance="ghost" size="sm" loading={remove.isPending} onClick={() => void confirmRemove(current.name)}>
                 <Trash2 className="size-4" />
                 Delete
@@ -107,6 +114,7 @@ export default function GamePictures({ media, blurAdult }: {
           </div>
         )}
       </Modal>
+      {lineWith && <SavedLineModal media={media} picture={lineWith} onClose={() => setLineWith(null)} />}
     </section>
   );
 }

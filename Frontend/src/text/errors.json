@@ -260,6 +260,12 @@
     "invalidKey": "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt",
     "notFound": "This picture is not on this computer"
   },
+  "savedLine": {
+    "notFound": "This line is gone",
+    "tooLong": "Use {{max}} characters or fewer",
+    "textRequired": "Write the line",
+    "tooMany": "A title can have {{max}} lines"
+  },
   "saves": {
     "failed": "The saves were not copied: {{error}}",
     "tooLarge": "The folder has more than 500 MB or 5000 files. Choose the folder that has only the saves.",

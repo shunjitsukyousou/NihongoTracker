@@ -34,6 +34,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
 import RelatedTitles from '../components/RelatedTitles';
 import VnNextRoute from '../components/vn/VnNextRoute';
+import SavedLines from '../components/savedLines/SavedLines';
 import GamePictures from '../components/programs/GamePictures';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
@@ -1026,6 +1027,10 @@ function MediaDetails() {
                 </div>
               </div>
             </div>
+
+            {mediaDocument && (
+              <SavedLines media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
+            )}
 
             {mediaDocument && (
               <GamePictures media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
