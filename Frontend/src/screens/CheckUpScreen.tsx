@@ -9,7 +9,7 @@ import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import { buttonClass } from '../components/ui/buttons';
 import { checkSourcesFn, getKeptCoversFn, getReleaseWatchFn, getWeeklyBackupFn, retryWeeklyBackupFn } from '../api/checkUpApi';
-import { getAnkiOverviewFn } from '../api/ankiApi';
+import { getAnkiOverviewFn, getKnownWordsFn } from '../api/ankiApi';
 import { getSyncStatusFn, runSyncFn } from '../api/syncApi';
 import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -18,6 +18,7 @@ import {
   checkBackup,
   checkBackupCopy,
   checkCovers,
+  checkKnownWords,
   checkPhone,
   checkReleases,
   checkSource,
@@ -91,6 +92,7 @@ export default function CheckUpScreen() {
   const covers = useQuery({ queryKey: ['keptCovers'], queryFn: getKeptCoversFn, enabled: isComputer });
   const releases = useQuery({ queryKey: ['releaseWatch'], queryFn: getReleaseWatchFn, enabled: isComputer });
   const anki = useQuery({ queryKey: ['anki'], queryFn: getAnkiOverviewFn });
+  const words = useQuery({ queryKey: ['knownWords'], queryFn: getKnownWordsFn });
   const sources = useQuery({
     queryKey: ['sourceCheck'],
     queryFn: checkSourcesFn,
@@ -121,6 +123,7 @@ export default function CheckUpScreen() {
     covers: isComputer ? resultOf(covers, checkCovers) : undefined,
     releases: isComputer ? resultOf(releases, (watch) => checkReleases(watch, agoText)) : undefined,
     anki: resultOf(anki, checkAnki),
+    words: resultOf(words, (report) => checkKnownWords(report, agoText)),
   };
   const sourceChecks = (sources.data ?? []).map((source) => ({ ...source, check: checkSource(source) }));
   const all = [...Object.values(checks), ...sourceChecks.map(({ check }) => check)];
@@ -208,6 +211,7 @@ export default function CheckUpScreen() {
                 Anki
               </Link>
             </CheckRow>
+            <CheckRow name="Known words" check={checks.words} />
           </ul>
         </div>
       </section>

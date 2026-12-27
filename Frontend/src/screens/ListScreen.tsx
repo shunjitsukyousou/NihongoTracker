@@ -69,8 +69,8 @@ import {
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import {
   DEFAULT_LIST_SORT,
-  LIST_COLUMN_IDS,
   LIST_COLUMNS,
+  shownColumns,
   listSortText,
   nextListSort,
   parseListSort,
@@ -881,7 +881,7 @@ function ListScreen() {
                         tabIndex={0}
                         className="dropdown-content z-50 menu p-2 surface-raised w-full sm:w-52"
                       >
-                        {viewMode === 'table' ? LIST_COLUMN_IDS.map((column) => (
+                        {viewMode === 'table' ? shownColumns(filteredAndSortedMedia, tableSort.column).map((column) => (
                           <li key={column}>
                             <button
                               className={tableSort.column === column ? 'active' : ''}

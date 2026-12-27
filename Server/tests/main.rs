@@ -16,6 +16,7 @@ mod forecasts;
 mod game_pictures;
 mod genres;
 mod kept_covers;
+mod known_words;
 mod languages;
 mod log_check;
 mod log_times;

@@ -1,6 +1,7 @@
 //! Anki decks that count toward a language. AnkiConnect, an add-on of Anki, gives the decks and the
 //! time of their reviews. The owner logs this time by hand, so a deck keeps the ID of the newest
 //! review that a log or a skip covers.
+use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
 use chrono::Utc;
@@ -8,6 +9,7 @@ use reqwest::Client;
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::known_words::has_kanji;
 use crate::languages;
 use crate::log::{date_text, new_id};
 use crate::store::{Change, Kind, Store};
@@ -16,6 +18,19 @@ pub const DEFAULT_URL: &str = "http://127.0.0.1:8765";
 /// AnkiConnect answers at once while Anki is open. A long wait means that Anki is busy or closed.
 const TIMEOUT: Duration = Duration::from_secs(5);
 const VERSION: i64 = 6;
+/// A deck can have many thousand notes.
+const NOTES_TIMEOUT: Duration = Duration::from_secs(60);
+const NOTES_IN_REQUEST: usize = 500;
+/// The notes that show the fields of a deck.
+const SAMPLE: usize = 12;
+/// The interval in days that makes a card mature in Anki.
+const MATURE_DAYS: i64 = 21;
+/// A longer text is a sentence.
+const MAX_WORD: usize = 20;
+/// The HTML tags that start a line. The other ones can be inside a word.
+const LINE_TAGS: [&str; 4] = ["br", "div", "p", "li"];
+/// The usual names of the field with the word.
+const WORD_FIELDS: [&str; 8] = ["expression", "word", "vocab", "vocabulary", "vocabkanji", "vocabulary-kanji", "targetword", "kanji"];
 const MAX_NAME: usize = 200;
 const MAX_DECKS: usize = 100;
 /// The columns of a row of `cardReviews`.
@@ -56,11 +71,15 @@ impl AnkiConnect {
     }
 
     async fn call(&self, action: &str, params: Value) -> Result<Value> {
+        self.call_within(TIMEOUT, action, params).await
+    }
+
+    async fn call_within(&self, time: Duration, action: &str, params: Value) -> Result<Value> {
         if self.url.is_empty() {
             return Err(unavailable("AnkiConnect has no address"));
         }
         let body = self.request(action, params);
-        let response = self.http.post(&self.url).json(&body).send().await.map_err(|error| unavailable(error.to_string()))?;
+        let response = self.http.post(&self.url).json(&body).timeout(time).send().await.map_err(|error| unavailable(error.to_string()))?;
         let answer: Value = response.json().await.map_err(|error| unavailable(error.to_string()))?;
         read_answer(answer)
     }
@@ -84,6 +103,115 @@ impl AnkiConnect {
         let results = self.call("multi", json!({ "actions": actions })).await?;
         results.as_array().cloned().into_iter().flatten().map(read_answer).collect()
     }
+}
+
+impl AnkiConnect {
+    async fn notes(&self, query: &str) -> Result<Vec<i64>> {
+        let found = self.call_within(NOTES_TIMEOUT, "findNotes", json!({ "query": query })).await?;
+        Ok(found.as_array().into_iter().flatten().filter_map(Value::as_i64).collect())
+    }
+
+    async fn fields_of(&self, notes: &[i64]) -> Result<Vec<Value>> {
+        let found = self.call_within(NOTES_TIMEOUT, "notesInfo", json!({ "notes": notes })).await?;
+        Ok(found.as_array().into_iter().flatten().map(|note| note["fields"].clone()).collect())
+    }
+
+    /// The fields of the notes of a deck with an example, and the one that probably has the word.
+    pub async fn fields(&self, deck: &str) -> Result<Value> {
+        let notes = self.notes(&deck_query(deck)).await?;
+        let step = notes.len().div_ceil(SAMPLE).max(1);
+        let sample: Vec<i64> = notes.into_iter().step_by(step).collect();
+        let mut fields: BTreeMap<(i64, String), String> = BTreeMap::new();
+        for note in self.fields_of(&sample).await? {
+            for (name, field) in note.as_object().into_iter().flatten() {
+                let example = fields.entry((field["order"].as_i64().unwrap_or(0), name.clone())).or_default();
+                if example.is_empty() {
+                    *example = words(field["value"].as_str().unwrap_or_default()).swap_remove(0);
+                }
+            }
+        }
+        let usual = fields.keys().find(|(_, name)| WORD_FIELDS.contains(&name.to_lowercase().replace([' ', '_'], "").as_str()));
+        let first = || fields.iter().find(|(_, example)| is_word(example)).map(|(key, _)| key);
+        let suggested = usual.or_else(first).map(|(_, name)| name.clone());
+        let views: Vec<Value> = fields
+            .iter()
+            .map(|((_, name), example)| json!({ "name": name, "example": example.chars().take(MAX_WORD * 2).collect::<String>() }))
+            .collect();
+        Ok(json!({ "fields": views, "suggested": suggested }))
+    }
+
+    /// The words with kanji on the mature cards of the Japanese decks that have a word field.
+    pub async fn known_words(&self, attached: &[Value]) -> Result<HashSet<String>> {
+        let names = self.deck_names().await?;
+        let is_there = |deck: &&Value| names.iter().any(|name| deck["name"] == name.as_str());
+        let decks: Vec<&Value> = attached.iter().filter(|deck| has_words(deck)).filter(is_there).collect();
+        // Another profile of Anki can be open, and its words are not the ones of the owner.
+        if decks.is_empty() {
+            return Err(not_found());
+        }
+        let mut known = HashSet::new();
+        for deck in decks {
+            let (Some(name), Some(field)) = (deck["name"].as_str(), deck["wordField"].as_str()) else { continue };
+            let mut query = format!("{} prop:ivl>={MATURE_DAYS}", deck_query(name));
+            for other in attached.iter().filter_map(|other| other["name"].as_str()) {
+                if other != name && in_family(name, other) {
+                    query += &format!(" -{}", deck_query(other));
+                }
+            }
+            for notes in self.notes(&query).await?.chunks(NOTES_IN_REQUEST) {
+                for note in self.fields_of(notes).await? {
+                    known.extend(words(note[field]["value"].as_str().unwrap_or_default()).into_iter().filter(|word| is_word(word)));
+                }
+            }
+        }
+        Ok(known)
+    }
+}
+
+/// The search of Anki for a deck with its subdecks. The marks have a meaning in a search.
+fn deck_query(name: &str) -> String {
+    let name: String = name.chars().flat_map(|letter| matches!(letter, '\\' | '"' | '*' | '_').then_some('\\').into_iter().chain([letter])).collect();
+    format!("\"deck:{name}\"")
+}
+
+fn is_word(text: &str) -> bool {
+    has_kanji(text) && text.chars().count() <= MAX_WORD
+}
+
+/// The words of a field, without HTML and without the readings in brackets. There is always one, also when it is empty.
+fn words(field: &str) -> Vec<String> {
+    let mut text = String::new();
+    let mut tag = String::new();
+    let mut end = None;
+    for letter in field.replace("&nbsp;", " ").chars() {
+        match (end, letter) {
+            (Some(wanted), _) if letter == wanted => {
+                end = None;
+                let name = tag.trim_start_matches('/').split([' ', '/']).next().unwrap_or_default().to_lowercase();
+                if letter == '>' && LINE_TAGS.contains(&name.as_str()) {
+                    text.push('\n');
+                }
+                tag.clear();
+            }
+            (Some(_), _) => tag.push(letter),
+            (None, '<') => end = Some('>'),
+            (None, '[') => end = Some(']'),
+            // The spaces of the furigana notation split one word.
+            (None, letter) if letter == ' ' || letter == '\u{3000}' => {}
+            (None, letter) => text.push(letter),
+        }
+    }
+    let parts = text.split(['\n', '\r', '、', ',', ';', '；', '/', '／', '・']).map(str::trim).filter(|part| !part.is_empty());
+    let mut words: Vec<String> = parts.map(String::from).collect();
+    if words.is_empty() {
+        words.push(String::new());
+    }
+    words
+}
+
+/// Whether a deck gives known words. Jiten has only Japanese words.
+pub fn has_words(deck: &Value) -> bool {
+    deck["wordField"].is_string() && deck["language"] == languages::JAPANESE
 }
 
 /// Version 6 of AnkiConnect puts the result and the error in an object. `multi` does the same for
@@ -202,6 +330,22 @@ pub fn attached(store: &Store) -> Vec<Value> {
     decks(store)
 }
 
+pub fn deck(store: &Store, id: &str) -> Result<Value> {
+    store.document(Kind::AnkiDeck, id).cloned().ok_or_else(not_found)
+}
+
+/// Sets the field that has the word. Without a field, the deck gives no known words.
+pub fn set_word_field(store: &mut Store, id: &str, field: &Value) -> Result<()> {
+    let mut deck = deck(store, id)?;
+    deck["wordField"] = match field {
+        Value::Null => Value::Null,
+        Value::String(name) if !name.is_empty() && name.chars().count() <= MAX_NAME => field.clone(),
+        _ => return Err(ApiError::invalid("Validation Error: field")),
+    };
+    deck["updatedAt"] = json!(date_text(&Utc::now()));
+    store.apply(vec![Change::Put(Kind::AnkiDeck, id.into(), deck)])
+}
+
 fn read_language(store: &Store, body: &Value) -> Result<String> {
     match languages::read(body)? {
         Some(code) => Ok(code),
@@ -271,6 +415,16 @@ mod tests {
         let mut pending = Pending::default();
         pending.add(&json!([[10, 1, 0, 3, 1, 0, 2500, 4000, 1], [12, 2, 0, 1, 0, 0, 0, 0, 4], [11, 3, 0, 3, 1, 0, 2500, 1500, 1]]));
         assert_eq!(pending, Pending { reviews: 2, time: 5500, until: 12 });
+    }
+
+    #[test]
+    fn reads_the_words_of_a_field() {
+        assert_eq!(words("<b>食</b>[た]べる"), ["食べる"]);
+        assert_eq!(words(" 食[た]べ 物[もの]&nbsp;"), ["食べ物"]);
+        assert_eq!(words("見る、観る<br>視る"), ["見る", "観る", "視る"]);
+        assert_eq!(words("<img src=\"a.png\">"), [""]);
+        assert!(is_word("食べ物") && !is_word("たべもの") && !is_word(&"猫".repeat(21)));
+        assert_eq!(deck_query("My_deck::\"A\""), "\"deck:My\\_deck::\\\"A\\\"\"");
     }
 
     #[test]

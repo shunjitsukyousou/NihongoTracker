@@ -359,6 +359,9 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             return StatusCode::from_u16(code).unwrap().into_response();
         }
     }
+    if path == "/jiten/media-deck/5/download" {
+        return "\"Word\",\"Occurences\"\n\"の\",\"90\"\n\"猫\",\"6\"\n\"犬\",\"2\"\n".into_response();
+    }
     if path == "/page" {
         let html = r#"<title>Site</title><meta property="og:title" content="猫の記事"><meta property="og:image" content="/cover.png">"#;
         return ([("content-type", "text/html; charset=utf-8")], html).into_response();

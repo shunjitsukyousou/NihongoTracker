@@ -31,6 +31,7 @@ export const LIST_COLUMNS = {
   speed: { label: 'Characters per hour', value: (media) => amount(media.charsPerHour), highestFirst: true },
   hours: { label: 'Hours', value: (media) => amount(media.allMinutes), highestFirst: true },
   characters: { label: 'Characters', value: (media) => amount(media.allChars), highestFirst: true },
+  known: { label: 'Known words', value: (media) => media.knownWords ?? null, highestFirst: true },
   first: { label: 'First log', value: (media) => moment(media.firstLogDate), highestFirst: true },
   last: { label: 'Last log', value: (media) => moment(media.lastLogDate), highestFirst: true },
 } satisfies Record<string, Column>;
@@ -41,6 +42,12 @@ export const LIST_COLUMN_IDS = Object.keys(LIST_COLUMNS) as ListColumn[];
 export interface ListSort {
   column: ListColumn;
   descending: boolean;
+}
+
+/** The columns to show. The known words need the Anki cards, so many lists do not have them. */
+export function shownColumns(media: IMediaDocument[], sorted: ListColumn): ListColumn[] {
+  const hasKnown = sorted === 'known' || media.some((item) => typeof item.knownWords === 'number');
+  return LIST_COLUMN_IDS.filter((column) => column !== 'known' || hasKnown);
 }
 
 export const DEFAULT_LIST_SORT: ListSort = { column: 'title', descending: false };

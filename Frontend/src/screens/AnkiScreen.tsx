@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { NotebookPen, Plus, SkipForward, SquareStack, Trash2 } from 'lucide-react';
+import { NotebookPen, Plus, SkipForward, SpellCheck, SquareStack, Trash2 } from 'lucide-react';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
+import AnkiWordsModal from '../components/anki/AnkiWordsModal';
 import AnkiLogModal from '../components/anki/AnkiLogModal';
 import {
   attachAnkiDeckFn,
@@ -45,6 +46,7 @@ export default function AnkiScreen() {
   const [deckName, setDeckName] = useState('');
   const [language, setLanguage] = useState('');
   const [countToday, setCountToday] = useState(true);
+  const [choosingWords, setChoosingWords] = useState<IAnkiDeck | null>(null);
   const [logging, setLogging] = useState<IAnkiDeck | null>(null);
 
   const overview = useQuery({
@@ -238,6 +240,12 @@ export default function AnkiScreen() {
                         <NotebookPen className="size-4" />
                         Log
                       </Button>
+                      {deck.language === 'ja' && (
+                        <Button size="sm" appearance="outline" onClick={() => setChoosingWords(deck)}>
+                          <SpellCheck className="size-4" />
+                          Known words
+                        </Button>
+                      )}
                       {pending && hasTime && (
                         <Button
                           size="sm"
@@ -271,6 +279,7 @@ export default function AnkiScreen() {
         ))
       )}
 
+      {choosingWords && <AnkiWordsModal deck={choosingWords} onClose={() => setChoosingWords(null)} />}
       {logging && <AnkiLogModal deck={logging} onClose={() => setLogging(null)} />}
     </PageContainer>
   );

@@ -37,6 +37,7 @@ pub mod images;
 pub mod immersion_list;
 pub mod insights;
 pub mod kept_covers;
+pub mod known_words;
 pub mod languages;
 pub mod level;
 pub mod level_picks;
