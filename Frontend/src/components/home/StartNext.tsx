@@ -2,24 +2,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getUpNextFn, skipUpNextFn, UP_NEXT_KEY } from '../../api/upNextApi';
-import { useStartTitle } from '../../hooks/useStartTitle';
+import { useNextTitles } from '../../hooks/useNextTitles';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
-import NextTitleRow from '../title/NextTitleRow';
+import NextTitles from '../title/NextTitles';
 import Button from '../ui/Button';
 
-/** The first planned title, after the owner finished another one. */
+/** The sequel and the first planned title, after the owner finished a title. */
 export default function StartNext() {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: UP_NEXT_KEY, queryFn: getUpNextFn, meta: { silentError: true } });
-  const start = useStartTitle();
+  const choices = useNextTitles(data?.finished);
   const skip = useMutation({
     mutationFn: skipUpNextFn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: UP_NEXT_KEY }),
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
-  const next = data?.titles[0];
-  if (!data?.finished || !next) return null;
+  // A title that the owner can only wait for gives Home nothing to start.
+  if (!data?.finished || !choices.some(({ action }) => action === 'start')) return null;
   const { finished } = data;
   return (
     <section className="surface space-y-3 px-4 py-3" aria-label="Start next">
@@ -31,11 +31,7 @@ export default function StartNext() {
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <NextTitleRow media={next} note="Up next">
-        <Button variant="primary" size="sm" loading={start.isPending} onClick={() => start.mutate(next)}>
-          Start
-        </Button>
-      </NextTitleRow>
+      <NextTitles choices={choices} />
     </section>
   );
 }

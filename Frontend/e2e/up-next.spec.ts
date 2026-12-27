@@ -19,17 +19,23 @@ test('orders the planned titles and starts the first one after a finished title'
   await page.getByRole('button', { name: 'Up next' }).click();
   await expect(rows).toHaveText([/三番目/, /二番目/]);
 
+  // The tests have no internet, so the sources know no sequel.
+  await page.route('**/api/series/vn/v1/next', (route) =>
+    route.fulfill({
+      json: [{ contentId: 'v8', type: 'vn', title: { contentTitleNative: '続き' }, isAdult: false, mediaStatus: null, isOut: true, released: '2020' }],
+    }));
   await page.goto('/vn/v1');
   await page.getByRole('button', { name: 'In progress' }).click();
   await page.getByRole('button', { name: 'Completed' }).click();
   const card = page.getByRole('dialog', { name: 'Finished' });
-  await expect(card).toContainText('三番目');
+  await expect(card).toContainText('Next in the series');
+  await expect(card.getByRole('listitem')).toHaveText([/続き/, /三番目/]);
   await card.getByRole('button', { name: 'Close' }).click();
 
   await page.goto('/');
   const next = page.getByRole('region', { name: 'Start next' });
   await expect(next).toContainText('You finished 終わる話');
-  await next.getByRole('button', { name: 'Start' }).click();
+  await next.getByRole('button', { name: 'Start 三番目' }).click();
   await expect(page).toHaveURL(/\/vn\/v3$/);
   await expect(page.getByRole('button', { name: 'In progress' })).toBeVisible();
   await page.goto('/');

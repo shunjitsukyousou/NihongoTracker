@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use axum::extract::{Path, State};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
+use chrono::Utc;
 use serde_json::{json, Value};
 
 use super::{App, Body};
@@ -43,6 +44,36 @@ impl App {
         (found, nodes, choices, is_incomplete)
     }
 
+    /// What the owner can start after a title. The sources know the sequels of their titles. A book or a show
+    /// has only the titles that the owner put into its series, so the next release of the same type counts.
+    async fn next_in_series(&self, start: &Ref) -> Vec<Value> {
+        let choices = Choices::read(&self.store());
+        let place = series::place(&start.0, &start.1);
+        let mut titles = Vec::new();
+        if series::has_source(&start.0, &start.1) {
+            let mut nodes = Nodes::new();
+            self.library.series_titles(&BTreeSet::from([place.clone()]), &mut nodes).await;
+            let sequels = series::sequels(&place, &nodes);
+            self.library.series_titles(&sequels, &mut nodes).await;
+            titles.extend(sequels.into_iter().filter_map(|place| {
+                let node = nodes.get(&place)?.as_ref()?;
+                Some(Title { card: node.card.clone(), released: node.released.clone(), place })
+            }));
+        } else {
+            let mates = choices.mates(&place).filter_map(|place| Some((place, choices.title(place)?)));
+            let (mut own, mut others) = (None, Vec::new());
+            for (other, (kind, id)) in mates.filter(|(_, title)| title.0 == start.0) {
+                let Ok(Some(media)) = self.title(kind, id).await else { continue };
+                let title = plain_title(other.clone(), &media);
+                if *other == place { own = title.released } else { others.push(title) }
+            }
+            others.retain(|title| own.is_some() && title.released > own);
+            others.sort_by(|a, b| a.released.cmp(&b.released));
+            titles.extend(others.into_iter().next());
+        }
+        series::to_start(&self.store(), titles, &choices, Utc::now().date_naive())
+    }
+
     async fn series(&self, start: &Ref) -> Result<Value> {
         let place = series::place(&start.0, &start.1);
         let (found, nodes, choices, is_incomplete) = self.walk(start).await;
@@ -73,6 +104,10 @@ impl App {
 
 async fn read(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     Ok(Json(app.series(&read_title(&kind, id)?).await?))
+}
+
+async fn next(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Vec<Value>>> {
+    Ok(Json(app.next_in_series(&read_title(&kind, id)?).await))
 }
 
 /// Adds a title to the series of another one, or puts a removed one back.
@@ -110,6 +145,7 @@ async fn remove(
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/series/{type}/{id}", get(read))
+        .route("/series/{type}/{id}/next", get(next))
         .route("/series/{type}/{id}/titles", post(add))
         .route("/series/{type}/{id}/titles/{other_type}/{other_id}", delete(remove))
 }
