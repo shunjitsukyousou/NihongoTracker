@@ -4,6 +4,8 @@ use axum::Router;
 use serde_json::{json, Value};
 
 async fn plan(app: &Router, name: &str, status: &str) {
+    // The order comes from the time of each plan, which has milliseconds.
+    tokio::time::sleep(std::time::Duration::from_millis(2)).await;
     let (code, _) = call(app, "POST", "/users/media/status", json!({ "type": "vn", "mediaId": name, "status": status })).await;
     assert_eq!(code, 200);
 }
