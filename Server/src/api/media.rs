@@ -440,6 +440,11 @@ pub async fn set_status(State(app): State<App>, Body(body): Body) -> Result<Json
     Ok(Json(status::set(&mut app.store(), &body)?))
 }
 
+pub async fn keep_title(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
+    Ok(Json(status::keep(&mut app.store(), &kind, &id)?))
+}
+
 pub async fn start_again(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
     Ok(Json(status::start_again(&mut app.store(), &kind, &id)?))

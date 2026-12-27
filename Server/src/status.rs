@@ -246,7 +246,30 @@ pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, d
     status["completedAt"] = json!(completed.then(|| date_text(&date)));
     status["autoCompleteSuppressed"] = json!(!completed);
     status["hiddenFromList"] = json!(false);
+    if wanted == Some("in_progress") {
+        status["keptAt"] = json!(date_text(&Utc::now()));
+    }
     status
+}
+
+/// The moment since when nothing happened with a title in progress: its last log, its start, or the last
+/// time that the owner said to continue it.
+pub fn quiet_since(status: &Value, last_log: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
+    if status["status"] != "in_progress" {
+        return None;
+    }
+    let moments = ["keptAt", "startedAt"].map(|field| status[field].as_str().and_then(parse_date));
+    let known = moments.into_iter().flatten().chain(last_log).max();
+    known.or_else(|| status["createdAt"].as_str().and_then(parse_date))
+}
+
+/// The owner continues a quiet title, so the list does not ask about it for some time. The status stays
+/// as it is, so later logs can still complete the title.
+pub fn keep(store: &mut Store, kind: &str, media_id: &str) -> Result<Value> {
+    let mut status = saved(store, kind, media_id)?;
+    status["keptAt"] = json!(date_text(&Utc::now()));
+    store.apply(vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())])?;
+    Ok(answer(&status))
 }
 
 /// Sets the status that the user chose. The source `auto` means that the page saw the last log of

@@ -87,3 +87,12 @@ export function pickRandomMedia<T extends Pick<IMediaDocument, 'type' | 'content
   if (fresh.length === 0) return null;
   return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
 }
+
+export const COLD_WEEKS = 4;
+
+/** The titles in progress where nothing happened for some weeks, the longest pause first. */
+export function coldTitles<T extends Pick<IMediaDocument, 'quietSince'>>(media: T[], now: number): T[] {
+  const limit = now - COLD_WEEKS * 7 * 86_400_000;
+  const since = (item: T) => Date.parse(item.quietSince ?? '');
+  return media.filter((item) => since(item) <= limit).sort((a, b) => since(a) - since(b));
+}
