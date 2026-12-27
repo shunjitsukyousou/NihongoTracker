@@ -1,6 +1,6 @@
 import api from './axiosConfig';
 
-/** The reviews that no log covers yet. */
+/** The reviews of today that no log covers yet. */
 export interface IAnkiPending {
   reviews: number;
   /** Milliseconds. */
@@ -13,6 +13,7 @@ export interface IAnkiDeck {
   _id: string;
   name: string;
   language: string;
+  /** In the overview, never before the start of the day. */
   loggedUntil: number;
   createdAt: string;
   /** Null while Anki does not answer. */
