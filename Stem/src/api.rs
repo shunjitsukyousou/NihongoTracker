@@ -467,6 +467,10 @@ async fn try_file(State(stem): State<Stem>) -> Result<Response> {
     export::try_file(&stem.store()).map(csv_answer)
 }
 
+async fn resource_file(State(stem): State<Stem>) -> Result<Response> {
+    export::resource_file(&stem.store()).map(csv_answer)
+}
+
 async fn recent_months(State(stem): State<Stem>) -> Json<Vec<InsightMonth>> {
     let (store, schedule) = stem.with_schedule();
     Json(insights::months(&store, &schedule))
@@ -548,6 +552,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/stats", get(statistics))
         .route("/export/logs", get(log_file))
         .route("/export/tries", get(try_file))
+        .route("/export/resources", get(resource_file))
         .route("/insights", get(recent_months))
         .route("/wrapped", get(year_summary))
         .route("/goals", get(goal_list).post(add_goal))

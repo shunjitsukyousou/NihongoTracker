@@ -36,12 +36,14 @@ import { IMediaListEntry } from '../types';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
+import FilledList from '../components/lists/FilledList';
 import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
 import Loader from '../components/Loader';
 import { displayNameOf } from '../utils/displayName';
 import { confirmDialog } from '../utils/confirmDialog';
+import { filterTexts } from '../utils/listFilter';
 import { plural } from '../utils/plural';
 
 interface EntryRowProps {
@@ -180,6 +182,8 @@ function MediaListDetailScreen() {
     queryKey: ['mediaList', listId],
     queryFn: () => getMediaListFn(listId as string),
     enabled: !!listId,
+    // Each answer looks for the length of some more titles.
+    refetchInterval: ({ state }) => (state.data?.list.waiting ? 5000 : false),
   });
 
   const list = data?.list;
@@ -294,7 +298,8 @@ function MediaListDetailScreen() {
                 <Lock className="w-3 h-3" /> Private
               </span>
             )}
-            {list.isRanked && (
+            {list.filter && <span className="badge badge-ghost">Fills itself</span>}
+            {list.isRanked && !list.filter && (
               <span className="badge badge-ghost">
                 Ranked
               </span>
@@ -318,6 +323,14 @@ function MediaListDetailScreen() {
             </span>
           </div>
 
+          {list.filter && (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Filter">
+              {(filterTexts(list.filter).length ? filterTexts(list.filter) : ['All your titles']).map((text) => (
+                <li key={text} className="badge badge-soft h-auto py-1 text-left">{text}</li>
+              ))}
+            </ul>
+          )}
+
           {list.description && (
             <p className="mt-4 whitespace-pre-wrap text-base-content/80">
               {list.description}
@@ -332,16 +345,16 @@ function MediaListDetailScreen() {
                   className="btn btn-outline btn-sm"
                   onClick={() => setShowMetaModal(true)}
                 >
-                  <Pencil className="w-4 h-4" /> Edit details
+                  <Pencil className="w-4 h-4" /> {list.filter ? 'Edit list and filter' : 'Edit details'}
                 </button>
-                <button
+                {!list.filter && <button
                   type="button"
                   className="btn btn-outline btn-sm"
                   onClick={() => setIsEditing(true)}
                 >
                   <GripVertical className="w-4 h-4" />{' '}
                   Reorder items
-                </button>
+                </button>}
                 <button
                   type="button"
                   className="btn btn-error btn-outline btn-sm"
@@ -387,7 +400,9 @@ function MediaListDetailScreen() {
           </div>
         </header>
 
-        {entries.length === 0 ? (
+        {list.filter ? (
+          <FilledList list={list} />
+        ) : entries.length === 0 ? (
           <p className="text-base-content/70">This list is empty. Add media from any media page.</p>
         ) : (
           <DndContext

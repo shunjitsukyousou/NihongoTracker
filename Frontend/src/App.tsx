@@ -129,6 +129,7 @@ function getTitle(pathname: string): string | null {
     return segments.length > 1 ? 'List' : 'Lists';
   }
 
+  if (segments[0] === 'series') return 'Series';
   if (segments[0] === 'extension') return 'Connect extension';
   if (segments[0] === 'about') return 'About';
 

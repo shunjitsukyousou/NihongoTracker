@@ -270,7 +270,7 @@ export async function getStemStatsFn(params: StemStatsFilter) {
 }
 
 /** The CSV file of the logs, or of all tries of the exercises. */
-export async function exportStemFn(file: 'logs' | 'tries') {
+export async function exportStemFn(file: 'logs' | 'tries' | 'resources') {
   return (await api.get<Blob>(`stem/export/${file}`, { responseType: 'blob' })).data;
 }
 

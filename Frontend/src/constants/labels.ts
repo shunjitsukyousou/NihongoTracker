@@ -1,4 +1,5 @@
 import type { ILog } from '../types';
+import type { StatusFilter } from '../utils/immersionList';
 
 /** The keys are the log types that the server stores. */
 export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
@@ -15,6 +16,15 @@ export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
   'tv show': 'TV Show',
   video: 'Video',
   vn: 'Visual Novel',
+};
+
+export const MEDIA_STATUS_LABELS: Record<StatusFilter, string> = {
+  completed: 'Completed',
+  in_progress: 'In progress',
+  planning: 'Planning',
+  paused: 'Paused',
+  dropped: 'Dropped',
+  unset: 'No status',
 };
 
 export const FORECAST_UNIT_LABELS = {

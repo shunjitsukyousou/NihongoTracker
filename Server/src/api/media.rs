@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
+use crate::filled_lists::Lengths;
 use crate::languages;
 use crate::library::{BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
@@ -20,7 +21,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -332,11 +333,7 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
     let mut related = app.library.related(kind, &id).await?;
     let store = app.store();
     for item in related.relations.iter_mut().chain(&mut related.recommendations) {
-        // The user can have a movie of AniList as an anime, and its page has the logs.
-        let id = item["contentId"].as_str().unwrap_or_default();
-        if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
-            item["type"] = json!("anime");
-        }
+        series::own_type(&store, item);
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
@@ -494,18 +491,33 @@ pub async fn unlist(
 /// Characters of listed titles by `type:id`, from Jiten.
 pub async fn lengths(app: &App) -> Value {
     let titles = crate::immersion_list::without_length(&app.store());
-    let mut lengths = json!({});
-    for part in titles[..titles.len().min(MAX_LENGTH_LOOKUPS)].chunks(LENGTH_LOOKUPS_AT_ONCE) {
-        let details = part.iter().map(|media| async move {
-            let id = media["contentId"].as_str().unwrap_or_default();
-            app.library.jiten(media_type(media), id, media).await
-        });
-        for (media, detail) in part.iter().zip(join_all(details).await) {
-            let count = detail.and_then(|detail| detail["mainDeck"]["characterCount"].as_i64());
-            if let Some(count) = count.filter(|count| *count > 0) {
-                lengths[format!("{}:{}", media_type(media), media["contentId"].as_str().unwrap_or_default())] = json!(count);
-            }
+    json!(lengths_of(app, &titles, true).await.0)
+}
+
+/// Characters of titles by `type:id`, and the number of titles that the app did not ask for yet. The answers
+/// from before cost no request. `may_ask` allows some more requests.
+pub async fn lengths_of(app: &App, titles: &[Value], may_ask: bool) -> (Lengths, usize) {
+    let mut lengths = Lengths::new();
+    let mut add = |media: &Value, detail: Option<Arc<Value>>| {
+        let count = detail.and_then(|detail| detail["mainDeck"]["characterCount"].as_i64());
+        if let Some(count) = count.filter(|count| *count > 0) {
+            lengths.insert(status::key(media_type(media), media["contentId"].as_str().unwrap_or_default()), count);
+        }
+    };
+    let id = |media: &Value| media["contentId"].as_str().unwrap_or_default().to_string();
+    let mut unasked = Vec::new();
+    for media in titles {
+        match app.library.known_jiten(media_type(media), &id(media), media) {
+            Some(detail) => add(media, detail),
+            None => unasked.push(media),
         }
     }
-    lengths
+    let asked = if may_ask { unasked.len().min(MAX_LENGTH_LOOKUPS) } else { 0 };
+    for part in unasked[..asked].chunks(LENGTH_LOOKUPS_AT_ONCE) {
+        let details = part.iter().map(|media| async move { app.library.jiten(media_type(media), &id(media), media).await });
+        for (media, detail) in part.iter().zip(join_all(details).await) {
+            add(media, detail);
+        }
+    }
+    (lengths, unasked.len() - asked)
 }

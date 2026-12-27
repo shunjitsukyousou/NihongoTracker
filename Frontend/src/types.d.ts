@@ -808,6 +808,11 @@ export interface IMediaDocument {
   totalChars?: number;
   totalEpisodes?: number;
   totalTime?: number;
+  /** Characters and minutes of all passes. Episodes without a time count their usual length (immersion list only). */
+  allChars?: number;
+  allMinutes?: number;
+  /** Reading speed in the logs with characters and a time (immersion list only). */
+  charsPerHour?: number | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;
@@ -1457,12 +1462,52 @@ export interface IRelatedTitlesResponse {
 }
 
 export interface IMediaListEntry {
+  /** The estimated length, in a list that fills itself. */
+  hours?: number | null;
   mediaId: string;
   mediaType: MediaListMediaType;
   note?: string;
   order: number;
   addedAt?: string;
   media: IMediaDocument | null;
+}
+
+/** A title as the lists and the relations show it. */
+export type ISeriesCard = Pick<
+  IMediaDocument,
+  'contentId' | 'type' | 'title' | 'contentImage' | 'coverImage' | 'isAdult' | 'isAdultImage' | 'originalLanguage'
+>;
+
+/** The numbers of the owner for a title or a series. */
+export interface ISeriesTotal {
+  logs: number;
+  minutes: number;
+  chars: number;
+  episodes: number;
+  pages: number;
+  firstLogDate: string | null;
+  lastLogDate: string | null;
+}
+
+export type ISeriesTitle = ISeriesCard & {
+  /** Such as `2006-01-07`, or only the year. */
+  released: string | null;
+  isCompleted: boolean;
+  mediaStatus: NonNullable<IMediaDocument['mediaStatus']> | null;
+  total: ISeriesTotal;
+};
+
+/** The answer of `GET /series/:type/:id`. The titles come in the order of their release. */
+export interface ISeries {
+  titles: ISeriesTitle[];
+  /** Titles of the relations that the owner took out. */
+  removed: ISeriesCard[];
+  total: ISeriesTotal & { titles: number; finished: number };
+  /** The owner took the title of the address out of its series. */
+  isRemoved: boolean;
+  /** A source did not answer. */
+  isIncomplete: boolean;
+  hasMore: boolean;
 }
 
 /** A character that the owner pinned to the profile. */
@@ -1488,6 +1533,17 @@ export interface IFavoriteEntry {
   media: IMediaDocument | null;
 }
 
+/** The filter of a list that fills itself. An empty part allows all. */
+export interface IListFilter {
+  search: string;
+  types: MediaListMediaType[];
+  statuses: (NonNullable<IMediaDocument['mediaStatus']> | 'unset')[];
+  /** ISO 639 codes. */
+  languages: string[];
+  genres: string[];
+  minHours: number | null;
+  maxHours: number | null;
+}
 export interface IMediaList {
   _id: string;
   user: IUser;
@@ -1501,8 +1557,14 @@ export interface IMediaList {
   clonedFrom?: { _id: string; title: string; user: string } | string | null;
   createdAt?: string;
   updatedAt?: string;
+  /** Set for a list that fills itself. */
+  filter?: IListFilter | null;
   /** Only present on list detail responses. */
   entries?: IMediaListEntry[];
+  /** The titles of a list that fills itself whose length is not known. */
+  unknown?: IMediaListEntry[];
+  /** The titles whose length the app did not look for yet. */
+  waiting?: number;
   /** Only present on browse/profile card responses. */
   preview?: IMediaDocument[];
   /** Only present on the "my lists" response when a media query is given. */

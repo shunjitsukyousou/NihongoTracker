@@ -84,6 +84,27 @@ async fn exports_logs_and_reads_them_back() {
 }
 
 #[tokio::test]
+async fn exports_the_titles_of_the_list() {
+    let app = new_server();
+    let media = json!({ "contentTitleNative": "猫, \"犬\"", "contentTitleEnglish": "Cat", "episodes": 2, "episodeDuration": 24 });
+    add(&app, json!({ "type": "anime", "episodes": 2, "mediaId": "7", "mediaData": media, "date": "2026-01-02T10:15:00.000Z" })).await;
+    call(&app, "POST", "/users/media/anime/7/repeat", json!({})).await;
+    add(&app, json!({ "type": "anime", "episodes": 2, "mediaId": "7", "mediaData": media, "date": "2026-02-03T10:15:00.000Z" })).await;
+    let own = call(&app, "POST", "/own-titles", json!({ "type": "vn", "name": "一人旅" })).await.1["contentId"].clone();
+    call(&app, "POST", "/users/media/status", json!({ "type": "vn", "mediaId": own, "status": "planning" })).await;
+    let (status, bytes, disposition) = download(&app, "/users/export/titles", None).await;
+    assert_eq!(status, 200);
+    assert!(disposition.contains("titles-learner-"));
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.starts_with("Title,Type,Status,Characters per hour,Hours,Characters,First log,Last log,Logs,XP,Times finished,"), "{text}");
+    let row = text.lines().find(|line| line.contains("猫")).unwrap();
+    assert!(row.starts_with("\"猫, \"\"犬\"\"\",anime,completed,,1.60,,2026-01-02,2026-02-03,2,"), "{row}");
+    let planned = text.lines().find(|line| line.contains("一人旅")).unwrap();
+    assert!(planned.starts_with("一人旅,vn,planning,,,,,,0,0,0,,") && planned.contains(",Own title,own-"), "{planned}");
+    assert!(row.ends_with(",Cat,,AniList,7") || row.ends_with(",Cat,ja,AniList,7"), "{row}");
+}
+
+#[tokio::test]
 async fn an_export_keeps_fractions_and_log_details() {
     let app = new_server();
     add(&app, json!({ "type": "video", "time": 12.5, "mediaTitle": "My stream" })).await;

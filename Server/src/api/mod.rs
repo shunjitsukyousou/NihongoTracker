@@ -13,6 +13,7 @@ mod params;
 mod problems;
 mod game_pictures;
 mod game_saves;
+mod series;
 mod programs;
 mod quizzes;
 mod repairs;
@@ -623,6 +624,7 @@ fn api() -> Router<App> {
         .route("/users/favorite-characters", get(media::favorite_characters).patch(media::arrange_favorite_characters))
         .route("/users/favorite-characters/{id}", delete(media::unpin_character))
         .route("/users/export/csv", get(transfer::export_csv))
+        .route("/users/export/titles", get(transfer::export_titles))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))
@@ -733,6 +735,7 @@ fn api() -> Router<App> {
         .route("/vn-routes/{id}/completion", put(vn_routes::finish).delete(vn_routes::unfinish))
         .route("/lists", get(lists::browse).post(lists::create))
         .route("/lists/mine", get(lists::mine))
+        .route("/lists/genres", get(lists::genres))
         .route("/lists/user/{name}", get(lists::of_user))
         .route("/lists/{id}", get(lists::read).put(lists::update).delete(lists::delete))
         .route("/lists/{id}/entries", post(lists::add_entry))
@@ -773,6 +776,7 @@ fn api() -> Router<App> {
         .route("/quiz/mistakes", get(quizzes::mistakes))
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
+        .merge(series::routes())
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))

@@ -57,3 +57,16 @@ async fn a_file_without_data_has_the_names_of_the_columns() {
     let app = computer();
     assert_eq!((file(&app, "logs").await.lines().count(), file(&app, "tries").await.lines().count()), (1, 1));
 }
+
+#[tokio::test]
+async fn writes_the_resources() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let book = app.add_book(&[&algebra]).await;
+    for (date, minutes) in [("2026-03-01T12:30:00.000Z", 45), ("2026-03-04T12:30:00.000Z", 15)] {
+        app.call("POST", "/logs", json!({ "date": date, "resourceId": book, "minutes": minutes })).await;
+    }
+    let text = file(&app, "resources").await;
+    assert!(text.starts_with("title,kind,authors,status,level,subjects,topics,minutes,logs,firstLog,lastLog,finishedAt,link\n"), "{text}");
+    assert!(text.contains(",Math,Algebra,60,2,2026-03-01T12:30:00.000Z,2026-03-04T12:30:00.000Z,,"), "{text}");
+}
