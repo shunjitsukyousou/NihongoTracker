@@ -7,7 +7,7 @@ export const HOME_BLOCKS: BlockMeta<HomeBlockId>[] = [
   {
     id: 'waiting',
     label: 'Waiting for you',
-    description: 'Reviews, time to log, and new games. When it is hidden, one line tells you that something waits.',
+    description: 'Reviews, time to log, new games, and the next title. When it is hidden, one line tells you that something waits.',
   },
   { id: 'continue', label: 'Continue' },
   { id: 'activity', label: 'Activity' },

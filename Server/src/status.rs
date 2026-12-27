@@ -160,7 +160,7 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
     let mut status = saved.unwrap_or_else(|| new_status(&log.user, kind, id));
     status["hiddenFromList"] = json!(false);
     // A YouTube channel has no status. Its record only keeps it in the list.
-    if kind != "video" && status["status"].is_null() && status["completed"] != true {
+    if kind != "video" && (status["status"].is_null() || status["status"] == "planning") && status["completed"] != true {
         status["status"] = json!("in_progress");
     }
     let pass = pass_of(Some(&status));
@@ -267,6 +267,9 @@ pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, d
     let completed = wanted == Some("completed");
     let saved = store.document(Kind::MediaStatus, &key(kind, media_id)).cloned();
     let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), kind, media_id));
+    if wanted == Some("planning") && status["status"] != "planning" {
+        status["plannedAt"] = json!(date_text(&Utc::now()));
+    }
     status["status"] = json!(wanted);
     status["completed"] = json!(completed);
     status["completedAt"] = json!(completed.then(|| date_text(&date)));

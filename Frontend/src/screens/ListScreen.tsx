@@ -39,11 +39,13 @@ import {
   Table,
   Trash2,
   Dices,
+  ListOrdered,
 } from 'lucide-react';
 import RandomPickModal from '../components/RandomPickModal';
 
 import { convertBBCodeToHtml } from '../utils/utils';
 import ColdTitlesModal from '../components/list/ColdTitlesModal';
+import UpNextModal from '../components/list/UpNextModal';
 import ListTable from '../components/list/ListTable';
 import QuickLog from '../components/QuickLog';
 import Button from '../components/ui/Button';
@@ -219,6 +221,7 @@ function ListScreen() {
   const [isPendingGroup, startGroupTransition] = useTransition();
   const [coldOpen, setColdOpen] = useState(false);
   const [openedAt] = useState(Date.now);
+  const [upNextOpen, setUpNextOpen] = useState(false);
   const [randomPickOpen, setRandomPickOpen] = useState(false);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
 
@@ -752,6 +755,7 @@ function ListScreen() {
         </dialog>
       )}
 
+      <UpNextModal open={upNextOpen} onClose={() => setUpNextOpen(false)} />
       <ColdTitlesModal open={coldOpen} onClose={() => setColdOpen(false)} titles={cold} />
 
       {randomPickOpen && (
@@ -911,7 +915,16 @@ function ListScreen() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2 shrink-0">
+                  <div className="flex flex-wrap gap-2 sm:shrink-0">
+                    <button
+                      type="button"
+                      className="btn btn-outline flex-1 sm:flex-none gap-2"
+                      onClick={() => setUpNextOpen(true)}
+                      title="Up next"
+                    >
+                      <ListOrdered className="w-4 h-4" />
+                      <span className="hidden sm:inline">Up next</span>
+                    </button>
                     <button
                       type="button"
                       className="btn btn-outline flex-1 sm:flex-none gap-2"

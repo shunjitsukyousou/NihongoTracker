@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { confetti } from '@tsparticles/confetti';
 import { CheckCircle2 } from 'lucide-react';
+import { getUpNextFn, UP_NEXT_KEY } from '../../api/upNextApi';
 import { getMediaFn, getUserLogsFn } from '../../api/trackerApi';
+import { useStartTitle } from '../../hooks/useStartTitle';
 import { useTimezone } from '../../hooks/useTimezone';
 import type { FinishedTitle } from '../../store/finishCard';
 import { useUserDataStore } from '../../store/userData';
@@ -10,6 +12,7 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { currentPassLogs, passName } from '../../utils/repeats';
 import { numberRows, titleNumbers } from '../../utils/titleNumbers';
 import MediaCover from '../home/MediaCover';
+import NextTitleRow from './NextTitleRow';
 import { StatsFacts } from '../stats/StatsParts';
 import Button from '../ui/Button';
 
@@ -32,6 +35,9 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
     gcTime: 0,
     meta: { silentError: true },
   });
+  const upNext = useQuery({ queryKey: UP_NEXT_KEY, queryFn: getUpNextFn, staleTime: 0, meta: { silentError: true } });
+  const start = useStartTitle(onClose);
+  const next = upNext.data?.titles.find((planned) => planned.contentId !== contentId || planned.type !== type);
   // Without a log there is nothing to show, for example for a title from before the app.
   const isEmpty = isError || data?.logs.length === 0;
   const isReady = Boolean(data) && !isEmpty;
@@ -72,6 +78,13 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
             <StatsFacts facts={rows.map(({ label, values: [value] }) => ({ label, value }))} />
           </div>
         </div>
+        {next && (
+          <div className="surface-muted p-3">
+            <NextTitleRow media={next} note="Up next">
+              <Button size="sm" loading={start.isPending} onClick={() => start.mutate(next)}>Start</Button>
+            </NextTitleRow>
+          </div>
+        )}
         <Button variant="primary" block autoFocus onClick={onClose}>Close</Button>
       </div>
     </div>

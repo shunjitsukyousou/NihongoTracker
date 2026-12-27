@@ -216,7 +216,7 @@ pub fn update_profile(store: &mut Store, folder: &Path, form: &Form) -> Result<(
 }
 
 /// Changes one field of the settings.
-fn set(store: &mut Store, field: &str, value: Value) -> Result<()> {
+pub fn set(store: &mut Store, field: &str, value: Value) -> Result<()> {
     let change = user::change(store, |user| user["settings"][field] = value);
     store.apply(vec![change])
 }
