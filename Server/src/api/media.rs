@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
@@ -19,7 +20,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, kept_covers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -339,6 +340,16 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+/// The voice actors of the characters of a VN, and where the owner heard them before.
+pub async fn voices(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let saved = makers::of_vn(&app.store(), &id);
+    let makers = match saved {
+        Some(makers) => Arc::new(makers),
+        None => app.library.vn_makers(&id).await?,
+    };
+    Ok(Json(makers::heard(&app.store(), &id, &makers)))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {

@@ -708,6 +708,7 @@ fn api() -> Router<App> {
         .route("/own-titles", post(media::add_own_title))
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
+        .route("/media/vn/{id}/voices", get(media::voices))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
         .route(
             "/media/{type}/{id}/cover",
