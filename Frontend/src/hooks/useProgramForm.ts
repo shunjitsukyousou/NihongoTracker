@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
-import { pickProgramFn, type IProgram, type IProgramInput } from '../api/programsApi';
+import { pickFolderFn, pickProgramFn, type IProgram, type IProgramInput } from '../api/programsApi';
 import { getApiErrorMessage } from '../utils/apiError';
 
-const EMPTY: IProgramInput = { path: '', arguments: '', processName: '', track: true };
+const EMPTY: IProgramInput = { path: '', folder: '', arguments: '', processName: '', track: true };
 
 /** The name of the file of a program, as the tracker compares it. */
 export function programFileName(path: string) {
@@ -19,7 +19,7 @@ export function useProgramForm(open: boolean, program: IProgram | null | undefin
     if (!open) return;
     setForm(
       program
-        ? { path: program.path, arguments: program.arguments, processName: program.processName, track: program.track }
+        ? { path: program.path, folder: program.folder ?? '', arguments: program.arguments, processName: program.processName, track: program.track }
         : EMPTY
     );
   }, [open, program]);
@@ -49,7 +49,16 @@ export function useProgramForm(open: boolean, program: IProgram | null | undefin
     }
   };
 
-  return { form, setForm, setPath, pick, picking };
+  const pickFolder = async () => {
+    try {
+      const folder = await pickFolderFn();
+      if (folder) setForm((current) => ({ ...current, folder }));
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
+
+  return { form, setForm, setPath, pick, picking, pickFolder };
 }
 
 export type ProgramForm = ReturnType<typeof useProgramForm>;

@@ -57,7 +57,7 @@ fn text(value: &Value) -> String {
 }
 
 /// A link such as `steam://rungameid/1234`. Other programs open it.
-fn is_link(path: &str) -> bool {
+pub fn is_link(path: &str) -> bool {
     path.split_once("://").is_some_and(|(scheme, rest)| {
         !rest.is_empty()
             && scheme.len() > 1
@@ -165,11 +165,21 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
     }
     let program_key = key(kind, id);
     let old = store.document(Kind::Program, &program_key);
+    let folder = match body["folder"].as_str().map(|folder| folder.trim().trim_matches('"')) {
+        Some("") => Value::Null,
+        Some(folder) if !Path::new(folder).is_absolute() => {
+            return Err(ApiError::new("programs.invalidFolder", 400, "Enter the full path of the folder"));
+        }
+        Some(folder) => json!(folder.chars().take(MAX_TEXT).collect::<String>()),
+        // A request without this field keeps the folder, unless the program moved.
+        None => old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()),
+    };
     let program = json!({
         "_id": program_key,
         "mediaId": id,
         "type": kind,
         "path": path,
+        "folder": folder,
         "arguments": text(&body["arguments"]),
         "processName": process,
         "track": track,
@@ -186,7 +196,44 @@ pub fn unlink(store: &mut Store, kind: &str, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::Program, key(kind, id))])
 }
 
-fn not_linked() -> ApiError {
+/// The folder of the game: the one that the owner chose, or else the one of the program. A link has none,
+/// and a program directly on a drive does not own the whole drive.
+pub fn folder_of(program: &Value) -> Option<String> {
+    if let Some(folder) = program["folder"].as_str() {
+        return Some(folder.into());
+    }
+    let path = program["path"].as_str().filter(|path| !is_link(path))?;
+    let folder = Path::new(path).parent().filter(|folder| folder.parent().is_some())?;
+    Some(folder.display().to_string())
+}
+
+/// Shows the folder of a game in the file manager of the system.
+pub fn open_folder(program: &Value) -> Result<()> {
+    let folder = folder_of(program).unwrap_or_default();
+    if !Path::new(&folder).is_dir() {
+        let message = format!("{folder} does not exist");
+        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": folder })));
+    }
+    show_folder(&folder).map_err(|error| {
+        let error = error.to_string();
+        ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
+            .params(json!({ "error": error }))
+    })
+}
+
+#[cfg(windows)]
+fn show_folder(folder: &str) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    // Explorer reads a comma as the end of the path when there are no quotes.
+    Command::new("explorer.exe").raw_arg(format!("\"{folder}\"")).spawn().map(drop)
+}
+
+#[cfg(not(windows))]
+fn show_folder(folder: &str) -> std::io::Result<()> {
+    open_link(folder)
+}
+
+pub fn not_linked() -> ApiError {
     ApiError::new("programs.notFound", 404, "No program is linked to this title")
 }
 

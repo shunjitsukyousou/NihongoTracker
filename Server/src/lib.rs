@@ -19,6 +19,7 @@ pub mod deleted_logs;
 pub mod detection;
 pub mod devices;
 pub mod digest;
+pub mod disk;
 pub mod error;
 pub mod expiring;
 pub mod forecasts;

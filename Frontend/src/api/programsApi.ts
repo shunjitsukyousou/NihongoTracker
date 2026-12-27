@@ -17,6 +17,8 @@ export interface IProgram {
   /** The log type of a custom program. Null for a program of a title. */
   logType: ILog['type'] | null;
   path: string;
+  /** The folder of the game, when it is not the one of the program. */
+  folder?: string | null;
   arguments: string;
   processName: string;
   track: boolean;
@@ -27,6 +29,8 @@ export interface IProgram {
 
 export interface IProgramInput {
   path: string;
+  /** An empty text means the folder of the program. Without the field, the folder stays. */
+  folder?: string;
   arguments: string;
   processName: string;
   track: boolean;
@@ -159,6 +163,32 @@ export async function removeProgramFn(type: string, contentId: string) {
 export async function launchProgramFn(type: string, contentId: string) {
   const { data } = await api.post<IProgram>(`${programPath(type, contentId)}/launch`);
   return data;
+}
+
+/** What is on the disk for a linked program. */
+export interface IProgramOnDisk {
+  _id: string;
+  /** `away` is a drive that is not connected, and `unknown` is a link. */
+  state: 'installed' | 'missing' | 'away' | 'unknown';
+  folder: string | null;
+  /** Null before the count, and for a folder that is not there. */
+  bytes: number | null;
+  isFinished: boolean;
+}
+
+export interface IDisk {
+  programs: IProgramOnDisk[];
+  totalBytes: number;
+  isCounting: boolean;
+}
+
+export async function getDiskFn() {
+  const { data } = await api.get<IDisk>('programs/disk');
+  return data;
+}
+
+export async function openProgramFolderFn(type: string, contentId: string) {
+  await api.post(`${programPath(type, contentId)}/open-folder`);
 }
 
 export async function pickProgramFn() {

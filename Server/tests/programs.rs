@@ -90,3 +90,44 @@ async fn finds_the_games_of_a_folder() {
     let gone = get(&page, "/programs/games").await;
     assert_eq!((&gone["folder"], &gone["exists"]), (&json!(folder), &json!(false)));
 }
+
+#[tokio::test]
+async fn shows_what_is_on_the_disk() {
+    let page = new_server();
+    let root = std::env::temp_dir().join(format!("nihongotracker-disk-{}", nihongotracker::log::new_id()));
+    std::fs::create_dir_all(root.join("bin")).unwrap();
+    std::fs::write(root.join("bin").join("game.exe"), vec![0; 300]).unwrap();
+    std::fs::write(root.join("data.arc"), vec![0; 700]).unwrap();
+    let path = root.join("bin").join("game.exe").display().to_string();
+    let link = |id: &'static str, body: serde_json::Value| {
+        let page = page.clone();
+        async move { call(&page, "PUT", &format!("/programs/vn/{id}"), body).await }
+    };
+    assert_eq!(link("v1", json!({ "path": path, "folder": "games" })).await.1["code"], "programs.invalidFolder");
+    link("v1", json!({ "path": path, "folder": root.display().to_string() })).await;
+    let (_, kept) = link("v1", json!({ "path": path })).await;
+    assert_eq!(kept["folder"], json!(root.display().to_string()), "a request without the field keeps it");
+    link("v2", json!({ "path": root.join("gone").join("game.exe").display().to_string() })).await;
+    link("v3", json!({ "path": "steam://rungameid/1", "track": false })).await;
+    call(&page, "POST", "/users/media/status", json!({ "mediaId": "v1", "type": "vn", "status": "completed" })).await;
+
+    let mut disk = get(&page, "/programs/disk").await;
+    for _ in 0..100 {
+        if disk["isCounting"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        disk = get(&page, "/programs/disk").await;
+    }
+    let of = |id: &str| disk["programs"].as_array().unwrap().iter().find(|program| program["_id"] == id).unwrap().clone();
+    let first = of("vn:v1");
+    assert_eq!((&first["state"], &first["bytes"], &first["isFinished"]), (&json!("installed"), &json!(1000), &json!(true)));
+    assert_eq!((&of("vn:v2")["state"], &of("vn:v2")["bytes"]), (&json!("missing"), &json!(null)));
+    assert_eq!((&of("vn:v3")["state"], &of("vn:v3")["folder"]), (&json!("unknown"), &json!(null)));
+    assert_eq!(disk["totalBytes"], 1000);
+
+    let (status, error) = call(&page, "POST", "/programs/vn/v2/open-folder", json!({})).await;
+    assert_eq!((status, &error["code"]), (404, &json!("programs.missing")));
+    assert_eq!(call(&page, "POST", "/programs/vn/v9/open-folder", json!({})).await.0, 404);
+    std::fs::remove_dir_all(&root).unwrap();
+}

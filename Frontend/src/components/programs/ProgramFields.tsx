@@ -29,6 +29,32 @@ export function ProgramPathField({ program, canPick }: { program: ProgramForm; c
   );
 }
 
+/** The folder to count and to open. Without one, it is the folder of the program. */
+export function ProgramFolderField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
+  const { form, setForm } = program;
+  return (
+    <Field label="Folder of the game" hint="Empty means the folder of the program.">
+      {(id) => (
+        <div className="join w-full">
+          <input
+            id={id}
+            className="input join-item w-full focus:input-primary"
+            value={form.folder ?? ''}
+            spellCheck={false}
+            onChange={(event) => setForm({ ...form, folder: event.target.value })}
+          />
+          {canPick && (
+            <Button className="join-item" appearance="outline" onClick={() => void program.pickFolder()}>
+              <FolderOpen className="size-4" />
+              Browse
+            </Button>
+          )}
+        </div>
+      )}
+    </Field>
+  );
+}
+
 /** The arguments of a program and, on a computer that can track, how to track it. */
 export function ProgramOptionFields({ program, tracking }: { program: ProgramForm; tracking: boolean }) {
   const { form, setForm } = program;
