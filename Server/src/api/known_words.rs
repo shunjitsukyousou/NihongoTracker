@@ -73,7 +73,7 @@ impl App {
     }
 
     async fn read_known_words(&self) -> Result<()> {
-        let attached = anki::attached(&self.store());
+        let attached = anki::decks(&self.store());
         let known = self.anki.known_words(&attached).await?;
         self.words().set_known(known, Utc::now());
         Ok(())
