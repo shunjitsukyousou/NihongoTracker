@@ -1,6 +1,7 @@
 import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
+import { offerFinishCard } from '../store/finishCard';
 import { celebrateLog } from '../store/logCelebration';
 import { offerTitle } from '../utils/untitledLog';
 import {
@@ -230,12 +231,14 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
     ILog & {
       newAchievements?: IAchievement[];
       celebration?: ILogCelebration;
+      justFinished?: boolean;
     }
   >(`logs`, logData, key ? { headers: { 'Idempotency-Key': key } } : undefined);
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
+  offerFinishCard(data?.justFinished, data.type, data.mediaId);
   revealAchievements(data?.newAchievements);
   offerTitle(data);
   return data;
@@ -316,16 +319,28 @@ export interface MediaStatusAnswer {
   repeatCount: number;
   trackedRepeats: number;
   finishDates: string[];
+  /** This change finished the title. */
+  justFinished?: boolean;
   newAchievements?: IAchievement[];
 }
 
-export async function updateMediaCompletionStatusFn(payload: {
+interface StatusChange {
   mediaId: string;
   type: IMediaDocument['type'];
   completed?: boolean;
   status?: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress';
   source?: 'manual' | 'auto';
-}) {
+}
+
+/** Changes the status of one title, and shows its card when this finishes it. */
+export async function updateMediaCompletionStatusFn(payload: StatusChange) {
+  const data = await setMediaStatusFn(payload);
+  offerFinishCard(data?.justFinished, payload.type, payload.mediaId);
+  return data;
+}
+
+/** Changes the status of a title without a card, for a change of many titles. */
+export async function setMediaStatusFn(payload: StatusChange) {
   const { data } = await api.post<MediaStatusAnswer>(`users/media/status`, payload);
   revealAchievements(data?.newAchievements);
   return data;

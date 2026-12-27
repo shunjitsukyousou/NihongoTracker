@@ -23,9 +23,9 @@ async fn repeat(app: &Router, method: &str, body: Value) -> (u16, Value) {
 #[tokio::test]
 async fn counts_a_repeat_when_it_is_finished() {
     let app = new_server();
-    watch(&app, 11).await;
+    assert_eq!(watch(&app, 11).await["justFinished"], false);
     assert_eq!(repeat(&app, "POST", json!({})).await.1["code"], "immersionList.notCompleted");
-    watch(&app, 1).await;
+    assert_eq!(watch(&app, 1).await["justFinished"], true);
     let first = entry(&app).await;
     assert_eq!((&first["isCompleted"], &first["repeatCount"], &first["pass"]), (&json!(true), &json!(0), &json!(1)));
     assert_eq!(get(&app, "/users/learner/recentlogs").await, json!([]));
@@ -138,6 +138,18 @@ async fn finds_the_pass_of_an_old_date() {
     let on = |days: i64| pass_on(Some(&status), now - Duration::days(days));
     assert_eq!((on(30), on(7), on(0)), (1, 2, 3));
     assert_eq!(pass_on(None, now), 1);
+}
+
+#[tokio::test]
+async fn says_once_that_a_title_is_finished() {
+    let app = new_server();
+    watch(&app, 3).await;
+    let set = async |status: &str| {
+        let body = json!({ "type": "anime", "mediaId": "7", "status": status });
+        call(&app, "POST", "/users/media/status", body).await.1["justFinished"].clone()
+    };
+    assert_eq!((set("paused").await, set("completed").await, set("completed").await), (json!(false), json!(true), json!(false)));
+    assert_eq!(watch(&app, 1).await["justFinished"], false, "the title was finished before this log");
 }
 
 #[tokio::test]

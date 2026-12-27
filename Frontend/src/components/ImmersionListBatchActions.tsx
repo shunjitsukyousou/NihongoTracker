@@ -11,7 +11,7 @@ import {
 } from '../api/listsApi';
 import {
   removeMediaFromImmersionListFn,
-  updateMediaCompletionStatusFn,
+  setMediaStatusFn,
 } from '../api/trackerApi';
 import type { IMediaDocument } from '../types';
 import { useUserDataStore } from '../store/userData';
@@ -105,7 +105,7 @@ export default function ImmersionListBatchActions({
           ? // YouTube channels have no status
             media.type === 'video'
             ? Promise.resolve()
-            : updateMediaCompletionStatusFn({
+            : setMediaStatusFn({
                 mediaId: media.contentId,
                 type: media.type,
                 status: action.status,
