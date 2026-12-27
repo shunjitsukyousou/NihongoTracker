@@ -272,9 +272,8 @@ fn top_media(store: &Store, logs: &[&Log], limit: usize) -> Vec<Value> {
     titles.into_iter().take(limit).map(report).collect()
 }
 
-pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
-    let rule = query.rule;
-    let period = period(store, query, now);
+/// The logs of the period with the wanted tags, oldest first. They have all types.
+fn logs_of_all_types<'a>(store: &'a Store, query: &Query, period: &Period) -> Vec<&'a Log> {
     let tagged = |log: &Log, tags: &[String]| log.tags.iter().any(|tag| tags.contains(tag));
     let mut logs: Vec<&Log> = store
         .logs()
@@ -283,13 +282,31 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
         .filter(|log| !tagged(log, &query.excluded_tags))
         .collect();
     logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
+    logs
+}
+
+fn has_type(log: &Log, query: &Query) -> bool {
+    query.types.is_empty() || query.types.contains(&log.kind)
+}
+
+/// The logs that a query selects, oldest first.
+pub fn logs<'a>(store: &'a Store, query: &Query, now: DateTime<Utc>) -> Vec<&'a Log> {
+    let mut logs = logs_of_all_types(store, query, &period(store, query, now));
+    logs.retain(|log| has_type(log, query));
+    logs
+}
+
+pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
+    let rule = query.rule;
+    let period = period(store, query, now);
+    let mut logs = logs_of_all_types(store, query, &period);
 
     // The parts by type show all types, because the page filters them itself.
     let by_type = TYPES.map(|kind| {
         let logs: Vec<&Log> = logs.iter().copied().filter(|log| log.kind == kind).collect();
         type_report(rule, kind, &logs)
     });
-    logs.retain(|log| query.types.is_empty() || query.types.contains(&log.kind));
+    logs.retain(|log| has_type(log, query));
     let reading: Vec<&Log> = logs
         .iter()
         .copied()

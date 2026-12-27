@@ -136,6 +136,11 @@ test('shows the numbers of a period by type, with filters', async ({ page, reque
   await tabs.getByRole('button', { name: 'Reading' }).click();
   await expect(page.getByRole('region', { name: 'Reading speed' })).toContainText('10,000 characters per hour');
   await expect(page.getByRole('region', { name: 'Speed by Jiten difficulty' })).toContainText('2 to 310,000 per hour');
+  // Without the internet, the VN waits for its genres.
+  await tabs.getByRole('button', { name: 'Genres' }).click();
+  await expect(page.getByRole('region', { name: 'Time by genre and date' })).toContainText('No title with a genre in this period.');
+  await expect(page.getByRole('region', { name: 'Time by genre', exact: true })).toContainText('12 h have no genre');
+  await expect(page.getByText('1 visual novel without genres yet.')).toBeVisible();
   await tabs.getByRole('button', { name: 'Timeline' }).click();
   await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('本');
 });

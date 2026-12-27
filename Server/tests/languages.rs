@@ -126,7 +126,9 @@ async fn adds_the_original_language_to_older_titles() {
     app.store().apply(vec![Change::PutMedia(older)]).unwrap();
 
     app.repair().await;
-    assert_eq!(app.store().title("v1", "vn"), Some(&logged), "only the language changes");
+    let mut repaired = logged.clone();
+    repaired["genres"] = json!(["Drama"]);
+    assert_eq!(app.store().title("v1", "vn"), Some(&repaired), "only the language and the genres change");
     let kept = app.store().known(CHINESE_VN, "vn").cloned().unwrap();
     assert_eq!((&kept["originalLanguage"], &kept["title"]["contentTitleNative"]), (&json!("zh"), &json!("x")));
     assert!(app.store().title(CHINESE_VN, "vn").is_none(), "a title without logs stays in the cache");
