@@ -101,6 +101,8 @@ Language statistics: `StatsScreen` has the tabs, the period, and the filters. `c
 
 Years: the tab is `?tab=years` on both sides. `YearRace` (`utils/yearRace.ts`) shows the running total of this year beside the one of last year, from the days of `useStudy`. With Both, it adds the two sides.
 
+`StatsLanguages` (`?tab=languages`) puts the languages of the settings beside each other, with one statistics request for each. The tab shows only with more than one language.
+
 Statistics: `StemStats` shows `GET /api/stem/stats` in the tabs `StemStatsOverview`, `StemStatsExercises`, and `StemStatsTopics`, with its filters in the address. A press on a subject sets the topic filter. It is on `/stem/stats` and on the statistics page of the profile (`StudyStatsScreen`, which also has the language page `StatsScreen`). `Server/src/study.rs` joins the days, totals, and streaks of both sides (`GET /api/study`, `useStudy`). Home, the heatmap, and the profile totals read them, so do not load all logs for a total. A screen that follows the language switcher uses `useLanguageStudy`, which keeps one language and all of STEM. The heatmap counts XP with Languages, and minutes with STEM or Both. `usePeriod` keeps the period in the address, and `chartBuckets` in `utils/period.ts` chooses days or months for a chart.
 
 Day: `/day?day=YYYY-MM-DD` (`DayScreen`, `GET /api/study/day`) draws one day of both sides in blocks. `planDay` in `utils/dayBlocks.ts` places the blocks, with tests. Logs without a start and an end are in a list below, because the app never guesses a time.

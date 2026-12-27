@@ -156,6 +156,11 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
   await choose(page, 'Period', 'All time');
   await expect(page).toHaveURL(/period=total/);
 
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  await page.goto('/user/learner/stats?tab=languages');
+  await expect(page.getByRole('table', { name: 'Numbers of the languages' })).toBeVisible();
+  expect(await tooWide(page)).toEqual([]);
+
   await page.goto('/stem/stats');
   await expect(tabs).toHaveText([/Overview/, /Exercises/, /Topics/, /Years/, /Insights/]);
   for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Statistics', exact: true })]) {
