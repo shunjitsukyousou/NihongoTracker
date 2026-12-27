@@ -16,7 +16,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The problem on the exercise (2026-12-26): a photo from the camera of a real phone, and one from the gallery, in a review and in the log form. The photos of the desktop app on Windows, also from a file that an iPhone made (HEIC). One photo and one text on two computers with the real sync, and after a restore of a backup. Update both computers, because the older version does not show the photos.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
-- [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too, and the route map with your own links. "Find my games" with your real folder: the program that it chose for each game, and the titles that it found. The space of large games on the Programs page, a drive that is not connected, and "Open folder". Launch with chibipop: closed, already open, and with a wrong path. The copy of the saves after a real game closed, a restore, the suggested folders, and the copies on another drive. The screenshot key in a real game: in a window, without borders, in full screen, on a screen with a scale, and with a game that runs as administrator. A saved line on a second computer.
+- [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too, and the route map with your own links. "Find my games" with your real folder: the program that it chose for each game, and the titles that it found. The space of large games on the Programs page, a drive that is not connected, and "Open folder". Launch with chibipop: closed, already open, and with a wrong path. The copy of the saves after a real game closed, a restore, the suggested folders, and the copies on another drive. The screenshot key in a real game: in a window, without borders, in full screen, on a screen with a scale, and with a game that runs as administrator. A saved line on a second computer. The lookups that chibipop sends from a real game, and their number on the page of the title.
 - [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, a STEM quiz, and the page on a real phone with its keyboard open.
 
 ## Quizzes
@@ -90,13 +90,6 @@ Done on 2026-12-26.
 The photos of the STEM exercises made the storage for pictures of the owner. The backup and the sync copy its files (`uploads.rs` in `Server/README.md`).
 
 - [ ] **Own covers and saved lines from a backup:** the page that brings single items back from a backup (`/bring-back`) does not bring the covers and the saved lines of a title. A restore of the whole backup does.
-
-### Step 8: Games and visual novels
-
-These use the linked programs, chibipop, and the routes.
-
-- [ ] **How often you look words up:** count the lookups in chibipop, and show for each title how many the owner needs for 1,000 characters, and if the number falls. Today chibipop sends only the characters of a game, and they go to its open play session. The lookups can come the same way, so this needs a change in the chibipop fork too, where "Words you keep looking up" is already on the list. The log must keep the count, or it is gone when the play session is logged. Send only the number and not the words. Decide if a second lookup of one word counts. Older logs and paper books have no count, so show nothing for them.
-  - The owner must decide if a second lookup of one word counts.
 
 ### Step 9: STEM exercises and exams
 
