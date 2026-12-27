@@ -1,7 +1,9 @@
 import Spinner from './ui/Spinner';
 import ModalBackdrop from './ui/ModalBackdrop';
 import { useEffect, useState } from 'react';
-import { IMediaList } from '../types';
+import { IListFilter, IMediaList } from '../types';
+import { readDraft, toDraft } from '../utils/listFilter';
+import ListFilterFields from './lists/ListFilterFields';
 import Field from './ui/Field';
 
 export interface MediaListFormValues {
@@ -9,6 +11,8 @@ export interface MediaListFormValues {
   description: string;
   isRanked: boolean;
   isPublic: boolean;
+  /** Set for a list that fills itself. */
+  filter?: IListFilter;
 }
 
 interface MediaListFormModalProps {
@@ -36,8 +40,15 @@ function MediaListFormModal({
     isPublic: true,
   });
 
+  const [fillsItself, setFillsItself] = useState(false);
+  const [draft, setDraft] = useState(() => toDraft());
+  const [filterError, setFilterError] = useState('');
+
   useEffect(() => {
     if (!open) return;
+    setFillsItself(Boolean(list?.filter));
+    setDraft(toDraft(list?.filter));
+    setFilterError('');
     setValues({
       title: list?.title ?? '',
       description: list?.description ?? '',
@@ -61,7 +72,12 @@ function MediaListFormModal({
           onSubmit={(e) => {
             e.preventDefault();
             if (!trimmedTitle) return;
-            onSubmit({ ...values, title: trimmedTitle });
+            const read = fillsItself ? readDraft(draft) : null;
+            if (read && 'error' in read) {
+              setFilterError(read.error);
+              return;
+            }
+            onSubmit({ ...values, title: trimmedTitle, filter: read?.filter });
           }}
           className="flex flex-col gap-4"
         >
@@ -98,7 +114,34 @@ function MediaListFormModal({
             />
           </Field>
 
-          <label className="label cursor-pointer justify-start gap-3">
+          {!list && (
+            <div className="join w-full" role="group" aria-label="Titles of the list">
+              {[false, true].map((fills) => (
+                <button
+                  key={String(fills)}
+                  type="button"
+                  aria-pressed={fillsItself === fills}
+                  className={fillsItself === fills ? 'join-item btn btn-primary btn-sm flex-1' : 'join-item btn btn-outline btn-sm flex-1'}
+                  onClick={() => setFillsItself(fills)}
+                >
+                  {fills ? 'Fill it by a filter' : 'Choose the titles'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {fillsItself && (
+            <ListFilterFields
+              draft={draft}
+              error={filterError}
+              onChange={(next) => {
+                setDraft(next);
+                setFilterError('');
+              }}
+            />
+          )}
+
+          {!fillsItself && <label className="label cursor-pointer justify-start gap-3">
             <input
               type="checkbox"
               className="toggle toggle-primary"
@@ -108,7 +151,7 @@ function MediaListFormModal({
               }
             />
             <span>Ranked list: show numbered positions</span>
-          </label>
+          </label>}
 
           <label className="label cursor-pointer justify-start gap-3">
             <input

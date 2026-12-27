@@ -1,23 +1,35 @@
-//! Adds what the sources did not give when a log was saved: its title, and the Jiten difficulty for
-//! its XP. A source can fail for a short time, so this runs again in the background.
-use std::collections::BTreeSet;
+//! Adds what the sources did not give when a log was saved: its title, the genres of a VN, its makers, and
+//! the Jiten difficulty for its XP. A source can fail for a short time, so this runs again in the background.
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::titles::add_language;
 use super::App;
 use crate::error::Result;
-use crate::library::{has_language, Ref};
+use crate::genres;
+use crate::library::{has_language, Ref, FEATURES_AT_ONCE};
 use crate::log::{new_id, Log, DIFFICULTY_PENDING};
 use crate::status::LISTED;
-use crate::store::{media_type, Change, Store};
-use crate::xp;
+use crate::store::{media_type, Change, Kind, Store};
+use crate::{makers, status, xp};
 
 const FIRST: Duration = Duration::from_secs(60);
 const INTERVAL: Duration = Duration::from_secs(30 * 60);
 /// The titles of one save, so an app that closes keeps the ones before.
 const BATCH: usize = 50;
+/// AniList allows 30 requests in a minute, and the owner can search at the same time.
+const MAKERS_PAUSE: Duration = Duration::from_secs(4);
+
+/// The titles that their source answered for, although it did not have the value. They wait until the
+/// app starts again.
+#[derive(Default)]
+pub(super) struct Asked {
+    languages: BTreeSet<Ref>,
+    /// The IDs of VNs.
+    genres: BTreeSet<String>,
+}
 
 /// The titles of logs that the store does not have.
 fn missing_titles(store: &Store) -> Vec<Ref> {
@@ -28,14 +40,18 @@ fn missing_titles(store: &Store) -> Vec<Ref> {
     refs.collect::<BTreeSet<Ref>>().into_iter().collect()
 }
 
-/// The titles from before `originalLanguage`. A source can have no language for a title, so `asked`
-/// keeps the ones that it answered for until the app starts again.
+/// The titles from before `originalLanguage`.
 fn titles_without_language(store: &Store, asked: &BTreeSet<Ref>) -> Vec<Ref> {
     let refs = store.all_known().filter(|media| media["originalLanguage"].is_null()).filter_map(|media| {
         let reference = (media_type(media).to_string(), media["contentId"].as_str()?.to_string());
         (has_language(&reference.0, &reference.1) && !asked.contains(&reference)).then_some(reference)
     });
     refs.collect::<BTreeSet<Ref>>().into_iter().collect()
+}
+
+fn vns_without_genres(store: &Store, asked: &BTreeSet<String>) -> Vec<String> {
+    let ids = store.all_known().filter(|media| genres::is_waiting(media)).filter_map(|media| media["contentId"].as_str());
+    ids.filter(|id| !asked.contains(*id)).map(String::from).collect::<BTreeSet<String>>().into_iter().collect()
 }
 
 impl App {
@@ -70,7 +86,96 @@ impl App {
             }
         }
         self.add_difficulties().await;
-        self.add_languages(&mut asked).await;
+        self.add_languages(&mut asked.languages).await;
+        self.add_genres(&mut asked.genres).await;
+        if let Err(error) = self.add_makers().await {
+            crate::problems::report(format!("Could not save the makers of a title: {error}"));
+        }
+    }
+
+    /// Reads the makers of the logged titles, and forgets the ones of titles without a log.
+    async fn add_makers(&self) -> Result<()> {
+        let missing = {
+            let mut store = self.store();
+            let unused = makers::unused(&store);
+            store.apply(unused.into_iter().map(|key| Change::Delete(Kind::TitleMakers, key)).collect())?;
+            makers::missing(&store)
+        };
+        let (vns, others): (Vec<Ref>, Vec<Ref>) = missing.into_iter().partition(|(kind, _)| kind == "vn");
+        for (index, part) in vns.chunks(FEATURES_AT_ONCE).chain(others.chunks(FEATURES_AT_ONCE)).enumerate() {
+            if index > 0 {
+                self.library.sources.pause(MAKERS_PAUSE).await;
+            }
+            let ids: Vec<&str> = part.iter().map(|(_, id)| id.as_str()).collect();
+            let answer = if part[0].0 == "vn" {
+                self.library.sources.vn_makers(&ids).await
+            } else {
+                self.library.sources.anilist_makers(&ids).await
+            };
+            let found: HashMap<String, Vec<Value>> = match answer {
+                Ok(found) => found.into_iter().collect(),
+                // The other source can still work.
+                Err(error) => {
+                    crate::problems::report(format!("Could not read the makers of titles: {error}"));
+                    continue;
+                }
+            };
+            // A title that its source does not know gets an empty record, so the app asks for it only once.
+            let records = part.iter().map(|(kind, id)| {
+                let record = makers::record(kind, id, found.get(id).map_or(&[], Vec::as_slice));
+                Change::Put(Kind::TitleMakers, status::key(kind, id), record)
+            });
+            self.store().apply(records.collect())?;
+        }
+        Ok(())
+    }
+
+    /// Reads the genres of the VNs, because a search and the page of a VN do not ask for its tags.
+    async fn add_genres(&self, asked: &mut BTreeSet<String>) {
+        let ids = vns_without_genres(&self.store(), asked);
+        for part in ids.chunks(FEATURES_AT_ONCE) {
+            let ids: Vec<&str> = part.iter().map(String::as_str).collect();
+            let found = self.library.features("vn", &ids).await;
+            // Without any answer, VNDB does not work now, so the next repair asks again.
+            if found.is_empty() {
+                return;
+            }
+            asked.extend(part.iter().cloned());
+            let saved = self.save_titles(found.iter().map(|(id, features)| {
+                let genres: Vec<&str> = features.genres("vn").collect();
+                let add = move |title: &mut Value| {
+                    let is_waiting = genres::is_waiting(title);
+                    if is_waiting {
+                        title["genres"] = json!(genres);
+                    }
+                    is_waiting
+                };
+                ("vn", id.as_str(), add)
+            }));
+            if let Err(error) = saved {
+                crate::problems::report(format!("Could not save the genres of a visual novel: {error}"));
+            }
+        }
+    }
+
+    /// Changes titles with and without logs. A change that returns `false` saves nothing.
+    fn save_titles<'a, F: FnOnce(&mut Value) -> bool>(&self, titles: impl Iterator<Item = (&'a str, &'a str, F)>) -> Result<()> {
+        let mut store = self.store();
+        let mut changes = Vec::new();
+        for (kind, id, change) in titles {
+            let stored = store.title(id, kind).cloned();
+            let is_stored = stored.is_some();
+            let Some(mut title) = stored.or_else(|| store.known(id, kind).cloned()) else { continue };
+            if !change(&mut title) {
+                continue;
+            }
+            if is_stored {
+                changes.push(Change::PutMedia(title));
+            } else {
+                store.keep(title);
+            }
+        }
+        store.apply(changes)
     }
 
     /// Reads the original language of the titles that the app has from before this field.
@@ -89,27 +194,14 @@ impl App {
         }
     }
 
-    fn save_languages(&self, found: &[serde_json::Value]) -> Result<()> {
-        let mut store = self.store();
-        let mut changes = Vec::new();
-        for newer in found {
-            let (id, kind) = (newer["contentId"].as_str().unwrap_or_default(), media_type(newer));
-            let stored = store.title(id, kind).cloned();
-            let is_stored = stored.is_some();
-            let Some(mut title) = stored.or_else(|| store.known(id, kind).cloned()) else { continue };
-            if !title["originalLanguage"].is_null() || !add_language(&mut title, newer) {
-                continue;
-            }
-            if is_stored {
-                changes.push(Change::PutMedia(title));
-            } else {
-                store.keep(title);
-            }
-        }
-        store.apply(changes)
+    fn save_languages(&self, found: &[Value]) -> Result<()> {
+        self.save_titles(found.iter().map(|newer| {
+            let add = |title: &mut Value| title["originalLanguage"].is_null() && add_language(title, newer);
+            (media_type(newer), newer["contentId"].as_str().unwrap_or_default(), add)
+        }))
     }
 
-    fn add_title(&self, mut title: serde_json::Value) -> Result<()> {
+    fn add_title(&self, mut title: Value) -> Result<()> {
         let mut store = self.store();
         let (id, kind) = (title["contentId"].as_str().unwrap_or_default().to_string(), media_type(&title).to_string());
         let is_adult = title["isAdult"] == true;

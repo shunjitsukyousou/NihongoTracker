@@ -20,7 +20,7 @@ export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
 
 export const MEDIA_STATUS_LABELS: Record<StatusFilter, string> = {
   completed: 'Completed',
-  in_progress: 'In Progress',
+  in_progress: 'In progress',
   planning: 'Planning',
   paused: 'Paused',
   dropped: 'Dropped',

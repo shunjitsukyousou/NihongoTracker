@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { IMediaDocument } from '../types';
-import { isOwnTitle } from '../utils/ownTitles';
+import { hasCharacters } from '../utils/characters';
 
 function MediaNavbar({
   mediaType,
@@ -19,8 +19,7 @@ function MediaNavbar({
 
   const activeTabClass = 'active bg-primary text-primary-content';
 
-  // Only the visual novels of VNDB have a second tab.
-  if (mediaType !== 'vn' || isOwnTitle(mediaId)) return null;
+  if (!hasCharacters(mediaType, mediaId)) return null;
 
   return (
     <div className="navbar min-h-12 w-full min-w-0 overflow-x-auto bg-base-100">

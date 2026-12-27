@@ -1,6 +1,7 @@
 import api from './axiosConfig';
 
 import {
+  IListFilter,
   IMediaList,
   MediaListMediaType,
 } from '../types';
@@ -26,6 +27,7 @@ interface IMediaListPayload {
   description?: string;
   isRanked?: boolean;
   isPublic?: boolean;
+  filter?: IListFilter;
   entries?: Array<{
     mediaId: string;
     mediaType: MediaListMediaType;
@@ -56,6 +58,12 @@ export async function getMyMediaListsFn(query?: {
   const { data } = await api.get<{ lists: IMediaList[] }>('lists/mine', {
     params: query,
   });
+  return data;
+}
+
+/** The genres of the titles of the owner. The ones with the most titles come first. */
+export async function getListGenresFn(): Promise<string[]> {
+  const { data } = await api.get<string[]>('lists/genres');
   return data;
 }
 

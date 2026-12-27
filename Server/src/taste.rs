@@ -64,7 +64,7 @@ impl Features {
     }
 
     /// AniList genres have an `ag:` ID, and no other feature has one.
-    fn genres<'a>(&'a self, kind: &str) -> impl Iterator<Item = &'a str> {
+    pub fn genres<'a>(&'a self, kind: &str) -> impl Iterator<Item = &'a str> {
         let is_vn = kind == "vn";
         let is_genre = move |tag: &&Feature| if is_vn { VN_GENRES.contains(&tag.name.as_str()) } else { tag.id.starts_with("ag:") };
         self.tags.iter().filter(is_genre).map(|tag| tag.name.as_str())

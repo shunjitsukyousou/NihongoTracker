@@ -111,6 +111,7 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
         (Kind::MediaStatus, status::key(&kind, id)),
         (Kind::Nicknames, nicknames::key(&kind, id)),
         (Kind::Cover, covers::key(&kind, id)),
+        (Kind::SeriesTitle, status::key(&kind, id)),
         (Kind::Program, status::key(&kind, id)),
     ];
     changes.extend(keyed.into_iter().filter(|(kind, key)| store.document(*kind, key).is_some()).map(|(kind, key)| Change::Delete(kind, key)));

@@ -6,10 +6,12 @@ use serde_json::{json, Value};
 
 use super::{description, items, request, text, title, year, Failure, Related, Sources};
 use crate::languages;
+use crate::makers;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
-use crate::media::card;
-use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES, VN_GENRES};
+use crate::media::{card, pick};
+use crate::series::Node;
+use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES};
 use crate::xp::round;
 
 const FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,aliases,released,description,image.url,image.sexual,\
@@ -20,14 +22,20 @@ const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,alia
     image.sexual,votecount,rating,tags.id,tags.name,tags.category,tags.rating,tags.spoiler,tags.lie,developers.id,\
     developers.name,staff.id,staff.name,staff.role";
 const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
+const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,developers.id,developers.name,\
+    developers.original,va.staff.id,va.staff.name,va.staff.original,va.character.id,va.character.name,\
+    va.character.original,va.character.image.url,va.character.image.sexual,va.character.image.votecount,\
+    va.character.vns.id,va.character.vns.role,va.character.vns.spoiler";
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
+const SERIES_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,\
+    relations.id,relations.relation,relations.relation_official";
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
 const CHARACTER_PAGES: usize = 5;
 const MAX_SCREENSHOTS: usize = 12;
-const MAX_CHARACTER_DESCRIPTION: usize = 5000;
+pub const MAX_CHARACTER_DESCRIPTION: usize = 5000;
 /// Browse shows VNs of these languages only when they are the original language. Many Japanese VNs
 /// have a Chinese translation, and they would hide the Chinese VNs.
 const ORIGINAL_ONLY: [&str; 1] = ["zh"];
@@ -192,6 +200,34 @@ fn person(value: &Value) -> Feature {
     Feature { id: field("id"), name: field("name"), w: 1.0 }
 }
 
+/// The makers of a VN for its record.
+pub fn makers(vn: &Value) -> Vec<Value> {
+    let mut found = Vec::new();
+    let maker = |role: &str, value: &Value| {
+        let field = |name: &str| value[name].as_str().unwrap_or_default();
+        makers::maker(role, field("id"), field("name"), value["original"].as_str())
+    };
+    let mut add = |role: &str, value: &Value| makers::add(&mut found, maker(role, value));
+    items(&vn["developers"]).for_each(|studio| add("studio", studio));
+    for member in items(&vn["staff"]) {
+        match member["role"].as_str() {
+            Some("scenario") => add("writer", member),
+            Some("director") => add("director", member),
+            _ => {}
+        }
+    }
+    for voice in items(&vn["va"]) {
+        let mut actor = maker("voice", &voice["staff"]);
+        let character = convert_character(&voice["character"], vn["id"].as_str().unwrap_or_default());
+        let character = character.map(|character| {
+            pick(&character, &["characterId", "name", "original", "image", "isAdultImage", "spoiler"])
+        });
+        actor["characters"] = character.into_iter().collect();
+        makers::add(&mut found, actor);
+    }
+    found
+}
+
 /// The voice actors of a VN. The ones of the main characters come first.
 pub fn cast(vn: &Value) -> Vec<Feature> {
     let mut actors: Vec<(usize, Feature)> = Vec::new();
@@ -326,6 +362,12 @@ impl Sources {
         Ok(found)
     }
 
+    /// The makers of VNs by ID. VNs that VNDB does not know are not in the result.
+    pub async fn vn_makers(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Vec<Value>)>, Failure> {
+        let vns = self.vns_in_parts(ids, MAKER_FIELDS).await?;
+        Ok(vns.iter().filter_map(|vn| Some((vn["id"].as_str()?.to_string(), makers(vn)))).collect())
+    }
+
     /// The best voicing of the releases of some VNs. A VN without this information is not in it.
     /// One request can have at most 100 IDs.
     pub async fn voicing(&self, ids: &[&str]) -> std::result::Result<HashMap<String, i64>, Failure> {
@@ -369,8 +411,7 @@ impl Sources {
             let cast = casts.iter().find(|other| other["id"] == vn["id"]).map(cast).unwrap_or_default();
             let features = features(vn, cast);
             let mut media = convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id)));
-            let genres = features.tags.iter().map(|tag| tag.name.as_str()).filter(|name| VN_GENRES.contains(name));
-            media["genres"] = genres.collect();
+            media["genres"] = features.genres("vn").collect();
             Entry {
                 source: Source::Vndb,
                 media,
@@ -404,6 +445,21 @@ impl Sources {
             return Ok(Vec::new());
         }
         self.vns(json!({ "filters": any_id(&ids), "fields": FIELDS, "results": ids.len() })).await
+    }
+
+    /// VNs with their relations for the page of a series. The relations of fans do not count.
+    pub async fn vn_series(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Node)>, Failure> {
+        let vns = self.vns_in_parts(ids, SERIES_FIELDS).await?;
+        let node = |vn: &Value| {
+            let official = items(&vn["relations"]).filter(|other| other["relation_official"] != false);
+            let relations = official.filter_map(|other| {
+                Some((relation(other["relation"].as_str()?).to_string(), other["id"].as_str()?.to_string()))
+            });
+            // A VN without a date has a text such as `TBA`.
+            let released = text(vn, "released").filter(|date| date.starts_with(|first: char| first.is_ascii_digit()));
+            Node::new(card(&convert(vn, false)), released.map(String::from), relations)
+        };
+        Ok(vns.iter().filter_map(|vn| Some((vn["id"].as_str()?.to_string(), node(vn)))).collect())
     }
 
     pub async fn vndb_related(&self, vn_id: &str) -> std::result::Result<Related, Failure> {
