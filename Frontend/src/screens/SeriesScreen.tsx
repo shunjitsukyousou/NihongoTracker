@@ -7,6 +7,7 @@ import { addToSeriesFn, getSeriesFn, removeFromSeriesFn, type TitleRef } from '.
 import MediaCover from '../components/home/MediaCover';
 import TitleSearch from '../components/programs/TitleSearch';
 import { SpeedBars, StatsCard, StatsFacts } from '../components/stats/StatsParts';
+import TitleStatsLink from '../components/title/TitleStatsLink';
 import ActionMenu from '../components/ui/ActionMenu';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
@@ -68,10 +69,13 @@ export default function SeriesScreen() {
           <p className="text-sm text-base-content/70">Series</p>
           <h1 className="text-2xl font-bold break-words" lang={titleLang(naming)}>{getMediaDisplayTitle(naming)}</h1>
         </div>
-        <Button size="sm" appearance="outline" onClick={() => setIsAdding(true)}>
-          <Plus className="h-4 w-4" />
-          Add a title
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <TitleStatsLink titles={series.titles.filter(({ total }) => total.logs > 0)} />
+          <Button size="sm" appearance="outline" onClick={() => setIsAdding(true)}>
+            <Plus className="h-4 w-4" />
+            Add a title
+          </Button>
+        </div>
       </header>
 
       {series.isRemoved && (

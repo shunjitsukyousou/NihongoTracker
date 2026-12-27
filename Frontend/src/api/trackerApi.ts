@@ -524,6 +524,8 @@ export interface StatsRequest {
   dayStartHour?: number;
   includedTags?: string;
   excludedTags?: string;
+  /** Only these titles, such as `vn:v11,anime:7`. */
+  titles?: string;
 }
 
 /** The time of each genre. */
@@ -550,6 +552,7 @@ export async function getUserStatsFn(
     dayStartHour?: number;
     includedTags?: string;
     excludedTags?: string;
+    titles?: string;
     topMedia?: number;
   }
 ) {
@@ -576,6 +579,7 @@ export async function getUserStatsFn(
     queryParams.append('includedTags', params.includedTags);
   if (params?.excludedTags)
     queryParams.append('excludedTags', params.excludedTags);
+  if (params?.titles) queryParams.append('titles', params.titles);
   if (params?.language) queryParams.append('language', params.language);
   const { data } = await api.get<IUserStats>(`users/${username}/stats`, {
     params: queryParams,
@@ -938,7 +942,7 @@ export async function updateCustomizationFn(
 
 export async function getGanttDataFn(
   username: string,
-  params?: { type?: string; timezone?: string; start?: string; end?: string; language?: string }
+  params?: { type?: string; timezone?: string; start?: string; end?: string; language?: string; titles?: string }
 ): Promise<IGanttMediaItem[]> {
   const { data } = await api.get<IGanttMediaItem[]>(`users/${username}/gantt`, {
     params,
