@@ -104,6 +104,10 @@ const UNKNOWN: Workload = {
   progress: null,
 };
 
+export function episodeMinutes(media: IMediaDocument): number {
+  return positive(media.episodeDuration) || DEFAULT_EPISODE_MINUTES;
+}
+
 function ratio(done: number, total: number): number {
   return Math.min(1, Math.max(0, done / total));
 }
@@ -143,15 +147,19 @@ function workload(
     if (!episodes) return UNKNOWN;
     const done = subtractLogged ? positive(media.totalEpisodes) : 0;
     const left = Math.max(0, episodes - done);
-    const duration = positive(media.episodeDuration) || DEFAULT_EPISODE_MINUTES;
     return {
       chars: null,
       episodes: left,
-      watchMinutes: left * duration,
+      watchMinutes: left * episodeMinutes(media),
       progress: ratio(done, episodes),
     };
   }
   return UNKNOWN;
+}
+
+/** The part of a title that the current pass has not logged yet. */
+export function workLeft(media: IMediaDocument, characterCounts: Record<string, number> = {}): Workload {
+  return workload(media, true, characterCounts);
 }
 
 function readMinutesFor(chars: number, speed: number): number {

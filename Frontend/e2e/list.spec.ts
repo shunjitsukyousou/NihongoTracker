@@ -37,3 +37,24 @@ test('sorts the table of all titles by each column', async ({ page, request }) =
   await titles.first().click();
   await expect(page).toHaveURL(/\/vn\/v1/);
 });
+
+test('picks a title that fits in the time', async ({ page, request }) => {
+  const anime = { contentTitleNative: '春の歌', episodes: 12, episodeDuration: 24 };
+  await addLog(request, { type: 'anime', mediaId: '7', episodes: 2, mediaData: anime });
+  await addLog(request, { ...title('vn', 'v1', '長い話'), chars: 3000, time: 20 });
+  await page.goto(LIST);
+  await page.getByRole('button', { name: 'Pick for me' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Whole backlog' }).click();
+  await dialog.getByRole('button', { name: '1 h', exact: true }).click();
+  // The visual novel has no known length, so each pick is the anime.
+  for (let pick = 0; pick < 4; pick++) {
+    await expect(dialog.getByRole('link')).toContainText('春の歌');
+    await expect(dialog.getByRole('link')).toContainText('A part of it: 2 episodes, about 48 min');
+    await dialog.getByRole('button', { name: 'Pick another' }).click();
+  }
+  await dialog.getByRole('spinbutton').fill('20');
+  await expect(dialog.getByText('No title with a known length fits in this time.')).toBeVisible();
+  await dialog.getByRole('spinbutton').fill('0');
+  await expect(dialog.getByText('Enter a whole number from 1 to 1440')).toBeVisible();
+});

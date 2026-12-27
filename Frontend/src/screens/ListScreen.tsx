@@ -719,11 +719,13 @@ function ListScreen() {
         </dialog>
       )}
 
-      <RandomPickModal
-        open={randomPickOpen}
-        onClose={() => setRandomPickOpen(false)}
-        media={allMedia.filter((item) => selectedTypes.includes(item.type))}
-      />
+      {randomPickOpen && (
+        <RandomPickModal
+          onClose={() => setRandomPickOpen(false)}
+          username={username}
+          media={allMedia.filter((item) => selectedTypes.includes(item.type))}
+        />
+      )}
 
       {selectedMediaForLog && (
         <QuickLog
