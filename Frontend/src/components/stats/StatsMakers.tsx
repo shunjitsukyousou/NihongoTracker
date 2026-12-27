@@ -52,7 +52,7 @@ export default function StatsMakers({ username, request }: { username: string; r
           </button>
         ))}
       </div>
-      <StatsCard title={GROUPS[group].label}>
+      <StatsCard isChart title={GROUPS[group].label}>
         {makers.length ? (
           <ol className="-mx-2 space-y-1">
             {shown.map((maker, index) => (

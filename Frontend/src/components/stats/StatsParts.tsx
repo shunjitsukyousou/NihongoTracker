@@ -6,13 +6,27 @@ import { plural } from '../../utils/plural';
 import { changeText } from '../../utils/statsText';
 import { getLocale } from '../../utils/timezone';
 import BarChart from '../BarChart';
+import PictureButton from '../PictureButton';
 
 /** The parts that the statistics of the languages and of STEM share. */
 
-export function StatsCard({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
+interface StatsCardProps {
+  title: string;
+  className?: string;
+  /** Adds the button that saves the card as an image. */
+  isChart?: boolean;
+  /** What the image says in place of the details of the page. */
+  pictureDetails?: string[];
+  children: ReactNode;
+}
+
+export function StatsCard({ title, className = '', isChart = false, pictureDetails, children }: StatsCardProps) {
   return (
     <section className={`surface min-w-0 space-y-3 p-4 sm:p-5 ${className}`} aria-label={title}>
-      <h2 className="font-semibold">{title}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="font-semibold">{title}</h2>
+        {isChart && <PictureButton title={title} details={pictureDetails} />}
+      </div>
       {children}
     </section>
   );
@@ -66,7 +80,10 @@ export function MetricTiles<Id extends string>({ tiles, previousName, chosen, on
           </button>
         ))}
       </div>
-      <div className="border-t border-base-300/50 p-4 sm:p-5">
+      <div className="relative border-t border-base-300/50 p-4 sm:p-5">
+        {children && (
+          <PictureButton title={tiles.find(({ id }) => id === chosen)?.label ?? 'Progress'} className="mb-1 flex justify-end sm:absolute sm:top-3 sm:right-3 sm:z-10" />
+        )}
         {children || <p className="py-12 text-center text-base-content/70">Nothing to show in this period.</p>}
       </div>
     </section>

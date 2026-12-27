@@ -23,14 +23,19 @@ import ChosenTitles from '../components/title/ChosenTitles';
 import Button from '../components/ui/Button';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
+import { PictureDetails } from '../contexts/pictureDetails';
 import { usePeriod } from '../hooks/usePeriod';
 import { useLanguageColor } from '../hooks/useLanguageColor';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
+import { useOwnTitles } from '../hooks/useOwnTitles';
+import { useShownLanguage } from '../hooks/useShownLanguage';
 import { useTimezone } from '../hooks/useTimezone';
 import { useAddressFilters } from '../stem/useAddressFilters';
 import { useStatsLanguage } from '../store/statsLanguage';
 import type { OutletProfileContextType } from '../types';
-import { previousRange, type DayRange } from '../utils/period';
+import { previousRange, rangeText, type DayRange } from '../utils/period';
+import { chosenTypesText } from '../utils/logTypes';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { countFilters, NO_FILTERS } from '../utils/statsFilters';
 import { loggedDays, STATS_TYPES, type TypeStats } from '../utils/statsReport';
 import { PREVIOUS_NAMES } from '../utils/statsText';
@@ -63,6 +68,8 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const setTitles = (keys: string[]) => set('titles', keys.join(',') || null);
   const [isChoosing, setIsChoosing] = useState(false);
   const chosenLanguage = useStatsLanguage();
+  const shownLanguage = useShownLanguage();
+  const { titles: ownTitles } = useOwnTitles(titles.length > 0);
   // The chosen titles say the language already.
   const language = titles.length ? undefined : chosenLanguage;
   /** The years, the list, and the insights have no period and no filters. */
@@ -99,6 +106,30 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
     ...reportQuery(before ?? {}),
     enabled: tab === 'overview' && before !== null,
   });
+
+  const names = titles.flatMap((key) => {
+    const title = ownTitles.get(key);
+    return title ? [getMediaDisplayTitle(title)] : [];
+  });
+  const { includedTags, excludedTags } = filters;
+  /** What a saved picture of a chart says about this page. */
+  const details = [
+    !titles.length || !hasFilters
+      ? hasLanguage
+        ? shownLanguage
+        : ''
+      : names.length === titles.length && names.length <= 3
+        ? names.join(', ')
+        : `${titles.length} titles`,
+    ...(hasFilters
+      ? [
+          rangeText(range, today),
+          chosenTypesText(filters.types, STATS_TYPES),
+          includedTags.length > 0 && `With ${includedTags.join(', ')}`,
+          excludedTags.length > 0 && `Without ${excludedTags.join(', ')}`,
+        ]
+      : []),
+  ].filter((text): text is string => Boolean(text));
 
   const isChosen = ({ type }: { type: string }) => filters.types.includes(type);
   const chosenStats = (stats: TypeStats[]) => STATS_TYPES.flatMap((type) => stats.filter((own) => own.type === type)).filter(isChosen);
@@ -146,57 +177,59 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
       {hasFilters && showsFilters && (
         <StatsFilters values={filters} onChange={setFilters} username={username} onlyTypes={tab === 'timeline'} hasAverage={hasReport} />
       )}
-      {hasReport &&
-        (!data || !shared ? (
-          error ? (
-            <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
+      <PictureDetails value={details}>
+        {hasReport &&
+          (!data || !shared ? (
+            error ? (
+              <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
+            ) : (
+              <PageLoader />
+            )
+          ) : tab === 'overview' ? (
+            <StatsOverview
+              {...shared}
+              hasStreaks={!titles.length}
+              previous={before && previous ? { stats: chosenStats(previous.statsByType), name: PREVIOUS_NAMES[period]! } : undefined}
+            />
           ) : (
-            <PageLoader />
-          )
-        ) : tab === 'overview' ? (
-          <StatsOverview
-            {...shared}
-            hasStreaks={!titles.length}
-            previous={before && previous ? { stats: chosenStats(previous.statsByType), name: PREVIOUS_NAMES[period]! } : undefined}
+            <StatsReading
+              {...shared}
+              color={language && colorOf(language)}
+              speeds={(data.readingSpeedData ?? []).filter(isChosen)}
+              difficulties={(data.readingSpeedByDifficultyData ?? []).filter(isChosen)}
+            />
+          ))}
+        {tab === 'genres' && (
+          <StatsGenres
+            username={username}
+            request={request}
+            period={period}
+            range={range}
+            before={before}
+            today={today}
           />
-        ) : (
-          <StatsReading
-            {...shared}
-            color={language && colorOf(language)}
-            speeds={(data.readingSpeedData ?? []).filter(isChosen)}
-            difficulties={(data.readingSpeedByDifficultyData ?? []).filter(isChosen)}
+        )}
+        {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
+        {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
+        {tab === 'languages' && (
+          <StatsLanguages
+            username={username}
+            request={{ timezone, dayStartHour, ...shares, start: wanted.from, end: wanted.to }}
+            types={filters.types}
+            range={range}
+            today={today}
           />
-        ))}
-      {tab === 'genres' && (
-        <StatsGenres
-          username={username}
-          request={request}
-          period={period}
-          range={range}
-          before={before}
-          today={today}
-        />
-      )}
-      {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
-      {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
-      {tab === 'languages' && (
-        <StatsLanguages
-          username={username}
-          request={{ timezone, dayStartHour, ...shares, start: wanted.from, end: wanted.to }}
-          types={filters.types}
-          range={range}
-          today={today}
-        />
-      )}
-      {tab === 'years' && (
-        <>
-          <YearRace scope={hasChoices ? 'languages' : 'both'} />
-          <YearTable username={username} />
-          <ReleaseYears username={username} />
-        </>
-      )}
-      {tab === 'insights' && <InsightsSection />}
-      {tab === 'list' && <ImmersionListStats username={username} />}
+        )}
+        {tab === 'years' && (
+          <>
+            <YearRace scope={hasChoices ? 'languages' : 'both'} />
+            <YearTable username={username} />
+            <ReleaseYears username={username} />
+          </>
+        )}
+        {tab === 'insights' && <InsightsSection />}
+        {tab === 'list' && <ImmersionListStats username={username} />}
+      </PictureDetails>
     </div>
   );
 }

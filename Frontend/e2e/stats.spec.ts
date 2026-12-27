@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { addLog, choose, expect, test } from './test';
 
@@ -155,7 +156,7 @@ test('shows the makers with the most time', async ({ page, request }) => {
   await expect(page.getByText(/^The makers of 1 title are still missing/)).toBeVisible();
   await page.getByRole('group', { name: 'Makers' }).getByRole('button', { name: 'Writers' }).click();
   const writers = page.getByRole('region', { name: 'Writers' });
-  await expect(writers.getByRole('button')).toHaveText([/猫太郎1.5 h2 titles/, /犬次郎30 min1 title/]);
+  await expect(writers.getByRole('listitem').getByRole('button')).toHaveText([/猫太郎1.5 h2 titles/, /犬次郎30 min1 title/]);
   await writers.getByRole('button', { name: /猫太郎/ }).click();
   await expect(writers.getByRole('list').nth(1).getByRole('listitem')).toHaveText([/猫の本1 h/, /犬の本30 min/]);
 });
@@ -250,4 +251,26 @@ test.describe('in one time zone', () => {
     await page.goto('/stem/stats?tab=exercises&period=total');
     await expect(page.getByRole('region', { name: 'Right answers by hour of the day' })).toContainText(/First try: best from 9.AM to 10.AM, with 90% right\./);
   });
+});
+
+test('saves and copies a chart as an image', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await addLog(request, { type: 'reading', time: 60, chars: 9000, description: 'Novel' });
+  await page.goto('/user/learner/stats?tab=reading&period=month');
+  const button = page.getByRole('button', { name: 'Picture of Reading speed', exact: true });
+  await button.click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Save image' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^reading-speed-\d{4}-\d{2}-\d{2}\.png$/);
+  const image = await readFile(await file.path());
+  // The first bytes of a PNG, and its width in two pixels for each one of the page.
+  expect(image.subarray(1, 4).toString()).toBe('PNG');
+  const card = await page.getByRole('region', { name: 'Reading speed' }).boundingBox();
+  expect(Math.abs(image.readUInt32BE(16) - 2 * (card!.width + 48))).toBeLessThan(4);
+
+  await button.click();
+  await page.getByRole('menuitem', { name: 'Copy image' }).click();
+  await expect(page.getByText('Image copied')).toBeVisible();
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual(['image/png']);
 });

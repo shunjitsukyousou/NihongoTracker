@@ -22,7 +22,7 @@ export default function RightByHour({ filter }: { filter: StemStatsFilter }) {
     { label: 'Reviews', color: secondary, data: rightByHour(data.map(({ reviews, reviewsRight }) => ({ all: reviews, right: reviewsRight }))) },
   ].filter((row) => row.data.some((value) => value !== null));
   return (
-    <StatsCard title="Right answers by hour of the day">
+    <StatsCard isChart title="Right answers by hour of the day">
       {series.length ? (
         <>
           {series.map(({ label, data: values }) => {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useLanguageColor } from '../../hooks/useLanguageColor';
+import { useShownLanguage } from '../../hooks/useShownLanguage';
 import { useLanguageStudy } from '../../hooks/useStudy';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { useStatsLanguage } from '../../store/statsLanguage';
@@ -19,6 +20,7 @@ export default function YearRace({ scope }: { scope: StudyScope }) {
   const { data, error, isFetching, refetch } = useLanguageStudy();
   const { primary } = useThemeColors(1);
   const language = useStatsLanguage();
+  const shownLanguage = useShownLanguage();
   const colorOf = useLanguageColor();
   const { baseContent: muted } = useThemeColors(0.5);
   const race = useMemo(() => data && yearRace(data.days, data.today, scope), [data, scope]);
@@ -30,6 +32,7 @@ export default function YearRace({ scope }: { scope: StudyScope }) {
     );
 
   const year = Number(data.today.slice(0, 4));
+  const sides = [scope !== 'stem' && shownLanguage, scope !== 'languages' && 'STEM'].filter((side) => side !== false);
   const { days, now, before, total, sameDay } = race;
   const lead = shown(total) - shown(sameDay);
   const line = (name: number, values: (number | null)[], color: string) => ({
@@ -41,7 +44,7 @@ export default function YearRace({ scope }: { scope: StudyScope }) {
     tension: 0,
   });
   return (
-    <StatsCard title={before ? 'Race against last year' : 'This year'}>
+    <StatsCard isChart title={before ? 'Race against last year' : 'This year'} pictureDetails={sides}>
       {before ? (
         <div>
           <p className="text-3xl font-bold">

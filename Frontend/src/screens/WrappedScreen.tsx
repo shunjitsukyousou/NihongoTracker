@@ -7,7 +7,7 @@ import { toast } from 'react-toastify';
 import { Download, Share2 } from 'lucide-react';
 import { getStemWrappedFn } from '../api/stemApi';
 import { getStudyWrappedFn } from '../api/studyApi';
-import { getCardImageFn, getWrappedFn } from '../api/trackerApi';
+import { getWrappedFn } from '../api/trackerApi';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
@@ -26,46 +26,19 @@ import { useUserDataStore } from '../store/userData';
 import type { OutletProfileContextType } from '../types';
 import { KEEP_SCROLL } from '../utils/keepScroll';
 import { downloadFile } from '../utils/downloadFile';
+import { inlineExportImages, TRANSPARENT_PIXEL } from '../utils/exportImages';
 import { shareStatsImage } from '../utils/shareStatsImage';
 import { getDayKeyInTimezone, shiftByDayStart } from '../utils/timezone';
 import { periodKey, periodText, periodTitle, startedMonths } from '../utils/wrappedPeriod';
 
 /** Width of the exported image. The card uses container queries, so it lays out the same at any viewport. */
 const EXPORT_WIDTH = 1200;
-const TRANSPARENT_PIXEL =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const TEXTS = {
   languages: { file: 'nihongo', title: 'Nihongo ', study: 'language immersion' },
   stem: { file: 'stem', title: 'STEM ', study: 'STEM study' },
   both: { file: 'study', title: '', study: 'study' },
 };
-
-/**
- * Replace each image in the export copy with a same-origin object URL from the card image proxy.
- * The PNG export cannot read cross-origin images without CORS headers.
- */
-async function inlineExportImages(node: HTMLElement) {
-  const objectUrls: string[] = [];
-  await Promise.all(
-    [...node.querySelectorAll('img')].map(async (img) => {
-      const source = img.getAttribute('src');
-      if (!source || source.startsWith('data:') || source.startsWith('blob:'))
-        return;
-      // A lazy image outside the window does not load.
-      img.loading = 'eager';
-      try {
-        const url = URL.createObjectURL(await getCardImageFn(source));
-        objectUrls.push(url);
-        img.src = url;
-      } catch {
-        img.src = TRANSPARENT_PIXEL;
-      }
-      await img.decode().catch(() => undefined);
-    })
-  );
-  return () => objectUrls.forEach((url) => URL.revokeObjectURL(url));
-}
 
 export default function WrappedScreen() {
   const { user, username } = useOutletContext<OutletProfileContextType>();

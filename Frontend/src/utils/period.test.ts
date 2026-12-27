@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartBuckets, completeRange, countDays, periodRange, previousRange, sideMinutes, wholePeriod } from './period';
+import { chartBuckets, completeRange, countDays, periodRange, previousRange, rangeText, sideMinutes, wholePeriod } from './period';
 
 it('gives the days of a period', () => {
   // Tuesday, December 22, 2026.
@@ -63,4 +63,15 @@ it('counts the days with the first and the last one', () => {
   expect(countDays('2026-12-24', '2026-12-24')).toBe(1);
   expect(countDays('2026-02-27', '2026-03-01')).toBe(3);
   expect(countDays('2026-12-02', '2026-12-01')).toBe(0);
+});
+
+it('names the days of a range', () => {
+  const today = '2026-12-27';
+  expect([{ from: '2026-01-01', to: today }, { from: today }, { from: '2026-12-01' }, { to: '2026-03-05' }, {}].map((range) => rangeText(range, today))).toEqual([
+    'Jan 1, 2026 to Dec 27, 2026',
+    'Dec 27, 2026',
+    'Dec 1, 2026 to Dec 27, 2026',
+    'Until Mar 5, 2026',
+    'All time until Dec 27, 2026',
+  ]);
 });

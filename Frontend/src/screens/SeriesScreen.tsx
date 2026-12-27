@@ -20,6 +20,7 @@ import { getMediaTypeColor } from '../constants/mediaColors';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import type { ISeries, ISeriesCard, ISeriesTitle } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
+import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
 import { amountTexts, namingTitle, timeByType } from '../utils/series';
@@ -94,8 +95,10 @@ export default function SeriesScreen() {
         </div>
       )}
 
-      <Totals series={series} />
-      <SpeedByTitle titles={series.titles} />
+      <PictureDetails value={[getMediaDisplayTitle(naming)]}>
+        <Totals series={series} />
+        <SpeedByTitle titles={series.titles} />
+      </PictureDetails>
 
       <StatsCard title={`${series.total.titles} ${plural(series.total.titles, 'title', 'titles')}`}>
         <ol className="divide-y divide-base-300" aria-label="Titles of the series">
@@ -160,7 +163,7 @@ function Totals({ series: { total, titles } }: { series: ISeries }) {
         <StatsFacts facts={facts} />
       </StatsCard>
       {types.length > 1 && (
-        <StatsCard title="Time by type">
+        <StatsCard isChart title="Time by type">
           <ul className="space-y-3">
             {types.map(({ type, minutes }) => (
               <li key={type}>
@@ -188,7 +191,7 @@ function SpeedByTitle({ titles }: { titles: ISeriesTitle[] }) {
   const read = titles.flatMap((title) => (title.firstReadSpeed === null ? [] : [{ title, speed: title.firstReadSpeed }]));
   if (read.length < 2) return null;
   return (
-    <StatsCard title="Speed of the first read">
+    <StatsCard isChart title="Speed of the first read">
       <SpeedBars
         rows={read.map(({ title, speed }) => ({
           id: `${title.type}:${title.contentId}`,

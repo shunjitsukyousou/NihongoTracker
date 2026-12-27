@@ -74,6 +74,8 @@ import { mixLogs } from '../utils/mixLogs';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import AchievementGlyph from '../components/achievements/AchievementGlyph';
 import { getLogTypeLabel, typeOptions } from '../utils/logTypes';
+import PictureButton from '../components/PictureButton';
+import { useShownLanguage } from '../hooks/useShownLanguage';
 
 const NO_STEM_LOGS: StemLog[] = [];
 
@@ -394,6 +396,9 @@ function ProfileScreen() {
   // STEM logs have no type of media and a request of their own, so they join only the newest logs of all types.
   const canMix = filterType === 'all' && sortBy === 'date' && sortDirection === 'desc';
   const withStem = scope === 'both' && showsLogs && canMix;
+  const activityTitle = scope === 'languages' ? 'Immersion Activity' : 'Study Activity';
+  const shownLanguage = useShownLanguage();
+  const activityDetails = [scope !== 'stem' && shownLanguage, scope !== 'languages' && 'STEM', 'Last 24 weeks'].filter((text) => text !== false);
   const stemFilter = {
     ...(dateRange
       ? { from: dateRange.startDate.toISOString(), to: dateRange.endDate.toISOString() }
@@ -833,7 +838,10 @@ function ProfileScreen() {
     immersionActivity: (
       <div className="card w-full surface overflow-visible">
         <div className="card-body w-full p-4 sm:p-6 overflow-visible">
-          <h2 className="card-title mb-4">{scope === 'languages' ? 'Immersion Activity' : 'Study Activity'}</h2>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <h2 className="card-title">{activityTitle}</h2>
+            <PictureButton title={activityTitle} details={activityDetails} />
+          </div>
           {username && (
             <ImmersionHeatmap
               accent={user?.customization}

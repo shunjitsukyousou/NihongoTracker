@@ -57,7 +57,7 @@ export default function StatsGenres({ username, request, period, range, before, 
   const first = shown ?? genres[0];
   return (
     <div className="space-y-5">
-      <StatsCard title={shown ? `Time in ${shown.name}` : 'Time by genre and date'}>
+      <StatsCard isChart title={shown ? `Time in ${shown.name}` : 'Time by genre and date'}>
         {chart && lines.length ? (
           <div role="img" aria-label={`Time of ${lines.map(({ name }) => name).join(', ')}`}>
             <LineChart
@@ -81,7 +81,7 @@ export default function StatsGenres({ username, request, period, range, before, 
         )}
       </StatsCard>
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-3">
-        <StatsCard title="Time by genre" className="lg:col-span-2">
+        <StatsCard isChart title="Time by genre" className="lg:col-span-2">
           <RankedBars
             rows={genres.map(({ name, minutes }, index) => ({
               id: name,
