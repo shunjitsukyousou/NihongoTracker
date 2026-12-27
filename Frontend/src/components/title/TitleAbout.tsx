@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { jitenLevel } from '../../constants/jitenLevels';
@@ -9,13 +9,12 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { sourceScore, titleFacts } from '../../utils/titleFacts';
 import { titleLinks } from '../../utils/titleLinks';
 import { numberWithCommas } from '../../utils/utils';
-import Button from '../ui/Button';
 import { buttonClass } from '../ui/buttons';
+import TitleTags from './TitleTags';
 import VnNextRoute from '../vn/VnNextRoute';
 
-/** The types that Browse can filter by genre. */
+/** The types that Browse can filter by genre and by tag. */
 const BROWSED = ['anime', 'manga', 'light-novel', 'vn', 'movie'];
-const FIRST_TAGS = 10;
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -28,7 +27,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /** The names, the genres, the facts, and the description of a title. */
 export default function TitleAbout({ media, children }: { media: IMediaPage; children: ReactNode }) {
-  const [showsAllTags, setShowsAllTags] = useState(false);
   const facts = useRelatedTitles(media.type, media.contentId).data?.facts;
   const { label, icon: Icon } = mediaTypeConfig(media.type);
   const name = getMediaDisplayTitle(media);
@@ -92,20 +90,7 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
 
       <div className="text-sm sm:text-base">{children}</div>
 
-      {tags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <ul className="contents" aria-label="Tags">
-            {(showsAllTags ? tags : tags.slice(0, FIRST_TAGS)).map((tag) => (
-              <li key={tag} className="badge badge-outline badge-sm">{tag}</li>
-            ))}
-          </ul>
-          {tags.length > FIRST_TAGS && (
-            <Button size="xs" appearance="ghost" aria-expanded={showsAllTags} onClick={() => setShowsAllTags((value) => !value)}>
-              {showsAllTags ? 'Show fewer' : `Show all ${tags.length} tags`}
-            </Button>
-          )}
-        </div>
-      )}
+      {tags.length > 0 && <TitleTags key={`${media.type}:${media.contentId}`} tags={tags} type={BROWSED.includes(media.type) ? media.type : undefined} />}
 
       {links.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="External links">

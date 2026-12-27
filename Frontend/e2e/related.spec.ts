@@ -41,6 +41,35 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   await page.getByRole('button', { name: 'Show all 12 tags' }).click();
   await expect(tags).toHaveCount(12);
 
+  // Shift chooses tags, and the search needs all of them.
+  await tags.filter({ hasText: /^Tag 2$/ }).getByRole('link').click({ modifiers: ['Shift'] });
+  await tags.filter({ hasText: /^Tag 12$/ }).getByRole('link').click({ modifiers: ['Shift'] });
+  const asked = page.waitForRequest((sent) => sent.url().includes('/api/media/browse?'));
+  await page.getByRole('link', { name: 'Search 2 tags' }).click();
+  const search = new URL((await asked).url()).searchParams;
+  expect([search.get('types'), search.get('tags')]).toEqual(['anime', 'Tag 2|Tag 12']);
+  await page.getByRole('button', { name: 'Remove the tag Tag 2' }).click();
+  await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Tag 12']);
+  await page.goBack();
+  await tags.filter({ hasText: /^Tag 3$/ }).getByRole('link').click();
+  await expect(page).toHaveURL(/types=anime&tags=Tag\+3$/);
+  await page.goBack();
+
+  // The wheel scrolls the page over the chart until the chart has the focus.
+  const chart = page.locator('canvas').first();
+  await chart.scrollIntoViewIfNeeded();
+  await chart.hover();
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  const before = await scrolled();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(scrolled).toBeGreaterThan(before);
+  await chart.click();
+  await expect(chart).toBeFocused();
+  const focused = await scrolled();
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(300);
+  expect(await scrolled()).toBe(focused);
+
   // The related titles come before the activity of the owner.
   const related = (await page.getByRole('region', { name: 'Recommendations' }).boundingBox())!;
   const activity = (await page.getByRole('heading', { name: 'Activity Chart' }).boundingBox())!;

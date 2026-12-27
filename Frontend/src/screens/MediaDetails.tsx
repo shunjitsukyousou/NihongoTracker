@@ -7,6 +7,7 @@ import {
 import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateMediaCompletionStatusFn } from '../api/trackerApi';
+import { plural } from '../utils/plural';
 import { numberWithCommas } from '../utils/utils';
 import { effectiveLogMinutes } from '../utils/immersionTime';
 import LogCard from '../components/LogCard';
@@ -36,6 +37,7 @@ import ComparePasses from '../components/title/ComparePasses';
 import SpeedByVolume from '../components/title/SpeedByVolume';
 import RelatedTitles from '../components/RelatedTitles';
 import LookupRate from '../components/LookupRate';
+import NumberTile from '../components/title/NumberTile';
 import SavedLines from '../components/savedLines/SavedLines';
 import GamePictures from '../components/programs/GamePictures';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
@@ -393,8 +395,6 @@ function MediaDetails() {
     remainingChars,
   } = calculations;
 
-  const percentRemaining =
-    totalCharCount > 0 ? Math.max(0, 100 - readingPercentage) : 0;
 
   const isVolumeBasedMedia =
     mediaDocument?.type === 'manga' || mediaDocument?.type === 'light-novel';
@@ -446,9 +446,6 @@ function MediaDetails() {
   const progressRemainingChars = isVolumeBasedMedia
     ? currentVolumeRemainingChars
     : remainingChars;
-  const progressPercentRemaining = isVolumeBasedMedia
-    ? Math.max(0, 100 - currentVolumeReadingPercentage)
-    : percentRemaining;
   const progressEstimatedTimeToFinish = isVolumeBasedMedia
     ? recentEstimatedTimeToFinishCurrentVolume
     : recentEstimatedTimeToFinish;
@@ -557,44 +554,9 @@ function MediaDetails() {
     return (
       <div className="min-h-screen">
         <div className="container mx-auto px-4 py-8 max-w-7xl">
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6">
-            <div className="space-y-6 min-w-0">
-              <div className="card surface">
-                <div className="card-body">
-                  <div className="skeleton h-6 w-32 mb-4"></div>
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton h-4 w-16"></div>
-                      <div className="skeleton h-6 w-20 rounded-full"></div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton h-4 w-20"></div>
-                      <div className="skeleton h-6 w-24 rounded-full"></div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton h-4 w-16"></div>
-                      <div className="skeleton h-4 w-20"></div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton h-4 w-18"></div>
-                      <div className="skeleton h-4 w-16"></div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton h-4 w-20"></div>
-                      <div className="skeleton h-4 w-24"></div>
-                    </div>
-                    <div className="divider my-4"></div>
-                    <div className="skeleton h-4 w-28 mb-3"></div>
-                    <div className="flex flex-wrap gap-2">
-                      <div className="skeleton h-8 w-16 rounded-lg"></div>
-                      <div className="skeleton h-8 w-20 rounded-lg"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="space-y-6">
+            <div className="skeleton h-36 w-full"></div>
 
-            {/* Right column skeleton - Progress Chart and Activity Logs */}
             <div className="space-y-6 min-w-0">
               <div className="card surface">
                 <div className="card-body">
@@ -638,6 +600,9 @@ function MediaDetails() {
     );
   }
 
+  const isReading = ['vn', 'game', 'manga', 'light-novel', 'book'].includes(mediaDocument?.type ?? '');
+  const hasCharsLeft = isReading && progressTotalChars > 0 && !effectiveIsCompleted;
+
   return (
     <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -652,8 +617,85 @@ function MediaDetails() {
             />
           )}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6">
-          <div className="space-y-6 min-w-0">
+        <div className="space-y-6">
+          <section className="surface space-y-3 p-4 sm:p-5" aria-labelledby="title-numbers">
+            <h2 id="title-numbers" className="text-xl font-semibold">{username}'s Stats</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+              <NumberTile label="Total XP" value={numberWithCommas(totalXp || 0)} color="text-primary" />
+              {totalTime > 0 && (
+                <NumberTile
+                  label="Total Time"
+                  value={`${totalTime >= 60 ? `${Math.floor(totalTime / 60)}h ` : ''}${totalTime % 60 > 0 ? `${totalTime % 60}m` : ''}`}
+                  color="text-secondary"
+                />
+              )}
+              {(mediaDocument?.type === 'anime' || mediaDocument?.type === 'tv show') &&
+                logsArray.some((log) => log.episodes && log.episodes > 0) && (
+                <NumberTile
+                  label="Episodes Watched"
+                  value={totalEpisodesWatched}
+                  color="text-accent"
+                  progress={totalEpisodeCount > 0 ? episodeProgressPercentage : undefined}
+                >
+                  {totalEpisodeCount > 0 && (isEpisodeProgressCompleted
+                    ? 'Completed'
+                    : `${numberWithCommas(totalEpisodesWatched)} / ${numberWithCommas(totalEpisodeCount)} episodes (${episodeProgressPercentage.toFixed(1)}%)`)}
+                </NumberTile>
+              )}
+              {mediaDocument?.type === 'manga' && logsArray.some((log) => log.pages && log.pages > 0) && (
+                <NumberTile
+                  label="Pages Read"
+                  value={numberWithCommas(logsArray.reduce((sum, log) => sum + (log.pages ?? 0), 0))}
+                  color="text-accent"
+                />
+              )}
+              {(mediaDocument?.type === 'manga' || mediaDocument?.type === 'light-novel') && logsArray.length > 0 && (
+                <NumberTile
+                  label="Current Volume"
+                  value={`${currentVolume ?? '?'}${totalSeriesVolumes > 0 ? `/${totalSeriesVolumes}` : ''}`}
+                  color="text-accent"
+                />
+              )}
+              {isReading && totalCharsRead > 0 && (
+                <NumberTile label="Characters Read" value={numberWithCommas(totalCharsRead)} color="text-info" />
+              )}
+              {isReading && readingSpeed > 0 && (
+                <NumberTile label="Reading Speed" value={numberWithCommas(Math.round(readingSpeed))} color="text-warning">
+                  chars/hour
+                  {hasCharsLeft && recentReadingSpeed > 0 && recentLogs.length > 0 &&
+                    `, ${numberWithCommas(Math.round(recentReadingSpeed))} in the last ${recentLogs.length} ${plural(recentLogs.length, 'log', 'logs')}`}
+                </NumberTile>
+              )}
+              {hasCharsLeft && readingSpeed > 0 && progressEstimatedTimeToFinish > 0 && progressPercentage < 100 && (
+                <NumberTile
+                  label="Time to Finish"
+                  value={Math.round(progressEstimatedTimeToFinish * (progressEstimatedTimeToFinish >= 1 ? 1 : 60))}
+                >
+                  {progressEstimatedTimeToFinish >= 1 ? 'hours' : 'minutes'} (recent pace)
+                </NumberTile>
+              )}
+              <LookupRate logs={logsArray} />
+            </div>
+            {hasCharsLeft && (
+              <div className="space-y-1">
+                <div className="flex flex-wrap justify-between gap-x-4 text-sm">
+                  <span className="font-medium">
+                    {useCurrentVolumeProgress ? `Volume ${currentVolume ?? '?'} Progress` : 'Reading Progress'}
+                  </span>
+                  <span>
+                    <strong>{progressPercentage.toFixed(1)}%</strong>
+                    <span className="text-base-content/70">
+                      {` · ${numberWithCommas(progressCharsRead)} / ${numberWithCommas(progressTotalChars)} chars`}
+                      {progressRemainingChars > 0 && ` · ${numberWithCommas(progressRemainingChars)} left`}
+                    </span>
+                  </span>
+                </div>
+                <progress className="progress progress-primary block w-full" value={progressPercentage} max="100" />
+              </div>
+            )}
+          </section>
+
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:*:only:col-span-full">
             {mediaDocument && (
               <SavedLines media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
             )}
@@ -668,467 +710,6 @@ function MediaDetails() {
                 blurAdult={currentUser?.settings?.blurAdultContent ?? true}
               />
             )}
-
-            <div className="card surface">
-              <div className="card-body">
-                <h2 className="card-title text-xl mb-4 flex items-center gap-2">
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                    />
-                  </svg>
-                  {username}'s Stats
-                </h2>
-
-                <div className="grid grid-cols-1 gap-4">
-                  <div className="card surface hover:shadow-lg transition-shadow">
-                    <div className="card-body">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                            Total XP
-                          </h3>
-                          <p className="text-3xl font-bold text-primary mt-1">
-                            {numberWithCommas(totalXp || 0)}
-                          </p>
-                        </div>
-                        <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                          <svg
-                            className="w-6 h-6 text-primary"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M13 10V3L4 14h7v7l9-11h-7z"
-                            ></path>
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {totalTime > 0 && (
-                    <div className="card surface hover:shadow-lg transition-shadow">
-                      <div className="card-body">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                              Total Time
-                            </h3>
-                            <p className="text-3xl font-bold text-secondary mt-1">
-                              {totalTime >= 60
-                                ? `${Math.floor(totalTime / 60)}h `
-                                : ''}
-                              {totalTime % 60 > 0 ? `${totalTime % 60}m` : ''}
-                            </p>
-                          </div>
-                          <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center">
-                            <svg
-                              className="w-6 h-6 text-secondary"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                              ></path>
-                            </svg>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {(mediaDocument?.type === 'anime' ||
-                    mediaDocument?.type === 'tv show') &&
-                    logsArray.length > 0 &&
-                    logsArray.some(
-                      (log) => log.episodes && log.episodes > 0
-                    ) && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                Episodes Watched
-                              </h3>
-                              <p className="text-3xl font-bold text-accent mt-1">
-                                {totalEpisodesWatched}
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-accent"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-
-                          {totalEpisodeCount > 0 && (
-                            <div className="mt-3 space-y-2">
-                              <progress
-                                className="progress progress-accent w-full"
-                                value={episodeProgressPercentage}
-                                max="100"
-                              ></progress>
-                              {isEpisodeProgressCompleted ? (
-                                <>
-                                  <p className="text-xs text-base-content/70">
-                                    Completed
-                                  </p>
-                                  <p className="text-xs text-base-content/70">
-                                    All caught up
-                                  </p>
-                                </>
-                              ) : (
-                                <p className="text-xs text-base-content/70">
-                                  {numberWithCommas(totalEpisodesWatched)} /{' '}
-                                  {numberWithCommas(totalEpisodeCount)} episodes
-                                  ({episodeProgressPercentage.toFixed(1)}%)
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                  {mediaDocument?.type === 'manga' &&
-                    logsArray.length > 0 &&
-                    logsArray.some((log) => log.pages && log.pages > 0) && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                Pages Read
-                              </h3>
-                              <p className="text-3xl font-bold text-accent mt-1">
-                                {numberWithCommas(
-                                  logsArray.reduce(
-                                    (acc, log) => acc + (log.pages ?? 0),
-                                    0
-                                  )
-                                )}
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-accent"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                  {(mediaDocument?.type === 'manga' ||
-                    mediaDocument?.type === 'light-novel') &&
-                    logsArray.length > 0 && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                Current Volume
-                              </h3>
-                              <p className="text-3xl font-bold text-accent mt-1">
-                                {currentVolume ?? '?'}
-                                {totalSeriesVolumes > 0
-                                  ? `/${totalSeriesVolumes}`
-                                  : ''}
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-accent"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M12 6v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-
-                          {currentVolumeCharCount > 0 &&
-                            !effectiveIsCompleted && (
-                              <div className="mt-3 space-y-2">
-                                <progress
-                                  className="progress progress-accent w-full"
-                                  value={currentVolumeReadingPercentage}
-                                  max="100"
-                                ></progress>
-                                <p className="text-xs text-base-content/70">
-                                  {numberWithCommas(currentVolumeCharsRead)} /{' '}
-                                  {numberWithCommas(currentVolumeCharCount)}{' '}
-                                  chars (
-                                  {currentVolumeReadingPercentage.toFixed(1)}%)
-                                </p>
-                              </div>
-                            )}
-                        </div>
-                      </div>
-                    )}
-
-                  {(mediaDocument?.type === 'vn' ||
-                    mediaDocument?.type === 'game' ||
-                    mediaDocument?.type === 'manga' ||
-                    mediaDocument?.type === 'light-novel' ||
-                    mediaDocument?.type === 'book') &&
-                    totalCharsRead > 0 && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                Characters Read
-                              </h3>
-                              <p className="text-3xl font-bold text-info mt-1">
-                                {numberWithCommas(totalCharsRead)}
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-info/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-info"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                  {(mediaDocument?.type === 'vn' ||
-                    mediaDocument?.type === 'game' ||
-                    mediaDocument?.type === 'manga' ||
-                    mediaDocument?.type === 'light-novel' ||
-                    mediaDocument?.type === 'book') &&
-                    progressTotalChars > 0 &&
-                    !effectiveIsCompleted && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                {useCurrentVolumeProgress
-                                  ? 'Volume Characters Remaining'
-                                  : 'Characters Remaining'}
-                              </h3>
-                              <p className="text-3xl font-bold text-info mt-1">
-                                {progressRemainingChars > 0
-                                  ? numberWithCommas(progressRemainingChars)
-                                  : 'Completed'}
-                              </p>
-                              <p className="text-xs text-base-content/70">
-                                {progressRemainingChars > 0
-                                  ? `${progressPercentRemaining.toFixed(1)}% left`
-                                  : 'All caught up'}
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-info/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-info"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M12 6v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                  {(mediaDocument?.type === 'vn' ||
-                    mediaDocument?.type === 'game' ||
-                    mediaDocument?.type === 'manga' ||
-                    mediaDocument?.type === 'light-novel' ||
-                    mediaDocument?.type === 'book') &&
-                    readingSpeed > 0 && (
-                      <div className="card surface hover:shadow-lg transition-shadow">
-                        <div className="card-body">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                Reading Speed
-                              </h3>
-                              <p className="text-3xl font-bold text-warning mt-1">
-                                {numberWithCommas(Math.round(readingSpeed))}
-                              </p>
-                              <p className="text-xs text-base-content/70">
-                                chars/hour
-                              </p>
-                            </div>
-                            <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
-                              <svg
-                                className="w-6 h-6 text-warning"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                                ></path>
-                              </svg>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                  <LookupRate logs={logsArray} />
-                </div>
-
-                {(mediaDocument?.type === 'vn' ||
-                  mediaDocument?.type === 'game' ||
-                  mediaDocument?.type === 'manga' ||
-                  mediaDocument?.type === 'light-novel' ||
-                  mediaDocument?.type === 'book') &&
-                  progressTotalChars > 0 &&
-                  !effectiveIsCompleted && (
-                    <div className="mt-6 space-y-4">
-                      <div className="divider">
-                        {useCurrentVolumeProgress
-                          ? `Volume ${currentVolume ?? '?'} Progress`
-                          : 'Reading Progress'}
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm font-medium">
-                            Completion
-                          </span>
-                          <span className="text-sm font-bold">
-                            {progressPercentage.toFixed(1)}%
-                          </span>
-                        </div>
-                        <progress
-                          className="progress progress-primary w-full"
-                          value={progressPercentage}
-                          max="100"
-                        ></progress>
-                        <div className="flex justify-between text-xs text-base-content/70">
-                          <span>
-                            {numberWithCommas(progressCharsRead)} chars
-                          </span>
-                          <span>
-                            {numberWithCommas(progressTotalChars)} chars
-                          </span>
-                        </div>
-                      </div>
-
-                      {progressTotalChars > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {readingSpeed > 0 &&
-                            recentReadingSpeed > 0 &&
-                            recentLogs.length > 0 && (
-                              <div className="card surface">
-                                <div className="card-body">
-                                  <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                    Recent Speed
-                                  </h3>
-                                  <p className="text-2xl font-bold mt-1">
-                                    {numberWithCommas(
-                                      Math.round(recentReadingSpeed)
-                                    )}
-                                  </p>
-                                  <p className="text-xs text-base-content/70">
-                                    chars/hour (last {recentLogs.length} logs)
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-
-                          {readingSpeed > 0 &&
-                            progressEstimatedTimeToFinish > 0 &&
-                            progressPercentage < 100 && (
-                              <div className="card surface">
-                                <div className="card-body">
-                                  <h3 className="text-sm font-medium text-base-content/70 uppercase tracking-wide">
-                                    Time to Finish
-                                  </h3>
-                                  <p className="text-2xl font-bold mt-1">
-                                    {progressEstimatedTimeToFinish >= 1
-                                      ? Math.round(
-                                          progressEstimatedTimeToFinish
-                                        )
-                                      : Math.round(
-                                          progressEstimatedTimeToFinish * 60
-                                        )}
-                                  </p>
-                                  <p className="text-xs text-base-content/70">
-                                    {progressEstimatedTimeToFinish >= 1
-                                      ? 'hours'
-                                      : 'minutes'}{' '}
-                                    (recent pace)
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-              </div>
-            </div>
           </div>
 
           <div className="space-y-6 min-w-0">

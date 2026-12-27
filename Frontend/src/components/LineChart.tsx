@@ -48,6 +48,8 @@ function LineChart({
     <div className={compact ? 'relative h-72 w-full min-w-0' : 'relative w-full h-full min-h-[350px]'}>
       {data ? (
         <Line
+          tabIndex={0}
+          className="rounded-field focus:outline-2 focus:outline-offset-4 focus:outline-base-content/30"
           options={{
             responsive: true,
             maintainAspectRatio: false,
@@ -68,6 +70,8 @@ function LineChart({
                   wheel: { enabled: true },
                   pinch: { enabled: true },
                   mode: 'x',
+                  // The wheel scrolls the page until the user presses the chart.
+                  onZoomStart: ({ chart, event }) => event.type !== 'wheel' || document.activeElement === chart.canvas,
                   onZoomComplete: ({ chart }) => {
                     chart.update('none');
                   },

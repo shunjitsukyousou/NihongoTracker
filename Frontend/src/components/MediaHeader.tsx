@@ -33,7 +33,6 @@ import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import QuickLog from '../components/QuickLog';
-import { TitleAgain } from './SameAgainButton';
 import ProgramActions from './programs/ProgramActions';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
@@ -614,7 +613,7 @@ export default function MediaHeader() {
               {isLoadingMedia ? (
                 <div className="skeleton h-12 w-full max-w-[200px] mt-4 rounded-lg"></div>
               ) : (
-                <div className="w-full max-w-[200px] mt-4 flex flex-col gap-2">
+                <div className="w-full max-w-[200px] mt-4 flex flex-col gap-3">
                   <div className="flex gap-2">
                     <button
                       className="btn btn-primary flex-1"
@@ -632,7 +631,6 @@ export default function MediaHeader() {
                       />
                     )}
                   </div>
-                  {user && media && <TitleAgain media={media} title={getMediaDisplayTitle(media)} />}
                   {/* The computer measures the time of its own programs. */}
                   {user && media && (
                     <button
@@ -648,7 +646,7 @@ export default function MediaHeader() {
                   {media?.contentId &&
                     media?.type &&
                     media.type !== 'video' && (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-3">
                       <div
                         className={
                           completionStatus.completedAt
