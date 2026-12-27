@@ -17,6 +17,7 @@ import Button from '../ui/Button';
 import Field from '../ui/Field';
 import ChibipopCard from './ChibipopCard';
 import DataFolderCard from './DataFolderCard';
+import ScreenshotKeyCard from './ScreenshotKeyCard';
 
 interface Service {
   id: KeyService;
@@ -227,6 +228,7 @@ export default function ComputerSettings({ settings, onEdit }: {
         </Button>
       </form>
       <ChibipopCard />
+      <ScreenshotKeyCard />
       <DataFolderCard folder={settings.dataFolder} onSaved={keep} />
     </div>
   );

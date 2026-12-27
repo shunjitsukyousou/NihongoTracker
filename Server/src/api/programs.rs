@@ -52,6 +52,7 @@ impl App {
                 let elapsed = last.elapsed().as_secs_f64();
                 last = Instant::now();
                 let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
+                app.follow_picture_key(focus.as_ref());
                 let focus = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS);
                 if let Some(minutes) = app.count_second(focus, Utc::now(), elapsed) {
                     app.offer_break(minutes);
@@ -256,6 +257,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/disk", get(on_disk))
         .route("/programs/chibipop", put(set_chibipop))
         .merge(super::game_saves::routes())
+        .merge(super::game_pictures::key_routes())
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))

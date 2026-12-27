@@ -11,6 +11,7 @@ mod move_logs;
 mod notifications;
 mod params;
 mod problems;
+mod game_pictures;
 mod game_saves;
 mod programs;
 mod quizzes;
@@ -117,6 +118,7 @@ pub struct App {
     sizes: Arc<Mutex<crate::disk::Sizes>>,
     /// The games whose saves need a copy when they close.
     saves: Arc<Mutex<crate::game_saves::Watch>>,
+    picture_key: Arc<game_pictures::PictureKey>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
@@ -161,6 +163,7 @@ impl App {
             breaks: Arc::default(),
             sizes: Arc::default(),
             saves: Arc::default(),
+            picture_key: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -755,6 +758,7 @@ fn api() -> Router<App> {
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
+        .merge(game_pictures::routes())
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))
