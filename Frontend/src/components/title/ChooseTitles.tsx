@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { useOwnTitles } from '../../hooks/useOwnTitles';
 import { useTitleMatches } from '../../hooks/useTitleMatches';
-import type { IMediaDocument } from '../../types';
 import { getLogTypeLabel, typeOptions } from '../../utils/logTypes';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
@@ -14,18 +13,19 @@ import QueryError from '../ui/QueryError';
 import { PageLoader } from '../ui/Spinner';
 
 const PAGE = 40;
+const showText = (count: number) => (count ? `Show ${count} ${plural(count, 'title', 'titles')}` : 'Show all titles');
 
 interface ChooseTitlesProps {
   /** The keys of the titles that are chosen already. */
   chosen: string[];
-  /** Offers only these types. */
-  types?: readonly IMediaDocument['type'][];
+  /** The text of the button for a number of titles. */
+  saveText?: (count: number) => string;
   onSave: (keys: string[]) => void;
   onClose: () => void;
 }
 
 /** Chooses any number of titles from the ones with a log. */
-export default function ChooseTitles({ chosen, types, onSave, onClose }: ChooseTitlesProps) {
+export default function ChooseTitles({ chosen, saveText = showText, onSave, onClose }: ChooseTitlesProps) {
   const { titles, data, error, refetch, isFetching } = useOwnTitles();
   const [keys, setKeys] = useState(chosen);
   const [search, setSearch] = useState('');
@@ -33,7 +33,7 @@ export default function ChooseTitles({ chosen, types, onSave, onClose }: ChooseT
   const [count, setCount] = useState(PAGE);
   const isMatch = useTitleMatches(search);
 
-  const offered = [...titles].filter(([, title]) => !types || types.includes(title.type));
+  const offered = [...titles];
   const ownTypes = [...new Set(offered.map(([, title]) => title.type))];
   const found = offered.filter(([, title]) => (type === 'all' || title.type === type) && isMatch(title.type, title.contentId));
   const toggle = (key: string) => setKeys(keys.includes(key) ? keys.filter((other) => other !== key) : [...keys, key]);
@@ -47,7 +47,7 @@ export default function ChooseTitles({ chosen, types, onSave, onClose }: ChooseT
       actions={
         <>
           <Button appearance="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={() => onSave(keys)}>{keys.length ? `Show ${keys.length} ${plural(keys.length, 'title', 'titles')}` : 'Show all titles'}</Button>
+          <Button variant="primary" onClick={() => onSave(keys)}>{saveText(keys.length)}</Button>
         </>
       }
     >

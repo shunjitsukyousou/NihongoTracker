@@ -6,13 +6,22 @@ export const readTitleKeys = (value: string | null): string[] => [
   ...new Set((value ?? '').split(',').filter((key) => /^[^:]+:.+$/.test(key))),
 ];
 
+export function splitTitleKey(key: string): { type: string; contentId: string } {
+  const at = key.indexOf(':');
+  return { type: key.slice(0, at), contentId: key.slice(at + 1) };
+}
+
 /** The page of a title from its key. */
 export function titleKeyPath(key: string): string {
-  const at = key.indexOf(':');
-  return `/${encodeURIComponent(key.slice(0, at))}/${encodeURIComponent(key.slice(at + 1))}`;
+  const { type, contentId } = splitTitleKey(key);
+  return `/${encodeURIComponent(type)}/${encodeURIComponent(contentId)}`;
 }
 
 type TitleRef = Pick<IMediaDocument, 'type' | 'contentId'>;
+
+/** The page that puts titles beside each other. */
+export const comparePath = (titles: TitleRef[]) =>
+  `/compare?${new URLSearchParams({ titles: titles.map(mediaSelectionKey).join(',') })}`;
 
 /** The statistics page with only some titles, over all time. */
 export function titleStatsPath(username: string, titles: TitleRef[]): string {

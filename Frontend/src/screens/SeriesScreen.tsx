@@ -7,6 +7,7 @@ import { addToSeriesFn, getSeriesFn, removeFromSeriesFn, type TitleRef } from '.
 import MediaCover from '../components/home/MediaCover';
 import TitleSearch from '../components/programs/TitleSearch';
 import { SpeedBars, StatsCard, StatsFacts } from '../components/stats/StatsParts';
+import CompareLink from '../components/title/CompareLink';
 import TitleStatsLink from '../components/title/TitleStatsLink';
 import ActionMenu from '../components/ui/ActionMenu';
 import Button from '../components/ui/Button';
@@ -61,6 +62,7 @@ export default function SeriesScreen() {
     );
 
   const series = query.data;
+  const logged = series.titles.filter(({ total }) => total.logs > 0);
   const naming = namingTitle(series.titles, mediaId);
   return (
     <PageContainer width="lg" className="space-y-5">
@@ -70,7 +72,8 @@ export default function SeriesScreen() {
           <h1 className="text-2xl font-bold break-words" lang={titleLang(naming)}>{getMediaDisplayTitle(naming)}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <TitleStatsLink titles={series.titles.filter(({ total }) => total.logs > 0)} />
+          <TitleStatsLink titles={logged} />
+          <CompareLink titles={logged} />
           <Button size="sm" appearance="outline" onClick={() => setIsAdding(true)}>
             <Plus className="h-4 w-4" />
             Add a title
