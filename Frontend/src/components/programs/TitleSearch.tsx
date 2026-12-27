@@ -23,6 +23,7 @@ const SEARCH_TYPES = typeOptions<SearchType>([
   'manga',
   'light-novel',
   'book',
+  'reading',
   'movie',
   'tv show',
 ]);

@@ -15,7 +15,8 @@ use crate::user::owner;
 
 pub const TITLES: [&str; 3] = ["contentTitleNative", "contentTitleRomaji", "contentTitleEnglish"];
 /// The types of titles that can have a page, a review, or a place in a list.
-pub const TYPES: [&str; 9] = ["anime", "manga", "light-novel", "vn", "video", "movie", "tv show", "game", "book"];
+pub const TYPES: [&str; 10] =
+    ["anime", "manga", "light-novel", "vn", "video", "movie", "tv show", "game", "book", "reading"];
 /// The fields that lists and favorites show.
 const PREVIEW: [&str; 8] =
     ["contentId", "type", "title", "contentImage", "coverImage", "genres", "isAdult", "isAdultImage"];
@@ -69,11 +70,11 @@ pub fn card(media: &Value) -> Value {
     })
 }
 
-/// Reads a type from an address or a request. Light novels had the name `reading` before.
+/// Reads a type from an address or a request.
 pub fn parse_type(kind: &str) -> Result<&'static str> {
     let kind = kind.trim().to_lowercase();
     let kind = match kind.as_str() {
-        "reading" | "ln" => "light-novel",
+        "ln" => "light-novel",
         "video game" | "videogame" => "game",
         "tv_show" => "tv show",
         kind => kind,

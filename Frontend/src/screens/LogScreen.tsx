@@ -24,6 +24,8 @@ import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import BookSourceSelect from '../components/BookSourceSelect';
+import { useReadingPage } from '../hooks/useReadingPage';
+import { isLink } from '../utils/readingLink';
 import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import { useLogLanguage } from '../hooks/useLogLanguage';
@@ -616,6 +618,7 @@ function LogScreen() {
     logData.type === 'book' ? 20 : 5,
     { source: bookSource }
   );
+  const reading = useReadingPage(logData.type, logData.mediaName, searchResult, (title) => handleSuggestionClick(title));
   const { mutate: createLog, isPending: isLogCreating } = useMutation({
     mutationFn: createLogFn,
     onSuccess: async () => {
@@ -641,6 +644,7 @@ function LogScreen() {
       pendingVolumeRef.current = null;
 
       const currentType = logData.type;
+      reading.reset();
       setLogData({
         type: currentType,
         titleNative: '',
@@ -792,6 +796,7 @@ function LogScreen() {
       handleInputChange('titleRomaji', group.title.contentTitleRomaji ?? '');
       handleInputChange('titleEnglish', group.title.contentTitleEnglish ?? '');
       handleInputChange('mediaId', group.contentId);
+      if (reading.isReading) reading.take(group);
       handleInputChange('img', group.contentImage);
       handleInputChange('cover', group.coverImage);
       handleInputChange('isAdult', group.isAdult);
@@ -976,6 +981,7 @@ function LogScreen() {
       description: logData.description || (logData.mediaId ? '' : logData.mediaName),
       mediaTitle: logData.mediaId ? undefined : logData.mediaName.trim(),
       mediaData,
+      ...reading.fields,
       episodes: logData.watchedEpisodes,
       volume:
         (logData.type === 'manga' || logData.type === 'light-novel') &&
@@ -1169,6 +1175,7 @@ function LogScreen() {
                       onClick={() => {
                         const newType = option.value as ILog['type'];
                         setLogData(createInitialLogState(newType));
+                        reading.reset();
                         setDateInput('');
                         setSelectedTags([]);
                         setVideoQueue([]);
@@ -1267,7 +1274,9 @@ function LogScreen() {
                             placeholder={
                               logData.type === 'video'
                                 ? 'https://youtube.com/watch?v=... or video title'
-                                : 'Search for media...'
+                                : reading.isReading
+                                  ? 'https://... or a title'
+                                  : 'Search for media...'
                             }
                             className={`input w-full pr-10 ${
                               errors.mediaName
@@ -1297,6 +1306,10 @@ function LogScreen() {
                                 return;
                               }
                               handleFieldChange('mediaName', value);
+                              if (!reading.isReading) return;
+                              reading.rename(value);
+                              handleInputChange('mediaId', '');
+                              if (!value.trim() || isLink(value)) handleInputChange('img', undefined);
                             }}
                             value={logData.mediaName}
                             lang={textLang(logData.mediaName, language.value)}
@@ -1434,6 +1447,22 @@ function LogScreen() {
                             )}
                         </div>
                       </Field>
+
+                      {reading.isReading && (
+                        <Field label="Author (optional)">
+                          {(id) => (
+                            <input
+                              id={id}
+                              type="text"
+                              className="input w-full"
+                              maxLength={300}
+                              value={reading.author}
+                              lang={textLang(reading.author, language.value)}
+                              onChange={(event) => reading.setAuthor(event.target.value)}
+                            />
+                          )}
+                        </Field>
+                      )}
 
                       <Field
                         label="Custom Description (Optional)"

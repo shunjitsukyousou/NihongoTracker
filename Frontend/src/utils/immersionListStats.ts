@@ -17,6 +17,7 @@ const READING_TYPES: IMediaDocument['type'][] = [
   'vn',
   'game',
   'book',
+  'reading',
 ];
 const WATCH_TYPES: IMediaDocument['type'][] = ['anime', 'movie', 'tv show'];
 

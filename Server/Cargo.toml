@@ -29,6 +29,7 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 csv = "1"
+encoding_rs = "0.8"
 form_urlencoded = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await"] }
 gethostname = "1"

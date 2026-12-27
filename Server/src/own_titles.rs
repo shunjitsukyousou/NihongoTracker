@@ -9,14 +9,15 @@ use crate::forecasts;
 use crate::languages;
 use crate::log::{date_text, new_id};
 use crate::nicknames;
+use crate::reading_titles::{set_author, READING};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::user::owner;
 
 /// No source has an ID with this start.
-const ID_PREFIX: &str = "own-";
+pub const ID_PREFIX: &str = "own-";
 pub const TYPES: [&str; 2] = ["vn", "book"];
-const MAX_NAME: usize = 300;
+pub const MAX_NAME: usize = 300;
 const MAX_LENGTH: u64 = 100_000_000;
 
 pub fn is_own(id: &str) -> bool {
@@ -47,6 +48,9 @@ fn write(title: &mut Value, body: &Value) -> Result<()> {
     let pages = read_length(&body["pageCount"])?.filter(|_| media_type(title) == "book");
     let language = languages::read(body)?;
     title["title"] = json!({ "contentTitleNative": name });
+    if let Some(author) = body["author"].as_str().filter(|_| media_type(title) == READING) {
+        set_author(title, author);
+    }
     let fields = [("characters", json!(characters)), ("pageCount", json!(pages)), ("originalLanguage", json!(language))];
     for (field, value) in fields {
         if let Some(title) = title.as_object_mut() {
