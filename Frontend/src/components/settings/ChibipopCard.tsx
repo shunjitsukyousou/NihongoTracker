@@ -59,7 +59,7 @@ export default function ChibipopCard() {
             </Field>
           </div>
           <Button type="submit" variant="primary" loading={save.isPending}>
-            Save
+            Save path
           </Button>
         </div>
       </form>
