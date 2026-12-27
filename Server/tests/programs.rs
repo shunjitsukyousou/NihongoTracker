@@ -161,3 +161,46 @@ async fn starts_a_game_without_chibipop() {
     assert_eq!(call(&page, "PUT", "/programs/chibipop", json!({ "path": "" })).await.0, 204);
     assert_eq!(get(&page, "/programs/status").await["chibipop"], json!(null));
 }
+
+#[tokio::test]
+async fn copies_the_saves_of_a_closed_game() {
+    let app = crate::common::app_with(
+        nihongotracker::store::Store::in_memory().unwrap(),
+        Default::default(),
+        nihongotracker::catalogue::Catalogue::in_memory(),
+    );
+    let page = nihongotracker::api::router(app.clone(), None);
+    let root = std::env::temp_dir().join(format!("nihongotracker-game-saves-{}", nihongotracker::log::new_id()));
+    let saves = root.join("savedata");
+    std::fs::create_dir_all(&saves).unwrap();
+    std::fs::write(saves.join("1.sav"), "first").unwrap();
+    // The ID is new each time, because the tests share a data folder.
+    let place = format!("/programs/vn/{}", nihongotracker::log::new_id());
+    let path = root.join("nihongotracker-test-game.exe");
+    std::fs::write(&path, "").unwrap();
+    let body = json!({ "path": path.display().to_string() });
+    call(&page, "PUT", &place, body.clone()).await;
+    assert_eq!(call(&page, "POST", &format!("{place}/saves"), json!({})).await.1["code"], "saves.noFolder");
+    let suggested = call(&page, "POST", "/programs/suggest-saves", body.clone()).await.1;
+    assert_eq!(suggested[0], json!(saves.display().to_string()));
+    let with_folder = json!({ "path": path.display().to_string(), "savesFolder": suggested[0] });
+    call(&page, "PUT", &place, with_folder).await;
+    let (_, kept) = call(&page, "PUT", &place, body).await;
+    assert_eq!(kept["savesFolder"], suggested[0], "a request without the field keeps the folder");
+
+    app.watch_all_saves();
+    app.copy_closed_saves();
+    app.watch_all_saves();
+    app.copy_closed_saves();
+    let list = get(&page, &format!("{place}/saves")).await;
+    assert_eq!(list["copies"].as_array().unwrap().len(), 1, "{list}");
+    std::fs::write(saves.join("1.sav"), "second").unwrap();
+    let (_, second) = call(&page, "POST", &format!("{place}/saves"), json!({})).await;
+    assert_eq!((&second["made"], second["copies"].as_array().unwrap().len()), (&json!(true), 2));
+
+    let name = list["copies"][0]["name"].as_str().unwrap();
+    assert_eq!(call(&page, "POST", &format!("{place}/saves/{name}/restore"), json!({})).await.0, 204);
+    assert_eq!(std::fs::read_to_string(saves.join("1.sav")).unwrap(), "first");
+    assert_eq!(call(&page, "POST", &format!("{place}/saves/..%2F..%2Fx/restore"), json!({})).await.0, 404);
+    std::fs::remove_dir_all(&root).unwrap();
+}

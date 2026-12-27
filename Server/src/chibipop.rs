@@ -33,7 +33,7 @@ pub fn start(path: Option<&str>) -> Option<String> {
     let Some(path) = path else {
         return Some("Its path is not set. Choose it in the settings of this computer.".into());
     };
-    if foreground::is_running(programs::file_name(path)) {
+    if foreground::is_running(programs::file_name(path), "") {
         return None;
     }
     programs::start_file(path, "").err().map(|error| error.message)
@@ -54,8 +54,9 @@ mod tests {
     #[cfg(windows)]
     fn does_not_start_a_second_one() {
         let own = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_uppercase();
-        assert!(foreground::is_running(&own), "the case of the name does not matter");
-        assert!(!foreground::is_running("no-such-program.exe"));
+        assert!(foreground::is_running(&own, ""), "the case of the name does not matter");
+        assert!(!foreground::is_running("no-such-program.exe", ""));
+        assert!(!foreground::is_running(&own, "C:\\other\\folder.exe"));
         // The folder is not there, so a start would give an error.
         assert_eq!(start(Some(&format!("C:\\no-such-folder\\{own}"))), None);
     }

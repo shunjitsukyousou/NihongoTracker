@@ -17,7 +17,8 @@ export function sizeText(bytes: number): string {
   const gigabytes = bytes / MB / 1024;
   if (gigabytes >= 100) return `${Math.round(gigabytes)} GB`;
   if (gigabytes >= 1) return `${gigabytes.toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / MB))} MB`;
+  if (bytes >= MB) return `${Math.round(bytes / MB)} MB`;
+  return `${Math.ceil(bytes / 1024)} KB`;
 }
 
 export const STATE_LABELS: Partial<Record<IProgramOnDisk['state'], string>> = {

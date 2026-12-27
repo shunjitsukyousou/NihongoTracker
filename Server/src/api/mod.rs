@@ -11,6 +11,7 @@ mod move_logs;
 mod notifications;
 mod params;
 mod problems;
+mod game_saves;
 mod programs;
 mod quizzes;
 mod repairs;
@@ -114,6 +115,8 @@ pub struct App {
     breaks: Arc<Mutex<Breaks>>,
     /// The space of the folders of the games.
     sizes: Arc<Mutex<crate::disk::Sizes>>,
+    /// The games whose saves need a copy when they close.
+    saves: Arc<Mutex<crate::game_saves::Watch>>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
@@ -157,6 +160,7 @@ impl App {
             tracker: Arc::default(),
             breaks: Arc::default(),
             sizes: Arc::default(),
+            saves: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -201,6 +205,7 @@ impl App {
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
+        self.start_save_copies();
         self.start_sync();
         self.start_repairs();
         self.start_backups();
@@ -291,6 +296,7 @@ impl App {
         if let Err(error) = self.copy_backup() {
             crate::problems::report(format!("The copy of the weekly backup failed: {error}"));
         }
+        self.copy_saves_to_drive();
     }
 
     /// Keeps the problem of a backup for the check-up page, and tells the owner once.

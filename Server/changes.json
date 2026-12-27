@@ -10,7 +10,8 @@
       "See the routes of a visual novel as a map. Press a route to choose the routes that open it.",
       "Choose the folder of your visual novels once, and link all games in it on one page: Programs, Find my games.",
       "The Programs page shows the space of each game, which ones you finished, and which ones are not on this computer anymore.",
-      "Launch can start chibipop together with a game: turn on \"Start chibipop too\" for the program."
+      "Launch can start chibipop together with a game: turn on \"Start chibipop too\" for the program.",
+      "The app copies the saves of a game each time it closes, and can restore them. Choose the folder of the saves with \"Edit program\"."
     ]
   },
   {

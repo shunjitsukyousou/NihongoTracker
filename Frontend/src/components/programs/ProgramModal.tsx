@@ -13,7 +13,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { titleLang } from '../../utils/mediaTitle';
 import { useProgramForm } from '../../hooks/useProgramForm';
-import { ProgramFolderField, ProgramOptionFields, ProgramPathField } from './ProgramFields';
+import { ProgramFolderFields, ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
 interface ProgramModalProps {
   open: boolean;
@@ -72,7 +72,7 @@ export default function ProgramModal({ open, onClose, media, program, canPick, t
     >
       <form className="space-y-2" onSubmit={submit}>
         <ProgramPathField program={form} canPick={canPick} />
-        <ProgramFolderField program={form} canPick={canPick} />
+        <ProgramFolderFields program={form} canPick={canPick} title={media.title.contentTitleNative} />
         <ProgramOptionFields program={form} tracking={tracking} />
         <div className="modal-action">
           {program && (

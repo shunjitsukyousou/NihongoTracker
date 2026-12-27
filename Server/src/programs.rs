@@ -166,22 +166,26 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
     }
     let program_key = key(kind, id);
     let old = store.document(Kind::Program, &program_key);
-    let folder = match body["folder"].as_str().map(|folder| folder.trim().trim_matches('"')) {
-        Some("") => Value::Null,
+    let folder = |field: &str| match body[field].as_str().map(|folder| folder.trim().trim_matches('"')) {
+        Some("") => Ok(Some(Value::Null)),
         Some(folder) if !Path::new(folder).is_absolute() => {
-            return Err(ApiError::new("programs.invalidFolder", 400, "Enter the full path of the folder"));
+            Err(ApiError::new("programs.invalidFolder", 400, "Enter the full path of the folder"))
         }
-        Some(folder) => json!(folder.chars().take(MAX_TEXT).collect::<String>()),
-        // A request without this field keeps the folder, unless the program moved.
-        None => old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()),
+        Some(folder) => Ok(Some(json!(folder.chars().take(MAX_TEXT).collect::<String>()))),
+        None => Ok(None),
     };
+    // A request without a folder keeps the old one. The folder of the game goes when the program moved.
+    let game_folder = folder("folder")?
+        .unwrap_or_else(|| old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()));
+    let saves_folder = folder("savesFolder")?.unwrap_or_else(|| old.map_or(Value::Null, |old| old["savesFolder"].clone()));
     let chibipop = body["chibipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["chibipop"] == true));
     let program = json!({
         "_id": program_key,
         "mediaId": id,
         "type": kind,
         "path": path,
-        "folder": folder,
+        "folder": game_folder,
+        "savesFolder": saves_folder,
         "arguments": text(&body["arguments"]),
         "chibipop": chibipop,
         "processName": process,
@@ -359,8 +363,15 @@ fn is_focused(program: &Value, focus: &Focus) -> bool {
     !tracks_own_file || focus.path.is_empty() || same_path(&path, &focus.path)
 }
 
+/// The file that the tracker looks for. It has a path only when the program tracks its own file.
+pub fn tracked_file(program: &Value) -> Focus {
+    let (process, path) = (text(&program["processName"]), text(&program["path"]));
+    let tracks_own_file = !is_link(&path) && file_name(&path).eq_ignore_ascii_case(&process);
+    Focus { process, path: if tracks_own_file { path } else { String::new() }, ..Focus::default() }
+}
+
 /// Finds the program of the focused window. When programs match, the last launched one wins.
-fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
+pub fn program_of<'a>(store: &'a Store, focus: &Focus) -> Option<&'a Value> {
     store
         .documents(Kind::Program)
         .filter(|program| is_focused(program, focus))

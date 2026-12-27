@@ -66,6 +66,9 @@ impl App {
     fn count_second(&self, focus: Option<Focus>, now: DateTime<Utc>, elapsed: f64) -> Option<i64> {
         let slept = elapsed > MAX_STEP_SECONDS;
         let mut store = self.store();
+        if let Some(focus) = &focus {
+            self.saves().see(&store, focus);
+        }
         let mut tracker = self.tracker();
         let mut breaks = self.breaks();
         let focus = focus
@@ -252,6 +255,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/{type}/{id}/open-folder", post(open_folder))
         .route("/programs/disk", get(on_disk))
         .route("/programs/chibipop", put(set_chibipop))
+        .merge(super::game_saves::routes())
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))

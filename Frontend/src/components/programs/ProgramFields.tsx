@@ -1,9 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { FolderOpen } from 'lucide-react';
+import { suggestSavesFn } from '../../api/gameSavesApi';
 import type { IProgramInput } from '../../api/programsApi';
 import { programFileName, type ProgramForm } from '../../hooks/useProgramForm';
 import Button from '../ui/Button';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import Field from '../ui/Field';
+import FolderField from './FolderField';
 import ProgramFileInput from './ProgramFileInput';
 
 export function ProgramPathField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
@@ -31,29 +34,42 @@ export function ProgramPathField({ program, canPick }: { program: ProgramForm; c
   );
 }
 
-/** The folder to count and to open. Without one, it is the folder of the program. */
-export function ProgramFolderField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
+/** The folder to count and to open, and the one of the saves. */
+export function ProgramFolderFields({ program, canPick, title }: { program: ProgramForm; canPick: boolean; title: string }) {
   const { form, setForm } = program;
+  const suggested = useQuery({
+    queryKey: ['programs', 'suggest-saves', form.path, title],
+    queryFn: () => suggestSavesFn(form.path, title),
+    // A path that the owner still types has no file yet.
+    enabled: !form.savesFolder && /\.\w{2,4}$|:\/\/./.test(form.path),
+  });
   return (
-    <Field label="Folder of the game" hint="Empty means the folder of the program.">
-      {(id) => (
-        <div className="join w-full">
-          <input
-            id={id}
-            className="input join-item w-full focus:input-primary"
-            value={form.folder ?? ''}
-            spellCheck={false}
-            onChange={(event) => setForm({ ...form, folder: event.target.value })}
-          />
-          {canPick && (
-            <Button className="join-item" appearance="outline" onClick={() => void program.pickFolder()}>
-              <FolderOpen className="size-4" />
-              Browse
+    <>
+      <FolderField
+        label="Folder of the game"
+        hint="Empty means the folder of the program."
+        value={form.folder ?? ''}
+        canPick={canPick}
+        onChange={(folder) => setForm({ ...form, folder })}
+      />
+      <FolderField
+        label="Folder of the saves"
+        hint="The app copies it each time the game closes, and keeps the last 10 copies."
+        value={form.savesFolder ?? ''}
+        canPick={canPick}
+        onChange={(savesFolder) => setForm({ ...form, savesFolder })}
+      />
+      {!form.savesFolder && suggested.data && suggested.data.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs text-base-content/70">Found on this computer:</p>
+          {suggested.data.map((folder) => (
+            <Button key={folder} size="sm" appearance="ghost" block className="justify-start" onClick={() => setForm({ ...form, savesFolder: folder })}>
+              <span className="truncate" title={folder}>{folder}</span>
             </Button>
-          )}
+          ))}
         </div>
       )}
-    </Field>
+    </>
   );
 }
 
