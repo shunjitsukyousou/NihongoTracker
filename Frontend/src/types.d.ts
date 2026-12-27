@@ -1457,6 +1457,8 @@ export interface IRelatedTitlesResponse {
 }
 
 export interface IMediaListEntry {
+  /** The estimated length, in a list that fills itself. */
+  hours?: number | null;
   mediaId: string;
   mediaType: MediaListMediaType;
   note?: string;
@@ -1526,6 +1528,17 @@ export interface IFavoriteEntry {
   media: IMediaDocument | null;
 }
 
+/** The filter of a list that fills itself. An empty part allows all. */
+export interface IListFilter {
+  search: string;
+  types: MediaListMediaType[];
+  statuses: (NonNullable<IMediaDocument['mediaStatus']> | 'unset')[];
+  /** ISO 639 codes. */
+  languages: string[];
+  genres: string[];
+  minHours: number | null;
+  maxHours: number | null;
+}
 export interface IMediaList {
   _id: string;
   user: IUser;
@@ -1539,8 +1552,14 @@ export interface IMediaList {
   clonedFrom?: { _id: string; title: string; user: string } | string | null;
   createdAt?: string;
   updatedAt?: string;
+  /** Set for a list that fills itself. */
+  filter?: IListFilter | null;
   /** Only present on list detail responses. */
   entries?: IMediaListEntry[];
+  /** The titles of a list that fills itself whose length is not known. */
+  unknown?: IMediaListEntry[];
+  /** The titles whose length the app did not look for yet. */
+  waiting?: number;
   /** Only present on browse/profile card responses. */
   preview?: IMediaDocument[];
   /** Only present on the "my lists" response when a media query is given. */

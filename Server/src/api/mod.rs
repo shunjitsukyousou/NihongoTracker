@@ -734,6 +734,7 @@ fn api() -> Router<App> {
         .route("/vn-routes/{id}/completion", put(vn_routes::finish).delete(vn_routes::unfinish))
         .route("/lists", get(lists::browse).post(lists::create))
         .route("/lists/mine", get(lists::mine))
+        .route("/lists/genres", get(lists::genres))
         .route("/lists/user/{name}", get(lists::of_user))
         .route("/lists/{id}", get(lists::read).put(lists::update).delete(lists::delete))
         .route("/lists/{id}/entries", post(lists::add_entry))

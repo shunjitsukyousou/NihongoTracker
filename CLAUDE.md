@@ -206,6 +206,7 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - `TitleUpdate` (Update info) shows what the source of a title says now, and saves it (`Server/src/title_update.rs`). `utils/titleUpdate.ts` has the names of the fields that it shows.
 - `utils/keptCovers.ts` replaces a cover that does not load with its copy on the computer, for each `<img>` of the app. Use an `<img>` for a cover, because a CSS background gives no error.
 - Filter titles by text with `useTitleMatches` from `hooks/useTitleMatches.ts`, not with `toLowerCase`. The server compares the names, because it knows the nicknames and the forms of kana and of Chinese characters. Search results keep the order of the server.
+- A list with a `filter` fills itself (`Server/src/filled_lists.rs`). `ListFilterFields` edits the filter, `utils/listFilter.ts` reads the form and describes the filter, and `FilledList` shows the titles.
 - `SeriesScreen` (`/series/<type>/<id>`, `Server/src/series.rs`) shows all titles of a series with their totals. `utils/series.ts` has its texts.
 - `components/RelatedTitles.tsx` shows the relations and recommendations of AniList and VNDB on a media page (`GET /api/media/{type}/{id}/related`). A new relation name in `Server/src/sources/` needs a label in `RELATION_LABELS`.
 - Achievement icons come from `assets/achievement-icons.json` through `AchievementGlyph`, so they need no internet. A new slug in `utils/achievementIcon.ts` needs its path there, or it shows a trophy.
