@@ -35,6 +35,7 @@ const SOURCE_TITLES: Record<string, string> = {
   VNDB: 'Visual novels',
   Jiten: 'Difficulty, lengths, and Japanese titles',
   TVmaze: 'TV shows',
+  MangaUpdates: 'New volumes of manga and light novels',
   'Open Library': 'Books',
   'Google Books': 'Books',
   IGDB: 'Games',

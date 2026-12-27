@@ -13,7 +13,7 @@ test('shows what works, and what to do about the rest', async ({ page }) => {
   // The tests have no internet, and no keys.
   await expect(row('VNDB')).toContainText('Problem', { timeout: 30_000 });
   await expect(row('IGDB')).toContainText('It has no key');
-  await expect(page.getByRole('status').filter({ hasText: 'found' })).toHaveText('6 problems found');
+  await expect(page.getByRole('status').filter({ hasText: 'found' })).toHaveText('7 problems found');
 
   let fails = true;
   await page.route('**/api/media/sources/check', (route) =>

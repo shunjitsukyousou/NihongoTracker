@@ -11,18 +11,14 @@ use super::App;
 use crate::error::Result;
 use crate::library::Ref;
 use crate::media;
-use crate::release_alerts::{due, note, notice, status, unused, News, Release};
+use crate::release_alerts::{due, has_volumes, known_series, note, notice, page, status, unused, Answer, News, Release, Volumes};
 use crate::series::{has_source, place, sequels, to_start, Choices, Nodes, Title};
 
 const FIRST: Duration = Duration::from_secs(5 * 60);
 const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-/// TVmaze allows 20 requests in 10 seconds, and a search can run at the same time.
-const SHOW_PAUSE: Duration = Duration::from_secs(1);
-
-fn page(kind: &str, id: &str) -> String {
-    let part = |text: &str| form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>().replace('+', "%20");
-    format!("/{}/{}", part(kind), part(id))
-}
+/// TVmaze allows 20 requests in 10 seconds, and MangaUpdates 2 searches in a second. A search of the owner can run
+/// at the same time.
+const PAUSE: Duration = Duration::from_secs(1);
 
 impl App {
     pub(super) fn start_release_alerts(&self) {
@@ -52,9 +48,10 @@ impl App {
         };
         let (with_sequels, shows): (Vec<Ref>, Vec<Ref>) = titles.into_iter().partition(|(kind, id)| has_source(kind, id));
         let mut answers = self.sequels_of(with_sequels, now).await;
+        self.add_volumes(&mut answers).await;
         for (index, show) in shows.into_iter().enumerate() {
             if index > 0 {
-                self.library.sources.pause(SHOW_PAUSE).await;
+                self.library.sources.pause(PAUSE).await;
             }
             match self.library.sources.tvmaze_seasons(&show.1).await {
                 Ok(seasons) => answers.push(self.seasons_of(show, seasons)),
@@ -79,7 +76,38 @@ impl App {
         Ok(())
     }
 
-    fn seasons_of(&self, show: Ref, seasons: Vec<(i64, Option<String>)>) -> (Ref, Vec<Release>) {
+    /// Adds the number of volumes. Without an answer, the number of the check before stays.
+    async fn add_volumes(&self, answers: &mut [Answer]) {
+        for (index, answer) in answers.iter_mut().filter(|answer| has_volumes(&answer.title.0)).enumerate() {
+            if index > 0 {
+                self.library.sources.pause(PAUSE).await;
+            }
+            match self.volumes_of(&answer.title).await {
+                Ok(volumes) => answer.volumes = volumes,
+                Err(error) => {
+                    crate::problems::report(format!("Could not read the volumes of a title: {error}"));
+                    return;
+                }
+            }
+        }
+    }
+
+    async fn volumes_of(&self, title: &Ref) -> Result<Option<Volumes>> {
+        let sources = &self.library.sources;
+        let known = known_series(&self.store(), title);
+        let series = match known {
+            Some(series) => Some(series),
+            None => {
+                let series = sources.find_series(&title.0, &self.name_of(title)).await?;
+                sources.pause(PAUSE).await;
+                series
+            }
+        };
+        let Some(series) = series else { return Ok(None) };
+        Ok(sources.series_volumes(series).await?.map(|count| Volumes { series, count }))
+    }
+
+    fn seasons_of(&self, show: Ref, seasons: Vec<(i64, Option<String>)>) -> Answer {
         let name = self.name_of(&show);
         let releases = seasons.into_iter().map(|(number, released)| {
             let key = format!("{}#{number}", show.1);
@@ -91,10 +119,10 @@ impl App {
             };
             Release { key, released, news: Some(news) }
         });
-        (show.clone(), releases.collect())
+        Answer { releases: releases.collect(), title: show.clone(), volumes: None }
     }
 
-    async fn sequels_of(&self, titles: Vec<Ref>, now: DateTime<Utc>) -> Vec<(Ref, Vec<Release>)> {
+    async fn sequels_of(&self, titles: Vec<Ref>, now: DateTime<Utc>) -> Vec<Answer> {
         let places: BTreeSet<String> = titles.iter().map(|(kind, id)| place(kind, id)).collect();
         let mut nodes = Nodes::new();
         self.library.series_titles(&places, &mut nodes).await;
@@ -111,7 +139,7 @@ impl App {
                     let news = self.news_of(&title, sequel, now);
                     Some(Release { key: place, released: node.released.clone(), news })
                 });
-                (title.clone(), releases.collect())
+                Answer { releases: releases.collect(), title: title.clone(), volumes: None }
             })
         });
         read.collect()

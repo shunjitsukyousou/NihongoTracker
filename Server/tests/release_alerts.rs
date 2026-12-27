@@ -49,3 +49,27 @@ async fn tells_when_a_sequel_or_a_season_comes_out() {
     let links: BTreeSet<_> = links.collect();
     assert_eq!(links, BTreeSet::from([("猫2 is out", "/anime/2"), ("Season 2 of 猫の国 is out", "/tv%20show/tvmaze-2")]));
 }
+
+#[tokio::test]
+async fn tells_when_a_volume_comes_out() {
+    let (sources, config) = Sources::start().await;
+    let state = app_with(Store::in_memory().unwrap(), config, Catalogue::in_memory());
+    let app = router(state.clone(), None);
+    add(&app, json!({ "type": "light-novel", "chars": 100, "time": 10, "mediaId": "21" })).await;
+    call(&app, "POST", "/users/media/status", json!({ "type": "light-novel", "mediaId": "21", "status": "completed" })).await;
+    let check = async |day: &str| {
+        state.check_releases(parse_date(&format!("{day}T12:00:00.000Z")).unwrap()).await.unwrap();
+        let store = state.store();
+        store.documents(Kind::Notification).filter_map(|item| Some(item["title"].as_str()?.to_string())).collect::<Vec<_>>()
+    };
+    sources.set_volumes(14);
+    sources.take("");
+    assert!(check("2026-05-01").await.is_empty());
+    assert_eq!(sources.take("/mangaupdates/series/9"), 1, "it finds the novel, not the manga");
+    sources.set_volumes(15);
+    assert!(check("2026-05-02").await.is_empty(), "one check a week");
+    let news = check("2026-05-09").await;
+    assert!(news.len() == 1 && news[0].starts_with("Volume 15 of 猫"), "{news:?}");
+    assert_eq!(sources.take("/mangaupdates/series/search"), 0, "the app keeps the series");
+    assert_eq!(check("2026-05-17").await.len(), 1);
+}
