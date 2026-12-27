@@ -257,6 +257,7 @@
     "notFound": "You did not add this title"
   },
   "programs": {
+    "folderNotFound": "This folder does not exist",
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "A link needs the file name of the program to track it, such as game.exe.",
     "notFound": "No program is linked to this title.",
