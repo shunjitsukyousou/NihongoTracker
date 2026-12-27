@@ -18,6 +18,7 @@ import { TimezoneProvider } from './contexts/TimezoneContext.tsx';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { setupChunkLoadRecoveryListeners } from './utils/chunkRecovery';
 import { installToastDefaults } from './utils/toastDefaults';
+import { installKeptCovers } from './utils/keptCovers';
 import { readScannedCode } from './utils/pairingCode';
 import { loadLocalOwnerFn } from './api/trackerApi';
 import { useUserDataStore } from './store/userData';
@@ -25,6 +26,7 @@ import { useUserDataStore } from './store/userData';
 if (typeof window !== 'undefined') {
   setupChunkLoadRecoveryListeners();
   installToastDefaults();
+  installKeptCovers();
   readScannedCode();
   // A second scan can open in the same tab, which does not load the page again.
   window.addEventListener('hashchange', readScannedCode);

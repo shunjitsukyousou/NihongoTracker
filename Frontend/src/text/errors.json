@@ -111,11 +111,15 @@
   },
   "media": {
     "notFound": "Media not found",
+    "coverNotKept": "This cover is not on the computer",
     "imageFailed": "That image could not be loaded",
     "playlistNotFound": "Playlist not found, or it is empty",
+    "noOwnCover": "This title has no cover of your own.",
     "nicknameLimit": "A title can have {{count}} nicknames of {{length}} characters",
+    "igdbKey": "IGDB needs a key to read this game. Add it in Settings, This computer.",
     "googleBooksKey": "Google Books refused the search. Add a free key in Settings, This computer.",
     "sourceUnavailable": "A media source did not answer. Try again later.",
+    "updateExpired": "This took too long. Open the update again.",
     "videoNotFound": "Video not found",
     "youtubeUnavailable": "YouTube did not answer. Try again later, or add a key in Settings, This computer."
   },
@@ -243,6 +247,13 @@
     "notFound": "Phone not found",
     "portFailed": "Port {{port}} is in use by another program",
     "wrongCode": "This code is not valid. Show a new code on the computer."
+  },
+  "ownTitle": {
+    "hasLogs": "Move or delete the logs of this title first",
+    "invalidLength": "Enter a whole number above 0",
+    "invalidType": "Only a visual novel or a book can be added by hand",
+    "nameRequired": "Enter a name with at most {{max}} characters",
+    "notFound": "You did not add this title"
   },
   "programs": {
     "invalidPath": "Enter the full path of the program or a link.",

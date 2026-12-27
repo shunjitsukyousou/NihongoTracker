@@ -13,8 +13,8 @@ use crate::level_picks::{self, LISTENING, MAX_BONUS_PERCENT, READING};
 use crate::library::{Limits, SEARCHABLE};
 use crate::log::Category;
 use crate::sources::vndb::BrowseFilter;
-use crate::store::{Change, Kind};
-use crate::{languages, taste};
+use crate::store::{Change, Kind, Store};
+use crate::{covers, languages, taste};
 use crate::xp::{round, JITEN_MAX};
 
 const MAX_GENRES: usize = 5;
@@ -51,6 +51,12 @@ fn types_of(params: &Params, allowed: &[&'static str]) -> Vec<&'static str> {
     let wanted = list(params, "types");
     let types: Vec<&str> = allowed.iter().copied().filter(|kind| wanted.contains(kind)).collect();
     if types.is_empty() { allowed.to_vec() } else { types }
+}
+
+/// Shows the own covers in an answer with cards in `items`.
+fn with_covers(store: &Store, mut answer: Value) -> Json<Value> {
+    answer["items"].as_array_mut().into_iter().flatten().for_each(|media| covers::apply_to_card(store, media));
+    Json(answer)
 }
 
 pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
@@ -100,7 +106,8 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         Some(media::find(&app, &filters.types, &text, language, limits).await)
     };
     let catalogue = app.library.catalogue.snapshot();
-    Ok(Json(browse::browse(&app.store(), &catalogue, &filters, found.as_ref(), Utc::now())))
+    let store = app.store();
+    Ok(with_covers(&store, browse::browse(&store, &catalogue, &filters, found.as_ref(), Utc::now())))
 }
 
 pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
@@ -140,7 +147,8 @@ pub async fn level(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Va
         limit: params.count("limit", 12).clamp(1, 30),
     };
     let catalogue = app.library.catalogue.snapshot();
-    Json(level_picks::recommend(&app.store(), &catalogue, category, &filters, Utc::now()))
+    let store = app.store();
+    with_covers(&store, level_picks::recommend(&store, &catalogue, category, &filters, Utc::now()))
 }
 
 /// Titles that share features with the logged ones.
@@ -176,7 +184,8 @@ pub async fn taste(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     let ids: Vec<&str> = history.iter().map(|(id, _)| id.as_str()).collect();
     let liked = app.library.features(kind, &ids).await;
     let catalogue = app.library.catalogue.snapshot();
-    Ok(Json(taste::recommend(&app.store(), &catalogue, kind, &history, &liked, &filters)))
+    let store = app.store();
+    Ok(with_covers(&store, taste::recommend(&store, &catalogue, kind, &history, &liked, &filters)))
 }
 
 fn invalid_title() -> ApiError {

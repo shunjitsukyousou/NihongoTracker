@@ -33,7 +33,7 @@ import {
 } from '../cards';
 import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
-import { shrinkPhoto } from '../../stem/photos';
+import { shrinkPhoto } from '../../utils/photos';
 
 interface QuizDeckModalProps {
   channel: QuizChannel;

@@ -117,6 +117,72 @@ export async function setNicknamesFn(type: string, mediaId: string, nicknames: s
   return (await api.put<{ nicknames: string[] }>(`media/${type}/${mediaId}/nicknames`, { nicknames })).data.nicknames;
 }
 
+type TitleCover = Pick<IMediaDocument, 'contentImage' | 'isAdult' | 'isAdultImage' | 'sourceCover'>;
+
+/** Replaces the cover of a title with a picture that `shrinkPhoto` made. */
+export async function setCoverFn(type: string, mediaId: string, picture: Blob, isAdult: boolean) {
+  const { data } = await api.put<TitleCover>(`media/${type}/${mediaId}/cover`, picture, {
+    params: { adult: isAdult },
+    headers: { 'Content-Type': picture.type },
+  });
+  return data;
+}
+
+export async function markCoverFn(type: string, mediaId: string, isAdult: boolean) {
+  return (await api.patch<TitleCover>(`media/${type}/${mediaId}/cover`, { isAdult })).data;
+}
+
+export interface TitleChange {
+  field: string;
+  old: unknown;
+  new: unknown;
+}
+
+export interface TitleUpdate {
+  /** False when the source does not have the title anymore. */
+  found: boolean;
+  changes: TitleChange[];
+  /** The status that a new length gives, or null when it stays. */
+  status: 'completed' | 'in_progress' | null;
+  /** The characters that Jiten counts. The app does not save them. */
+  characters: { old: number | null; new: number | null } | null;
+}
+
+/** Reads a title from its source again, without a change of the saved one. */
+export async function previewTitleUpdateFn(type: string, mediaId: string) {
+  return (await api.get<TitleUpdate>(`media/${type}/${mediaId}/update`)).data;
+}
+
+/** Saves what the last preview showed. */
+export async function saveTitleUpdateFn(type: string, mediaId: string) {
+  await api.post(`media/${type}/${mediaId}/update`);
+}
+
+/** What the owner types for a title that no source has. Null means unknown. */
+export interface OwnTitleValues {
+  name: string;
+  characters: number | null;
+  pageCount: number | null;
+  language: string;
+}
+
+export async function addOwnTitleFn(type: string, values: OwnTitleValues) {
+  return (await api.post<IMediaDocument>('own-titles', { type, ...values })).data;
+}
+
+export async function changeOwnTitleFn(mediaId: string, values: OwnTitleValues) {
+  return (await api.put<IMediaDocument>(`own-titles/${mediaId}`, values)).data;
+}
+
+export async function deleteOwnTitleFn(mediaId: string) {
+  await api.delete(`own-titles/${mediaId}`);
+}
+
+/** Goes back to the cover of the source. */
+export async function resetCoverFn(type: string, mediaId: string) {
+  return (await api.delete<TitleCover>(`media/${type}/${mediaId}/cover`)).data;
+}
+
 export async function getMediaFn(
   mediaId: string,
   mediaType: string,

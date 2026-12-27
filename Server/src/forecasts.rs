@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use serde_json::{json, Value};
 
+use crate::covers;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log};
@@ -235,7 +236,12 @@ fn with_progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let mut plan = plan.clone();
     plan["progress"] = progress(store, &plan, now);
     let title = plan["mediaType"].as_str().zip(plan["mediaId"].as_str());
-    plan["originalLanguage"] = json!(title.and_then(|(kind, id)| languages::to_show(store, kind, id)));
+    let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
+    let cover = title.map(|(kind, id)| covers::current(store, kind, id, &plan["mediaImage"]));
+    plan["originalLanguage"] = json!(language);
+    if let Some(cover) = cover.filter(Value::is_string) {
+        plan["mediaImage"] = cover;
+    }
     plan
 }
 
@@ -341,6 +347,19 @@ pub fn update(store: &mut Store, plan_id: &str, body: &Value, media: Option<&Val
     plan["updatedAt"] = json!(date_text(&now));
     store.apply(vec![Change::Put(Kind::Forecast, plan_id.into(), plan.clone())])?;
     Ok(with_progress(store, &plan, now))
+}
+
+/// Gives the plan of a title its new length. A target that the owner typed stays.
+pub fn after_new_length(store: &Store, id: &str, kind: &str, media: &Value) -> Option<Change> {
+    let mut plan = find_of_title(store, id, kind).filter(|plan| plan["targetSource"] == "media")?.clone();
+    let target = target_of(kind, media, None).filter(|target| target.source == "media" && plan["metric"] == target.metric.as_str())?;
+    if plan["targetTotal"].as_f64() == Some(target.total) {
+        return None;
+    }
+    plan["targetTotal"] = number(target.total);
+    plan["episodeDuration"] = json!(target.episode_duration.map(number));
+    plan["updatedAt"] = json!(date_text(&Utc::now()));
+    Some(Change::Put(Kind::Forecast, plan["_id"].as_str()?.into(), plan))
 }
 
 /// Moves the plan of a title when the user cancels a repeat.

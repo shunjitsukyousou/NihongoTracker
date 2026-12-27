@@ -54,6 +54,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import OwnTitleModal from '../components/OwnTitleModal';
 import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from '../components/PlaylistSelectorModal';
@@ -853,6 +854,8 @@ function LogScreen() {
     setIsSuggestionsOpen(false);
   };
 
+  const [addingTitle, setAddingTitle] = useState(false);
+
   const logSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -1422,6 +1425,11 @@ function LogScreen() {
                                     ? 'No YouTube video found. Make sure you entered a valid YouTube URL.'
                                     : 'No results found. You can still create a log with this name.'}
                                 </span>
+                                {(logData.type === 'vn' || logData.type === 'book') && (
+                                  <button type="button" className="btn btn-sm" onClick={() => setAddingTitle(true)}>
+                                    Add the title by hand
+                                  </button>
+                                )}
                               </div>
                             )}
                         </div>
@@ -2090,6 +2098,15 @@ function LogScreen() {
         </div>
 
         <UnsavedChangesGuard dirty={hasDraft && !isLogCreating} />
+
+        {addingTitle && (
+          <OwnTitleModal
+            initialName={logData.mediaName}
+            initialType={logData.type ?? undefined}
+            onClose={() => setAddingTitle(false)}
+            onSaved={handleSuggestionClick}
+          />
+        )}
 
         <PlaylistSelectorModal
           isOpen={playlistModalOpen}

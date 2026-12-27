@@ -1,5 +1,5 @@
-//! The pictures of the owner: the avatar, the banner, the photos of STEM exercises, and the images of quiz
-//! cards. Each upload gets a new name and never changes, so browsers can keep the files, and the sync and
+//! The pictures of the owner: the avatar, the banner, the photos of STEM exercises, the own covers of titles, and
+//! the images of quiz cards. Each upload gets a new name and never changes, so browsers can keep the files, and the sync and
 //! the backups copy each one only once. The audio of quiz cards is here too (`quiz_files.rs`).
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -29,7 +29,7 @@ const TYPES: [(&str, &str); 5] = [
 
 /// The folders whose files the records of the app name. `forget_unused` deletes a file of them when no
 /// record names it anymore. The profile deletes its own files at once.
-const NAMED_BY_RECORDS: [&str; 3] = ["exercises", QUIZ_IMAGES, QUIZ_AUDIO];
+const NAMED_BY_RECORDS: [&str; 4] = ["exercises", "covers", QUIZ_IMAGES, QUIZ_AUDIO];
 pub const QUIZ_IMAGES: &str = "quiz";
 /// The audio of the quizzes stays on this computer, so the sync and the backups leave it out.
 pub const QUIZ_AUDIO: &str = "quiz-audio";
@@ -198,10 +198,10 @@ pub fn photo_extension(bytes: &[u8]) -> Result<&'static str> {
     photo_type(bytes).map(extension_of)
 }
 
-/// Saves a photo of an exercise and returns its address.
-pub fn save_photo(folder: &Path, bytes: &[u8]) -> Result<String> {
+/// Saves a photo as `name`, such as `exercise` or `cover`, and returns its address. The content decides the type.
+pub fn save_photo(folder: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     let mime = photo_type(bytes)?;
-    save(folder, "exercise", &File { mime: mime.into(), bytes: bytes.to_vec() })
+    save(folder, name, &File { mime: mime.into(), bytes: bytes.to_vec() })
 }
 
 /// Saves a file in the folder of its kind, such as `avatars` for `avatar`, and returns its address.

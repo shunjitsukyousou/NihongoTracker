@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { checkAnki, checkBackup, checkBackupCopy, checkPhone, checkSource, checkSync } from './checkUp';
+import { checkAnki, checkBackup, checkBackupCopy, checkCovers, checkPhone, checkSource, checkSync } from './checkUp';
 
 const same = (text: string) => text;
 const sync = { connected: true, repository: 'me/data', lastSyncAt: 'today', lastError: null, pending: 0, syncing: false };
@@ -21,6 +21,12 @@ test('a failed copy of the backup is a problem of its own', () => {
   expect(checkBackupCopy({ ...copy, problem: 'The folder is not there' }, same)).toMatchObject({
     state: 'problem', text: 'The folder is not there. The newest copy is from 2026-12-20.',
   });
+});
+
+test('counts the covers on the computer', () => {
+  expect(checkCovers({ wanted: 0, kept: 0 }).text).toBe('No title has a cover from the internet yet.');
+  expect(checkCovers({ wanted: 9, kept: 4 }).text).toBe('4 of 9 covers are on this computer. The app loads the others slowly.');
+  expect(checkCovers({ wanted: 1, kept: 1 })).toEqual({ state: 'ok', text: '1 of 1 cover is on this computer.' });
 });
 
 test('a part that the owner does not use is off, not broken', () => {

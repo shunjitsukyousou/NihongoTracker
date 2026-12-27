@@ -1,5 +1,5 @@
 import type { IAnkiOverview } from '../api/ankiApi';
-import type { BackupCopyStatus, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
+import type { BackupCopyStatus, KeptCovers, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
 import type { IPhoneAccess } from '../api/phoneApi';
 import type { ISyncStatus } from '../api/syncApi';
 import { plural } from './plural';
@@ -37,6 +37,12 @@ export function checkBackupCopy(copy: BackupCopyStatus | null, dayText: Format):
       help: 'Connect the drive, or choose another folder in the settings. The app tries again each hour.',
     };
   return { state: 'ok', text: last };
+}
+
+export function checkCovers({ wanted, kept }: KeptCovers): Check {
+  if (!wanted) return { state: 'ok', text: 'No title has a cover from the internet yet.' };
+  const text = `${kept} of ${wanted} ${plural(wanted, 'cover is', 'covers are')} on this computer.`;
+  return { state: 'ok', text: kept < wanted ? `${text} The app loads the others slowly.` : text };
 }
 
 export function checkSync(status: ISyncStatus, ago: Format): Check {

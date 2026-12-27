@@ -326,7 +326,7 @@ async fn run_languages<R: Remote>(
         }
     }
     let received = receive(store, remote, files, &device).await?;
-    let pictures = profile_pictures(&lock(store));
+    let pictures = pictures_of(&lock(store));
     sync_pictures(uploads, remote, files, pictures).await?;
     let sent = send(store, remote, &device).await?;
     Ok(Report { received, sent })
@@ -402,9 +402,11 @@ pub(crate) async fn send<S: Records, R: Remote>(store: &Mutex<S>, remote: &R, de
     Ok(sent)
 }
 
-fn profile_pictures(store: &Store) -> Vec<String> {
+/// The pictures that the records of the languages name.
+fn pictures_of(store: &Store) -> Vec<String> {
     let owner = crate::user::owner(store);
-    ["avatar", "banner"].iter().filter_map(|field| owner[field].as_str().map(String::from)).collect()
+    let profile = ["avatar", "banner"].iter().filter_map(|field| owner[field].as_str().map(String::from));
+    profile.chain(crate::covers::pictures(store)).collect()
 }
 
 /// Copies the pictures that the records name, in the direction where one is missing. Upload names are
@@ -793,7 +795,7 @@ mod tests {
         use tower::ServiceExt;
         async fn call(stem: &Stem, uploads: &Path, method: &str, path: &str, body: impl Into<Body>) -> Value {
             let folder = uploads.to_path_buf();
-            let save = move |bytes: &[u8]| uploads::save_photo(&folder, bytes);
+            let save = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
             let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), save);
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let response = app.oneshot(request.body(body.into()).unwrap()).await.unwrap();

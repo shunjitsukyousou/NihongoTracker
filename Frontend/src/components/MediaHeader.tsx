@@ -43,7 +43,11 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { isOwnTitle } from '../utils/ownTitles';
 import { repeatingLabel } from '../utils/repeats';
+import OwnTitleActions from './OwnTitleActions';
+import TitleCover from './TitleCover';
+import TitleUpdate from './TitleUpdate';
 import TitleNicknames from './TitleNicknames';
 import TitleRepeats from './TitleRepeats';
 
@@ -445,6 +449,11 @@ export default function MediaHeader() {
     ? (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
       user?.settings?.blurAdultContent
     : false;
+  // The banner comes from the source, also when the cover does not.
+  const bannerSource = media?.sourceCover ?? media;
+  const shouldBlurBanner =
+    (media?.type === 'vn' ? bannerSource?.isAdultImage : bannerSource?.isAdult) &&
+    user?.settings?.blurAdultContent;
 
   return (
     <div className="flex flex-col justify-center bg-base-200 text-base-content">
@@ -579,7 +588,7 @@ export default function MediaHeader() {
       <div
         className={`h-48 sm:h-64 md:h-96 w-full bg-cover bg-center bg-no-repeat ${
           isLoadingMedia ? 'skeleton' : ''
-        } ${shouldBlur ? 'blur-sm' : ''}`}
+        } ${shouldBlurBanner ? 'blur-sm' : ''}`}
         style={{
           backgroundImage: `url(${!isLoadingMedia ? media?.coverImage : ''})`,
           backgroundColor: averageColor,
@@ -660,6 +669,8 @@ export default function MediaHeader() {
                     </button>
                   )}
                   {user && media && <TitleNicknames media={media} />}
+                  {user && media && <TitleCover media={media} />}
+                  {user && media && (isOwnTitle(media.contentId) ? <OwnTitleActions media={media} /> : <TitleUpdate media={media} />)}
                   {/* YouTube channels have no status */}
                   {media?.type === 'video' && (
                     <button

@@ -49,6 +49,7 @@ use crate::catalogue::Catalogue;
 use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
+use crate::kept_covers;
 use crate::library::{Library, Ref};
 use crate::notices::Notifier;
 use crate::presence::Presence;
@@ -200,6 +201,7 @@ impl App {
         self.start_sync();
         self.start_repairs();
         self.start_backups();
+        self.keep_covers();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -223,6 +225,25 @@ impl App {
             loop {
                 app.refresh_catalogue().await;
                 tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+            }
+        });
+    }
+
+    /// Loads the covers that this computer does not have, slowly.
+    fn keep_covers(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            let folder = kept_covers::folder(&app.uploads);
+            let mut missed = kept_covers::Missed::default();
+            tokio::time::sleep(FIRST_COVERS).await;
+            loop {
+                let wanted = kept_covers::wanted(&app.store());
+                let images = &app.images;
+                let download = |address: String| async move { images.download(&address).await };
+                if let Err(error) = kept_covers::update(&folder, &wanted, &mut missed, COVER_PAUSE, download).await {
+                    crate::problems::report(format!("Could not keep the covers on this computer: {error}"));
+                }
+                tokio::time::sleep(COVER_INTERVAL).await;
             }
         });
     }
@@ -309,11 +330,12 @@ impl App {
         self.stem.forget_deleted_logs(now)
     }
 
-    /// Deletes the files that no exercise and no quiz had for 30 days.
+    /// Deletes the files that no exercise, title, or quiz had for 30 days.
     pub fn forget_unused_pictures(&self, today: chrono::NaiveDate) -> Result<()> {
         let Some(mut in_use) = self.stem.pictures() else { return Ok(()) };
         let mut store = self.store();
         in_use.extend(crate::quiz_files::in_use(&store));
+        in_use.extend(crate::covers::pictures(&store));
         uploads::forget_unused(&mut store, &self.uploads, &in_use, today)
     }
 
@@ -560,6 +582,13 @@ fn images(folder: &FilePath) -> Router<App> {
     Router::new().nest_service(uploads::URL, files)
 }
 
+/// The start of the app has more important requests.
+const FIRST_COVERS: Duration = Duration::from_secs(60);
+/// The time between two looks for missing covers.
+const COVER_INTERVAL: Duration = Duration::from_secs(5 * 60);
+/// The time between two downloads, so the hosts of the covers get few requests.
+const COVER_PAUSE: Duration = Duration::from_secs(2);
+
 /// A deck can have thousands of cards.
 const MAX_QUIZ_BYTES: usize = 16 * 1024 * 1024;
 
@@ -658,9 +687,21 @@ fn api() -> Router<App> {
         .route("/media/youtube/playlist", get(media::youtube_playlist))
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
+        .route("/media/utils/kept-cover", get(media::kept_cover))
+        .route("/media/covers/kept", get(media::kept_covers))
         .route("/media/{type}/{id}", get(media::read))
+        .route("/media/{type}/{id}/update", get(media::preview_update).post(media::save_update))
+        .route("/own-titles", post(media::add_own_title))
+        .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
+        .route(
+            "/media/{type}/{id}/cover",
+            put(media::set_cover)
+                .patch(media::mark_cover)
+                .delete(media::reset_cover)
+                .layer(DefaultBodyLimit::max(uploads::MAX_BYTES)),
+        )
         .route("/media-recommendations/level", get(discover::level))
         .route("/media-recommendations/level/dismissals", post(discover::hide))
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
@@ -759,7 +800,7 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     let own = app.clone();
     let before_many = move |logs| own.back_up_before(&own.store(), logs);
     let folder = app.uploads.clone();
-    let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, bytes);
+    let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
     Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture)))
 }
 

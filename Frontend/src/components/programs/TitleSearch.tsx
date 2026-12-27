@@ -1,7 +1,8 @@
 import FailedSources from '../FailedSources';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
+import OwnTitleModal from '../OwnTitleModal';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
 import DropdownSelect from '../ui/DropdownSelect';
@@ -59,6 +60,7 @@ export default function TitleSearch({
   const [type, setType] = useState<SearchType>(types.find(({ value }) => value === initialType)?.value ?? 'vn');
   const [text, setText] = useState(query);
   const [search, setSearch] = useState(query.trim());
+  const [adding, setAdding] = useState(false);
   const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
 
   useEffect(() => {
@@ -140,6 +142,15 @@ export default function TitleSearch({
       ) : search ? (
         <p className="text-sm text-base-content/70">{emptyText}</p>
       ) : null}
+      {search && !results.isFetching && (type === 'vn' || type === 'book') && (
+        <Button appearance="ghost" size="sm" disabled={disabled} onClick={() => setAdding(true)}>
+          <Plus className="size-4" />
+          Add a title by hand
+        </Button>
+      )}
+      {adding && (
+        <OwnTitleModal initialName={search} initialType={type} onClose={() => setAdding(false)} onSaved={onPick} />
+      )}
     </div>
   );
 }

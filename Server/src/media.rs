@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{json, Map, Value};
 
+use crate::covers;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::Ref;
@@ -74,7 +75,7 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
 }
 
 /// The titles of the list statuses, media lists, favorites, texthooker sessions, forecasts,
-/// and nicknames.
+/// nicknames, and own covers.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
@@ -85,7 +86,8 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let sessions = store.documents(Kind::TextSession).filter_map(|session| reference(session, "mediaType", "mediaId"));
     let forecasts = store.documents(Kind::Forecast).filter_map(|plan| reference(plan, "mediaType", "mediaId"));
     let nicknames = store.documents(Kind::Nicknames).filter_map(nicknames::title_of);
-    statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).collect()
+    let covers = store.documents(Kind::Cover).filter_map(covers::title_of);
+    statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).chain(covers).collect()
 }
 
 /// The person who wrote a review or a comment.

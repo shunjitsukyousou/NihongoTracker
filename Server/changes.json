@@ -2,6 +2,10 @@
   {
     "version": "1.1.2",
     "changes": [
+      "Give a title a cover of your own, with the button Change cover on its page. You can go back to the original one.",
+      "Add a visual novel or a book that no source has, from the search (Ctrl+K) or the log form.",
+      "Update the cover, the length, and the episodes of a title from its source, with the button Update info on its page.",
+      "The covers of your titles show without internet too, also on the phone.",
       "Put images and audio on quiz cards, from your files, a CSV file, or an export of Anki. Images sync, and audio stays on the computer where you add it, also without a backup.",
       "Choose the columns of a CSV file for the question, the answers, and the note of a quiz.",
       "Stopping a quiz counts the question on the screen as missed.",

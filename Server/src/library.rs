@@ -13,6 +13,7 @@ use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::languages;
 use crate::media::names;
+use crate::own_titles::is_own;
 use crate::sources::vndb::BrowseFilter;
 use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
 use crate::store::media_type;
@@ -92,6 +93,8 @@ pub struct Library {
     pub catalogue: Catalogue,
     searches: Expiring<Found>,
     titles: Expiring<Value>,
+    /// The answers that the owner sees before the update of a title.
+    updates: Expiring<Value>,
     /// Titles that no source has, or that failed a moment ago.
     missing: Expiring<()>,
     details: Expiring<Option<Arc<Value>>>,
@@ -112,6 +115,7 @@ fn key(kind: &str, id: &str) -> String {
 /// Whether the source of a title gives its original language.
 pub fn has_language(kind: &str, id: &str) -> bool {
     match kind {
+        _ if is_own(id) => false,
         "anime" | "movie" | "manga" | "light-novel" | "vn" | "tv show" => true,
         "book" => open_library::work_id(id).is_none(),
         _ => jiten::deck_id(id).is_some(),
@@ -198,6 +202,7 @@ impl Library {
             catalogue,
             searches: Expiring::new(MAX_ENTRIES),
             titles: Expiring::new(MAX_ENTRIES),
+            updates: Expiring::new(MAX_ENTRIES),
             missing: Expiring::new(MAX_ENTRIES),
             details: Expiring::new(MAX_ENTRIES),
             unanswered: Expiring::new(MAX_ENTRIES),
@@ -336,7 +341,10 @@ impl Library {
         for media in own {
             let score = match_score(text, &media);
             if score > 0.0 && seen.insert(key(media_type(&media), media["contentId"].as_str().unwrap_or_default())) {
-                twins.add(&media);
+                // The owner moves the logs of an own title when a source has the work, so the search shows both.
+                if !is_own(media["contentId"].as_str().unwrap_or_default()) {
+                    twins.add(&media);
+                }
                 results.push((score + OWN_BONUS, media));
             }
         }
@@ -375,6 +383,7 @@ impl Library {
             return sources.jiten_title(kind, id).await;
         }
         match kind {
+            _ if is_own(id) => Ok(None),
             "anime" | "movie" | "manga" | "light-novel" => {
                 Ok(sources.anilist_titles(kind, &[id]).await?.into_iter().next())
             }
@@ -409,6 +418,38 @@ impl Library {
             None => self.missing.set(key, (), KEEP),
         }
         Ok(media)
+    }
+
+    /// Asks the source of a title again, also when an answer is in memory. An error stays an error, because
+    /// the catalogue can be older than the saved title.
+    pub async fn read_again(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+        // Without its key, IGDB gives nothing, which looks like a title that it does not have.
+        if id.starts_with("igdb-") && self.sources.config.igdb_keys.is_none() {
+            return Err(ApiError::new("media.igdbKey", 502, "IGDB needs a key"));
+        }
+        let media = self.fetch(kind, id).await?;
+        if let Some(media) = &media {
+            self.titles.set(key(kind, id), media.clone(), KEEP);
+            self.updates.set(key(kind, id), media.clone(), KEEP);
+        }
+        Ok(media)
+    }
+
+    /// The last answer of `read_again`, so the owner saves exactly what the page showed.
+    pub fn update_of(&self, kind: &str, id: &str) -> Option<Value> {
+        self.updates.get(&key(kind, id))
+    }
+
+    /// Reads the details of Jiten again. Gives the old and the new number of characters, or `None` when
+    /// they are equal or Jiten did not answer.
+    pub async fn characters_again(&self, kind: &str, id: &str, media: &Value) -> Option<(Option<i64>, Option<i64>)> {
+        let count = |detail: &Value| detail["mainDeck"]["characterCount"].as_i64().filter(|count| *count > 0);
+        let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
+        let old = self.details.get(&key)?;
+        let new = self.sources.jiten_detail(kind, id, media).await.ok()?.map(Arc::new);
+        self.details.set(key, new.clone(), if new.is_some() { KEEP_DETAILS } else { KEEP });
+        let counts = (old.as_deref().and_then(count), new.as_deref().and_then(count));
+        (counts.0 != counts.1).then_some(counts)
     }
 
     /// Reads many titles with few requests. Titles that no source gives are not in the result.
@@ -472,6 +513,9 @@ impl Library {
 
     /// The same details, or an error when Jiten did not answer.
     pub async fn jiten_answer(&self, kind: &str, id: &str, media: &Value) -> Result<Option<Arc<Value>>> {
+        if is_own(id) {
+            return Ok(None);
+        }
         let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
         let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
         if let Some(detail) = self.details.get(&key) {
@@ -548,6 +592,9 @@ impl Library {
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if is_own(vn_id) {
+            return Ok(Arc::default());
+        }
         if let Some(characters) = self.characters.get(vn_id) {
             return Ok(characters);
         }

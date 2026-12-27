@@ -8,10 +8,13 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::cache::Cache;
+use crate::covers;
 use crate::error::Result;
 use crate::languages;
+use crate::library::Ref;
 use crate::log::{date_text, Log, ANKI};
 use crate::media;
+use crate::own_titles;
 use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
@@ -120,6 +123,10 @@ pub enum Kind {
     MediaList,
     /// The nicknames of a title. Its ID is `<type>:<contentId>`.
     Nicknames,
+    /// The own cover of a title. Its ID is `<type>:<contentId>`. See `covers.rs`.
+    Cover,
+    /// A title that the owner added by hand. Its ID is the one of the title. See `own_titles.rs`.
+    OwnTitle,
     /// A title that the recommendations must not show.
     HiddenRecommendation,
     /// A texthooker session without its lines. Its ID is the one of the title, or `session-...`.
@@ -153,9 +160,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 24] = [
+    const ALL: [Kind; 26] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
-        Kind::Nicknames, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
+        Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport,
     ];
@@ -191,6 +198,8 @@ impl Kind {
             Kind::MediaStatus => "mediaStatus",
             Kind::MediaList => "mediaList",
             Kind::Nicknames => "nicknames",
+            Kind::Cover => "cover",
+            Kind::OwnTitle => "ownTitle",
             Kind::HiddenRecommendation => "hiddenRecommendation",
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",
@@ -424,6 +433,17 @@ impl Store {
     }
 
     fn read_all(&mut self) -> Result<()> {
+        self.read_tables()?;
+        let own: Vec<String> = self.document_ids(Kind::OwnTitle).map(String::from).collect();
+        own.iter().for_each(|id| self.show_own_title(id));
+        // The cache can still show the covers of the data before a restore.
+        self.media.values_mut().flatten().chain(self.cache.all_mut()).for_each(covers::remove);
+        let titles: Vec<Ref> = self.documents(Kind::Cover).filter_map(covers::title_of).collect();
+        titles.iter().for_each(|(kind, id)| self.show_cover(kind, id));
+        Ok(())
+    }
+
+    fn read_tables(&mut self) -> Result<()> {
         let mut rows = self.db.prepare("SELECT body FROM logs")?;
         for body in rows.query_map([], |row| row.get::<_, String>(0))? {
             let log: Log = serde_json::from_str(&body?)?;
@@ -450,13 +470,64 @@ impl Store {
         Ok(())
     }
 
+    /// Shows the right cover on a title in the memory: the one of the owner, or the one of its source.
+    fn show_cover(&mut self, kind: &str, id: &str) {
+        let record = self.documents.get(&(Kind::Cover, covers::key(kind, id)));
+        let stored = self.media.get_mut(id).into_iter().flatten().filter(|media| media_type(media) == kind);
+        for media in stored.chain(self.cache.get_mut(id, kind)) {
+            match record {
+                Some(record) => covers::show(media, record),
+                None => covers::remove(media),
+            }
+        }
+    }
+
+    /// Puts a title of the owner between the logged titles, or takes a deleted one away.
+    fn show_own_title(&mut self, id: &str) {
+        match self.document(Kind::OwnTitle, id).cloned() {
+            Some(title) => self.media.insert(id.into(), vec![title]),
+            None => self.media.remove(id),
+        };
+    }
+
     /// Saves all changes or none of them.
     pub fn apply(&mut self, changes: Vec<Change>) -> Result<()> {
+        // A log that comes back brings its title, and a title of the owner is a record of its own.
+        let changes = changes.into_iter().map(|change| match change {
+            Change::PutMedia(media) => match media["contentId"].as_str().filter(|id| own_titles::is_own(id)).map(String::from) {
+                Some(id) if self.document(Kind::OwnTitle, &id).is_none() => {
+                    Change::Put(Kind::OwnTitle, id, covers::without(media))
+                }
+                _ => Change::PutMedia(media),
+            },
+            other => other,
+        });
+        let changes: Vec<Change> = changes.collect();
         let stamps = self.journal_entries(&changes, false);
         self.save(changes, stamps)
     }
 
-    fn save(&mut self, changes: Vec<Change>, stamps: Vec<Stamp>) -> Result<()> {
+    fn save(&mut self, mut changes: Vec<Change>, stamps: Vec<Stamp>) -> Result<()> {
+        // The record of an own title is the title, so it needs no copy.
+        changes.retain(|change| match change {
+            Change::PutMedia(media) => media["contentId"].as_str().is_none_or(|id| self.document(Kind::OwnTitle, id).is_none()),
+            _ => true,
+        });
+        let (mut shown, mut own) = (Vec::new(), Vec::new());
+        for change in &mut changes {
+            match change {
+                Change::Put(Kind::OwnTitle, id, _) | Change::Delete(Kind::OwnTitle, id) => own.push(id.clone()),
+                Change::DeleteMedia(id) if own_titles::is_own(id) => own.push(id.clone()),
+                Change::PutMedia(media) => {
+                    covers::remove(media);
+                    shown.extend(media["contentId"].as_str().map(|id| (media_type(media).to_string(), id.to_string())));
+                }
+                Change::Put(Kind::Cover, key, _) | Change::Delete(Kind::Cover, key) => {
+                    shown.extend(key.split_once(':').map(|(kind, id)| (kind.to_string(), id.to_string())));
+                }
+                _ => {}
+            }
+        }
         let tx = self.db.transaction()?;
         for stamp in &stamps {
             tx.prepare_cached("INSERT OR REPLACE INTO sync_stamps (key, stamp) VALUES (?1, ?2)")?
@@ -512,14 +583,23 @@ impl Store {
                 lines.retain(|line| !line["id"].as_str().is_some_and(|id| ids.contains(id)));
             }
         }
+        for id in own {
+            self.show_own_title(&id);
+            removed.retain(|title: &Value| title["contentId"] != id.as_str());
+            shown.extend(self.media.get(&id).into_iter().flatten().map(|title| (media_type(title).to_string(), id.clone())));
+        }
         if !removed.is_empty() {
             let saved = media::saved(self);
             let is_saved = |title: &Value| {
                 let id = title["contentId"].as_str().unwrap_or_default();
                 saved.contains(&(media_type(title).to_string(), id.to_string()))
             };
-            removed.into_iter().filter(is_saved).for_each(|title| self.cache.put(title));
+            for title in removed.into_iter().filter(is_saved) {
+                shown.extend(title["contentId"].as_str().map(|id| (media_type(&title).to_string(), id.to_string())));
+                self.cache.put(covers::without(title));
+            }
         }
+        shown.iter().for_each(|(kind, id)| self.show_cover(kind, id));
         Ok(())
     }
 
@@ -598,8 +678,10 @@ impl Store {
 
     /// Keeps a title that has no log in the cache.
     pub fn keep(&mut self, title: Value) {
-        if self.title(title["contentId"].as_str().unwrap_or_default(), media_type(&title)).is_none() {
-            self.cache.put(title);
+        let (kind, id) = (media_type(&title).to_string(), title["contentId"].as_str().unwrap_or_default().to_string());
+        if self.title(&id, &kind).is_none() {
+            self.cache.put(covers::without(title));
+            self.show_cover(&kind, &id);
         }
     }
 
@@ -797,15 +879,15 @@ impl Store {
                         Change::PutMedia(media) if same(media) => Some(media),
                         _ => None,
                     });
-                    added.or_else(|| self.media(id, &log.kind)).cloned()
+                    added.or_else(|| self.media(id, &log.kind)).cloned().map(covers::without)
                 });
                 let body = serde_json::to_value(log).ok()?;
                 (log_key(&log.id), serde_json::json!({ "t": "log", "id": log.id, "b": body, "m": title }))
             }
             Change::DeleteLog(id) => (log_key(id), serde_json::json!({ "t": "log", "id": id, "b": null })),
             Change::PutMedia(media) => {
-                let (kind, id) = (media_type(media), media["contentId"].as_str()?);
-                (media_key(kind, id), serde_json::json!({ "t": "media", "type": kind, "id": id, "b": media }))
+                let (kind, id) = (media_type(media), media["contentId"].as_str().filter(|id| !own_titles::is_own(id))?);
+                (media_key(kind, id), serde_json::json!({ "t": "media", "type": kind, "id": id, "b": covers::without(media.clone()) }))
             }
             Change::Put(kind, id, body) if kind.syncs() => (
                 document_key(*kind, id),

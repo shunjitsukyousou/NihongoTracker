@@ -1,5 +1,6 @@
 import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
+import OwnTitleModal from './OwnTitleModal';
 import QuickLog from './QuickLog';
 import { getApiErrorMessage } from '../utils/apiError';
 import {
@@ -136,7 +137,7 @@ function MediaResultRow({
       </button>
       <button
         type="button"
-        data-log-title
+        data-own-action
         className="btn btn-sm relative z-10 flex-shrink-0"
         aria-label={`Log ${getMediaDisplayTitle(media)}`}
         onClick={onLog}
@@ -165,6 +166,8 @@ function SearchModal({
   const [keyboardSelectionVisible, setKeyboardSelectionVisible] =
     useState(false);
   const [logging, setLogging] = useState<SearchResultType | null>(null);
+  /** The name for a new title by hand. */
+  const [adding, setAdding] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -340,8 +343,8 @@ function SearchModal({
           );
           break;
         case 'Enter': {
-          // The focused button logs its own row.
-          if ((e.target as Element).closest?.('[data-log-title]')) return;
+          // The focused button has its own action.
+          if ((e.target as Element).closest?.('[data-own-action]')) return;
           e.preventDefault();
           const index = hoveredIndexRef.current ?? selectedIndexRef.current;
           if (results[index]) {
@@ -395,7 +398,16 @@ function SearchModal({
     />
   );
 
-  if (!isOpen) return <>{logForm}</>;
+  const ownTitleForm = adding !== null && (
+    <OwnTitleModal
+      initialName={adding}
+      initialType={mediaTypeFilter}
+      onClose={() => setAdding(null)}
+      onSaved={(media) => navigate(`/${media.type}/${media.contentId}`)}
+    />
+  );
+
+  if (!isOpen) return <>{logForm}{ownTitleForm}</>;
 
   const hasResults = allResults.length > 0;
   const hasQuery = debouncedQuery.trim().length >= 2;
@@ -403,6 +415,7 @@ function SearchModal({
   return (
     <>
     {logForm}
+    {ownTitleForm}
     <dialog
       className="modal modal-bottom sm:modal-middle modal-open"
       onClick={onClose}
@@ -528,6 +541,23 @@ function SearchModal({
                   />
                 );
               })}
+            </div>
+          )}
+
+          {hasQuery && !isSearching && (
+            <div className="border-t border-base-content/5 p-2 text-center">
+              <button
+                type="button"
+                data-own-action
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setAdding(query);
+                  onClose();
+                }}
+              >
+                <Plus className="w-4 h-4" />
+                Add a title by hand
+              </button>
             </div>
           )}
         </div>
