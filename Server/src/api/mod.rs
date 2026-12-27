@@ -112,6 +112,8 @@ pub struct App {
     copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
     breaks: Arc<Mutex<Breaks>>,
+    /// The space of the folders of the games.
+    sizes: Arc<Mutex<crate::disk::Sizes>>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
@@ -154,6 +156,7 @@ impl App {
             copying: Arc::default(),
             tracker: Arc::default(),
             breaks: Arc::default(),
+            sizes: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),

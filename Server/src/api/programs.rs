@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{foreground, game_folders, programs};
+use crate::{disk, foreground, game_folders, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -162,6 +162,49 @@ async fn set_games_folder(State(app): State<App>, Body(body): Body) -> Result<St
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn open_folder(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<StatusCode> {
+    let program = programs::read(&app.store(), &kind, &id).ok_or_else(programs::not_linked)?;
+    programs::open_folder(&program)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// What is on the disk. The sizes come later, so the page asks again while `isCounting`.
+async fn on_disk(State(app): State<App>) -> Json<Value> {
+    let items = disk::items(&app.store());
+    let checked = tokio::task::spawn_blocking(move || {
+        let states = disk::states(&items);
+        (items, states)
+    });
+    let (items, states) = checked.await.unwrap_or_default();
+    app.count_sizes(&disk::folders(&items));
+    let sizes = app.sizes();
+    Json(disk::view(&items, &states, &sizes))
+}
+
+impl App {
+    fn sizes(&self) -> std::sync::MutexGuard<'_, disk::Sizes> {
+        self.sizes.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Counts the folders without a new size, one after another in the background.
+    fn count_sizes(&self, folders: &std::collections::BTreeSet<String>) {
+        let mut sizes = self.sizes();
+        let due = sizes.due(folders);
+        if sizes.is_counting || due.is_empty() {
+            return;
+        }
+        sizes.is_counting = true;
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || {
+            for folder in due {
+                let size = disk::size(std::path::Path::new(&folder));
+                app.sizes().put(folder, size);
+            }
+            app.sizes().is_counting = false;
+        });
+    }
+}
+
 async fn sessions(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     Json(json!(app.tracker().sessions(&store)))
@@ -200,6 +243,8 @@ pub fn routes() -> Router<App> {
         .route("/programs/games", get(games).put(set_games_folder))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
+        .route("/programs/{type}/{id}/open-folder", post(open_folder))
+        .route("/programs/disk", get(on_disk))
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))
