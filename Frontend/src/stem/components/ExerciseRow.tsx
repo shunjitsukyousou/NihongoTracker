@@ -4,7 +4,7 @@ import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import Field from '../../components/ui/Field';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import type { FormRow, RowView } from '../logForm';
+import type { FormRow, RowChange, RowView } from '../logForm';
 import type { NewPhoto } from '../photos';
 import type { TopicTree } from '../topicTree';
 import type { PhotoKind } from '../types';
@@ -25,7 +25,7 @@ interface ExerciseRowProps {
   selected: boolean;
   error?: string;
   onSelect: (selected: boolean, range: boolean) => void;
-  onChange: (change: Partial<FormRow>) => void;
+  onChange: (change: RowChange) => void;
   onRemove: () => void;
 }
 
@@ -54,17 +54,16 @@ export default function ExerciseRow({
     samePlace && row.saved?.source !== 'first' && 'Counts as a review.',
     changesOld && 'This also changes its earlier tries.',
   ].filter(Boolean);
-  const addPhotos = (kind: PhotoKind, files: Blob[]) =>
-    change({
-      photos: [
-        ...row.photos,
-        ...files.map((file): NewPhoto => ({ key: newOperationId(), kind, file, preview: URL.createObjectURL(file) })),
-      ],
-    });
+  const changePhotos = (update: (photos: NewPhoto[]) => NewPhoto[]) =>
+    onChange((current) => ({ ...(view.number ? { number: label } : {}), photos: update(current.photos) }));
+  const addPhotos = (kind: PhotoKind, files: Blob[]) => {
+    const added = files.map((file): NewPhoto => ({ key: newOperationId(), kind, file, preview: URL.createObjectURL(file) }));
+    changePhotos((photos) => [...photos, ...added]);
+  };
   const removePhoto = (key: string) => {
     const photo = row.photos.find((other) => other.key === key);
     if (photo) URL.revokeObjectURL(photo.preview);
-    change({ photos: row.photos.filter((other) => other !== photo) });
+    changePhotos((photos) => photos.filter((other) => other.key !== key));
   };
   const photosOf = (kind: PhotoKind, title: string) => (
     <>

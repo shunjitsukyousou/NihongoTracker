@@ -4,7 +4,8 @@
     "changes": [
       "Put images and audio on quiz cards, from your files, a CSV file, or an export of Anki. Images sync, and audio stays on the computer where you add it, also without a backup.",
       "Choose the columns of a CSV file for the question, the answers, and the note of a quiz.",
-      "Stopping a quiz counts the question on the screen as missed."
+      "Stopping a quiz counts the question on the screen as missed.",
+      "The STEM log form keeps both photos when you add two at almost the same moment."
     ]
   },
   {
