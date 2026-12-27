@@ -1,5 +1,5 @@
 import type { IAnkiOverview } from '../api/ankiApi';
-import type { BackupCopyStatus, KeptCovers, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
+import type { BackupCopyStatus, KeptCovers, ReleaseWatch, SourceCheck, WeeklyBackupStatus } from '../api/checkUpApi';
 import type { IPhoneAccess } from '../api/phoneApi';
 import type { ISyncStatus } from '../api/syncApi';
 import { plural } from './plural';
@@ -43,6 +43,13 @@ export function checkCovers({ wanted, kept }: KeptCovers): Check {
   if (!wanted) return { state: 'ok', text: 'No title has a cover from the internet yet.' };
   const text = `${kept} of ${wanted} ${plural(wanted, 'cover is', 'covers are')} on this computer.`;
   return { state: 'ok', text: kept < wanted ? `${text} The app loads the others slowly.` : text };
+}
+
+export function checkReleases({ watched, waiting, checkedAt }: ReleaseWatch, ago: Format): Check {
+  if (!watched) return { state: 'off', text: 'No finished title can have a sequel or a season that the app finds.' };
+  if (!checkedAt) return { state: 'ok', text: 'The first check comes some minutes after the start of the app.' };
+  const count = `${waiting} ${plural(waiting, 'sequel or season is', 'sequels and seasons are')} not out yet.`;
+  return { state: 'ok', text: `${count} Last check: ${ago(checkedAt)}.` };
 }
 
 export function checkSync(status: ISyncStatus, ago: Format): Check {

@@ -1195,6 +1195,7 @@ export type NotificationType =
   | 'goal_completed'
   | 'streak_lost'
   | 'insights_digest'
+  | 'new_release'
   | 'system';
 
 export type NotificationSectionType = 'activity';

@@ -8,7 +8,7 @@ import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import { buttonClass } from '../components/ui/buttons';
-import { checkSourcesFn, getKeptCoversFn, getWeeklyBackupFn, retryWeeklyBackupFn } from '../api/checkUpApi';
+import { checkSourcesFn, getKeptCoversFn, getReleaseWatchFn, getWeeklyBackupFn, retryWeeklyBackupFn } from '../api/checkUpApi';
 import { getAnkiOverviewFn } from '../api/ankiApi';
 import { getSyncStatusFn, runSyncFn } from '../api/syncApi';
 import { usePhoneAccess } from '../hooks/usePhoneAccess';
@@ -19,6 +19,7 @@ import {
   checkBackupCopy,
   checkCovers,
   checkPhone,
+  checkReleases,
   checkSource,
   checkSync,
   type Check,
@@ -88,6 +89,7 @@ export default function CheckUpScreen() {
   const backup = useQuery({ queryKey: ['weeklyBackup'], queryFn: getWeeklyBackupFn, enabled: isComputer });
   const sync = useQuery({ queryKey: ['syncStatus'], queryFn: getSyncStatusFn, enabled: isComputer });
   const covers = useQuery({ queryKey: ['keptCovers'], queryFn: getKeptCoversFn, enabled: isComputer });
+  const releases = useQuery({ queryKey: ['releaseWatch'], queryFn: getReleaseWatchFn, enabled: isComputer });
   const anki = useQuery({ queryKey: ['anki'], queryFn: getAnkiOverviewFn });
   const sources = useQuery({
     queryKey: ['sourceCheck'],
@@ -117,6 +119,7 @@ export default function CheckUpScreen() {
     sync: isComputer ? resultOf(sync, (status) => checkSync(status, agoText)) : undefined,
     phone: phone.data ? checkPhone(phone.data) : undefined,
     covers: isComputer ? resultOf(covers, checkCovers) : undefined,
+    releases: isComputer ? resultOf(releases, (watch) => checkReleases(watch, agoText)) : undefined,
     anki: resultOf(anki, checkAnki),
   };
   const sourceChecks = (sources.data ?? []).map((source) => ({ ...source, check: checkSource(source) }));
@@ -199,6 +202,7 @@ export default function CheckUpScreen() {
               </CheckRow>
             )}
             {checks.covers !== undefined && <CheckRow name="Covers without internet" check={checks.covers} />}
+            {checks.releases !== undefined && <CheckRow name="New releases of finished titles" check={checks.releases} />}
             <CheckRow name="Anki" check={checks.anki}>
               <Link to="/anki" className={linkClass}>
                 Anki

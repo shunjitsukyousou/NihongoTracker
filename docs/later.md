@@ -125,8 +125,7 @@ The skill map comes first (2026-12-26). It says what the owner knows, what a ski
 
 The page of all titles, and help to choose what to read or watch.
 
-- [ ] **New release alerts:** a notification when a sequel, a new season, or the next volume of a finished title comes out. The page of a title already shows its sequels from AniList and VNDB, so this can start from the same relations as "Next in the series". Those answers have no release date yet, and the app reads them only when the owner opens the page. The app needs a check in the background, such as once a week for each finished title, and a record of what it already told. TVmaze gives the seasons of a show. AniList gives the number of volumes only after a series ends, so new volumes need another source. The alert can also use "Windows reminders".
-  - Needs "Next in the series" first. Goes well with "Windows reminders".
+- [ ] **New volumes:** tell the owner when the next volume of a manga or a light novel comes out. The app already does this for sequels and for the seasons of shows (`Server/src/release_alerts.rs`). AniList gives the number of volumes only after a series ends, so this needs another source with release dates.
 - [ ] **Pick by known words:** use the Anki decks to estimate how much of a title the owner can already read. Today the app reads only deck names and review times from Anki. The coverage fields in `types.d.ts` belong to the answer of Jiten, and nothing uses them.
 
 ### Step 12: The page of a title

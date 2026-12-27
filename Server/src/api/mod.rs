@@ -16,6 +16,7 @@ mod game_saves;
 mod series;
 mod programs;
 mod quizzes;
+mod release_alerts;
 mod repairs;
 mod saved_lines;
 mod settings;
@@ -215,6 +216,7 @@ impl App {
         self.start_save_copies();
         self.start_sync();
         self.start_repairs();
+        self.start_release_alerts();
         self.start_backups();
         self.keep_covers();
         let app = self.clone();
@@ -716,6 +718,7 @@ fn api() -> Router<App> {
         .route("/media/utils/avgcolor", get(media::average_color))
         .route("/media/utils/card-image", get(media::card_image))
         .route("/media/utils/kept-cover", get(media::kept_cover))
+        .route("/releases/watch", get(release_alerts::watch))
         .route("/media/covers/kept", get(media::kept_covers))
         .route("/media/{type}/{id}", get(media::read))
         .route("/media/{type}/{id}/update", get(media::preview_update).post(media::save_update))

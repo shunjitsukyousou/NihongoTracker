@@ -165,19 +165,22 @@ pub enum Kind {
     /// A title that the owner put into a series or took out of one. Its ID is `<type>:<contentId>`. See
     /// `series.rs`.
     SeriesTitle,
+    /// What the owner knows about the releases after a finished title. Its ID is `<type>:<contentId>`. See
+    /// `release_alerts.rs`.
+    ReleaseWatch,
 }
 
 impl Kind {
-    const ALL: [Kind; 29] = [
+    const ALL: [Kind; 30] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
-        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle,
+        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
     /// sessions, texthooker sessions, notifications, and deleted logs belong to one computer. Each computer
-    /// reads the makers of the titles itself.
+    /// reads the makers of the titles itself, and tells about releases itself.
     pub fn syncs(self) -> bool {
         !matches!(
             self,
@@ -191,6 +194,7 @@ impl Kind {
                 | Kind::Notification
                 | Kind::DeletedLog
                 | Kind::TitleMakers
+                | Kind::ReleaseWatch
         )
     }
 
@@ -229,6 +233,7 @@ impl Kind {
             Kind::SavedLine => "savedLine",
             Kind::TitleMakers => "titleMakers",
             Kind::SeriesTitle => "seriesTitle",
+            Kind::ReleaseWatch => "releaseWatch",
         }
     }
 }
