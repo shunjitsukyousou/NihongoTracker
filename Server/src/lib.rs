@@ -63,6 +63,7 @@ pub mod presence;
 pub mod saved_lines;
 pub mod screen;
 pub mod server;
+pub mod releases;
 pub mod rooms;
 pub mod series;
 pub mod settings;

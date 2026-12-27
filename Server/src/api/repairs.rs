@@ -11,9 +11,10 @@ use crate::error::Result;
 use crate::genres;
 use crate::library::{has_language, Ref, FEATURES_AT_ONCE};
 use crate::log::{new_id, Log, DIFFICULTY_PENDING};
+use crate::media::release_year;
 use crate::status::LISTED;
 use crate::store::{media_type, Change, Kind, Store};
-use crate::{makers, status, xp};
+use crate::{makers, releases, status, xp};
 
 const FIRST: Duration = Duration::from_secs(60);
 const INTERVAL: Duration = Duration::from_secs(30 * 60);
@@ -28,7 +29,7 @@ const MAX_FAILURES: usize = 3;
 /// app starts again.
 #[derive(Default)]
 pub(super) struct Asked {
-    languages: BTreeSet<Ref>,
+    details: BTreeSet<Ref>,
     /// The IDs of VNs.
     genres: BTreeSet<String>,
 }
@@ -42,11 +43,13 @@ fn missing_titles(store: &Store) -> Vec<Ref> {
     refs.collect::<BTreeSet<Ref>>().into_iter().collect()
 }
 
-/// The titles from before `originalLanguage`.
-fn titles_without_language(store: &Store, asked: &BTreeSet<Ref>) -> Vec<Ref> {
-    let refs = store.all_known().filter(|media| media["originalLanguage"].is_null()).filter_map(|media| {
-        let reference = (media_type(media).to_string(), media["contentId"].as_str()?.to_string());
-        (has_language(&reference.0, &reference.1) && !asked.contains(&reference)).then_some(reference)
+/// The titles from before `originalLanguage`, or from before their source gave a release year.
+fn titles_without_details(store: &Store, asked: &BTreeSet<Ref>) -> Vec<Ref> {
+    let refs = store.all_known().filter_map(|media| {
+        let (kind, id) = (media_type(media), media["contentId"].as_str()?);
+        let has_no_language = media["originalLanguage"].is_null() && has_language(kind, id);
+        let reference = (has_no_language || releases::is_missing(media, kind, id)).then(|| (kind.to_string(), id.to_string()))?;
+        (!asked.contains(&reference)).then_some(reference)
     });
     refs.collect::<BTreeSet<Ref>>().into_iter().collect()
 }
@@ -88,7 +91,7 @@ impl App {
             }
         }
         self.add_difficulties().await;
-        self.add_languages(&mut asked.languages).await;
+        self.add_details(&mut asked.details).await;
         self.add_genres(&mut asked.genres).await;
         if let Err(error) = self.add_makers().await {
             crate::problems::report(format!("Could not save the makers of a title: {error}"));
@@ -214,9 +217,9 @@ impl App {
         store.apply(changes)
     }
 
-    /// Reads the original language of the titles that the app has from before this field.
-    async fn add_languages(&self, asked: &mut BTreeSet<Ref>) {
-        let titles = titles_without_language(&self.store(), asked);
+    /// Reads the original language and the release year of the titles that the app has without them.
+    async fn add_details(&self, asked: &mut BTreeSet<Ref>) {
+        let titles = titles_without_details(&self.store(), asked);
         for part in titles.chunks(BATCH) {
             let found = self.library.many(part).await;
             // Without any answer, the sources do not work now, so the next repair asks again.
@@ -224,15 +227,22 @@ impl App {
                 continue;
             }
             asked.extend(part.iter().cloned());
-            if let Err(error) = self.save_languages(&found) {
-                crate::problems::report(format!("Could not save the language of a title: {error}"));
+            if let Err(error) = self.save_details(&found) {
+                crate::problems::report(format!("Could not save the details of a title: {error}"));
             }
         }
     }
 
-    fn save_languages(&self, found: &[Value]) -> Result<()> {
+    fn save_details(&self, found: &[Value]) -> Result<()> {
         self.save_titles(found.iter().map(|newer| {
-            let add = |title: &mut Value| title["originalLanguage"].is_null() && add_language(title, newer);
+            let add = |title: &mut Value| {
+                let new_year = release_year(newer).filter(|_| release_year(title).is_none());
+                if let Some(year) = new_year {
+                    title["releaseYear"] = json!(year);
+                }
+                let has_new_language = title["originalLanguage"].is_null() && add_language(title, newer);
+                new_year.is_some() || has_new_language
+            };
             (media_type(newer), newer["contentId"].as_str().unwrap_or_default(), add)
         }))
     }

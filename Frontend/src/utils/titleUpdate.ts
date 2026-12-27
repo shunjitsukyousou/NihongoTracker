@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   pageCount: 'Pages',
   authors: 'Authors',
   publishedDate: 'Published',
+  releaseYear: 'Released',
   airingStartDate: 'First episode',
   airingEndDate: 'Last episode',
   isAdult: 'Adult content',
@@ -29,6 +30,7 @@ export interface ChangeRow {
 function valueText(field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'None';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (field === 'releaseYear') return String(value);
   if (typeof value === 'number') return value.toLocaleString('en-US');
   if (Array.isArray(value)) return value.length ? value.join(', ') : 'None';
   return DATES.includes(field) ? String(value).slice(0, 10) : String(value);

@@ -1,5 +1,6 @@
 //! Compares titles of the live sources with the results of the TypeScript server.
 use crate::common::sources::Sources;
+use nihongotracker::media::release_year;
 use nihongotracker::sources::{anilist, google_books, igdb, jiten, tvmaze, vndb, youtube};
 use nihongotracker::title_match::Wanted;
 use serde_json::{json, Value};
@@ -21,11 +22,17 @@ fn plain(value: &Value) -> Value {
     }
 }
 
-/// The TypeScript server did not know the original language of a title.
+/// The TypeScript server did not know the original language of a title, and it saved no year for the
+/// manga and the light novels of AniList.
 fn check(found: &Value, expected: &Value) {
     let mut found = found.clone();
     let titles = if found.is_array() { found.as_array_mut().unwrap().iter_mut().collect() } else { vec![&mut found] };
-    titles.into_iter().filter_map(Value::as_object_mut).for_each(|title| drop(title.remove("originalLanguage")));
+    for title in titles.into_iter().filter_map(Value::as_object_mut) {
+        title.remove("originalLanguage");
+        if title.get("type").is_some_and(|kind| kind == "manga" || kind == "light-novel") {
+            title.remove("releaseYear");
+        }
+    }
     assert_eq!(plain(&found), plain(expected));
 }
 
@@ -67,6 +74,14 @@ fn titles_are_the_same() {
         let row = &rows(name)[0];
         check(&row["items"].as_array().unwrap().iter().filter_map(convert).collect(), &row["found"]);
     }
+}
+
+#[test]
+fn reads_the_release_year() {
+    let found = |media: Value| release_year(&anilist::convert(&media));
+    assert_eq!(found(json!({ "id": 1, "type": "MANGA", "format": "MANGA", "startDate": { "year": 1997, "month": 7 } })), Some(1997));
+    assert_eq!(found(json!({ "id": 1, "type": "MANGA", "format": "NOVEL", "startDate": { "year": null } })), None);
+    assert_eq!(found(json!({ "id": 1, "type": "ANIME", "format": "TV", "startDate": { "year": 2011 } })), Some(2011));
 }
 
 #[test]

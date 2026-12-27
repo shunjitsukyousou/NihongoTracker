@@ -536,6 +536,18 @@ export interface StatsRequest {
   titles?: string;
 }
 
+/** The answer of `GET /users/:username/releases`. Keep the fields equal to Server/src/releases.rs. */
+export interface ReleaseReport {
+  /** The titles of one type that came out in one year. */
+  years: { year: number; type: string; titles: number; minutes: number }[];
+  /** The titles without a known year. */
+  without: { titles: number; minutes: number };
+}
+
+export async function getReleasesFn(username: string, language?: string) {
+  return (await api.get<ReleaseReport>(`users/${username}/releases`, { params: { language } })).data;
+}
+
 /** One row for each year. */
 export async function getYearsFn(username: string, language?: string): Promise<IYearReport> {
   const { data } = await api.get<IYearReport>(`users/${username}/years`, { params: { language } });

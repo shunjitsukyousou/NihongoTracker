@@ -217,6 +217,7 @@ pub fn convert(media: &Value) -> Value {
     } else {
         result["chapters"] = media["chapters"].clone();
         result["volumes"] = media["volumes"].clone();
+        result["releaseYear"] = media["startDate"]["year"].clone();
     }
     title(result)
 }

@@ -186,6 +186,8 @@ export function StackedChart({ label, labels, series, valueText, isTime = false 
               ticks: {
                 color: baseContent,
                 maxTicksLimit: 6,
+                // Nothing has a half, except the time.
+                ...(!isTime && { precision: 0 }),
                 callback: (value) => {
                   const number = Number(value).toLocaleString(getLocale(), { notation: 'compact', maximumFractionDigits: 2 });
                   return isTime ? `${number} h` : number;

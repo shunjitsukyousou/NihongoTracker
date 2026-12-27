@@ -2,6 +2,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Datelike};
 use serde_json::{json, Value};
 
 use super::{description, items, send, text, title, Sources};
@@ -11,7 +12,7 @@ use crate::error::Result;
 const ID_PREFIX: &str = "igdb-";
 const FIELDS: &str = "name, url, game_type, category, cover.image_id, alternative_names.name, alternative_names.comment, \
     summary, platforms.name, genres.name, screenshots.image_id, language_supports.language.locale, \
-    language_supports.language.name, release_dates.region, release_dates.release_region.region";
+    language_supports.language.name, first_release_date, release_dates.region, release_dates.release_region.region";
 /// Main game, standalone expansion, remake, remaster, expanded game, and port.
 const GAME_TYPES: [i64; 6] = [0, 4, 8, 9, 10, 11];
 const JAPAN: i64 = 5;
@@ -90,6 +91,7 @@ pub fn convert_for(game: &Value, wanted: &[String]) -> Option<Value> {
         let id = image["image_id"].as_str()?;
         Some(format!("https://images.igdb.com/igdb/image/upload/t_{size}/{id}.jpg"))
     };
+    let first_release = game["first_release_date"].as_i64().and_then(|seconds| DateTime::from_timestamp(seconds, 0));
     let names = |list: &Value| items(list).map(|item| item["name"].clone()).collect::<Vec<_>>();
     let japanese = items(&game["alternative_names"]).find(|other| has_japanese_name(other));
     Some(title(json!({
@@ -107,6 +109,7 @@ pub fn convert_for(game: &Value, wanted: &[String]) -> Option<Value> {
         "genres": names(&game["genres"]),
         "synonyms": names(&game["alternative_names"]),
         "isAdult": false,
+        "releaseYear": first_release.map(|date| date.year()),
     })))
 }
 
@@ -149,10 +152,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeps_the_address_of_a_game() {
+    fn keeps_the_address_and_the_year_of_a_game() {
         let url = "https://www.igdb.com/games/shin-megami-tensei-persona-4";
-        let game = json!({ "id": 9, "name": "Persona 4", "game_type": 0, "url": url });
-        assert_eq!(convert_for(&game, &[]).unwrap()["igdbUrl"], url);
+        let game = json!({ "id": 9, "name": "Persona 4", "game_type": 0, "url": url, "first_release_date": 1215648000 });
+        let found = convert_for(&game, &[]).unwrap();
+        assert_eq!((&found["igdbUrl"], &found["releaseYear"]), (&json!(url), &json!(2008)));
     }
 
     #[test]

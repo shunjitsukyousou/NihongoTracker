@@ -212,6 +212,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - `years.rs` has a row for each year of the languages (`GET /api/users/:username/years`). A streak ends with its year, as in Wrapped. The logs and the finished titles without a known date are in `undated`. Wrapped counts such a log in the year of its saved date.
 
+- `releases.rs` counts the titles with a log or a finished pass, and their time, by release year and type (`GET /api/users/:username/releases`). `media::release_year` reads the year from `airingStartDate`, `releaseYear`, or `publishedDate`. The background repair (`api/repairs.rs`) asks the sources for the titles without one, together with their original language.
+
 ### Languages
 
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.
