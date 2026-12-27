@@ -4,6 +4,7 @@ import { ListFilter } from 'lucide-react';
 import { getStemStatsFn } from '../../api/stemApi';
 import PeriodPicker from '../../components/PeriodPicker';
 import StatsTabs from '../../components/stats/StatsTabs';
+import YearRace from '../../components/stats/YearRace';
 import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
@@ -26,6 +27,7 @@ const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'exercises', label: 'Exercises' },
   { id: 'topics', label: 'Topics and resources', shortLabel: 'Topics' },
+  { id: 'years', label: 'Years' },
   { id: 'insights', label: 'Insights' },
 ] as const;
 const FILTERS = ['topic', 'resource', 'kind'];
@@ -37,7 +39,13 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
   return (
     <div className="space-y-5">
       <StatsTabs tabs={TABS} tab={tab} onChange={(id) => set('tab', id === 'overview' ? null : id)} />
-      {tab === 'insights' ? <StemInsights /> : <Report tab={tab} hasPeriod={hasPeriod} />}
+      {tab === 'insights' ? (
+        <StemInsights />
+      ) : tab === 'years' ? (
+        <YearRace scope={hasPeriod ? 'stem' : 'both'} />
+      ) : (
+        <Report tab={tab} hasPeriod={hasPeriod} />
+      )}
     </div>
   );
 }

@@ -33,10 +33,13 @@ function LineChart({
   data,
   compact = false,
   maxLabels = compact ? 4 : 10,
+  showsLabel,
 }: {
   data: ChartData<'line', (number | Point | null)[]>;
   compact?: boolean;
   maxLabels?: number;
+  /** Which of the labels can be below the chart. The others show only in the box of a point. */
+  showsLabel?: (index: number) => boolean;
 }) {
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
@@ -75,6 +78,11 @@ function LineChart({
               x: {
                 title: { display: true, color: lineColors.baseContent },
                 grid: { display: false },
+                ...(showsLabel && {
+                  afterBuildTicks: (axis) => {
+                    axis.ticks = axis.ticks.filter(({ value }) => showsLabel(value));
+                  },
+                }),
                 ticks: { color: lineColors.baseContent, maxTicksLimit: maxLabels, ...(compact && { maxRotation: 0 }) },
               },
               y: {
