@@ -107,6 +107,17 @@ export type StemTopic = {
   exercises: TriedCounts;
 };
 
+/** How a skill is known: the user marked it, or marked a skill that needs it. */
+export type Known = 'marked' | 'covered';
+
+/** A skill of the map: a topic of the third level, with its links. */
+export type StemSkill = {
+  _id: string;
+  /** The skills that it needs directly. */
+  needs: Array<string>;
+  known: Known | null;
+};
+
 export type ExerciseCounts = {
   tried: number;
   /** Right on the first try. */
@@ -620,6 +631,13 @@ export type TopicChange = {
   color?: string | null;
   order?: number;
   archived?: boolean;
+};
+
+/** A change of a skill. `needs` is the whole list of its direct needs. */
+export type SkillChange = {
+  needs?: Array<string>;
+  /** True also marks all skills below it. */
+  known?: boolean;
 };
 
 /** The fields of a resource. A new resource needs `kind`, `title`, and `level`. */

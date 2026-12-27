@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Plus, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { addStemTopicFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import Modal from '../../components/ui/Modal';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { useStemChange, useStemTopics } from '../queries';
-import { foldName, MAX_LEVEL, pathText, type TopicTree } from '../topicTree';
+import { foldName, matchTopics, MAX_LEVEL, pathText, type TopicTree } from '../topicTree';
 import type { StemTopic } from '../types';
 import SelectRow from './SelectRow';
 import TopicDot from './TopicDot';
@@ -35,16 +36,21 @@ interface Row {
   topic: StemTopic;
   depth: number;
   key: string;
+  /** Whether the topics of a field show. Missing on other rows. */
+  open?: boolean;
 }
 
-function treeRows(tree: TopicTree, isShown: (topic: StemTopic) => boolean): Row[] {
+/** A field shows its topics only when it is open, because one field can have dozens. */
+function treeRows(tree: TopicTree, isShown: (topic: StemTopic) => boolean, isOpen?: (id: string) => boolean): Row[] {
   const visit = (parent: string | null, depth: number, path: string): Row[] =>
     tree
       .below(parent)
       .filter(isShown)
       .flatMap((topic) => {
         const key = `${path}/${topic._id}`;
-        return [{ topic, depth, key }, ...visit(topic._id, depth + 1, key)];
+        const canClose = isOpen && depth === MAX_LEVEL - 2 && tree.below(topic._id).some(isShown);
+        const open = canClose ? isOpen(topic._id) : undefined;
+        return [{ topic, depth, key, open }, ...(open === false ? [] : visit(topic._id, depth + 1, key))];
       });
   return visit(null, 0, '');
 }
@@ -70,6 +76,9 @@ export default function TopicSelectModal({
   const { tree, data, isError, error: loadError, refetch } = useStemTopics();
   const [checked, setChecked] = useState(selected);
   const [text, setText] = useState('');
+  /** The fields that the user opened or closed. The ones with a selected topic start open. */
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const isOpen = (id: string) => opened[id] ?? selected.some((topic) => tree.isBelow(topic, id));
   /** The name of a new topic while the user selects its parent. */
   const [newName, setNewName] = useState<string | null>(null);
 
@@ -85,12 +94,10 @@ export default function TopicSelectModal({
 
   const words = foldName(text);
   const isShown = (topic: StemTopic) => !topic.archived || selected.includes(topic._id);
-  const matches = words
-    ? tree.all.filter((topic) => isShown(topic) && foldName(topic.name).includes(words))
-    : [];
+  const matches = words ? matchTopics(tree.all.filter(isShown), text) : [];
   const rows: Row[] = words
     ? matches.map((topic) => ({ topic, depth: 0, key: topic._id }))
-    : treeRows(tree, isShown);
+    : treeRows(tree, isShown, isOpen);
   const hasSameName = matches.some((topic) => foldName(topic.name) === words);
   const disabled = (topic: StemTopic) => isDisabled?.(topic, tree) ?? false;
 
@@ -194,21 +201,34 @@ export default function TopicSelectModal({
                 <SelectRow name={noneLabel} leading={<TopicDot color={null} />} depth={0} onPress={() => onSelect([])} />
               </li>
             )}
-            {rows.map(({ topic, depth, key }) => (
-              <li key={key}>
-                <SelectRow
-                  name={topic.name}
-                  path={
-                    words && topic.parents.length
-                      ? tree.paths(topic._id).map((path) => pathText(path.slice(0, -1))).join(', ')
-                      : undefined
-                  }
-                  leading={<TopicDot color={tree.color(topic._id)} />}
-                  depth={depth}
-                  checked={single ? selected.includes(topic._id) : checked.includes(topic._id)}
-                  disabled={disabled(topic)}
-                  onPress={() => press(topic._id)}
-                />
+            {rows.map(({ topic, depth, key, open }) => (
+              <li key={key} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <SelectRow
+                    name={topic.name}
+                    path={
+                      words && topic.parents.length
+                        ? tree.paths(topic._id).map((path) => pathText(path.slice(0, -1))).join(', ')
+                        : undefined
+                    }
+                    leading={<TopicDot color={tree.color(topic._id)} />}
+                    depth={depth}
+                    checked={single ? selected.includes(topic._id) : checked.includes(topic._id)}
+                    disabled={disabled(topic)}
+                    onPress={() => press(topic._id)}
+                  />
+                </div>
+                {open !== undefined && (
+                  <button
+                    type="button"
+                    className={BTN.icon}
+                    aria-expanded={open}
+                    aria-label={`Topics below ${topic.name}`}
+                    onClick={() => setOpened((fields) => ({ ...fields, [topic._id]: !open }))}
+                  >
+                    <ChevronRight className={open ? 'h-4 w-4 rotate-90' : 'h-4 w-4'} aria-hidden="true" />
+                  </button>
+                )}
               </li>
             ))}
             {data && words && !matches.length && !allowNew && (

@@ -1,5 +1,5 @@
 //! The statistics page of the profile.
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Timelike, Utc};
 use serde_json::{json, Value};
@@ -62,7 +62,24 @@ pub struct Query {
     pub rule: DayRule,
     pub included_tags: Vec<String>,
     pub excluded_tags: Vec<String>,
+    pub titles: Titles,
     pub top_media: usize,
+}
+
+/// The chosen titles as pairs of a type and an ID. `None` means all logs, also the ones without a title.
+pub struct Titles(pub Option<HashSet<(String, String)>>);
+
+impl Titles {
+    /// Reads a list such as `vn:v11,anime:7`.
+    pub fn parse(list: Option<&str>) -> Self {
+        let title = |text: &str| text.split_once(':').map(|(kind, id)| (kind.to_string(), id.to_string()));
+        Self(list.map(|list| list.split(',').filter_map(title).collect()))
+    }
+
+    fn has(&self, log: &Log) -> bool {
+        let Some(titles) = &self.0 else { return true };
+        log.media_id.clone().is_some_and(|id| titles.contains(&(log.kind.clone(), id)))
+    }
 }
 
 struct Period {
@@ -82,7 +99,10 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     let rule = query.rule;
     let today = rule.day_of(now);
     let count = |from: NaiveDate, to: NaiveDate| ((to - from).num_days() + 1).max(1);
-    let first_log = || store.logs().map(|log| log.date).min().map(|date| rule.day_of(date));
+    let dates = || store.logs().filter(|log| query.titles.has(log)).map(|log| log.date);
+    let first_log = || dates().min().map(|date| rule.day_of(date));
+    // Chosen titles can be finished long ago, so their days end with their last log.
+    let last_log = || dates().max().filter(|_| query.titles.0.is_some()).map(|date| rule.day_of(date));
     if query.start.is_some() || query.end.is_some() {
         return Period {
             from: query.start.map(|day| rule.start_of(day)),
@@ -96,7 +116,7 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
         Range::Month => today.with_day(1).unwrap_or(today),
         Range::Year => today.with_ordinal(1).unwrap_or(today),
         Range::Total => {
-            return Period { from: None, to: None, days: first_log().map_or(1, |first| count(first, today)) };
+            return Period { from: None, to: None, days: first_log().map_or(1, |first| count(first, last_log().unwrap_or(today))) };
         }
         Range::Custom => return Period { from: None, to: None, days: 1 },
     };
@@ -272,24 +292,41 @@ fn top_media(store: &Store, logs: &[&Log], limit: usize) -> Vec<Value> {
     titles.into_iter().take(limit).map(report).collect()
 }
 
-pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
-    let rule = query.rule;
-    let period = period(store, query, now);
+/// The logs of the period with the wanted tags, oldest first. They have all types.
+fn logs_of_all_types<'a>(store: &'a Store, query: &Query, period: &Period) -> Vec<&'a Log> {
     let tagged = |log: &Log, tags: &[String]| log.tags.iter().any(|tag| tags.contains(tag));
     let mut logs: Vec<&Log> = store
         .logs()
-        .filter(|log| period.has(log.date))
+        .filter(|log| period.has(log.date) && query.titles.has(log))
         .filter(|log| query.included_tags.is_empty() || tagged(log, &query.included_tags))
         .filter(|log| !tagged(log, &query.excluded_tags))
         .collect();
     logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
+    logs
+}
+
+fn has_type(log: &Log, query: &Query) -> bool {
+    query.types.is_empty() || query.types.contains(&log.kind)
+}
+
+/// The logs that a query selects, oldest first.
+pub fn logs<'a>(store: &'a Store, query: &Query, now: DateTime<Utc>) -> Vec<&'a Log> {
+    let mut logs = logs_of_all_types(store, query, &period(store, query, now));
+    logs.retain(|log| has_type(log, query));
+    logs
+}
+
+pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
+    let rule = query.rule;
+    let period = period(store, query, now);
+    let mut logs = logs_of_all_types(store, query, &period);
 
     // The parts by type show all types, because the page filters them itself.
     let by_type = TYPES.map(|kind| {
         let logs: Vec<&Log> = logs.iter().copied().filter(|log| log.kind == kind).collect();
         type_report(rule, kind, &logs)
     });
-    logs.retain(|log| query.types.is_empty() || query.types.contains(&log.kind));
+    logs.retain(|log| has_type(log, query));
     let reading: Vec<&Log> = logs
         .iter()
         .copied()
@@ -318,6 +355,7 @@ pub fn timeline(
     store: &Store,
     rule: DayRule,
     kind: Option<&str>,
+    chosen: &Titles,
     start: Option<NaiveDate>,
     end: Option<NaiveDate>,
 ) -> Vec<Value> {
@@ -326,6 +364,7 @@ pub fn timeline(
     let mut titles: HashMap<(&str, &str), Vec<&Log>> = HashMap::new();
     for log in store.logs() {
         let wanted = kind.is_none_or(|kind| kind == log.kind)
+            && chosen.has(log)
             && from.is_none_or(|from| log.date >= from)
             && to.is_none_or(|to| log.date < to);
         if let Some(id) = log.media_id.as_deref().filter(|_| wanted) {

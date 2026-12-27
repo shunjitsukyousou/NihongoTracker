@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Layers, Lock, ListOrdered } from 'lucide-react';
+import { Layers, ListFilter, Lock, ListOrdered } from 'lucide-react';
 import { IMediaDocument, IMediaList, MediaListMediaType } from '../types';
 import UserAvatar from './UserAvatar';
 import { displayNameOf } from '../utils/displayName';
@@ -123,7 +123,8 @@ function MediaListCard({
           <p className="text-sm text-base-content/70 mt-1 flex items-center gap-2">
             <span>{entryLabel}</span>
             {!list.isPublic && <Lock className="w-3.5 h-3.5" />}
-            {list.isRanked && <ListOrdered className="w-3.5 h-3.5" />}
+            {list.isRanked && !list.filter && <ListOrdered className="w-3.5 h-3.5" />}
+            {list.filter && <ListFilter className="w-3.5 h-3.5" aria-label="Fills itself" />}
           </p>
         </div>
       </Link>
@@ -160,7 +161,8 @@ function MediaListCard({
         )}
         <span className="shrink-0">{entryLabel}</span>
         {!list.isPublic && <Lock className="w-3.5 h-3.5 shrink-0" />}
-        {list.isRanked && <ListOrdered className="w-3.5 h-3.5 shrink-0" />}
+        {list.isRanked && !list.filter && <ListOrdered className="w-3.5 h-3.5 shrink-0" />}
+        {list.filter && <ListFilter className="w-3.5 h-3.5 shrink-0" aria-label="Fills itself" />}
       </div>
     </Link>
   );

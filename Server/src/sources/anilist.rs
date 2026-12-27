@@ -1,13 +1,17 @@
 //! Anime, anime movies, manga, and light novels from AniList.
+use std::collections::HashSet;
+
 use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
-use reqwest::header;
+use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, Failure, Related, Sources};
+use super::{description, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
-use crate::media::card;
+use crate::makers;
+use crate::media::{card, pick};
+use crate::series::Node;
 use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
 
@@ -54,7 +58,8 @@ query ($ids: [Int]) {
       recommendations(perPage: 25, sort: [RATING_DESC, ID]) { nodes { rating mediaRecommendation { ...card } } }
     }
   }
-}
+}";
+const CARD: &str = "
 fragment card on Media {
   id
   type
@@ -66,6 +71,24 @@ fragment card on Media {
   countryOfOrigin
 }";
 
+/// One list has at most 25 characters, so the request asks for some pages of it.
+const CHARACTER_PAGES: usize = 4;
+const CHARACTER_FIELDS: &str = "
+fragment found on CharacterConnection {
+  edges {
+    role
+    voiceActors(sort: [RELEVANCE, ID]) { id name { full native } languageV2 }
+    node {
+      id
+      name { full native }
+      image { large }
+      description(asHtml: false)
+      age
+      bloodType
+      dateOfBirth { month day }
+    }
+  }
+}";
 const TASTE_FIELDS: &str = "
   id
   popularity
@@ -73,6 +96,10 @@ const TASTE_FIELDS: &str = "
   genres
   tags { id name rank category isMediaSpoiler isGeneralSpoiler isAdult }
   staff(perPage: 25, sort: [RELEVANCE, ID]) { edges { role node { id name { full } } } }
+  studios(isMain: true) { nodes { id name isAnimationStudio } }";
+const MAKER_FIELDS: &str = "
+  id
+  staff(perPage: 25, sort: [RELEVANCE, ID]) { edges { role node { id name { full native } } } }
   studios(isMain: true) { nodes { id name isAnimationStudio } }";
 const MEDIA_FIELDS: &str = "
   type
@@ -139,6 +166,13 @@ fn fuzzy_date(date: &Value, is_end: bool) -> Option<String> {
         _ => start_of(year + 1, None, None)?,
     };
     Some(date_text(&(next - Duration::milliseconds(1))))
+}
+
+/// The start of a title with the parts that AniList knows, such as `2006-01`.
+fn released(date: &Value) -> Option<String> {
+    let year = date["year"].as_u64()?;
+    let parts = ["month", "day"].into_iter().map_while(|part| date[part].as_u64());
+    Some(parts.fold(format!("{year:04}"), |date, part| format!("{date}-{part:02}")))
 }
 
 /// AniList gives the country of a title, and not its language.
@@ -240,16 +274,123 @@ fn plain_role(role: &str) -> String {
     plain.trim().to_string()
 }
 
+/// Removes the formatting. The spoilers get the tags of VNDB, so one part of the page hides both.
+fn about(raw: &str) -> String {
+    let text = raw.replace("~!", "[spoiler]").replace("!~", "[/spoiler]").replace("__", "").replace("**", "");
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    // A link is `[text](address)`.
+    while let Some((before, link)) = rest.split_once("](") {
+        let start = before.rfind('[').filter(|_| link.contains(')'));
+        let Some(start) = start else {
+            plain.push_str(before);
+            plain.push_str("](");
+            rest = link;
+            continue;
+        };
+        plain.push_str(&before[..start]);
+        plain.push_str(&before[start + 1..]);
+        rest = link.split_once(')').map_or("", |(_, after)| after);
+    }
+    plain.push_str(rest);
+    plain.trim().chars().take(MAX_CHARACTER_DESCRIPTION).collect()
+}
+
+/// The characters of a title with their role.
+fn character_edges(media: &Value) -> impl Iterator<Item = &Value> {
+    let pages = (1..=CHARACTER_PAGES).flat_map(|page| items(&media[format!("page{page}")]["edges"]));
+    pages.filter(|edge| edge["node"].is_object())
+}
+
+/// A character of a title, as `vndb::convert_character` gives it. AniList marks no character as a
+/// spoiler, and it rates only the titles and not the images.
+fn character(media: &Value, edge: &Value) -> Value {
+    let node = &edge["node"];
+    json!({
+        "characterId": format!("ac{}", node["id"]),
+        "name": text(&node["name"], "full").or(text(&node["name"], "native")).map(str::trim),
+        "original": text(&node["name"], "native").map(str::trim),
+        "image": node["image"]["large"],
+        "isAdultImage": media["isAdult"] == true,
+        "role": match edge["role"].as_str() {
+            Some("MAIN") => "primary",
+            Some("SUPPORTING") => "side",
+            _ => "appears",
+        },
+        "spoiler": 0,
+        "description": text(node, "description").map(about).filter(|about| !about.is_empty()),
+        "age": text(node, "age").map(|age| age.trim_end_matches('-')),
+        "height": null,
+        "birthMonth": node["dateOfBirth"]["month"],
+        "birthDay": node["dateOfBirth"]["day"],
+        "bloodType": node["bloodType"],
+    })
+}
+
+pub fn characters(media: &Value) -> Vec<Value> {
+    let mut seen = HashSet::new();
+    let found = character_edges(media).map(|edge| character(media, edge));
+    found.filter(|character| seen.insert(character["characterId"].to_string())).collect()
+}
+
+/// The voice actors of a title in its original language, with their characters. AniList also has the ones
+/// of the dubs.
+pub fn voices(media: &Value) -> Vec<Value> {
+    let language = match original_language(media) {
+        Some("zh") => "Chinese",
+        Some("ko") => "Korean",
+        _ => "Japanese",
+    };
+    let mut found = Vec::new();
+    for edge in character_edges(media) {
+        for actor in items(&edge["voiceActors"]).filter(|actor| actor["languageV2"] == language) {
+            let names = &actor["name"];
+            let name = text(names, "full").or(text(names, "native")).unwrap_or_default();
+            let mut voice = makers::maker("voice", &staff_id(actor), name, text(names, "native").map(str::trim));
+            voice["characters"] = json!([pick(&character(media, edge), &makers::OF_CHARACTER)]);
+            makers::add(&mut found, voice);
+        }
+    }
+    found
+}
+
+/// The IDs start with `a`, so they never match the IDs of VNDB.
+fn staff_id(node: &Value) -> String {
+    format!("as{}", node["id"])
+}
+
+fn studio_id(node: &Value) -> String {
+    format!("ast{}", node["id"])
+}
+
+/// The makers of a title for its record. AniList gives no voice actors in lists, so `voices` reads them.
+pub fn makers(media: &Value) -> Vec<Value> {
+    let mut found = Vec::new();
+    for studio in items(&media["studios"]["nodes"]).filter(|studio| studio["isAnimationStudio"] == true) {
+        makers::add(&mut found, makers::maker("studio", &studio_id(studio), text(studio, "name").unwrap_or_default(), None));
+    }
+    for edge in items(&media["staff"]["edges"]) {
+        let role = plain_role(edge["role"].as_str().unwrap_or_default());
+        let (node, names) = (&edge["node"], &edge["node"]["name"]);
+        for (own, roles) in [("writer", &WRITERS[..]), ("director", &DIRECTORS[..])] {
+            if roles.contains(&role.as_str()) {
+                let name = text(names, "full").unwrap_or_default();
+                makers::add(&mut found, makers::maker(own, &staff_id(node), name, text(names, "native").map(str::trim)));
+            }
+        }
+    }
+    found
+}
+
 /// The features of a title for the recommendations. Spoiler tags are not in it, because the app
-/// shows features as reasons. AniList gives no voice actors in lists. The IDs start with `a`, so
-/// they never match the IDs of VNDB.
+/// shows features as reasons. AniList gives no voice actors in lists.
 pub fn features(media: &Value) -> Features {
     let name = |value: &Value| value["name"].as_str().unwrap_or_default().to_string();
     let people = |roles: &[&str]| {
         let mut found: Vec<Feature> = Vec::new();
         for edge in items(&media["staff"]["edges"]) {
             let Some(full) = text(&edge["node"]["name"], "full") else { continue };
-            let id = format!("as{}", edge["node"]["id"]);
+            let id = staff_id(&edge["node"]);
             let has_role = edge["role"].as_str().is_some_and(|role| roles.contains(&plain_role(role).as_str()));
             if has_role && !found.iter().any(|person| person.id == id) {
                 found.push(Feature { id, name: full.into(), w: 1.0 });
@@ -277,7 +418,7 @@ pub fn features(media: &Value) -> Features {
         writers: people(&WRITERS),
         directors: people(&DIRECTORS),
         seiyuu: Vec::new(),
-        developers: studios.map(|studio| Feature { id: format!("ast{}", studio["id"]), name: name(studio), w: 1.0 }).collect(),
+        developers: studios.map(|studio| Feature { id: studio_id(studio), name: name(studio), w: 1.0 }).collect(),
     }
 }
 
@@ -335,8 +476,51 @@ impl Sources {
         Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), features(media))).collect())
     }
 
+    /// The makers of titles by ID. One request can have at most `PAGE_SIZE` IDs.
+    pub async fn anilist_makers(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Vec<Value>)>, Failure> {
+        let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+        let query = format!("query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ {MAKER_FIELDS} }} }} }}");
+        let data = self.graphql(&query, json!({ "ids": ids })).await?;
+        Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), makers(media))).collect())
+    }
+
+    /// The characters of a title, and its voice actors. AniList gives voice actors only when a request asks
+    /// for one title by its ID. It answers with the status 404 for an unknown one.
+    pub async fn anilist_cast(&self, id: u32) -> std::result::Result<(Vec<Value>, Vec<Value>), Failure> {
+        let page = |page| format!("page{page}: characters(page: {page}, perPage: 25, sort: [ROLE, RELEVANCE, ID]) {{ ...found }}");
+        let pages: Vec<String> = (1..=CHARACTER_PAGES).map(page).collect();
+        let query = format!(
+            "query ($id: Int) {{ Media(id: $id) {{ isAdult countryOfOrigin {} }} }}{CHARACTER_FIELDS}",
+            pages.join(" ")
+        );
+        let media = match self.graphql(&query, json!({ "id": id })).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => Value::Null,
+            answer => answer?["Media"].take(),
+        };
+        Ok((characters(&media), voices(&media)))
+    }
+
+    /// Titles with their relations for the page of a series. Music videos are no titles of the app.
+    pub async fn anilist_series(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Node)>, Failure> {
+        let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+        let query = format!(
+            "query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ ...card startDate {{ year month day }}
+  relations {{ edges {{ relationType(version: 2) node {{ id format }} }} }} }} }} }}{CARD}"
+        );
+        let data = self.graphql(&query, json!({ "ids": ids })).await?;
+        let node = |media: &Value| {
+            let titles = items(&media["relations"]["edges"]).filter(|edge| edge["node"].is_object() && edge["node"]["format"] != "MUSIC");
+            let relations = titles.map(|edge| {
+                let relation = edge["relationType"].as_str().unwrap_or("OTHER").to_lowercase();
+                (relation, edge["node"]["id"].to_string())
+            });
+            Node::new(linked(media), released(&media["startDate"]), relations)
+        };
+        Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), node(media))).collect())
+    }
+
     pub async fn anilist_related(&self, id: u32) -> std::result::Result<Related, Failure> {
-        let data = self.graphql(RELATED_QUERY, json!({ "ids": [id] })).await?;
+        let data = self.graphql(&format!("{RELATED_QUERY}{CARD}"), json!({ "ids": [id] })).await?;
         Ok(related(&data["Page"]["media"][0]))
     }
 

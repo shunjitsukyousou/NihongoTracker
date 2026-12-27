@@ -1,6 +1,6 @@
 import { getApiErrorMessage } from '../utils/apiError';
 import Spinner from './ui/Spinner';
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   getAverageColorFn,
   getMediaFn,
@@ -20,6 +20,7 @@ import {
   Gamepad2,
   ChevronDown,
   Clock,
+  Layers,
   Ban,
   Star,
   Trash2,
@@ -668,6 +669,12 @@ export default function MediaHeader() {
                     >
                       Add to list
                     </button>
+                  )}
+                  {media && media.type !== 'video' && (
+                    <Link to={`/series/${media.type}/${encodeURIComponent(media.contentId)}`} className="btn btn-outline w-full">
+                      <Layers className="w-4 h-4" />
+                      Series
+                    </Link>
                   )}
                   {user && media && <TitleNicknames media={media} />}
                   {user && media && <TitleCover media={media} />}

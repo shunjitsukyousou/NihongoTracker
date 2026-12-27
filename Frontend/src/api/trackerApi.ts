@@ -1,6 +1,7 @@
 import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
+import { offerFinishCard } from '../store/finishCard';
 import { celebrateLog } from '../store/logCelebration';
 import { offerTitle } from '../utils/untitledLog';
 import {
@@ -29,6 +30,8 @@ import {
   ICustomizationOptionsResponse,
   IUserCustomization,
   IGanttMediaItem,
+  IGenreReport,
+  IMakerReport,
   IAchievement,
   ILogCelebration,
   IPendingAchievement,
@@ -228,12 +231,14 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
     ILog & {
       newAchievements?: IAchievement[];
       celebration?: ILogCelebration;
+      justFinished?: boolean;
     }
   >(`logs`, logData, key ? { headers: { 'Idempotency-Key': key } } : undefined);
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, quick log, playlist batches) gets
   // the full feedback sequence.
   celebrateLog(data?.celebration);
+  offerFinishCard(data?.justFinished, data.type, data.mediaId);
   revealAchievements(data?.newAchievements);
   offerTitle(data);
   return data;
@@ -315,16 +320,28 @@ export interface MediaStatusAnswer {
   trackedRepeats: number;
   finishDates: string[];
   score: number | null;
+  /** This change finished the title. */
+  justFinished?: boolean;
   newAchievements?: IAchievement[];
 }
 
-export async function updateMediaCompletionStatusFn(payload: {
+interface StatusChange {
   mediaId: string;
   type: IMediaDocument['type'];
   completed?: boolean;
   status?: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress';
   source?: 'manual' | 'auto';
-}) {
+}
+
+/** Changes the status of one title, and shows its card when this finishes it. */
+export async function updateMediaCompletionStatusFn(payload: StatusChange) {
+  const data = await setMediaStatusFn(payload);
+  offerFinishCard(data?.justFinished, payload.type, payload.mediaId);
+  return data;
+}
+
+/** Changes the status of a title without a card, for a change of many titles. */
+export async function setMediaStatusFn(payload: StatusChange) {
   const { data } = await api.post<MediaStatusAnswer>(`users/media/status`, payload);
   revealAchievements(data?.newAchievements);
   return data;
@@ -503,6 +520,32 @@ export async function getRecentLogsFn(username: string | undefined, limit: numbe
   return data;
 }
 
+/** The filters of the statistics. No `type` means all types. */
+export interface StatsRequest {
+  type?: string[];
+  language?: string;
+  start?: string;
+  end?: string;
+  timezone?: string;
+  dayStartHour?: number;
+  includedTags?: string;
+  excludedTags?: string;
+  /** Only these titles, such as `vn:v11,anime:7`. */
+  titles?: string;
+}
+
+/** The time of each genre. */
+export async function getGenresFn(username: string, params: StatsRequest): Promise<IGenreReport> {
+  const { data } = await api.get<IGenreReport>(`users/${username}/genres`, { params });
+  return data;
+}
+
+/** The time of the studios, the writers, the directors, and the voice actors. */
+export async function getMakersFn(username: string, params: StatsRequest): Promise<IMakerReport> {
+  const { data } = await api.get<IMakerReport>(`users/${username}/makers`, { params });
+  return data;
+}
+
 export async function getUserStatsFn(
   username: string | undefined,
   params?: {
@@ -515,6 +558,7 @@ export async function getUserStatsFn(
     dayStartHour?: number;
     includedTags?: string;
     excludedTags?: string;
+    titles?: string;
     topMedia?: number;
   }
 ) {
@@ -541,6 +585,7 @@ export async function getUserStatsFn(
     queryParams.append('includedTags', params.includedTags);
   if (params?.excludedTags)
     queryParams.append('excludedTags', params.excludedTags);
+  if (params?.titles) queryParams.append('titles', params.titles);
   if (params?.language) queryParams.append('language', params.language);
   const { data } = await api.get<IUserStats>(`users/${username}/stats`, {
     params: queryParams,
@@ -903,7 +948,7 @@ export async function updateCustomizationFn(
 
 export async function getGanttDataFn(
   username: string,
-  params?: { type?: string; timezone?: string; start?: string; end?: string; language?: string }
+  params?: { type?: string; timezone?: string; start?: string; end?: string; language?: string; titles?: string }
 ): Promise<IGanttMediaItem[]> {
   const { data } = await api.get<IGanttMediaItem[]>(`users/${username}/gantt`, {
     params,

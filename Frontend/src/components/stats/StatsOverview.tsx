@@ -35,9 +35,11 @@ interface StatsOverviewProps {
   to: string;
   dayCount: number;
   onlyImmersedDays: boolean;
+  /** The streaks count all logs, so chosen titles have none. */
+  hasStreaks: boolean;
 }
 
-export default function StatsOverview({ stats, previous, from, to, dayCount, onlyImmersedDays }: StatsOverviewProps) {
+export default function StatsOverview({ stats, previous, from, to, dayCount, onlyImmersedDays, hasStreaks }: StatsOverviewProps) {
   const [metric, setMetric] = useState<StatsMetric>('time');
   const [chosenType, setChosenType] = useState<string | null>(null);
   const metricLabel = METRICS.find(({ id }) => id === metric)!.label;
@@ -77,7 +79,7 @@ export default function StatsOverview({ stats, previous, from, to, dayCount, onl
         )}
       </MetricTiles>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-3">
+      <div className={hasStreaks ? 'grid min-w-0 gap-5 lg:grid-cols-3' : 'grid min-w-0 gap-5 lg:grid-cols-2'}>
         <StatsCard title={`${metricLabel} by type`}>
           <RankedBars
             rows={rows.map(({ type, value, part }) => ({
@@ -97,7 +99,7 @@ export default function StatsOverview({ stats, previous, from, to, dayCount, onl
             <StatsFacts facts={facts} />
           </StatsCard>
         </div>
-        <LanguageStreaks />
+        {hasStreaks && <LanguageStreaks />}
       </div>
     </div>
   );

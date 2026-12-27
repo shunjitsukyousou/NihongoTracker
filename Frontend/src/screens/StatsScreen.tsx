@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ListFilter } from 'lucide-react';
+import { BookCheck, ListFilter } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { getUserStatsFn } from '../api/trackerApi';
 import ImmersionListStats from '../components/ImmersionListStats';
 import InsightsSection from '../components/insights/InsightsSection';
 import PeriodPicker from '../components/PeriodPicker';
 import StatsFilters from '../components/stats/StatsFilters';
+import StatsGenres from '../components/stats/StatsGenres';
+import StatsMakers from '../components/stats/StatsMakers';
 import StatsOverview from '../components/stats/StatsOverview';
 import StatsReading from '../components/stats/StatsReading';
 import StatsTabs from '../components/stats/StatsTabs';
 import StatsTimeline from '../components/stats/StatsTimeline';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+import ChooseTitles from '../components/title/ChooseTitles';
+import ChosenTitles from '../components/title/ChosenTitles';
 import Button from '../components/ui/Button';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
@@ -22,12 +26,15 @@ import { useStatsLanguage } from '../store/statsLanguage';
 import type { OutletProfileContextType } from '../types';
 import { previousRange, type DayRange } from '../utils/period';
 import { countFilters, NO_FILTERS } from '../utils/statsFilters';
-import { STATS_TYPES, type TypeStats } from '../utils/statsReport';
+import { loggedDays, STATS_TYPES, type TypeStats } from '../utils/statsReport';
 import { PREVIOUS_NAMES } from '../utils/statsText';
+import { readTitleKeys } from '../utils/titleKeys';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'reading', label: 'Reading' },
+  { id: 'genres', label: 'Genres' },
+  { id: 'makers', label: 'Makers' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
@@ -42,21 +49,35 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const [showsFilters, setShowsFilters] = useState(false);
   const { today, period, range, typed, setPeriod } = usePeriod();
   const { timezone, dayStartHour } = useTimezone();
-  const language = useStatsLanguage();
+  const titles = readTitleKeys(params.get('titles'));
+  const setTitles = (keys: string[]) => set('titles', keys.join(',') || null);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const chosenLanguage = useStatsLanguage();
+  // The chosen titles say the language already.
+  const language = titles.length ? undefined : chosenLanguage;
   /** The list and the insights have choices of their own. */
   const hasFilters = tab !== 'list' && tab !== 'insights';
   const hasReport = tab === 'overview' || tab === 'reading';
-  const tags = {
+  const shares = {
+    titles: titles.join(',') || undefined,
     includedTags: filters.includedTags.join(',') || undefined,
     excludedTags: filters.excludedTags.join(',') || undefined,
   };
-  const reportQuery = ({ from, to }: DayRange) => {
-    const request = { language, timezone, dayStartHour, start: from, end: to, ...tags };
-    return { queryKey: ['user-stats', username, request], queryFn: () => getUserStatsFn(username, request) };
+  const request = {
+    type: filters.types.length === STATS_TYPES.length ? undefined : filters.types,
+    language,
+    timezone,
+    dayStartHour,
+    ...shares,
   };
   // A period that ends today has no last day, so logs of later today count too.
+  const wanted = period === 'custom' ? range : { from: range.from };
+  const reportQuery = ({ from, to }: DayRange) => {
+    const params = { language, timezone, dayStartHour, start: from, end: to, ...shares };
+    return { queryKey: ['user-stats', username, params], queryFn: () => getUserStatsFn(username, params) };
+  };
   const { data, error, isFetching, refetch } = useQuery({
-    ...reportQuery(period === 'custom' ? range : { from: range.from }),
+    ...reportQuery(wanted),
     enabled: hasReport,
     placeholderData: keepPreviousData,
   });
@@ -72,7 +93,8 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const shared = data && {
     stats: chosenStats(data.statsByType),
     from: range.from,
-    to: range.to ?? today,
+    // Titles from long ago end with their last log, not today.
+    to: range.to ?? ((titles.length > 0 && period === 'total' && loggedDays(data.statsByType).to) || today),
     dayCount: data.totals.dayCount,
     onlyImmersedDays: filters.onlyImmersedDays,
   };
@@ -88,11 +110,28 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
               Filters{filterCount > 0 && ` (${filterCount})`}
             </Button>
           )}
-          {hasChoices && <StatsLanguageSwitcher className="sm:ml-auto" />}
+          {hasFilters && (
+            <Button size="sm" appearance="outline" onClick={() => setIsChoosing(true)}>
+              <BookCheck className="h-4 w-4" aria-hidden="true" />
+              Titles{titles.length > 0 && ` (${titles.length})`}
+            </Button>
+          )}
+          {hasChoices && !titles.length && <StatsLanguageSwitcher className="sm:ml-auto" />}
         </div>
       )}
+      {hasFilters && <ChosenTitles keys={titles} onChange={setTitles} />}
+      {isChoosing && (
+        <ChooseTitles
+          chosen={titles}
+          onClose={() => setIsChoosing(false)}
+          onSave={(keys) => {
+            setTitles(keys);
+            setIsChoosing(false);
+          }}
+        />
+      )}
       {hasFilters && showsFilters && (
-        <StatsFilters values={filters} onChange={setFilters} username={username} onlyTypes={tab === 'timeline'} />
+        <StatsFilters values={filters} onChange={setFilters} username={username} onlyTypes={tab === 'timeline'} hasAverage={hasReport} />
       )}
       {hasReport &&
         (!data || !shared ? (
@@ -104,6 +143,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
         ) : tab === 'overview' ? (
           <StatsOverview
             {...shared}
+            hasStreaks={!titles.length}
             previous={before && previous ? { stats: chosenStats(previous.statsByType), name: PREVIOUS_NAMES[period]! } : undefined}
           />
         ) : (
@@ -113,7 +153,18 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
             difficulties={(data.readingSpeedByDifficultyData ?? []).filter(isChosen)}
           />
         ))}
-      {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} period={period} range={range} />}
+      {tab === 'genres' && (
+        <StatsGenres
+          username={username}
+          request={request}
+          period={period}
+          range={range}
+          before={before}
+          today={today}
+        />
+      )}
+      {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
+      {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
       {tab === 'insights' && <InsightsSection />}
       {tab === 'list' && <ImmersionListStats username={username} />}
     </div>

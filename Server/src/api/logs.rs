@@ -463,6 +463,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
 
     let stem_xp = app.stem_xp();
     let level_before = stats::user_stats(&store, user::day_rule(&store), now, stem_xp)["userLevel"].as_i64().unwrap_or(1);
+    let was_finished = status::is_completed(&store, &log);
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
     changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), title.media.as_ref()));
     changes.extend(show_again(&store, &log));
@@ -472,6 +473,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     let mut result = serde_json::to_value(&log)?;
     result["newAchievements"] = json!([]);
     result["celebration"] = celebration(&store, &log, level_before, stem_xp);
+    result["justFinished"] = json!(!was_finished && status::is_completed(&store, &log));
     Ok(Json(result))
 }
 

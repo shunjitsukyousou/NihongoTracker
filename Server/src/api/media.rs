@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
+use crate::filled_lists::Lengths;
 use crate::languages;
 use crate::library::{BookSource, Limits, Results, SEARCHABLE};
 use crate::log::Log;
@@ -19,7 +21,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, kept_covers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -254,7 +256,13 @@ pub async fn save_update(State(app): State<App>, Path((kind, id)): Path<(String,
     let kind = parse_type(&kind).map_err(|_| not_found())?;
     let expired = || ApiError::new("media.updateExpired", 409, "Read the info of this title again");
     let newer = app.library.update_of(kind, &id).ok_or_else(expired)?;
-    title_update::save(&mut app.store(), kind, &id, &newer)?;
+    {
+        let mut store = app.store();
+        title_update::save(&mut store, kind, &id, &newer)?;
+        // Without its record, the app reads the makers of the title again.
+        store.apply(vec![Change::Delete(Kind::TitleMakers, status::key(kind, &id))])?;
+    }
+    app.repair_soon();
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -326,14 +334,56 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
     let mut related = app.library.related(kind, &id).await?;
     let store = app.store();
     for item in related.relations.iter_mut().chain(&mut related.recommendations) {
-        // The user can have a movie of AniList as an anime, and its page has the logs.
-        let id = item["contentId"].as_str().unwrap_or_default();
-        if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
-            item["type"] = json!("anime");
-        }
+        series::own_type(&store, item);
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    Ok(Json(json!(*app.library.characters_of(kind, &id).await?)))
+}
+
+pub async fn favorite_characters(State(app): State<App>) -> Json<Value> {
+    Json(json!(favorite_characters::list(&app.store())))
+}
+
+pub async fn arrange_favorite_characters(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::arrange(&mut store, &body)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
+}
+
+pub async fn pin_character(
+    State(app): State<App>,
+    Path((kind, id, character)): Path<(String, String, String)>,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let characters = app.library.characters_of(kind, &id).await?;
+    let found = characters.iter().find(|item| item["characterId"] == character);
+    let found = found.ok_or_else(|| ApiError::new("favorites.unknownCharacter", 404, "This title has no such character"))?;
+    favorite_characters::pin(&mut app.store(), kind, &id, found)?;
+    // The profile shows the title of a pin, also when it has no log.
+    app.restore().await;
+    Ok(Json(json!(favorite_characters::list(&app.store()))))
+}
+
+pub async fn unpin_character(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::unpin(&mut store, &id)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
+}
+
+/// The voice actors of the characters of a title, and where the owner heard them before.
+pub async fn voices(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let saved = makers::with_voices(&app.store(), kind, &id);
+    let makers = match saved {
+        Some(makers) => Arc::new(makers),
+        None => app.library.with_voices(kind, &id).await?,
+    };
+    Ok(Json(makers::heard(&app.store(), kind, &id, &makers)))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {
@@ -457,18 +507,33 @@ pub async fn unlist(
 /// Characters of listed titles by `type:id`, from Jiten.
 pub async fn lengths(app: &App) -> Value {
     let titles = crate::immersion_list::without_length(&app.store());
-    let mut lengths = json!({});
-    for part in titles[..titles.len().min(MAX_LENGTH_LOOKUPS)].chunks(LENGTH_LOOKUPS_AT_ONCE) {
-        let details = part.iter().map(|media| async move {
-            let id = media["contentId"].as_str().unwrap_or_default();
-            app.library.jiten(media_type(media), id, media).await
-        });
-        for (media, detail) in part.iter().zip(join_all(details).await) {
-            let count = detail.and_then(|detail| detail["mainDeck"]["characterCount"].as_i64());
-            if let Some(count) = count.filter(|count| *count > 0) {
-                lengths[format!("{}:{}", media_type(media), media["contentId"].as_str().unwrap_or_default())] = json!(count);
-            }
+    json!(lengths_of(app, &titles, true).await.0)
+}
+
+/// Characters of titles by `type:id`, and the number of titles that the app did not ask for yet. The answers
+/// from before cost no request. `may_ask` allows some more requests.
+pub async fn lengths_of(app: &App, titles: &[Value], may_ask: bool) -> (Lengths, usize) {
+    let mut lengths = Lengths::new();
+    let mut add = |media: &Value, detail: Option<Arc<Value>>| {
+        let count = detail.and_then(|detail| detail["mainDeck"]["characterCount"].as_i64());
+        if let Some(count) = count.filter(|count| *count > 0) {
+            lengths.insert(status::key(media_type(media), media["contentId"].as_str().unwrap_or_default()), count);
+        }
+    };
+    let id = |media: &Value| media["contentId"].as_str().unwrap_or_default().to_string();
+    let mut unasked = Vec::new();
+    for media in titles {
+        match app.library.known_jiten(media_type(media), &id(media), media) {
+            Some(detail) => add(media, detail),
+            None => unasked.push(media),
         }
     }
-    lengths
+    let asked = if may_ask { unasked.len().min(MAX_LENGTH_LOOKUPS) } else { 0 };
+    for part in unasked[..asked].chunks(LENGTH_LOOKUPS_AT_ONCE) {
+        let details = part.iter().map(|media| async move { app.library.jiten(media_type(media), &id(media), media).await });
+        for (media, detail) in part.iter().zip(join_all(details).await) {
+            add(media, detail);
+        }
+    }
+    (lengths, unasked.len() - asked)
 }

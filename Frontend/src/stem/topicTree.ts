@@ -76,6 +76,17 @@ export function foldName(text: string) {
     .replace(/\s+/g, ' ');
 }
 
+/** The topics whose name has a text: the same name first, then the names that start with it. */
+export function matchTopics(topics: StemTopic[], text: string): StemTopic[] {
+  const words = foldName(text);
+  const rank = (name: string) => (name === words ? 0 : name.startsWith(words) ? 1 : 2);
+  return topics
+    .map((topic) => ({ topic, name: foldName(topic.name) }))
+    .filter(({ name }) => name.includes(words))
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .map(({ topic }) => topic);
+}
+
 /** The order of the siblings after a step of one visible topic. Null when it is at the end. */
 export function moveSibling(
   siblings: StemTopic[],

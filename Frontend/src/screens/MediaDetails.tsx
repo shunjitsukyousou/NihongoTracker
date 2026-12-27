@@ -32,6 +32,9 @@ import {
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
+import TitleCalendar from '../components/title/TitleCalendar';
+import ComparePasses from '../components/title/ComparePasses';
+import SpeedByVolume from '../components/title/SpeedByVolume';
 import RelatedTitles from '../components/RelatedTitles';
 import VnNextRoute from '../components/vn/VnNextRoute';
 import LookupRate from '../components/LookupRate';
@@ -41,6 +44,7 @@ import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
+import { readingSpeed as speedOf } from '../utils/statsReport';
 import { isOwnTitle } from '../utils/ownTitles';
 
 const difficultyLevels = [
@@ -340,21 +344,11 @@ function MediaDetails() {
         : 0;
 
     // Calculate reading speed (chars per hour) and estimated time to finish
-    const readingSpeed =
-      totalTime && totalTime > 0 ? (totalCharsRead / totalTime) * 60 : 0; // chars per hour
+    const readingSpeed = speedOf(logsArray) ?? 0; // chars per hour
 
     // Calculate recent reading speed from last 10 logs
     const recentLogs = sortedLogs.slice(0, 10);
-    const recentCharsRead = recentLogs.reduce(
-      (acc, log) => acc + (log.chars ?? 0),
-      0
-    );
-    const recentTime = recentLogs.reduce(
-      (acc, log) => acc + (log.time ?? 0),
-      0
-    );
-    const recentReadingSpeed =
-      recentTime && recentTime > 0 ? (recentCharsRead / recentTime) * 60 : 0; // chars per hour
+    const recentReadingSpeed = speedOf(recentLogs) ?? 0; // chars per hour
 
     const remainingChars = Math.max(totalCharCount - passCharsRead, 0);
     const recentEstimatedTimeToFinish =
@@ -1593,6 +1587,10 @@ function MediaDetails() {
                 />
               </div>
             </div>
+
+            {mediaDocument && <TitleCalendar logs={logsArray} type={mediaDocument.type} />}
+            {mediaDocument && <ComparePasses logs={logsArray} media={mediaDocument} />}
+            {mediaDocument && <SpeedByVolume logs={logsArray} type={mediaDocument.type} />}
 
             <div className="card surface">
               <div className="card-body">

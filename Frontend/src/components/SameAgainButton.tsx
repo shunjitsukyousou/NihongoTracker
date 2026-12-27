@@ -4,6 +4,7 @@ import { Repeat } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createLogOnceFn, deleteLogFn } from '../api/trackerApi';
 import { useTitleLogs } from '../hooks/useTitleLogs';
+import { useFinishCardStore } from '../store/finishCard';
 import { useLogCelebrationStore } from '../store/logCelebration';
 import { useUserDataStore } from '../store/userData';
 import type { ICreateLog, ILog, IMediaDocument } from '../types';
@@ -50,6 +51,7 @@ export default function SameAgainButton({ log, again, title, block = false, onCh
   const undo = async (id: string) => {
     try {
       await deleteLogFn(id);
+      if (log.mediaId) useFinishCardStore.getState().drop(log.mediaId);
       useLogCelebrationStore.getState().close();
       toast.success('Log removed');
       await refresh();

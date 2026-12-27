@@ -8,8 +8,9 @@ use super::{media, App};
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::log::is_id;
-use crate::statistics::{self, Query, Range, TYPES};
-use crate::{immersion_list, insights, story, user, wrapped};
+use crate::statistics::{self, Query, Range, Titles, TYPES};
+use crate::store::Store;
+use crate::{genres, immersion_list, insights, makers, story, user, wrapped};
 
 const MAX_TOP_MEDIA: usize = 5;
 
@@ -34,9 +35,7 @@ fn tags(params: &Params, name: &str) -> Vec<String> {
     params.all(name).flat_map(|list| list.split(',')).filter(|id| is_id(id)).map(String::from).collect()
 }
 
-pub async fn report(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
-    let params = Params::new(query);
-    let store = app.owner_in(&name, &params)?;
+fn read_query(store: &Store, params: &Params) -> Result<Query> {
     let mut types: Vec<String> = params.all("type").map(String::from).collect();
     if let Some(unknown) = types.iter().find(|kind| *kind != "all" && !TYPES.contains(&kind.as_str())) {
         return Err(ApiError::invalid(format!("Invalid type: {unknown}")));
@@ -45,17 +44,30 @@ pub async fn report(State(app): State<App>, Path(name): Path<String>, RawQuery(q
         types.clear();
     }
     let range = Range::parse(params.one("timeRange").unwrap_or("total"));
-    let query = Query {
+    Ok(Query {
         range: range.ok_or_else(|| ApiError::invalid("Invalid time range"))?,
         types,
-        start: date(&params, "start")?,
-        end: date(&params, "end")?,
-        rule: rule(&params, user::day_rule(&store))?,
-        included_tags: tags(&params, "includedTags"),
-        excluded_tags: tags(&params, "excludedTags"),
+        start: date(params, "start")?,
+        end: date(params, "end")?,
+        rule: rule(params, user::day_rule(store))?,
+        included_tags: tags(params, "includedTags"),
+        excluded_tags: tags(params, "excludedTags"),
+        titles: Titles::parse(params.one("titles")),
         top_media: params.count("topMedia", 0).min(MAX_TOP_MEDIA),
-    };
-    Ok(Json(statistics::report(&store, &query, Utc::now())))
+    })
+}
+
+pub async fn report(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let store = app.owner_in(&name, &params)?;
+    Ok(Json(statistics::report(&store, &read_query(&store, &params)?, Utc::now())))
+}
+
+/// The time of each genre in a period.
+pub async fn genres(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let store = app.owner_in(&name, &params)?;
+    Ok(Json(genres::report(&store, &read_query(&store, &params)?, Utc::now())))
 }
 
 pub async fn timeline(
@@ -68,7 +80,16 @@ pub async fn timeline(
     // The chart draws calendar days, so the day start hour does not apply.
     let rule = DayRule::new(rule(&params, user::day_rule(&store))?.tz.name(), 0);
     let kind = params.one("type").filter(|kind| *kind != "all");
-    Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
+    let titles = Titles::parse(params.one("titles"));
+    let (start, end) = (date(&params, "start")?, date(&params, "end")?);
+    Ok(Json(json!(statistics::timeline(&store, rule, kind, &titles, start, end))))
+}
+
+/// The makers with the most time in a period.
+pub async fn makers(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let store = app.owner_in(&name, &params)?;
+    Ok(Json(makers::report(&store, &read_query(&store, &params)?, Utc::now())))
 }
 
 /// The year and the month that the request names. `wrapped.rs` checks their ranges.

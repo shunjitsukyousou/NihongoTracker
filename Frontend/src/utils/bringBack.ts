@@ -6,7 +6,7 @@ import type {
   BackupStatus,
   BackupTitle,
 } from '../api/bringBackApi';
-import { MEDIA_TYPE_LABELS, ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../constants/labels';
+import { MEDIA_STATUS_LABELS, MEDIA_TYPE_LABELS, ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../constants/labels';
 import type { BackupLogView } from '../stem/types';
 import { fieldChanges, type Field } from './fieldChanges';
 import { languageName, logLanguage } from './immersionLanguages';
@@ -123,17 +123,9 @@ export function logChanges(now: BackupLogVersion, backup: BackupLogVersion, date
   return fieldChanges(now, backup, fields);
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  planning: 'Planning',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  paused: 'Paused',
-  dropped: 'Dropped',
-};
-
 export function statusChanges(now: BackupStatus, backup: BackupStatus, dateText: DateText) {
   return fieldChanges(now, backup, [
-    ['Status', ({ status }) => status && (STATUS_LABELS[status] ?? status)],
+    ['Status', ({ status }) => status && ((MEDIA_STATUS_LABELS as Record<string, string>)[status] ?? status)],
     ['Started', ({ startedAt }) => startedAt && dateText(startedAt)],
     ['Completed', ({ completedAt }) => completedAt && dateText(completedAt)],
     ['Repeat', ({ pass }) => (pass ?? 1) - 1],

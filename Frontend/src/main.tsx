@@ -33,6 +33,7 @@ if (typeof window !== 'undefined') {
 }
 
 const App = lazy(() => import('./App.tsx'));
+const SeriesScreen = lazy(() => import('./screens/SeriesScreen.tsx'));
 const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
 const FindGamesScreen = lazy(() => import('./screens/FindGamesScreen.tsx'));
@@ -91,6 +92,7 @@ const TimerScreen = lazy(() => import('./stem/screens/TimerScreen.tsx'));
 const LogListScreen = lazy(() => import('./stem/screens/LogListScreen.tsx'));
 const ExerciseScreen = lazy(() => import('./stem/screens/ExerciseScreen.tsx'));
 const TopicScreen = lazy(() => import('./stem/screens/TopicScreen.tsx'));
+const KnownSkillsScreen = lazy(() => import('./stem/screens/KnownSkillsScreen.tsx'));
 const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
 
 const router = createBrowserRouter(
@@ -109,6 +111,7 @@ const router = createBrowserRouter(
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
+        <Route path="series/:mediaType/:mediaId" element={<SeriesScreen />} />
         <Route path="extension/connect" element={<ExtensionConnectScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
@@ -145,6 +148,7 @@ const router = createBrowserRouter(
           <Route path="resources/:id" element={<ResourceScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />
           <Route path="topics/:id" element={<TopicScreen />} />
+          <Route path="topics/:id/known" element={<KnownSkillsScreen />} />
           <Route path="logs" element={<LogListScreen />} />
           <Route path="stats" element={<StemStatsScreen />} />
           <Route path="exercises/:id" element={<ExerciseScreen />} />

@@ -9,6 +9,7 @@ import { useStudyScope, type StudyScope } from '../store/studyScope';
 import { parseDateValue } from '../utils/dateInput';
 import { getLocale } from '../utils/timezone';
 import { getHeatmapCellColor } from '../utils/customization';
+import { heatLevel } from '../utils/heatLevel';
 import type { IUserCustomization } from '../types';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 
@@ -51,14 +52,6 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
     );
     const highest = Math.max(0, ...Array.from(daily.values(), valueOf));
 
-    const levelFor = (value: number): number => {
-      if (value <= 0) return 0;
-      const r = value / highest;
-      if (r >= 0.8) return 4;
-      if (r >= 0.55) return 3;
-      if (r >= 0.3) return 2;
-      return 1;
-    };
 
     // ── Build columns (weeks), each column = 7 rows (Sun→Sat) ────────────
     // Today falls on dayOfWeek(todayKey) row. The last column ends on today's
@@ -85,7 +78,7 @@ export default function ImmersionHeatmap({ accent }: ImmersionHeatmapProps) {
         const key = addDays(todayKey, daysOffset);
         const day = daily.get(key) ?? { day: key };
         const value = valueOf(day);
-        column.push({ day, value, level: levelFor(value) });
+        column.push({ day, value, level: heatLevel(value, highest) });
       }
       columns.push(column);
     }
