@@ -9,34 +9,34 @@ test('edits the topic tree', async ({ page }) => {
   await page.getByRole('button', { name: 'Options for Combinatorics' }).click();
   await page.getByRole('menuitem', { name: 'Add below' }).click();
   const name = page.getByRole('textbox', { name: 'New topic below Combinatorics' });
-  await name.fill('Permutations');
+  await name.fill('Own topic');
   await name.press('Enter');
   await expect(name).toHaveValue('');
-  await name.fill('Permutations');
+  await name.fill('Own topic');
   await name.press('Enter');
-  await expect(page.getByRole('alert')).toContainText('two topics with the name Permutations');
-  await name.fill('Binomial');
+  await expect(page.getByRole('alert')).toContainText('two topics with the name Own topic');
+  await name.fill('Other topic');
   await name.press('Enter');
-  await expect(page.getByText('Binomial')).toBeVisible();
+  await expect(page.getByText('Other topic')).toBeVisible();
   await name.press('Escape');
 
-  const rows = page.getByRole('listitem').filter({ hasText: /^(Permutations|Binomial)/ });
-  await page.getByRole('button', { name: 'Options for Binomial' }).click();
+  const rows = page.getByRole('listitem').filter({ hasText: /^(Own topic|Other topic)/ });
+  await page.getByRole('button', { name: 'Options for Other topic' }).click();
   await page.getByRole('menuitem', { name: 'Move up' }).click();
-  await expect(rows.first()).toContainText('Binomial');
+  await expect(rows.first()).toContainText('Other topic');
 
-  await page.getByRole('button', { name: 'Options for Binomial' }).click();
+  await page.getByRole('button', { name: 'Options for Other topic' }).click();
   await page.getByRole('menuitem', { name: 'Change parents' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('searchbox').fill('algebra');
-  await dialog.getByRole('button', { name: /Algebra/ }).click();
+  await dialog.getByRole('button', { name: /Algebra/ }).first().click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Also below Algebra')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Options for Permutations' }).click();
+  await page.getByRole('button', { name: 'Options for Own topic' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('Permutations')).toHaveCount(0);
+  await expect(page.getByText('Own topic')).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByText('Also below Algebra')).toBeVisible();

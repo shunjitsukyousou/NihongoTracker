@@ -12,18 +12,27 @@ import {
   getStemLogsFn,
   getStemResourceFn,
   getStemResourcesFn,
+  getStemSkillsFn,
   getStemTopicsFn,
   type StemLogFilter,
 } from '../api/stemApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import { LOG_PAGE } from './filters';
 import { invalidateStem, stemKeys } from './queryKeys';
+import { buildSkillMap } from './skillMap';
 import { buildTopicTree } from './topicTree';
+import type { StemSkill } from './types';
 
 export function useStemTopics(enabled = true) {
   const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
   const tree = useMemo(() => buildTopicTree(query.data ?? []), [query.data]);
   return { ...query, tree };
+}
+
+export function useStemSkills(enabled = true) {
+  const query = useQuery({ queryKey: stemKeys.skills, queryFn: getStemSkillsFn, enabled });
+  const map = useMemo(() => buildSkillMap(query.data ?? []), [query.data]);
+  return { ...query, map };
 }
 
 export function useStemResources(enabled = true) {
@@ -91,5 +100,20 @@ export function useStemChange<Input, Answer>(
     },
     // An error can mean that the data changed on another computer, so load it again too.
     onSettled: () => void invalidateStem(queryClient),
+  });
+}
+
+/** Saves a change of a skill. The answer has all skills, so the marks show at once. */
+export function useSkillChange<Input>(
+  change: (input: Input) => Promise<StemSkill[]>,
+  { onSuccess, showsError }: StemChangeOptions<Input, StemSkill[]> = {},
+) {
+  const queryClient = useQueryClient();
+  return useStemChange(change, {
+    showsError,
+    onSuccess: (skills, input) => {
+      queryClient.setQueryData(stemKeys.skills, skills);
+      onSuccess?.(skills, input);
+    },
   });
 }

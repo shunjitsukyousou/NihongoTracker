@@ -14,7 +14,7 @@ use crate::{exercises, logs, resources};
 
 type Topics = BTreeMap<String, Topic>;
 
-const MAX_LEVEL: usize = 3;
+pub const MAX_LEVEL: usize = 3;
 const MAX_NAME: usize = 120;
 
 /// Whether a topic is deleted. Two computers can merge two topics into each other at the same time.
@@ -87,6 +87,23 @@ impl<'a> Tree<'a> {
 
     pub fn has(&self, id: &str) -> bool {
         self.parents.contains_key(id)
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.parents.keys().copied()
+    }
+
+    /// The topic itself, or the one that it was merged into. `None` when that one is deleted.
+    pub fn stands_for(&self, id: &str) -> Option<&'a str> {
+        let mut seen = HashSet::new();
+        let mut topic = self.all.get(id)?;
+        while !self.has(&topic.id) {
+            if !seen.insert(&topic.id) {
+                return None;
+            }
+            topic = self.all.get(topic.merged_into.as_ref()?)?;
+        }
+        Some(&topic.id)
     }
 
     pub fn parents(&self, id: &str) -> &[&'a str] {
@@ -171,7 +188,7 @@ impl<'a> Tree<'a> {
 
     /// 1 for a subject, 2 for a field, 3 for a topic. With parents of different levels, the longest
     /// path counts.
-    fn level(&self, id: &str) -> usize {
+    pub fn level(&self, id: &str) -> usize {
         1 + self.parents(id).iter().map(|parent| self.level(parent)).max().unwrap_or(0)
     }
 
@@ -196,7 +213,7 @@ pub fn normalize(name: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn not_found() -> Error {
+pub fn not_found() -> Error {
     Error::new("stem.topicNotFound", 404, "Topic not found")
 }
 

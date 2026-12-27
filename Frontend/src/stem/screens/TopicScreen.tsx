@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CircleHelp, Pencil } from 'lucide-react';
+import { ArrowLeft, CircleHelp, ListChecks, Pencil } from 'lucide-react';
 import { getStemExercisesFn, getStemTopicFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
@@ -10,14 +10,18 @@ import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
+import KnownButton from '../components/KnownButton';
+import KnownMark from '../components/KnownMark';
 import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import ResultMark from '../components/ResultMark';
+import SkillLinks from '../components/SkillLinks';
 import StemLogList from '../components/StemLogList';
 import TopicDot from '../components/TopicDot';
 import { accuracyText, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
 import { stemKeys } from '../queryKeys';
-import { useStemTopics } from '../queries';
+import { useStemSkills, useStemTopics } from '../queries';
+import type { SkillMap } from '../skillMap';
 import { pathText, type TopicTree } from '../topicTree';
 import type { StemExercise, StemTopicDetail } from '../types';
 import { useTopicActions } from '../useTopicActions';
@@ -29,7 +33,8 @@ export default function TopicScreen() {
   const { id = '' } = useParams();
   const topics = useStemTopics();
   const detail = useQuery({ queryKey: stemKeys.topic(id), queryFn: () => getStemTopicFn(id) });
-  const failed = [detail, topics].find((query) => query.isError && !query.data);
+  const skills = useStemSkills();
+  const failed = [detail, topics, skills].find((query) => query.isError && !query.data);
   if (failed)
     return (
       <QueryError
@@ -38,11 +43,11 @@ export default function TopicScreen() {
         retrying={failed.isFetching}
       />
     );
-  if (!detail.data || !topics.data) return <PageLoader />;
-  return <Topic key={id} topic={detail.data} tree={topics.tree} />;
+  if (!detail.data || !topics.data || !skills.data) return <PageLoader />;
+  return <Topic key={id} topic={detail.data} tree={topics.tree} map={skills.map} />;
 }
 
-function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
+function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; map: SkillMap }) {
   const navigate = useNavigate();
   const { actionsOf, dialogs } = useTopicActions({
     onMerged: (into) => navigate(`/stem/topics/${into}`, { replace: true }),
@@ -51,6 +56,8 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
   });
   const below = tree.below(topic._id).filter((other) => !other.archived);
   const { _id: id, exercises } = topic;
+  const isSkill = Boolean(map.get(id));
+  const hasSkills = below.some((other) => map.get(other._id));
   const { data: levels } = useLevels();
   const level = levels?.stem.topics[id];
   return (
@@ -83,6 +90,7 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
           </Link>
           <ActionMenu label="Options for the topic" actions={actionsOf(topic)} />
         </div>
+        {isSkill && <KnownButton id={id} tree={tree} map={map} />}
         {level && <LevelProgress title="Progress" node={level} />}
         <NumberList
           numbers={[
@@ -94,11 +102,21 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
         />
       </header>
 
+      {isSkill && <SkillLinks topic={topic} tree={tree} map={map} />}
+
       {below.length > 0 && (
         <section className="space-y-3" aria-labelledby="stem-below">
-          <h2 id="stem-below" className="text-xl font-semibold">
-            Topics below
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="stem-below" className="text-xl font-semibold">
+              Topics below
+            </h2>
+            {hasSkills && (
+              <Link to={`/stem/topics/${id}/known`} className={BTN.action}>
+                <ListChecks className="h-4 w-4" />
+                Mark what you know
+              </Link>
+            )}
+          </div>
           <ul className="surface divide-y divide-base-300">
             {below.map((other) => (
               <li
@@ -122,6 +140,7 @@ function Topic({ topic, tree }: { topic: StemTopicDetail; tree: TopicTree }) {
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+                <KnownMark known={map.get(other._id)?.known} />
               </li>
             ))}
           </ul>

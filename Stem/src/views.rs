@@ -50,6 +50,26 @@ pub struct TopicView {
     pub exercises: TriedCounts,
 }
 
+/// How a skill is known: the user marked it, or marked a skill that needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(TS))]
+pub enum Known {
+    Marked,
+    Covered,
+}
+
+/// A skill of the map: a topic of the third level, with its links.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "StemSkill"))]
+pub struct SkillView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// The skills that it needs directly.
+    pub needs: Vec<String>,
+    pub known: Option<Known>,
+}
+
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct TriedCounts {

@@ -12,7 +12,7 @@ async fn starts_with_subjects_and_fields() {
     let subjects: Vec<&str> =
         topics.iter().filter(|topic| topic["level"] == 1).map(|topic| topic["name"].as_str().unwrap()).collect();
     assert_eq!(subjects, ["Math", "Physics", "Chemistry", "Biology"]);
-    assert_eq!(topics.iter().filter(|topic| topic["level"] == 2).count(), 40);
+    assert_eq!(topics.iter().filter(|topic| topic["level"] == 2).count(), 50);
     let algebra = topics.iter().find(|topic| topic["name"] == "Algebra").unwrap();
     assert_eq!(algebra["_id"], "57e000000000010000000001", "the IDs of the first topics never change");
 }

@@ -99,6 +99,34 @@ pub struct Topic {
     pub other: Other,
 }
 
+/// A change of the user to the links of a skill. The links of the app are in `skills.rs`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SkillLink {
+    /// Comes from both skills, so all computers change the same record.
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub skill: String,
+    pub needs: String,
+    /// The user took the link out. Without this, the user added it.
+    #[serde(default)]
+    pub removed: bool,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
+/// What the user says about a skill: known, or not known although a skill above it is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KnownMark {
+    /// The ID of the skill.
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub known: bool,
+    #[serde(with = "date")]
+    pub date: DateTime<Utc>,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Length {
     pub unit: String,

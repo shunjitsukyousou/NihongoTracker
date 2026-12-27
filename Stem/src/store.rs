@@ -11,11 +11,12 @@ use rusqlite::{params, Connection, Transaction};
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, Log, Photo, Problem, Resource, Section, Settings, Topic};
+use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, KnownMark, Log, Photo, Problem, Resource, Section, Settings, SkillLink, Topic};
 use crate::seeds;
 
-/// Raise this for each new kind of record, so the server makes a backup before the update.
-pub const SCHEMA_VERSION: i64 = 6;
+/// Raise this for each new kind of record, so the server makes a backup before the update. Raise it
+/// for new topics in `seeds.rs` too, or a database that exists does not get them.
+pub const SCHEMA_VERSION: i64 = 7;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
@@ -75,12 +76,14 @@ pub enum Kind {
     Goal,
     Photo,
     Problem,
+    SkillLink,
+    KnownMark,
 }
 
 impl Kind {
-    const ALL: [Kind; 10] = [
+    const ALL: [Kind; 12] = [
         Kind::Topic, Kind::Resource, Kind::Section, Kind::Exercise, Kind::Log, Kind::Attempt, Kind::Settings, Kind::Goal,
-        Kind::Photo, Kind::Problem,
+        Kind::Photo, Kind::Problem, Kind::SkillLink, Kind::KnownMark,
     ];
 
     fn name(self) -> &'static str {
@@ -95,6 +98,8 @@ impl Kind {
             Kind::Goal => "goal",
             Kind::Photo => "photo",
             Kind::Problem => "problem",
+            Kind::SkillLink => "skillLink",
+            Kind::KnownMark => "knownMark",
         }
     }
 
@@ -119,6 +124,8 @@ pub enum Record {
     Goal(Goal),
     Photo(Photo),
     Problem(Problem),
+    SkillLink(SkillLink),
+    KnownMark(KnownMark),
 }
 
 impl Record {
@@ -134,6 +141,8 @@ impl Record {
             Kind::Goal => Self::Goal(serde_json::from_value(body)?),
             Kind::Photo => Self::Photo(serde_json::from_value(body)?),
             Kind::Problem => Self::Problem(serde_json::from_value(body)?),
+            Kind::SkillLink => Self::SkillLink(serde_json::from_value(body)?),
+            Kind::KnownMark => Self::KnownMark(serde_json::from_value(body)?),
         })
     }
 
@@ -149,6 +158,8 @@ impl Record {
             Self::Goal(record) => serde_json::to_value(record),
             Self::Photo(record) => serde_json::to_value(record),
             Self::Problem(record) => serde_json::to_value(record),
+            Self::SkillLink(record) => serde_json::to_value(record),
+            Self::KnownMark(record) => serde_json::to_value(record),
         }
     }
 
@@ -164,6 +175,8 @@ impl Record {
             Self::Goal(record) => (Kind::Goal, &record.id),
             Self::Photo(record) => (Kind::Photo, &record.id),
             Self::Problem(record) => (Kind::Problem, &record.id),
+            Self::SkillLink(record) => (Kind::SkillLink, &record.id),
+            Self::KnownMark(record) => (Kind::KnownMark, &record.id),
         }
     }
 }
@@ -177,7 +190,7 @@ macro_rules! records {
         })*
     };
 }
-records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal, Photo, Problem);
+records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal, Photo, Problem, SkillLink, KnownMark);
 
 #[derive(Clone, Debug)]
 pub enum Change {
@@ -251,6 +264,23 @@ fn write_info(tx: &Connection, key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
+/// Adds the first topics that the database does not have. A topic with a stamp was here before, so the
+/// change of another computer stays.
+fn add_seeds(tx: &Transaction) -> Result<()> {
+    for topic in seeds::topics() {
+        let change = Change::put(topic);
+        let key = change.key();
+        let sql = "SELECT EXISTS (SELECT 1 FROM documents WHERE kind = 'topic' AND id = substr(?1, 7))
+                   OR EXISTS (SELECT 1 FROM sync_stamps WHERE key = ?1)";
+        let is_known: bool = tx.prepare_cached(sql)?.query_row([&key], |row| row.get(0))?;
+        if !is_known {
+            write(tx, &change)?;
+            write_stamp(tx, &key, SEED_STAMP)?;
+        }
+    }
+    Ok(())
+}
+
 fn is_old(deleted: &DeletedLog, now: DateTime<Utc>) -> bool {
     now - deleted.deleted_at > Duration::days(KEEP_DAYS)
 }
@@ -271,6 +301,8 @@ pub struct Store {
     goals: BTreeMap<String, Goal>,
     photos: BTreeMap<String, Photo>,
     problems: BTreeMap<String, Problem>,
+    skill_links: BTreeMap<String, SkillLink>,
+    known_marks: BTreeMap<String, KnownMark>,
     deleted_logs: BTreeMap<String, DeletedLog>,
     /// Names this database in the sync. It is not the device ID of the language database, because a
     /// new `stem.db` must not write to the files of the one before it.
@@ -303,11 +335,7 @@ impl Store {
             let tx = db.transaction()?;
             tx.execute_batch(SCHEMA)?;
             tx.execute_batch(DELETED_SCHEMA)?;
-            for topic in seeds::topics() {
-                let change = Change::put(topic);
-                write(&tx, &change)?;
-                write_stamp(&tx, &change.key(), SEED_STAMP)?;
-            }
+            add_seeds(&tx)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         } else if version < SCHEMA_VERSION {
@@ -317,6 +345,7 @@ impl Store {
                 tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
             }
             tx.execute_batch(DELETED_SCHEMA)?;
+            add_seeds(&tx)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -334,6 +363,8 @@ impl Store {
             goals: BTreeMap::new(),
             photos: BTreeMap::new(),
             problems: BTreeMap::new(),
+            skill_links: BTreeMap::new(),
+            known_marks: BTreeMap::new(),
             deleted_logs: BTreeMap::new(),
             device: String::new(),
             last_stamp: 0,
@@ -469,6 +500,8 @@ impl Store {
                 Record::Goal(record) => drop(self.goals.insert(record.id.clone(), record)),
                 Record::Photo(record) => drop(self.photos.insert(record.id.clone(), record)),
                 Record::Problem(record) => drop(self.problems.insert(record.id.clone(), record)),
+                Record::SkillLink(record) => drop(self.skill_links.insert(record.id.clone(), record)),
+                Record::KnownMark(record) => drop(self.known_marks.insert(record.id.clone(), record)),
             },
             Change::Delete(kind, id) => match kind {
                 Kind::Topic => drop(self.topics.remove(&id)),
@@ -481,6 +514,8 @@ impl Store {
                 Kind::Goal => drop(self.goals.remove(&id)),
                 Kind::Photo => drop(self.photos.remove(&id)),
                 Kind::Problem => drop(self.problems.remove(&id)),
+                Kind::SkillLink => drop(self.skill_links.remove(&id)),
+                Kind::KnownMark => drop(self.known_marks.remove(&id)),
             },
         }
     }
@@ -525,6 +560,14 @@ impl Store {
         &self.problems
     }
 
+    pub fn skill_links(&self) -> &BTreeMap<String, SkillLink> {
+        &self.skill_links
+    }
+
+    pub fn known_marks(&self) -> &BTreeMap<String, KnownMark> {
+        &self.known_marks
+    }
+
     fn record(&self, kind: Kind, id: &str) -> Option<Record> {
         match kind {
             Kind::Topic => self.topics.get(id).cloned().map(Record::Topic),
@@ -537,6 +580,8 @@ impl Store {
             Kind::Goal => self.goals.get(id).cloned().map(Record::Goal),
             Kind::Photo => self.photos.get(id).cloned().map(Record::Photo),
             Kind::Problem => self.problems.get(id).cloned().map(Record::Problem),
+            Kind::SkillLink => self.skill_links.get(id).cloned().map(Record::SkillLink),
+            Kind::KnownMark => self.known_marks.get(id).cloned().map(Record::KnownMark),
         }
     }
 
@@ -552,6 +597,8 @@ impl Store {
             .chain(self.goals.values().cloned().map(Record::Goal))
             .chain(self.photos.values().cloned().map(Record::Photo))
             .chain(self.problems.values().cloned().map(Record::Problem))
+            .chain(self.skill_links.values().cloned().map(Record::SkillLink))
+            .chain(self.known_marks.values().cloned().map(Record::KnownMark))
     }
 }
 
