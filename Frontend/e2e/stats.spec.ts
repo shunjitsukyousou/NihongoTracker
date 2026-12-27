@@ -178,3 +178,23 @@ test('races this year against the last one', async ({ page, request }) => {
   await scope(page, 'STEM');
   await expect(page.getByRole('region', { name: 'This year' })).toContainText('1 h');
 });
+
+test('shows a row for each year', async ({ page, request }) => {
+  const year = new Date().getUTCFullYear();
+  await addLog(request, { type: 'reading', time: 60, chars: 9000, description: 'Novel', date: `${year - 1}-03-04T12:00:00Z` });
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await addLog(request, { type: 'audio', time: 120, description: 'Tape', unknownDate: true });
+  await page.goto('/user/learner/stats?tab=years');
+  const table = page.getByRole('table', { name: 'Year by year' });
+  await expect(table.getByRole('row')).toHaveText([
+    /^YearTime/,
+    new RegExp(`^${year}so far30 min00-1 day$`),
+    new RegExp(`^${year - 1}since Mar 41 h9,00009,0001 day$`),
+    /^No date2 h00--$/,
+  ]);
+  await page.getByRole('group', { name: 'Statistics of' }).getByRole('button', { name: 'STEM' }).click();
+  await expect(page.getByText('No logs yet.')).toBeVisible();
+  await page.getByRole('group', { name: 'Statistics of' }).getByRole('button', { name: 'Languages' }).click();
+  await table.getByRole('link', { name: String(year - 1) }).click();
+  await expect(page).toHaveURL(new RegExp(`/wrapped\\?year=${year - 1}$`));
+});

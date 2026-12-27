@@ -1,5 +1,5 @@
 import { partText } from './labels';
-import type { StatsTotals, StemStats } from './types';
+import type { StatsDay, StatsTotals, StemStats } from './types';
 
 export type StemMetric = 'time' | 'xp' | 'exercises' | 'reviews';
 
@@ -31,4 +31,15 @@ export function rankSubjects({ days, topics, totals }: StemStats, metric: StemMe
     })
     .filter(({ value }) => value > 0)
     .sort((a, b) => b.value - a.value);
+}
+
+/** The sums of each year with study, the newest first. */
+export function yearSums(days: StatsDay[]) {
+  const years = new Map<number, { minutes: number; exercises: number; right: number }>();
+  for (const { day, minutes, exercises, right } of days) {
+    const year = Number(day.slice(0, 4));
+    const sum = years.get(year) ?? { minutes: 0, exercises: 0, right: 0 };
+    years.set(year, { minutes: sum.minutes + minutes, exercises: sum.exercises + exercises, right: sum.right + right });
+  }
+  return [...years].map(([year, sums]) => ({ year, ...sums })).sort((a, b) => b.year - a.year);
 }

@@ -15,6 +15,7 @@ import StatsReading from '../components/stats/StatsReading';
 import StatsTabs from '../components/stats/StatsTabs';
 import StatsTimeline from '../components/stats/StatsTimeline';
 import YearRace from '../components/stats/YearRace';
+import YearTable from '../components/stats/YearTable';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import ChooseTitles from '../components/title/ChooseTitles';
 import ChosenTitles from '../components/title/ChosenTitles';
@@ -186,7 +187,12 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
           today={today}
         />
       )}
-      {tab === 'years' && <YearRace scope={hasChoices ? 'languages' : 'both'} />}
+      {tab === 'years' && (
+        <>
+          <YearRace scope={hasChoices ? 'languages' : 'both'} />
+          <YearTable username={username} />
+        </>
+      )}
       {tab === 'insights' && <InsightsSection />}
       {tab === 'list' && <ImmersionListStats username={username} />}
     </div>

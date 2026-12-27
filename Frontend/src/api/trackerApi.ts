@@ -15,6 +15,7 @@ import {
   IImmersionList,
   ICurrentMediaItem,
   IWrappedStats,
+  IYearReport,
   StoryMoment,
   IAverageColor,
   IUserStats,
@@ -533,6 +534,12 @@ export interface StatsRequest {
   excludedTags?: string;
   /** Only these titles, such as `vn:v11,anime:7`. */
   titles?: string;
+}
+
+/** One row for each year. */
+export async function getYearsFn(username: string, language?: string): Promise<IYearReport> {
+  const { data } = await api.get<IYearReport>(`users/${username}/years`, { params: { language } });
+  return data;
 }
 
 /** The time of each genre. */

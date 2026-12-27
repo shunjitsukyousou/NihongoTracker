@@ -537,6 +537,24 @@ export interface IMakerReport {
   waiting: number;
 }
 
+interface YearSums {
+  minutes: number;
+  chars: number;
+  /** The characters per hour. Null without a reading log with characters and a time. */
+  speed: number | null;
+  finished: number;
+}
+
+/** The answer of `GET /users/:username/years`. Keep the fields equal to Server/src/years.rs. */
+export interface IYearReport {
+  today: string;
+  firstDay: string | null;
+  /** The newest first. */
+  years: (YearSums & { year: number; longestStreak: number })[];
+  /** The logs and the finished titles without a date. */
+  undated: YearSums | null;
+}
+
 /** The answer of `GET /users/:username/genres`. Times are in minutes. */
 export interface IGenreReport {
   /** The longest time first. A title counts in full for each of its genres. */

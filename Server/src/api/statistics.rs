@@ -10,7 +10,7 @@ use crate::error::{ApiError, Result};
 use crate::log::is_id;
 use crate::statistics::{self, Query, Range, Titles, TYPES};
 use crate::store::Store;
-use crate::{genres, immersion_list, insights, makers, story, user, wrapped};
+use crate::{genres, immersion_list, insights, makers, story, user, wrapped, years};
 
 const MAX_TOP_MEDIA: usize = 5;
 
@@ -90,6 +90,12 @@ pub async fn makers(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
     Ok(Json(makers::report(&store, &read_query(&store, &params)?, Utc::now())))
+}
+
+/// One row for each year.
+pub async fn years(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let store = app.owner_in(&name, &Params::new(query))?;
+    Ok(Json(years::report(&store, Utc::now())))
 }
 
 /// The year and the month that the request names. `wrapped.rs` checks their ranges.

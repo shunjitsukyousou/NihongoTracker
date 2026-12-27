@@ -41,6 +41,7 @@ mod transfer;
 mod uploads;
 mod vn_routes;
 mod whats_new;
+mod years;
 
 /// Cargo ignores a test file that has no `mod` line here.
 #[test]

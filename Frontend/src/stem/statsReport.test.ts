@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { rankSubjects } from './statsReport';
-import type { StemStats } from './types';
+import { rankSubjects, yearSums } from './statsReport';
+import type { StatsDay, StemStats } from './types';
 
 const day = (subjects: Record<string, number>, subjectXp: Record<string, number>) => ({ subjects, subjectXp });
 const topic = (_id: string, exercises: number, right: number, reviews: number) => ({ _id, exercises, right, reviews });
@@ -25,4 +25,16 @@ it('shows the right first tries for exercises, and only the number for reviews',
     { id: 'physics', value: 2, note: '0% right' },
   ]);
   expect(rank('reviews')).toEqual([{ id: 'math', value: 1, note: '' }]);
+});
+
+it('adds the days of each year', () => {
+  const days = [
+    { day: '2025-12-31', minutes: 30, exercises: 4, right: 1 },
+    { day: '2026-01-01', minutes: 20, exercises: 2, right: 2 },
+    { day: '2026-05-01', minutes: 5, exercises: 0, right: 0 },
+  ] as StatsDay[];
+  expect(yearSums(days)).toEqual([
+    { year: 2026, minutes: 25, exercises: 2, right: 2 },
+    { year: 2025, minutes: 30, exercises: 4, right: 1 },
+  ]);
 });
