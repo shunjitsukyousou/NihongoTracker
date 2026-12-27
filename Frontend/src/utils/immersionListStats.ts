@@ -6,7 +6,7 @@ import {
   STATUS_FILTERS,
 } from './immersionList';
 
-/** Fallback speed when the owner has too few reading logs. */
+/** Fallback speed when the owner has too few reading logs. `Server/src/filled_lists.rs` has the same one. */
 export const DEFAULT_READING_SPEED_CPH = 9450;
 /** Episode length when AniList gives no duration. */
 const DEFAULT_EPISODE_MINUTES = 24;

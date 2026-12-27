@@ -521,6 +521,15 @@ impl Library {
         found
     }
 
+    fn jiten_key(kind: &str, id: &str, media: &Value) -> String {
+        format!("{kind}:{id}:{}", media["jitenDeckId"])
+    }
+
+    /// The Jiten details of an answer from before. `None` means that the app must ask.
+    pub fn known_jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Option<Arc<Value>>> {
+        if is_own(id) { Some(None) } else { self.details.get(&Self::jiten_key(kind, id, media)) }
+    }
+
     /// The Jiten details of a title. A failure only hides them.
     pub async fn jiten(&self, kind: &str, id: &str, media: &Value) -> Option<Arc<Value>> {
         self.jiten_answer(kind, id, media).await.unwrap_or_default()
@@ -532,7 +541,7 @@ impl Library {
             return Ok(None);
         }
         let no_answer = || ApiError::new("media.sourceUnavailable", 502, "Jiten did not answer");
-        let key = format!("{kind}:{id}:{}", media["jitenDeckId"]);
+        let key = Self::jiten_key(kind, id, media);
         if let Some(detail) = self.details.get(&key) {
             return if detail.is_none() && self.unanswered.get(&key).is_some() { Err(no_answer()) } else { Ok(detail) };
         }

@@ -1,8 +1,10 @@
-//! Lists of titles that the user makes, with a note for each title.
+//! Lists of titles that the user makes, with a note for each title. `filled_lists.rs` has the ones that fill
+//! themselves.
 use chrono::Utc;
 use serde_json::{json, Map, Value};
 
 use crate::error::{ApiError, Result};
+use crate::filled_lists::{has_filter, read_filter, FilledLists};
 use crate::library::Ref;
 use crate::log::{date_text, new_id, parse_date};
 use crate::media::{author, pick, preview, TYPES};
@@ -32,6 +34,12 @@ fn entries(list: &Value) -> &[Value] {
     list["entries"].as_array().map(Vec::as_slice).unwrap_or_default()
 }
 
+/// The entries that a page shows. The ones of a list that fills itself are in `filled`.
+fn shown<'a>(list: &'a Value, filled: &'a FilledLists) -> &'a [Value] {
+    let found = list["_id"].as_str().and_then(|id| filled.get(id));
+    found.map_or_else(|| entries(list), |found| &found.entries)
+}
+
 fn is_entry(entry: &Value, kind: &str, media_id: &str) -> bool {
     entry["mediaType"] == kind && entry["mediaId"] == media_id
 }
@@ -41,25 +49,26 @@ fn media(store: &Store, entry: &Value) -> Option<Value> {
     Some(preview(store, media))
 }
 
-fn present(store: &Store, list: &Value) -> Value {
+fn present(store: &Store, list: &Value, entries: &[Value]) -> Value {
     let mut types = Map::new();
-    for kind in entries(list).iter().filter_map(|entry| entry["mediaType"].as_str()) {
+    for kind in entries.iter().filter_map(|entry| entry["mediaType"].as_str()) {
         let count = types.get(kind).and_then(Value::as_i64).unwrap_or(0);
         types.insert(kind.into(), json!(count + 1));
     }
     let mut view = pick(
         list,
-        &["_id", "title", "description", "isRanked", "isPublic", "clonedFrom", "createdAt", "updatedAt"],
+        &["_id", "title", "description", "isRanked", "isPublic", "filter", "clonedFrom", "createdAt", "updatedAt"],
     );
     view["user"] = author(store);
-    view["entryCount"] = json!(entries(list).len());
+    view["entryCount"] = json!(entries.len());
     view["entryTypeCounts"] = json!(types);
     view
 }
 
-fn with_preview(store: &Store, list: &Value) -> Value {
-    let mut view = present(store, list);
-    let shown = entries(list).iter().take(PREVIEWS).filter_map(|entry| media(store, entry));
+fn with_preview(store: &Store, list: &Value, filled: &FilledLists) -> Value {
+    let entries = shown(list, filled);
+    let mut view = present(store, list, entries);
+    let shown = entries.iter().take(PREVIEWS).filter_map(|entry| media(store, entry));
     view["preview"] = json!(shown.collect::<Vec<_>>());
     view
 }
@@ -81,35 +90,36 @@ pub struct Query<'a> {
     pub limit: usize,
 }
 
-pub fn browse(store: &Store, query: &Query) -> Value {
+pub fn browse(store: &Store, query: &Query, filled: &FilledLists) -> Value {
     let (page, limit) = (query.page.max(1), query.limit.clamp(1, 50));
     let search = query.search.map(|text| text.trim().to_lowercase()).unwrap_or_default();
     let kind = query.media_type.filter(|kind| TYPES.contains(kind));
     let mut lists = sorted(store, if query.sort == Some("updated") { "updatedAt" } else { "createdAt" });
     lists.retain(|list| {
         list["title"].as_str().unwrap_or_default().to_lowercase().contains(&search)
-            && kind.is_none_or(|kind| entries(list).iter().any(|entry| entry["mediaType"] == kind))
+            && kind.is_none_or(|kind| shown(list, filled).iter().any(|entry| entry["mediaType"] == kind))
     });
-    let shown = lists.iter().skip((page - 1).saturating_mul(limit)).take(limit);
+    let of_page = lists.iter().skip((page - 1).saturating_mul(limit)).take(limit);
     json!({
-        "lists": shown.map(|list| with_preview(store, list)).collect::<Vec<_>>(),
+        "lists": of_page.map(|list| with_preview(store, list, filled)).collect::<Vec<_>>(),
         "total": lists.len(), "page": page, "limit": limit, "hasMore": page.saturating_mul(limit) < lists.len(),
     })
 }
 
-pub fn of_user(store: &Store) -> Value {
-    json!({ "lists": sorted(store, "updatedAt").iter().map(|list| with_preview(store, list)).collect::<Vec<_>>() })
+pub fn of_user(store: &Store, filled: &FilledLists) -> Value {
+    json!({ "lists": sorted(store, "updatedAt").iter().map(|list| with_preview(store, list, filled)).collect::<Vec<_>>() })
 }
 
-/// All lists for the menu that adds a title. `title` marks the lists that have it.
+/// The lists for the menu that adds a title. `title` marks the lists that have it. Nobody can add a title to a
+/// list that fills itself.
 pub fn mine(store: &Store, title: Option<(&str, &str)>) -> Value {
     let view = |list: &&Value| {
-        let mut view = present(store, list);
+        let mut view = present(store, list, entries(list));
         let has = |(kind, id): (&str, &str)| entries(list).iter().any(|entry| is_entry(entry, kind, id));
         view["containsMedia"] = json!(title.is_some_and(has));
         view
     };
-    json!({ "lists": sorted(store, "updatedAt").iter().map(view).collect::<Vec<_>>() })
+    json!({ "lists": sorted(store, "updatedAt").iter().filter(|list| !has_filter(list)).map(view).collect::<Vec<_>>() })
 }
 
 fn find(store: &Store, id: &str) -> Result<Value> {
@@ -117,12 +127,16 @@ fn find(store: &Store, id: &str) -> Result<Value> {
     store.document(Kind::MediaList, id).cloned().ok_or_else(missing)
 }
 
-/// One list with its titles.
-pub fn read(store: &Store, id: &str) -> Result<Value> {
+/// One list with its titles. A list that fills itself also has `unknown`, the titles without a known length.
+pub fn read(store: &Store, id: &str, filled: &FilledLists) -> Result<Value> {
     let list = find(store, id)?;
-    let mut view = present(store, &list);
+    let mut view = present(store, &list, shown(&list, filled));
     let original = list["clonedFrom"].as_str().and_then(|id| store.document(Kind::MediaList, id));
     view["clonedFrom"] = json!(original.map(|list| pick(list, &["_id", "title", "user"])));
+    if let Some(found) = filled.get(id) {
+        (view["entries"], view["unknown"]) = (json!(found.entries), json!(found.unknown));
+        return Ok(json!({ "list": view }));
+    }
     let entries = entries(&list).iter().map(|entry| {
         let mut entry = entry.clone();
         entry["media"] = json!(media(store, &entry));
@@ -188,7 +202,13 @@ fn edit(list: &mut Value, body: &Value) -> Result<()> {
             list[field] = json!(value);
         }
     }
-    if let Some(items) = body.get("entries").filter(|items| !items.is_null()) {
+    if !body["filter"].is_null() {
+        if !entries(list).is_empty() {
+            return fail("mediaList.hasTitles", "A list with titles cannot fill itself");
+        }
+        list["filter"] = read_filter(&body["filter"])?;
+    }
+    if let Some(items) = body.get("entries").filter(|items| !items.is_null() && !has_filter(list)) {
         let Some(items) = items.as_array() else {
             return fail("mediaList.invalidEntry", "Entries must be an array");
         };
@@ -212,7 +232,7 @@ fn save(store: &mut Store, mut list: Value, message: &str) -> Result<Value> {
     list["updatedAt"] = json!(date_text(&Utc::now()));
     let id = list["_id"].as_str().unwrap_or_default().to_string();
     store.apply(vec![Change::Put(Kind::MediaList, id, list.clone())])?;
-    Ok(json!({ "message": message, "list": present(store, &list) }))
+    Ok(json!({ "message": message, "list": present(store, &list, entries(&list)) }))
 }
 
 fn new_list(store: &Store) -> Value {
@@ -243,8 +263,17 @@ pub fn delete(store: &mut Store, id: &str) -> Result<Value> {
     Ok(json!({ "message": "List deleted" }))
 }
 
+/// A list whose titles the owner chooses.
+fn find_by_hand(store: &Store, id: &str) -> Result<Value> {
+    let list = find(store, id)?;
+    if has_filter(&list) {
+        return fail("mediaList.fillsItself", "This list fills itself");
+    }
+    Ok(list)
+}
+
 pub fn add_entry(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
-    let mut list = find(store, id)?;
+    let mut list = find_by_hand(store, id)?;
     let mut item = body.clone();
     item["addedAt"] = Value::Null;
     let entry = read_entry(&item)?;
@@ -261,7 +290,7 @@ pub fn add_entry(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
 }
 
 pub fn remove_entry(store: &mut Store, id: &str, kind: &str, media_id: &str) -> Result<Value> {
-    let mut list = find(store, id)?;
+    let mut list = find_by_hand(store, id)?;
     let mut left = entries(&list).to_vec();
     left.retain(|entry| !is_entry(entry, kind, media_id));
     if left.len() == entries(&list).len() {
