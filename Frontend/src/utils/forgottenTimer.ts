@@ -1,3 +1,4 @@
+import { median } from './median';
 import type { QuickLogInitialValues } from '../components/QuickLog';
 import type { ILog } from '../types';
 import { momentText } from './logTimes';
@@ -15,18 +16,12 @@ const MIN_LOGS = 3;
 export const sessionMinutes = (session: ImmersionSession) =>
   Math.max(1, Math.floor(sessionElapsedMs(session) / MINUTE));
 
-function median(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = sorted.length >> 1;
-  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
-}
-
 /** The middle time of the logs of the title, or of its type when the title has few. `logs` has one type. */
 export function usualMinutes(logs: Pick<ILog, 'mediaId' | 'time'>[], mediaId: string): number | null {
   const timed = logs.filter(({ time }) => (time ?? 0) > 0);
   const ofTitle = timed.filter((log) => log.mediaId === mediaId);
   const used = ofTitle.length >= MIN_LOGS ? ofTitle : timed;
-  return used.length >= MIN_LOGS ? median(used.map(({ time }) => time!)) : null;
+  return used.length >= MIN_LOGS ? Math.round(median(used.map(({ time }) => time!))!) : null;
 }
 
 /** A session of more than 3 hours that is also more than twice as long as usual. */

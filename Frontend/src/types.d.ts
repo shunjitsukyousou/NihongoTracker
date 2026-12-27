@@ -824,6 +824,8 @@ export interface IMediaDocument {
   firstLogDate?: string;
   /** Number of the requesting user's logs for this media (immersion list only). */
   logCount?: number;
+  /** The language of the newest log (immersion list only). */
+  logLanguage?: string | null;
   /** Total XP earned from those logs (immersion list only). */
   totalXp?: number;
   /** Characters, episodes, and minutes of the current watch or read (immersion list only). */

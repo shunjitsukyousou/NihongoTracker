@@ -96,3 +96,25 @@ test('scores a title, sorts by the score, and copies the scores', async ({ page,
   const text = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '');
   expect(text).toContain('- [長い話](https://vndb.org/v1) - 9\n- [春の歌](https://anilist.co/anime/7) - 6');
 });
+
+test('shows what the owner drops', async ({ page, request }) => {
+  const vn = async (id: string, chars: number, status?: string) => {
+    const data = { contentTitleNative: `物語${id}`, characters: 10000 };
+    if (chars) await addLog(request, { type: 'vn', time: 60, chars, mediaId: id, mediaData: data });
+    if (status) await request.post('/api/users/media/status', { data: { mediaId: id, type: 'vn', status, mediaData: data } });
+  };
+  await vn('v1', 1000, 'dropped');
+  await vn('v2', 3000, 'dropped');
+  await vn('v3', 500);
+  await addLog(request, { type: 'book', time: 90, mediaId: 'b1', mediaData: { contentTitleNative: '本' } });
+  await request.post('/api/users/media/status', { data: { mediaId: 'b1', type: 'book', status: 'dropped' } });
+  await page.goto('/user/learner/stats?tab=list');
+  const card = page.getByRole('region', { name: 'What you drop' });
+  await expect(card).toContainText('3 of 4 started titles, usually at 20%.');
+  await expect(card.getByRole('list', { name: 'Point of the drop' }).getByRole('listitem')).toHaveText(['First quarter1', 'Second quarter1', 'Third quarter0', 'Last quarter0']);
+  await expect(card.getByRole('table', { name: 'Drops by type' }).getByRole('row')).toHaveText([/^Type/, 'Book1 of 1, 100%-', 'Visual Novel2 of 3, 67%20%']);
+  const titles = card.getByRole('list', { name: 'Dropped titles' }).getByRole('listitem');
+  await expect(titles.filter({ hasText: '物語v2' })).toContainText('30%');
+  await expect(titles.filter({ hasText: '本' })).toContainText('1.5 h');
+  await expect(card).toContainText('1 title has no known length, so it shows its time.');
+});

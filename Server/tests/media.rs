@@ -313,6 +313,8 @@ async fn changes_the_immersion_list() {
     let list = get(&app, "/users/learner/immersionlist").await;
     assert_eq!(list["vn"][0]["title"]["contentTitleNative"], "物語v1", "a title without a log is in the cache");
     assert_eq!(get(&app, "/users/learner/immersionlist/stats").await["characterCounts"], json!({ "vn:v1": 9000 }));
+    call(&app, "POST", "/users/media/status", status("v1", "dropped")).await;
+    assert_eq!(get(&app, "/users/learner/immersionlist/stats").await["characterCounts"], json!({ "vn:v1": 9000 }));
     assert_eq!(error(&app, "POST", "/users/media/status", status("v1", "asleep")).await.1, "immersionList.invalidStatus");
 
     let (_, removed) = call(&app, "DELETE", "/users/media/vn/v1", json!({})).await;
