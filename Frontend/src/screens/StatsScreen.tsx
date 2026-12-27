@@ -13,6 +13,7 @@ import StatsOverview from '../components/stats/StatsOverview';
 import StatsReading from '../components/stats/StatsReading';
 import StatsTabs from '../components/stats/StatsTabs';
 import StatsTimeline from '../components/stats/StatsTimeline';
+import YearRace from '../components/stats/YearRace';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
 import ChooseTitles from '../components/title/ChooseTitles';
 import ChosenTitles from '../components/title/ChosenTitles';
@@ -36,6 +37,7 @@ const TABS = [
   { id: 'genres', label: 'Genres' },
   { id: 'makers', label: 'Makers' },
   { id: 'timeline', label: 'Timeline' },
+  { id: 'years', label: 'Years' },
   { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
 ] as const;
@@ -55,8 +57,8 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const chosenLanguage = useStatsLanguage();
   // The chosen titles say the language already.
   const language = titles.length ? undefined : chosenLanguage;
-  /** The list and the insights have choices of their own. */
-  const hasFilters = tab !== 'list' && tab !== 'insights';
+  /** The years, the list, and the insights have no period and no filters. */
+  const hasFilters = !['years', 'list', 'insights'].includes(tab);
   const hasReport = tab === 'overview' || tab === 'reading';
   const shares = {
     titles: titles.join(',') || undefined,
@@ -116,7 +118,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
               Titles{titles.length > 0 && ` (${titles.length})`}
             </Button>
           )}
-          {hasChoices && !titles.length && <StatsLanguageSwitcher className="sm:ml-auto" />}
+          {hasChoices && (!titles.length || !hasFilters) && <StatsLanguageSwitcher className="sm:ml-auto" />}
         </div>
       )}
       {hasFilters && <ChosenTitles keys={titles} onChange={setTitles} />}
@@ -165,6 +167,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
       )}
       {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
       {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
+      {tab === 'years' && <YearRace scope={hasChoices ? 'languages' : 'both'} />}
       {tab === 'insights' && <InsightsSection />}
       {tab === 'list' && <ImmersionListStats username={username} />}
     </div>

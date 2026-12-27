@@ -159,3 +159,22 @@ test('shows the makers with the most time', async ({ page, request }) => {
   await writers.getByRole('button', { name: /猫太郎/ }).click();
   await expect(writers.getByRole('list').nth(1).getByRole('listitem')).toHaveText([/猫の本1 h/, /犬の本30 min/]);
 });
+
+test('races this year against the last one', async ({ page, request }) => {
+  const lastYear = new Date().getUTCFullYear() - 1;
+  await addLog(request, { type: 'audio', time: 180, description: 'Podcast' });
+  await page.goto('/user/learner/stats?tab=years');
+  // Without study in the last year, there is nothing to race against.
+  await expect(page.getByRole('region', { name: 'This year' })).toContainText('3 h');
+  await addLog(request, { type: 'audio', time: 60, description: 'Old podcast', date: `${lastYear}-01-01T12:00:00Z` });
+  const topics = await (await request.get('/api/stem/topics')).json();
+  await request.post('/api/stem/logs', { data: { topics: [topics[0]._id], minutes: 60 } });
+  await page.reload();
+  const race = page.getByRole('region', { name: 'Race against last year' });
+  await expect(race).toContainText('3 h ahead4 h this year, 1 h last year up to this day');
+  await expect(race.getByRole('img').locator('canvas')).toBeVisible();
+  await scope(page, 'Languages');
+  await expect(race).toContainText('2 h ahead3 h this year');
+  await scope(page, 'STEM');
+  await expect(page.getByRole('region', { name: 'This year' })).toContainText('1 h');
+});

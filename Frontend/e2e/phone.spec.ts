@@ -133,7 +133,7 @@ test('has no page that is wider than a phone', async ({ page, request }) => {
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
   await addLog(request, { type: 'vn', time: 60, chars: 90000, description: 'Odd' });
-  const paths = ['/', '/day', '/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/goals', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
+  const paths = ['/', '/day', '/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/stats?tab=years', '/user/learner/goals', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
@@ -147,7 +147,7 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
   await page.goto('/user/learner/stats');
   await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Languages', exact: true }).click();
   const tabs = page.getByRole('group', { name: 'Part of the statistics' }).getByRole('button');
-  await expect(tabs).toHaveText([/Overview/, /Reading/, /Genres/, /Makers/, /Timeline/, /List/, /Insights/]);
+  await expect(tabs).toHaveText([/Overview/, /Reading/, /Genres/, /Makers/, /Timeline/, /Years/, /List/, /Insights/]);
   for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Achievements', exact: true }), page.getByRole('button', { name: 'Filters' })]) {
     const box = (await part.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -157,7 +157,7 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
   await expect(page).toHaveURL(/period=total/);
 
   await page.goto('/stem/stats');
-  await expect(tabs).toHaveText([/Overview/, /Exercises/, /Topics/, /Insights/]);
+  await expect(tabs).toHaveText([/Overview/, /Exercises/, /Topics/, /Years/, /Insights/]);
   for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Statistics', exact: true })]) {
     const box = (await part.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(360);
