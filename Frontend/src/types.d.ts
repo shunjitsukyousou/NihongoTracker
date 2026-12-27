@@ -752,6 +752,11 @@ export interface IMediaDocument {
   totalChars?: number;
   totalEpisodes?: number;
   totalTime?: number;
+  /** Characters and minutes of all passes. Episodes without a time count their usual length (immersion list only). */
+  allChars?: number;
+  allMinutes?: number;
+  /** Reading speed in the logs with characters and a time (immersion list only). */
+  charsPerHour?: number | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;
