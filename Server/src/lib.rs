@@ -63,6 +63,7 @@ pub mod saved_lines;
 pub mod screen;
 pub mod server;
 pub mod rooms;
+pub mod series;
 pub mod settings;
 pub mod settings_file;
 pub mod slow_down;

@@ -13,6 +13,7 @@ mod params;
 mod problems;
 mod game_pictures;
 mod game_saves;
+mod series;
 mod programs;
 mod quizzes;
 mod repairs;
@@ -773,6 +774,7 @@ fn api() -> Router<App> {
         .route("/quiz/mistakes", get(quizzes::mistakes))
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
+        .merge(series::routes())
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))

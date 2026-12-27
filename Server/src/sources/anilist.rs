@@ -11,6 +11,7 @@ use crate::error::Result;
 use crate::log::date_text;
 use crate::makers;
 use crate::media::card;
+use crate::series::Node;
 use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
 
@@ -57,7 +58,8 @@ query ($ids: [Int]) {
       recommendations(perPage: 25, sort: [RATING_DESC, ID]) { nodes { rating mediaRecommendation { ...card } } }
     }
   }
-}
+}";
+const CARD: &str = "
 fragment card on Media {
   id
   type
@@ -163,6 +165,13 @@ fn fuzzy_date(date: &Value, is_end: bool) -> Option<String> {
         _ => start_of(year + 1, None, None)?,
     };
     Some(date_text(&(next - Duration::milliseconds(1))))
+}
+
+/// The start of a title with the parts that AniList knows, such as `2006-01`.
+fn released(date: &Value) -> Option<String> {
+    let year = date["year"].as_u64()?;
+    let parts = ["month", "day"].into_iter().map_while(|part| date[part].as_u64());
+    Some(parts.fold(format!("{year:04}"), |date, part| format!("{date}-{part:02}")))
 }
 
 /// AniList gives the country of a title, and not its language.
@@ -457,8 +466,27 @@ impl Sources {
         Ok(characters(&data["Page"]["media"][0]))
     }
 
+    /// Titles with their relations for the page of a series. Music videos are no titles of the app.
+    pub async fn anilist_series(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Node)>, Failure> {
+        let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+        let query = format!(
+            "query ($ids: [Int]) {{ Page(perPage: {PAGE_SIZE}) {{ media(id_in: $ids) {{ ...card startDate {{ year month day }}
+  relations {{ edges {{ relationType(version: 2) node {{ id format }} }} }} }} }} }}{CARD}"
+        );
+        let data = self.graphql(&query, json!({ "ids": ids })).await?;
+        let node = |media: &Value| {
+            let titles = items(&media["relations"]["edges"]).filter(|edge| edge["node"].is_object() && edge["node"]["format"] != "MUSIC");
+            let relations = titles.map(|edge| {
+                let relation = edge["relationType"].as_str().unwrap_or("OTHER").to_lowercase();
+                (relation, edge["node"]["id"].to_string())
+            });
+            Node::new(linked(media), released(&media["startDate"]), relations)
+        };
+        Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), node(media))).collect())
+    }
+
     pub async fn anilist_related(&self, id: u32) -> std::result::Result<Related, Failure> {
-        let data = self.graphql(RELATED_QUERY, json!({ "ids": [id] })).await?;
+        let data = self.graphql(&format!("{RELATED_QUERY}{CARD}"), json!({ "ids": [id] })).await?;
         Ok(related(&data["Page"]["media"][0]))
     }
 

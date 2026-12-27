@@ -10,6 +10,7 @@ use crate::makers;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::media::{card, pick};
+use crate::series::Node;
 use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES};
 use crate::xp::round;
 
@@ -27,6 +28,8 @@ const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,develo
     va.character.vns.id,va.character.vns.role,va.character.vns.spoiler";
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
+const SERIES_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,\
+    relations.id,relations.relation,relations.relation_official";
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
@@ -442,6 +445,21 @@ impl Sources {
             return Ok(Vec::new());
         }
         self.vns(json!({ "filters": any_id(&ids), "fields": FIELDS, "results": ids.len() })).await
+    }
+
+    /// VNs with their relations for the page of a series. The relations of fans do not count.
+    pub async fn vn_series(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Node)>, Failure> {
+        let vns = self.vns_in_parts(ids, SERIES_FIELDS).await?;
+        let node = |vn: &Value| {
+            let official = items(&vn["relations"]).filter(|other| other["relation_official"] != false);
+            let relations = official.filter_map(|other| {
+                Some((relation(other["relation"].as_str()?).to_string(), other["id"].as_str()?.to_string()))
+            });
+            // A VN without a date has a text such as `TBA`.
+            let released = text(vn, "released").filter(|date| date.starts_with(|first: char| first.is_ascii_digit()));
+            Node::new(card(&convert(vn, false)), released.map(String::from), relations)
+        };
+        Ok(vns.iter().filter_map(|vn| Some((vn["id"].as_str()?.to_string(), node(vn)))).collect())
     }
 
     pub async fn vndb_related(&self, vn_id: &str) -> std::result::Result<Related, Failure> {

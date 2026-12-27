@@ -85,6 +85,30 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             media.truncate(if is_anime { 2 } else { 0 });
             json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
         }
+        // The anime 1 has a sequel, a movie, and the novel 21. The anime 3 only has the same characters.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("node { id format }")) => {
+            let title = |id: i64, format: &str, year: i64, links: &[(&str, i64)]| {
+                let mut media = anime(id, &format!("猫{id}"), "Neko", Value::Null);
+                (media["format"], media["startDate"]) = (json!(format), json!({ "year": year, "month": 4, "day": null }));
+                if format == "NOVEL" {
+                    media["type"] = json!("MANGA");
+                }
+                let edges = links.iter().map(|(relation, id)| json!({ "relationType": relation, "node": { "id": id, "format": "TV" } }));
+                let song = json!({ "relationType": "SEQUEL", "node": { "id": 99, "format": "MUSIC" } });
+                media["relations"] = json!({ "edges": edges.chain([song]).collect::<Vec<_>>() });
+                media
+            };
+            let all = [
+                title(1, "TV", 2020, &[("SEQUEL", 2), ("CHARACTER", 3), ("SUMMARY", 30), ("SOURCE", 21)]),
+                title(2, "TV", 2022, &[("PREQUEL", 1)]),
+                title(3, "TV", 2023, &[("CHARACTER", 1)]),
+                title(21, "NOVEL", 2015, &[("ADAPTATION", 1)]),
+                title(30, "MOVIE", 2021, &[("PARENT", 1)]),
+            ];
+            let ids = &body["variables"]["ids"];
+            let found = all.into_iter().filter(|media| ids.as_array().is_some_and(|ids| ids.contains(&media["id"])));
+            json!({ "data": { "Page": { "media": found.collect::<Vec<_>>() } } })
+        }
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("relations")) => {
             let mut movie = anime(30, "猫の映画", "Neko Movie", json!(1));
             movie["format"] = json!("MOVIE");
@@ -169,6 +193,21 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "results": found.map(|(id, _)| json!({ "id": id })).collect::<Vec<_>>() })
         }
         "/vndb/vn" if body["fields"].is_null() => json!({ "results": [{ "id": "v1" }] }),
+        // The VN v3 is an unofficial sequel of v1.
+        "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("released,titles.lang") && fields.contains("relations")) => {
+            let text = body["filters"].to_string();
+            let title = |id: &str| {
+                let mut vn = vn(id);
+                let link = |id: &str, relation: &str, official: bool| json!({ "id": id, "relation": relation, "relation_official": official });
+                (vn["released"], vn["relations"]) = match id {
+                    "v1" => (json!("2004-01-30"), json!([link("v2", "seq", true), link("v3", "seq", false)])),
+                    _ => (json!("TBA"), json!([link("v1", "preq", true)])),
+                };
+                vn
+            };
+            let ids = ["v1", "v2", "v3"].into_iter().filter(|id| text.contains(&format!("\"{id}\"")));
+            json!({ "results": ids.map(title).collect::<Vec<_>>() })
+        }
         "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("relations")) => {
             let relation = |id: &str, relation: &str, official: bool| {
                 let mut vn = vn(id);
