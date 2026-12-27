@@ -28,6 +28,14 @@ fn matches(filter: &str, status: Option<&str>, completed: bool) -> bool {
     }
 }
 
+/// The characters and the minutes of the logs that have both.
+fn speed<'a>(logs: impl Iterator<Item = &'a Log>) -> Option<(f64, f64)> {
+    let (chars, time) = logs
+        .filter(|log| has_speed(log))
+        .fold((0.0, 0.0), |(chars, time), log| (chars + log.chars.unwrap_or(0.0), time + log.time.unwrap_or(0.0)));
+    (time > 0.0).then_some((chars, time))
+}
+
 fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
     // The amounts are the progress, so a repeat starts them again.
     let pass = status::pass_of(Some(status));
@@ -44,6 +52,10 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
     entry["totalChars"] = sum(|log| log.chars);
     entry["totalEpisodes"] = sum(|log| log.episodes);
     entry["totalTime"] = sum(|log| log.time);
+    // The table of all titles counts each pass, as the days and the XP do.
+    entry["allChars"] = number(logs.iter().filter_map(|log| log.chars).sum());
+    entry["allMinutes"] = number(round(logs.iter().map(|log| minutes(log)).sum(), 10.0));
+    entry["charsPerHour"] = json!(speed(logs.iter().copied()).map(|(chars, time)| number(round(chars / time * 60.0, 1.0))));
     // A YouTube channel has no status.
     let status = if media["type"] == "video" { &Value::Null } else { status };
     entry["isCompleted"] = json!(status["completed"] == true);
@@ -103,10 +115,7 @@ pub fn without_length(store: &Store) -> Vec<Value> {
 pub fn stats(store: &Store, lengths: Value, now: DateTime<Utc>) -> Value {
     let since = now - Duration::days(WINDOW_DAYS);
     let speed = |since: Option<DateTime<Utc>>| {
-        store
-            .logs()
-            .filter(|log| has_speed(log) && since.is_none_or(|since| log.date >= since))
-            .fold((0.0, 0.0), |(chars, time), log| (chars + log.chars.unwrap_or(0.0), time + log.time.unwrap_or(0.0)))
+        speed(store.logs().filter(|log| since.is_none_or(|since| log.date >= since))).unwrap_or_default()
     };
     let mut window = Some(WINDOW_DAYS);
     let (mut chars, mut time) = speed(Some(since));
