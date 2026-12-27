@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
+import TitleCalendar from '../components/title/TitleCalendar';
 import RelatedTitles from '../components/RelatedTitles';
 import VnNextRoute from '../components/vn/VnNextRoute';
 import LookupRate from '../components/LookupRate';
@@ -1593,6 +1594,8 @@ function MediaDetails() {
                 />
               </div>
             </div>
+
+            {mediaDocument && <TitleCalendar logs={logsArray} type={mediaDocument.type} />}
 
             <div className="card surface">
               <div className="card-body">
