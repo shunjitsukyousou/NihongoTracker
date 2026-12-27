@@ -32,9 +32,11 @@ ChartJS.register(
 function LineChart({
   data,
   compact = false,
+  maxLabels = compact ? 4 : 10,
 }: {
   data: ChartData<'line', (number | Point | null)[]>;
   compact?: boolean;
+  maxLabels?: number;
 }) {
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
@@ -73,7 +75,7 @@ function LineChart({
               x: {
                 title: { display: true, color: lineColors.baseContent },
                 grid: { display: false },
-                ticks: { color: lineColors.baseContent, maxTicksLimit: compact ? 4 : 10, ...(compact && { maxRotation: 0 }) },
+                ticks: { color: lineColors.baseContent, maxTicksLimit: maxLabels, ...(compact && { maxRotation: 0 }) },
               },
               y: {
                 grid: { color: fillColors.baseContent },

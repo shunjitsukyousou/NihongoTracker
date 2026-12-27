@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { addToSeriesFn, getSeriesFn, removeFromSeriesFn, type TitleRef } from '../api/seriesApi';
 import MediaCover from '../components/home/MediaCover';
 import TitleSearch from '../components/programs/TitleSearch';
-import { StatsCard, StatsFacts } from '../components/stats/StatsParts';
+import { SpeedBars, StatsCard, StatsFacts } from '../components/stats/StatsParts';
 import ActionMenu from '../components/ui/ActionMenu';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
@@ -88,6 +88,7 @@ export default function SeriesScreen() {
       )}
 
       <Totals series={series} />
+      <SpeedByTitle titles={series.titles} />
 
       <StatsCard title={`${series.total.titles} ${plural(series.total.titles, 'title', 'titles')}`}>
         <ol className="divide-y divide-base-300" aria-label="Titles of the series">
@@ -172,6 +173,24 @@ function Totals({ series: { total, titles } }: { series: ISeries }) {
         </StatsCard>
       )}
     </div>
+  );
+}
+
+/** The speed of the first read of each title, in the order of the series. */
+function SpeedByTitle({ titles }: { titles: ISeriesTitle[] }) {
+  const read = titles.flatMap((title) => (title.firstReadSpeed === null ? [] : [{ title, speed: title.firstReadSpeed }]));
+  if (read.length < 2) return null;
+  return (
+    <StatsCard title="Speed of the first read">
+      <SpeedBars
+        rows={read.map(({ title, speed }) => ({
+          id: `${title.type}:${title.contentId}`,
+          label: getMediaDisplayTitle(title),
+          lang: titleLang(title),
+          speed,
+        }))}
+      />
+    </StatsCard>
   );
 }
 

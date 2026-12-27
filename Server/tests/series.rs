@@ -36,6 +36,7 @@ async fn counts_the_whole_series() {
     assert_eq!((&total["firstLogDate"], &total["lastLogDate"]), (&json!("2026-03-01T12:00:00.000Z"), &json!("2026-04-01T12:00:00.000Z")));
     assert_eq!((&series["isIncomplete"], &series["hasMore"]), (&json!(false), &json!(false)));
     assert_eq!(series["titles"][1]["released"], "2020-04");
+    assert_eq!((&series["titles"][0]["firstReadSpeed"], &series["titles"][1]["firstReadSpeed"]), (&json!(9000), &Value::Null));
 
     // The next page of the series asks no source.
     sources.set_down(true);
@@ -77,4 +78,19 @@ async fn the_owner_changes_a_series() {
 
     let (status, _) = call(&app, "GET", "/series/other/1", Value::Null).await;
     assert_eq!(status, 404);
+}
+
+#[tokio::test]
+async fn the_speed_has_only_the_first_read() {
+    let (_, app) = start().await;
+    let read = |chars: Value, time: Value| json!({ "type": "book", "chars": chars, "time": time, "mediaId": "abc", "mediaData": { "contentTitleNative": "猫の本" } });
+    add(&app, read(json!(6000), json!(60))).await;
+    add(&app, read(json!(3000), json!(30))).await;
+    // A log without a time has no speed.
+    add(&app, read(json!(50000), Value::Null)).await;
+    call(&app, "POST", "/users/media/status", json!({ "type": "book", "mediaId": "abc", "status": "completed" })).await;
+    call(&app, "POST", "/users/media/book/abc/repeat", json!({})).await;
+    add(&app, read(json!(20000), json!(60))).await;
+    let title = &get(&app, "/series/book/abc").await["titles"][0];
+    assert_eq!((&title["firstReadSpeed"], &title["total"]["chars"]), (&json!(6000), &json!(79000)));
 }

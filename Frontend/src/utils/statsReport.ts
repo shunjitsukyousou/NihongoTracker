@@ -108,12 +108,10 @@ export function summarize(stats: TypeStats[], dayCount: number, onlyImmersedDays
   };
 }
 
-type SpeedLog = NonNullable<IUserStats['readingSpeedData']>[number];
-
-/** The characters per hour of all logs together. Null without characters. */
-export function readingSpeed(logs: SpeedLog[]): number | null {
-  const counted = logs.filter(({ chars, time }) => chars && time > 0);
-  const minutes = counted.reduce((sum, { time }) => sum + time, 0);
+/** The characters per hour of all logs together. Only logs with characters and a time count. Null without any. */
+export function readingSpeed(logs: { chars?: number; time?: number }[]): number | null {
+  const counted = logs.filter(({ chars = 0, time = 0 }) => chars > 0 && time > 0);
+  const minutes = counted.reduce((sum, { time }) => sum + time!, 0);
   return minutes ? (counted.reduce((sum, { chars }) => sum + chars!, 0) * 60) / minutes : null;
 }
 
