@@ -99,12 +99,15 @@ pub fn pictures(store: &Store) -> impl Iterator<Item = String> + '_ {
     store.documents(Kind::Cover).filter_map(|record| record["url"].as_str().map(String::from))
 }
 
-pub fn set(store: &mut Store, kind: &str, id: &str, url: &str, is_adult: bool) -> Result<()> {
+/// The change that saves an own cover.
+pub fn record(kind: &str, id: &str, url: &str, is_adult: bool) -> Change {
     let record = json!({ "type": kind, "mediaId": id, "url": url, "isAdult": is_adult });
-    if of(store, kind, id) == Some(&record) {
-        return Ok(());
-    }
-    store.apply(vec![Change::Put(Kind::Cover, key(kind, id), record)])
+    Change::Put(Kind::Cover, key(kind, id), record)
+}
+
+pub fn set(store: &mut Store, kind: &str, id: &str, url: &str, is_adult: bool) -> Result<()> {
+    let is_saved = of(store, kind, id).is_some_and(|saved| saved["url"] == url && saved["isAdult"] == is_adult);
+    if is_saved { Ok(()) } else { store.apply(vec![record(kind, id, url, is_adult)]) }
 }
 
 /// Goes back to the cover of the source.

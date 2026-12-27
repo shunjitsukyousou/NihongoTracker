@@ -352,6 +352,10 @@ export interface IContentMedia {
 
 export interface ICreateLog
   extends Omit<ILog, '_id' | 'user' | 'createdAt' | 'updatedAt' | 'xp'> {
+  /** The page of a log of free reading. The server takes the title and the cover from it. */
+  mediaLink?: string;
+  /** The author of a title of free reading. Without it, the domain of the link is the author. */
+  mediaAuthor?: string;
   mediaData?: IContentMedia & {
     // YouTube specific fields
     channelId?: string;
@@ -647,6 +651,7 @@ export interface IImmersionList {
   movie: IMediaDocument[];
   'tv show': IMediaDocument[];
   book: IMediaDocument[];
+  reading: IMediaDocument[];
 }
 
 interface IMediaDescription {
@@ -790,7 +795,8 @@ export interface IMediaDocument {
     | 'video'
     | 'movie'
     | 'tv show'
-    | 'book';
+    | 'book'
+    | 'reading';
   episodes?: number;
   episodeDuration?: number;
   /** Anime airing window supplied by AniList. */
@@ -802,6 +808,8 @@ export interface IMediaDocument {
   volumes?: number;
   characters?: number;
   pageCount?: number;
+  /** The page of a title of free reading. */
+  link?: string;
   authors?: string[];
   publishedDate?: string;
   genres?: string[];
@@ -1252,7 +1260,10 @@ type OptionalExceptFor<T, TRequired extends keyof T> = Partial<T> &
 export type SearchResultType = OptionalExceptFor<
   IMediaDocument,
   '_id' | 'contentId' | 'title' | 'contentImage' | 'isAdult' | 'type'
->;
+> & {
+  /** The typed link that this title answers. */
+  askedLink?: string;
+};
 
 export interface IGanttMediaItem {
   mediaId: string;

@@ -67,6 +67,7 @@ const LIST_TYPES: IMediaDocument['type'][] = [
   'movie',
   'tv show',
   'book',
+  'reading',
 ];
 
 const PACE_OPTIONS = [0.5, 1, 2, 3] as const;
