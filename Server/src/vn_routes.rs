@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id, Log};
+use crate::log::{date_text, new_id, next_moment, Log};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 
@@ -151,7 +151,7 @@ pub fn create(store: &mut Store, media_id: &str, body: &Value, characters: &[Val
         return Err(ApiError::new("vnRoute.tooMany", 400, message).params(json!({ "max": MAX_ROUTES })));
     }
     let id = new_id();
-    let now = date_text(&Utc::now());
+    let now = date_text(&next_moment());
     let route = json!({
         "_id": id, "mediaId": media_id, "name": name, "normalizedName": normalized, "characterId": character,
         "type": kind, "spoiler": spoiler, "completed": false, "createdAt": now, "updatedAt": now,
