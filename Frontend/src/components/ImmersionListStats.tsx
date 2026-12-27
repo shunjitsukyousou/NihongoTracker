@@ -23,6 +23,7 @@ import {
   type IImmersionListStatsData,
 } from '../api/trackerApi';
 import type { IImmersionList, IMediaDocument } from '../types';
+import { MEDIA_STATUS_LABELS as STATUS_LABELS } from '../constants/labels';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { useUserDataStore } from '../store/userData';
 import { MEDIA_STATUSES, type StatusFilter } from '../utils/immersionList';
@@ -52,15 +53,6 @@ const STATUS_BAR_CLASS: Record<StatusFilter, string> = {
   paused: 'bg-warning',
   dropped: 'bg-error',
   unset: 'bg-base-content/30',
-};
-
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  completed: 'Completed',
-  in_progress: 'In Progress',
-  planning: 'Planning',
-  paused: 'Paused',
-  dropped: 'Dropped',
-  unset: 'No status',
 };
 
 const LIST_TYPES: IMediaDocument['type'][] = [
