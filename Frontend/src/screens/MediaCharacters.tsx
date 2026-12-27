@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, useOutletContext } from 'react-router-dom';
-import { Check, Eye, EyeOff, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Eye, EyeOff, Headphones, Plus } from 'lucide-react';
+import { getVnVoicesFn } from '../api/vnRoutesApi';
 import { useUserDataStore } from '../store/userData';
 import {
   useVnEndings,
@@ -36,6 +38,7 @@ import type {
   VnRouteType,
 } from '../types';
 import { plural } from '../utils/plural';
+import { heardTitles } from '../utils/voices';
 import { ROUTE_TYPE_LABELS, SPOILER_LEVEL_LABELS } from '../constants/labels';
 
 const CHARACTERS_GROUPS_LABELS = {
@@ -65,6 +68,12 @@ export default function MediaCharacters() {
   const { data, isLoading, isError, refetch } = actions.query;
   const endingActions = useVnEndings(isVn ? mediaDocument?.contentId : undefined);
   const endingsQuery = endingActions.query;
+  // The page works without the voices, so an error only hides them.
+  const voicesQuery = useQuery({
+    queryKey: ['vnVoices', mediaDocument?.contentId],
+    queryFn: () => getVnVoicesFn(mediaDocument!.contentId),
+    enabled: isVn,
+  });
 
   const [showSpoilers, setShowSpoilers] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -150,6 +159,7 @@ export default function MediaCharacters() {
     const route = firstRoute(routesByCharacter.get(character.characterId) ?? []);
     const hasRoute = route && (showSpoilers || route.spoiler === 0);
     const endings = endingsByCharacter.get(character.characterId);
+    const heard = heardTitles(voicesQuery.data?.[character.characterId], showSpoilers);
     return (
       <li key={character.characterId} className="flex flex-col gap-1">
         <button
@@ -190,6 +200,12 @@ export default function MediaCharacters() {
             <p className="truncate text-sm font-medium">{character.name}</p>
             {character.original && (
               <p className="truncate text-xs text-base-content/70">{character.original}</p>
+            )}
+            {heard > 0 && (
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-base-content/70">
+                <Headphones className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Heard in {heard} {plural(heard, 'title', 'titles')}
+              </p>
             )}
           </div>
         </button>
@@ -324,6 +340,7 @@ export default function MediaCharacters() {
         character={selected}
         routes={selected ? (routesByCharacter.get(selected.characterId) ?? []) : []}
         endings={selected ? endingsByCharacter.get(selected.characterId) : undefined}
+        voices={selected ? voicesQuery.data?.[selected.characterId] : undefined}
         endingsOpen={endingsOpen}
         onAddEnding={loggedIn ? openEndingForm : undefined}
         onDeleteEnding={loggedIn ? deleteEnding : undefined}

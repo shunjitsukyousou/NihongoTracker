@@ -169,6 +169,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         "/vndb/vn" if body["fields"].as_str().is_some_and(|fields| fields.contains("developers.original")) => {
             let text = body["filters"].to_string();
             let person = |id: &str, name: &str, original: &str| json!({ "id": id, "name": name, "original": original });
+            let role = |id: &str, vns: &[(&str, i64)]| {
+                let vns: Vec<Value> = vns.iter().map(|(id, spoiler)| json!({ "id": id, "role": "main", "spoiler": spoiler })).collect();
+                json!({ "staff": person("s1", "Voice", "声"), "character": { "id": id, "name": id, "original": null, "vns": vns } })
+            };
             let details = |id: &str| {
                 let name = if id == "v1" { "猫太郎" } else { "ねこ" };
                 let member = |role: &str| {
@@ -179,7 +183,11 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 json!({
                     "id": id, "staff": [member("scenario"), member("director"), member("scenario"), member("art")],
                     "developers": [person("p1", "Neko Soft", "猫ソフト")],
-                    "va": [{ "staff": person("s1", "Voice", "声") }, { "staff": person("s1", "Voice", "声") }],
+                    "va": match id {
+                        // The actor has two characters in v1, and c1 is in both VNs. In v2, one more character is a spoiler.
+                        "v1" => json!([role("c1", &[("v1", 0), ("v2", 0)]), role("c2", &[("v1", 0)])]),
+                        _ => json!([role("c1", &[("v1", 0), ("v2", 0)]), role("c3", &[("v2", 0)]), role("c4", &[("v2", 2)])]),
+                    },
                 })
             };
             let ids = ["v1", "v2"].into_iter().filter(|id| text.contains(&format!("\"{id}\"")));

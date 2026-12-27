@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::library::Ref;
 use crate::log::Log;
+use crate::media::pick;
 use crate::sources::vndb;
 use crate::statistics::{self, Query};
 use crate::stats::{minutes, number};
@@ -18,7 +19,7 @@ use crate::title_match::normalize;
 use crate::wrapped::title_report;
 
 /// A record with another version is read again. Change it when a record needs more data.
-pub const VERSION: i64 = 1;
+pub const VERSION: i64 = 2;
 /// The parts of the answer, with the role of their makers in a record.
 const GROUPS: [(&str, &str); 4] = [("studios", "studio"), ("writers", "writer"), ("directors", "director"), ("voices", "voice")];
 const MAX_MAKERS: usize = 100;
@@ -29,11 +30,20 @@ pub fn maker(role: &str, id: &str, name: &str, original: Option<&str>) -> Value 
     json!({ "role": role, "id": id, "name": name, "original": original.filter(|text| !text.is_empty()) })
 }
 
-/// Puts a maker into the list of a title, one time for each role.
-pub fn add(makers: &mut Vec<Value>, maker: Value) {
-    let is_same = |other: &Value| other["role"] == maker["role"] && other["id"] == maker["id"];
-    if maker["name"].as_str().is_some_and(|name| !name.is_empty()) && !makers.iter().any(is_same) {
+/// Puts a maker into the list of a title, one time for each role. A voice actor can have several
+/// `characters`, and all of them stay.
+pub fn add(makers: &mut Vec<Value>, mut maker: Value) {
+    if maker["name"].as_str().is_none_or(str::is_empty) {
+        return;
+    }
+    let is_same = |other: &&mut Value| other["role"] == maker["role"] && other["id"] == maker["id"];
+    let Some(known) = makers.iter_mut().find(is_same) else {
         makers.push(maker);
+        return;
+    };
+    if let (Some(known), Some(new)) = (known["characters"].as_array_mut(), maker["characters"].as_array_mut()) {
+        new.retain(|character| !known.iter().any(|other| other["characterId"] == character["characterId"]));
+        known.append(new);
     }
 }
 
@@ -144,6 +154,63 @@ impl Sum<'_> {
             "titleCount": titles.len(), "titles": shown.collect::<Vec<_>>(),
         })
     }
+}
+
+/// The voice actors in a list of makers, with their characters.
+fn voices(makers: &[Value]) -> impl Iterator<Item = (&Value, &Value)> {
+    let actors = makers.iter().filter(|maker| maker["role"] == "voice");
+    actors.flat_map(|actor| actor["characters"].as_array().into_iter().flatten().map(move |character| (actor, character)))
+}
+
+/// The makers of a VN when the app has its record.
+pub fn of_vn(store: &Store, id: &str) -> Option<Vec<Value>> {
+    let record = store.document(Kind::TitleMakers, &key("vn", id)).filter(|_| is_read(store, "vn", id))?;
+    record["makers"].as_array().cloned()
+}
+
+/// The voice actors of each character of a VN, with the other characters that the owner heard from them in
+/// titles with a log. The page hides the ones whose `spoiler` is above 0.
+pub fn heard(store: &Store, id: &str, makers: &[Value]) -> Value {
+    let mut times: HashMap<&str, f64> = HashMap::new();
+    for log in store.logs().filter(|log| log.kind == "vn") {
+        *times.entry(log.media_id.as_deref().unwrap_or_default()).or_default() += minutes(log);
+    }
+    let mut titles: Vec<(&str, &Value)> = store
+        .documents(Kind::TitleMakers)
+        .filter_map(|record| Some((record["mediaId"].as_str()?, record)))
+        .filter(|(other, record)| *other != id && record["type"] == "vn" && times.contains_key(other))
+        .collect();
+    titles.sort_by(|a, b| times[b.0].total_cmp(&times[a.0]).then(a.0.cmp(b.0)));
+    // The characters of each actor, in the order of the time of their titles.
+    let mut roles: HashMap<&str, Vec<Value>> = HashMap::new();
+    for (other, record) in titles {
+        let Some(media) = store.title(other, "vn") else { continue };
+        for (actor, character) in voices(record["makers"].as_array().map(Vec::as_slice).unwrap_or_default()) {
+            let known = roles.entry(actor["id"].as_str().unwrap_or_default()).or_default();
+            let mut title = title_report(store, "vn", media);
+            title["spoiler"] = character["spoiler"].clone();
+            match known.iter_mut().find(|role| role["characterId"] == character["characterId"]) {
+                Some(role) => role["titles"].as_array_mut().into_iter().for_each(|titles| titles.push(title.clone())),
+                None => {
+                    let mut role = pick(character, &["characterId", "name", "original", "image", "isAdultImage"]);
+                    role["titles"] = json!([title]);
+                    known.push(role);
+                }
+            }
+        }
+    }
+    let mut heard = json!({});
+    for (actor, character) in voices(makers) {
+        let Some(own) = character["characterId"].as_str() else { continue };
+        let others = roles.get(actor["id"].as_str().unwrap_or_default()).into_iter().flatten();
+        let mut voice = pick(actor, &["id", "name", "original"]);
+        voice["others"] = others.filter(|role| role["characterId"] != own).cloned().collect();
+        match heard[own].as_array_mut() {
+            Some(voices) => voices.push(voice),
+            None => heard[own] = json!([voice]),
+        }
+    }
+    heard
 }
 
 /// The makers with the most time in the logs of a query. A title gives its full time to each one.

@@ -658,6 +658,19 @@ export interface IVnCharacter {
   bloodType: string | null;
 }
 
+/** Another character of a voice actor, in the titles that the owner logged. */
+export interface IHeardCharacter extends Pick<IVnCharacter, 'characterId' | 'name' | 'original' | 'image' | 'isAdultImage'> {
+  /** `spoiler` is the spoiler level of the character in this title. */
+  titles: (TitleCard & { spoiler: number })[];
+}
+
+export interface IVnVoice {
+  id: string;
+  name: string;
+  original: string | null;
+  others: IHeardCharacter[];
+}
+
 export interface IVnRoute {
   _id: string;
   name: string;
