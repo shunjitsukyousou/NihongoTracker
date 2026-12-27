@@ -23,6 +23,7 @@ pub mod error;
 pub mod expiring;
 pub mod forecasts;
 pub mod foreground;
+pub mod game_folders;
 pub mod goals;
 pub mod images;
 pub mod immersion_list;

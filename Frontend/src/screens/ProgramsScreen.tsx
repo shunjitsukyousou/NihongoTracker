@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { AppWindow, MonitorPlay, Plus, Settings2 } from 'lucide-react';
+import { AppWindow, FolderSearch, MonitorPlay, Plus, Settings2 } from 'lucide-react';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
@@ -53,10 +53,16 @@ export default function ProgramsScreen() {
           <MonitorPlay className="size-7 text-primary" />
           Programs
         </h1>
-        <Button variant="primary" onClick={() => setEditing(null)}>
-          <Plus className="size-4" />
-          Add program
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/programs/find" className="btn btn-outline">
+            <FolderSearch className="size-4" />
+            Find my games
+          </Link>
+          <Button variant="primary" onClick={() => setEditing(null)}>
+            <Plus className="size-4" />
+            Add program
+          </Button>
+        </div>
       </div>
 
       {programs.isPending ? (

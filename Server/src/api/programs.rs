@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{foreground, programs};
+use crate::{foreground, game_folders, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -136,6 +136,32 @@ async fn pick() -> Result<Json<Value>> {
     Ok(Json(json!({ "path": path })))
 }
 
+/// Opens the folder dialog of the system on this computer.
+async fn pick_folder() -> Json<Value> {
+    let path = tokio::task::spawn_blocking(foreground::pick_folder).await.ok().flatten();
+    Json(json!({ "path": path }))
+}
+
+/// The folder of the games and the games in it. A folder that is gone gives no games.
+async fn games(State(app): State<App>) -> Json<Value> {
+    let folder = game_folders::folder(&app.store());
+    let path = folder.clone().unwrap_or_default();
+    let found = tokio::task::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        path.is_dir().then(|| game_folders::scan(path))
+    });
+    let found = found.await.ok().flatten();
+    let exists = found.is_some();
+    let games = game_folders::view(&app.store(), found.unwrap_or_default());
+    Json(json!({ "folder": folder, "exists": exists, "games": games }))
+}
+
+async fn set_games_folder(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let folder = body["folder"].as_str().map(|folder| folder.trim().trim_matches('"')).filter(|folder| !folder.is_empty());
+    game_folders::set_folder(&mut app.store(), folder)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn sessions(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     Json(json!(app.tracker().sessions(&store)))
@@ -170,6 +196,8 @@ pub fn routes() -> Router<App> {
         .route("/programs/status", get(status))
         .route("/programs/pick", post(pick))
         .route("/programs/detected", get(detected))
+        .route("/programs/pick-folder", post(pick_folder))
+        .route("/programs/games", get(games).put(set_games_folder))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/play-sessions", get(sessions))

@@ -166,6 +166,32 @@ export async function pickProgramFn() {
   return data.path;
 }
 
+export async function pickFolderFn() {
+  const { data } = await api.post<{ path: string | null }>('programs/pick-folder');
+  return data.path;
+}
+
+/** A folder with a game, in the folder of the games. */
+export interface IGameFolder {
+  folder: string;
+  name: string;
+  /** Search text from the name of the folder. */
+  query: string;
+  /** The paths of its programs. The first one is probably the game. */
+  programs: string[];
+  /** The ID of a program that is already in this folder. */
+  linked: string | null;
+}
+
+export async function getGameFoldersFn() {
+  const { data } = await api.get<{ folder: string | null; exists: boolean; games: IGameFolder[] }>('programs/games');
+  return data;
+}
+
+export async function setGamesFolderFn(folder: string) {
+  await api.put('programs/games', { folder });
+}
+
 export async function getPlaySessionsFn() {
   const { data } = await api.get<IPlaySession[]>('play-sessions');
   return data;

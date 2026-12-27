@@ -118,6 +118,22 @@ pub fn search_text(title: &str) -> String {
     best.unwrap_or_default()
 }
 
+/// The search text from the name of the folder of a game, such as `[brand] title_v1.02`.
+pub fn folder_search_text(name: &str) -> String {
+    let mut rest = name.trim();
+    // The first brackets have the date, the brand, or the group. A name of only brackets stays.
+    while let Some(kind) = rest.chars().next().and_then(|c| OPEN.iter().position(|&open| open == c)) {
+        let Some(after) = rest.find(CLOSE[kind]).map(|end| rest[end + CLOSE[kind].len_utf8()..].trim()) else { break };
+        if after.is_empty() {
+            rest = rest.trim_matches([OPEN[kind], CLOSE[kind]]);
+            break;
+        }
+        rest = after;
+    }
+    let found = search_text(&rest.replace('_', " "));
+    if found.is_empty() { name.trim().to_string() } else { found }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +167,11 @@ mod tests {
         assert_eq!(search_text("PPSSPP v1.17 - ULJM05432 : 428 〜封鎖された渋谷で〜"), "428 〜封鎖された渋谷で〜");
         assert_eq!(search_text("RetroArch || 街"), "街");
         assert_eq!(search_text("Muv-Luv"), "Muv-Luv");
+        assert_eq!(folder_search_text("[120928] [Key] リトルバスターズ！_v1.02"), "リトルバスターズ！");
+        assert_eq!(folder_search_text("【体験版】素晴らしき日々 (v1.0.3)"), "素晴らしき日々");
+        assert_eq!(folder_search_text("[CLANNAD]"), "CLANNAD");
+        assert_eq!(folder_search_text("Ver1.0"), "Ver1.0");
+        assert_eq!(folder_search_text("[open"), "[open");
         assert_eq!(search_text("ひぐらしのなく頃に 祭 - 第一話 (60 FPS)"), "ひぐらしのなく頃に 祭");
     }
 }

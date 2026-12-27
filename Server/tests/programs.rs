@@ -60,3 +60,33 @@ async fn starts_without_detected_games() {
     let page = new_server();
     assert_eq!(get(&page, "/programs/detected").await, json!([]));
 }
+
+#[tokio::test]
+async fn finds_the_games_of_a_folder() {
+    let page = new_server();
+    assert_eq!(get(&page, "/programs/games").await, json!({ "folder": null, "exists": false, "games": [] }));
+    let (status, error) = call(&page, "PUT", "/programs/games", json!({ "folder": "games" })).await;
+    assert_eq!((status, &error["code"]), (400, &json!("programs.folderNotFound")));
+
+    let root = std::env::temp_dir().join(format!("nihongotracker-games-{}", nihongotracker::log::new_id()));
+    for file in ["[Key] Air/air.exe", "[Key] Air/config.exe", "Kanon/kanon.exe"] {
+        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.join(file), "x").unwrap();
+    }
+    let folder = root.display().to_string();
+    assert_eq!(call(&page, "PUT", "/programs/games", json!({ "folder": folder })).await.0, 204);
+    let path = root.join("Kanon").join("kanon.exe").display().to_string();
+    assert_eq!(call(&page, "PUT", "/programs/vn/v33", json!({ "path": path })).await.0, 200);
+    let found = get(&page, "/programs/games").await;
+    let games = found["games"].as_array().unwrap();
+    assert_eq!((games.len(), &found["exists"]), (2, &json!(true)));
+    let air = games.iter().find(|game| game["query"] == "Air").unwrap();
+    assert!(air["programs"][0].as_str().unwrap().ends_with("air.exe"), "{air}");
+    assert_eq!((air["programs"].as_array().unwrap().len(), &air["linked"]), (2, &json!(null)));
+    let kanon = games.iter().find(|game| game["name"] == "Kanon").unwrap();
+    assert_eq!((&kanon["linked"], &kanon["programs"][0]), (&json!("vn:v33"), &json!(path)));
+
+    std::fs::remove_dir_all(&root).unwrap();
+    let gone = get(&page, "/programs/games").await;
+    assert_eq!((&gone["folder"], &gone["exists"]), (&json!(folder), &json!(false)));
+}
