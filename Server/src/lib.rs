@@ -10,6 +10,7 @@ pub mod browse;
 pub mod cache;
 pub mod catalogue;
 pub mod chinese;
+pub mod chibipop;
 pub mod covers;
 pub mod current_media;
 pub mod customization;

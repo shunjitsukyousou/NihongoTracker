@@ -259,6 +259,7 @@
   "programs": {
     "folderNotFound": "This folder does not exist",
     "invalidFolder": "Enter the full path of the folder",
+    "chibipopPath": "Choose the program file of chibipop",
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "A link needs the file name of the program to track it, such as game.exe.",
     "notFound": "No program is linked to this title.",

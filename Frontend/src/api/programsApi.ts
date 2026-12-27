@@ -22,6 +22,8 @@ export interface IProgram {
   arguments: string;
   processName: string;
   track: boolean;
+  /** Start chibipop together with this program. */
+  chibipop?: boolean;
   media: ProgramMedia;
   createdAt: string;
   launchedAt: string | null;
@@ -34,6 +36,10 @@ export interface IProgramInput {
   arguments: string;
   processName: string;
   track: boolean;
+  /** Without the field, the choice stays. */
+  chibipop?: boolean;
+  /** Sets the path of chibipop for all programs of this computer. */
+  chibipopPath?: string;
 }
 
 export interface IPlaySession {
@@ -66,6 +72,13 @@ export interface ICurrentPlaySession extends IPlaySession {
 export interface IProgramStatus {
   tracking: boolean;
   canPick: boolean;
+  /** The path of chibipop on this computer. */
+  chibipop: string | null;
+}
+
+/** An empty path removes it. */
+export async function setChibipopFn(path: string) {
+  await api.put('programs/chibipop', { path });
 }
 
 /** Gives null where programs are not available, such as on the phone port. */
@@ -161,7 +174,8 @@ export async function removeProgramFn(type: string, contentId: string) {
 }
 
 export async function launchProgramFn(type: string, contentId: string) {
-  const { data } = await api.post<IProgram>(`${programPath(type, contentId)}/launch`);
+  /** `chibipopError` says why chibipop did not start. The game started anyway. */
+  const { data } = await api.post<IProgram & { chibipopError: string | null }>(`${programPath(type, contentId)}/launch`);
   return data;
 }
 

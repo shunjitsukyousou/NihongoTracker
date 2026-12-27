@@ -7,6 +7,7 @@ use std::process::Command;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
+use crate::chibipop;
 use crate::covers;
 use crate::detection;
 use crate::error::{ApiError, Result};
@@ -66,7 +67,7 @@ pub fn is_link(path: &str) -> bool {
     })
 }
 
-fn file_name(path: &str) -> &str {
+pub fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
@@ -174,6 +175,7 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         // A request without this field keeps the folder, unless the program moved.
         None => old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()),
     };
+    let chibipop = body["chibipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["chibipop"] == true));
     let program = json!({
         "_id": program_key,
         "mediaId": id,
@@ -181,6 +183,7 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "path": path,
         "folder": folder,
         "arguments": text(&body["arguments"]),
+        "chibipop": chibipop,
         "processName": process,
         "track": track,
         "media": media,
@@ -188,6 +191,14 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "createdAt": old.map_or_else(|| json!(date_text(&Utc::now())), |old| old["createdAt"].clone()),
         "launchedAt": old.map_or(Value::Null, |old| old["launchedAt"].clone()),
     });
+    if body["chibipop"] == true {
+        let typed = text(&body["chibipopPath"]);
+        if !typed.is_empty() {
+            chibipop::set_path(store, &typed)?;
+        } else if chibipop::path(store).is_none() {
+            return Err(ApiError::new("programs.chibipopPath", 400, "Choose the program file of chibipop"));
+        }
+    }
     store.apply(vec![Change::Put(Kind::Program, program_key, program.clone())])?;
     Ok(program)
 }
@@ -214,11 +225,7 @@ pub fn open_folder(program: &Value) -> Result<()> {
         let message = format!("{folder} does not exist");
         return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": folder })));
     }
-    show_folder(&folder).map_err(|error| {
-        let error = error.to_string();
-        ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
-            .params(json!({ "error": error }))
-    })
+    show_folder(&folder).map_err(failed)
 }
 
 #[cfg(windows)]
@@ -261,33 +268,47 @@ pub fn open_windows(store: &Store, windows: Vec<Focus>) -> Vec<Value> {
 /// Starts the program and records the time, so the tracker prefers it when programs share a file name.
 pub fn launch(store: &mut Store, kind: &str, id: &str) -> Result<Value> {
     let mut program = read(store, kind, id).ok_or_else(not_linked)?;
+    check(&text(&program["path"]))?;
+    // The game starts last, so it gets the focus.
+    let problem = (program["chibipop"] == true).then(|| chibipop::start(chibipop::path(store).as_deref())).flatten();
     start(&program)?;
     program["launchedAt"] = json!(date_text(&Utc::now()));
     store.apply(vec![Change::Put(Kind::Program, key(kind, id), program.clone())])?;
+    program["chibipopError"] = json!(problem);
     Ok(program)
+}
+
+fn check(path: &str) -> Result<()> {
+    if is_link(path) || Path::new(path).is_file() {
+        return Ok(());
+    }
+    let message = format!("{path} does not exist");
+    Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })))
+}
+
+fn failed(error: std::io::Error) -> ApiError {
+    let error = error.to_string();
+    ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
+        .params(json!({ "error": error }))
 }
 
 fn start(program: &Value) -> Result<()> {
     let path = text(&program["path"]);
-    let arguments = text(&program["arguments"]);
-    let failed = |error: std::io::Error| {
-        let error = error.to_string();
-        ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
-            .params(json!({ "error": error }))
-    };
     if is_link(&path) {
         return open_link(&path).map_err(failed);
     }
-    let file = Path::new(&path);
-    if !file.is_file() {
-        let message = format!("{path} does not exist");
-        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })));
-    }
+    start_file(&path, &text(&program["arguments"]))
+}
+
+/// Starts a program file in its own folder.
+pub fn start_file(path: &str, arguments: &str) -> Result<()> {
+    check(path)?;
+    let file = Path::new(path);
     let mut command = Command::new(file);
     if let Some(folder) = file.parent() {
         command.current_dir(folder);
     }
-    add_arguments(&mut command, &arguments);
+    add_arguments(&mut command, arguments);
     // The program continues after the server stops, so nothing waits for it.
     command.spawn().map(drop).map_err(failed)
 }

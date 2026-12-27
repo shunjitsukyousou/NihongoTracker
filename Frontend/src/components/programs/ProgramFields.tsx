@@ -2,7 +2,9 @@ import { FolderOpen } from 'lucide-react';
 import type { IProgramInput } from '../../api/programsApi';
 import { programFileName, type ProgramForm } from '../../hooks/useProgramForm';
 import Button from '../ui/Button';
+import { useProgramStatus } from '../../hooks/useProgramStatus';
 import Field from '../ui/Field';
+import ProgramFileInput from './ProgramFileInput';
 
 export function ProgramPathField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
   return (
@@ -58,6 +60,7 @@ export function ProgramFolderField({ program, canPick }: { program: ProgramForm;
 /** The arguments of a program and, on a computer that can track, how to track it. */
 export function ProgramOptionFields({ program, tracking }: { program: ProgramForm; tracking: boolean }) {
   const { form, setForm } = program;
+  const status = useProgramStatus();
   const change = (values: Partial<IProgramInput>) => setForm({ ...form, ...values });
 
   return (
@@ -73,6 +76,28 @@ export function ProgramOptionFields({ program, tracking }: { program: ProgramFor
           />
         )}
       </Field>
+      <label className="flex items-center gap-3 py-2">
+        <input
+          type="checkbox"
+          className="toggle toggle-primary"
+          checked={form.chibipop ?? false}
+          onChange={(event) => change({ chibipop: event.target.checked })}
+        />
+        <span className="text-sm">Start chibipop too</span>
+      </label>
+      {form.chibipop && status && !status.chibipop && (
+        <Field label="Path of chibipop" hint="For all programs. You can change it in the settings of this computer." required>
+          {(id) => (
+            <ProgramFileInput
+              id={id}
+              value={form.chibipopPath ?? ''}
+              placeholder={'C:\\Programs\\chibipop\\chibipop.exe'}
+              canPick={status.canPick}
+              onChange={(chibipopPath) => change({ chibipopPath })}
+            />
+          )}
+        </Field>
+      )}
       {tracking && (
         <>
           <label className="flex items-center gap-3 py-2">

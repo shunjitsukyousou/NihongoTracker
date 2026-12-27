@@ -182,6 +182,38 @@ pub fn windows() -> Vec<Focus> {
         .collect()
 }
 
+/// Tells whether a program with this file name runs.
+#[cfg(windows)]
+pub fn is_running(name: &str) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+
+    // SAFETY: The calls get a valid handle and a valid local value. The handle closes before the return.
+    unsafe {
+        let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if list == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(list, &mut entry) != 0;
+        let mut found = false;
+        while more && !found {
+            let length = entry.szExeFile.iter().position(|unit| *unit == 0).unwrap_or(entry.szExeFile.len());
+            found = String::from_utf16_lossy(&entry.szExeFile[..length]).to_lowercase() == name.to_lowercase();
+            more = Process32NextW(list, &mut entry) != 0;
+        }
+        CloseHandle(list);
+        found
+    }
+}
+
+#[cfg(not(windows))]
+pub fn is_running(_name: &str) -> bool {
+    false
+}
+
 #[cfg(not(windows))]
 pub fn windows() -> Vec<Focus> {
     Vec::new()
