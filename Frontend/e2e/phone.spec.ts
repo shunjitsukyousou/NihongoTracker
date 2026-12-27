@@ -147,7 +147,7 @@ test('shows all tabs and choices of the statistics on a small phone', async ({ p
   await page.goto('/user/learner/stats');
   await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Languages', exact: true }).click();
   const tabs = page.getByRole('group', { name: 'Part of the statistics' }).getByRole('button');
-  await expect(tabs).toHaveText([/Overview/, /Reading/, /Genres/, /Timeline/, /List/, /Insights/]);
+  await expect(tabs).toHaveText([/Overview/, /Reading/, /Genres/, /Makers/, /Timeline/, /List/, /Insights/]);
   for (const part of [...(await tabs.all()), page.getByRole('link', { name: 'Achievements', exact: true }), page.getByRole('button', { name: 'Filters' })]) {
     const box = (await part.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
