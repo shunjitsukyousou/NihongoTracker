@@ -137,6 +137,7 @@
   "quiz": {
     "cardCount": "Add 1 to {{max}} cards",
     "deckNotFound": "Quiz not found",
+    "fileNotFound": "This computer does not have the file",
     "invalidCard": "Card {{number}} is not valid. Each card needs a question and an answer.",
     "invalidName": "Use one word with at most {{max}} letters. It cannot be only a number or a word of a command.",
     "invalidTitle": "Enter a title with at most {{max}} letters",
@@ -191,6 +192,7 @@
     "fileTooLarge": "File size exceeds the {{max}}MB limit",
     "gifCropFailed": "Failed to crop animated GIF",
     "invalidFieldName": "Only avatar and banner uploads are allowed",
+    "invalidAudioType": "This audio does not work. Use MP3, M4A, AAC, OGG, Opus, WAV, FLAC, or WebM.",
     "invalidPhotoType": "Only photos are allowed (JPEG, PNG, WebP)",
     "invalidImageType": "Only image files are allowed (JPEG, PNG, GIF, WebP, SVG)",
     "storageFailed": "Error uploading file to storage"
@@ -231,6 +233,9 @@
     "invalidCharacter": "Choose a character from this visual novel",
     "exists": "This route already exists",
     "tooMany": "This visual novel already has {{max}} routes",
+    "invalidLink": "Choose routes of this visual novel",
+    "loop": "These routes would wait for each other. Choose other ones.",
+    "orderChanged": "The routes changed. Load the page again.",
     "invalidForLog": "This route does not belong to the logged visual novel"
   },
   "vnEnding": {
@@ -253,7 +258,30 @@
     "nameRequired": "Enter a name with at most {{max}} characters",
     "notFound": "You did not add this title"
   },
+  "pictures": {
+    "invalidKey": "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt",
+    "notFound": "This picture is not on this computer"
+  },
+  "savedLine": {
+    "notFound": "This line is gone",
+    "tooLong": "Use {{max}} characters or fewer",
+    "textRequired": "Write the line",
+    "tooMany": "A title can have {{max}} lines"
+  },
+  "saves": {
+    "failed": "The saves were not copied: {{error}}",
+    "tooLarge": "The folder has more than 500 MB or 5000 files. Choose the folder that has only the saves.",
+    "ownFolder": "Choose a folder without the data of this app",
+    "changing": "The game changed its saves during the copy. Try again.",
+    "running": "Close the game first",
+    "noFolder": "Choose the folder of the saves first",
+    "notFound": "This copy is not there",
+    "notRestored": "Not all files came back: {{error}}. The saves of before are in the newest copy."
+  },
   "programs": {
+    "folderNotFound": "This folder does not exist",
+    "invalidFolder": "Enter the full path of the folder",
+    "chibipopPath": "Choose the program file of chibipop",
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "A link needs the file name of the program to track it, such as game.exe.",
     "notFound": "No program is linked to this title.",

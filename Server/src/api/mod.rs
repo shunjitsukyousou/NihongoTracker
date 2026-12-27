@@ -11,9 +11,12 @@ mod move_logs;
 mod notifications;
 mod params;
 mod problems;
+mod game_pictures;
+mod game_saves;
 mod programs;
 mod quizzes;
 mod repairs;
+mod saved_lines;
 mod settings;
 mod settings_file;
 mod statistics;
@@ -25,7 +28,6 @@ mod transfer;
 mod vn_routes;
 mod whats_new;
 
-use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -50,7 +52,7 @@ use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::kept_covers;
-use crate::library::{Library, Ref};
+use crate::library::Library;
 use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
@@ -112,12 +114,17 @@ pub struct App {
     copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
     breaks: Arc<Mutex<Breaks>>,
+    /// The space of the folders of the games.
+    sizes: Arc<Mutex<crate::disk::Sizes>>,
+    /// The games whose saves need a copy when they close.
+    saves: Arc<Mutex<crate::game_saves::Watch>>,
+    picture_key: Arc<game_pictures::PictureKey>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
-    repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
+    repairing: Arc<tokio::sync::Mutex<repairs::Asked>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
     /// The version of the desktop app. `None` without it.
@@ -154,6 +161,9 @@ impl App {
             copying: Arc::default(),
             tracker: Arc::default(),
             breaks: Arc::default(),
+            sizes: Arc::default(),
+            saves: Arc::default(),
+            picture_key: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -198,6 +208,7 @@ impl App {
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
+        self.start_save_copies();
         self.start_sync();
         self.start_repairs();
         self.start_backups();
@@ -288,6 +299,7 @@ impl App {
         if let Err(error) = self.copy_backup() {
             crate::problems::report(format!("The copy of the weekly backup failed: {error}"));
         }
+        self.copy_saves_to_drive();
     }
 
     /// Keeps the problem of a backup for the check-up page, and tells the owner once.
@@ -330,10 +342,11 @@ impl App {
         self.stem.forget_deleted_logs(now)
     }
 
-    /// Deletes the photos that no exercise and no title had for 30 days.
+    /// Deletes the files that no exercise, title, or quiz had for 30 days.
     pub fn forget_unused_pictures(&self, today: chrono::NaiveDate) -> Result<()> {
         let Some(mut in_use) = self.stem.pictures() else { return Ok(()) };
         let mut store = self.store();
+        in_use.extend(crate::quiz_files::in_use(&store));
         in_use.extend(crate::covers::pictures(&store));
         uploads::forget_unused(&mut store, &self.uploads, &in_use, today)
     }
@@ -615,6 +628,8 @@ fn api() -> Router<App> {
         .route("/users/{name}/logs", get(logs::list))
         .route("/users/{name}/recentlogs", get(logs::recent))
         .route("/users/{name}/stats", get(statistics::report))
+        .route("/users/{name}/genres", get(statistics::genres))
+        .route("/users/{name}/makers", get(statistics::makers))
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/story", get(statistics::story))
@@ -706,6 +721,7 @@ fn api() -> Router<App> {
         .route("/media-recommendations/level/dismissals/{type}/{id}", delete(discover::show_again))
         .route("/media-recommendations/taste", get(discover::taste))
         .route("/vn-routes/media/{id}", get(vn_routes::routes).post(vn_routes::add_route))
+        .route("/vn-routes/media/{id}/order", put(vn_routes::set_order))
         .route("/vn-routes/media/{id}/endings", get(vn_routes::endings).post(vn_routes::add_ending))
         .route("/vn-routes/endings/{id}", delete(vn_routes::delete_ending))
         .route("/vn-routes/{id}", patch(vn_routes::update_route).delete(vn_routes::delete_route))
@@ -742,9 +758,16 @@ fn api() -> Router<App> {
                 .delete(quizzes::delete_deck)
                 .layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
         )
+        .route(
+            "/quiz/decks/{id}/files/{name}",
+            get(quizzes::file).put(quizzes::add_audio).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
+        )
+        .route("/quiz/images", post(quizzes::add_image).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
+        .merge(game_pictures::routes())
+        .merge(saved_lines::routes())
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))

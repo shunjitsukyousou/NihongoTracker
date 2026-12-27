@@ -7,6 +7,8 @@ import ImmersionListStats from '../components/ImmersionListStats';
 import InsightsSection from '../components/insights/InsightsSection';
 import PeriodPicker from '../components/PeriodPicker';
 import StatsFilters from '../components/stats/StatsFilters';
+import StatsGenres from '../components/stats/StatsGenres';
+import StatsMakers from '../components/stats/StatsMakers';
 import StatsOverview from '../components/stats/StatsOverview';
 import StatsReading from '../components/stats/StatsReading';
 import StatsTabs from '../components/stats/StatsTabs';
@@ -28,6 +30,8 @@ import { PREVIOUS_NAMES } from '../utils/statsText';
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'reading', label: 'Reading' },
+  { id: 'genres', label: 'Genres' },
+  { id: 'makers', label: 'Makers' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
@@ -50,13 +54,21 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
     includedTags: filters.includedTags.join(',') || undefined,
     excludedTags: filters.excludedTags.join(',') || undefined,
   };
-  const reportQuery = ({ from, to }: DayRange) => {
-    const request = { language, timezone, dayStartHour, start: from, end: to, ...tags };
-    return { queryKey: ['user-stats', username, request], queryFn: () => getUserStatsFn(username, request) };
+  const request = {
+    type: filters.types.length === STATS_TYPES.length ? undefined : filters.types,
+    language,
+    timezone,
+    dayStartHour,
+    ...tags,
   };
   // A period that ends today has no last day, so logs of later today count too.
+  const wanted = period === 'custom' ? range : { from: range.from };
+  const reportQuery = ({ from, to }: DayRange) => {
+    const params = { language, timezone, dayStartHour, start: from, end: to, ...tags };
+    return { queryKey: ['user-stats', username, params], queryFn: () => getUserStatsFn(username, params) };
+  };
   const { data, error, isFetching, refetch } = useQuery({
-    ...reportQuery(period === 'custom' ? range : { from: range.from }),
+    ...reportQuery(wanted),
     enabled: hasReport,
     placeholderData: keepPreviousData,
   });
@@ -92,7 +104,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
         </div>
       )}
       {hasFilters && showsFilters && (
-        <StatsFilters values={filters} onChange={setFilters} username={username} onlyTypes={tab === 'timeline'} />
+        <StatsFilters values={filters} onChange={setFilters} username={username} onlyTypes={tab === 'timeline'} hasAverage={hasReport} />
       )}
       {hasReport &&
         (!data || !shared ? (
@@ -113,6 +125,17 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
             difficulties={(data.readingSpeedByDifficultyData ?? []).filter(isChosen)}
           />
         ))}
+      {tab === 'genres' && (
+        <StatsGenres
+          username={username}
+          request={request}
+          period={period}
+          range={range}
+          before={before}
+          today={today}
+        />
+      )}
+      {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
       {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} period={period} range={range} />}
       {tab === 'insights' && <InsightsSection />}
       {tab === 'list' && <ImmersionListStats username={username} />}

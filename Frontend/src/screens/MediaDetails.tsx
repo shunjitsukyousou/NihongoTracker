@@ -33,6 +33,10 @@ import {
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
 import RelatedTitles from '../components/RelatedTitles';
+import VnNextRoute from '../components/vn/VnNextRoute';
+import LookupRate from '../components/LookupRate';
+import SavedLines from '../components/savedLines/SavedLines';
+import GamePictures from '../components/programs/GamePictures';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { igdbLink } from '../utils/igdbLink';
@@ -772,6 +776,8 @@ function MediaDetails() {
                     </div>
                   )}
 
+                  {mediaDocument?.type === 'vn' && <VnNextRoute mediaId={mediaDocument.contentId} />}
+
                   {(mediaType === 'anime' || mediaType === 'tv show') && (
                     <>
                       <div className="flex items-center gap-3">
@@ -1022,6 +1028,14 @@ function MediaDetails() {
                 </div>
               </div>
             </div>
+
+            {mediaDocument && (
+              <SavedLines media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
+            )}
+
+            {mediaDocument && (
+              <GamePictures media={mediaDocument} blurAdult={currentUser?.settings?.blurAdultContent ?? true} />
+            )}
 
             {mediaDocument?.type === 'vn' && (
               <VnScreenshotGallery
@@ -1394,6 +1408,8 @@ function MediaDetails() {
                         </div>
                       </div>
                     )}
+
+                  <LookupRate logs={logsArray} />
                 </div>
 
                 {(mediaDocument?.type === 'vn' ||

@@ -76,7 +76,8 @@ impl Drop for TempFile {
     }
 }
 
-/// The uploaded files by their key, such as `avatars/avatar-1-abc.png`.
+/// The uploaded files by their key, such as `avatars/avatar-1-abc.png`. The audio of the quizzes is left
+/// out, because it can be large and each automatic backup would have a copy of it.
 fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
     let mut found = Vec::new();
     let mut folders = vec![(String::new(), folder.to_path_buf())];
@@ -86,6 +87,7 @@ fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
             let name = entry.file_name().to_string_lossy().to_string();
             let key = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
             match entry.file_type() {
+                Ok(kind) if kind.is_dir() && key == uploads::QUIZ_AUDIO => {}
                 Ok(kind) if kind.is_dir() => folders.push((key, entry.path())),
                 Ok(kind) if kind.is_file() => found.push((key, entry.path())),
                 _ => {}
@@ -303,7 +305,7 @@ pub fn missing_copy(store: &Store, data: &Path) -> Option<(PathBuf, String)> {
 }
 
 /// Two computers can use the same folder, so each one has a folder of its own in it.
-fn computer_folder() -> String {
+pub fn computer_folder() -> String {
     let name = ["COMPUTERNAME", "HOSTNAME"].iter().find_map(|name| std::env::var(name).ok()).unwrap_or_default();
     let name: String = name.chars().filter(|char| char.is_alphanumeric() || "-_".contains(*char)).collect();
     if name.is_empty() { "NihongoTracker".into() } else { format!("NihongoTracker-{name}") }
@@ -348,7 +350,14 @@ pub struct Job {
     failure: &'static str,
 }
 
+impl Job {
+    fn link(&self) -> &'static str {
+        if self.failure == SAVES.failure { "/programs" } else { "/check-up" }
+    }
+}
+
 pub const WEEKLY: Job = Job { title: "The weekly backup failed", failure: "backup_failure" };
+pub const SAVES: Job = Job { title: "The saves of a game were not copied", failure: "game_saves_failure" };
 pub const COPY: Job = Job { title: "The copy of the weekly backup failed", failure: "backup_copy_failure" };
 
 /// Tells the owner that a backup failed. It is due again each hour, so one that the owner
@@ -363,7 +372,7 @@ pub fn note_failure(store: &mut Store, job: &Job, error: &ApiError, now: DateTim
         title_key: None,
         body: Some(error.message.clone()),
         body_key: None,
-        link: Some("/check-up".into()),
+        link: Some(job.link().into()),
         entity_type: Some(job.failure),
         entity_id: None,
         meta: serde_json::Map::new(),

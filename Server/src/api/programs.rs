@@ -6,7 +6,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{foreground, programs};
+use crate::{chibipop, disk, foreground, game_folders, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -52,6 +52,7 @@ impl App {
                 let elapsed = last.elapsed().as_secs_f64();
                 last = Instant::now();
                 let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
+                app.follow_picture_key(focus.as_ref());
                 let focus = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS);
                 if let Some(minutes) = app.count_second(focus, Utc::now(), elapsed) {
                     app.offer_break(minutes);
@@ -66,6 +67,9 @@ impl App {
     fn count_second(&self, focus: Option<Focus>, now: DateTime<Utc>, elapsed: f64) -> Option<i64> {
         let slept = elapsed > MAX_STEP_SECONDS;
         let mut store = self.store();
+        if let Some(focus) = &focus {
+            self.saves().see(&store, focus);
+        }
         let mut tracker = self.tracker();
         let mut breaks = self.breaks();
         let focus = focus
@@ -81,8 +85,14 @@ impl App {
     }
 }
 
-async fn status() -> Json<Value> {
-    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK }))
+async fn status(State(app): State<App>) -> Json<Value> {
+    let chibipop = chibipop::path(&app.store());
+    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK, "chibipop": chibipop }))
+}
+
+async fn set_chibipop(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    chibipop::set_path(&mut app.store(), body["path"].as_str().unwrap_or_default())?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list(State(app): State<App>) -> Json<Value> {
@@ -136,6 +146,75 @@ async fn pick() -> Result<Json<Value>> {
     Ok(Json(json!({ "path": path })))
 }
 
+/// Opens the folder dialog of the system on this computer.
+async fn pick_folder() -> Json<Value> {
+    let path = tokio::task::spawn_blocking(foreground::pick_folder).await.ok().flatten();
+    Json(json!({ "path": path }))
+}
+
+/// The folder of the games and the games in it. A folder that is gone gives no games.
+async fn games(State(app): State<App>) -> Json<Value> {
+    let folder = game_folders::folder(&app.store());
+    let path = folder.clone().unwrap_or_default();
+    let found = tokio::task::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        path.is_dir().then(|| game_folders::scan(path))
+    });
+    let found = found.await.ok().flatten();
+    let exists = found.is_some();
+    let games = game_folders::view(&app.store(), found.unwrap_or_default());
+    Json(json!({ "folder": folder, "exists": exists, "games": games }))
+}
+
+async fn set_games_folder(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let folder = body["folder"].as_str().map(|folder| folder.trim().trim_matches('"')).filter(|folder| !folder.is_empty());
+    game_folders::set_folder(&mut app.store(), folder)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn open_folder(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<StatusCode> {
+    let program = programs::read(&app.store(), &kind, &id).ok_or_else(programs::not_linked)?;
+    programs::open_folder(&program)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// What is on the disk. The sizes come later, so the page asks again while `isCounting`.
+async fn on_disk(State(app): State<App>) -> Json<Value> {
+    let items = disk::items(&app.store());
+    let checked = tokio::task::spawn_blocking(move || {
+        let states = disk::states(&items);
+        (items, states)
+    });
+    let (items, states) = checked.await.unwrap_or_default();
+    app.count_sizes(&disk::folders(&items));
+    let sizes = app.sizes();
+    Json(disk::view(&items, &states, &sizes))
+}
+
+impl App {
+    fn sizes(&self) -> std::sync::MutexGuard<'_, disk::Sizes> {
+        self.sizes.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Counts the folders without a new size, one after another in the background.
+    fn count_sizes(&self, folders: &std::collections::BTreeSet<String>) {
+        let mut sizes = self.sizes();
+        let due = sizes.due(folders);
+        if sizes.is_counting || due.is_empty() {
+            return;
+        }
+        sizes.is_counting = true;
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || {
+            for folder in due {
+                let size = disk::size(std::path::Path::new(&folder));
+                app.sizes().put(folder, size);
+            }
+            app.sizes().is_counting = false;
+        });
+    }
+}
+
 async fn sessions(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     Json(json!(app.tracker().sessions(&store)))
@@ -170,8 +249,15 @@ pub fn routes() -> Router<App> {
         .route("/programs/status", get(status))
         .route("/programs/pick", post(pick))
         .route("/programs/detected", get(detected))
+        .route("/programs/pick-folder", post(pick_folder))
+        .route("/programs/games", get(games).put(set_games_folder))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
+        .route("/programs/{type}/{id}/open-folder", post(open_folder))
+        .route("/programs/disk", get(on_disk))
+        .route("/programs/chibipop", put(set_chibipop))
+        .merge(super::game_saves::routes())
+        .merge(super::game_pictures::key_routes())
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))

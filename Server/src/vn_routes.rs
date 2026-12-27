@@ -1,13 +1,13 @@
 //! Routes and endings of visual novels. The owner adds them by hand. A VN log can name a route,
 //! and the numbers of a route come from these logs.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::Utc;
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::{ApiError, Result};
-use crate::log::{date_text, new_id, Log};
+use crate::log::{date_text, new_id, next_moment, Log};
 use crate::stats::number;
 use crate::store::{Change, Kind, Store};
 
@@ -44,6 +44,57 @@ fn read_spoiler(value: &Value, default: i64) -> Result<i64> {
     level.ok_or_else(|| ApiError::new("vnRoute.invalidSpoiler", 400, "Spoiler must be 0, 1, or 2"))
 }
 
+/// The routes that must be finished before this one opens.
+fn links(route: &Value) -> impl Iterator<Item = &str> {
+    route["after"].as_array().into_iter().flatten().filter_map(Value::as_str)
+}
+
+/// Whether `from` opens after `target`, also over other routes. Two computers can make a loop together, so
+/// this visits each route once.
+fn opens_after(store: &Store, from: &str, target: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut open = vec![from.to_string()];
+    while let Some(id) = open.pop() {
+        if id == target {
+            return true;
+        }
+        if let Some(route) = store.document(Kind::VnRoute, &id).filter(|_| !seen.contains(&id)) {
+            open.extend(links(route).map(String::from));
+        }
+        seen.insert(id);
+    }
+    false
+}
+
+/// Reads the links of a route. Each one is another route of the same VN, and they make no loop.
+fn read_links(store: &Store, media_id: &str, id: &str, value: &Value) -> Result<Value> {
+    let invalid = || ApiError::new("vnRoute.invalidLink", 400, "Choose routes of this visual novel");
+    let values = value.as_array().ok_or_else(invalid)?;
+    let mut links: Vec<&str> = Vec::new();
+    for value in values {
+        let link = value.as_str().filter(|link| routes_of(store, media_id).any(|route| route["_id"] == *link)).ok_or_else(invalid)?;
+        if opens_after(store, link, id) {
+            return Err(ApiError::new("vnRoute.loop", 400, "These routes would wait for each other"));
+        }
+        if !links.contains(&link) {
+            links.push(link);
+        }
+    }
+    Ok(if links.is_empty() { Value::Null } else { json!(links) })
+}
+
+/// The links of a route from a backup that work in the app. `now` gives the ID of a route in the app.
+pub fn links_from_backup(store: &Store, route: &Value, now: impl Fn(&str) -> Option<String>) -> Value {
+    let id = route["_id"].as_str().unwrap_or_default();
+    let links: Vec<String> = links(route).filter_map(now).filter(|link| !opens_after(store, link, id)).collect();
+    if links.is_empty() { Value::Null } else { json!(links) }
+}
+
+/// The names of the routes that must be finished before this one opens.
+pub fn link_names(store: &Store, route: &Value) -> Vec<Value> {
+    links(route).filter_map(|id| store.document(Kind::VnRoute, id)).map(|route| route["name"].clone()).collect()
+}
+
 fn read_type(value: &Value) -> Result<&'static str> {
     let found = ROUTE_TYPES.iter().find(|kind| value.as_str() == Some(**kind));
     found.copied().ok_or_else(|| ApiError::new("vnRoute.invalidType", 400, "Invalid route type"))
@@ -78,6 +129,14 @@ pub fn logs_of_route<'a>(store: &'a Store, route_id: &'a str) -> impl Iterator<I
     store.logs().filter(move |log| log.vn_route.as_deref() == Some(route_id))
 }
 
+/// The routes of a VN in the order to play them. A route without a place comes after the others, and the
+/// oldest one of them comes first.
+fn in_order<'a>(store: &'a Store, media_id: &'a str) -> Vec<&'a Value> {
+    let mut routes: Vec<&Value> = routes_of(store, media_id).collect();
+    routes.sort_by_key(|route| (route["order"].as_i64().unwrap_or(i64::MAX), route["createdAt"].as_str()));
+    routes
+}
+
 /// The characters, minutes, and logs of the owner for a route. `None` without logs.
 fn route_stats(store: &Store, route_id: &str) -> Option<Value> {
     let logs: Vec<&Log> = logs_of_route(store, route_id).collect();
@@ -97,14 +156,21 @@ fn route_view(store: &Store, route: &Value) -> Value {
         "type": route["type"],
         "spoiler": route["spoiler"],
         "completedByMe": route["completed"] == true,
+        "createdAt": route["createdAt"],
+        "after": links(route).filter(|id| store.document(Kind::VnRoute, id).is_some()).collect::<Vec<_>>(),
         "stats": route_stats(store, id),
     })
 }
 
-/// The routes of a VN and the route of the newest log, which the log form selects first.
+/// The routes of a VN in the order to play them, the next one to play, and the route of the newest log.
+/// The log form selects one of these two first.
 pub fn list(store: &Store, media_id: &str, characters: Value) -> Value {
-    let mut routes: Vec<&Value> = routes_of(store, media_id).collect();
-    routes.sort_by(|a, b| a["createdAt"].as_str().cmp(&b["createdAt"].as_str()));
+    let routes = in_order(store, media_id);
+    let is_open = |route: &Value| {
+        links(route).filter_map(|id| store.document(Kind::VnRoute, id)).all(|route| route["completed"] == true)
+    };
+    let mut left = routes.iter().filter(|route| route["completed"] != true);
+    let next = left.clone().find(|route| is_open(route)).or_else(|| left.next()).map(|route| route["_id"].clone());
     let newest = store
         .logs()
         .filter(|log| log.kind == "vn" && log.media_id.as_deref() == Some(media_id) && log.vn_route.is_some())
@@ -114,6 +180,7 @@ pub fn list(store: &Store, media_id: &str, characters: Value) -> Value {
         "characters": characters,
         "routes": routes.into_iter().map(|route| route_view(store, route)).collect::<Vec<_>>(),
         "myLastRouteId": last,
+        "nextRouteId": next,
     })
 }
 
@@ -140,7 +207,7 @@ pub fn create(store: &mut Store, media_id: &str, body: &Value, characters: &[Val
         return Err(ApiError::new("vnRoute.tooMany", 400, message).params(json!({ "max": MAX_ROUTES })));
     }
     let id = new_id();
-    let now = date_text(&Utc::now());
+    let now = date_text(&next_moment());
     let route = json!({
         "_id": id, "mediaId": media_id, "name": name, "normalizedName": normalized, "characterId": character,
         "type": kind, "spoiler": spoiler, "completed": false, "createdAt": now, "updatedAt": now,
@@ -149,11 +216,32 @@ pub fn create(store: &mut Store, media_id: &str, body: &Value, characters: &[Val
     Ok(id)
 }
 
+/// Saves the order to play the routes of a VN. The request names each route once, so an order from an old
+/// page cannot lose a new route.
+pub fn set_order(store: &mut Store, media_id: &str, body: &Value) -> Result<()> {
+    let wanted: Vec<&str> = body["routes"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let routes: BTreeMap<&str, &Value> =
+        routes_of(store, media_id).filter_map(|route| Some((route["_id"].as_str()?, route))).collect();
+    let is_whole = wanted.len() == routes.len() && wanted.iter().collect::<BTreeSet<_>>().len() == wanted.len();
+    if !is_whole || !wanted.iter().all(|id| routes.contains_key(id)) {
+        return Err(ApiError::new("vnRoute.orderChanged", 409, "The routes changed. Load the page again"));
+    }
+    let now = date_text(&Utc::now());
+    let mut changes = Vec::new();
+    for (place, id) in wanted.iter().enumerate().filter(|(place, id)| routes[*id]["order"] != json!(place)) {
+        let mut route = routes[id].clone();
+        route["order"] = json!(place);
+        route["updatedAt"] = json!(now);
+        changes.push(Change::Put(Kind::VnRoute, id.to_string(), route));
+    }
+    store.apply(changes)
+}
+
 fn find_route(store: &Store, id: &str) -> Result<Value> {
     store.document(Kind::VnRoute, id).cloned().ok_or_else(route_not_found)
 }
 
-/// Changes the name, type, spoiler level, or finished state of a route. Returns its VN.
+/// Changes the name, type, spoiler level, links, or finished state of a route. Returns its VN.
 pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let mut route = find_route(store, id)?;
     let media_id = route["mediaId"].as_str().unwrap_or_default().to_string();
@@ -162,6 +250,9 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     }
     if !body["spoiler"].is_null() {
         route["spoiler"] = json!(read_spoiler(&body["spoiler"], 0)?);
+    }
+    if !body["after"].is_null() {
+        route["after"] = read_links(store, &media_id, id, &body["after"])?;
     }
     if let Some(completed) = body["completed"].as_bool() {
         route["completed"] = json!(completed);
@@ -181,7 +272,7 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     Ok(media_id)
 }
 
-/// Deletes a route. Its logs and endings keep no link to it. Returns its VN.
+/// Deletes a route. Its logs, its endings, and the other routes keep no link to it. Returns its VN.
 pub fn delete(store: &mut Store, id: &str) -> Result<String> {
     let route = find_route(store, id)?;
     let mut changes = vec![Change::Delete(Kind::VnRoute, id.into())];
@@ -189,6 +280,12 @@ pub fn delete(store: &mut Store, id: &str) -> Result<String> {
         let mut log = log.clone();
         log.vn_route = None;
         changes.push(Change::PutLog(Box::new(log)));
+    }
+    for other in store.documents(Kind::VnRoute).filter(|other| links(other).any(|link| link == id)) {
+        let mut other = other.clone();
+        let rest: Vec<String> = links(&other).filter(|link| *link != id).map(String::from).collect();
+        other["after"] = if rest.is_empty() { Value::Null } else { json!(rest) };
+        changes.push(Change::Put(Kind::VnRoute, other["_id"].as_str().unwrap_or_default().into(), other));
     }
     for ending in store.documents(Kind::VnEnding).filter(|ending| ending["route"] == id) {
         let mut ending = ending.clone();

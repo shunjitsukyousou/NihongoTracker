@@ -16,6 +16,8 @@ import {
   VnEndingsSection,
 } from '../components/vn/VnEndings';
 import { confirmDialog } from '../utils/confirmDialog';
+import VnPlayOrder from '../components/vn/VnPlayOrder';
+import VnRouteMap from '../components/vn/VnRouteMap';
 import VnRouteControls from '../components/vn/VnRouteControls';
 import { vnRouteLabel } from '../utils/vnRoutes';
 import Button from '../components/ui/Button';
@@ -47,7 +49,10 @@ const ROLE_ORDER: VnCharacterRole[] = ['main', 'primary', 'side', 'appears'];
 
 /** The route that the card of a character shows: the first one that the owner added. */
 function firstRoute(routes: IVnRoute[]): IVnRoute | undefined {
-  return routes[0];
+  return routes.reduce<IVnRoute | undefined>(
+    (first, route) => (first && first.createdAt <= route.createdAt ? first : route),
+    undefined
+  );
 }
 
 export default function MediaCharacters() {
@@ -231,6 +236,13 @@ export default function MediaCharacters() {
       )}
 
       <div className="flex flex-col gap-8">
+        {data && data.routes.length > 1 && (
+          <>
+            <VnPlayOrder data={data} actions={actions} showSpoilers={showSpoilers} />
+            <VnRouteMap data={data} actions={actions} showSpoilers={showSpoilers} loggedIn={loggedIn} />
+          </>
+        )}
+
         {ROLE_ORDER.map((role) => {
           const group = visible.filter((entry) => entry.role === role);
           if (group.length === 0) return null;

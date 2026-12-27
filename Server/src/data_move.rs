@@ -16,7 +16,7 @@ use crate::settings_file::{SettingsFile, DATA_PATH};
 const DATABASE: &str = "nihongotracker.db";
 /// The database with the logs comes last, so a folder that has it has all data.
 const FILES: [&str; 4] = [STEM_BEFORE_RESTORE, BEFORE_RESTORE, "stem.db", DATABASE];
-const FOLDERS: [&str; 3] = ["uploads", "backups", "cache"];
+const FOLDERS: [&str; 5] = ["uploads", "backups", "cache", crate::game_saves::FOLDER, crate::game_pictures::FOLDER];
 /// The folder of the app in a folder with other files.
 const OWN_FOLDER: &str = "NihongoTracker";
 /// The note with the new folder, beside `settings.txt`.
