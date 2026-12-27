@@ -63,7 +63,7 @@ pub fn save(store: &mut Store, body: &Value) -> Result<Vec<Value>> {
 }
 
 /// The newest finished title, while the owner did not start another one after it.
-fn finished<'a>(store: &'a Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, &'a Value)> {
+fn finished(store: &Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, &Value)> {
     let statuses = || store.documents(Kind::MediaStatus);
     let done = statuses().filter(|status| status["completed"] == true);
     let (date, title) = done.filter_map(|status| Some((moment(&status["completedAt"])?, status))).max_by_key(|(date, _)| *date)?;
