@@ -268,6 +268,10 @@ pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Pa
     let files = list(remote).await?;
     let languages = run_languages(store, uploads, remote, &files).await?;
     let stem = stem.sync(uploads, remote, &files).await?;
+    // A deck can have hundreds of images, and GitHub can refuse so many files at once. They go after all
+    // records, so they never hold back a log. The next sync sends the ones that are left.
+    let images = crate::quiz_files::images(&lock(store));
+    sync_pictures(uploads, remote, &files, images.into_iter().collect()).await?;
     lock(store).set_sync_info(&[("lastSyncAt", Some(&date_text(&Utc::now()))), ("lastError", None)])?;
     Ok(Report { received: languages.received + stem.received, sent: languages.sent + stem.sent })
 }
@@ -755,6 +759,31 @@ mod tests {
         run(&one, &from, &remote).await.unwrap();
         run(&two, &to, &remote).await.unwrap();
         assert_eq!(std::fs::read(to.join("avatars/a.png")).unwrap(), b"image");
+    }
+
+    #[tokio::test]
+    async fn copies_the_images_of_quizzes_but_not_the_audio() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let (from, to) = (folder(), folder());
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(3, 3).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let url = crate::quiz_files::add_image(&from, png.get_ref()).unwrap();
+        let card = json!({ "question": "[image:a.png] [sound:a.mp3]", "answers": ["a"] });
+        let body = json!({ "channel": "ja", "name": "n5", "title": "N5", "cards": [card], "images": { "a.png": url } });
+        let deck = crate::quizzes::create_deck(&mut lock(&one), &body).unwrap();
+        let id = deck["_id"].as_str().unwrap();
+        crate::quiz_files::add_audio(&lock(&one), &from, id, "a.mp3", b"sound").unwrap();
+        super::run(&one, &Stem::in_memory(), &from, &remote).await.unwrap();
+        let place = |part: &str| remote.order.lock().unwrap().iter().position(|path| path.contains(part)).unwrap();
+        assert!(place("uploads/quiz/") > place("nihongotracker/devices/"), "the images never hold back the records");
+        super::run(&two, &Stem::in_memory(), &to, &remote).await.unwrap();
+        assert_eq!(crate::quiz_files::address(&lock(&two), &to, id, "a.png").unwrap(), url);
+        assert_eq!(crate::quiz_files::address(&lock(&two), &to, id, "a.mp3").unwrap_err().status, 404);
+        assert!(!remote.files.lock().unwrap().keys().any(|path| path.contains("audio")));
+        let deck = crate::quizzes::deck(&lock(&two), id).unwrap();
+        assert_eq!(crate::quiz_files::missing_audio(&to, &deck), ["a.mp3"]);
+        assert!(crate::quiz_files::missing_audio(&from, &deck).is_empty());
     }
 
     #[cfg(feature = "stem")]

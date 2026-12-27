@@ -1,13 +1,15 @@
 //! The routes of the quizzes. `quizzes.rs` has the rules.
+use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::Redirect;
 use axum::Json;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::quizzes;
+use crate::{quiz_files, quizzes};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -17,7 +19,23 @@ pub async fn decks(State(app): State<App>) -> Json<Value> {
 }
 
 pub async fn deck(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(quizzes::deck(&app.store(), &id)?))
+    let mut deck = quizzes::deck(&app.store(), &id)?;
+    deck["missingAudio"] = json!(quiz_files::missing_audio(&app.uploads, &deck));
+    Ok(Json(deck))
+}
+
+/// Goes to the file of a card. Each page finds it by the deck and the name, so a report needs no address.
+pub async fn file(State(app): State<App>, Path((id, name)): Path<(String, String)>) -> Result<Redirect> {
+    Ok(Redirect::temporary(&quiz_files::address(&app.store(), &app.uploads, &id, &name)?))
+}
+
+pub async fn add_audio(State(app): State<App>, Path((id, name)): Path<(String, String)>, bytes: Bytes) -> Result<StatusCode> {
+    quiz_files::add_audio(&app.store(), &app.uploads, &id, &name, &bytes)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn add_image(State(app): State<App>, bytes: Bytes) -> Result<(StatusCode, Json<Value>)> {
+    Ok((StatusCode::CREATED, Json(json!({ "url": quiz_files::add_image(&app.uploads, &bytes)? }))))
 }
 
 pub async fn create_deck(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {

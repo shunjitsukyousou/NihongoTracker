@@ -6,8 +6,8 @@ const MAX_SIDE = 6000;
 const QUALITY = 0.85;
 
 /** The size of a photo after the change. A long photo of a page stays readable, because the limit is the area. */
-export function photoSize(width: number, height: number) {
-  const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (width * height)), MAX_SIDE / Math.max(width, height));
+export function photoSize(width: number, height: number, maxPixels = MAX_PIXELS) {
+  const scale = Math.min(1, Math.sqrt(maxPixels / (width * height)), MAX_SIDE / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
@@ -15,11 +15,11 @@ export function photoSize(width: number, height: number) {
  * Makes a photo smaller before the upload. The new file is upright, and it does not have the place and
  * the camera that a phone writes into its photos.
  */
-export async function shrinkPhoto(file: Blob): Promise<Blob> {
+export async function shrinkPhoto(file: Blob, maxPixels = MAX_PIXELS): Promise<Blob> {
   const image = await createImageBitmap(file).catch(() => null);
   if (!image) throw new Error('The app cannot read this photo. Save it as JPEG or PNG first.');
   const canvas = document.createElement('canvas');
-  Object.assign(canvas, photoSize(image.width, image.height));
+  Object.assign(canvas, photoSize(image.width, image.height, maxPixels));
   const context = canvas.getContext('2d');
   if (context) {
     // JPEG has no transparent pixels, and black ones hide the text of a drawing.

@@ -9,7 +9,9 @@ import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
+import { splitFiles } from '../cardFiles';
 import type { QuizMessage } from '../store';
+import CardContent from './CardContent';
 
 const TONE = {
   neutral: 'border-primary',
@@ -27,7 +29,7 @@ function Embed({ tone = 'neutral', title, children }: { tone?: keyof typeof TONE
   );
 }
 
-function Fields({ fields }: { fields: [string, string][] }) {
+function Fields({ fields }: { fields: [string, ReactNode][] }) {
   return (
     <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
       {fields.map(([label, value]) => (
@@ -51,6 +53,8 @@ interface QuizMessageRowProps {
   onAddDeck: () => void;
   onOpenReports: () => void;
   onRetry: (id: string, report: QuizReportInput) => void;
+  /** Whether this is the question on the screen. */
+  isAsked: boolean;
 }
 
 export default function QuizMessageRow(props: QuizMessageRowProps) {
@@ -77,7 +81,7 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
   );
 }
 
-function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, onRetry }: QuizMessageRowProps) {
+function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
   const lang = (text: string) => textLang(text, channel.rule === 'stem' ? null : channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
@@ -119,15 +123,22 @@ function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, on
   }
   if (message.kind === 'question') {
     // A short question is a word or a formula, and a long one is a sentence.
-    const size = message.question.length <= 12 ? 'text-5xl' : message.question.length <= 40 ? 'text-2xl' : 'text-lg';
+    const { length } = splitFiles(message.question).text;
+    const size = length <= 12 ? 'text-5xl' : length <= 40 ? 'text-2xl' : 'text-lg';
     return (
       <Embed title={message.title}>
         <p className="text-sm text-base-content/70">
           {message.instructions} {message.number} of {message.total}
         </p>
-        <p className={`py-3 leading-snug whitespace-pre-wrap ${size}`} lang={lang(message.question)}>
-          {message.question}
-        </p>
+        <div className="py-3">
+          <CardContent
+            text={message.question}
+            deckId={message.deckId}
+            lang={lang(splitFiles(message.question).text)}
+            className={`leading-snug whitespace-pre-wrap ${size}`}
+            isAsked={isAsked}
+          />
+        </div>
       </Embed>
     );
   }
@@ -137,7 +148,9 @@ function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, on
         <Fields
           fields={[
             ['Answer', message.answer],
-            ...(message.note ? [['Note', message.note] as [string, string]] : []),
+            ...(message.note
+              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} />] as [string, ReactNode]]
+              : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
         />
@@ -164,7 +177,7 @@ function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, on
             <ul>
               {answers.filter((answer) => !answer.right).map((answer, index) => (
                 <li key={index}>
-                  <span lang={lang(answer.question)}>{answer.question}</span>: {answer.answer}
+                  <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: {answer.answer}
                   {answer.typed && <span className="text-error"> (you typed {answer.typed})</span>}
                 </li>
               ))}

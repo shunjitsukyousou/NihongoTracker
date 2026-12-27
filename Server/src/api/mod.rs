@@ -309,10 +309,12 @@ impl App {
         self.stem.forget_deleted_logs(now)
     }
 
-    /// Deletes the photos that no exercise had for 30 days.
+    /// Deletes the files that no exercise and no quiz had for 30 days.
     pub fn forget_unused_pictures(&self, today: chrono::NaiveDate) -> Result<()> {
-        let Some(in_use) = self.stem.pictures() else { return Ok(()) };
-        uploads::forget_unused(&mut self.store(), &self.uploads, &in_use, today)
+        let Some(mut in_use) = self.stem.pictures() else { return Ok(()) };
+        let mut store = self.store();
+        in_use.extend(crate::quiz_files::in_use(&store));
+        uploads::forget_unused(&mut store, &self.uploads, &in_use, today)
     }
 
     /// Sends the digests that are due at a moment. Returns the number sent.
@@ -700,6 +702,11 @@ fn api() -> Router<App> {
                 .delete(quizzes::delete_deck)
                 .layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
         )
+        .route(
+            "/quiz/decks/{id}/files/{name}",
+            get(quizzes::file).put(quizzes::add_audio).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
+        )
+        .route("/quiz/images", post(quizzes::add_image).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))

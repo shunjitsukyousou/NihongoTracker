@@ -1,4 +1,5 @@
 import type { QuizCard } from '../api/quizApi';
+import { markOf, splitFiles, withMarks, type FileKind } from './cardFiles';
 
 export interface ReadCards {
   cards: QuizCard[];
@@ -97,17 +98,23 @@ export interface CardColumns {
   question: number;
   answers: number;
   note: number | null;
+  /** The columns with the names of files. The files go to the question. */
+  image: number | null;
+  audio: number | null;
 }
 
-const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2 };
+const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null };
 
 /** Semicolons are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
 function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const cell = (column: number | null) => (column === null ? '' : (cells[column] ?? '').trim());
-  const question = cell(columns.question);
-  const given = cell(columns.answers);
+  const files = [columns.image, columns.audio].flatMap((column) => splitFiles(withMarks(cell(column))).files).map(markOf);
+  const text = withMarks(cell(columns.question));
+  const question = [text, ...new Set(files.filter((mark) => !text.includes(mark)))].filter(Boolean).join(' ');
+  // An answer is typed, so it has no files.
+  const given = splitFiles(withMarks(cell(columns.answers))).text;
   const answers = clean(given.split(quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
-  return question && answers.length ? { question, answers, note: cell(columns.note) } : null;
+  return question && answers.length ? { question, answers, note: withMarks(cell(columns.note)) } : null;
 }
 
 /** The rows of a CSV or TSV file. */
@@ -126,11 +133,14 @@ const COLUMN_NAMES = {
   question: /^(questions?|front|word|expression|kanji|vocab(ulary)?|term)$/i,
   answers: /^(answers?|back|readings?|kana|pinyin|definition)$/i,
   note: /^(notes?|comments?|meanings?|english|translation)$/i,
+  image: /^(images?|pictures?|photos?)$/i,
+  audio: /^(audio|sounds?|pronunciation)$/i,
 };
 
 /** Reads the deck of a JSON file, or the table of any other file. */
 export function readCardFile(input: string): { deck: ReadCards } | { table: CardTable } {
-  const text = plainText(input);
+  // Anki starts its files with lines such as "#separator:tab".
+  const text = plainText(input).replace(/^(#[a-z ]+:.*\n)+/i, '');
   const deck = readJson(text);
   if (deck) return { deck };
   const [firstLine] = text.trimStart().split('\n');
@@ -140,21 +150,40 @@ export function readCardFile(input: string): { deck: ReadCards } | { table: Card
   return { table: { rows, width: rows.reduce((width, { cells }) => Math.max(width, cells.length), 2) } };
 }
 
-/** Finds the columns by their names. The other parts of a card take the free columns in order. */
-export function guessColumns({ rows, width }: CardTable): TableChoice {
+/** Whether the first cells of a column name only files of one kind. */
+function hasOnlyFiles({ rows }: CardTable, column: number, kind: FileKind) {
+  const cells = rows.slice(0, 50).map(({ cells: row }) => splitFiles(withMarks(row[column] ?? '')));
+  // The first text can be the name of the column.
+  if (cells[0]?.text) cells.shift();
+  const full = cells.filter(({ text, files }) => text || files.length);
+  return full.length > 0 && full.every(({ text, files }) => !text && files.every((file) => file.kind === kind));
+}
+
+/** Finds the columns by their names, and the ones of files also by their cells. The other parts of a card take the free columns in order. */
+export function guessColumns(table: CardTable): TableChoice {
+  const { rows, width } = table;
   const names = rows[0]?.cells.map((cell) => cell.trim()) ?? [];
   const named = (part: keyof typeof COLUMN_NAMES) => {
     const column = names.findIndex((name) => COLUMN_NAMES[part].test(name));
     return column < 0 ? null : column;
   };
   const found = { question: named('question'), answers: named('answers'), note: named('note') };
-  const used = Object.values(found);
+  const texts: (number | null)[] = Object.values(found);
+  const files = (part: 'image' | 'audio', kind: FileKind) => {
+    const column = Array.from({ length: width }, (_, at) => at).find((at) => !texts.includes(at) && hasOnlyFiles(table, at, kind));
+    return named(part) ?? column ?? null;
+  };
+  const [image, audio] = [files('image', 'image'), files('audio', 'sound')];
+  const used = [...texts, image, audio];
   const free = Array.from({ length: width }, (_, column) => column).filter((column) => !used.includes(column));
   return {
-    question: found.question ?? free.shift() ?? 0,
+    // With no other column, the file is the question, as in a listening quiz.
+    question: found.question ?? (found.answers === null && free.length < 2 ? null : free.shift()) ?? audio ?? image ?? 0,
     answers: found.answers ?? free.shift() ?? 0,
     note: found.note ?? free.shift() ?? null,
-    hasNames: used.some((column) => column !== null),
+    image,
+    audio,
+    hasNames: texts.some((column) => column !== null) || named('image') !== null || named('audio') !== null,
   };
 }
 

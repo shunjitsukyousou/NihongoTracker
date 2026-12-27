@@ -76,7 +76,8 @@ impl Drop for TempFile {
     }
 }
 
-/// The uploaded files by their key, such as `avatars/avatar-1-abc.png`.
+/// The uploaded files by their key, such as `avatars/avatar-1-abc.png`. The audio of the quizzes is left
+/// out, because it can be large and each automatic backup would have a copy of it.
 fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
     let mut found = Vec::new();
     let mut folders = vec![(String::new(), folder.to_path_buf())];
@@ -86,6 +87,7 @@ fn upload_files(folder: &Path) -> Vec<(String, PathBuf)> {
             let name = entry.file_name().to_string_lossy().to_string();
             let key = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
             match entry.file_type() {
+                Ok(kind) if kind.is_dir() && key == uploads::QUIZ_AUDIO => {}
                 Ok(kind) if kind.is_dir() => folders.push((key, entry.path())),
                 Ok(kind) if kind.is_file() => found.push((key, entry.path())),
                 _ => {}

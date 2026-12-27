@@ -1,8 +1,10 @@
 //! The decks of the quizzes, their reports, and the cards that the owner misses.
 use crate::common::{call, get, new_server, send};
 use axum::body::Body;
-use axum::http::Request;
+use axum::http::{header, Request};
 use axum::Router;
+use http_body_util::BodyExt;
+use tower::ServiceExt;
 use serde_json::{json, Value};
 
 const MATH: &str = "57e000000000000000000000";
@@ -164,4 +166,61 @@ async fn leaves_out_mistakes_of_cards_that_are_gone() {
     call(&app, "DELETE", &path, json!({})).await;
     assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]));
     assert_eq!(get(&app, "/quiz/reports?channel=ja").await["total"], 1, "the report stays");
+}
+
+async fn upload(app: &Router, method: &str, path: &str, bytes: Vec<u8>) -> (u16, Value) {
+    send(app, Request::builder().method(method).uri(format!("/api{path}")).body(Body::from(bytes)).unwrap()).await
+}
+
+/// Follows the address of a file of a card.
+async fn file(app: &Router, path: &str) -> (String, Vec<u8>) {
+    let ask = |uri: String| app.clone().oneshot(Request::get(uri).body(Body::empty()).unwrap());
+    let answer = ask(format!("/api{path}")).await.unwrap();
+    assert_eq!(answer.status(), 307, "{path}");
+    let answer = ask(answer.headers()[header::LOCATION].to_str().unwrap().into()).await.unwrap();
+    assert_eq!(answer.status(), 200);
+    let kind = answer.headers()[header::CONTENT_TYPE].to_str().unwrap().to_string();
+    (kind, answer.into_body().collect().await.unwrap().to_bytes().to_vec())
+}
+
+#[tokio::test]
+async fn keeps_the_images_and_the_audio_of_cards() {
+    let app = new_server();
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(3, 3).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let png = png.into_inner();
+    let (status, image) = upload(&app, "POST", "/quiz/images", png.clone()).await;
+    assert_eq!(status, 201, "{image}");
+    assert_eq!(upload(&app, "POST", "/quiz/images", png.clone()).await.1, image, "the same image is one file");
+    assert_eq!(upload(&app, "POST", "/quiz/images", b"text".to_vec()).await.1["code"], "upload.invalidPhotoType");
+
+    let mut body = deck("n5");
+    body["cards"] = json!([{ "question": "[image:a.png] [sound:駅 1.mp3]", "answers": ["えき"], "note": "[sound:b.ogg]" }]);
+    for bad in ["/api/uploads/avatars/a.png", "/api/uploads/quiz/../a.png", "https://example.com/a.png"] {
+        body["images"] = json!({ "a.png": bad });
+        assert_eq!(code(&app, "POST", "/quiz/decks", body.clone()).await.0, 400, "{bad}");
+    }
+    body["images"] = json!({ "a.png": image["url"] });
+    let made = create(&app, body).await;
+    assert_eq!(made.get("images"), None, "a list has no images");
+    let path = format!("/quiz/decks/{}", made["_id"].as_str().unwrap());
+    assert_eq!(get(&app, &path).await["missingAudio"], json!(["b.ogg", "駅 1.mp3"]));
+
+    let name = "%E9%A7%85%201.mp3";
+    assert_eq!(code(&app, "GET", &format!("{path}/files/{name}"), json!({})).await, (404, "quiz.fileNotFound".into()));
+    assert_eq!(upload(&app, "PUT", &format!("{path}/files/{name}"), b"one".to_vec()).await.0, 204);
+    assert_eq!(file(&app, &format!("{path}/files/{name}")).await, ("audio/mpeg".into(), b"one".to_vec()));
+    assert_eq!(upload(&app, "PUT", &format!("{path}/files/{name}"), b"two".to_vec()).await.0, 204);
+    assert_eq!(file(&app, &format!("{path}/files/{name}")).await.1, b"two");
+    assert_eq!(file(&app, &format!("{path}/files/a.png")).await, ("image/png".into(), png));
+    assert_eq!(get(&app, &path).await["missingAudio"], json!(["b.ogg"]));
+
+    for (name, bytes) in [("a.exe", b"x".to_vec()), ("a.mp3", vec![])] {
+        assert_eq!(upload(&app, "PUT", &format!("{path}/files/{name}"), bytes).await.1["code"], "upload.invalidAudioType");
+    }
+    let large = vec![0; 8 * 1024 * 1024 + 1];
+    assert_eq!(upload(&app, "PUT", &format!("{path}/files/a.mp3"), large).await.1["code"], "upload.fileTooLarge");
+    // An older version of the app sends no images.
+    assert_eq!(call(&app, "PATCH", &path, json!({ "title": "Words" })).await.0, 200);
+    assert_eq!(get(&app, &path).await["images"]["a.png"], image["url"]);
 }

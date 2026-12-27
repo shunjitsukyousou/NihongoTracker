@@ -1,6 +1,6 @@
-//! The pictures of the owner: the avatar, the banner, and the photos of STEM exercises. Each upload gets
-//! a new name and never changes, so browsers can keep the files, and the sync and the backups copy each
-//! one only once.
+//! The pictures of the owner: the avatar, the banner, the photos of STEM exercises, and the images of quiz
+//! cards. Each upload gets a new name and never changes, so browsers can keep the files, and the sync and
+//! the backups copy each one only once. The audio of quiz cards is here too (`quiz_files.rs`).
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -29,7 +29,10 @@ const TYPES: [(&str, &str); 5] = [
 
 /// The folders whose files the records of the app name. `forget_unused` deletes a file of them when no
 /// record names it anymore. The profile deletes its own files at once.
-const NAMED_BY_RECORDS: [&str; 1] = ["exercises"];
+const NAMED_BY_RECORDS: [&str; 3] = ["exercises", QUIZ_IMAGES, QUIZ_AUDIO];
+pub const QUIZ_IMAGES: &str = "quiz";
+/// The audio of the quizzes stays on this computer, so the sync and the backups leave it out.
+pub const QUIZ_AUDIO: &str = "quiz-audio";
 /// A deleted photo can still come back with a backup or from another computer.
 const KEEP_DAYS: i64 = 30;
 /// The value of the sync with the unused files and the days when the app first found them unused. These
@@ -180,19 +183,39 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     fs::rename(&part, path)
 }
 
-/// Saves a photo of an exercise and returns its address. The content decides the type.
-pub fn save_photo(folder: &Path, bytes: &[u8]) -> Result<String> {
+/// The type of a photo by its content.
+fn photo_type(bytes: &[u8]) -> Result<&'static str> {
     let format = image::guess_format(bytes).ok();
     let mime = format.map(|format| format.to_mime_type()).filter(|mime| ["image/jpeg", "image/png", "image/webp"].contains(mime));
-    let mime = mime.ok_or_else(|| ApiError::new("upload.invalidPhotoType", 400, "Only photos are allowed (JPEG, PNG, WebP)"))?;
+    mime.ok_or_else(|| ApiError::new("upload.invalidPhotoType", 400, "Only photos are allowed (JPEG, PNG, WebP)"))
+}
+
+fn extension_of(mime: &str) -> &'static str {
+    TYPES.iter().find(|(known, _)| *known == mime).map_or("bin", |(_, extension)| extension)
+}
+
+pub fn photo_extension(bytes: &[u8]) -> Result<&'static str> {
+    photo_type(bytes).map(extension_of)
+}
+
+/// Saves a photo of an exercise and returns its address.
+pub fn save_photo(folder: &Path, bytes: &[u8]) -> Result<String> {
+    let mime = photo_type(bytes)?;
     save(folder, "exercise", &File { mime: mime.into(), bytes: bytes.to_vec() })
 }
 
 /// Saves a file in the folder of its kind, such as `avatars` for `avatar`, and returns its address.
 pub fn save(folder: &Path, name: &str, file: &File) -> Result<String> {
-    let extension = TYPES.iter().find(|(mime, _)| *mime == file.mime).map_or("bin", |(_, extension)| extension);
-    let key = format!("{name}s/{name}-{}-{}.{extension}", Utc::now().timestamp_millis(), new_id());
-    write(&folder.join(&key), &file.bytes).map_err(|error: std::io::Error| {
+    let key = format!("{name}s/{name}-{}-{}.{}", Utc::now().timestamp_millis(), new_id(), extension_of(&file.mime));
+    save_as(folder, &key, &file.bytes)
+}
+
+/// Saves a file under a key, such as `quiz/abc.jpg`, and returns its address.
+pub fn save_as(folder: &Path, key: &str, bytes: &[u8]) -> Result<String> {
+    if bytes.len() > MAX_BYTES {
+        return Err(too_large());
+    }
+    write(&folder.join(key), bytes).map_err(|error: std::io::Error| {
         crate::problems::report(format!("Could not save an upload: {error}"));
         ApiError::new("upload.storageFailed", 500, "Error uploading file to storage")
     })?;

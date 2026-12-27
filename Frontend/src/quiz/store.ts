@@ -19,8 +19,8 @@ export type QuizMessage = { id: string } & (
   | { kind: 'user'; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'list' }
-  | { kind: 'question'; title: string; instructions: string; question: string; number: number; total: number }
-  | { kind: 'result'; outcome: Outcome; answer: string; note: string; right: number; done: number }
+  | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; number: number; total: number }
+  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
 );
@@ -68,7 +68,7 @@ function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage
   if (card && !isStopped && !isOver(run)) {
     const { title, instructions, cards, answers } = run;
     return [
-      { kind: 'question', title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
+      { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
     ];
   }
   return [{ kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' }];
@@ -85,7 +85,7 @@ function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: n
   const last = run.answers[run.answers.length - 1];
   const next = nextMessages(run, now, outcome === 'stopped');
   const result: NewMessage = {
-    kind: 'result', outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
+    kind: 'result', deckId: last.deckId, outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
   };
   return { run: isEnd(next) ? null : run, chats: withMessages(state, run.channel, [...before, result, ...next]) };
 }

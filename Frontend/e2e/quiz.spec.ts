@@ -191,6 +191,108 @@ test('chooses the columns of a file', async ({ page }) => {
   await expect(form.getByRole('button', { name: 'Note' })).toBeHidden();
 });
 
+/** One second of silence. */
+function silence() {
+  const wav = Buffer.alloc(44 + 8000, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + 8000, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(8000, 40);
+  return wav;
+}
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('shows the images of a file and plays its audio', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  await form.getByLabel('Name').fill('station');
+  await form.getByLabel('Title').fill('Station words');
+  await form.getByLabel('Instructions').fill('Type the reading.');
+  await form.getByLabel('File with cards').setInputFiles({
+    name: 'anki.txt', mimeType: 'text/plain',
+    buffer: Buffer.from('#separator:tab\n#html:true\n駅\tえき\t[sound:駅 1.wav]\t"<img src=""eki.png"">"\n後\tあと\t[sound:ato.wav]\t\n'),
+  });
+  await expect(form.getByText('3 files are missing: eki.png, 駅 1.wav, ato.wav')).toBeVisible();
+  await form.getByLabel('Images and audio').setInputFiles([
+    { name: 'eki.png', mimeType: 'image/png', buffer: PNG },
+    { name: '駅 1.wav', mimeType: 'audio/wav', buffer: silence() },
+    { name: 'other.wav', mimeType: 'audio/wav', buffer: silence() },
+  ]);
+  await expect(form.getByText('1 file is missing: ato.wav')).toBeVisible();
+  await expect(form.getByText('No card names other.wav.')).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+
+  await page.evaluate(() => {
+    const state = window as unknown as { played: string[] };
+    state.played = [];
+    document.addEventListener('playing', (event) => state.played.push(decodeURIComponent((event.target as HTMLAudioElement).src)), true);
+  });
+  const played = () => page.evaluate(() => (window as unknown as { played: string[] }).played.length);
+  await send(page, '!quiz station');
+  for (const number of [1, 2]) {
+    await expect(lastNumber(page, 2)).toContainText(`${number} of 2`);
+    const question = chat(page).getByRole('listitem').last();
+    if ((await question.innerText()).includes('駅')) {
+      const picture = question.getByAltText('On the card');
+      await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+      await expect.poll(played, 'the question plays by itself').toBe(1);
+      await question.getByRole('button', { name: 'Play the audio' }).click();
+      await expect(field(page), 'the button leaves the focus in the field').toBeFocused();
+      await send(page, 'eki');
+    } else {
+      await expect(question.getByText('This computer does not have the audio.')).toBeVisible();
+      await send(page, 'ato');
+    }
+  }
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.getByAltText('On the card')).toBeVisible();
+
+  // The other computer can add the audio later in the form.
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Station words' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog').filter({ hasText: 'Edit quiz' });
+  await expect(edit.getByText('1 file is missing: ato.wav')).toBeVisible();
+  await edit.getByLabel('Images and audio').setInputFiles({ name: 'ato.wav', mimeType: 'audio/wav', buffer: silence() });
+  await expect(edit.getByText('missing')).toBeHidden();
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
+  await page.getByRole('button', { name: 'Actions for Station words' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(edit.getByText('Audio stays on this computer.')).toBeVisible();
+  await expect(edit.getByText('missing')).toBeHidden();
+});
+
+test('continues a save after an upload that failed', async ({ page, request }) => {
+  await page.goto('/quiz');
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  await form.getByLabel('Name').fill('station');
+  await form.getByLabel('Title').fill('Station words');
+  await form.getByRole('textbox', { name: /^Cards/ }).fill('eki.wav, えき');
+  await form.getByLabel('Images and audio').setInputFiles({ name: 'eki.wav', mimeType: 'audio/wav', buffer: silence() });
+  await page.route('**/files/**', (route) => route.abort());
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await page.unroute('**/files/**');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  const [deck, ...others] = await (await request.get('/api/quiz/decks')).json();
+  expect(others).toEqual([]);
+  expect((await (await request.get(`/api/quiz/decks/${deck._id}`)).json()).missingAudio).toEqual([]);
+});
+
 test('fits a phone, with the field above the bar', async ({ page, request }) => {
   await addDeck(request, [card('駅', 'えき')]);
   await page.setViewportSize({ width: 360, height: 640 });

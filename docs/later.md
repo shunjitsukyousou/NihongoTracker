@@ -16,7 +16,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The problem on the exercise (2026-12-26): a photo from the camera of a real phone, and one from the gallery, in a review and in the log form. The photos of the desktop app on Windows, also from a file that an iPhone made (HEIC). One photo and one text on two computers with the real sync, and after a restore of a backup. Update both computers, because the older version does not show the photos.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
-- [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, a STEM quiz, and the page on a real phone with its keyboard open.
+- [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, an export of Anki with many images and sounds, the images on a second computer after a real sync, the audio on a phone, a STEM quiz, and the page on a real phone with its keyboard open.
 
 ## Quizzes
 
@@ -28,7 +28,6 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
-- [ ] Images and audio on the cards, which the owner asked for (2026-12-26). It needs a decision first: whether the files sync, because the sync repository never deletes a file
 
 ## After phase 5
 

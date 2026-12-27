@@ -133,6 +133,7 @@
   "quiz": {
     "cardCount": "Add 1 to {{max}} cards",
     "deckNotFound": "Quiz not found",
+    "fileNotFound": "This computer does not have the file",
     "invalidCard": "Card {{number}} is not valid. Each card needs a question and an answer.",
     "invalidName": "Use one word with at most {{max}} letters. It cannot be only a number or a word of a command.",
     "invalidTitle": "Enter a title with at most {{max}} letters",
@@ -187,6 +188,7 @@
     "fileTooLarge": "File size exceeds the {{max}}MB limit",
     "gifCropFailed": "Failed to crop animated GIF",
     "invalidFieldName": "Only avatar and banner uploads are allowed",
+    "invalidAudioType": "This audio does not work. Use MP3, M4A, AAC, OGG, Opus, WAV, FLAC, or WebM.",
     "invalidPhotoType": "Only photos are allowed (JPEG, PNG, WebP)",
     "invalidImageType": "Only image files are allowed (JPEG, PNG, GIF, WebP, SVG)",
     "storageFailed": "Error uploading file to storage"
