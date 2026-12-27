@@ -307,10 +307,21 @@ fn key_of(program: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Duration;
+
     use super::*;
 
     fn at(second: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(1_800_000_000 + second, 0).unwrap()
+    }
+
+    /// Writes a file with a time of its own. Two writes in one tick of the clock can share their time.
+    fn save(path: impl AsRef<Path>, text: impl AsRef<[u8]>) {
+        static WRITES: AtomicU64 = AtomicU64::new(1_800_000_000);
+        let time = SystemTime::UNIX_EPOCH + Duration::from_secs(WRITES.fetch_add(1, Ordering::Relaxed));
+        fs::write(&path, text).unwrap();
+        fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
     }
 
     struct Folders(PathBuf);
@@ -321,7 +332,7 @@ mod tests {
             let (data, saves) = (root.join("data"), root.join("game").join("save"));
             fs::create_dir_all(&data).unwrap();
             fs::create_dir_all(saves.join("slots")).unwrap();
-            fs::write(saves.join("slots").join("1.sav"), "first").unwrap();
+            save(saves.join("slots").join("1.sav"), "first");
             (Self(root), data, saves)
         }
     }
@@ -339,10 +350,10 @@ mod tests {
         let copy = |second| copy(&data, "vn:v1", &folder, at(second)).unwrap();
         assert!(copy(0).is_some());
         assert!(copy(1).is_none());
-        fs::write(saves.join("slots").join("1.sav"), "first").unwrap();
+        save(saves.join("slots").join("1.sav"), "first");
         assert!(copy(2).is_none(), "the same bytes with a new time are no change");
         for second in 3..18 {
-            fs::write(saves.join("slots").join("1.sav"), format!("save {second}")).unwrap();
+            save(saves.join("slots").join("1.sav"), format!("save {second}"));
             assert!(copy(second).is_some());
         }
         let list = list(&data, "vn:v1");
@@ -361,11 +372,11 @@ mod tests {
         let folder = saves.display().to_string();
         let slot = saves.join("slots").join("1.sav");
         for second in 0..COPIES as i64 {
-            fs::write(&slot, format!("save {second}")).unwrap();
+            save(&slot, format!("save {second}"));
             copy(&data, "vn:v1", &folder, at(second)).unwrap();
         }
-        fs::write(&slot, "now").unwrap();
-        fs::write(saves.join("slots").join("2.sav"), "other").unwrap();
+        save(&slot, "now");
+        save(saves.join("slots").join("2.sav"), "other");
         let oldest = names(&copies_of(&data, "vn:v1")).first().unwrap().clone();
         restore(&data, "vn:v1", &oldest, &folder, at(100)).unwrap();
         assert_eq!(fs::read_to_string(&slot).unwrap(), "save 0");
@@ -389,7 +400,7 @@ mod tests {
         let drive = root.0.join("drive");
         let folder = saves.display().to_string();
         for second in 0..12 {
-            fs::write(saves.join("a.sav"), format!("save {second}")).unwrap();
+            save(saves.join("a.sav"), format!("save {second}"));
             copy(&data, "vn:v1", &folder, at(second)).unwrap();
             copy_to_drive(&data, &drive).unwrap();
         }
