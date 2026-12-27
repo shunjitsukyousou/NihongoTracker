@@ -87,6 +87,8 @@ async fn gives_the_language_of_each_title() {
 
     let logs = get(&app, "/users/learner/logs?type=vn").await;
     assert_eq!(logs[0]["media"]["originalLanguage"], "zh", "{logs}");
+    let list = get(&app, "/users/learner/immersionlist").await;
+    assert_eq!(list["vn"][0]["logLanguage"], "ja", "the owner reads this one in Japanese");
     for (path, place) in [
         ("/media/video/UC9", ""),
         ("/users/learner/gantt", "/0"),

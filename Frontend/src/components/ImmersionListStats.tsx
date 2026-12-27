@@ -35,6 +35,7 @@ import {
 } from '../utils/immersionListStats';
 import { getLogTypeLabel } from '../utils/logTypes';
 import { getLocale } from '../utils/timezone';
+import DropStats from './stats/DropStats';
 import Button from './ui/Button';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import QueryError from './ui/QueryError';
@@ -364,6 +365,8 @@ export default function ImmersionListStats({
             />
             <TitlesCard titles={stats.titles} fmt={fmt} typeLabel={typeLabel} />
           </div>
+
+          <DropStats media={media} characterCounts={extra?.characterCounts} />
 
           {(stats.completedChars > 0 || stats.completedWatchMinutes > 0) && (
             <p className="text-sm text-base-content/70">

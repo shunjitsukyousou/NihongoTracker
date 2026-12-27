@@ -47,6 +47,7 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
         entry["firstLogDate"] = json!(date_text(&first));
         entry["lastLogDate"] = json!(date_text(&last));
     }
+    entry["logLanguage"] = json!(logs.iter().max_by_key(|log| (log.date, &log.id)).map(|log| languages::of_log(log)));
     entry["logCount"] = json!(logs.len());
     entry["totalXp"] = json!(logs.iter().map(|log| log.xp).sum::<i64>());
     entry["totalChars"] = sum(|log| log.chars);
@@ -102,10 +103,10 @@ pub fn list(store: &Store, filter: &str) -> Value {
     result
 }
 
-/// Planned and started titles of a type with characters, when no source gave their length.
+/// Planned, started, and dropped titles of a type with characters, when no source gave their length.
 pub fn without_length(store: &Store) -> Vec<Value> {
     let statuses = store.documents(Kind::MediaStatus).filter(|status| {
-        status["hiddenFromList"] != true && matches!(status["status"].as_str(), Some("planning" | "in_progress"))
+        status["hiddenFromList"] != true && matches!(status["status"].as_str(), Some("planning" | "in_progress" | "dropped"))
     });
     let media = statuses.filter_map(|status| {
         let kind = status["type"].as_str().filter(|kind| category(kind) == Some(Category::Reading))?;
