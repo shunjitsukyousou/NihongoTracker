@@ -623,6 +623,8 @@ export interface IVnRoute {
   spoiler: number;
   completedByMe: boolean;
   createdAt: string;
+  /** The IDs of the routes that must be finished before this one opens. */
+  after: string[];
   /** Totals of the logs that name the route. Null when no log names it. */
   stats: { chars: number; time: number; logs: number } | null;
 }

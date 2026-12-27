@@ -4,7 +4,7 @@ import { routeForNewLog, safeRouteLabel } from './vnRoutes';
 
 const route = (id: string, values: Partial<IVnRoute> = {}): IVnRoute => ({
   _id: id, name: id, characterId: null, type: 'main', spoiler: 0, completedByMe: false,
-  createdAt: '2026-12-01T10:00:00Z', stats: null, ...values,
+  createdAt: '2026-12-01T10:00:00Z', after: [], stats: null, ...values,
 });
 const list = (routes: IVnRoute[], last: string | null, next: string | null): IVnRoutesResponse => ({
   characters: [], routes, myLastRouteId: last, nextRouteId: next,

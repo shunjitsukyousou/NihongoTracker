@@ -17,6 +17,7 @@ import {
 } from '../components/vn/VnEndings';
 import { confirmDialog } from '../utils/confirmDialog';
 import VnPlayOrder from '../components/vn/VnPlayOrder';
+import VnRouteMap from '../components/vn/VnRouteMap';
 import VnRouteControls from '../components/vn/VnRouteControls';
 import { vnRouteLabel } from '../utils/vnRoutes';
 import Button from '../components/ui/Button';
@@ -236,7 +237,10 @@ export default function MediaCharacters() {
 
       <div className="flex flex-col gap-8">
         {data && data.routes.length > 1 && (
-          <VnPlayOrder data={data} actions={actions} showSpoilers={showSpoilers} />
+          <>
+            <VnPlayOrder data={data} actions={actions} showSpoilers={showSpoilers} />
+            <VnRouteMap data={data} actions={actions} showSpoilers={showSpoilers} loggedIn={loggedIn} />
+          </>
         )}
 
         {ROLE_ORDER.map((role) => {

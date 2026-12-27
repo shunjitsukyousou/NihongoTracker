@@ -16,7 +16,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The problem on the exercise (2026-12-26): a photo from the camera of a real phone, and one from the gallery, in a review and in the log form. The photos of the desktop app on Windows, also from a file that an iPhone made (HEIC). One photo and one text on two computers with the real sync, and after a restore of a backup. Update both computers, because the older version does not show the photos.
 - [ ] "Run in the background" on Windows (2026-12-24): close the window and open it from the tray, start with Windows without a window, Quit from the tray and from the File menu, a shutdown of Windows with the app in the tray, and an update from a release.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
-- [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too.
+- [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too, and the route map with your own links.
 - [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, a STEM quiz, and the page on a real phone with its keyboard open.
 
 ## Quizzes
@@ -105,7 +105,6 @@ These use the linked programs, chibipop, and the routes.
   - Needs "Keyboard shortcut anywhere" first. The owner must decide if the pictures stay on one computer.
 - [ ] **Saved lines:** keep a favorite line, with a screenshot, on the page of a title. Today texthooker sessions keep their lines, and a favorite title has a note, but no line or picture can be saved on a title.
   - Goes well with "Screenshot key".
-- [ ] **Route map:** show the routes of a VN as a map, with the finished routes filled in. The owner already adds the routes and marks them as finished, and an ending can belong to a route. Nothing says which route opens another one, so the owner must add these links, and a loop must not be possible. A route marked as a spoiler must stay hidden on the map until the owner shows it.
 - [ ] **How often you look words up:** count the lookups in chibipop, and show for each title how many the owner needs for 1,000 characters, and if the number falls. Today chibipop sends only the characters of a game, and they go to its open play session. The lookups can come the same way, so this needs a change in the chibipop fork too, where "Words you keep looking up" is already on the list. The log must keep the count, or it is gone when the play session is logged. Send only the number and not the words. Decide if a second lookup of one word counts. Older logs and paper books have no count, so show nothing for them.
   - The owner must decide if a second lookup of one word counts.
 

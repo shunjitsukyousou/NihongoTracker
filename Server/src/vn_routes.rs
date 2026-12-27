@@ -44,6 +44,57 @@ fn read_spoiler(value: &Value, default: i64) -> Result<i64> {
     level.ok_or_else(|| ApiError::new("vnRoute.invalidSpoiler", 400, "Spoiler must be 0, 1, or 2"))
 }
 
+/// The routes that must be finished before this one opens.
+fn links(route: &Value) -> impl Iterator<Item = &str> {
+    route["after"].as_array().into_iter().flatten().filter_map(Value::as_str)
+}
+
+/// Whether `from` opens after `target`, also over other routes. Two computers can make a loop together, so
+/// this visits each route once.
+fn opens_after(store: &Store, from: &str, target: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut open = vec![from.to_string()];
+    while let Some(id) = open.pop() {
+        if id == target {
+            return true;
+        }
+        if let Some(route) = store.document(Kind::VnRoute, &id).filter(|_| !seen.contains(&id)) {
+            open.extend(links(route).map(String::from));
+        }
+        seen.insert(id);
+    }
+    false
+}
+
+/// Reads the links of a route. Each one is another route of the same VN, and they make no loop.
+fn read_links(store: &Store, media_id: &str, id: &str, value: &Value) -> Result<Value> {
+    let invalid = || ApiError::new("vnRoute.invalidLink", 400, "Choose routes of this visual novel");
+    let values = value.as_array().ok_or_else(invalid)?;
+    let mut links: Vec<&str> = Vec::new();
+    for value in values {
+        let link = value.as_str().filter(|link| routes_of(store, media_id).any(|route| route["_id"] == *link)).ok_or_else(invalid)?;
+        if opens_after(store, link, id) {
+            return Err(ApiError::new("vnRoute.loop", 400, "These routes would wait for each other"));
+        }
+        if !links.contains(&link) {
+            links.push(link);
+        }
+    }
+    Ok(if links.is_empty() { Value::Null } else { json!(links) })
+}
+
+/// The links of a route from a backup that work in the app. `now` gives the ID of a route in the app.
+pub fn links_from_backup(store: &Store, route: &Value, now: impl Fn(&str) -> Option<String>) -> Value {
+    let id = route["_id"].as_str().unwrap_or_default();
+    let links: Vec<String> = links(route).filter_map(now).filter(|link| !opens_after(store, link, id)).collect();
+    if links.is_empty() { Value::Null } else { json!(links) }
+}
+
+/// The names of the routes that must be finished before this one opens.
+pub fn link_names(store: &Store, route: &Value) -> Vec<Value> {
+    links(route).filter_map(|id| store.document(Kind::VnRoute, id)).map(|route| route["name"].clone()).collect()
+}
+
 fn read_type(value: &Value) -> Result<&'static str> {
     let found = ROUTE_TYPES.iter().find(|kind| value.as_str() == Some(**kind));
     found.copied().ok_or_else(|| ApiError::new("vnRoute.invalidType", 400, "Invalid route type"))
@@ -106,6 +157,7 @@ fn route_view(store: &Store, route: &Value) -> Value {
         "spoiler": route["spoiler"],
         "completedByMe": route["completed"] == true,
         "createdAt": route["createdAt"],
+        "after": links(route).filter(|id| store.document(Kind::VnRoute, id).is_some()).collect::<Vec<_>>(),
         "stats": route_stats(store, id),
     })
 }
@@ -114,7 +166,11 @@ fn route_view(store: &Store, route: &Value) -> Value {
 /// The log form selects one of these two first.
 pub fn list(store: &Store, media_id: &str, characters: Value) -> Value {
     let routes = in_order(store, media_id);
-    let next = routes.iter().find(|route| route["completed"] != true).map(|route| route["_id"].clone());
+    let is_open = |route: &Value| {
+        links(route).filter_map(|id| store.document(Kind::VnRoute, id)).all(|route| route["completed"] == true)
+    };
+    let mut left = routes.iter().filter(|route| route["completed"] != true);
+    let next = left.clone().find(|route| is_open(route)).or_else(|| left.next()).map(|route| route["_id"].clone());
     let newest = store
         .logs()
         .filter(|log| log.kind == "vn" && log.media_id.as_deref() == Some(media_id) && log.vn_route.is_some())
@@ -185,7 +241,7 @@ fn find_route(store: &Store, id: &str) -> Result<Value> {
     store.document(Kind::VnRoute, id).cloned().ok_or_else(route_not_found)
 }
 
-/// Changes the name, type, spoiler level, or finished state of a route. Returns its VN.
+/// Changes the name, type, spoiler level, links, or finished state of a route. Returns its VN.
 pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     let mut route = find_route(store, id)?;
     let media_id = route["mediaId"].as_str().unwrap_or_default().to_string();
@@ -194,6 +250,9 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     }
     if !body["spoiler"].is_null() {
         route["spoiler"] = json!(read_spoiler(&body["spoiler"], 0)?);
+    }
+    if !body["after"].is_null() {
+        route["after"] = read_links(store, &media_id, id, &body["after"])?;
     }
     if let Some(completed) = body["completed"].as_bool() {
         route["completed"] = json!(completed);
@@ -213,7 +272,7 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     Ok(media_id)
 }
 
-/// Deletes a route. Its logs and endings keep no link to it. Returns its VN.
+/// Deletes a route. Its logs, its endings, and the other routes keep no link to it. Returns its VN.
 pub fn delete(store: &mut Store, id: &str) -> Result<String> {
     let route = find_route(store, id)?;
     let mut changes = vec![Change::Delete(Kind::VnRoute, id.into())];
@@ -221,6 +280,12 @@ pub fn delete(store: &mut Store, id: &str) -> Result<String> {
         let mut log = log.clone();
         log.vn_route = None;
         changes.push(Change::PutLog(Box::new(log)));
+    }
+    for other in store.documents(Kind::VnRoute).filter(|other| links(other).any(|link| link == id)) {
+        let mut other = other.clone();
+        let rest: Vec<String> = links(&other).filter(|link| *link != id).map(String::from).collect();
+        other["after"] = if rest.is_empty() { Value::Null } else { json!(rest) };
+        changes.push(Change::Put(Kind::VnRoute, other["_id"].as_str().unwrap_or_default().into(), other));
     }
     for ending in store.documents(Kind::VnEnding).filter(|ending| ending["route"] == id) {
         let mut ending = ending.clone();

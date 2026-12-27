@@ -158,6 +158,8 @@ async fn a_vn_comes_back_with_its_routes() {
         let route = list["routes"].as_array().unwrap().iter().find(|route| route["name"] == name).unwrap().clone();
         routes.push(id(&route).to_string());
     }
+    let link = json!({ "after": [routes[0]] });
+    assert_eq!(call(&pc.app, "PATCH", &format!("/vn-routes/{}", routes[1]), link).await.0, 200);
     let log = add(&pc.app, json!({ "type": "vn", "time": 60, "mediaId": "v1", "vnRoute": routes[0] })).await;
     let ending = json!({ "name": "End", "kind": "good" });
     assert!(call(&pc.app, "POST", "/vn-routes/media/v1/endings", ending).await.0 < 300);
@@ -171,6 +173,7 @@ async fn a_vn_comes_back_with_its_routes() {
     assert_eq!(title["missing"], json!({ "logs": 0, "status": false, "routes": 1, "endings": 1, "nicknames": false }));
     assert_eq!(title["logs"], json!([]), "a log that only lost its route did not change");
     assert_eq!((&title["routes"][0]["now"]["name"], &title["routes"][0]["backup"]["name"]), (&json!("Umi"), &json!("Sora")));
+    assert_eq!((&title["routes"][0]["now"]["after"], &title["routes"][0]["backup"]["after"]), (&json!([]), &json!(["Yuki"])));
 
     pc.bring(json!({ "titles": [{ "type": "vn", "mediaId": "v1" }], "routes": [routes[1]] })).await;
     assert_eq!(get(&pc.app, "/vn-routes/media/v1").await, shown, "the route has its log again");

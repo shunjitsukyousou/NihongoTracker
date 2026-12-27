@@ -231,6 +231,8 @@
     "invalidCharacter": "Choose a character from this visual novel",
     "exists": "This route already exists",
     "tooMany": "This visual novel already has {{max}} routes",
+    "invalidLink": "Choose routes of this visual novel",
+    "loop": "These routes would wait for each other. Choose other ones.",
     "orderChanged": "The routes changed. Load the page again.",
     "invalidForLog": "This route does not belong to the logged visual novel"
   },

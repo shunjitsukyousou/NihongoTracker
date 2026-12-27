@@ -18,7 +18,7 @@ use crate::{nicknames, status, vn_routes};
 /// The fields of a status that the owner sees. The others change by themselves.
 const STATUS: [&str; 8] =
     ["status", "completed", "completedAt", "hiddenFromList", "pass", "startedAt", "finished", "untrackedRepeats"];
-const ROUTE: [&str; 5] = ["name", "type", "spoiler", "completed", "order"];
+const ROUTE: [&str; 6] = ["name", "type", "spoiler", "completed", "order", "after"];
 
 /// What the owner wants back.
 #[derive(Default)]
@@ -212,7 +212,12 @@ pub fn differences(store: &Store, backup: &Store) -> Result<Value> {
     routes.endings.iter().for_each(|ending| titles.entry(vn(ending)).or_default().missing_endings += 1);
     for old in backup.documents(Kind::VnRoute) {
         let Some(now) = store.document(Kind::VnRoute, text(old, "_id")).filter(|now| differs(now, old, &ROUTE)) else { continue };
-        let item = json!({ "_id": old["_id"], "now": pick(now, &ROUTE), "backup": pick(old, &ROUTE) });
+        let view = |store: &Store, route: &Value| {
+            let mut view = pick(route, &ROUTE);
+            view["after"] = json!(vn_routes::link_names(store, route));
+            view
+        };
+        let item = json!({ "_id": old["_id"], "now": view(store, now), "backup": view(backup, old) });
         titles.entry(vn(old)).or_default().routes.push(item);
     }
 
@@ -267,10 +272,14 @@ pub fn plan(store: &Store, backup: &Store, wanted: &Wanted) -> Plan {
     let mut back_routes: HashSet<&str> = HashSet::new();
     for route in routes.missing.iter().filter(|route| is_wanted_vn(route)) {
         back_routes.insert(text(route, "_id"));
-        changes.push(Change::Put(Kind::VnRoute, text(route, "_id").into(), (*route).clone()));
     }
     // The ID in the app of a route of the backup, when the app has it or gets it.
     let route_now = |id: &str| routes.now.get(id).copied().or_else(|| back_routes.get(id).copied()).map(String::from);
+    for route in routes.missing.iter().filter(|route| is_wanted_vn(route)) {
+        let mut route = (*route).clone();
+        route["after"] = vn_routes::links_from_backup(store, &route, route_now);
+        changes.push(Change::Put(Kind::VnRoute, text(&route, "_id").into(), route));
+    }
     for id in &wanted.routes {
         let old = backup.document(Kind::VnRoute, id);
         let now = store.document(Kind::VnRoute, id);
@@ -279,6 +288,7 @@ pub fn plan(store: &Store, backup: &Store, wanted: &Wanted) -> Plan {
             for field in ROUTE.iter().chain(&["normalizedName"]) {
                 route[*field] = old[*field].clone();
             }
+            route["after"] = vn_routes::links_from_backup(store, old, route_now);
             changes.push(Change::Put(Kind::VnRoute, id.clone(), route));
         }
     }
