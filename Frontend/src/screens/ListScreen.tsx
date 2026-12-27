@@ -35,12 +35,14 @@ import {
   Star,
   Plus,
   Filter,
+  Table,
   Trash2,
   Dices,
 } from 'lucide-react';
 import RandomPickModal from '../components/RandomPickModal';
 
 import { convertBBCodeToHtml } from '../utils/utils';
+import ListTable from '../components/list/ListTable';
 import QuickLog from '../components/QuickLog';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
@@ -60,12 +62,22 @@ import {
   type StatusFilter,
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import {
+  DEFAULT_LIST_SORT,
+  LIST_COLUMN_IDS,
+  LIST_COLUMNS,
+  listSortText,
+  nextListSort,
+  parseListSort,
+  sortTitles,
+  type ListSort,
+} from '../utils/listTable';
 import { titleLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
-type ViewMode = 'grid' | 'list';
+type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent';
 
 interface MediaSelectionProps {
@@ -155,7 +167,7 @@ function ListScreen() {
     'book',
   ];
   const sortOptions: SortOption[] = ['title', 'type', 'recent'];
-  const viewOptions: ViewMode[] = ['grid', 'list'];
+  const viewOptions: ViewMode[] = ['grid', 'list', 'table'];
 
   const initialQuery = searchParams.get('q') ?? '';
   const initialSort = searchParams.get('sort');
@@ -176,6 +188,7 @@ function ListScreen() {
       ? (initialSort as SortOption)
       : 'title',
   );
+  const [tableSort, setTableSort] = useState<ListSort>(() => parseListSort(searchParams.get('order')));
   const [viewMode, setViewMode] = useState<ViewMode>(
     viewOptions.includes(initialView as ViewMode)
       ? (initialView as ViewMode)
@@ -223,6 +236,9 @@ function ListScreen() {
     if (viewMode !== 'grid') {
       params.set('view', viewMode);
     }
+    if (viewMode === 'table' && listSortText(tableSort) !== listSortText(DEFAULT_LIST_SORT)) {
+      params.set('order', listSortText(tableSort));
+    }
     if (selectedStatuses.length !== STATUS_FILTERS.length) {
       params.set('progress', selectedStatuses.join(','));
     }
@@ -243,6 +259,7 @@ function ListScreen() {
     searchQuery,
     selectedTypes,
     sortBy,
+    tableSort,
     viewMode,
     selectedStatuses,
     grouped,
@@ -431,6 +448,8 @@ function ListScreen() {
       );
     }
 
+    if (viewMode === 'table') return sortTitles(filtered, tableSort);
+
     filtered.sort((a, b) => {
       switch (sortBy) {
         case 'title':
@@ -453,8 +472,8 @@ function ListScreen() {
   })();
 
   const groupedMedia = (() => {
-    // Ungrouped: user toggled off, or a search filter is active
-    const shouldGroup = grouped && !searchQuery.trim();
+    // The table has one order for all titles.
+    const shouldGroup = grouped && !searchQuery.trim() && viewMode !== 'table';
 
     if (!shouldGroup) {
       return { ungrouped: filteredAndSortedMedia };
@@ -814,13 +833,22 @@ function ListScreen() {
                         className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
                       >
                         <ListFilter className="w-4 h-4" />
-                        {`Sort: ${sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : 'Recent'}`}
+                        {`Sort: ${viewMode === 'table' ? LIST_COLUMNS[tableSort.column].label : sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : 'Recent'}`}
                       </div>
                       <ul
                         tabIndex={0}
                         className="dropdown-content z-50 menu p-2 surface-raised w-full sm:w-52"
                       >
-                        {[
+                        {viewMode === 'table' ? LIST_COLUMN_IDS.map((column) => (
+                          <li key={column}>
+                            <button
+                              className={tableSort.column === column ? 'active' : ''}
+                              onClick={() => setTableSort(nextListSort(tableSort, column))}
+                            >
+                              {LIST_COLUMNS[column].label}
+                            </button>
+                          </li>
+                        )) : [
                           { value: 'title', label: 'By Title (A-Z)' },
                           { value: 'type', label: 'By Type' },
                           {
@@ -874,8 +902,17 @@ function ListScreen() {
                         <LayoutList className="w-4 h-4" />
                         <span className="sm:hidden ml-2">List</span>
                       </button>
+                      <button
+                        className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'table' ? 'btn-primary' : 'btn-outline'}`}
+                        aria-label="Table"
+                        aria-pressed={viewMode === 'table'}
+                        onClick={() => setViewMode('table')}
+                      >
+                        <Table className="w-4 h-4" />
+                        <span className="sm:hidden ml-2">Table</span>
+                      </button>
                     </div>
-                    <button
+                    {viewMode !== 'table' && <button
                       className={`btn flex-1 sm:flex-none gap-2 ${grouped ? 'btn-active' : 'btn-outline'}`}
                       onClick={() =>
                         startGroupTransition(() => setGrouped((prev) => !prev))
@@ -890,7 +927,7 @@ function ListScreen() {
                       <span className="hidden sm:inline">
                         {grouped ? 'Grouped' : 'Ungrouped'}
                       </span>
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>
@@ -1011,6 +1048,13 @@ function ListScreen() {
                     )}
                   </div>
                 </div>
+              ) : viewMode === 'table' ? (
+                <ListTable
+                  media={filteredAndSortedMedia}
+                  sort={tableSort}
+                  onSort={setTableSort}
+                  {...selectionProps}
+                />
               ) : viewMode === 'grid' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
                   {groupedMedia.ungrouped?.map((item) => (
