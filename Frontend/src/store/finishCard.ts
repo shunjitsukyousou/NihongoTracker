@@ -10,8 +10,7 @@ interface FinishCardState {
   /** The titles that the owner finished a moment ago. The card shows the first one. */
   waiting: FinishedTitle[];
   add: (title: FinishedTitle) => void;
-  close: () => void;
-  /** Takes a title back, because the log that finished it is gone. */
+  /** The card is closed, or the log that finished the title is gone. */
   drop: (contentId: string) => void;
 }
 
@@ -19,7 +18,6 @@ interface FinishCardState {
 export const useFinishCardStore = create<FinishCardState>((set) => ({
   waiting: [],
   add: (title) => set(({ waiting }) => ({ waiting: [...waiting, title] })),
-  close: () => set(({ waiting }) => ({ waiting: waiting.slice(1) })),
   drop: (contentId) => set(({ waiting }) => ({ waiting: waiting.filter((title) => title.contentId !== contentId) })),
 }));
 
