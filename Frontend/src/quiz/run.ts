@@ -29,7 +29,7 @@ export interface QuizRun {
   typed: string;
 }
 
-export type Outcome = 'right' | 'timeout' | 'skipped';
+export type Outcome = 'right' | 'timeout' | 'skipped' | 'stopped';
 
 /** `cards` in a random order, at most `count` of them. */
 export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
@@ -93,7 +93,7 @@ export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) 
 
 export const totalSeconds = (answers: QuizAnswer[]) => answers.reduce((sum, { seconds }) => sum + seconds, 0);
 
-/** The report has only the questions that ended, also after a stop. */
+/** The report has only the questions that ended. A stop ends the one on the screen as missed. */
 export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   channel: run.channel,
   title: run.title,

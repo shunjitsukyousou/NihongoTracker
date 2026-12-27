@@ -132,7 +132,8 @@ test('keeps a running quiz on another page and after a reload', async ({ page, r
   await send(page, 'eki');
   await expect(lastNumber(page, 2)).toContainText('2 of 2');
   await send(page, 'stop');
-  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+  await expect(chat(page).getByText('Stopped')).toBeVisible();
+  await expect(chat(page).getByText('1 of 2 (50%)')).toBeVisible();
 });
 
 test('tries the save of a report again', async ({ page, request }) => {
@@ -167,6 +168,27 @@ test('edits a quiz, reads a file of Kotoba, and deletes the quiz', async ({ page
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('No quizzes yet.')).toBeVisible();
+});
+
+test('chooses the columns of a file', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await form.getByLabel('File with cards').setInputFiles({
+    name: 'words.csv', mimeType: 'text/csv', buffer: Buffer.from('Level,Hint,Reading,Word\nN5,Station,えき,駅\nN5,After,あと,後\nN5,Empty,,前\n'),
+  });
+  await expect(form.getByText('1 row has no question or no answer, so it is left out.')).toBeVisible();
+  await expect(cards).toHaveValue('駅, えき, N5\n後, あと, N5');
+  await form.getByRole('button', { name: 'Note' }).click();
+  await page.getByRole('option', { name: 'Hint' }).click();
+  await expect(cards).toHaveValue('駅, えき, Station\n後, あと, After');
+  await form.getByRole('button', { name: 'Note' }).click();
+  await page.getByRole('option', { name: 'None' }).click();
+  await expect(cards).toHaveValue('駅, えき\n後, あと');
+  // An edit by hand must not be lost with another choice.
+  await cards.fill('駅, えき');
+  await expect(form.getByRole('button', { name: 'Note' })).toBeHidden();
 });
 
 test('fits a phone, with the field above the bar', async ({ page, request }) => {

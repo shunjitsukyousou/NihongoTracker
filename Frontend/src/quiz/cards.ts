@@ -27,9 +27,16 @@ function joined(cards: QuizCard[]): QuizCard[] {
   return [...found.values()];
 }
 
+interface Row {
+  line: number;
+  cells: string[];
+  /** The cells that were in quotes. */
+  quoted: boolean[];
+}
+
 /** Splits a text into rows and cells. A cell in quotes can have separators and line breaks. */
-function readRows(text: string, separator: string) {
-  const rows: { line: number; cells: string[]; quoted: boolean[] }[] = [];
+function readRows(text: string, separator: string): Row[] {
+  const rows: Row[] = [];
   let line = 1;
   let row = { line, cells: [''], quoted: [false] };
   let isQuoted = false;
@@ -83,13 +90,92 @@ function readJson(text: string): ReadCards | null {
   return { cards: joined(cards), title: textOf(deck.name), instructions: textOf(deck.instructions) };
 }
 
-/**
- * Reads cards from a typed text, a CSV or TSV file, or a JSON deck of Kotoba. A row has the question,
- * the answers, and an optional note. Semicolons are between the answers. A cell in quotes can have
- * commas between them, as in the CSV files of Kotoba.
- */
+const plainText = (input: string) => input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+
+/** The columns of the parts of a card, from 0. */
+export interface CardColumns {
+  question: number;
+  answers: number;
+  note: number | null;
+}
+
+const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2 };
+
+/** Semicolons are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
+function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
+  const cell = (column: number | null) => (column === null ? '' : (cells[column] ?? '').trim());
+  const question = cell(columns.question);
+  const given = cell(columns.answers);
+  const answers = clean(given.split(quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
+  return question && answers.length ? { question, answers, note: cell(columns.note) } : null;
+}
+
+/** The rows of a CSV or TSV file. */
+export interface CardTable {
+  rows: Row[];
+  /** The number of columns. */
+  width: number;
+}
+
+export interface TableChoice extends CardColumns {
+  /** Whether the first row has the names of the columns. */
+  hasNames: boolean;
+}
+
+const COLUMN_NAMES = {
+  question: /^(questions?|front|word|expression|kanji|vocab(ulary)?|term)$/i,
+  answers: /^(answers?|back|readings?|kana|pinyin|definition)$/i,
+  note: /^(notes?|comments?|meanings?|english|translation)$/i,
+};
+
+/** Reads the deck of a JSON file, or the table of any other file. */
+export function readCardFile(input: string): { deck: ReadCards } | { table: CardTable } {
+  const text = plainText(input);
+  const deck = readJson(text);
+  if (deck) return { deck };
+  const [firstLine] = text.trimStart().split('\n');
+  // Excel puts semicolons between the cells where the comma is the decimal sign.
+  const separator = text.includes('\t') ? '\t' : firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
+  const rows = readRows(text, separator);
+  return { table: { rows, width: rows.reduce((width, { cells }) => Math.max(width, cells.length), 2) } };
+}
+
+/** Finds the columns by their names. The other parts of a card take the free columns in order. */
+export function guessColumns({ rows, width }: CardTable): TableChoice {
+  const names = rows[0]?.cells.map((cell) => cell.trim()) ?? [];
+  const named = (part: keyof typeof COLUMN_NAMES) => {
+    const column = names.findIndex((name) => COLUMN_NAMES[part].test(name));
+    return column < 0 ? null : column;
+  };
+  const found = { question: named('question'), answers: named('answers'), note: named('note') };
+  const used = Object.values(found);
+  const free = Array.from({ length: width }, (_, column) => column).filter((column) => !used.includes(column));
+  return {
+    question: found.question ?? free.shift() ?? 0,
+    answers: found.answers ?? free.shift() ?? 0,
+    note: found.note ?? free.shift() ?? null,
+    hasNames: used.some((column) => column !== null),
+  };
+}
+
+/** The labels of the columns: their names, or the first text of each one. */
+export const columnLabels = ({ rows, width }: CardTable, hasNames: boolean) =>
+  Array.from({ length: width }, (_, column) => {
+    const first = rows[0]?.cells[column]?.trim() ?? '';
+    const number = `Column ${column + 1}`;
+    return hasNames ? first || number : first ? `${number}: ${first}` : number;
+  });
+
+/** The cards of a table. `skipped` counts the rows without a question or an answer. */
+export function tableCards({ rows }: CardTable, choice: TableChoice): { cards: QuizCard[]; skipped: number } {
+  const given = choice.hasNames ? rows.slice(1) : rows;
+  const cards = given.map((row) => cardOf(row, choice)).filter((card) => card !== null);
+  return { cards: joined(cards), skipped: given.length - cards.length };
+}
+
+/** Reads the cards of the editor, or a pasted JSON deck of Kotoba. A row has the question, the answers, and an optional note. */
 export function readCards(input: string): ReadCards {
-  const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const text = plainText(input);
   if (/^\s*[[{]/.test(text)) {
     const deck = readJson(text);
     if (deck) return deck;
@@ -97,11 +183,10 @@ export function readCards(input: string): ReadCards {
   const rows = readRows(text, text.includes('\t') ? '\t' : ',');
   if (/^questions?$/i.test(rows[0]?.cells[0].trim() ?? '')) rows.shift();
   const cards: QuizCard[] = [];
-  for (const { line, cells, quoted } of rows) {
-    const question = cells[0].trim();
-    const answers = clean((cells[1] ?? '').split(quoted[1] && !cells[1].includes(';') ? /[,、]/ : /[;；]/));
-    if (!question || !answers.length) return { cards: joined(cards), badLine: line };
-    cards.push({ question, answers, note: (cells[2] ?? '').trim() });
+  for (const row of rows) {
+    const card = cardOf(row, TYPED_COLUMNS);
+    if (!card) return { cards: joined(cards), badLine: row.line };
+    cards.push(card);
   }
   return { cards: joined(cards) };
 }

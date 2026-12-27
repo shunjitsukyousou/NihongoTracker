@@ -63,7 +63,7 @@ export const say = (channel: string, ...messages: NewMessage[]) =>
   useQuizStore.setState((state) => ({ chats: withMessages(state, channel, messages) }));
 
 /** The question on the screen, or the report when the quiz is over. */
-function nextMessages(run: QuizRun, now: number, isStopped = false): NewMessage[] {
+function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
     const { title, instructions, cards, answers } = run;
@@ -71,20 +71,19 @@ function nextMessages(run: QuizRun, now: number, isStopped = false): NewMessage[
       { kind: 'question', title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
     ];
   }
-  if (!run.answers.length) return [{ kind: 'note', text: 'Quiz stopped.' }];
   return [{ kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' }];
 }
 
 const isEnd = (messages: NewMessage[]) => messages.every(({ kind }) => kind !== 'question');
 
 export function beginRun(run: QuizRun, now = Date.now()) {
-  useQuizStore.setState((state) => ({ run, chats: withMessages(state, run.channel, nextMessages(run, now)) }));
+  useQuizStore.setState((state) => ({ run, chats: withMessages(state, run.channel, nextMessages(run, now, false)) }));
 }
 
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {
   const last = run.answers[run.answers.length - 1];
-  const next = nextMessages(run, now);
+  const next = nextMessages(run, now, outcome === 'stopped');
   const result: NewMessage = {
     kind: 'result', outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
   };
@@ -104,12 +103,6 @@ export function answerQuestion(text: string, now = Date.now()) {
 export function endQuestion(outcome: Exclude<Outcome, 'right'>, now = Date.now()) {
   useQuizStore.setState((state) =>
     state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
-  );
-}
-
-export function stopRun(now = Date.now()) {
-  useQuizStore.setState((state) =>
-    state.run ? { run: null, chats: withMessages(state, state.run.channel, nextMessages(state.run, now, true)) } : state,
   );
 }
 

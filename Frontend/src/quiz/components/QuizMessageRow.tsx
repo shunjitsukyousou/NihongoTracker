@@ -40,7 +40,7 @@ function Fields({ fields }: { fields: [string, string][] }) {
   );
 }
 
-const RESULT_TITLE = { right: 'Right!', timeout: "Time's up!", skipped: 'Skipped' } as const;
+const RESULT_TITLE = { right: 'Right!', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
 
 interface QuizMessageRowProps {
   message: QuizMessage;

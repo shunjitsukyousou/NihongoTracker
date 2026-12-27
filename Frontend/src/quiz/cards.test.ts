@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cardsText, readCards } from './cards';
+import { cardsText, columnLabels, guessColumns, readCardFile, readCards, tableCards } from './cards';
 
 const station = { question: '駅', answers: ['えき'], note: 'Station' };
 const after = { question: '後', answers: ['あと', 'のち'], note: '' };
@@ -25,6 +25,33 @@ it('reads the decks of Kotoba', () => {
     title: 'JLPT N5 Reading Quiz',
     instructions: 'Type the reading!',
   });
+});
+
+const tableOf = (text: string) => {
+  const file = readCardFile(text);
+  if (!('table' in file)) throw new Error('This is a deck');
+  return file.table;
+};
+
+it('finds the columns of a file by their names', () => {
+  const table = tableOf('id,Meaning,Reading,Word\n1,Station,えき,駅\n2,,"あと,のち",後\n3,No word,x,');
+  const choice = guessColumns(table);
+  expect(choice).toEqual({ question: 3, answers: 2, note: 1, hasNames: true });
+  expect(columnLabels(table, true)).toEqual(['id', 'Meaning', 'Reading', 'Word']);
+  expect(tableCards(table, choice)).toEqual({ cards: [station, after], skipped: 1 });
+  expect(tableCards(table, { ...choice, answers: 1, note: null }).cards).toEqual([
+    { question: '駅', answers: ['Station'], note: '' },
+  ]);
+});
+
+it('takes the columns in order without names', () => {
+  const table = tableOf('駅;えき;Station\n後;"あと;のち"');
+  const choice = guessColumns(table);
+  expect(choice).toEqual({ question: 0, answers: 1, note: 2, hasNames: false });
+  expect(columnLabels(table, false)).toEqual(['Column 1: 駅', 'Column 2: えき', 'Column 3: Station']);
+  expect(tableCards(table, choice)).toEqual({ cards: [station, after], skipped: 0 });
+  expect(guessColumns(tableOf('駅'))).toMatchObject({ question: 0, answers: 1, note: null });
+  expect(readCardFile('[{"question":"駅","answers":["えき"],"note":"Station"}]')).toMatchObject({ deck: { cards: [station] } });
 });
 
 it('joins cards with the same question', () => {

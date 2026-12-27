@@ -28,6 +28,7 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
+- [ ] Images and audio on the cards, which the owner asked for (2026-12-26). It needs a decision first: whether the files sync, because the sync repository never deletes a file
 
 ## After phase 5
 

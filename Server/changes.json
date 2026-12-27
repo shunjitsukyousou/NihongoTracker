@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.1.2",
+    "changes": [
+      "Choose the columns of a CSV file for the question, the answers, and the note of a quiz.",
+      "Stopping a quiz counts the question on the screen as missed."
+    ]
+  },
+  {
     "version": "1.1.1",
     "changes": [
       "Quizzes: make decks for a language or a STEM subject, answer them in a chat (type !quiz), and see which cards you miss most.",

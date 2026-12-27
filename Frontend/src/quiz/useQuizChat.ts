@@ -21,7 +21,6 @@ import {
   say,
   setReportState,
   setRunVisible,
-  stopRun,
   useQuizStore,
   type QuizMessage,
 } from './store';
@@ -148,7 +147,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       const order = readOrder(text);
       if (order) say(channel.id, { kind: 'user', text });
       if (order === 'skip') return endQuestion('skipped');
-      if (order === 'stop') return stopRun();
+      if (order === 'stop') return endQuestion('stopped');
     }
     const command = readCommand(text);
     if (!command) {
