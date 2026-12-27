@@ -2,6 +2,7 @@ export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
   | 'favorites'
+  | 'favoriteCharacters'
   | 'currentMedia'
   | 'progressStats'
   | 'immersionActivity'
@@ -651,7 +652,8 @@ export interface IVnCharacter {
   spoiler: number;
   /** Plain text that can contain `[spoiler]` tags. */
   description: string | null;
-  age: number | null;
+  /** AniList also has ages such as `17-18`. */
+  age: number | string | null;
   height: number | null;
   birthMonth: number | null;
   birthDay: number | null;
@@ -1463,6 +1465,20 @@ export interface IMediaListEntry {
   media: IMediaDocument | null;
 }
 
+/** A character that the owner pinned to the profile. */
+export interface IFavoriteCharacter {
+  characterId: string;
+  name: string;
+  original: string | null;
+  image: string | null;
+  isAdultImage: boolean;
+  mediaId: string;
+  mediaType: MediaListMediaType;
+  addedAt: string;
+  note?: string;
+  /** Null when no source has the title. */
+  media: IMediaDocument | null;
+}
 export interface IFavoriteEntry {
   mediaId: string;
   mediaType: MediaListMediaType;

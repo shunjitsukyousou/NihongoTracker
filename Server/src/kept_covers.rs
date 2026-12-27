@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::covers;
+use crate::favorite_characters;
 use crate::images::{is_source, Failure};
 use crate::store::{Kind, Store};
 
@@ -32,8 +33,8 @@ pub fn read(folder: &Path, address: &str) -> Option<Vec<u8>> {
     fs::read(folder.join(name(address))).ok()
 }
 
-/// The addresses of the covers that the pages show for titles with a log or a status. A cover of the owner
-/// is already on this computer.
+/// The addresses of the covers that the pages show for titles with a log or a status, and of the images of
+/// the pinned characters. A cover of the owner is already on this computer.
 pub fn wanted(store: &Store) -> BTreeSet<String> {
     let logged = store.all_media();
     let listed = store.documents(Kind::MediaStatus).filter_map(|status| {
@@ -41,6 +42,7 @@ pub fn wanted(store: &Store) -> BTreeSet<String> {
         store.known(&id, &kind)
     });
     let covers = logged.chain(listed).filter_map(|title| title["contentImage"].as_str());
+    let covers = covers.chain(favorite_characters::images(store));
     covers.filter(|address| is_source(address)).map(String::from).collect()
 }
 
