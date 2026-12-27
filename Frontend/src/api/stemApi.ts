@@ -25,6 +25,8 @@ import type {
   InsightMonth,
   StemStats,
   StemWrapped,
+  SkillChange,
+  StemSkill,
   StemTopic,
   StemTopicDetail,
   TopicChange,
@@ -102,6 +104,17 @@ export async function deleteStemTopicFn(topic: StemTopic) {
 /** Joins a topic with another one, and returns the one that stays. */
 export async function mergeStemTopicFn(id: string, into: string) {
   return (await api.post<StemTopic>(`stem/topics/${id}/merge`, { into })).data;
+}
+
+// Skills
+
+export async function getStemSkillsFn() {
+  return (await api.get<StemSkill[]>('stem/skills')).data;
+}
+
+/** Returns all skills, because a mark also counts for the skills below it. */
+export async function updateStemSkillFn(id: string, change: SkillChange) {
+  return (await api.patch<StemSkill[]>(`stem/skills/${id}`, change)).data;
 }
 
 // Resources and sections

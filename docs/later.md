@@ -112,9 +112,9 @@ These use the linked programs, chibipop, and the routes.
 
 ### Step 9: STEM exercises and exams
 
-The skill map comes first (2026-12-26). It says what the owner knows, what a skill needs, and what comes next. [stem-skills-plan.md](stem-skills-plan.md) has the plan, and [stem-math-map.md](stem-math-map.md) has the draft for Math. "Mistake notebook", "Extra practice", and "Knowledge map" below are steps of that plan. Of the other ideas, formulas come first, because problems, notes, and cards all show them.
+The skill map comes first (2026-12-26). It says what the owner knows, what a skill needs, and what comes next. [stem-skills-plan.md](stem-skills-plan.md) has the plan, and its step 1, the map of Math, is built (2026-12-27). "Mistake notebook", "Extra practice", and "Knowledge map" below are steps of that plan. Of the other ideas, formulas come first, because problems, notes, and cards all show them.
 
-- [ ] **Skill map:** ready-made skills with what each one needs, a state for each skill from the tries (not started, learning, solid, or fading), and the next skills to study.
+- [ ] **Skill map:** a state for each skill from the tries (not started, learning, solid, or fading), the next skills to study, and the matching of a book with the skills. The other subjects need a map too.
   - The owner must decide the open questions of the plan.
 - [ ] **Proper formulas:** write math in LaTeX in a problem or a note, and see it as a formula. No library for math is in the app. The descriptions of language logs show Markdown, but STEM notes are plain text. The fonts of the library must be in the app, because it also works without the internet.
 - [ ] **Notes on a topic:** a summary by the owner on each STEM topic, which a review can open. Today resources, topics, and sections have no notes, only logs and exercises do. The review screen shows the topics of the exercise, so the note can open there. When a topic is merged into another one, both notes must stay. "Proper formulas" would help here.

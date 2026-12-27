@@ -122,6 +122,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'quiz') return 'Quiz';
   if (segments[0] === 'check-up') return 'App check-up';
   if (segments[0] === 'whats-new') return "What's new";
+  if (segments[0] === 'stem' && segments[3] === 'known') return 'What you know';
   if (segments[0] === 'stem') return STEM_TITLES[segments[1]] ?? 'STEM';
 
   if (segments[0] === 'lists') {

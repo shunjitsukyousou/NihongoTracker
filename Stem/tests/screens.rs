@@ -16,7 +16,7 @@ struct Study {
 
 async fn study(app: &Computer) -> Study {
     let combinatorics = app.topic("Math/Combinatorics").await;
-    let binomial = app.add_topic("Newton's binomial", &[&combinatorics]).await;
+    let binomial = app.add_topic("Powers of Newton", &[&combinatorics]).await;
     let book = app.add_book(&[&combinatorics]).await;
     let section = app.add_section(&book, "Binomial coefficients").await;
     app.call("PATCH", &format!("/sections/{section}"), json!({ "topics": [binomial] })).await;
@@ -120,13 +120,14 @@ async fn puts_siblings_in_a_new_order() {
     let topics = app.call("PUT", "/topics/order", json!({ "topics": subjects })).await;
     assert_eq!(of(&topics, 1), subjects);
 
-    let algebra = app.topic("Math/Algebra").await;
-    let (first, second) = (app.add_topic("A", &[&algebra]).await, app.add_topic("B", &[&algebra]).await);
+    let kinematics = app.topic("Physics/Kinematics").await;
+    let (first, second) = (app.add_topic("A", &[&kinematics]).await, app.add_topic("B", &[&kinematics]).await);
     let topics = app.call("PUT", "/topics/order", json!({ "topics": [second, first] })).await;
-    assert_eq!(of(&topics, 3), [second.clone(), first.clone()]);
+    let own: Vec<String> = of(&topics, 3).into_iter().filter(|id| [&first, &second].contains(&id)).collect();
+    assert_eq!(own, [second.clone(), first.clone()]);
 
     // An incomplete list, topics of different parents, and nothing.
-    for list in [json!([first]), json!([first, algebra]), json!([]), json!(["nothing"])] {
+    for list in [json!([first]), json!([first, kinematics]), json!([]), json!(["nothing"])] {
         let error = app.fails("PUT", "/topics/order", json!({ "topics": list })).await;
         assert_eq!(error, (409, "stem.topicsChanged".into()));
     }

@@ -327,7 +327,7 @@ async fn an_install_without_stem_starts_and_its_language_data_stays() {
     let address = format!("{}/api/stem", running.url());
     let client = reqwest::Client::new();
     let topics: Value = client.get(format!("{address}/topics")).send().await.unwrap().json().await.unwrap();
-    assert_eq!(topics.as_array().unwrap().len(), 44);
+    assert_eq!(topics.as_array().unwrap().len(), 442);
     let log = json!({ "topics": [topics[0]["_id"]], "minutes": 15 });
     assert_eq!(client.post(format!("{address}/logs")).json(&log).send().await.unwrap().status().as_u16(), 201);
     drop(client);

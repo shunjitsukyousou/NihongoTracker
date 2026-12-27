@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTopicTree, canHold, foldName, moveSibling } from './topicTree';
+import { buildTopicTree, canHold, foldName, matchTopics, moveSibling } from './topicTree';
 import type { StemTopic } from './types';
 
 function topic(id: string, parents: string[], order: number, more: Partial<StemTopic> = {}): StemTopic {
@@ -16,6 +16,13 @@ const tree = buildTopicTree([
   topic('calculus', ['math'], 1, { level: 2 }),
   topic('vectors', ['algebra', 'physics'], 1, { level: 3 }),
 ]);
+
+describe('matchTopics', () => {
+  it('puts the closest names first', () => {
+    const topics = ['Linear algebra', 'Algebraic fractions', 'Vectors', 'Álgebra'].map((name) => topic(name, [], 1));
+    expect(matchTopics(topics, 'ALGEBRA').map(({ name }) => name)).toEqual(['Álgebra', 'Algebraic fractions', 'Linear algebra']);
+  });
+});
 
 describe('buildTopicTree', () => {
   it('sorts siblings and shows a topic below each parent', () => {

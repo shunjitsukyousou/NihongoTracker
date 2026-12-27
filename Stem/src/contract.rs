@@ -56,6 +56,15 @@ struct TopicChange {
     archived: Option<bool>,
 }
 
+/// A change of a skill. `needs` is the whole list of its direct needs.
+#[derive(Default, Serialize, TS)]
+#[ts(optional_fields)]
+struct SkillChange {
+    needs: Option<Vec<String>>,
+    /// True also marks all skills below it.
+    known: Option<bool>,
+}
+
 /// The fields of a resource. A new resource needs `kind`, `title`, and `level`.
 #[derive(Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -310,9 +319,9 @@ fn typescript() -> String {
         )*};
     }
     add!(
-        Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, ExerciseCounts, LengthView, ResourceView, SectionView,
+        Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillView, ExerciseCounts, LengthView, ResourceView, SectionView,
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
-        LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
+        LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, SkillChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
     );
@@ -376,6 +385,13 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     };
     let answer = call(&app, "POST", "/topics", &topic).await;
     has(&answer, &topic, &[]);
+
+    let skills = call(&app, "GET", "/skills", json!({})).await;
+    let (skill, need) = (id(&skills[0]), id(&skills[1]));
+    let change = SkillChange { needs: Some(vec![need]), known: Some(true) };
+    let answer = call(&app, "PATCH", &format!("/skills/{skill}"), &change).await;
+    has(&answer[0], &change, &["known"]);
+    assert_eq!(answer[0]["known"], "marked");
 
     let resource = ResourceChange {
         kind: text("course"),

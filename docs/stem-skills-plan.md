@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: draft of 2026-12-26. Nothing is built. The owner asked for the plan, and has not yet decided the [open questions](#open-questions). On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites.
+Status: step 1 of the [build order](#6-build-order) is built (2026-12-27). The other steps are open. The owner has not yet decided the [open questions](#open-questions). On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -27,7 +27,7 @@ The owner wants to learn integration by parts, and sets it as the target.
 
 A **skill** is a topic of the third level, below a subject and a field. It is the same record as today, so logs, exercises, goals, statistics, and XP work without a change. The limit of three levels stays.
 
-- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) is the draft for Math: 388 skills in 19 fields, and 754 links. 269 of the links go to another field. Ten of the fields are new.
+- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) describes the one for Math: 388 skills in 19 fields, and 754 links. 269 of the links go to another field. Ten of the fields are new.
 - Only direct needs are links. The app finds the others by following them.
 - A link can go to another subject, such as from pH in Chemistry to logarithms in Math.
 - The owner can add a skill, and add or remove a link. A link that would make a loop is refused.
@@ -123,7 +123,7 @@ When the owner gives a wrong answer the cause "concept", the review and the log 
 | Each new exercise needs a difficulty | Difficulty is optional. Without one, the exercise counts as 3 for XP and for the score |
 | The owner marks the rows one by one | One line: a range and the wrong numbers. The rows stay for details |
 
-- **Matching** compares the name of a section with the names of the skills and their other names, without the internet. The name of the chapter helps. A section without a match stays empty, and the page lists it.
+- **Matching** compares the name of a section with the names of the skills and their other names, without the internet. The name of the chapter helps. The books of the owner are in English, Chinese, or Portuguese, so each skill needs names in these three languages. A section without a match stays empty, and the page lists it.
 - **A section with more than one skill:** the owner gives each skill its range of exercises, or leaves it. Without ranges, an exercise counts for all skills of the section, so the states are less exact.
 - **An exercise without a rating** keeps the value 3 and a mark that nobody rated it. So an older version of the app on another computer can still read the record.
 - **The problem timer** already gives the numbers, results, and times. With the skills of the section, its log needs only a look and a save.
@@ -158,9 +158,9 @@ The results of the CSCA app would be the largest source without typing. It stays
 
 Each step is one pull request that is useful without the next ones.
 
-1. **The map of Math.** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
+1. **The map of Math (built).** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
 2. **States and the next step.** The rule with its tests, the reasons, targets, and the new part of the STEM home.
-3. **Less typing.** The matching of a book, the optional difficulty, and the line with the wrong numbers.
+3. **Less typing.** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
 4. **Practice and mistakes.** Practice by skill, the needs after a mistake, and the mistake notebook.
 5. **The picture.** The map of a field as a drawing with the links, colored by state.
 6. **Quizzes.** Skills on decks and cards, and their answers as practice.
@@ -170,21 +170,21 @@ Each step is one pull request that is useful without the next ones.
 
 ## 7. Work in the code
 
-- `Stem/src/skills.rs` (new): the map, the links, the loops, the paths, and the known marks.
+- `Stem/src/skills.rs`: the map, the links, the loops, and the known marks (built). The paths follow in step 2.
 - `Stem/src/mastery.rs` (new): the rule of part 2, with its numbers at the top. It reads the tries through `exercises::tried`.
-- `Stem/src/seeds.rs`: the new fields at the end of the list of Math, and the skills. The IDs of today do not change.
-- `Stem/src/store.rs`: two or three new kinds (links, known marks, and targets), and the skills for a database that exists.
+- `Stem/maps/`: one file with the skills of each subject. The one of Math is built.
+- `Stem/src/store.rs`: a new kind for the targets. The kinds for links and known marks are built.
 - `Stem/src/exercises.rs`: the optional difficulty.
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
 - `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part goes into `StemHome`, and the matching gets a page that opens from the resource.
-- Tests of the map: no loop, no unknown key, no double name, and no link that another link already implies. A second test keeps the list of keys, so no key changes by accident.
 - Tests of the rule: a file with cases, as the problem timer has.
 
 ## 8. Risks
 
 - **The map can be wrong.** Order and size of skills are partly a matter of taste. So each link can be edited, and a need that is not solid never blocks study. It only shows.
+- **Names in three languages can be wrong.** The matching must show each suggestion before it saves one.
 - **Too few answers.** Some skills have few exercises in a book. "I know this" is the way out.
-- **388 topics are many in a list.** The pickers have a search already. The topic page must open with its fields closed. The statistics and the levels must show only topics with study.
+- **388 topics are many in a list.** The pickers have a search already. The topic page and the pickers open with the fields closed. The statistics and the levels must show only topics with study.
 - **Many states on each request.** The app must read the tries once for all skills, not once for each skill.
 - **False precision.** Four states and a reason in words, with no percent for "how well you know it".
 
@@ -194,8 +194,7 @@ The plan assumes the proposal of each question.
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| 1 | In which languages are the names of the sections in the books? | English only at first. Each other language needs its own list of names for the matching |
-| 2 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
-| 3 | Can a quiz make a skill solid? | No, it only counts as practice |
-| 4 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
-| 5 | Does a solid skill give XP? | No. XP stays for exercises |
+| 1 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
+| 2 | Can a quiz make a skill solid? | No, it only counts as practice |
+| 3 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
+| 4 | Does a solid skill give XP? | No. XP stays for exercises |

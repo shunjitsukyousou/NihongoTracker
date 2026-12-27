@@ -23,7 +23,8 @@ cargo clippy --all-targets
 | `store.rs` | The database, its copy in memory, the stamps of the sync, and copies for backups |
 | `backups.rs` | The logs of a backup that are missing or different here, and their return |
 | `model.rs` | The records and their IDs |
-| `seeds.rs` | The four subjects and 40 fields of a new database |
+| `seeds.rs` | The four subjects and 50 fields of a new database |
+| `skills.rs` | The skill map: the skills of the app from `maps/`, their links, and what the user knows |
 | `topics.rs` | The topic tree |
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
@@ -51,6 +52,15 @@ cargo clippy --all-targets
 - A deleted topic stays as a record. The tree reads it as its parents, or as the topic that it was merged into. So its children and its records move up, and no other record changes. A record with only a deleted field still counts for the subject.
 - A subject that has fields of its own cannot be deleted. Its fields would become subjects.
 - Two computers can change the tree at the same time and make a loop, a fourth level, or two siblings with one name. The tree shows all topics in the same way on all computers, and the user can repair it. Only a new problem stops a change.
+
+### Skills
+
+- A skill is a topic of the third level. The app brings the skills of `maps/math.txt` as topics with fixed IDs from their keys. A topic of the user is a skill too.
+- The links of the app are only in the program, so a new version can correct them. A `skillLink` record is a change of the user to one link: added, or removed.
+- The links follow the tree. A merged skill gives its links to the target. The skills above a deleted one get its needs.
+- A save cannot make a loop. Two computers can make one together, and then the map leaves out one link in the same way on all computers.
+- A `knownMark` record says that the user knows a skill. The mark also covers all skills below it, up to one with the mark "not known". A new mark above removes these.
+- An update adds new skills to a database that exists. It needs a higher `SCHEMA_VERSION`, and it skips each topic that was there before.
 
 ### Resources and sections
 
@@ -157,6 +167,8 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/topics/{id}` | `GET` with the resources and sections that have it, `PATCH`, `DELETE` |
 | `/topics/order` | `PUT` with `topics`, all subjects or all topics below one parent in the new order |
 | `/topics/{id}/merge` | `POST` with `into` |
+| `/skills` | `GET` with the direct needs of each skill, and if the user knows it |
+| `/skills/{id}` | `PATCH` with `needs` (the whole list) and `known`. The answer has all skills |
 | `/resources` | `GET`, `POST` |
 | `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
 | `/resources/{id}/sections` | `POST` |
