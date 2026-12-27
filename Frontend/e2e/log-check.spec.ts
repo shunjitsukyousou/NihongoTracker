@@ -6,7 +6,7 @@ const savedLogs = async (request: Parameters<typeof addLog>[0]) =>
 test('asks before it saves an odd log', async ({ page, request }) => {
   await page.goto('/log');
   await page.getByRole('button', { name: 'Reading', exact: true }).click();
-  await page.getByPlaceholder('Search for media...').fill('Long evening');
+  await page.getByPlaceholder('https://... or a title').fill('Long evening');
   await page.getByPlaceholder('Hours').fill('1');
   await page.getByPlaceholder('Number of characters').fill('90000');
   const create = page.locator('form').getByRole('button', { name: 'Create Log' });
