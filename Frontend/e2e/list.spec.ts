@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
-import { addLog, expect, test } from './test';
+import { addLog, choose, expect, test } from './test';
 
 const LIST = '/user/learner/list';
 
@@ -78,4 +78,21 @@ test('continues, pauses, or drops a title that goes cold', async ({ page, reques
   await page.reload();
   await expect(page.getByRole('button', { name: 'Select items' })).toBeVisible();
   await expect(page.getByRole('button', { name: /going cold/ })).toHaveCount(0);
+});
+
+test('scores a title, sorts by the score, and copies the scores', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await addTitles(request);
+  await request.put('/api/users/media/anime/7/score', { data: { score: 6 } });
+  await page.goto('/vn/v1');
+  await choose(page, 'Your score', 'Your score: 9');
+  await expect.poll(async () => (await (await request.get('/api/users/learner/immersionlist')).json()).vn[0].score).toBe(9);
+
+  await page.goto(`${LIST}?view=table&order=score.desc`);
+  await expect(page.getByRole('table', { name: 'All titles' }).locator('tbody').getByRole('link')).toHaveText(['長い話', '春の歌', '猫の本']);
+  await page.getByRole('button', { name: 'Copy scores for a tier list' }).click();
+  await expect(page.getByText('Copied 2 scores.')).toBeVisible();
+  // The clipboard of Windows has other line ends.
+  const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', '');
+  expect(text).toContain('- [長い話](https://vndb.org/v1) - 9\n- [春の歌](https://anilist.co/anime/7) - 6');
 });

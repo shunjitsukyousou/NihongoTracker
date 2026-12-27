@@ -137,6 +137,7 @@ export function statusChanges(now: BackupStatus, backup: BackupStatus, dateText:
     ['Started', ({ startedAt }) => startedAt && dateText(startedAt)],
     ['Completed', ({ completedAt }) => completedAt && dateText(completedAt)],
     ['Repeat', ({ pass }) => (pass ?? 1) - 1],
+    ['Your score', ({ score }) => score],
     ['Hidden from the list', ({ hiddenFromList }) => (hiddenFromList ? 'Yes' : 'No')],
   ]);
 }

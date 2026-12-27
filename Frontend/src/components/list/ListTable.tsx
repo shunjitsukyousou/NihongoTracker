@@ -15,13 +15,14 @@ const WIDTH_CLASSES: Record<ListColumn, string> = {
   hours: '',
   last: 'hidden sm:table-cell',
   status: 'hidden md:table-cell',
+  score: 'hidden md:table-cell',
   characters: 'hidden md:table-cell',
   speed: 'hidden lg:table-cell',
   type: 'hidden lg:table-cell',
   first: 'hidden xl:table-cell',
 };
 
-const NUMBERS: ListColumn[] = ['speed', 'hours', 'characters'];
+const NUMBERS: ListColumn[] = ['score', 'speed', 'hours', 'characters'];
 
 interface ListTableProps {
   media: IMediaDocument[];
@@ -66,6 +67,7 @@ export default function ListTable({
         return repeatingLabel(item) ?? MEDIA_STATUS_LABELS[getMediaStatus(item)];
       case 'hours':
         return formatNumber(Number(value) / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      case 'score':
       case 'speed':
       case 'characters':
         return formatNumber(Number(value), { maximumFractionDigits: 0 });

@@ -27,6 +27,7 @@ export const LIST_COLUMNS = {
       return status === 'unset' ? null : STATUS_FILTERS.indexOf(status);
     },
   },
+  score: { label: 'Score', value: (media) => amount(media.score), highestFirst: true },
   speed: { label: 'Characters per hour', value: (media) => amount(media.charsPerHour), highestFirst: true },
   hours: { label: 'Hours', value: (media) => amount(media.allMinutes), highestFirst: true },
   characters: { label: 'Characters', value: (media) => amount(media.allChars), highestFirst: true },

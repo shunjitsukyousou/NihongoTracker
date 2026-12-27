@@ -101,7 +101,7 @@ async fn exports_the_titles_of_the_list() {
     assert!(row.starts_with("\"猫, \"\"犬\"\"\",anime,completed,,1.60,,2026-01-02,2026-02-03,2,"), "{row}");
     let planned = text.lines().find(|line| line.contains("一人旅")).unwrap();
     assert!(planned.starts_with("一人旅,vn,planning,,,,,,0,0,0,,") && planned.contains(",Own title,own-"), "{planned}");
-    assert!(row.ends_with(",Cat,,AniList,7") || row.ends_with(",Cat,ja,AniList,7"), "{row}");
+    assert!(row.ends_with(",Cat,,AniList,7,") || row.ends_with(",Cat,ja,AniList,7,"), "{row}");
 }
 
 #[tokio::test]

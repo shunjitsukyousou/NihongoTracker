@@ -21,6 +21,7 @@ export interface BackupStatus {
   startedAt?: string | null;
   hiddenFromList?: boolean | null;
   pass?: number | null;
+  score?: number | null;
 }
 
 export interface BackupRoute {

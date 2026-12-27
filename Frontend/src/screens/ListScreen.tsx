@@ -75,13 +75,15 @@ import {
   sortTitles,
   type ListSort,
 } from '../utils/listTable';
-import { titleLang } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { tierListText } from '../utils/tierList';
+import { downloadFile } from '../utils/downloadFile';
 import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
 type ViewMode = 'grid' | 'list' | 'table';
-type SortOption = 'title' | 'type' | 'recent';
+type SortOption = 'title' | 'type' | 'recent' | 'score';
 
 interface MediaSelectionProps {
   selectionMode: boolean;
@@ -169,7 +171,7 @@ function ListScreen() {
     'tv show',
     'book',
   ];
-  const sortOptions: SortOption[] = ['title', 'type', 'recent'];
+  const sortOptions: SortOption[] = ['title', 'type', 'recent', 'score'];
   const viewOptions: ViewMode[] = ['grid', 'list', 'table'];
 
   const initialQuery = searchParams.get('q') ?? '';
@@ -470,6 +472,8 @@ function ListScreen() {
           const dateB = b.lastLogDate ? new Date(b.lastLogDate).getTime() : 0;
           return dateB - dateA;
         }
+        case 'score':
+          return (b.score ?? 0) - (a.score ?? 0) || getMediaDisplayTitle(a).localeCompare(getMediaDisplayTitle(b));
         default:
           return 0;
       }
@@ -547,6 +551,21 @@ function ListScreen() {
   const handleCloseQuickLog = () => {
     setIsQuickLogOpen(false);
     setSelectedMediaForLog(null);
+  };
+
+  const tierList = tierListText(filteredAndSortedMedia);
+  const copyTierList = async () => {
+    const amount = `${tierList.count} ${plural(tierList.count, 'score', 'scores')}`;
+    const place = 'Paste them in the tier list app: Markdown, Import.';
+    try {
+      // The page of a phone has no clipboard, so the text is a file there.
+      if (!navigator.clipboard) throw new Error('No clipboard');
+      await navigator.clipboard.writeText(tierList.text);
+      toast.success(`Copied ${amount}. ${place}`);
+    } catch {
+      downloadFile(new Blob([tierList.text], { type: 'text/markdown' }), 'scores.md');
+      toast.success(`Saved ${amount} as a file. ${place}`);
+    }
   };
 
   if (isLoading) {
@@ -844,7 +863,7 @@ function ListScreen() {
                         className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
                       >
                         <ListFilter className="w-4 h-4" />
-                        {`Sort: ${viewMode === 'table' ? LIST_COLUMNS[tableSort.column].label : sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : 'Recent'}`}
+                        {`Sort: ${viewMode === 'table' ? LIST_COLUMNS[tableSort.column].label : sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : sortBy === 'score' ? 'Score' : 'Recent'}`}
                       </div>
                       <ul
                         tabIndex={0}
@@ -866,6 +885,7 @@ function ListScreen() {
                             value: 'recent',
                             label: 'Recently Logged',
                           },
+                          { value: 'score', label: 'By Score' },
                         ].map((option) => (
                           <li key={option.value}>
                             <button
@@ -974,6 +994,11 @@ function ListScreen() {
                       ? 'Exit selection'
                       : 'Select items'}
                   </Button>
+                  {tierList.count > 0 && (
+                    <Button appearance="outline" size="sm" onClick={() => void copyTierList()}>
+                      Copy scores for a tier list
+                    </Button>
+                  )}
                   {selectionMode && (
                     <>
                       <Button
@@ -1146,6 +1171,16 @@ function ListScreen() {
         </div>
       </div>
     </>
+  );
+}
+
+function ScoreBadge({ media }: { media: IMediaDocument }) {
+  if (!media.score) return null;
+  return (
+    <span className="badge badge-ghost badge-sm shrink-0 gap-1 tabular-nums" aria-label={`Your score: ${media.score}`}>
+      <Star className="h-3 w-3 text-warning" aria-hidden="true" />
+      {media.score}
+    </span>
   );
 }
 
@@ -1530,13 +1565,14 @@ function MediaCard({
 
         <EpisodeProgress media={media} />
 
-        <div className="pt-2 mt-auto">
+        <div className="pt-2 mt-auto flex items-center justify-between gap-2">
           <span
             className={`badge ${config.bg} ${config.color} badge-ghost badge-xs border-0`}
           >
             <TypeIcon className="w-3 h-3 mr-1" />
             {mediaTypeLabel(media.type)}
           </span>
+          <ScoreBadge media={media} />
         </div>
       </div>
     </div>
@@ -1743,6 +1779,7 @@ function MediaListItem({
                   <TypeIcon className="h-3 w-3" />
                   {mediaTypeLabel(media.type)}
                 </span>
+                <ScoreBadge media={media} />
                 {media.episodes && !media.totalEpisodes ? (
                   <span className="badge badge-ghost badge-sm">
                     {media.episodes} episodes

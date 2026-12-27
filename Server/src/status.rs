@@ -13,6 +13,7 @@ use crate::user::owner_id;
 pub const LISTED: [&str; 9] = ["anime", "manga", "light-novel", "vn", "game", "video", "movie", "tv show", "book"];
 pub const STATUSES: [&str; 5] = ["completed", "dropped", "paused", "planning", "in_progress"];
 const MAX_REPEATS: i64 = 999;
+const MAX_SCORE: i64 = 10;
 
 pub fn key(kind: &str, media_id: &str) -> String {
     format!("{kind}:{media_id}")
@@ -198,7 +199,7 @@ pub fn after_new_length(store: &Store, kind: &str, id: &str, media: &Value) -> O
 }
 
 /// Checks the titles that logs left for another title. Only a log started a title that the owner never
-/// gave a status, so it leaves the list with its last log.
+/// gave a status or a score, so it leaves the list with its last log.
 pub fn after_leaving(store: &Store, left: &[Log]) -> Vec<Change> {
     let mut changes = after_change(store, left, &[]);
     let ids: BTreeSet<&str> = left.iter().map(|log| log.id.as_str()).collect();
@@ -214,6 +215,7 @@ pub fn after_leaving(store: &Store, left: &[Log]) -> Vec<Change> {
         };
         let is_automatic = status.is_some_and(|status| {
             status["status"] == "in_progress" && status["autoCompleteSuppressed"] != true && earlier_passes(status) == 0
+                && status["score"].is_null()
         });
         if is_automatic && !store.logs().any(is_here) {
             found.map(|index| changes.remove(index));
@@ -305,7 +307,7 @@ fn answer(status: &Value) -> Value {
     let mut body = json!({
         "mediaId": status["mediaId"], "type": status["type"], "status": status["status"],
         "isCompleted": status["completed"] == true, "completedAt": status["completedAt"],
-        "autoCompleteSuppressed": status["autoCompleteSuppressed"], "newAchievements": [],
+        "autoCompleteSuppressed": status["autoCompleteSuppressed"], "score": status["score"], "newAchievements": [],
     });
     add_repeats(&mut body, status);
     body
@@ -381,6 +383,21 @@ pub fn set_repeats(store: &mut Store, kind: &str, media_id: &str, count: &Value)
         return Err(ApiError::new("immersionList.invalidRepeatCount", 400, message));
     };
     status["untrackedRepeats"] = json!(count - tracked);
+    store.apply(vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())])?;
+    Ok(answer(&status))
+}
+
+/// Sets the score of the owner for a title, from 1 to 10. Null takes it away.
+pub fn set_score(store: &mut Store, kind: &str, media_id: &str, score: &Value) -> Result<Value> {
+    if kind == "video" {
+        return Err(ApiError::new("immersionList.invalidMediaType", 400, "A channel has no score"));
+    }
+    if !score.is_null() && !score.as_i64().is_some_and(|score| (1..=MAX_SCORE).contains(&score)) {
+        let message = format!("A score is a whole number from 1 to {MAX_SCORE}");
+        return Err(ApiError::new("immersionList.invalidScore", 400, message));
+    }
+    let mut status = saved(store, kind, media_id)?;
+    status["score"] = score.clone();
     store.apply(vec![Change::Put(Kind::MediaStatus, key(kind, media_id), status.clone())])?;
     Ok(answer(&status))
 }
