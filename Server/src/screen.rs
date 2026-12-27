@@ -6,6 +6,7 @@ use crate::foreground::Focus;
 
 const QUALITY: u8 = 90;
 /// Pixels that differ less than this look the same.
+#[cfg(any(windows, test))]
 const SAME_COLOR: u8 = 8;
 
 /// The focused window with its picture. The picture is `None` when Windows gave only one color, as it
@@ -15,6 +16,7 @@ pub struct Shot {
     pub picture: Option<RgbImage>,
 }
 
+#[cfg(any(windows, test))]
 fn is_blank(picture: &RgbImage) -> bool {
     let mut pixels = picture.pixels();
     let Some(first) = pixels.next() else { return true };
