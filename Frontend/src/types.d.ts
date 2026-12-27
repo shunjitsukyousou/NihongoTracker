@@ -757,6 +757,8 @@ export interface IMediaDocument {
   allMinutes?: number;
   /** Reading speed in the logs with characters and a time (immersion list only). */
   charsPerHour?: number | null;
+  /** Since when nothing happened with a title in progress (immersion list only). */
+  quietSince?: string | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;

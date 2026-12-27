@@ -21,7 +21,8 @@
       "See how many words you look up for 1,000 characters of a title, and if the number falls. It needs the newest chibipop.",
       "See all titles as a table, with the speed, the hours, the characters, and the dates, and sort it by each column: the button Table on your list.",
       "Save the titles of your list as a CSV file, with the status, the dates, and the hours, and your STEM resources as a second file: Settings, Data Management.",
-      "Say how many minutes you have, and \"Pick for me\" on your list picks a title that fits, or a part of it."
+      "Say how many minutes you have, and \"Pick for me\" on your list picks a title that fits, or a part of it.",
+      "See the titles in progress that you did not log for four weeks, and continue, pause, or drop them: the button \"going cold\" on your list."
     ]
   },
   {

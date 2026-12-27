@@ -32,6 +32,7 @@ import {
   Circle,
   Clock,
   Ban,
+  Snowflake,
   Star,
   Plus,
   Filter,
@@ -42,6 +43,7 @@ import {
 import RandomPickModal from '../components/RandomPickModal';
 
 import { convertBBCodeToHtml } from '../utils/utils';
+import ColdTitlesModal from '../components/list/ColdTitlesModal';
 import ListTable from '../components/list/ListTable';
 import QuickLog from '../components/QuickLog';
 import Button from '../components/ui/Button';
@@ -56,6 +58,7 @@ import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import {
   STATUS_FILTERS,
+  coldTitles,
   getMediaStatus,
   mediaSelectionKey,
   parseStatusFilters,
@@ -210,6 +213,8 @@ function ListScreen() {
   const [batchBusy, setBatchBusy] = useState(false);
   const [grouped, setGrouped] = useState<boolean>(initialGrouped !== 'false');
   const [isPendingGroup, startGroupTransition] = useTransition();
+  const [coldOpen, setColdOpen] = useState(false);
+  const [openedAt] = useState(Date.now);
   const [randomPickOpen, setRandomPickOpen] = useState(false);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
 
@@ -428,6 +433,8 @@ function ListScreen() {
       })),
     ];
   })();
+
+  const cold = coldTitles(allMedia, openedAt);
 
   const filteredAndSortedMedia = (() => {
     let filtered = allMedia;
@@ -719,6 +726,8 @@ function ListScreen() {
         </dialog>
       )}
 
+      <ColdTitlesModal open={coldOpen} onClose={() => setColdOpen(false)} titles={cold} />
+
       {randomPickOpen && (
         <RandomPickModal
           onClose={() => setRandomPickOpen(false)}
@@ -939,6 +948,12 @@ function ListScreen() {
                   {`Showing ${stats.filteredCount} of ${stats.totalCount} items`}
                   {searchQuery && ` for "${searchQuery}"`}
                 </p>
+                {cold.length > 0 && (
+                  <Button appearance="ghost" size="sm" onClick={() => setColdOpen(true)}>
+                    <Snowflake className="w-4 h-4 text-info" aria-hidden="true" />
+                    {`${cold.length} going cold`}
+                  </Button>
+                )}
               </div>
               <div className="mt-4 space-y-4">
                 <div className="flex flex-wrap gap-2">

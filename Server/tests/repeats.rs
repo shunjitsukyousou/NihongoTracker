@@ -162,3 +162,22 @@ async fn counts_all_passes_in_the_table_of_titles() {
     assert_eq!((&vn["allChars"], &vn["allMinutes"]), (&json!(10000), &json!(90)));
     assert_eq!(vn["charsPerHour"], 12000, "only a log with both numbers has a speed");
 }
+
+#[tokio::test]
+async fn knows_since_when_a_title_is_quiet() {
+    let app = new_server();
+    let media = json!({ "contentTitleNative": "猫", "episodes": 12, "episodeDuration": 24 });
+    let old = "2026-01-02T10:15:00.000Z";
+    add(&app, json!({ "type": "anime", "episodes": 3, "mediaId": "7", "mediaData": media, "date": old })).await;
+    assert_eq!(entry(&app).await["quietSince"], old);
+    assert_eq!(call(&app, "POST", "/users/media/anime/8/keep", json!({})).await.0, 404);
+
+    let before = date_text(&Utc::now());
+    let (status, kept) = call(&app, "POST", "/users/media/anime/7/keep", json!({})).await;
+    assert_eq!((status, &kept["status"], &kept["autoCompleteSuppressed"]), (200, &json!("in_progress"), &json!(false)));
+    assert!(entry(&app).await["quietSince"].as_str().unwrap() >= before.as_str());
+
+    let paused = json!({ "type": "anime", "mediaId": "7", "status": "paused" });
+    call(&app, "POST", "/users/media/status", paused).await;
+    assert_eq!(entry(&app).await["quietSince"], Value::Null, "only a title in progress goes cold");
+}

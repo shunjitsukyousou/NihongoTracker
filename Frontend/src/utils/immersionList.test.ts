@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickRandomMedia } from './immersionList';
+import { coldTitles, pickRandomMedia } from './immersionList';
 
 type Status = 'planning' | 'in_progress' | 'paused' | 'dropped' | 'completed' | null;
 const item = (contentId: string, mediaStatus: Status = null, extra: { type?: 'vn' | 'video'; isCompleted?: boolean } = {}) => ({
@@ -33,4 +33,16 @@ describe('pickRandomMedia', () => {
   it('returns null for an empty scope', () => {
     expect(pickRandomMedia([item('c', 'dropped'), done, channel], 'backlog')).toBe(null);
   });
+});
+
+it('finds the titles where nothing happened for four weeks', () => {
+  const now = Date.parse('2026-06-29T12:00:00Z');
+  const list = [
+    { id: 'edge', quietSince: '2026-06-01T12:00:00Z' },
+    { id: 'recent', quietSince: '2026-06-01T12:00:01Z' },
+    { id: 'none', quietSince: null },
+    { id: 'old', quietSince: '2025-01-01T00:00:00Z' },
+    { id: 'missing' },
+  ];
+  expect(coldTitles(list, now).map((item) => item.id)).toEqual(['old', 'edge']);
 });

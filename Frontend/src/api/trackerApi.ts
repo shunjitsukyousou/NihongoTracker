@@ -329,6 +329,12 @@ export async function updateMediaCompletionStatusFn(payload: {
   return data;
 }
 
+/** The owner continues a quiet title, so the list does not show it as cold for some weeks. */
+export async function keepTitleFn(type: IMediaDocument['type'], mediaId: string) {
+  const path = `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/keep`;
+  return (await api.post<MediaStatusAnswer>(path)).data;
+}
+
 const repeatPath = (type: IMediaDocument['type'], mediaId: string) =>
   `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/repeat`;
 

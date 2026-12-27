@@ -15,7 +15,7 @@ use crate::store::{media_type, Change, Kind, Store};
 use crate::user::owner_id;
 use crate::{nicknames, status, vn_routes};
 
-/// The fields of a status that the owner sees. The others change by themselves.
+/// The fields of a status that the owner sees. The others change by themselves, or only time a reminder (`keptAt`).
 const STATUS: [&str; 8] =
     ["status", "completed", "completedAt", "hiddenFromList", "pass", "startedAt", "finished", "untrackedRepeats"];
 const ROUTE: [&str; 6] = ["name", "type", "spoiler", "completed", "order", "after"];

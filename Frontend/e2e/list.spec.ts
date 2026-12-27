@@ -58,3 +58,24 @@ test('picks a title that fits in the time', async ({ page, request }) => {
   await dialog.getByRole('spinbutton').fill('0');
   await expect(dialog.getByText('Enter a whole number from 1 to 1440')).toBeVisible();
 });
+
+test('continues, pauses, or drops a title that goes cold', async ({ page, request }) => {
+  await addTitles(request);
+  await addLog(request, { ...title('manga', 'm1', '新しい本'), chars: 500, time: 5 });
+  await page.goto(LIST);
+  await page.getByRole('button', { name: '3 going cold' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('listitem')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Continue 長い話' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Pause 猫の本' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Drop 春の歌' }).click();
+  await expect(dialog.getByText('Nothing is going cold.')).toBeVisible();
+
+  const list = await (await request.get('/api/users/learner/immersionlist')).json();
+  expect([list.vn[0].mediaStatus, list.book[0].mediaStatus, list.anime[0].mediaStatus]).toEqual(['in_progress', 'paused', 'dropped']);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Select items' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /going cold/ })).toHaveCount(0);
+});
