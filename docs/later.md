@@ -118,8 +118,6 @@ Formulas come first, because problems, notes, and cards all show them.
 
 The page of all titles, and help to choose what to read or watch.
 
-- [ ] **Export your list:** save the titles as a CSV file with the status, the dates, and the hours. Today the settings export the language logs, the STEM logs, and the STEM exercises, but no file has the titles. The server already joins these values for the page of all titles, so the file needs no new data. Those amounts count only the current pass, so add the number of finished passes and the hours of all passes. Add the ID and the source of each title, so another app can match it. A title without a log has empty dates. STEM resources can be a second file. The table of the list has the same columns, so use the same names (`utils/listTable.ts`).
-  - Small.
 - [ ] **What fits tonight:** the owner says how much time there is, and the app picks something from the list that fits. Today the random pick chooses from the planned or unfinished titles without a look at the length. The statistics of the list already estimate the time left of a title from the owner's own reading speed or the length of an episode, so the pick can use them. Most titles are longer than one evening, so offer a part too, such as two episodes. A title without a known length must not come up as a fit.
   - Small.
 - [ ] **Titles going cold:** show the titles in progress without a log for some weeks, with buttons to continue, pause, or drop. Today the list filters by status and sorts by the last log with the newest first, and each title can change its status there. Nothing shows the forgotten ones, although STEM has "No study in the last 30 days" for topics. "Continue" must hide a title for some time, or it comes back at once.

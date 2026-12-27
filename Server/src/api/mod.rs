@@ -624,6 +624,7 @@ fn api() -> Router<App> {
         .route("/users/favorite-characters", get(media::favorite_characters).patch(media::arrange_favorite_characters))
         .route("/users/favorite-characters/{id}", delete(media::unpin_character))
         .route("/users/export/csv", get(transfer::export_csv))
+        .route("/users/export/titles", get(transfer::export_titles))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))

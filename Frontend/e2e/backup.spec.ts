@@ -110,21 +110,25 @@ test('copies the weekly backup to a folder', async ({ page }) => {
   await rm(folder, { recursive: true });
 });
 
-test('downloads the logs of both sides and the exercises as CSV', async ({ page, request }) => {
+test('downloads the CSV files of both sides', async ({ page, request }) => {
   const topics = await (await request.get('/api/stem/topics')).json();
   const topic = topics.find((other: { name: string }) => other.name === 'Algebra')._id;
   const exercises = [{ where: { text: 'Page 5' }, topics: [topic], difficulty: 3, result: 'right' }];
   await request.post('/api/stem/logs', { data: { topics: [topic], minutes: 20, note: '群論', exercises } });
   await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+  await addLog(request, { type: 'book', time: 90, mediaId: 'b1', mediaData: { contentTitleNative: '猫の本' } });
+  await request.post('/api/stem/resources', { data: { title: 'Linear Algebra', kind: 'textbook', topics: [topic], level: 3 } });
   await page.goto('/settings?tab=advanced');
   const files = [
     ['Language logs', 'nihongotracker-export-learner', 'Podcast'],
     ['STEM logs', 'stem-logs-learner', 'Math,Algebra,20,,,,,1,1,6,群論'],
     ['STEM exercises', 'stem-exercises-learner', 'Page 5,Math,Algebra,3,right,first'],
+    ['Titles', 'titles-learner', '猫の本,book,in_progress,,1.50'],
+    ['STEM resources', 'stem-resources-learner', 'Linear Algebra,textbook'],
   ];
   for (const [button, name, content] of files) {
     const download = page.waitForEvent('download');
-    await page.getByRole('region', { name: 'Export as CSV' }).getByRole('button', { name: button }).click();
+    await page.getByRole('region', { name: 'Export as CSV' }).getByRole('button', { name: button, exact: true }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(new RegExp(`^${name}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     expect(await readFile(await file.path(), 'utf8')).toContain(content);

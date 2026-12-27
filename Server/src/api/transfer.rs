@@ -20,6 +20,7 @@ use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::new_id;
 use crate::status::LISTED;
+use crate::store::Store;
 use crate::{backup, bring_back, foreground, log_export, log_import, user};
 
 /// The time for the titles of imported logs. A log without its title still imports.
@@ -36,12 +37,20 @@ fn today() -> String {
     Utc::now().format("%Y-%m-%d").to_string()
 }
 
-pub async fn export_csv(State(app): State<App>) -> Result<Response> {
+fn csv_file(app: &App, write: fn(&Store) -> Result<String>, file: &str) -> Result<Response> {
     let (text, name) = {
         let store = app.store();
-        (log_export::csv(&store)?, user::owner(&store)["username"].as_str().unwrap_or("data").to_string())
+        (write(&store)?, user::owner(&store)["username"].as_str().unwrap_or("data").to_string())
     };
-    Ok(download(text.into_bytes(), "text/csv; charset=utf-8", format!("nihongotracker-export-{name}-{}.csv", today())))
+    Ok(download(text.into_bytes(), "text/csv; charset=utf-8", format!("{file}-{name}-{}.csv", today())))
+}
+
+pub async fn export_csv(State(app): State<App>) -> Result<Response> {
+    csv_file(&app, log_export::csv, "nihongotracker-export")
+}
+
+pub async fn export_titles(State(app): State<App>) -> Result<Response> {
+    csv_file(&app, log_export::titles, "titles")
 }
 
 fn form_error(error: axum::extract::multipart::MultipartError) -> ApiError {

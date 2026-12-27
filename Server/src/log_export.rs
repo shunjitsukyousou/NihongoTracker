@@ -1,17 +1,27 @@
-//! The CSV export of all logs. The import reads it back as the "other" format.
+//! The CSV exports. The import reads the file of the logs back as the "other" format. No import reads the
+//! file of the titles.
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 
+use serde_json::Value;
+
 use crate::error::{ApiError, Result};
-use crate::languages;
-use crate::log::{date_text, Log};
+use crate::log::{date_text, parse_date, Log};
 use crate::store::{Kind, Store};
+use crate::user::day_rule;
+use crate::{immersion_list, languages, own_titles};
 
 /// The import finds columns by name, so the order is free. Put new columns at the end.
 const HEADERS: [&str; 17] = [
     "date", "type", "mediaId", "time", "characters", "episodes", "pages", "description", "tags", "language", "volume",
     "mediaTitle", "unknownDate", "vnRoute", "startedAt", "endedAt", "dayOnly",
+];
+
+/// The table of the list has the first columns with the same names. Put new columns at the end.
+const TITLE_HEADERS: [&str; 17] = [
+    "Title", "Type", "Status", "Characters per hour", "Hours", "Characters", "First log", "Last log", "Logs", "XP",
+    "Times finished", "Last finished", "Romaji title", "English title", "Original language", "Source", "ID",
 ];
 
 fn flag(value: bool) -> String {
@@ -32,13 +42,9 @@ pub fn csv(store: &Store) -> Result<String> {
         store.documents(Kind::Tag).filter_map(|tag| Some((tag["_id"].as_str()?, tag["name"].as_str()?))).collect();
     let mut logs: Vec<&Log> = store.logs().collect();
     logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.id.cmp(&b.id)));
-    let mut writer = csv::Writer::from_writer(Vec::new());
-    let failed = |error: csv::Error| ApiError::new("common.internal", 500, format!("Cannot write the CSV file: {error}"));
-    writer.write_record(HEADERS).map_err(failed)?;
-    for log in logs {
+    let rows = logs.into_iter().map(|log| {
         let names: Vec<&str> = log.tags.iter().filter_map(|id| tags.get(id.as_str()).copied()).collect();
-        writer
-            .write_record([
+            [
                 date_text(&log.date),
                 log.kind.clone(),
                 log.media_id.clone().unwrap_or_default(),
@@ -56,9 +62,94 @@ pub fn csv(store: &Store) -> Result<String> {
                 moment(log.started_at),
                 moment(log.ended_at),
                 flag(log.day_only),
-            ])
-            .map_err(failed)?;
+            ]
+    });
+    write(HEADERS, rows)
+}
+
+fn write<const N: usize>(headers: [&str; N], rows: impl Iterator<Item = [String; N]>) -> Result<String> {
+    let failed = |error: csv::Error| ApiError::new("common.internal", 500, format!("Cannot write the CSV file: {error}"));
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(headers).map_err(failed)?;
+    for row in rows {
+        writer.write_record(row).map_err(failed)?;
     }
     let bytes = writer.into_inner().map_err(|error| failed(error.into_error().into()))?;
     Ok(String::from_utf8(bytes).unwrap_or_default())
+}
+
+/// Where the ID of a title comes from. Empty when the ID does not show it.
+fn source(kind: &str, id: &str) -> &'static str {
+    const PREFIXES: [(&str, &str); 5] = [
+        ("olib-", "Open Library"), ("gbooks-", "Google Books"), ("igdb-", "IGDB"), ("jiten-", "Jiten"), ("tvmaze-", "TVmaze"),
+    ];
+    let is_number = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
+    if own_titles::is_own(id) {
+        return "Own title";
+    }
+    if let Some((_, name)) = PREFIXES.iter().find(|(prefix, _)| id.starts_with(prefix)) {
+        return name;
+    }
+    match kind {
+        "vn" if id.strip_prefix('v').is_some_and(is_number) => "VNDB",
+        "anime" | "manga" | "light-novel" | "movie" if is_number(id) => "AniList",
+        "video" => "YouTube",
+        _ => "",
+    }
+}
+
+/// The titles of the list, by type. The numbers count all passes, and the days are the ones of the owner.
+pub fn titles(store: &Store) -> Result<String> {
+    let rule = day_rule(store);
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    // A title without an amount has an empty cell, as in the table.
+    let amount = |value: &Value| amount(value.as_f64().filter(|value| *value > 0.0));
+    let day = |value: Option<&str>| value.and_then(parse_date).map(|date| rule.day_of(date).to_string()).unwrap_or_default();
+    let list = immersion_list::list(store, "all");
+    let rows = list.as_object().into_iter().flatten().flat_map(|(kind, titles)| {
+        titles.as_array().into_iter().flatten().map(move |title| {
+            let id = text(&title["contentId"]);
+            let names = &title["title"];
+            let finishes = title["finishDates"].as_array();
+            // The repeats leave out the first time.
+            let finished = title["repeatCount"].as_i64().unwrap_or(0) + i64::from(finishes.is_some_and(|dates| !dates.is_empty()));
+            let hours = title["allMinutes"].as_f64().filter(|minutes| *minutes > 0.0);
+            [
+                crate::media::name(Some(title)).unwrap_or_default().to_string(),
+                kind.clone(),
+                text(&title["mediaStatus"]),
+                amount(&title["charsPerHour"]),
+                hours.map(|minutes| format!("{:.2}", minutes / 60.0)).unwrap_or_default(),
+                amount(&title["allChars"]),
+                day(title["firstLogDate"].as_str()),
+                day(title["lastLogDate"].as_str()),
+                title["logCount"].to_string(),
+                title["totalXp"].to_string(),
+                finished.to_string(),
+                day(finishes.and_then(|dates| dates.last()).and_then(Value::as_str)),
+                text(&names["contentTitleRomaji"]),
+                text(&names["contentTitleEnglish"]),
+                text(&title["originalLanguage"]),
+                source(kind, &id).into(),
+                id,
+            ]
+        })
+    });
+    write(TITLE_HEADERS, rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source;
+
+    #[test]
+    fn names_the_source_of_an_id() {
+        let cases = [
+            ("vn", "v17", "VNDB"), ("vn", "own-1", "Own title"), ("anime", "7", "AniList"), ("book", "olib-OL1W", "Open Library"),
+            ("movie", "jiten-4", "Jiten"), ("video", "UCabc", "YouTube"), ("vn", "test", ""), ("book", "7", ""),
+        ];
+        for (kind, id, expected) in cases {
+            assert_eq!(source(kind, id), expected, "{kind} {id}");
+        }
+    }
 }
