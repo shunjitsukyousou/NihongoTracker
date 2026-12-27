@@ -4,6 +4,7 @@ import {
   ILog,
   IMediaDocument,
 } from '../types';
+import { jitenLevel } from '../constants/jitenLevels';
 import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateMediaCompletionStatusFn } from '../api/trackerApi';
@@ -46,15 +47,6 @@ import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
 import { isOwnTitle } from '../utils/ownTitles';
-
-const difficultyLevels = [
-  ['Beginner', '#4caf50'],
-  ['Easy', '#8bc34a'],
-  ['Moderate', '#d3b431'],
-  ['Hard', '#ff9800'],
-  ['Very Hard', '#f44336'],
-  ['Expert', '#e91e63'],
-];
 
 function MediaDetails() {
   const { mediaDocument, mediaType, username } =
@@ -518,13 +510,7 @@ function MediaDetails() {
   ]);
 
   // Get difficulty info
-  const difficultyLevel = mediaDocument?.jiten?.mainDeck.difficulty;
-  const difficultyInfo =
-    difficultyLevel !== undefined &&
-    difficultyLevel >= 0 &&
-    difficultyLevel < difficultyLevels.length
-      ? difficultyLevels[Math.floor(difficultyLevel)]
-      : null;
+  const difficultyInfo = jitenLevel(mediaDocument?.jiten?.mainDeck.difficulty);
 
   const visibleLogs = filteredLogs.slice(0, visibleLogsCount);
   const hasMoreLogs = filteredLogs.length > visibleLogsCount;
@@ -760,12 +746,12 @@ function MediaDetails() {
                       <div
                         className="badge badge-lg gap-2"
                         style={{
-                          backgroundColor: difficultyInfo[1],
+                          backgroundColor: difficultyInfo.color,
                           color: 'white',
                         }}
                       >
                         <div className="w-2 h-2 rounded-full bg-white/80"></div>
-                        <span>{difficultyInfo[0]}</span>
+                        <span>{difficultyInfo.name}</span>
                       </div>
                     </div>
                   )}

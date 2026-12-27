@@ -36,6 +36,7 @@ import { IMediaListEntry } from '../types';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
 import UserAvatar from '../components/UserAvatar';
+import CompareLink from '../components/title/CompareLink';
 import TitleStatsLink from '../components/title/TitleStatsLink';
 import { useOwnTitles } from '../hooks/useOwnTitles';
 import FilledList from '../components/lists/FilledList';
@@ -346,6 +347,7 @@ function MediaListDetailScreen() {
             {!isEditing && (
               <>
                 <TitleStatsLink titles={loggedTitles} />
+                <CompareLink titles={loggedTitles} />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"

@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Clock,
   Layers,
+  Scale,
   Ban,
   Star,
   Trash2,
@@ -45,6 +46,7 @@ import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { isOwnTitle } from '../utils/ownTitles';
+import { comparePath } from '../utils/titleKeys';
 import { repeatingLabel } from '../utils/repeats';
 import OwnTitleActions from './OwnTitleActions';
 import TitleCover from './TitleCover';
@@ -674,6 +676,12 @@ export default function MediaHeader() {
                     <Link to={`/series/${media.type}/${encodeURIComponent(media.contentId)}`} className="btn btn-outline w-full">
                       <Layers className="w-4 h-4" />
                       Series
+                    </Link>
+                  )}
+                  {media && (
+                    <Link to={comparePath([media])} className="btn btn-outline w-full">
+                      <Scale className="w-4 h-4" />
+                      Compare
                     </Link>
                   )}
                   {user && media && <TitleNicknames media={media} />}

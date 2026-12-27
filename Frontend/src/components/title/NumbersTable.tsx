@@ -17,7 +17,7 @@ export default function NumbersTable({ label, columns, children }: NumbersTableP
           <tr>
             <td className="sticky left-0 z-1 bg-base-100" />
             {columns.map(({ id, head }) => (
-              <th key={id} scope="col" className="min-w-28 align-bottom text-base-content">{head}</th>
+              <th key={id} scope="col" className="min-w-28 align-bottom whitespace-normal text-base-content">{head}</th>
             ))}
           </tr>
         </thead>

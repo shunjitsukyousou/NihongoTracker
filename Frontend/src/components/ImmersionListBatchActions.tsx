@@ -23,6 +23,7 @@ import {
 import Button from './ui/Button';
 import DropdownSelect from './ui/DropdownSelect';
 import Field from './ui/Field';
+import CompareLink from './title/CompareLink';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
 import { plural } from '../utils/plural';
@@ -207,6 +208,7 @@ export default function ImmersionListBatchActions({
             <ListPlus className="w-4 h-4" />
             Add to list
           </Button>
+          <CompareLink titles={selectedMedia} />
           <Button
             variant="error"
             appearance="outline"
