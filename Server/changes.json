@@ -27,7 +27,8 @@
       "A list can fill itself: choose a filter, such as planned visual novels up to 10 hours, and the list stays up to date.",
       "The page of a title has a calendar with the days on which you read, watched, or played it. A reread has another color.",
       "Manga and light novels show your reading speed in each volume, with a line of its own for a reread. The page of a series shows the speed of each title.",
-      "The page of a title that you read again compares the first read with each reread: the time, the speed, and the days."
+      "The page of a title that you read again compares the first read with each reread: the time, the speed, and the days.",
+      "When you finish a title, a card shows its cover with the time, the characters, the speed, and the days of this read."
     ]
   },
   {

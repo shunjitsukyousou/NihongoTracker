@@ -273,9 +273,12 @@ pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
     };
     let date = body["completedAt"].as_str().and_then(parse_date).unwrap_or_else(Utc::now);
     let key = key(&kind, &id);
+    let was_finished = store.document(Kind::MediaStatus, &key).is_some_and(|status| status["completed"] == true);
     let status = chosen(store, &kind, &id, wanted, date);
     store.apply(vec![Change::Put(Kind::MediaStatus, key, status.clone())])?;
-    Ok(answer(&status))
+    let mut body = answer(&status);
+    body["justFinished"] = json!(!was_finished && status["completed"] == true);
+    Ok(body)
 }
 
 fn answer(status: &Value) -> Value {
