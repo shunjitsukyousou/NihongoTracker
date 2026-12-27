@@ -20,7 +20,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -332,11 +332,7 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
     let mut related = app.library.related(kind, &id).await?;
     let store = app.store();
     for item in related.relations.iter_mut().chain(&mut related.recommendations) {
-        // The user can have a movie of AniList as an anime, and its page has the logs.
-        let id = item["contentId"].as_str().unwrap_or_default();
-        if item["type"] == "movie" && store.known(id, "movie").is_none() && store.known(id, "anime").is_some() {
-            item["type"] = json!("anime");
-        }
+        series::own_type(&store, item);
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
