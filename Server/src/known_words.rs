@@ -154,7 +154,7 @@ fn share(known: &HashSet<String>, words: &str) -> Option<f64> {
         all += count;
         found += if known.contains(word) { count } else { 0 };
     }
-    (all > 0).then(|| found as f64 / all as f64)
+    (all > 0).then_some(found as f64 / all as f64)
 }
 
 /// The Japanese titles that the owner can still read or watch, with the planned ones first.
