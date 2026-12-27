@@ -290,6 +290,20 @@ pub struct DueDay {
     pub count: usize,
 }
 
+/// The tries in one hour of the day, from 0 to 23.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct HourStats {
+    pub hour: u32,
+    /// The first tries.
+    pub exercises: usize,
+    pub right: usize,
+    /// All later tries.
+    pub reviews: usize,
+    pub reviews_right: usize,
+}
+
 /// The reviews of today and of the days that the request asks for.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

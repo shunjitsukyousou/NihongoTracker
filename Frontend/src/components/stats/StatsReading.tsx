@@ -5,6 +5,7 @@ import { numberText } from '../../utils/numberText';
 import { chartBuckets } from '../../utils/period';
 import { loggedDays, readingSpeed, speedByDifficulty, summarize, type TypeStats } from '../../utils/statsReport';
 import LineChart from '../LineChart';
+import SpeedByHour from './SpeedByHour';
 import { SpeedBars } from './StatsParts';
 
 interface StatsReadingProps {
@@ -79,6 +80,7 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
           <p className="py-12 text-center text-base-content/70">No log with characters and a time in this period.</p>
         )}
       </section>
+      {speed !== null && <SpeedByHour logs={speeds} />}
       {levels.length > 0 && (
         <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Speed by Jiten difficulty">
           <h2 className="font-semibold">Speed by Jiten difficulty</h2>

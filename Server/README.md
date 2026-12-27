@@ -214,6 +214,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - `releases.rs` counts the titles with a log or a finished pass, and their time, by release year and type (`GET /api/users/:username/releases`). `media::release_year` reads the year from `airingStartDate`, `releaseYear`, or `publishedDate`. The background repair (`api/repairs.rs`) asks the sources for the titles without one, together with their original language.
 
+- Each point of `readingSpeedData` in the statistics has `hours`: the hours of the day with their part of the log (`Moments::hours` in `study_day.rs`). A log without a start and an end is in the hour of its save, and a log of a chosen day has none.
+
 ### Languages
 
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.

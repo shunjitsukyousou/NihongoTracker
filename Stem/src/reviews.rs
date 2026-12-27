@@ -2,7 +2,7 @@
 //! the user retires it.
 use std::collections::HashMap;
 
-use chrono::{DateTime, Days, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, NaiveDateTime, Utc};
 use serde_json::Value;
 
 use crate::error::{Error, Result};
@@ -16,6 +16,8 @@ use crate::views::{DueDay, ReviewList, SettingsView};
 
 /// Tells the local day of a moment. The host knows the time zone and the hour when a day starts.
 pub type DayOf = Box<dyn Fn(DateTime<Utc>) -> NaiveDate>;
+/// Gives the time on the clock of the user.
+pub type ClockOf = Box<dyn Fn(DateTime<Utc>) -> NaiveDateTime>;
 
 const RETENTION: f64 = 0.9;
 /// Below 80%, most reviews fail. Above 95%, the number of reviews grows very fast.

@@ -16,13 +16,13 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
-use crate::reviews::{self, DayOf, Schedule};
+use crate::reviews::{self, ClockOf, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, input, insights, logs, problems, resources, skills, topics, wrapped};
+use crate::{backups, exercises, export, goals, hours, input, insights, logs, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -36,6 +36,7 @@ type SavePicture = Arc<dyn Fn(&[u8]) -> Result<String> + Send + Sync>;
 pub struct Stem {
     store: Arc<Mutex<Store>>,
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
+    clock: Arc<dyn Fn() -> ClockOf + Send + Sync>,
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
     level_of: LevelOf,
     before_many: Arc<dyn Fn(usize) -> Result<()> + Send + Sync>,
@@ -47,6 +48,7 @@ impl Stem {
         Self {
             store: Arc::new(Mutex::new(store)),
             days: Arc::new(|| Box::new(|date| date.date_naive())),
+            clock: Arc::new(|| Box::new(|date| date.naive_utc())),
             week: Arc::new(|| 1),
             level_of: |_| 0,
             before_many: Arc::new(|_| Ok(())),
@@ -57,6 +59,12 @@ impl Stem {
     /// Sets the day rule of the host. Without it, a day is a day in UTC.
     pub fn with_days(mut self, days: impl Fn() -> DayOf + Send + Sync + 'static) -> Self {
         self.days = Arc::new(days);
+        self
+    }
+
+    /// Sets the clock of the host, for the hours of the day. Without it, an hour is an hour in UTC.
+    pub fn with_clock(mut self, clock: impl Fn() -> ClockOf + Send + Sync + 'static) -> Self {
+        self.clock = Arc::new(clock);
         self
     }
 
@@ -441,15 +449,28 @@ async fn review_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Jso
     Json(reviews::list(&store, &schedule, Params::new(query).count("days", 0)))
 }
 
-async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemStats> {
-    let params = Params::new(query);
-    let query = stats::Query {
+fn stats_query(params: &Params) -> Result<stats::Query<'_>> {
+    Ok(stats::Query {
         topic: params.one("topic"),
         resource: params.one("resource"),
         kind: params.one("kind"),
         from: params.day("from")?,
         to: params.day("to")?,
-    };
+    })
+}
+
+async fn hours(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<Vec<HourStats>> {
+    let params = Params::new(query);
+    let query = stats_query(&params)?;
+    // The clock comes first, for the same reason as the day rule in `with_schedule`.
+    let clock = (stem.clock)();
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(hours::report(&store, &schedule, &clock, &query)))
+}
+
+async fn statistics(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<StemStats> {
+    let params = Params::new(query);
+    let query = stats_query(&params)?;
     let (store, schedule) = stem.with_schedule();
     Ok(Json(stats::report(&store, &schedule, &query)))
 }
@@ -550,6 +571,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
         .route("/stats", get(statistics))
+        .route("/stats/hours", get(hours))
         .route("/export/logs", get(log_file))
         .route("/export/tries", get(try_file))
         .route("/export/resources", get(resource_file))

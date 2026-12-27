@@ -57,8 +57,8 @@ test('shows the study of both sides', async ({ page, request }) => {
 
   const tabs = page.getByRole('group', { name: 'Part of the statistics' });
   await tabs.getByRole('button', { name: 'Exercises' }).click();
-  await expect(page.getByRole('region', { name: 'Right answers' })).toContainText('50% right on the first try');
-  await expect(page.getByRole('region', { name: 'Right answers' })).toContainText('Right in reviews0%');
+  await expect(page.getByRole('region', { name: 'Right answers', exact: true })).toContainText('50% right on the first try');
+  await expect(page.getByRole('region', { name: 'Right answers', exact: true })).toContainText('Right in reviews0%');
   await expect(page.getByRole('region', { name: 'Hardest sections' })).toContainText('LimitsCalculus · 2 of 4 right first try');
   await expect(page.getByRole('region', { name: 'Most often wrong' })).toContainText('Exercise 2Calculus › Limits · wrong 2 times');
   await tabs.getByRole('button', { name: 'Topics' }).click();
@@ -215,4 +215,39 @@ test('shows when the titles are from', async ({ page, request }) => {
   await expect(card).toContainText('Half of your time is in titles from 2010 or later.');
   await expect(card).toContainText('no known year (15 min).');
   await expect(card.getByRole('img', { name: 'Hours by release year' }).locator('canvas')).toBeVisible();
+});
+
+test.describe('in one time zone', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('shows the best hours of the day', async ({ page, request }) => {
+    const at = (day: number, hour: number) => `2026-03-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:15:00Z`;
+    for (const day of [1, 2, 3, 4, 5]) {
+      await addLog(request, { type: 'reading', time: 30, chars: 6000, description: 'Evening', date: at(day, 21) });
+      await addLog(request, { type: 'reading', time: 30, chars: 4000, description: 'Morning', date: at(day, 8) });
+      // A chosen day has no time.
+      await addLog(request, { type: 'reading', time: 30, chars: 60000, description: 'Some day', date: at(day, 12), dayOnly: true });
+    }
+    await page.goto('/user/learner/stats?tab=reading&period=total');
+    const speed = page.getByRole('region', { name: 'Speed by hour of the day' });
+    await expect(speed).toContainText(/You read fastest from 9.PM to 10.PM, with 12,000 characters per hour\./);
+    await expect(speed.getByRole('img').locator('canvas')).toBeVisible();
+
+    const topics = await (await request.get('/api/stem/topics')).json();
+    const topic = topics.find((other: { name: string }) => other.name === 'Algebra')._id;
+    const log = async (hour: number, right: number) => {
+      const exercises = Array.from({ length: 10 }, (_, index) => ({
+        where: { text: `Page ${hour}, ${index}` },
+        topics: [topic],
+        difficulty: 3,
+        result: index < right ? 'right' : 'wrong',
+      }));
+      const answer = await request.post('/api/stem/logs', { data: { topics: [topic], minutes: 60, date: at(1, hour), exercises } });
+      expect(answer.ok(), await answer.text()).toBe(true);
+    };
+    await log(9, 9);
+    await log(20, 5);
+    await page.goto('/stem/stats?tab=exercises&period=total');
+    await expect(page.getByRole('region', { name: 'Right answers by hour of the day' })).toContainText(/First try: best from 9.AM to 10.AM, with 90% right\./);
+  });
 });

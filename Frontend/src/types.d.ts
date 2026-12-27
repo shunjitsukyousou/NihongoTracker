@@ -954,6 +954,9 @@ interface IUserStats {
     chars?: number;
     pages?: number;
     charsPerHour?: number | null;
+    language?: string;
+    /** The hours of the day with their part of the log. Empty when the log has no real time. */
+    hours?: [hour: number, part: number][];
     localDate?: {
       iso: string;
       year: number;

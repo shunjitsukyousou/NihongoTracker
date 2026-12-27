@@ -1,3 +1,4 @@
+import type { StemStatsFilter } from '../../api/stemApi';
 import BarChart from '../../components/BarChart';
 import LineChart from '../../components/LineChart';
 import { StatsCard } from '../../components/stats/StatsParts';
@@ -7,10 +8,18 @@ import { chartBuckets } from '../../utils/period';
 import { plural } from '../../utils/plural';
 import { CAUSE_LABELS, exerciseName, exercisePlace, minutesText, partText } from '../labels';
 import type { CauseStats, StatsDay, StemStats } from '../types';
+import RightByHour from './RightByHour';
 import StemStatsTable from './StemStatsTable';
 
+interface StemStatsExercisesProps {
+  stats: StemStats;
+  from: string;
+  to: string;
+  filter: StemStatsFilter;
+}
+
 /** How the exercises went, and what to practice again. */
-export default function StemStatsExercises({ stats, from, to }: { stats: StemStats; from: string; to: string }) {
+export default function StemStatsExercises({ stats, from, to, filter }: StemStatsExercisesProps) {
   const { totals, days, due, weakSections, hardest, causes } = stats;
   const { primary } = useThemeColors(1);
   const facts = [
@@ -45,6 +54,7 @@ export default function StemStatsExercises({ stats, from, to }: { stats: StemSta
           <p className="py-12 text-center text-base-content/70">No exercises in this period.</p>
         )}
       </section>
+      <RightByHour filter={filter} />
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
         {due.some(({ count }) => count > 0) && (
           <StatsCard title="Reviews due in the next 30 days">

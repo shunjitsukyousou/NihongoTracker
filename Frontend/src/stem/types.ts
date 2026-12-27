@@ -537,6 +537,17 @@ export type CauseStats = {
   minutes: number;
 };
 
+/** The tries in one hour of the day, from 0 to 23. */
+export type HourStats = {
+  hour: number;
+  /** The first tries. */
+  exercises: number;
+  right: number;
+  /** All later tries. */
+  reviews: number;
+  reviewsRight: number;
+};
+
 export type HardExercise = {
   /** The wrong tries of the period. */
   wrong: number;
