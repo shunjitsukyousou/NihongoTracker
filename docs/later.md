@@ -112,18 +112,23 @@ These use the linked programs, chibipop, and the routes.
 
 ### Step 9: STEM exercises and exams
 
-Formulas come first, because problems, notes, and cards all show them.
+The skill map comes first (2026-12-26). It says what the owner knows, what a skill needs, and what comes next. [stem-skills-plan.md](stem-skills-plan.md) has the plan, and [stem-math-map.md](stem-math-map.md) has the draft for Math. "Mistake notebook", "Extra practice", and "Knowledge map" below are steps of that plan. Of the other ideas, formulas come first, because problems, notes, and cards all show them.
 
+- [ ] **Skill map:** ready-made skills with what each one needs, a state for each skill from the tries (not started, learning, solid, or fading), and the next skills to study.
+  - The owner must decide the open questions of the plan.
 - [ ] **Proper formulas:** write math in LaTeX in a problem or a note, and see it as a formula. No library for math is in the app. The descriptions of language logs show Markdown, but STEM notes are plain text. The fonts of the library must be in the app, because it also works without the internet.
 - [ ] **Notes on a topic:** a summary by the owner on each STEM topic, which a review can open. Today resources, topics, and sections have no notes, only logs and exercises do. The review screen shows the topics of the exercise, so the note can open there. When a topic is merged into another one, both notes must stay. "Proper formulas" would help here.
   - Goes well with "Proper formulas".
 - [ ] **Formula cards:** short cards with a question and an answer, for formulas and definitions, in the same reviews as the exercises. Today only exercises come back, and only after a wrong try or a mark as unsure. A new card must come back from its first day. An exercise has no question and no answer, so a card needs both, with its topics. The schedule already needs only the day and the result of each try, so it can stay the same. A card is not an exercise of a book, so decide if it counts in the accuracy, the number of exercises, and the XP. Build "Proper formulas" first, because most cards need a formula.
   - Needs "Proper formulas" first. The owner must decide if a card counts in the accuracy, the number of exercises, and the XP.
 - [ ] **Mistake notebook:** one page with each exercise that has a wrong try, by topic and by cause (concept, calculation, misread). Today the causes are on the tries, in the logs, and as totals in the statistics, which also have a short list of the exercises that are most often wrong. No page shows all of them, and `GET /api/stem/exercises` has no filter for a wrong try or a cause.
+  - Step 4 of the plan of the skill map.
 - [ ] **Extra practice:** a random mix of earlier exercises from the topics that the owner chooses, also when none is due. The review screen can already run any list of exercises. Each answer there counts as a review and moves the due day, so decide if practice does the same.
+  - Step 4 of the plan of the skill map.
   - The owner must decide if practice moves the due day of an exercise.
 - [ ] **Slowest exercises:** show where the time goes, by exercise, section, and topic, beside the part of right answers, as a help for timed exams. Today a try can keep its seconds, and the statistics show only exercises per hour and the time of wrong tries by cause. A try without a time must not count as a fast one.
 - [ ] **Knowledge map:** the STEM topics as blocks inside their fields and subjects, where the size is the time and the color is the part of right answers. Today the statistics show the same numbers in a table, and no chart library here draws such a map. A log on two topics gives its full time to both, so the map must split the time, or the blocks do not add up. A topic with few tries needs a neutral color.
+  - Step 5 of the plan of the skill map.
 - [ ] **Exam countdown:** an exam with a name and a date, which shows the days left and what is still open before it: the reviews that come due and the sections that are not done. Today a STEM goal with a date already shows its days left and the amount for each day. But it needs a target in minutes or exercises, has no name, and covers all of STEM, one topic, or one resource. An exam needs several topics or resources, and no target.
 - [ ] **Mock exams:** a timed set of exercises with a score, compared over the months. Today STEM has the resource kind "Past exam" and the problem timer, but no time limit and no score. The CSCA app has mock exams of its own, and its history keeps their scores.
 - [ ] **CSCA results in STEM:** bring the right and wrong answers of the CSCA app into STEM, so nothing is logged twice. That app keeps them as events with IDs in `study-history/<pack>/<computer>.jsonl`. Its problems have no book or number, so they need a place of their own, and answers that it marks as void must not count. The plan keeps the CSCA app apart for now, and this changes that decision.

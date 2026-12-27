@@ -1,0 +1,201 @@
+# Plan: the skill map of STEM
+
+Status: draft of 2026-12-26. Nothing is built. The owner asked for the plan, and has not yet decided the [open questions](#open-questions).
+
+## Goal
+
+The STEM side records what the owner did, with time, exercises, and XP. It never says what the owner knows. This plan adds that. The owner wants four things:
+
+1. **Granular control** of what is being studied.
+2. **Prerequisites:** whether the skills that a new skill needs are solid.
+3. **A next step:** where to go from there.
+4. **Automation:** as little typing as possible.
+
+[stem-plan.md](stem-plan.md) still has the rules of logs, exercises, reviews, and XP. This plan changes only what it names.
+
+## An example
+
+The owner wants to learn integration by parts, and sets it as the target.
+
+- Its direct need is integration by substitution. With all skills below that, it needs 50.
+- The owner marked the chain rule as known on the first day. That covers the 19 skills below it too, so the path is much shorter.
+- The STEM home shows the next skill of the path that is ready, and the section of the owner's book that teaches it.
+- After the session, the owner enters "1 to 20, wrong: 4, 7, 13". The app knows the skill from the section.
+- The skill becomes solid after enough right answers on two days, and the next one opens.
+
+## 1. Skills and links
+
+A **skill** is a topic of the third level, below a subject and a field. It is the same record as today, so logs, exercises, goals, statistics, and XP work without a change. The limit of three levels stays.
+
+- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) is the draft for Math: 168 skills and 296 links. 98 of the links go to another field.
+- Only direct needs are links. The app finds the others by following them.
+- A link can go to another subject, such as from pH in Chemistry to logarithms in Math.
+- The owner can add a skill, and add or remove a link. A link that would make a loop is refused.
+- A topic that the owner made is a skill too. It has no needs until the owner adds them.
+
+### How the app keeps them
+
+| Part | Where | Why |
+| --- | --- | --- |
+| Skills of the app | Topics with fixed IDs, made from their keys with `id_of` | All computers make the same record, as with the fields of today |
+| Links of the app | In the program, not in the database | A new release can correct a link without a change of any record |
+| Changes of the owner to links | A new kind of record for each pair, "added" or "removed" | Two computers can change different links of one skill, and a rename does not collide with a link |
+| "I know this" | A new kind of record for each skill, with its date | The same reason |
+
+- An update adds the new skills to a database that exists already, with the oldest stamp (`SEED_STAMP`). It must skip an ID that exists, so it never undoes a rename or a deletion.
+- When the owner already has a topic with the same name in that field, both stay, and the owner can merge them.
+- Links follow the tree. When a skill is merged, its links go to the other skill. When it is deleted, the skills above it get its needs, so a path never breaks.
+- Two computers can add links that make a loop together. The app leaves out one link in the same way on all computers, as `topics::Tree` does for parents.
+- New kinds of records need a higher `SCHEMA_VERSION`, which also makes a backup before the update.
+
+## 2. The state of a skill
+
+| State | Meaning |
+| --- | --- |
+| Not started | No try and no log |
+| Learning | Some study, but not enough right answers yet |
+| Solid | Enough right answers, or marked as known |
+| Fading | It was solid, but there was no practice for a long time |
+
+The app computes the state from the tries on each request and never stores it. So an edit, the sync, or a better rule changes all states at once. Reviews and XP work in this way today.
+
+### The rule
+
+These numbers are first guesses. There is no real data to tune them with yet, so they stay in one place in the code.
+
+**Solid** needs all of these:
+
+- At least 5 different exercises of the skill.
+- Right tries on at least 2 days.
+- A score of at least 80% over the last 10 exercises. Only the newest try of each exercise counts, so solving an old mistake repairs the score.
+
+**The score** gives each exercise a weight:
+
+- A right answer to a hard exercise counts more than one to an easy exercise. A wrong answer to an easy exercise counts more than one to a hard exercise.
+- A wrong try with the cause "misread" counts half, because it says little about the skill.
+- A right try marked as unsure counts as half right.
+
+**Fading** comes after 30 days without practice. Each time that the owner practices a fading skill and it is solid again, the time doubles, up to 240 days.
+
+**Practice below:** a right answer also counts as practice for the direct needs of the skill, so they do not fade while the owner uses them. It never makes them solid.
+
+**Known:** the owner can mark a skill as known. This also covers all skills that it needs. Later tries count more than the mark: 3 wrong exercises after it make the skill "learning" again.
+
+An exercise that has only a field, and no skill, changes no state.
+
+### Always show the reason
+
+A state without a reason is hard to trust. The page of a skill says it in one line, for example "4 of 5 exercises, 75% right" or "Last practice 41 days ago". A skill that is solid only because a skill above it was marked as known says so.
+
+## 3. The next step
+
+### Targets
+
+The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. Without a target, the app uses the sections of the active resources.
+
+### On the STEM home
+
+One new part comes first, with at most three rows in each list:
+
+1. **Fix first:** skills that are learning or fading, and that the path needs.
+2. **Ready:** skills that are not started, with all needs solid.
+
+Skills that open the most other skills of the path come first. Each row has a button for the timer, or for practice.
+
+### On the page of a skill
+
+- The state and its reason.
+- **Needs**, with the state of each one.
+- **Opens**, the skills that need this one.
+- The sections of the resources that teach it. The page has this part today.
+- Buttons: set as target, "I know this", practice, and log.
+
+### After a mistake
+
+When the owner gives a wrong answer the cause "concept", the review and the log show the needs of that skill that are not solid. This is only a suggestion, because the app cannot know the real cause.
+
+## 4. Less typing
+
+| Today | With this plan |
+| --- | --- |
+| The owner types each specific topic | The app has them |
+| Each section needs its topics by hand | The app suggests the skills of all sections of a book, and the owner confirms them once on one page |
+| Each new exercise needs a difficulty | Difficulty is optional. Without one, the exercise counts as 3 for XP and for the score |
+| The owner marks the rows one by one | One line: a range and the wrong numbers. The rows stay for details |
+
+- **Matching** compares the name of a section with the names of the skills and their other names, without the internet. The name of the chapter helps. A section without a match stays empty, and the page lists it.
+- **A section with more than one skill:** the owner gives each skill its range of exercises, or leaves it. Without ranges, an exercise counts for all skills of the section, so the states are less exact.
+- **An exercise without a rating** keeps the value 3 and a mark that nobody rated it. So an older version of the app on another computer can still read the record.
+- **The problem timer** already gives the numbers, results, and times. With the skills of the section, its log needs only a look and a save.
+
+### Start with what you know
+
+A new map is empty, and the owner knows much of it already. A page for each field lists its skills, with the most advanced first. A press on one marks it and all its needs. A few presses in each field are enough.
+
+### Quizzes
+
+A quiz marks its own answers, so it can feed the map without a log. A deck can name one skill, and a card can name another one. `Stem/` knows nothing about quizzes, so `Server/src/stem.rs` gives it the answers, as it gives the day rule.
+
+A right answer to a card counts as practice, so it stops a skill from fading. It does not make a skill solid, because a formula in the memory is not the same as solving a problem with it.
+
+### CSCA
+
+The results of the CSCA app would be the largest source without typing. It stays apart for now, as [stem-plan.md](stem-plan.md) says. "CSCA results in STEM" in [later.md](later.md) can use this map when the owner decides to join them. Its problems must then name skills.
+
+## 5. What changes for step 9
+
+| Idea of [later.md](later.md) | With the map |
+| --- | --- |
+| Extra practice | Part of this plan (step 4). It selects by skill, and also offers exercises of the book that the owner did not try yet |
+| Mistake notebook | Part of this plan (step 4), by skill and cause |
+| Knowledge map | Part of this plan (step 5). The color is the state, not the part of right answers |
+| Notes on a topic | After this plan. The note belongs to the skill |
+| Proper formulas, formula cards | After this plan. A card names its skill |
+| Exam countdown | After this plan. An exam can be a set of target skills with a date |
+| The others | No change |
+
+## 6. Build order
+
+Each step is one pull request that is useful without the next ones.
+
+1. **The map of Math.** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
+2. **States and the next step.** The rule with its tests, the reasons, targets, and the new part of the STEM home.
+3. **Less typing.** The matching of a book, the optional difficulty, and the line with the wrong numbers.
+4. **Practice and mistakes.** Practice by skill, the needs after a mistake, and the mistake notebook.
+5. **The picture.** The map of a field as a drawing with the links, colored by state.
+6. **Quizzes.** Skills on decks and cards, and their answers as practice.
+7. **The other subjects.** One map in each pull request: Physics, Chemistry, and Biology.
+
+**Stop and look after step 3.** The owner studies with it for two or three weeks before step 4. This shows if the skills have the right size and if the states are believable. Correct the rule and the map of Math before the other subjects get one.
+
+## 7. Work in the code
+
+- `Stem/src/skills.rs` (new): the map, the links, the loops, the paths, and the known marks.
+- `Stem/src/mastery.rs` (new): the rule of part 2, with its numbers at the top. It reads the tries through `exercises::tried`.
+- `Stem/src/seeds.rs`: the new fields at the end of the list of Math, and the skills. The IDs of today do not change.
+- `Stem/src/store.rs`: two or three new kinds (links, known marks, and targets), and the skills for a database that exists.
+- `Stem/src/exercises.rs`: the optional difficulty.
+- The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
+- `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part goes into `StemHome`, and the matching gets a page that opens from the resource.
+- Tests of the map: no loop, no unknown key, no double name, and no link that another link already implies. A second test keeps the list of keys, so no key changes by accident.
+- Tests of the rule: a file with cases, as the problem timer has.
+
+## 8. Risks
+
+- **The map can be wrong.** Order and size of skills are partly a matter of taste. So each link can be edited, and a need that is not solid never blocks study. It only shows.
+- **Too few answers.** Some skills have few exercises in a book. "I know this" is the way out.
+- **168 topics are many in a list.** The pickers have a search already. The topic page must open with its fields closed.
+- **False precision.** Four states and a reason in words, with no percent for "how well you know it".
+
+## Open questions
+
+The first proposal of each question is what the plan assumes.
+
+| # | Question | Proposal |
+| --- | --- | --- |
+| 1 | How far does Math go? | To first calculus and the start of linear algebra, as in the draft |
+| 2 | In which languages are the names of the sections in the books? | English only at first. Each other language needs its own list of names for the matching |
+| 3 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
+| 4 | Can a quiz make a skill solid? | No, it only counts as practice |
+| 5 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
+| 6 | Does a solid skill give XP? | No. XP stays for exercises |
