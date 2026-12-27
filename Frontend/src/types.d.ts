@@ -1,3 +1,5 @@
+import type { LanguageColor } from './utils/languageColors';
+
 export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
@@ -41,6 +43,8 @@ export interface IUser {
     dayStartHour?: number;
     /** The languages that the user learns. The first one is the default of new logs. */
     immersionLanguages?: string[];
+    /** The colors that the user chose, by the code of the language. */
+    languageColors?: Partial<Record<string, LanguageColor>>;
     profileLayout?: ProfileWidgetLayout[];
     homeLayout?: { id: HomeBlockId; visible: boolean }[];
     notificationsLastViewedAt?: string | Date | null;

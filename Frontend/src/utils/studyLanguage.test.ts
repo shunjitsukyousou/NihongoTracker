@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Study } from '../api/studyApi';
-import { studyOfLanguage } from './studyLanguage';
+import { languagesOfDays, studyOfLanguage } from './studyLanguage';
 
 const sum = (minutes: number) => ({ minutes, chars: 0, xp: minutes });
 const stem = { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0 };
@@ -30,4 +30,9 @@ it('gives zeros for a language without logs, and all languages without a choice'
   const korean = studyOfLanguage(study, 'ko');
   expect([korean.totals.languages.minutes, korean.streaks.both.longest, korean.days.length]).toEqual([0, 0, 2]);
   expect(studyOfLanguage(study, undefined)).toBe(study);
+});
+
+it('lists the languages with time, the learned ones first', () => {
+  const days = [...study.days, { day: '2026-12-23', languages: sum(5), byLanguage: { ko: sum(5), en: sum(0) } }];
+  expect(languagesOfDays(days, ['zh', 'es', 'ja'])).toEqual(['zh', 'ja', 'ko']);
 });

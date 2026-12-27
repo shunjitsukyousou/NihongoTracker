@@ -200,7 +200,7 @@ export function StackedChart({ label, labels, series, valueText, isTime = false 
 }
 
 /** One main streak, and the streaks of its parts. */
-export function StreakCard({ all, parts }: { all: Streak; parts: { id: string; name: string; streak: Streak }[] }) {
+export function StreakCard({ all, parts }: { all: Streak; parts: { id: string; name: string; dot?: ReactNode; streak: Streak }[] }) {
   return (
     <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Streaks">
       <h2 className="font-semibold">Streaks</h2>
@@ -215,9 +215,12 @@ export function StreakCard({ all, parts }: { all: Streak; parts: { id: string; n
       </div>
       {parts.length > 1 && (
         <ul className="divide-y divide-base-300 border-t border-base-300 text-sm">
-          {parts.map(({ id, name, streak: { current, longest } }) => (
+          {parts.map(({ id, name, dot, streak: { current, longest } }) => (
             <li key={id} className="flex flex-wrap justify-between gap-x-3 py-2.5">
-              <span className="font-medium">{name}</span>
+              <span className="flex items-center gap-2 font-medium">
+                {dot}
+                {name}
+              </span>
               <span className="text-base-content/70 tabular-nums">
                 {current} {plural(current, 'day', 'days')}, longest {longest}
               </span>

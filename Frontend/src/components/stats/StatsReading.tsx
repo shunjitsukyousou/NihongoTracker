@@ -16,9 +16,11 @@ interface StatsReadingProps {
   to: string;
   dayCount: number;
   onlyImmersedDays: boolean;
+  /** The color of the chosen language. */
+  color?: string;
 }
 
-export default function StatsReading({ stats, speeds, difficulties, from, to, dayCount, onlyImmersedDays }: StatsReadingProps) {
+export default function StatsReading({ stats, speeds, difficulties, from, to, dayCount, onlyImmersedDays, color }: StatsReadingProps) {
   const { primary } = useThemeColors(1);
   const summary = summarize(stats, dayCount, onlyImmersedDays);
   const speed = readingSpeed(speeds);
@@ -46,7 +48,7 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
     });
     return {
       labels: buckets.map((bucket) => bucket.label),
-      datasets: [{ label: 'Characters per hour', data: values, borderColor: primary, backgroundColor: primary, spanGaps: true }],
+      datasets: [{ label: 'Characters per hour', data: values, borderColor: color ?? primary, backgroundColor: color ?? primary, spanGaps: true }],
     };
   };
   return (

@@ -1,14 +1,15 @@
 import { useQueries } from '@tanstack/react-query';
 import { getUserStatsFn, type StatsRequest } from '../../api/trackerApi';
+import { useLanguageColor } from '../../hooks/useLanguageColor';
 import { useLevels } from '../../hooks/useLevels';
 import { useImmersionLanguages } from '../../hooks/useLogLanguage';
-import { useThemeColors } from '../../hooks/useThemeColors';
 import { languageName } from '../../utils/immersionLanguages';
 import { numberText } from '../../utils/numberText';
 import { chartBuckets, type DayRange } from '../../utils/period';
 import { loggedDays, metricTotal, readingSpeed, sumByKey, type TypeStats } from '../../utils/statsReport';
 import { hoursText } from '../../utils/statsText';
 import { NumbersRow } from '../title/NumbersTable';
+import LanguageDot from '../LanguageDot';
 import QueryError from '../ui/QueryError';
 import { PageLoader } from '../ui/Spinner';
 import { StackedChart, StatsCard } from './StatsParts';
@@ -25,8 +26,7 @@ interface StatsLanguagesProps {
 /** The numbers of each language beside each other. */
 export default function StatsLanguages({ username, request, types, range, today }: StatsLanguagesProps) {
   const languages = useImmersionLanguages();
-  const { primary, secondary, accent, warning, info, baseContent } = useThemeColors(1);
-  const colors = [primary, secondary, accent, warning, info];
+  const colorOf = useLanguageColor();
   const { data: levels } = useLevels();
   const reports = useQueries({
     queries: languages.map((language) => {
@@ -51,7 +51,7 @@ export default function StatsLanguages({ username, request, types, range, today 
     return {
       id: languages[index],
       name: languageName(languages[index]),
-      color: colors[index] ?? baseContent,
+      color: colorOf(languages[index]),
       stats,
       minutes: metricTotal(stats, 'time'),
       chars: metricTotal(stats, 'chars'),
@@ -69,10 +69,12 @@ export default function StatsLanguages({ username, request, types, range, today 
         <thead>
           <tr>
             <td className="sticky left-0 z-1 bg-base-100" />
-            {rows.map(({ id, name, color }) => (
+            {rows.map(({ id, name }) => (
               <th key={id} scope="col" className="text-base-content">
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-                {name}
+                <span className="flex items-center gap-2">
+                  <LanguageDot code={id} />
+                  {name}
+                </span>
               </th>
             ))}
           </tr>

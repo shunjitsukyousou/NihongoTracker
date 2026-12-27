@@ -3,6 +3,7 @@ import axiosInstance from './axiosConfig';
 import { revealAchievements } from '../store/achievementReveal';
 import { offerFinishCard } from '../store/finishCard';
 import { celebrateLog } from '../store/logCelebration';
+import type { LanguageColor } from '../utils/languageColors';
 import { offerTitle } from '../utils/untitledLog';
 import {
   ILoginResponse,
@@ -846,6 +847,11 @@ export async function deleteTagFn(id: string): Promise<{ message: string }> {
 export async function setImmersionLanguagesFn(languages: string[]): Promise<ILoginResponse> {
   const { data } = await api.put<ILoginResponse>('users/me/immersion-languages', { languages });
   return data;
+}
+
+export async function setLanguageColorFn(language: string, color: LanguageColor) {
+  type Saved = { languageColors: Partial<Record<string, LanguageColor>> };
+  return (await api.patch<Saved>('users/settings/language-colors', { language, color })).data.languageColors;
 }
 
 export async function hideRecentMediaFn(

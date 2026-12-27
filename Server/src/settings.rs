@@ -274,6 +274,12 @@ pub fn home_layout(store: &mut Store, body: &Value) -> Result<Value> {
     Ok(json!({ "message": "Home layout updated successfully", "homeLayout": layout }))
 }
 
+pub fn language_color(store: &mut Store, body: &Value) -> Result<Value> {
+    let colors = crate::languages::change_color(&owner(store)["settings"]["languageColors"], body)?;
+    set(store, "languageColors", colors.clone())?;
+    Ok(json!({ "languageColors": colors }))
+}
+
 /// The order of the blocks of a page, with the hidden ones.
 fn block_layout(body: &Value, known: &[&str]) -> Result<Value> {
     let Some(widgets) = body["layout"].as_array() else {
