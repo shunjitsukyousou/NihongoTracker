@@ -16,6 +16,7 @@ mod game_saves;
 mod programs;
 mod quizzes;
 mod repairs;
+mod saved_lines;
 mod settings;
 mod settings_file;
 mod statistics;
@@ -759,6 +760,7 @@ fn api() -> Router<App> {
         .route("/quiz/reports/{id}", delete(quizzes::delete_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
         .merge(game_pictures::routes())
+        .merge(saved_lines::routes())
         .route("/activities", get(activities::feed))
         .route("/activities/pin", delete(activities::unpin))
         .route("/activities/logs/{id}", post(activities::of_log))

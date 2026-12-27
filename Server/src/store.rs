@@ -157,14 +157,16 @@ pub enum Kind {
     QuizDeck,
     /// The answers of one finished quiz.
     QuizReport,
+    /// A line that the owner likes, on a title. See `saved_lines.rs`.
+    SavedLine,
 }
 
 impl Kind {
-    const ALL: [Kind; 26] = [
+    const ALL: [Kind; 27] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
-        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport,
+        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::SavedLine,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
@@ -216,6 +218,7 @@ impl Kind {
             Kind::DeletedLog => "deletedLog",
             Kind::QuizDeck => "quizDeck",
             Kind::QuizReport => "quizReport",
+            Kind::SavedLine => "savedLine",
         }
     }
 }

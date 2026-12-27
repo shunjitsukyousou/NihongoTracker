@@ -55,6 +55,7 @@ pub mod problems;
 pub mod programs;
 pub mod quizzes;
 pub mod presence;
+pub mod saved_lines;
 pub mod screen;
 pub mod server;
 pub mod rooms;

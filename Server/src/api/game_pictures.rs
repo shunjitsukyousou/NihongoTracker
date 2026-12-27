@@ -1,7 +1,9 @@
 //! The pictures of games: the key that takes one, and the ones on the page of a title.
 use std::sync::{Mutex, PoisonError};
 
-use axum::extract::{Path, State};
+use axum::body::Bytes;
+use axum::extract::rejection::BytesRejection;
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, put};
@@ -14,7 +16,7 @@ use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
 use crate::hotkey::Key;
 use crate::notices::Notice;
-use crate::{backup, foreground, game_pictures, programs, screen};
+use crate::{backup, foreground, game_pictures, media, programs, screen, uploads};
 
 /// The key while a linked game has the focus. The other programs keep it the rest of the time.
 #[derive(Default)]
@@ -100,6 +102,20 @@ async fn list(State(app): State<App>, Path((kind, id)): Path<(String, String)>) 
     Json(json!(game_pictures::list(&app.data_folder(), &kind, &id)))
 }
 
+/// Adds a picture that the page made. It is always JPEG.
+async fn add(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    file: std::result::Result<Bytes, BytesRejection>,
+) -> Result<(StatusCode, Json<Value>)> {
+    let file = file.map_err(|_| uploads::too_large())?;
+    if !media::TYPES.contains(&kind.as_str()) || image::guess_format(&file).ok() != Some(image::ImageFormat::Jpeg) {
+        return Err(ApiError::invalid("Invalid picture"));
+    }
+    let name = game_pictures::save(&app.data_folder(), &kind, &id, &file, Utc::now()).map_err(backup::internal)?;
+    Ok((StatusCode::CREATED, Json(json!({ "name": name }))))
+}
+
 async fn read(State(app): State<App>, Path((kind, id, name)): Path<(String, String, String)>) -> Result<Response> {
     let path = game_pictures::path(&app.data_folder(), &kind, &id, &name).ok_or_else(game_pictures::not_found)?;
     let bytes = tokio::fs::read(path).await.map_err(backup::internal)?;
@@ -133,6 +149,6 @@ pub(super) fn key_routes() -> Router<App> {
 /// A phone shows the pictures too.
 pub(super) fn routes() -> Router<App> {
     Router::new()
-        .route("/game-pictures/{type}/{id}", get(list))
+        .route("/game-pictures/{type}/{id}", get(list).post(add).layer(DefaultBodyLimit::max(uploads::MAX_BYTES)))
         .route("/game-pictures/{type}/{id}/{name}", get(read).delete(delete))
 }

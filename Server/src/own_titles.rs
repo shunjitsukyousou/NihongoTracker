@@ -114,7 +114,7 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
         (Kind::Program, status::key(&kind, id)),
     ];
     changes.extend(keyed.into_iter().filter(|(kind, key)| store.document(*kind, key).is_some()).map(|(kind, key)| Change::Delete(kind, key)));
-    for kind in [Kind::Forecast, Kind::VnRoute, Kind::VnEnding] {
+    for kind in [Kind::Forecast, Kind::VnRoute, Kind::VnEnding, Kind::SavedLine] {
         let of_title = store.documents(kind).filter(|record| record["mediaId"] == id);
         changes.extend(of_title.filter_map(|record| Some(Change::Delete(kind, record["_id"].as_str()?.into()))));
     }

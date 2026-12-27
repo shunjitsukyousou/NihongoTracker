@@ -24,6 +24,7 @@ mod programs;
 mod quizzes;
 mod repeats;
 mod rules;
+mod saved_lines;
 mod settings_file;
 mod slow_down;
 mod sources;
