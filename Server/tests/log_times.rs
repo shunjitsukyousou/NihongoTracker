@@ -102,3 +102,28 @@ async fn logs_from_before_have_no_moments_and_newer_ones_survive_a_restart() {
     assert_eq!((&saved["startedAt"], &saved["endedAt"]), (&json!(STARTED), &json!(ENDED)));
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
+
+#[tokio::test]
+async fn gives_the_hours_of_the_day_for_the_speed() {
+    let app = new_server();
+    let read = |fields: Value| {
+        let mut log = json!({ "type": "reading", "time": 60, "chars": 9000, "description": "x" });
+        log.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        log
+    };
+    for fields in [
+        json!({ "date": "2026-03-01T22:20:00Z", "startedAt": "2026-03-01T20:45:00Z", "endedAt": "2026-03-01T22:15:00Z" }),
+        json!({ "date": "2026-03-02T08:30:10Z" }),
+        json!({ "date": "2026-03-03T08:30:00Z", "dayOnly": true }),
+        json!({ "date": "2026-03-04T12:00:00Z", "language": "zh" }),
+    ] {
+        add(&app, read(fields)).await;
+    }
+    let report = get(&app, "/users/learner/stats").await;
+    let logs: Vec<(&Value, &Value)> = report["readingSpeedData"].as_array().unwrap().iter().map(|log| (&log["language"], &log["hours"])).collect();
+    let timed = logs[0].1.as_array().unwrap();
+    let parts: Vec<(u64, f64)> = timed.iter().map(|part| (part[0].as_u64().unwrap(), (part[1].as_f64().unwrap() * 90.0).round())).collect();
+    assert_eq!(parts, [(20, 15.0), (21, 60.0), (22, 15.0)], "the log has a part in each of its hours");
+    let (ja, none) = (json!("ja"), json!([]));
+    assert_eq!(logs[1..], [(&ja, &json!([[8, 1.0]])), (&ja, &none), (&json!("zh"), &none)], "a chosen day has no time");
+}

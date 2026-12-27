@@ -158,3 +158,41 @@ async fn counts_why_the_wrong_tries_went_wrong() {
     let saved = app.call("PATCH", &format!("/logs/{}", id(&log)), json!({ "exercises": ids })).await;
     assert_eq!(saved["exercises"][1]["cause"], "concept");
 }
+
+#[tokio::test]
+async fn counts_the_tries_in_each_hour() {
+    let app = computer();
+    let algebra = app.topic("Math/Algebra").await;
+    let book = app.add_book(&[&algebra]).await;
+    let section = app.add_section(&book, "1").await;
+    let rows = |first: i64, results: &[&str]| -> Vec<Value> {
+        let row = |(index, result): (usize, &&str)| json!({
+            "where": { "sectionId": section, "number": first + index as i64 }, "topics": [algebra], "difficulty": 3, "result": result,
+        });
+        results.iter().enumerate().map(row).collect()
+    };
+    let log = |fields: Value, exercises: Vec<Value>| {
+        let mut log = json!({ "resourceId": book, "sections": [section], "minutes": 60, "exercises": exercises });
+        log.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        app.call("POST", "/logs", log)
+    };
+    // The tries of a timed log follow each other: two in the first hour, and two in the second one.
+    let timed = json!({ "date": "2026-03-01T11:05:00Z", "startedAt": "2026-03-01T09:00:00Z", "endedAt": "2026-03-01T11:00:00Z" });
+    log(timed, rows(1, &["right", "right", "wrong", "right"])).await;
+    log(json!({ "date": "2026-03-02T20:15:00Z" }), rows(5, &["wrong"])).await;
+    // These logs have a day and no time.
+    log(json!({ "date": "2026-03-03T12:00:00Z", "dayOnly": true }), rows(6, &["right"])).await;
+    log(json!({ "date": "2026-03-04T12:00:00Z" }), rows(7, &["right"])).await;
+    let list = app.get(&format!("/exercises?section={section}")).await;
+    let again = json!({ "result": "right", "date": "2026-03-05T20:40:00Z" });
+    app.call("POST", &format!("/exercises/{}/attempts", id(&list[4])), again).await;
+
+    let hours = app.get("/stats/hours").await;
+    let row = |hour: usize| (0..4).map(|field| hours[hour][["exercises", "right", "reviews", "reviewsRight"][field]].as_i64().unwrap()).collect::<Vec<_>>();
+    assert_eq!(hours.as_array().unwrap().len(), 24);
+    assert_eq!([row(9), row(10), row(12), row(20)], [[2, 2, 0, 0], [2, 1, 0, 0], [0, 0, 0, 0], [1, 0, 1, 1]]);
+    let recent = app.get("/stats/hours?from=2026-03-02").await;
+    assert_eq!((&recent[9]["exercises"], &recent[20]["exercises"]), (&json!(0), &json!(1)));
+    let other = app.get(&format!("/stats/hours?topic={}", app.topic("Physics").await)).await;
+    assert_eq!(other[20]["exercises"], 0);
+}

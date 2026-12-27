@@ -142,7 +142,7 @@ function Report({ tab, hasPeriod }: { tab: 'overview' | 'exercises' | 'topics'; 
           onTopic={(id) => set('topic', id)}
         />
       ) : tab === 'exercises' ? (
-        <StemStatsExercises {...days} stats={data} />
+        <StemStatsExercises {...days} stats={data} filter={filter} />
       ) : (
         <StemStatsTopics stats={data} tree={tree} />
       )}

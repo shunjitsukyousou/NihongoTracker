@@ -81,15 +81,15 @@ pub struct Query<'a> {
 }
 
 impl Query<'_> {
-    fn has_day(&self, day: NaiveDate) -> bool {
+    pub fn has_day(&self, day: NaiveDate) -> bool {
         self.from.is_none_or(|from| day >= from) && self.to.is_none_or(|to| day <= to)
     }
 
-    fn has_topic(&self, topics: &BTreeSet<&str>) -> bool {
+    pub fn has_topic(&self, topics: &BTreeSet<&str>) -> bool {
         self.topic.is_none_or(|id| topics.contains(id))
     }
 
-    fn has_resource(&self, store: &Store, id: Option<&str>) -> bool {
+    pub fn has_resource(&self, store: &Store, id: Option<&str>) -> bool {
         let kind = || id.and_then(|id| store.resources().get(id)).map(|resource| resource.kind.as_str());
         self.resource.is_none_or(|wanted| id == Some(wanted)) && self.kind.is_none_or(|wanted| kind() == Some(wanted))
     }

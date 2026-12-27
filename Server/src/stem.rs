@@ -120,10 +120,14 @@ mod on {
             before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
             save_picture: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static,
         ) -> Router<S> {
-            let week = calendar.clone();
+            let (week, clock) = (calendar.clone(), calendar.clone());
             let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
                 let (rule, _) = calendar();
                 Box::new(move |date| rule.day_of(date))
+            });
+            let stem = stem.with_clock(move || {
+                let (rule, _) = clock();
+                Box::new(move |date| date.with_timezone(&rule.tz).naive_local())
             });
             let failed = |error: ApiError| {
                 let ApiError { status, code, message, params } = error;

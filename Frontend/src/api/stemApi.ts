@@ -6,6 +6,7 @@ import type {
   DeletedLogs,
   ExerciseChange,
   GoalChange,
+  HourStats,
   LogChange,
   LogsChange,
   NewAttempt,
@@ -267,6 +268,11 @@ export interface StemStatsFilter {
 
 export async function getStemStatsFn(params: StemStatsFilter) {
   return (await api.get<StemStats>('stem/stats', { params })).data;
+}
+
+/** The tries in each hour of the day. */
+export async function getStemHoursFn(params: StemStatsFilter) {
+  return (await api.get<HourStats[]>('stem/stats/hours', { params })).data;
 }
 
 /** The CSV file of the logs, or of all tries of the exercises. */

@@ -35,6 +35,7 @@ cargo clippy --all-targets
 | `goals.rs` | Daily and weekly goals, and goals with a date, with their progress |
 | `xp.rs` | The XP of each try, and its parts in the topic tree |
 | `stats.rs` | The statistics of a period, and the days with study |
+| `hours.rs` | The right answers in each hour of the day. The host gives the clock (`with_clock`) |
 | `export.rs` | The CSV files of the logs, of the tries, and of the resources. No import reads them, because a backup has all data |
 | `insights.rs` | The right answers and the speed of the last twelve months |
 | `wrapped.rs` | The summary of a year or a month |
@@ -191,6 +192,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/insights` | `GET` |
 | `/wrapped` | `GET` with `year` and `month`. Without a year, the year of now. Without a month, the whole year |
 | `/stats` | `GET` with `from`, `to` (days, both included), `topic`, `resource`, and `kind` |
+| `/stats/hours` | `GET` with the same filters: the tries and the right ones in each hour of the day |
 | `/settings` | `GET`, `PATCH` with `desiredRetention` (0.8 to 0.95) |
 
 `exercises` in a log holds the rows of the form:

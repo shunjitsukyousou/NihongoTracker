@@ -10,6 +10,7 @@ use crate::log::{category, date_text, positive, Category, Log, ANKI};
 use crate::media;
 use crate::stats::{has_episode_time, minutes, number, user_stats};
 use crate::store::{Kind, Store};
+use crate::study_day::Moments;
 use crate::user::day_rule;
 
 /// The charts show the types in this order.
@@ -227,6 +228,8 @@ fn speed_points(rule: DayRule, logs: &[&Log]) -> Vec<Value> {
         let mut point = json!({
             "_id": log.id, "date": date_text(&log.date), "type": log.kind, "time": number(time),
             "charsPerHour": chars.map(|chars| number(chars * 60.0 / time)),
+            "language": languages::of_log(log),
+            "hours": Moments::of(log).hours(rule),
         });
         for (field, value) in [("chars", log.chars), ("pages", log.pages)] {
             if let Some(value) = value {

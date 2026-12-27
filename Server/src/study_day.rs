@@ -1,7 +1,7 @@
 //! One day of study with its moments: the logs and the review sessions of both sides. A log has a
 //! start and an end only when a timer, a tracked program, or the texthooker gave them. The other logs
 //! come without them, because the app does not guess when they were.
-use chrono::{DateTime, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Timelike, Utc};
 use serde_json::{json, Value};
 
 use crate::day::DayRule;
@@ -29,6 +29,35 @@ impl Moments {
     /// earlier day and keep its moments, and then they are wrong.
     fn measured(&self) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
         self.started.zip(self.ended).filter(|(started, _)| *started <= self.date)
+    }
+
+    /// The moment of the save of a log without a start and an end. Older logs of a chosen day have
+    /// exactly 12:00, so this time says nothing.
+    fn saved(&self, rule: DayRule) -> Option<DateTime<Utc>> {
+        let local = self.date.with_timezone(&rule.tz);
+        let is_noon = local.hour() == 12 && local.minute() == 0 && local.second() == 0 && local.nanosecond() == 0;
+        (self.measured().is_none() && !self.day_only && !is_noon).then_some(self.date)
+    }
+
+    /// The part of the log in each hour of the day, as pairs of the hour and the part. A log without a
+    /// start and an end is in the hour of its save. Empty without a real time.
+    pub fn hours(&self, rule: DayRule) -> Vec<(u32, f64)> {
+        let hour = |date: DateTime<Utc>| date.with_timezone(&rule.tz).hour();
+        let Some((started, ended)) = self.measured().filter(|(started, ended)| started < ended) else {
+            let moment = self.measured().map(|(started, _)| started).or_else(|| self.saved(rule));
+            return moment.map(|date| (hour(date), 1.0)).into_iter().collect();
+        };
+        let all = (ended - started).num_milliseconds() as f64;
+        let mut parts = Vec::new();
+        let mut from = started;
+        while from < ended {
+            let local = from.with_timezone(&rule.tz);
+            let passed = Duration::minutes(local.minute().into()) + Duration::seconds(local.second().into()) + Duration::nanoseconds(local.nanosecond().into());
+            let to = (from + Duration::hours(1) - passed).min(ended);
+            parts.push((hour(from), (to - from).num_milliseconds() as f64 / all));
+            from = to;
+        }
+        parts
     }
 }
 
@@ -74,18 +103,13 @@ pub struct Reviews {
     pub right: usize,
 }
 
-/// `savedAt` is the moment of the save of a log without a start and an end. Older logs of a chosen
-/// day have exactly 12:00, so this time says nothing.
 fn item(side: &str, rule: DayRule, moments: &Moments, minutes: f64, log: Value) -> Value {
-    let local = moments.date.with_timezone(&rule.tz);
-    let is_noon = local.hour() == 12 && local.minute() == 0 && local.second() == 0 && local.nanosecond() == 0;
     let measured = moments.measured();
-    let saved = (measured.is_none() && !moments.day_only && !is_noon).then_some(moments.date);
     json!({
         "side": side, "minutes": minutes, "log": log,
         "startedAt": measured.map(|(started, _)| date_text(&started)),
         "endedAt": measured.map(|(_, ended)| date_text(&ended)),
-        "savedAt": saved.map(|date| date_text(&date)),
+        "savedAt": moments.saved(rule).map(|date| date_text(&date)),
     })
 }
 
