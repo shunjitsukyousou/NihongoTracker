@@ -374,14 +374,15 @@ pub async fn unpin_character(State(app): State<App>, Path(id): Path<String>) -> 
     Ok(Json(json!(favorite_characters::list(&store))))
 }
 
-/// The voice actors of the characters of a VN, and where the owner heard them before.
-pub async fn voices(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    let saved = makers::of_vn(&app.store(), &id);
+/// The voice actors of the characters of a title, and where the owner heard them before.
+pub async fn voices(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let saved = makers::with_voices(&app.store(), kind, &id);
     let makers = match saved {
         Some(makers) => Arc::new(makers),
-        None => app.library.vn_makers(&id).await?,
+        None => app.library.with_voices(kind, &id).await?,
     };
-    Ok(Json(makers::heard(&app.store(), &id, &makers)))
+    Ok(Json(makers::heard(&app.store(), kind, &id, &makers)))
 }
 
 fn address(query: Option<String>, name: &str) -> Result<String> {

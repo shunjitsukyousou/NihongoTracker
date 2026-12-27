@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getCharactersFn } from '../../api/charactersApi';
+import { getCharactersFn, getVoicesFn } from '../../api/charactersApi';
 import type { IMediaDocument, VnCharacterRole } from '../../types';
+import { heardTitles } from '../../utils/voices';
 import Modal from '../ui/Modal';
 import QueryError from '../ui/QueryError';
 import { PageLoader } from '../ui/Spinner';
 import CharacterAbout from './CharacterAbout';
 import CharacterCard from './CharacterCard';
+import CharacterVoices from './CharacterVoices';
+import HeardIn from './HeardIn';
 
 const GROUPS: Array<[VnCharacterRole, string]> = [
   ['primary', 'Main characters'],
@@ -24,6 +27,13 @@ export default function TitleCharacters({ media, blurAdult }: { media: IMediaDoc
     queryFn: () => getCharactersFn(media.type, media.contentId),
     staleTime: 60_000,
   });
+  // One request to AniList gives both, so the voices wait for the characters. An error only hides them.
+  const { data: voices } = useQuery({
+    queryKey: ['voices', media.type, media.contentId],
+    queryFn: () => getVoicesFn(media.type, media.contentId),
+    enabled: data !== undefined && data.length > 0,
+  });
+  const selectedVoices = (selectedId && voices?.[selectedId]) || [];
   const selected = data?.find((character) => character.characterId === selectedId);
 
   if (isLoading) return <PageLoader />;
@@ -47,7 +57,9 @@ export default function TitleCharacters({ media, blurAdult }: { media: IMediaDoc
                       language={media.originalLanguage}
                       blurAdult={blurAdult}
                       onOpen={() => setSelectedId(character.characterId)}
-                    />
+                    >
+                      <HeardIn titles={heardTitles(voices?.[character.characterId], false)} />
+                    </CharacterCard>
                   </li>
                 ))}
               </ul>
@@ -65,6 +77,12 @@ export default function TitleCharacters({ media, blurAdult }: { media: IMediaDoc
               showSpoilers={false}
               blurAdult={blurAdult}
             />
+            {selectedVoices.length > 0 && (
+              <>
+                <div className="divider my-0" />
+                <CharacterVoices voices={selectedVoices} showSpoilers={false} blurAdult={blurAdult} />
+              </>
+            )}
           </div>
         )}
       </Modal>

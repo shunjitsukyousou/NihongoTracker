@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Eye, EyeOff, Headphones, Plus } from 'lucide-react';
-import { getVnVoicesFn } from '../api/vnRoutesApi';
+import { Check, Eye, EyeOff, Plus } from 'lucide-react';
+import { getVoicesFn } from '../api/charactersApi';
 import { useUserDataStore } from '../store/userData';
 import {
   useVnEndings,
@@ -12,6 +12,7 @@ import {
   VN_SPOILER_LEVELS,
 } from '../hooks/useVnRoutes';
 import CharacterCard from '../components/characters/CharacterCard';
+import HeardIn from '../components/characters/HeardIn';
 import TitleCharacters from '../components/characters/TitleCharacters';
 import VnCharacterModal from '../components/vn/VnCharacterModal';
 import {
@@ -81,8 +82,8 @@ function VnCharacters() {
   const endingsQuery = endingActions.query;
   // The page works without the voices, so an error only hides them.
   const voicesQuery = useQuery({
-    queryKey: ['vnVoices', mediaDocument?.contentId],
-    queryFn: () => getVnVoicesFn(mediaDocument!.contentId),
+    queryKey: ['voices', 'vn', mediaDocument?.contentId],
+    queryFn: () => getVoicesFn('vn', mediaDocument!.contentId),
     enabled: Boolean(mediaDocument),
   });
 
@@ -197,12 +198,7 @@ function VnCharacters() {
             )
           }
         >
-          {heard > 0 && (
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-base-content/70">
-              <Headphones className="h-3 w-3 shrink-0" aria-hidden="true" />
-              Heard in {heard} {plural(heard, 'title', 'titles')}
-            </p>
-          )}
+          <HeardIn titles={heard} />
         </CharacterCard>
         {endings && (
           <button

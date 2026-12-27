@@ -11,7 +11,7 @@ use crate::catalogue::Catalogue;
 use crate::chinese;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
-use crate::languages;
+use crate::{languages, makers};
 use crate::media::names;
 use crate::own_titles::is_own;
 use crate::series::{Node, Nodes};
@@ -651,14 +651,22 @@ impl Library {
         has_failed
     }
 
-    /// The makers of a VN. This function does not store them.
-    pub async fn vn_makers(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
-        if !vndb::is_vn_id(vn_id) {
+    /// The makers of a VN, or the voice actors of an anime. This function does not store them.
+    pub async fn with_voices(&self, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+        let number = id.parse().ok().filter(|_| makers::has_cast(kind, id));
+        if number.is_none() && !(kind == "vn" && vndb::is_vn_id(id)) {
             return Ok(Arc::default());
         }
-        if let Some(makers) = self.makers.get(vn_id) {
+        if let Some(makers) = self.makers.get(id) {
             return Ok(makers);
         }
+        match number {
+            Some(number) => Ok(self.anilist_cast(number).await?.1),
+            None => self.vn_makers(id).await,
+        }
+    }
+
+    async fn vn_makers(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
         let found = self.sources.vn_makers(&[vn_id]).await?.pop();
         let makers = Arc::new(found.map(|(_, makers)| makers).unwrap_or_default());
         self.makers.set(vn_id.to_string(), makers.clone(), KEEP_DETAILS);
@@ -676,9 +684,16 @@ impl Library {
         if let Some(characters) = self.characters.get(id) {
             return Ok(characters);
         }
-        let characters = Arc::new(self.sources.anilist_characters(number).await?);
+        Ok(self.anilist_cast(number).await?.0)
+    }
+
+    /// The characters and the voice actors of a title of AniList. One request gives both.
+    async fn anilist_cast(&self, id: u32) -> Result<(Arc<Vec<Value>>, Arc<Vec<Value>>)> {
+        let (characters, voices) = self.sources.anilist_cast(id).await?;
+        let (characters, voices) = (Arc::new(characters), Arc::new(voices));
         self.characters.set(id.to_string(), characters.clone(), KEEP_DETAILS);
-        Ok(characters)
+        self.makers.set(id.to_string(), voices.clone(), KEEP_DETAILS);
+        Ok((characters, voices))
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

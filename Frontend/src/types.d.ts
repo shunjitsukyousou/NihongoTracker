@@ -666,7 +666,7 @@ export interface IHeardCharacter extends Pick<IVnCharacter, 'characterId' | 'nam
   titles: (TitleCard & { spoiler: number })[];
 }
 
-export interface IVnVoice {
+export interface ICharacterVoice {
   id: string;
   name: string;
   original: string | null;

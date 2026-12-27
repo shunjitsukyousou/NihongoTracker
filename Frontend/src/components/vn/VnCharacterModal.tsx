@@ -4,8 +4,8 @@ import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import DropdownSelect from '../ui/DropdownSelect';
 import CharacterAbout from '../characters/CharacterAbout';
+import CharacterVoices from '../characters/CharacterVoices';
 import VnRouteControls from './VnRouteControls';
-import VnVoices from './VnVoices';
 import { VnEndingsSection } from './VnEndings';
 import { vnRouteLabel } from '../../utils/vnRoutes';
 import { VN_ROUTE_TYPES, type VnRouteActions } from '../../hooks/useVnRoutes';
@@ -14,7 +14,7 @@ import type {
   IVnEnding,
   IVnEndingGroup,
   IVnRoute,
-  IVnVoice,
+  ICharacterVoice,
   VnRouteType,
 } from '../../types';
 import { ROUTE_TYPE_LABELS } from '../../constants/labels';
@@ -25,7 +25,7 @@ interface VnCharacterModalProps {
   routes: IVnRoute[];
   endings?: IVnEndingGroup;
   /** Undefined until VNDB answers, and for a character without a voice. */
-  voices?: IVnVoice[];
+  voices?: ICharacterVoice[];
   /** Open the ending list at once, when the user chose the ending badges */
   endingsOpen?: boolean;
   /** Open the ending form for this character. Set for signed-in users. */
@@ -64,7 +64,7 @@ export default function VnCharacterModal({
           {voices && voices.length > 0 && (
             <>
               <div className="divider my-0" />
-              <VnVoices voices={voices} showSpoilers={showSpoilers} blurAdult={blurAdult} />
+              <CharacterVoices voices={voices} showSpoilers={showSpoilers} blurAdult={blurAdult} />
             </>
           )}
 

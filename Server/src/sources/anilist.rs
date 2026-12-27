@@ -2,7 +2,7 @@
 use std::collections::HashSet;
 
 use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
-use reqwest::header;
+use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
 use super::{description, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources};
@@ -10,7 +10,7 @@ use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
 use crate::makers;
-use crate::media::card;
+use crate::media::{card, pick};
 use crate::series::Node;
 use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
@@ -77,6 +77,7 @@ const CHARACTER_FIELDS: &str = "
 fragment found on CharacterConnection {
   edges {
     role
+    voiceActors(sort: [RELEVANCE, ID]) { id name { full native } languageV2 }
     node {
       id
       name { full native }
@@ -295,34 +296,62 @@ fn about(raw: &str) -> String {
     plain.trim().chars().take(MAX_CHARACTER_DESCRIPTION).collect()
 }
 
-/// The characters of a title, as `vndb::convert_character` gives them. AniList marks no character as a
-/// spoiler, and it rates only the titles and not the images.
-pub fn characters(media: &Value) -> Vec<Value> {
+/// The characters of a title with their role.
+fn character_edges(media: &Value) -> impl Iterator<Item = &Value> {
     let pages = (1..=CHARACTER_PAGES).flat_map(|page| items(&media[format!("page{page}")]["edges"]));
-    let found = pages.filter(|edge| edge["node"].is_object()).map(|edge| {
-        let node = &edge["node"];
-        json!({
-            "characterId": format!("ac{}", node["id"]),
-            "name": text(&node["name"], "full").or(text(&node["name"], "native")).map(str::trim),
-            "original": text(&node["name"], "native").map(str::trim),
-            "image": node["image"]["large"],
-            "isAdultImage": media["isAdult"] == true,
-            "role": match edge["role"].as_str() {
-                Some("MAIN") => "primary",
-                Some("SUPPORTING") => "side",
-                _ => "appears",
-            },
-            "spoiler": 0,
-            "description": text(node, "description").map(about).filter(|about| !about.is_empty()),
-            "age": text(node, "age").map(|age| age.trim_end_matches('-')),
-            "height": null,
-            "birthMonth": node["dateOfBirth"]["month"],
-            "birthDay": node["dateOfBirth"]["day"],
-            "bloodType": node["bloodType"],
-        })
-    });
+    pages.filter(|edge| edge["node"].is_object())
+}
+
+/// A character of a title, as `vndb::convert_character` gives it. AniList marks no character as a
+/// spoiler, and it rates only the titles and not the images.
+fn character(media: &Value, edge: &Value) -> Value {
+    let node = &edge["node"];
+    json!({
+        "characterId": format!("ac{}", node["id"]),
+        "name": text(&node["name"], "full").or(text(&node["name"], "native")).map(str::trim),
+        "original": text(&node["name"], "native").map(str::trim),
+        "image": node["image"]["large"],
+        "isAdultImage": media["isAdult"] == true,
+        "role": match edge["role"].as_str() {
+            Some("MAIN") => "primary",
+            Some("SUPPORTING") => "side",
+            _ => "appears",
+        },
+        "spoiler": 0,
+        "description": text(node, "description").map(about).filter(|about| !about.is_empty()),
+        "age": text(node, "age").map(|age| age.trim_end_matches('-')),
+        "height": null,
+        "birthMonth": node["dateOfBirth"]["month"],
+        "birthDay": node["dateOfBirth"]["day"],
+        "bloodType": node["bloodType"],
+    })
+}
+
+pub fn characters(media: &Value) -> Vec<Value> {
     let mut seen = HashSet::new();
+    let found = character_edges(media).map(|edge| character(media, edge));
     found.filter(|character| seen.insert(character["characterId"].to_string())).collect()
+}
+
+/// The voice actors of a title in its original language, with their characters. AniList also has the ones
+/// of the dubs.
+pub fn voices(media: &Value) -> Vec<Value> {
+    let language = match original_language(media) {
+        Some("zh") => "Chinese",
+        Some("ko") => "Korean",
+        _ => "Japanese",
+    };
+    let mut found = Vec::new();
+    for edge in character_edges(media) {
+        for actor in items(&edge["voiceActors"]).filter(|actor| actor["languageV2"] == language) {
+            let names = &actor["name"];
+            let name = text(names, "full").or(text(names, "native")).unwrap_or_default();
+            let mut voice = makers::maker("voice", &staff_id(actor), name, text(names, "native").map(str::trim));
+            voice["characters"] = json!([pick(&character(media, edge), &makers::OF_CHARACTER)]);
+            makers::add(&mut found, voice);
+        }
+    }
+    found
 }
 
 /// The IDs start with `a`, so they never match the IDs of VNDB.
@@ -334,7 +363,7 @@ fn studio_id(node: &Value) -> String {
     format!("ast{}", node["id"])
 }
 
-/// The makers of a title for its record. AniList gives no voice actors in lists.
+/// The makers of a title for its record. AniList gives no voice actors in lists, so `voices` reads them.
 pub fn makers(media: &Value) -> Vec<Value> {
     let mut found = Vec::new();
     for studio in items(&media["studios"]["nodes"]).filter(|studio| studio["isAnimationStudio"] == true) {
@@ -455,15 +484,20 @@ impl Sources {
         Ok(items(&data["Page"]["media"]).map(|media| (media["id"].to_string(), makers(media))).collect())
     }
 
-    pub async fn anilist_characters(&self, id: u32) -> std::result::Result<Vec<Value>, Failure> {
+    /// The characters of a title, and its voice actors. AniList gives voice actors only when a request asks
+    /// for one title by its ID. It answers with the status 404 for an unknown one.
+    pub async fn anilist_cast(&self, id: u32) -> std::result::Result<(Vec<Value>, Vec<Value>), Failure> {
         let page = |page| format!("page{page}: characters(page: {page}, perPage: 25, sort: [ROLE, RELEVANCE, ID]) {{ ...found }}");
         let pages: Vec<String> = (1..=CHARACTER_PAGES).map(page).collect();
         let query = format!(
-            "query ($ids: [Int]) {{ Page(perPage: 1) {{ media(id_in: $ids) {{ isAdult {} }} }} }}{CHARACTER_FIELDS}",
+            "query ($id: Int) {{ Media(id: $id) {{ isAdult countryOfOrigin {} }} }}{CHARACTER_FIELDS}",
             pages.join(" ")
         );
-        let data = self.graphql(&query, json!({ "ids": [id] })).await?;
-        Ok(characters(&data["Page"]["media"][0]))
+        let media = match self.graphql(&query, json!({ "id": id })).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => Value::Null,
+            answer => answer?["Media"].take(),
+        };
+        Ok((characters(&media), voices(&media)))
     }
 
     /// Titles with their relations for the page of a series. Music videos are no titles of the app.
