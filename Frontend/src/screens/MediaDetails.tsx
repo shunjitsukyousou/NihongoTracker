@@ -620,7 +620,7 @@ function MediaDetails() {
         <div className="space-y-6">
           <section className="surface space-y-3 p-4 sm:p-5" aria-labelledby="title-numbers">
             <h2 id="title-numbers" className="text-xl font-semibold">{username}'s Stats</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+            <div className="grid grid-cols-2 gap-3 max-md:*:last:odd:col-span-2 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
               <NumberTile label="Total XP" value={numberWithCommas(totalXp || 0)} color="text-primary" />
               {totalTime > 0 && (
                 <NumberTile
@@ -733,9 +733,9 @@ function MediaDetails() {
                     Activity Chart
                   </h2>
 
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3" data-no-picture>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3" data-no-picture>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-base-content/70">
+                      <span className="hidden text-sm text-base-content/70 sm:inline">
                         Metric:
                       </span>
                       <div className="join">
@@ -745,7 +745,7 @@ function MediaDetails() {
                           }`}
                           onClick={() => setChartMetric('xp')}
                         >
-                          <Zap className="w-4 h-4" />
+                          <Zap className="hidden w-4 h-4 sm:block" />
                           XP
                         </button>
                         <button
@@ -756,14 +756,14 @@ function MediaDetails() {
                           }`}
                           onClick={() => setChartMetric('hours')}
                         >
-                          <Clock3 className="w-4 h-4" />
+                          <Clock3 className="hidden w-4 h-4 sm:block" />
                           Hours
                         </button>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-base-content/70">
+                      <span className="hidden text-sm text-base-content/70 sm:inline">
                         View:
                       </span>
                       <div className="join">
@@ -773,7 +773,7 @@ function MediaDetails() {
                           }`}
                           onClick={() => setChartView('line')}
                         >
-                          <LineChart className="w-4 h-4" />
+                          <LineChart className="hidden w-4 h-4 sm:block" />
                           Line
                         </button>
                         <button
@@ -782,7 +782,7 @@ function MediaDetails() {
                           }`}
                           onClick={() => setChartView('bar')}
                         >
-                          <BarChart3 className="w-4 h-4" />
+                          <BarChart3 className="hidden w-4 h-4 sm:block" />
                           Bar
                         </button>
                       </div>

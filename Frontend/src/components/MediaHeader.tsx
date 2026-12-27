@@ -587,7 +587,7 @@ export default function MediaHeader() {
         <div className="container mx-auto max-w-7xl px-4">
           <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] lg:grid-cols-[215px_1fr] gap-6">
             <div className="flex flex-col items-center md:items-start">
-              <div className="w-full max-w-[200px] md:w-full -mt-16 sm:-mt-24 md:-mt-32">
+              <div className="w-full max-w-[140px] sm:max-w-[200px] md:w-full -mt-16 sm:-mt-24 md:-mt-32">
                 {isLoadingMedia ? (
                   <div className="w-full aspect-[2/3] rounded-lg shadow-sm border-2 border-white/20 skeleton"></div>
                 ) : media?.contentImage ? (
