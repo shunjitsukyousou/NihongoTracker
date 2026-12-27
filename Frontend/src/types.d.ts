@@ -622,15 +622,19 @@ export interface IVnRoute {
   type: VnRouteType;
   spoiler: number;
   completedByMe: boolean;
+  createdAt: string;
   /** Totals of the logs that name the route. Null when no log names it. */
   stats: { chars: number; time: number; logs: number } | null;
 }
 
 export interface IVnRoutesResponse {
   characters: IVnCharacter[];
+  /** In the order to play them. */
   routes: IVnRoute[];
   /** Route of the viewer's most recent log of this VN. */
   myLastRouteId: string | null;
+  /** The first route in the order to play that is not finished. */
+  nextRouteId: string | null;
 }
 
 export type VnEndingKind = 'main' | 'good' | 'true' | 'normal' | 'bad' | 'harem' | 'other';

@@ -37,6 +37,11 @@ export async function updateVnRouteFn(
   return data;
 }
 
+export async function setVnRouteOrderFn(mediaId: string, routes: string[]): Promise<IVnRoutesResponse> {
+  const { data } = await api.put<IVnRoutesResponse>(`/vn-routes/media/${mediaId}/order`, { routes });
+  return data;
+}
+
 export async function setVnRouteCompletionFn(
   routeId: string,
   completed: boolean

@@ -105,3 +105,37 @@ async fn groups_endings_by_character() {
     assert_eq!(call(&app, "DELETE", &format!("/vn-routes/endings/{id}"), json!({})).await.0, 200);
     assert_eq!(get(&app, "/vn-routes/media/v1/endings").await["total"], 2);
 }
+
+#[tokio::test]
+async fn keeps_the_order_to_play() {
+    let (_sources, app) = online().await;
+    let mut ids = Vec::new();
+    for name in ["A", "B", "C"] {
+        ids.push(new_route(&app, json!({ "name": name, "type": "main" })).await);
+    }
+    let [a, b, c] = [&ids[0], &ids[1], &ids[2]];
+    let names = |list: &Value| -> Vec<String> {
+        list["routes"].as_array().unwrap().iter().map(|route| route["name"].as_str().unwrap().into()).collect()
+    };
+    let list = get(&app, "/vn-routes/media/v1").await;
+    assert_eq!((names(&list), &list["nextRouteId"]), (vec!["A".into(), "B".into(), "C".into()], &json!(a)));
+
+    let path = "/vn-routes/media/v1/order";
+    let (status, list) = call(&app, "PUT", path, json!({ "routes": [c, a, b] })).await;
+    assert_eq!((status, names(&list), &list["nextRouteId"]), (200, vec!["C".into(), "A".into(), "B".into()], &json!(c)));
+    let (_, list) = call(&app, "PUT", &format!("/vn-routes/{c}/completion"), json!({})).await;
+    assert_eq!(list["nextRouteId"], json!(a));
+
+    for wrong in [json!([c, a]), json!([c, a, a]), json!([c, a, "x"]), json!(null)] {
+        let (status, error) = call(&app, "PUT", path, json!({ "routes": wrong })).await;
+        assert_eq!((status, &error["code"]), (409, &json!("vnRoute.orderChanged")));
+    }
+    new_route(&app, json!({ "name": "D", "type": "main" })).await;
+    assert_eq!(names(&get(&app, "/vn-routes/media/v1").await), ["C", "A", "B", "D"], "a new route comes last");
+    for id in [a, b] {
+        call(&app, "PUT", &format!("/vn-routes/{id}/completion"), json!({})).await;
+    }
+    assert_eq!(call(&app, "DELETE", &format!("/vn-routes/{c}"), json!({})).await.0, 200);
+    let list = get(&app, "/vn-routes/media/v1").await;
+    assert_eq!((names(&list), &list["nextRouteId"]), (vec!["A".into(), "B".into(), "D".into()], &list["routes"][2]["_id"]));
+}

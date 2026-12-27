@@ -8,6 +8,7 @@ import {
   getVnEndingsFn,
   getVnRoutesFn,
   setVnRouteCompletionFn,
+  setVnRouteOrderFn,
   updateVnRouteFn,
 } from '../api/vnRoutesApi';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -15,6 +16,7 @@ import type {
   ICreateVnEndingPayload,
   ICreateVnRoutePayload,
   IVnRoute,
+  IVnRoutesResponse,
   VnRouteType,
 } from '../types';
 
@@ -77,7 +79,19 @@ export function useVnRoutes(mediaId: string | undefined) {
     onError,
   });
 
-  return { query, create, update, toggleCompletion, remove };
+  const reorder = useMutation({
+    mutationFn: (routes: IVnRoute[]) => setVnRouteOrderFn(mediaId as string, routes.map((route) => route._id)),
+    // The rows stay at their new places while the server saves them.
+    onMutate: (routes) =>
+      queryClient.setQueryData<IVnRoutesResponse>(queryKey, (current) => current && { ...current, routes }),
+    onSuccess: (result) => queryClient.setQueryData(queryKey, result),
+    onError: (error) => {
+      onError(error);
+      void refresh();
+    },
+  });
+
+  return { query, create, update, toggleCompletion, remove, reorder };
 }
 
 export type VnRouteActions = ReturnType<typeof useVnRoutes>;

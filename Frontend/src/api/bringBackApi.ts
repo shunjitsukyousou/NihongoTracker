@@ -28,6 +28,8 @@ export interface BackupRoute {
   type: VnRouteType;
   spoiler?: number | null;
   completed?: boolean | null;
+  /** The place in the order to play, from 0. */
+  order?: number | null;
 }
 
 export interface TitleRef {
