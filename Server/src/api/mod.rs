@@ -622,6 +622,7 @@ fn api() -> Router<App> {
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/export/csv", get(transfer::export_csv))
+        .route("/users/export/titles", get(transfer::export_titles))
         .route("/users/me/immersion-presence", put(devices::share_presence))
         .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))

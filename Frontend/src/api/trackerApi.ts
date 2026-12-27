@@ -455,6 +455,10 @@ export async function exportLogsCSVFn() {
   return data;
 }
 
+export async function exportTitlesCSVFn() {
+  return (await api.get<Blob>('users/export/titles', { responseType: 'blob' })).data;
+}
+
 interface IDashboardHours {
   currentMonth: {
     totalTime: number;

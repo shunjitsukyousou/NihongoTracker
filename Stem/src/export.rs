@@ -1,9 +1,9 @@
-//! The CSV export: one file with the logs, and one with all tries of the exercises.
+//! The CSV export: files with the logs, all tries of the exercises, and the resources.
 use std::collections::{BTreeSet, HashMap};
 
 use crate::error::{Error, Result};
 use crate::exercises::{self, Tried};
-use crate::logs;
+use crate::{logs, resources};
 use crate::model::{date_text, Exercise, Log, Outcome};
 use crate::store::Store;
 use crate::topics::Tree;
@@ -17,6 +17,11 @@ const LOG_HEADERS: [&str; 18] = [
 const TRY_HEADERS: [&str; 17] = [
     "date", "resource", "section", "number", "text", "subjects", "topics", "difficulty", "result", "source", "seconds",
     "xp", "unsure", "retired", "note", "cause", "problem",
+];
+
+const RESOURCE_HEADERS: [&str; 13] = [
+    "title", "kind", "authors", "status", "level", "subjects", "topics", "minutes", "logs", "firstLog", "lastLog",
+    "finishedAt", "link",
 ];
 
 fn text<T: ToString>(value: Option<T>) -> String {
@@ -143,4 +148,30 @@ pub fn try_file(store: &Store) -> Result<String> {
         ]
     };
     write(TRY_HEADERS, tries.into_iter().map(row))
+}
+
+/// The resources in the order of their page.
+pub fn resource_file(store: &Store) -> Result<String> {
+    let tree = Tree::new(store.topics());
+    let row = |view: crate::views::ResourceView| {
+        let first = store.logs().values().filter(|log| log.resource_id.as_ref() == Some(&view.id)).map(|log| log.date).min();
+        let finished = store.resources().get(&view.id).filter(|_| view.status == "finished").and_then(|resource| resource.finished_at);
+        let [subjects, topics] = topic_names(store, &tree, &tree.with_above(&view.topics));
+        [
+            view.title,
+            view.kind,
+            view.authors.join(";"),
+            view.status,
+            view.level.to_string(),
+            subjects,
+            topics,
+            text(Some(view.minutes).filter(|minutes| *minutes > 0.0)),
+            view.logs.to_string(),
+            text(first.as_ref().map(date_text)),
+            text(view.last_log_at),
+            text(finished.as_ref().map(date_text)),
+            text(view.link),
+        ]
+    };
+    write(RESOURCE_HEADERS, resources::list(store).into_iter().map(row))
 }
