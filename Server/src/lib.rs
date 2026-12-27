@@ -23,6 +23,7 @@ pub mod digest;
 pub mod disk;
 pub mod error;
 pub mod expiring;
+pub mod favorite_characters;
 pub mod forecasts;
 pub mod foreground;
 pub mod game_folders;

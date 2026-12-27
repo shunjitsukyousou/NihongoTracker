@@ -83,3 +83,35 @@ async fn forgets_the_makers_with_the_last_log() {
     state.repair().await;
     assert_eq!(state.store().documents(Kind::TitleMakers).count(), 1);
 }
+
+#[tokio::test]
+async fn finds_the_other_characters_of_a_voice() {
+    let (sources, state, app) = start().await;
+    const VOICES: &str = "/media/vn/v1/voices";
+    let others = |heard: &Value, character: &str| -> Vec<(String, Vec<(String, i64)>)> {
+        let title = |title: &Value| (title["mediaId"].as_str().unwrap().to_string(), title["spoiler"].as_i64().unwrap());
+        let roles = heard[character][0]["others"].as_array().unwrap().iter();
+        roles.map(|role| (role["name"].as_str().unwrap().into(), role["titles"].as_array().unwrap().iter().map(title).collect())).collect()
+    };
+    let heard = get(&app, VOICES).await;
+    assert_eq!((&heard["c1"][0]["original"], others(&heard, "c1")), (&json!("声"), vec![]), "a VN without a log shows its actors");
+    assert_eq!(state.store().documents(Kind::TitleMakers).count(), 0, "but the app saves nothing");
+
+    add(&app, json!({ "type": "vn", "time": 30, "mediaId": "v2" })).await;
+    state.repair().await;
+    sources.take("/");
+    let heard = get(&app, VOICES).await;
+    assert_eq!(sources.take("/"), 0, "the answer stays in memory");
+    let of_v2 = |spoiler| vec![("v2".to_string(), spoiler)];
+    let (c1, c3, c4) = (("c1".to_string(), of_v2(0)), ("c3".to_string(), of_v2(0)), ("c4".to_string(), of_v2(2)));
+    assert_eq!(others(&heard, "c1"), [c3.clone(), c4.clone()], "not the same character, and a spoiler has its mark");
+    assert_eq!(others(&heard, "c2"), [c1, c3, c4]);
+
+    add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v1" })).await;
+    state.repair().await;
+    let heard = get(&app, "/media/vn/v2/voices").await;
+    assert_eq!(others(&heard, "c3"), [("c1".into(), vec![("v1".into(), 0)]), ("c2".into(), vec![("v1".into(), 0)])]);
+    assert_eq!(get(&app, "/media/vn/own-1/voices").await, json!({}));
+    sources.set_down(true);
+    assert_eq!(call(&app, "GET", "/media/vn/v7/voices", Value::Null).await.0, 502);
+}

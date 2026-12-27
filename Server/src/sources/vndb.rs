@@ -9,7 +9,7 @@ use crate::languages;
 use crate::makers;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
-use crate::media::card;
+use crate::media::{card, pick};
 use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES};
 use crate::xp::round;
 
@@ -22,7 +22,9 @@ const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,alia
     developers.name,staff.id,staff.name,staff.role";
 const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
 const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,developers.id,developers.name,\
-    developers.original,va.staff.id,va.staff.name,va.staff.original";
+    developers.original,va.staff.id,va.staff.name,va.staff.original,va.character.id,va.character.name,\
+    va.character.original,va.character.image.url,va.character.image.sexual,va.character.image.votecount,\
+    va.character.vns.id,va.character.vns.role,va.character.vns.spoiler";
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
 const SEARCH_RESULTS: usize = 20;
@@ -30,7 +32,7 @@ pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
 const CHARACTER_PAGES: usize = 5;
 const MAX_SCREENSHOTS: usize = 12;
-const MAX_CHARACTER_DESCRIPTION: usize = 5000;
+pub const MAX_CHARACTER_DESCRIPTION: usize = 5000;
 /// Browse shows VNs of these languages only when they are the original language. Many Japanese VNs
 /// have a Chinese translation, and they would hide the Chinese VNs.
 const ORIGINAL_ONLY: [&str; 1] = ["zh"];
@@ -198,10 +200,11 @@ fn person(value: &Value) -> Feature {
 /// The makers of a VN for its record.
 pub fn makers(vn: &Value) -> Vec<Value> {
     let mut found = Vec::new();
-    let mut add = |role: &str, value: &Value| {
+    let maker = |role: &str, value: &Value| {
         let field = |name: &str| value[name].as_str().unwrap_or_default();
-        makers::add(&mut found, makers::maker(role, field("id"), field("name"), value["original"].as_str()));
+        makers::maker(role, field("id"), field("name"), value["original"].as_str())
     };
+    let mut add = |role: &str, value: &Value| makers::add(&mut found, maker(role, value));
     items(&vn["developers"]).for_each(|studio| add("studio", studio));
     for member in items(&vn["staff"]) {
         match member["role"].as_str() {
@@ -210,7 +213,15 @@ pub fn makers(vn: &Value) -> Vec<Value> {
             _ => {}
         }
     }
-    items(&vn["va"]).for_each(|voice| add("voice", &voice["staff"]));
+    for voice in items(&vn["va"]) {
+        let mut actor = maker("voice", &voice["staff"]);
+        let character = convert_character(&voice["character"], vn["id"].as_str().unwrap_or_default());
+        let character = character.map(|character| {
+            pick(&character, &["characterId", "name", "original", "image", "isAdultImage", "spoiler"])
+        });
+        actor["characters"] = character.into_iter().collect();
+        makers::add(&mut found, actor);
+    }
     found
 }
 

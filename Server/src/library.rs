@@ -102,6 +102,8 @@ pub struct Library {
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     related: Expiring<Related>,
+    /// The makers of VNs that the owner did not log.
+    makers: Expiring<Arc<Vec<Value>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
@@ -208,6 +210,7 @@ impl Library {
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             related: Expiring::new(MAX_ENTRIES),
+            makers: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }
@@ -595,6 +598,36 @@ impl Library {
         };
         self.related.set(key, related.clone(), KEEP_DETAILS);
         Ok(related)
+    }
+
+    /// The makers of a VN. This function does not store them.
+    pub async fn vn_makers(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
+        if !vndb::is_vn_id(vn_id) {
+            return Ok(Arc::default());
+        }
+        if let Some(makers) = self.makers.get(vn_id) {
+            return Ok(makers);
+        }
+        let found = self.sources.vn_makers(&[vn_id]).await?.pop();
+        let makers = Arc::new(found.map(|(_, makers)| makers).unwrap_or_default());
+        self.makers.set(vn_id.to_string(), makers.clone(), KEEP_DETAILS);
+        Ok(makers)
+    }
+
+    /// The characters of a title. Only VNDB and AniList have them.
+    pub async fn characters_of(&self, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+        if kind == "vn" {
+            return self.characters(id).await;
+        }
+        let number = id.parse().ok().filter(|_| ["anime", "movie", "manga", "light-novel"].contains(&kind));
+        let Some(number) = number else { return Ok(Arc::default()) };
+        // AniList has one series of IDs for all its types, and an ID of VNDB starts with a letter.
+        if let Some(characters) = self.characters.get(id) {
+            return Ok(characters);
+        }
+        let characters = Arc::new(self.sources.anilist_characters(number).await?);
+        self.characters.set(id.to_string(), characters.clone(), KEEP_DETAILS);
+        Ok(characters)
     }
 
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {

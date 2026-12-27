@@ -2,6 +2,7 @@ export type ProfileWidgetId =
   | 'profileStats'
   | 'about'
   | 'favorites'
+  | 'favoriteCharacters'
   | 'currentMedia'
   | 'progressStats'
   | 'immersionActivity'
@@ -651,11 +652,25 @@ export interface IVnCharacter {
   spoiler: number;
   /** Plain text that can contain `[spoiler]` tags. */
   description: string | null;
-  age: number | null;
+  /** AniList also has ages such as `17-18`. */
+  age: number | string | null;
   height: number | null;
   birthMonth: number | null;
   birthDay: number | null;
   bloodType: string | null;
+}
+
+/** Another character of a voice actor, in the titles that the owner logged. */
+export interface IHeardCharacter extends Pick<IVnCharacter, 'characterId' | 'name' | 'original' | 'image' | 'isAdultImage'> {
+  /** `spoiler` is the spoiler level of the character in this title. */
+  titles: (TitleCard & { spoiler: number })[];
+}
+
+export interface IVnVoice {
+  id: string;
+  name: string;
+  original: string | null;
+  others: IHeardCharacter[];
 }
 
 export interface IVnRoute {
@@ -1450,6 +1465,20 @@ export interface IMediaListEntry {
   media: IMediaDocument | null;
 }
 
+/** A character that the owner pinned to the profile. */
+export interface IFavoriteCharacter {
+  characterId: string;
+  name: string;
+  original: string | null;
+  image: string | null;
+  isAdultImage: boolean;
+  mediaId: string;
+  mediaType: MediaListMediaType;
+  addedAt: string;
+  note?: string;
+  /** Null when no source has the title. */
+  media: IMediaDocument | null;
+}
 export interface IFavoriteEntry {
   mediaId: string;
   mediaType: MediaListMediaType;
