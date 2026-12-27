@@ -648,6 +648,8 @@ fn api() -> Router<App> {
         .route("/users/{name}/immersionlist/stats", get(statistics::immersion_list_stats))
         .route("/users/media/status", post(media::set_status))
         .route("/users/media/{type}/{id}", delete(media::unlist))
+        .route("/users/up-next", get(media::up_next).put(media::save_up_next))
+        .route("/users/up-next/skip", post(media::skip_up_next))
         .route("/users/media/{type}/{id}/score", put(media::set_score))
         .route("/users/media/{type}/{id}/keep", post(media::keep_title))
         .route(

@@ -4,6 +4,7 @@ import { useStudyScope } from '../../store/studyScope';
 import { plural } from '../../utils/plural';
 import { LOG_SESSION } from '../../utils/smallWindow';
 import DetectedGames from '../programs/DetectedGames';
+import StartNext from './StartNext';
 import UnloggedTime from './UnloggedTime';
 
 /** What waits for the user. Nothing shows when nothing waits. */
@@ -15,6 +16,7 @@ export default function WaitingRow() {
       {scope !== 'languages' && <DueReviews />}
       {(scope !== 'stem' || params.has(LOG_SESSION)) && <UnloggedTime />}
       {scope !== 'stem' && <DetectedGames />}
+      {scope !== 'stem' && <StartNext />}
     </div>
   );
 }

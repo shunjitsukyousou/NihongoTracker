@@ -39,6 +39,7 @@ mod study_day;
 mod texthooker;
 mod title_update;
 mod transfer;
+mod up_next;
 mod uploads;
 mod vn_routes;
 mod whats_new;

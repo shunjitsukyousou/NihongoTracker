@@ -7,6 +7,7 @@ use axum::extract::{Path, RawQuery, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use chrono::Utc;
 use futures_util::future::join_all;
 use serde_json::{json, Value};
 
@@ -21,7 +22,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, up_next, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -444,6 +445,19 @@ pub async fn set_status(State(app): State<App>, Body(body): Body) -> Result<Json
 pub async fn keep_title(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
     Ok(Json(status::keep(&mut app.store(), &kind, &id)?))
+}
+
+pub async fn up_next(State(app): State<App>) -> Json<Value> {
+    Json(up_next::report(&app.store(), Utc::now()))
+}
+
+pub async fn save_up_next(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(json!({ "titles": up_next::save(&mut app.store(), &body)? })))
+}
+
+pub async fn skip_up_next(State(app): State<App>) -> Result<StatusCode> {
+    up_next::skip(&mut app.store(), Utc::now())?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn set_score(
