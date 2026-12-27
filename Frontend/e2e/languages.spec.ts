@@ -102,3 +102,29 @@ test('shows Chinese titles in a Chinese font', async ({ page, request }) => {
   await expect(heading).toHaveAttribute('lang', 'zh');
   expect(await fontOf(heading)).toContain('Microsoft YaHei');
 });
+
+test('shows the languages beside each other', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', time: 60, chars: 9000, description: '物語' });
+  await addLog(request, { type: 'audio', time: 60, description: 'Japanese podcast' });
+  await page.goto('/user/learner/stats?tab=languages');
+  const tabs = page.getByRole('group', { name: 'Part of the statistics' });
+  // One language has nothing beside it.
+  await expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: 'Languages' })).toHaveCount(0);
+
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  await addLog(request, { type: 'book', time: 40, chars: 4000, description: '书', language: 'zh' });
+  await page.goto('/user/learner/stats?tab=languages');
+  const table = page.getByRole('table', { name: 'Numbers of the languages' });
+  const row = (name: string) => table.getByRole('row', { name: new RegExp(`^${name} \\d`) }).getByRole('cell');
+  await expect(table.getByRole('columnheader')).toHaveText(['Japanese', 'Chinese']);
+  await expect(row('Time')).toHaveText(['2 h', '40 min']);
+  await expect(row('Part of the time')).toHaveText(['75%', '25%']);
+  await expect(row('Characters per hour')).toHaveText(['9,000', '6,000']);
+  await expect(page.getByRole('table', { name: 'Levels of the languages' }).getByRole('row')).toHaveCount(5);
+  await expect(page.getByRole('img', { name: 'Time in Japanese and Chinese by date' }).locator('canvas')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Audio' }).click();
+  await expect(row('Part of the time')).toHaveText(['100%', '0%']);
+});

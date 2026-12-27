@@ -8,6 +8,7 @@ import InsightsSection from '../components/insights/InsightsSection';
 import PeriodPicker from '../components/PeriodPicker';
 import StatsFilters from '../components/stats/StatsFilters';
 import StatsGenres from '../components/stats/StatsGenres';
+import StatsLanguages from '../components/stats/StatsLanguages';
 import StatsMakers from '../components/stats/StatsMakers';
 import StatsOverview from '../components/stats/StatsOverview';
 import StatsReading from '../components/stats/StatsReading';
@@ -21,6 +22,7 @@ import Button from '../components/ui/Button';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { usePeriod } from '../hooks/usePeriod';
+import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import { useTimezone } from '../hooks/useTimezone';
 import { useAddressFilters } from '../stem/useAddressFilters';
 import { useStatsLanguage } from '../store/statsLanguage';
@@ -37,6 +39,7 @@ const TABS = [
   { id: 'genres', label: 'Genres' },
   { id: 'makers', label: 'Makers' },
   { id: 'timeline', label: 'Timeline' },
+  { id: 'languages', label: 'Languages' },
   { id: 'years', label: 'Years' },
   { id: 'list', label: 'Immersion list', shortLabel: 'List' },
   { id: 'insights', label: 'Insights' },
@@ -46,7 +49,9 @@ const TABS = [
 export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolean }) {
   const { username } = useOutletContext<OutletProfileContextType>();
   const { params, set } = useAddressFilters();
-  const tab = TABS.find(({ id }) => id === params.get('tab'))?.id ?? 'overview';
+  const hasLanguages = useImmersionLanguages().length > 1;
+  const tabs = TABS.filter(({ id }) => id !== 'languages' || hasLanguages);
+  const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'overview';
   const [filters, setFilters] = useState(NO_FILTERS);
   const [showsFilters, setShowsFilters] = useState(false);
   const { today, period, range, typed, setPeriod } = usePeriod();
@@ -59,6 +64,8 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const language = titles.length ? undefined : chosenLanguage;
   /** The years, the list, and the insights have no period and no filters. */
   const hasFilters = !['years', 'list', 'insights'].includes(tab);
+  /** This tab shows all languages beside each other. */
+  const hasLanguage = tab !== 'languages';
   const hasReport = tab === 'overview' || tab === 'reading';
   const shares = {
     titles: titles.join(',') || undefined,
@@ -102,7 +109,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   };
   return (
     <div className="space-y-5">
-      <StatsTabs tabs={TABS} tab={tab} onChange={(id) => set('tab', id === 'overview' ? null : id)} />
+      <StatsTabs tabs={tabs} tab={tab} onChange={(id) => set('tab', id === 'overview' ? null : id)} />
       {(hasChoices || hasFilters) && (
         <div className="flex flex-wrap items-center gap-2">
           {hasFilters && hasChoices && <PeriodPicker asButtons period={period} range={typed} onChange={setPeriod} />}
@@ -118,7 +125,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
               Titles{titles.length > 0 && ` (${titles.length})`}
             </Button>
           )}
-          {hasChoices && (!titles.length || !hasFilters) && <StatsLanguageSwitcher className="sm:ml-auto" />}
+          {hasChoices && hasLanguage && (!titles.length || !hasFilters) && <StatsLanguageSwitcher className="sm:ml-auto" />}
         </div>
       )}
       {hasFilters && <ChosenTitles keys={titles} onChange={setTitles} />}
@@ -167,6 +174,15 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
       )}
       {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
       {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
+      {tab === 'languages' && (
+        <StatsLanguages
+          username={username}
+          request={{ timezone, dayStartHour, ...shares, start: wanted.from, end: wanted.to }}
+          types={filters.types}
+          range={range}
+          today={today}
+        />
+      )}
       {tab === 'years' && <YearRace scope={hasChoices ? 'languages' : 'both'} />}
       {tab === 'insights' && <InsightsSection />}
       {tab === 'list' && <ImmersionListStats username={username} />}
