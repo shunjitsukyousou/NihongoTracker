@@ -14,6 +14,8 @@ export interface IAnkiDeck {
   name: string;
   language: string;
   loggedUntil: number;
+  /** The field that has the word on the cards. Without it, the deck gives no known words. */
+  wordField?: string | null;
   createdAt: string;
   /** Null while Anki does not answer. */
   found: boolean | null;
@@ -54,4 +56,37 @@ export async function updateAnkiDeckFn(
 
 export async function detachAnkiDeckFn(id: string): Promise<void> {
   await api.delete(`anki/decks/${id}`);
+}
+
+export interface IAnkiFields {
+  fields: { name: string; example: string }[];
+  /** The field that probably has the word. */
+  suggested: string | null;
+}
+
+export interface IKnownWords {
+  /** True when a Japanese deck has a word field. */
+  isOn: boolean;
+  words: number;
+  readAt: string | null;
+  /** The titles with an estimate. */
+  titles: number;
+  /** The titles whose words the app did not read yet. */
+  waiting: number;
+}
+
+export async function getAnkiFieldsFn(id: string): Promise<IAnkiFields> {
+  const { data } = await api.get<IAnkiFields>(`anki/decks/${id}/fields`);
+  return data;
+}
+
+export async function getKnownWordsFn(): Promise<IKnownWords> {
+  const { data } = await api.get<IKnownWords>('anki/words');
+  return data;
+}
+
+/** Saves the field and reads the words again, which can take some seconds. */
+export async function chooseWordFieldFn(id: string, field: string | null): Promise<IKnownWords> {
+  const { data } = await api.put<IKnownWords>(`anki/decks/${id}/words`, { field });
+  return data;
 }

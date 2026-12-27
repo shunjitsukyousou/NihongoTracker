@@ -854,6 +854,8 @@ export interface IMediaDocument {
   quietSince?: string | null;
   /** The score of the owner, from 1 to 10. */
   score?: number | null;
+  /** The estimated percentage of the words that the owner knows, from the Anki cards. */
+  knownWords?: number | null;
   isCompleted?: boolean;
   completedAt?: string | Date | null;
   autoCompleteSuppressed?: boolean;
@@ -1003,9 +1005,12 @@ export interface youtubeChannelInfo {
   channelDescription: string;
 }
 
+/** What a goal counts. `titles` are finished titles. */
+export type GoalType = 'time' | 'chars' | 'episodes' | 'pages' | 'titles';
+
 export interface IDailyGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1054,7 +1059,7 @@ export type GoalMediaType =
 
 export interface ILongTermGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1071,7 +1076,7 @@ export interface ILongTermGoal {
 export interface ILongTermGoalProgress {
   goalId: string;
   totalProgress: number; // Current total progress
-  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal
+  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal, below 1 only for titles
   remainingDays: number;
   remainingTarget: number;
   isOnTrack: boolean; // Whether current pace will meet the goal
@@ -1208,6 +1213,7 @@ export type NotificationType =
   | 'goal_completed'
   | 'streak_lost'
   | 'insights_digest'
+  | 'new_release'
   | 'system';
 
 export type NotificationSectionType = 'activity';

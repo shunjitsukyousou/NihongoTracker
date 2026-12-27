@@ -1,11 +1,12 @@
 //! The status of a title in the immersion list. Logs start a title and can complete it.
 //! A repeat (a rewatch or a reread) is a new pass of the title, and each log keeps its pass.
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log};
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
@@ -85,6 +86,12 @@ pub fn finished_titles(store: &Store) -> impl Iterator<Item = Finished<'_>> {
     })
 }
 
+/// The types and the IDs of the titles with a log in a language.
+pub fn titles_in<'a>(store: &'a Store, language: &str) -> HashSet<(&'a str, &'a str)> {
+    let logs = store.logs().filter(|log| languages::of_log(log) == language);
+    logs.filter_map(|log| Some((log.kind.as_str(), log.media_id.as_deref()?))).collect()
+}
+
 fn earlier_passes(status: &Value) -> i64 {
     status["finished"].as_array().map_or(0, |finished| finished.len() as i64)
 }
@@ -160,7 +167,7 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
     let mut status = saved.unwrap_or_else(|| new_status(&log.user, kind, id));
     status["hiddenFromList"] = json!(false);
     // A YouTube channel has no status. Its record only keeps it in the list.
-    if kind != "video" && status["status"].is_null() && status["completed"] != true {
+    if kind != "video" && (status["status"].is_null() || status["status"] == "planning") && status["completed"] != true {
         status["status"] = json!("in_progress");
     }
     let pass = pass_of(Some(&status));
@@ -267,6 +274,9 @@ pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, d
     let completed = wanted == Some("completed");
     let saved = store.document(Kind::MediaStatus, &key(kind, media_id)).cloned();
     let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), kind, media_id));
+    if wanted == Some("planning") && status["status"] != "planning" {
+        status["plannedAt"] = json!(date_text(&Utc::now()));
+    }
     status["status"] = json!(wanted);
     status["completed"] = json!(completed);
     status["completedAt"] = json!(completed.then(|| date_text(&date)));

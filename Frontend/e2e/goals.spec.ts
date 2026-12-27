@@ -144,3 +144,61 @@ test('adds a combined goal, and both sides move it', async ({ page, request }) =
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(goals).toContainText('No goals for languages and STEM together yet');
 });
+
+test('counts finished titles for a goal of the year, also a finished reread', async ({ page, request }) => {
+  const read = (mediaId: string, chars: number) =>
+    addLog(request, { type: 'vn', chars, time: 60, mediaId, mediaData: { contentTitleNative: `本${mediaId}`, characters: 1000 } });
+  await read('v1', 1000);
+  await read('v2', 400);
+
+  await page.goto('/user/learner/goals');
+  await page.getByRole('button', { name: 'Languages', exact: true }).click();
+  await page.getByRole('button', { name: 'Create goal' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Manage Goals' }) });
+  await form.getByRole('button', { name: 'Add Goal' }).click();
+  const field = (name: string) => form.getByRole('group', { name, exact: true });
+  const select = async (name: string, option: string) => {
+    await field(name).getByRole('button').click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  await select('Goal Duration', 'Custom Period Goal');
+  await select('Media Type', 'Audio');
+  await select('Goal Type', 'Finished titles');
+  // Nobody finishes a podcast, so the form goes back to all types and does not offer it.
+  await expect(field('Media Type').getByRole('button')).toHaveText('All Media Types');
+  await field('Media Type').getByRole('button').click();
+  await expect(page.getByRole('option', { name: 'Audio', exact: true })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Visual Novel', exact: true }).click();
+  await expect(field('Total Target').getByRole('spinbutton')).toHaveValue('12');
+  await form.getByRole('button', { name: 'This Year' }).click();
+  await expect(field('Start Date').getByRole('textbox')).toHaveValue(/-01-01$/);
+  // The last days of a year would need more than one title each day.
+  await field('Target Date').getByRole('textbox').fill(`${new Date().getFullYear() + 1}-12-31`);
+  await field('Target Date').getByRole('textbox').press('Tab');
+  await form.getByRole('button', { name: 'Create Custom Period Goal' }).click();
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+
+  const goal = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Finish 12 titles' }) }).last();
+  await expect(goal).toContainText('Visual Novel');
+  await expect(goal).toContainText('1/ 12 titles');
+  await expect(goal).toContainText(/One title every \d+ days to finish in time/);
+
+  // A status that the owner sets by hand moves the goal without a reload of the page.
+  await page.getByRole('link', { name: 'Immersion List' }).click();
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.getByRole('table', { name: 'All titles' }).getByRole('link', { name: '本v2' }).click();
+  await page.getByRole('button', { name: 'In progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Completed', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Finished' }).getByRole('button', { name: 'Close' }).click();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Goals', exact: true }).click();
+  await expect(goal).toContainText('2/ 12 titles');
+
+  await request.post('/api/users/media/vn/v1/repeat');
+  await read('v1', 1000);
+  await page.reload();
+  await expect(goal).toContainText('3/ 12 titles');
+
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('No goals yet');
+});

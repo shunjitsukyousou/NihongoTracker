@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IMediaDocument } from '../types';
-import { DEFAULT_LIST_SORT, LIST_COLUMN_IDS, listSortText, nextListSort, parseListSort, sortTitles } from './listTable';
+import { DEFAULT_LIST_SORT, LIST_COLUMN_IDS, listSortText, nextListSort, parseListSort, shownColumns, sortTitles } from './listTable';
 
 const title = (name: string, values: Partial<IMediaDocument> = {}): IMediaDocument => ({
   contentId: name,
@@ -10,6 +10,14 @@ const title = (name: string, values: Partial<IMediaDocument> = {}): IMediaDocume
   ...values,
 });
 const names = (media: IMediaDocument[]) => media.map((item) => item.contentId);
+
+describe('shownColumns', () => {
+  it('shows the known words only when a title has them', () => {
+    expect(shownColumns([title('a')], 'title')).not.toContain('known');
+    expect(shownColumns([title('a')], 'known')).toContain('known');
+    expect(shownColumns([title('a'), title('b', { knownWords: 0 })], 'title')).toContain('known');
+  });
+});
 
 describe('sortTitles', () => {
   const list = [

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { checkAnki, checkBackup, checkBackupCopy, checkCovers, checkPhone, checkSource, checkSync } from './checkUp';
+import { checkAnki, checkBackup, checkBackupCopy, checkCovers, checkKnownWords, checkPhone, checkReleases, checkSource, checkSync } from './checkUp';
 
 const same = (text: string) => text;
 const sync = { connected: true, repository: 'me/data', lastSyncAt: 'today', lastError: null, pending: 0, syncing: false };
@@ -21,6 +21,20 @@ test('a failed copy of the backup is a problem of its own', () => {
   expect(checkBackupCopy({ ...copy, problem: 'The folder is not there' }, same)).toMatchObject({
     state: 'problem', text: 'The folder is not there. The newest copy is from 2026-12-20.',
   });
+});
+
+test('says how far the estimates of known words are', () => {
+  const report = { isOn: true, words: 1200, readAt: 'today', titles: 1, waiting: 0 };
+  expect(checkKnownWords({ ...report, isOn: false }, same).state).toBe('off');
+  expect(checkKnownWords({ ...report, readAt: null }, same).text).toBe('The app reads the words when Anki is open.');
+  expect(checkKnownWords(report, same).text).toBe('1200 known words from Anki, last read today. 1 title has an estimate.');
+  expect(checkKnownWords({ ...report, waiting: 3 }, same).text).toContain('The app still reads 3 from Jiten, slowly.');
+});
+
+test('says how many releases are still to come', () => {
+  expect(checkReleases({ watched: 0, waiting: 0, checkedAt: null }, same).state).toBe('off');
+  expect(checkReleases({ watched: 4, waiting: 0, checkedAt: null }, same).state).toBe('ok');
+  expect(checkReleases({ watched: 4, waiting: 1, checkedAt: 'today' }, same).text).toBe('1 sequel or season is not out yet. Last check: today.');
 });
 
 test('counts the covers on the computer', () => {

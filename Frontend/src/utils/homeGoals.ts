@@ -3,7 +3,7 @@ import { minutesText } from '../stem/labels';
 import type { StemGoal } from '../stem/types';
 import type { IDailyGoalsResponse, ILongTermGoal } from '../types';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { goalTimeframePace } from './goalPace';
+import { daysPerTitle, goalTimeframePace } from './goalPace';
 import { languageName } from './immersionLanguages';
 import { numberText } from './numberText';
 import { plural } from './plural';
@@ -28,7 +28,7 @@ interface HomeGoalSources {
   topicName: (id: string) => string | undefined;
 }
 
-type Unit = 'minutes' | 'exercises' | 'chars' | 'episodes' | 'pages';
+type Unit = 'minutes' | 'exercises' | 'chars' | 'episodes' | 'pages' | 'titles';
 
 function amounts(unit: Unit, progress: number, target: number): Pick<HomeGoal, 'text' | 'percent'> {
   const percent = Math.min(100, (progress / target) * 100);
@@ -38,12 +38,13 @@ function amounts(unit: Unit, progress: number, target: number): Pick<HomeGoal, '
     chars: plural(target, 'character', 'characters'),
     episodes: plural(target, 'episode', 'episodes'),
     pages: plural(target, 'page', 'pages'),
+    titles: plural(target, 'title', 'titles'),
   };
   return { text: `${numberText(progress)} of ${numberText(target)} ${names[unit]}`, percent };
 }
 
-const immersionName = ({ mediaType, language }: { mediaType?: keyof typeof MEDIA_TYPE_LABELS | null; language?: string | null }) =>
-  [mediaType ? MEDIA_TYPE_LABELS[mediaType] : 'Immersion', language && languageName(language)].filter(Boolean).join(', ');
+const immersionName = ({ type, mediaType, language }: Pick<ILongTermGoal, 'type' | 'mediaType' | 'language'>) =>
+  [mediaType ? MEDIA_TYPE_LABELS[mediaType] : type === 'titles' ? 'Finished titles' : 'Immersion', language && languageName(language)].filter(Boolean).join(', ');
 
 function goalsOf(period: 'daily' | 'weekly', { study = [], immersion, longTerm = [], stem = [], language, topicName }: HomeGoalSources): HomeGoal[] {
   const counts = (goal: { language?: string | null }) => !language || !goal.language || goal.language === language;
@@ -65,6 +66,8 @@ function goalsOf(period: 'daily' | 'weekly', { study = [], immersion, longTerm =
   const long = longTerm.flatMap((goal): HomeGoal[] => {
     const { progress } = goal;
     if (!goal.isActive || goal.displayTimeframe !== period || !progress || !counts(goal)) return [];
+    // A goal such as 12 titles in a year asks for no title today.
+    if (daysPerTitle(progress) !== null) return [];
     const done = (period === 'daily' ? progress.progressToday : progress.progressThisWeek) ?? 0;
     const pace = goalTimeframePace({ ...progress, totalTarget: goal.totalTarget, timeframeProgress: done });
     if (pace.completed || pace.requirement <= 0) return [];

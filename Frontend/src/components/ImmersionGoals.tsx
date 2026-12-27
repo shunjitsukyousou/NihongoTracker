@@ -9,12 +9,13 @@ import {
   deleteLongTermGoalFn
 } from '../api/trackerApi';
 import { ILongTermGoal } from '../types';
-import { goalMediaTypes } from '../utils/goalMediaTypes';
+import { mediaTypesForGoal } from '../utils/goalMediaTypes';
 
 import {
   Trash,
   Pencil,
   Clock5,
+  BookCheck,
   BookOpen,
   Play,
   FileText,
@@ -38,7 +39,8 @@ import {
   type GoalPeriod
 } from '../utils/goalPeriod';
 import { parseDateValue } from '../utils/dateInput';
-import { goalTimeframePace } from '../utils/goalPace';
+import { goalUnit } from '../utils/goalUnits';
+import { daysPerTitle, goalTimeframePace } from '../utils/goalPace';
 import { useUserDataStore } from '../store/userData';
 import { languageName } from '../utils/immersionLanguages';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
@@ -49,26 +51,27 @@ const goalTypeConfig = {
   time: {
     label: 'Time',
     icon: Clock5,
-    color: 'text-primary',
-    unit: 'min'
+    color: 'text-primary'
   },
   chars: {
     label: 'Characters',
     icon: BookOpen,
-    color: 'text-secondary',
-    unit: 'chars'
+    color: 'text-secondary'
   },
   episodes: {
     label: 'Episodes',
     icon: Play,
-    color: 'text-accent',
-    unit: 'ep'
+    color: 'text-accent'
   },
   pages: {
     label: 'Pages',
     icon: FileText,
-    color: 'text-info',
-    unit: 'pages'
+    color: 'text-info'
+  },
+  titles: {
+    label: 'Finished titles',
+    icon: BookCheck,
+    color: 'text-primary'
   }
 };
 
@@ -357,7 +360,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                             </div>
                             <div className="mt-1 text-sm text-base-content/70 break-words">
                               of {formatProgress(goal.target, goal.type)}{' '}
-                              {goal.type !== 'time' ? config.unit : ''}
+                              {goal.type !== 'time' ? goalUnit(goal.type, goal.target) : ''}
                             </div>
                             <div className="w-full bg-base-300 rounded-full h-2 mt-2">
                               <div
@@ -446,6 +449,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               const timeframeProgressPercentage = pace?.percentage ?? 0;
 
               const timeframeLabel = getTimeframeLabel();
+              const titleDays = progress ? daysPerTitle(progress) : null;
 
               const isCompleted = progressPercentage >= 100;
               const statusColor = isCompleted
@@ -489,12 +493,14 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                         </div>
                         <div className="min-w-0">
                           <h4 className="font-bold text-sm sm:text-base leading-tight truncate">
+                            {goal.type === 'titles' && 'Finish '}
                             {formatLongTermProgress(
                               goal.totalTarget,
                               goal.type
                             )}
-                            {goal.type !== 'time' ? ` ${config.unit}` : ''}{' '}
-                            {config.label} Goal
+                            {goal.type !== 'time' &&
+                              ` ${goalUnit(goal.type, goal.totalTarget)}`}
+                            {goal.type !== 'titles' && ` ${config.label} Goal`}
                           </h4>
                           <div className="text-xs text-base-content/70">
                             {goal.mediaType
@@ -580,7 +586,9 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                                   goal.totalTarget,
                                   goal.type
                                 )}{' '}
-                                {goal.type !== 'time' ? config.unit : ''}
+                                {goal.type !== 'time'
+                                  ? goalUnit(goal.type, goal.totalTarget)
+                                  : ''}
                               </span>
                             </div>
                             <div
@@ -617,76 +625,88 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                           </div>
                         </div>
 
-                        <div className="bg-base-200/60 rounded-xl p-3 sm:p-4 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h5 className="text-sm font-semibold flex items-center gap-1.5">
-                              <span
-                                className={`w-2 h-2 rounded-full ${
-                                  timeframeProgressPercentage >= 100
-                                    ? 'bg-success animate-pulse'
-                                    : timeframeProgressPercentage >= 50
-                                      ? 'bg-primary'
-                                      : 'bg-warning'
-                                }`}
-                              />
-                              {timeframeLabel}
-                            </h5>
-                            {timeframeProgressPercentage >= 100 ? (
-                              <span className="badge badge-success badge-sm gap-1">
-                                <CircleCheck className="w-3 h-3" />
-                                Done
-                              </span>
-                            ) : (
-                              <span className="text-xs text-base-content/70">
-                                {formatLongTermProgress(
-                                  pace?.remaining ?? 0,
-                                  goal.type
-                                )}{' '}
-                                {goal.type !== 'time' ? config.unit : ''}{' '}
-                                remaining
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="relative">
-                            <div className="w-full bg-base-300 rounded-full h-3 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ease-out ${
-                                  timeframeProgressPercentage >= 100
-                                    ? 'bg-success'
-                                    : timeframeProgressPercentage >= 75
-                                      ? 'bg-primary'
-                                      : timeframeProgressPercentage >= 40
-                                        ? 'bg-warning'
-                                        : 'bg-error/70'
-                                }`}
-                                style={{
-                                  width: `${Math.min(timeframeProgressPercentage, 100)}%`
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium tabular-nums">
-                              {formatLongTermProgress(
-                                timeframeProgress,
-                                goal.type
+                        {titleDays !== null ? (
+                          <p className="bg-base-200/60 rounded-xl p-3 text-sm sm:p-4">
+                            {titleDays > 1
+                              ? `One title every ${titleDays} days to finish in time`
+                              : 'One title every day to finish in time'}
+                          </p>
+                        ) : (
+                          <div className="bg-base-200/60 rounded-xl p-3 sm:p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <h5 className="text-sm font-semibold flex items-center gap-1.5">
+                                <span
+                                  className={`w-2 h-2 rounded-full ${
+                                    timeframeProgressPercentage >= 100
+                                      ? 'bg-success animate-pulse'
+                                      : timeframeProgressPercentage >= 50
+                                        ? 'bg-primary'
+                                        : 'bg-warning'
+                                  }`}
+                                />
+                                {timeframeLabel}
+                              </h5>
+                              {timeframeProgressPercentage >= 100 ? (
+                                <span className="badge badge-success badge-sm gap-1">
+                                  <CircleCheck className="w-3 h-3" />
+                                  Done
+                                </span>
+                              ) : (
+                                <span className="text-xs text-base-content/70">
+                                  {formatLongTermProgress(
+                                    pace?.remaining ?? 0,
+                                    goal.type
+                                  )}{' '}
+                                  {goal.type !== 'time'
+                                    ? goalUnit(goal.type, pace?.remaining ?? 0)
+                                    : ''}{' '}
+                                  remaining
+                                </span>
                               )}
-                              {goal.type !== 'time' && ` ${config.unit}`}
-                            </span>
-                            {!pace?.completed && (
-                              <span className="text-base-content/70 tabular-nums">
+                            </div>
+
+                            <div className="relative">
+                              <div className="w-full bg-base-300 rounded-full h-3 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ease-out ${
+                                    timeframeProgressPercentage >= 100
+                                      ? 'bg-success'
+                                      : timeframeProgressPercentage >= 75
+                                        ? 'bg-primary'
+                                        : timeframeProgressPercentage >= 40
+                                          ? 'bg-warning'
+                                          : 'bg-error/70'
+                                  }`}
+                                  style={{
+                                    width: `${Math.min(timeframeProgressPercentage, 100)}%`
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium tabular-nums">
                                 {formatLongTermProgress(
-                                  pace?.requirement ?? 0,
+                                  timeframeProgress,
                                   goal.type
                                 )}
-                                {goal.type !== 'time' && ` ${config.unit}`}{' '}
-                                needed
+                                {goal.type !== 'time' &&
+                                  ` ${goalUnit(goal.type, timeframeProgress)}`}
                               </span>
-                            )}
+                              {!pace?.completed && (
+                                <span className="text-base-content/70 tabular-nums">
+                                  {formatLongTermProgress(
+                                    pace?.requirement ?? 0,
+                                    goal.type
+                                  )}
+                                  {goal.type !== 'time' &&
+                                    ` ${goalUnit(goal.type, pace?.requirement ?? 0)}`}{' '}
+                                  needed
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        )}
 
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-base-content/70">
                           <span className="tabular-nums">
@@ -697,7 +717,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                               progress.remainingTarget,
                               goal.type
                             )}
-                            {goal.type !== 'time' && ` ${config.unit}`}
+                            {goal.type !== 'time' &&
+                              ` ${goalUnit(goal.type, progress.remainingTarget)}`}
                           </span>
                           <span className="text-base-content/20">·</span>
                           <span className="tabular-nums">
@@ -824,6 +845,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   <option value="chars">Characters</option>
                   <option value="episodes">Episodes</option>
                   <option value="pages">Pages</option>
+                  <option value="titles">Finished titles</option>
                 </DropdownSelect>
               </fieldset>
 
@@ -837,7 +859,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                   defaultValue={editingGoal.mediaType ?? ''}
                 >
                   <option value="">All Media Types</option>
-                  {goalMediaTypes.map((mediaType) => (
+                  {mediaTypesForGoal(editingGoal.type).map((mediaType) => (
                     <option key={mediaType} value={mediaType}>
                       {MEDIA_TYPE_LABELS[mediaType]}
                     </option>

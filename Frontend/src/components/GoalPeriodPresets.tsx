@@ -27,7 +27,7 @@ export default function GoalPeriodPresets({
   return (
     <div className="space-y-3">
       <p className="text-sm font-medium">Quick periods</p>
-      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
         <button
           type="button"
           className="btn btn-outline btn-sm w-full"
@@ -48,6 +48,13 @@ export default function GoalPeriodPresets({
           onClick={() => selectPreset('thisMonth')}
         >
           This Month
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm w-full"
+          onClick={() => selectPreset('thisYear')}
+        >
+          This Year
         </button>
       </div>
       <Field label="Days">

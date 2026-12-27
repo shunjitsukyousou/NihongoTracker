@@ -44,6 +44,7 @@ import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
 import { currentPassLogs } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
+import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import PictureButton from '../components/PictureButton';
 import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
@@ -170,6 +171,7 @@ function MediaDetails() {
           queryKey: ['ImmersionList', currentUser.username],
         });
       }
+      invalidateProgressQueries(queryClient);
     },
     onError: () => {
       autoCompletionTriggerRef.current = null;

@@ -5,15 +5,19 @@ use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
 use crate::stats::{has_episode_time, number};
+use crate::status::{finished_titles, titles_in, LISTED};
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner, owner_id};
 use crate::xp::EPISODE_MINUTES;
 
-pub const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
+/// The amounts of a log that a goal can count.
+const METRICS: [&str; 4] = ["time", "chars", "episodes", "pages"];
+/// A goal of this type counts finished titles, not the amounts of logs.
+pub const TITLES: &str = "titles";
 
 /// The amounts of a log in the order of `METRICS`. An anime or TV show log without time uses the
 /// episode length of its title.
-pub fn amounts(store: &Store, log: &Log) -> [f64; 4] {
+fn amounts(store: &Store, log: &Log) -> [f64; 4] {
     let time = match positive(log.time) {
         Some(time) => time,
         None if has_episode_time(log) => {
@@ -27,17 +31,15 @@ pub fn amounts(store: &Store, log: &Log) -> [f64; 4] {
 }
 
 /// Whether a log counts for a goal. A goal without a media type or a language counts all.
-pub fn counts(goal: &Value, log: &Log) -> bool {
+fn counts(goal: &Value, log: &Log) -> bool {
     goal["mediaType"].as_str().is_none_or(|kind| kind == log.kind)
         && goal["language"].as_str().is_none_or(|language| language == languages::of_log(log))
 }
 
-fn progress(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>, goal: &Value) -> [f64; 4] {
+/// The amounts of all logs of a period.
+fn totals(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>) -> [f64; 4] {
     let mut sums = [0.0; 4];
     for log in store.logs().filter(|log| log.date >= from && log.date < to) {
-        if !counts(goal, log) {
-            continue;
-        }
         for (sum, amount) in sums.iter_mut().zip(amounts(store, log)) {
             *sum += amount;
         }
@@ -45,8 +47,32 @@ fn progress(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>, goal: &Value)
     sums
 }
 
-pub fn metric(goal: &Value) -> usize {
-    METRICS.iter().position(|name| goal["type"] == *name).unwrap_or(0)
+/// The place of the goal in `METRICS`. `None` means that it counts titles.
+fn metric(goal: &Value) -> Option<usize> {
+    METRICS.iter().position(|name| goal["type"] == *name)
+}
+
+/// The dates of the finished titles that a goal counts. A repeat counts again when the owner
+/// finishes it, as in Wrapped. The logs of a title give its languages.
+fn finishes<'a>(store: &'a Store, goal: &'a Value) -> impl Iterator<Item = DateTime<Utc>> + 'a {
+    let titles = goal["language"].as_str().map(|language| titles_in(store, language));
+    finished_titles(store)
+        .filter(move |title| {
+            goal["mediaType"].as_str().is_none_or(|kind| kind == title.kind)
+                && titles.as_ref().is_none_or(|titles| titles.contains(&(title.kind, title.id)))
+        })
+        .flat_map(|title| title.dates)
+}
+
+/// Each amount that a goal counts, with its date.
+pub fn entries<'a>(store: &'a Store, goal: &'a Value) -> Box<dyn Iterator<Item = (DateTime<Utc>, f64)> + 'a> {
+    match metric(goal) {
+        Some(metric) => {
+            let logs = store.logs().filter(|log| counts(goal, log));
+            Box::new(logs.map(move |log| (log.date, amounts(store, log)[metric])))
+        }
+        None => Box::new(finishes(store, goal).map(|date| (date, 1.0))),
+    }
 }
 
 /// The day that starts a week: 0 for Sunday, 1 for Monday.
@@ -71,8 +97,22 @@ pub fn read_language(value: &Value) -> Result<Value> {
     code.map(Value::from).ok_or_else(|| ApiError::invalid("Validation Error: language"))
 }
 
-pub fn is_media_type(value: &Value) -> bool {
-    value.as_str().is_some_and(|kind| kind != "other" && LOG_TYPES.contains(&kind))
+/// Checks what a goal counts and its media type. The owner cannot finish a podcast or a YouTube
+/// channel, so a goal in titles cannot count them.
+pub fn check_types(goal: &Value) -> Result<()> {
+    let is_titles = goal["type"] == TITLES;
+    if !is_titles && metric(goal).is_none() {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid goal type"));
+    }
+    let is_counted = |kind: &str| match is_titles {
+        true => kind != "video" && LISTED.contains(&kind),
+        false => kind != "other" && LOG_TYPES.contains(&kind),
+    };
+    let media_type = &goal["mediaType"];
+    if !media_type.is_null() && !media_type.as_str().is_some_and(is_counted) {
+        return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
+    }
+    Ok(())
 }
 
 pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
@@ -85,7 +125,7 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     let mut goals: Vec<&Value> = store.documents(Kind::DailyGoal).collect();
     goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
     let mut reports = periods.map(|(day, (from, to))| {
-        let sums = progress(store, from, to, &Value::Null);
+        let sums = totals(store, from, to);
         let mut report = json!({ "date": day.to_string() });
         for (name, sum) in METRICS.iter().zip(sums) {
             report[*name] = number(sum);
@@ -97,11 +137,13 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     for goal in goals.iter().filter(|goal| goal["isActive"] != false) {
         let period = usize::from(goal["cadence"] == "weekly");
         let (_, (from, to)) = periods[period];
-        let sum = progress(store, from, to, goal)[metric(goal)];
+        let inside = entries(store, goal).filter(|(date, _)| *date >= from && *date < to);
+        let sum: f64 = inside.map(|(_, amount)| amount).sum();
         goal_progress.insert(goal["_id"].as_str().unwrap_or_default().into(), number(sum));
         // The totals of the day and the week count all logs, so only such a goal completes them.
-        if goal["mediaType"].is_null() && goal["language"].is_null() {
-            reports[period]["completed"][METRICS[metric(goal)]] =
+        let counts_all = goal["mediaType"].is_null() && goal["language"].is_null();
+        if let Some(metric) = metric(goal).filter(|_| counts_all) {
+            reports[period]["completed"][METRICS[metric]] =
                 json!(sum >= goal["target"].as_f64().unwrap_or(f64::MAX));
         }
     }
@@ -120,19 +162,13 @@ fn edit(store: &Store, mut goal: Value, body: &Value) -> Result<Value> {
     let Some(kind) = goal["type"].as_str().filter(|kind| !kind.is_empty()) else {
         return Err(ApiError::new("goal.typeAndTargetRequired", 400, "Type and target are required"));
     };
-    if !METRICS.contains(&kind) {
-        return Err(ApiError::new("goal.invalidType", 400, "Invalid goal type"));
-    }
+    check_types(&goal)?;
     match goal["target"].as_f64() {
         None => return Err(ApiError::new("goal.typeAndTargetRequired", 400, "Type and target are required")),
         Some(target) if target < 1.0 => {
             return Err(ApiError::new("goal.targetPositive", 400, "Target must be greater than 0"))
         }
         _ => {}
-    }
-    let media_type = &goal["mediaType"];
-    if !media_type.is_null() && !is_media_type(media_type) {
-        return Err(ApiError::new("goal.invalidType", 400, "Invalid media type"));
     }
     if goal["cadence"] != "daily" && goal["cadence"] != "weekly" {
         return Err(ApiError::new("goal.invalidTimeframe", 400, "Invalid goal cadence"));

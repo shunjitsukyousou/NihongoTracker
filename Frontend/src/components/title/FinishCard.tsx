@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { confetti } from '@tsparticles/confetti';
 import { CheckCircle2 } from 'lucide-react';
 import { getMediaFn, getUserLogsFn } from '../../api/trackerApi';
+import { useNextTitles } from '../../hooks/useNextTitles';
 import { useTimezone } from '../../hooks/useTimezone';
 import type { FinishedTitle } from '../../store/finishCard';
 import { useUserDataStore } from '../../store/userData';
@@ -10,6 +11,7 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { currentPassLogs, passName } from '../../utils/repeats';
 import { numberRows, titleNumbers } from '../../utils/titleNumbers';
 import MediaCover from '../home/MediaCover';
+import NextTitles from './NextTitles';
 import { StatsFacts } from '../stats/StatsParts';
 import Button from '../ui/Button';
 
@@ -32,6 +34,7 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
     gcTime: 0,
     meta: { silentError: true },
   });
+  const choices = useNextTitles({ type, contentId });
   // Without a log there is nothing to show, for example for a title from before the app.
   const isEmpty = isError || data?.logs.length === 0;
   const isReady = Boolean(data) && !isEmpty;
@@ -72,6 +75,11 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
             <StatsFacts facts={rows.map(({ label, values: [value] }) => ({ label, value }))} />
           </div>
         </div>
+        {choices.length > 0 && (
+          <div className="surface-muted p-3">
+            <NextTitles choices={choices} onStarted={onClose} />
+          </div>
+        )}
         <Button variant="primary" block autoFocus onClick={onClose}>Close</Button>
       </div>
     </div>

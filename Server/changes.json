@@ -33,6 +33,7 @@
       "The tab Years also shows when your titles are from: a bar for each release year, with the number of titles or the hours.",
       "The statistics of your list show what you drop: how far you usually get, and which types and languages you drop most.",
       "The statistics show your best hours: the reading speed in each hour of the day (Reading), and the right answers in STEM (Exercises).",
+      "Set a goal in finished titles, such as 12 visual novels in a year: choose Finished titles as the goal type. A finished reread counts again.",
       "Each chart has a button that saves or copies it as an image, with the language and the period.",
       "See how many words you look up for 1,000 characters of a title, and if the number falls. It needs the newest chibipop.",
       "See all titles as a table, with the speed, the hours, the characters, and the dates, and sort it by each column: the button Table on your list.",
@@ -49,7 +50,11 @@
       "Give a title a score from 1 to 10 on its page, sort your list by it, and copy the scores for the VN tier list app.",
       "The page of a title shows its genres, score, studio, writers, and tags, and has fewer buttons: the rest are in one menu. Relations and recommendations come before your activity.",
       "Your reading logs have titles now: they are in the immersion list, with a page and a cover of their own.",
-      "Type a link as the title of a reading log, and the app takes the title and the cover from the page. The author starts as the site, and you can change it."
+      "Type a link as the title of a reading log, and the app takes the title and the cover from the page. The author starts as the site, and you can change it.",
+      "Put your planned titles in order with the button Up next in your list. When you finish a title, the app offers to start the first one.",
+      "When you finish a title, its card and Home offer the next one of the series. A sequel that is not out yet can go to your planned titles.",
+      "The app tells you when a sequel of a finished title, or a new season of a finished show, comes out.",
+      "The table of your list and \"Pick for me\" can show how much of the words of a title you know, from your Anki cards. Choose the field with the word on the Anki page."
     ]
   },
   {

@@ -5,7 +5,7 @@ import { MEDIA_STATUS_LABELS, MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { MEDIA_TYPE_CLASSES } from '../../constants/mediaColors';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getMediaStatus, mediaSelectionKey } from '../../utils/immersionList';
-import { LIST_COLUMN_IDS, LIST_COLUMNS, nextListSort, type ListColumn, type ListSort } from '../../utils/listTable';
+import { LIST_COLUMNS, nextListSort, shownColumns, type ListColumn, type ListSort } from '../../utils/listTable';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { repeatingLabel } from '../../utils/repeats';
 
@@ -19,10 +19,11 @@ const WIDTH_CLASSES: Record<ListColumn, string> = {
   characters: 'hidden md:table-cell',
   speed: 'hidden lg:table-cell',
   type: 'hidden lg:table-cell',
+  known: 'hidden lg:table-cell',
   first: 'hidden xl:table-cell',
 };
 
-const NUMBERS: ListColumn[] = ['score', 'speed', 'hours', 'characters'];
+const NUMBERS: ListColumn[] = ['score', 'speed', 'hours', 'characters', 'known'];
 
 interface ListTableProps {
   media: IMediaDocument[];
@@ -44,6 +45,7 @@ export default function ListTable({
   batchBusy,
 }: ListTableProps) {
   const { formatNumber, formatDateOnly } = useDateFormatting();
+  const columns = shownColumns(media, sort.column);
   const classOf = (column: ListColumn) =>
     `${column === sort.column ? '' : WIDTH_CLASSES[column]} ${NUMBERS.includes(column) ? 'text-right tabular-nums' : ''}`;
 
@@ -71,6 +73,8 @@ export default function ListTable({
       case 'speed':
       case 'characters':
         return formatNumber(Number(value), { maximumFractionDigits: 0 });
+      case 'known':
+        return `${value}%`;
       case 'first':
         return formatDateOnly(item.firstLogDate!);
       case 'last':
@@ -85,7 +89,7 @@ export default function ListTable({
         <thead>
           <tr>
             {selectionMode && <th className="w-8" />}
-            {LIST_COLUMN_IDS.map((column) => (
+            {columns.map((column) => (
               <th
                 key={column}
                 className={classOf(column)}
@@ -120,7 +124,7 @@ export default function ListTable({
                     />
                   </td>
                 )}
-                {LIST_COLUMN_IDS.map((column) => (
+                {columns.map((column) => (
                   <td key={column} className={classOf(column)}>
                     {cell(item, column)}
                   </td>

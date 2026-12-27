@@ -57,6 +57,11 @@ pub fn convert(show: &Value) -> Value {
     }))
 }
 
+/// The ID of a show at TVmaze.
+pub fn show_id(content_id: &str) -> Option<u64> {
+    content_id.strip_prefix(ID_PREFIX)?.parse().ok()
+}
+
 impl Sources {
     /// Searches shows in one of the languages. Other shows are not immersion in them.
     pub async fn search_tvmaze(&self, query: &str, wanted: &[String]) -> Result<Vec<Value>> {
@@ -72,10 +77,17 @@ impl Sources {
     }
 
     pub async fn tvmaze_show(&self, content_id: &str) -> Result<Option<Value>> {
-        let id = content_id.strip_prefix(ID_PREFIX).and_then(|id| id.parse::<u64>().ok());
-        let Some(id) = id else { return Ok(None) };
+        let Some(id) = show_id(content_id) else { return Ok(None) };
         let url = format!("{}/shows/{id}", self.config.tvmaze);
         let show = self.get(&url, &[("embed[]", "akas"), ("embed[]", "episodes")]).await?;
         Ok(show.as_ref().map(convert))
+    }
+
+    /// The numbers of the seasons, with the day of the first episode. A show that is gone has none.
+    pub async fn tvmaze_seasons(&self, content_id: &str) -> Result<Vec<(i64, Option<String>)>> {
+        let Some(id) = show_id(content_id) else { return Ok(Vec::new()) };
+        let found = self.get(&format!("{}/shows/{id}/seasons", self.config.tvmaze), &[]).await?.unwrap_or_default();
+        let season = |season: &Value| Some((season["number"].as_i64()?, text(season, "premiereDate").map(String::from)));
+        Ok(items(&found).filter_map(season).collect())
     }
 }

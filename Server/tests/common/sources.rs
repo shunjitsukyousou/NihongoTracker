@@ -304,6 +304,9 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             { "show": { "id": 3, "name": "Cats", "language": "English" } },
             { "show": { "id": 4, "name": "猫的国度", "language": "Chinese" } },
         ]),
+        "/tvmaze/shows/2/seasons" => json!([
+            { "number": 1, "premiereDate": "2020-01-05" }, { "number": 2, "premiereDate": "2022-03-10" }, { "number": 3, "premiereDate": null },
+        ]),
         "/tvmaze/shows/2" => {
             json!({ "id": 2, "name": "猫の国", "language": "Japanese", "_embedded": { "episodes": [{ "season": 1 }, { "season": 1 }] } })
         }
@@ -370,6 +373,9 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
             let code = refused.remove(place).1;
             return StatusCode::from_u16(code).unwrap().into_response();
         }
+    }
+    if path == "/jiten/media-deck/5/download" {
+        return "\"Word\",\"Occurences\"\n\"の\",\"90\"\n\"猫\",\"6\"\n\"犬\",\"2\"\n".into_response();
     }
     if path == "/page" {
         let html = r#"<title>Site</title><meta property="og:title" content="猫の記事"><meta property="og:image" content="/cover.png">"#;
