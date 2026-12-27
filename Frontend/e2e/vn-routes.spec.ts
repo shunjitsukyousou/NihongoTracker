@@ -38,3 +38,27 @@ test('puts the routes in an order and shows the next one', async ({ page, reques
   await expect(page.getByRole('link', { name: 'Hidden route' })).toBeVisible();
   await expect(page.getByText('Umi')).toHaveCount(0);
 });
+
+test('links the routes on the map and hides a spoiler', async ({ page, request }) => {
+  const { vn, ids } = await addVn(request, [{ name: 'True end', spoiler: 1 }, { name: 'Yuki' }]);
+  await page.goto(`/vn/${vn}/learner/characters`);
+  const map = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Route map' }) });
+  await map.getByRole('button', { name: 'Hidden route' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Show this route' }).click();
+  await expect(dialog.getByRole('heading', { name: 'True end' })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'Yuki' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Yuki' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(map.locator('svg path')).not.toHaveCount(0);
+
+  await map.getByRole('button', { name: 'Yuki' }).click();
+  await dialog.getByRole('checkbox', { name: 'True end' }).click();
+  await expect(page.getByText('These routes would wait for each other')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'True end' })).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Mark as finished' }).click();
+  await expect(dialog.getByRole('button', { name: 'Finished' })).toBeVisible();
+  const list = await (await request.get(`/api/vn-routes/media/${vn}`)).json();
+  expect(list.nextRouteId).toBe(ids[0]);
+  await page.keyboard.press('Escape');
+});

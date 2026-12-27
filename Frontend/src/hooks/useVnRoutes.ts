@@ -10,6 +10,7 @@ import {
   setVnRouteCompletionFn,
   setVnRouteOrderFn,
   updateVnRouteFn,
+  type VnRouteChanges,
 } from '../api/vnRoutesApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import type {
@@ -60,7 +61,7 @@ export function useVnRoutes(mediaId: string | undefined) {
       changes,
     }: {
       route: IVnRoute;
-      changes: { name?: string; type?: VnRouteType; spoiler?: number };
+      changes: VnRouteChanges;
     }) => updateVnRouteFn(route._id, changes),
     onSuccess: (result) => queryClient.setQueryData(queryKey, result),
     onError,

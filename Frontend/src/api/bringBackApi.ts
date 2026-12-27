@@ -30,6 +30,8 @@ export interface BackupRoute {
   completed?: boolean | null;
   /** The place in the order to play, from 0. */
   order?: number | null;
+  /** The names of the routes that must be finished before this one opens. */
+  after?: string[];
 }
 
 export interface TitleRef {

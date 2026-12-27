@@ -139,3 +139,36 @@ async fn keeps_the_order_to_play() {
     let list = get(&app, "/vn-routes/media/v1").await;
     assert_eq!((names(&list), &list["nextRouteId"]), (vec!["A".into(), "B".into(), "D".into()], &list["routes"][2]["_id"]));
 }
+
+#[tokio::test]
+async fn links_routes_without_a_loop() {
+    let (_sources, app) = online().await;
+    let mut ids = Vec::new();
+    for name in ["True", "Common", "Yuki"] {
+        ids.push(new_route(&app, json!({ "name": name, "type": "main" })).await);
+    }
+    let [end, common, yuki] = [&ids[0], &ids[1], &ids[2]];
+    let link = |id: &String, after: Value| {
+        let (app, path) = (app.clone(), format!("/vn-routes/{id}"));
+        async move { call(&app, "PATCH", &path, json!({ "after": after })).await }
+    };
+    link(yuki, json!([common])).await;
+    let (status, list) = link(end, json!([yuki, yuki])).await;
+    assert_eq!((status, &route(&list, end)["after"]), (200, &json!([yuki])));
+    assert_eq!(list["nextRouteId"], json!(common), "the first route in the order is not open yet");
+    for (id, after, code) in [
+        (common, json!([end]), "vnRoute.loop"),
+        (common, json!([common]), "vnRoute.loop"),
+        (common, json!(["x"]), "vnRoute.invalidLink"),
+        (common, json!("x"), "vnRoute.invalidLink"),
+    ] {
+        let (status, error) = link(id, after).await;
+        assert_eq!((status, &error["code"]), (400, &json!(code)));
+    }
+    let (_, list) = call(&app, "PATCH", &format!("/vn-routes/{yuki}"), json!({ "name": "Yuki 2" })).await;
+    assert_eq!(route(&list, yuki)["after"], json!([common]), "another change keeps the links");
+
+    assert_eq!(call(&app, "DELETE", &format!("/vn-routes/{yuki}"), json!({})).await.0, 200);
+    let list = get(&app, "/vn-routes/media/v1").await;
+    assert_eq!((&route(&list, end)["after"], &list["nextRouteId"]), (&json!([]), &json!(end)));
+}

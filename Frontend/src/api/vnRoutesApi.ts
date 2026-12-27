@@ -8,6 +8,13 @@ import type {
   VnRouteType,
 } from '../types';
 
+export interface VnRouteChanges {
+  name?: string;
+  type?: VnRouteType;
+  spoiler?: number;
+  after?: string[];
+}
+
 export async function getVnEndingsFn(mediaId: string): Promise<IVnEndingsResponse> {
   const { data } = await api.get<IVnEndingsResponse>(`/vn-routes/media/${mediaId}/endings`);
   return data;
@@ -31,7 +38,7 @@ export async function createVnRouteFn(
 
 export async function updateVnRouteFn(
   routeId: string,
-  changes: { name?: string; type?: VnRouteType; spoiler?: number }
+  changes: VnRouteChanges
 ): Promise<IVnRoutesResponse> {
   const { data } = await api.patch<IVnRoutesResponse>(`/vn-routes/${routeId}`, changes);
   return data;

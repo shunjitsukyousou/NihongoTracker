@@ -148,5 +148,6 @@ export function routeChanges(now: BackupRoute, backup: BackupRoute) {
     ['Spoiler', ({ spoiler }) => SPOILER_LEVEL_LABELS[(spoiler ?? 0) as keyof typeof SPOILER_LEVEL_LABELS]],
     ['Completed', ({ completed }) => (completed ? 'Yes' : 'No')],
     ['Place in the order', ({ order }) => (order == null ? null : order + 1)],
+    ['Opens after', ({ after }) => after?.join(', ')],
   ]);
 }
