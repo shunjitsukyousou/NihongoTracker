@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::{description, items, request, text, title, year, Failure, Related, Sources};
 use crate::languages;
+use crate::makers;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::media::card;
@@ -20,6 +21,8 @@ const CATALOGUE_FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,alia
     image.sexual,votecount,rating,tags.id,tags.name,tags.category,tags.rating,tags.spoiler,tags.lie,developers.id,\
     developers.name,staff.id,staff.name,staff.role";
 const CAST_FIELDS: &str = "va.staff.id,va.staff.name,va.character.vns.id,va.character.vns.role";
+const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,developers.id,developers.name,\
+    developers.original,va.staff.id,va.staff.name,va.staff.original";
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
 const SEARCH_RESULTS: usize = 20;
@@ -192,6 +195,25 @@ fn person(value: &Value) -> Feature {
     Feature { id: field("id"), name: field("name"), w: 1.0 }
 }
 
+/// The makers of a VN for its record.
+pub fn makers(vn: &Value) -> Vec<Value> {
+    let mut found = Vec::new();
+    let mut add = |role: &str, value: &Value| {
+        let field = |name: &str| value[name].as_str().unwrap_or_default();
+        makers::add(&mut found, makers::maker(role, field("id"), field("name"), value["original"].as_str()));
+    };
+    items(&vn["developers"]).for_each(|studio| add("studio", studio));
+    for member in items(&vn["staff"]) {
+        match member["role"].as_str() {
+            Some("scenario") => add("writer", member),
+            Some("director") => add("director", member),
+            _ => {}
+        }
+    }
+    items(&vn["va"]).for_each(|voice| add("voice", &voice["staff"]));
+    found
+}
+
 /// The voice actors of a VN. The ones of the main characters come first.
 pub fn cast(vn: &Value) -> Vec<Feature> {
     let mut actors: Vec<(usize, Feature)> = Vec::new();
@@ -324,6 +346,12 @@ impl Sources {
             }
         }
         Ok(found)
+    }
+
+    /// The makers of VNs by ID. VNs that VNDB does not know are not in the result.
+    pub async fn vn_makers(&self, ids: &[&str]) -> std::result::Result<Vec<(String, Vec<Value>)>, Failure> {
+        let vns = self.vns_in_parts(ids, MAKER_FIELDS).await?;
+        Ok(vns.iter().filter_map(|vn| Some((vn["id"].as_str()?.to_string(), makers(vn)))).collect())
     }
 
     /// The best voicing of the releases of some VNs. A VN without this information is not in it.

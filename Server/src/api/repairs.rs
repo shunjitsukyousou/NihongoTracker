@@ -1,6 +1,6 @@
-//! Adds what the sources did not give when a log was saved: its title, the genres of a VN, and the Jiten
-//! difficulty for its XP. A source can fail for a short time, so this runs again in the background.
-use std::collections::BTreeSet;
+//! Adds what the sources did not give when a log was saved: its title, the genres of a VN, its makers, and
+//! the Jiten difficulty for its XP. A source can fail for a short time, so this runs again in the background.
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -12,13 +12,15 @@ use crate::genres;
 use crate::library::{has_language, Ref, FEATURES_AT_ONCE};
 use crate::log::{new_id, Log, DIFFICULTY_PENDING};
 use crate::status::LISTED;
-use crate::store::{media_type, Change, Store};
-use crate::xp;
+use crate::store::{media_type, Change, Kind, Store};
+use crate::{makers, status, xp};
 
 const FIRST: Duration = Duration::from_secs(60);
 const INTERVAL: Duration = Duration::from_secs(30 * 60);
 /// The titles of one save, so an app that closes keeps the ones before.
 const BATCH: usize = 50;
+/// AniList allows 30 requests in a minute, and the owner can search at the same time.
+const MAKERS_PAUSE: Duration = Duration::from_secs(4);
 
 /// The titles that their source answered for, although it did not have the value. They wait until the
 /// app starts again.
@@ -86,6 +88,46 @@ impl App {
         self.add_difficulties().await;
         self.add_languages(&mut asked.languages).await;
         self.add_genres(&mut asked.genres).await;
+        if let Err(error) = self.add_makers().await {
+            crate::problems::report(format!("Could not save the makers of a title: {error}"));
+        }
+    }
+
+    /// Reads the makers of the logged titles, and forgets the ones of titles without a log.
+    async fn add_makers(&self) -> Result<()> {
+        let missing = {
+            let mut store = self.store();
+            let unused = makers::unused(&store);
+            store.apply(unused.into_iter().map(|key| Change::Delete(Kind::TitleMakers, key)).collect())?;
+            makers::missing(&store)
+        };
+        let (vns, others): (Vec<Ref>, Vec<Ref>) = missing.into_iter().partition(|(kind, _)| kind == "vn");
+        for (index, part) in vns.chunks(FEATURES_AT_ONCE).chain(others.chunks(FEATURES_AT_ONCE)).enumerate() {
+            if index > 0 {
+                self.library.sources.pause(MAKERS_PAUSE).await;
+            }
+            let ids: Vec<&str> = part.iter().map(|(_, id)| id.as_str()).collect();
+            let answer = if part[0].0 == "vn" {
+                self.library.sources.vn_makers(&ids).await
+            } else {
+                self.library.sources.anilist_makers(&ids).await
+            };
+            let found: HashMap<String, Vec<Value>> = match answer {
+                Ok(found) => found.into_iter().collect(),
+                // The other source can still work.
+                Err(error) => {
+                    crate::problems::report(format!("Could not read the makers of titles: {error}"));
+                    continue;
+                }
+            };
+            // A title that its source does not know gets an empty record, so the app asks for it only once.
+            let records = part.iter().map(|(kind, id)| {
+                let record = makers::record(kind, id, found.get(id).map_or(&[], Vec::as_slice));
+                Change::Put(Kind::TitleMakers, status::key(kind, id), record)
+            });
+            self.store().apply(records.collect())?;
+        }
+        Ok(())
     }
 
     /// Reads the genres of the VNs, because a search and the page of a VN do not ask for its tags.

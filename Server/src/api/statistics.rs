@@ -10,7 +10,7 @@ use crate::error::{ApiError, Result};
 use crate::log::is_id;
 use crate::statistics::{self, Query, Range, TYPES};
 use crate::store::Store;
-use crate::{genres, immersion_list, insights, story, user, wrapped};
+use crate::{genres, immersion_list, insights, makers, story, user, wrapped};
 
 const MAX_TOP_MEDIA: usize = 5;
 
@@ -80,6 +80,13 @@ pub async fn timeline(
     let rule = DayRule::new(rule(&params, user::day_rule(&store))?.tz.name(), 0);
     let kind = params.one("type").filter(|kind| *kind != "all");
     Ok(Json(json!(statistics::timeline(&store, rule, kind, date(&params, "start")?, date(&params, "end")?))))
+}
+
+/// The makers with the most time in a period.
+pub async fn makers(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let store = app.owner_in(&name, &params)?;
+    Ok(Json(makers::report(&store, &read_query(&store, &params)?, Utc::now())))
 }
 
 /// The year and the month that the request names. `wrapped.rs` checks their ranges.
