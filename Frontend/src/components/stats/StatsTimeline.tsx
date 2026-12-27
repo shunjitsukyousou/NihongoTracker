@@ -11,6 +11,7 @@ import GanttChart from '../GanttChart';
 import DropdownSelect from '../ui/DropdownSelect';
 import QueryError from '../ui/QueryError';
 import { PageLoader } from '../ui/Spinner';
+import PictureButton from '../PictureButton';
 
 const SORTS = {
   'title-asc': 'Alphabetical (A-Z)',
@@ -54,7 +55,7 @@ export default function StatsTimeline({ username, types, titles, language, perio
   );
   return (
     <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Timeline">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2" data-no-picture>
         <label className="input input-sm w-full sm:w-56">
           <Search className="h-4 w-4 text-base-content/70" aria-hidden="true" />
           <input type="search" aria-label="Search titles" placeholder="Search titles" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -68,6 +69,7 @@ export default function StatsTimeline({ username, types, titles, language, perio
         </DropdownSelect>
         <input type="number" min={0} className="input input-sm w-28" aria-label="Min logs" placeholder="Min logs" value={minLogs} onChange={(event) => setMinLogs(event.target.value)} />
         <input type="number" min={0} className="input input-sm w-28" aria-label="Max logs" placeholder="Max logs" value={maxLogs} onChange={(event) => setMaxLogs(event.target.value)} />
+        {items.length > 0 && <PictureButton title="Timeline" className="ml-auto" />}
       </div>
       {data ? (
         <div data-gantt-root className="relative">

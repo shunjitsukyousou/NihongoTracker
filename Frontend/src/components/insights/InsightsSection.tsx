@@ -30,6 +30,7 @@ import ComparePeriods, {
 } from "./ComparePeriods";
 import DigestCard from "./DigestCard";
 import SlowDownCard from "./SlowDownCard";
+import PictureButton from "../PictureButton";
 
 const COMPARE_MONTHS = [3, 6, 12] as const;
 const BAND_COLORS = ["success", "info", "primary", "warning", "error"] as const;
@@ -144,7 +145,7 @@ function ReadingSpeedCard({
     <section className="card surface">
       <div className="card-body gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="card-title">
+          <h2 className="card-title sm:mr-auto">
             <Gauge className="h-5 w-5" />
             Reading speed
           </h2>
@@ -164,6 +165,7 @@ function ReadingSpeedCard({
               </button>
             ))}
           </div>
+          <PictureButton title="Reading speed" />
         </div>
 
         {readingSpeed.comparison.changePct === null ? (
@@ -274,10 +276,13 @@ function ComfortCard({ data }: { data: IInsightsResponse }) {
   return (
     <section className="card surface">
       <div className="card-body gap-4">
-        <h2 className="card-title">
-          <Mountain className="h-5 w-5" />
-          Comfortable difficulty
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="card-title">
+            <Mountain className="h-5 w-5" />
+            Comfortable difficulty
+          </h2>
+          <PictureButton title="Comfortable difficulty" />
+        </div>
         <p className="text-sm text-base-content/70">
           The Jiten difficulty that the XP formula uses as your comfort point, at the end of each month.
         </p>

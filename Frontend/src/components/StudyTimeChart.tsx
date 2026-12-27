@@ -4,11 +4,13 @@ import { usePeriod } from '../hooks/usePeriod';
 import { useLanguageStudy } from '../hooks/useStudy';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { minutesText } from '../stem/labels';
+import { useShownLanguage } from '../hooks/useShownLanguage';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
-import { isInRange, sideMinutes } from '../utils/period';
+import { isInRange, rangeText, sideMinutes } from '../utils/period';
 import { languagesOfDays } from '../utils/studyLanguage';
 import PeriodPicker from './PeriodPicker';
+import PictureButton from './PictureButton';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import TimeChart from './TimeChart';
 import QueryError from './ui/QueryError';
@@ -22,6 +24,7 @@ export default function StudyTimeChart() {
   const chosen = useStatsLanguage();
   const colorOf = useLanguageColor();
   const days = (data?.days ?? []).filter(({ day }) => isInRange(day, range));
+  const language = useShownLanguage();
   const sum = sideMinutes(days, {});
   const shown = chosen ? [chosen] : languagesOfDays(days, learned);
   const languages =
@@ -42,8 +45,11 @@ export default function StudyTimeChart() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatsLanguageSwitcher />
-          <PeriodPicker period={period} range={typed} onChange={setPeriod} />
+          <div className="contents" data-no-picture>
+            <StatsLanguageSwitcher />
+            <PeriodPicker period={period} range={typed} onChange={setPeriod} />
+          </div>
+          <PictureButton title="All study" details={[language, 'STEM', rangeText(range, today)]} />
         </div>
       </div>
       {!data ? (

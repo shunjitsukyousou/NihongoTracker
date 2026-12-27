@@ -37,7 +37,7 @@ export function YearRows({ side, columns, years, undated, firstDay, today }: Yea
       </td>
     ));
   return (
-    <StatsCard title="Year by year">
+    <StatsCard isChart title="Year by year">
       {years.length || undated ? (
         <div className="overflow-x-auto">
           <table className="table w-auto min-w-full" aria-label="Year by year">

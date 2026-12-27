@@ -14,6 +14,7 @@ import { plural } from '../../utils/plural';
 import { hoursText } from '../../utils/statsText';
 import LanguageDot from '../LanguageDot';
 import Button from '../ui/Button';
+import PictureButton from '../PictureButton';
 
 /** The titles that show without a press. */
 const SHORT_LIST = 6;
@@ -65,10 +66,13 @@ export default function DropStats({ media, characterCounts }: DropStatsProps) {
     <section className="card surface" aria-label="What you drop">
       <div className="card-body gap-5">
         <div>
-          <h3 className="card-title text-lg">
-            <Ban className="h-5 w-5 text-error" />
-            What you drop
-          </h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="card-title text-lg">
+              <Ban className="h-5 w-5 text-error" />
+              What you drop
+            </h3>
+            <PictureButton title="What you drop" />
+          </div>
           <p className="mt-1 text-base-content/80">
             You dropped {titles.length} of {started} started {plural(started, 'title', 'titles')}
             {usual !== null && `, usually at ${percent(usual)}`}.

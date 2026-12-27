@@ -7,6 +7,7 @@ import { loggedDays, readingSpeed, speedByDifficulty, summarize, type TypeStats 
 import LineChart from '../LineChart';
 import SpeedByHour from './SpeedByHour';
 import { SpeedBars } from './StatsParts';
+import PictureButton from '../PictureButton';
 
 interface StatsReadingProps {
   /** The numbers of the chosen types. */
@@ -56,13 +57,14 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
     <div className="space-y-5">
       <section className="surface min-w-0 space-y-5 p-4 sm:p-5" aria-label="Reading speed">
         <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
-          <div>
+          <div className="mr-auto">
             <h2 className="font-semibold">Reading speed</h2>
             <p className="text-3xl font-bold">
               {speed === null ? '-' : numberText(speed)}{' '}
               <span className="text-sm font-normal text-base-content/70">characters per hour</span>
             </p>
           </div>
+          <PictureButton title="Reading speed" className="sm:order-last" />
           <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:flex-wrap">
             {facts.map(({ label, value }) => (
               <div key={label}>
@@ -83,7 +85,10 @@ export default function StatsReading({ stats, speeds, difficulties, from, to, da
       {speed !== null && <SpeedByHour logs={speeds} />}
       {levels.length > 0 && (
         <section className="surface min-w-0 space-y-4 p-4 sm:p-5" aria-label="Speed by Jiten difficulty">
-          <h2 className="font-semibold">Speed by Jiten difficulty</h2>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="font-semibold">Speed by Jiten difficulty</h2>
+            <PictureButton title="Speed by Jiten difficulty" />
+          </div>
           <SpeedBars rows={levels.map(({ label, speed }) => ({ id: label, label, speed }))} />
         </section>
       )}

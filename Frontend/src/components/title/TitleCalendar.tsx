@@ -13,6 +13,7 @@ import { calendarMonths, titleDays, type TitleDay } from '../../utils/titleDays'
 import { getLocale } from '../../utils/timezone';
 import { numberWithCommas } from '../../utils/utils';
 import Button from '../ui/Button';
+import PictureButton from '../PictureButton';
 
 const SHOWN_MONTHS = 3;
 const STRENGTHS = [0, 25, 45, 65, 100];
@@ -74,10 +75,13 @@ export default function TitleCalendar({ logs, type }: { logs: ILog[]; type: IMed
   return (
     <section className="card surface" aria-label={title}>
       <div className="card-body">
-        <h2 className="card-title text-xl flex items-center gap-2">
-          <CalendarDays className="w-5 h-5" />
-          {title}
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="card-title text-xl flex items-center gap-2">
+            <CalendarDays className="w-5 h-5" />
+            {title}
+          </h2>
+          <PictureButton title={title} />
+        </div>
         {days.length > 0 && (
           <p className="text-sm text-base-content/70">
             {days.length === 1

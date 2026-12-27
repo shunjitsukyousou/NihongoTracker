@@ -23,7 +23,7 @@ export default function SpeedByHour({ logs }: { logs: NonNullable<IUserStats['re
     return hour ? [{ code, ...hour }] : [];
   });
   return (
-    <StatsCard title="Speed by hour of the day">
+    <StatsCard isChart title="Speed by hour of the day">
       {rows.length ? (
         <>
           {best.map(({ code, hour, value }) => (

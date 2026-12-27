@@ -80,7 +80,7 @@ export default function StatsOverview({ stats, previous, from, to, dayCount, onl
       </MetricTiles>
 
       <div className={hasStreaks ? 'grid min-w-0 gap-5 lg:grid-cols-3' : 'grid min-w-0 gap-5 lg:grid-cols-2'}>
-        <StatsCard title={`${metricLabel} by type`}>
+        <StatsCard isChart title={`${metricLabel} by type`}>
           <RankedBars
             rows={rows.map(({ type, value, part }) => ({
               id: type,
@@ -109,7 +109,7 @@ function Balance({ reading, listening }: { reading: number; listening: number })
   const all = reading + listening;
   const part = all ? Math.round((reading / all) * 100) : 0;
   return (
-    <StatsCard title="Reading and listening">
+    <StatsCard isChart title="Reading and listening">
       <div className="flex justify-between gap-3">
         <p>
           <span className="block text-xl font-bold">{hoursText(reading)}</span>

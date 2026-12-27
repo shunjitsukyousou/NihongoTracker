@@ -37,7 +37,7 @@ export default function ReleaseYears({ username }: { username: string }) {
   const { labels, series } = releaseChart(years, measure);
   const isTime = measure === 'minutes';
   return (
-    <StatsCard title="When your titles are from">
+    <StatsCard isChart title="When your titles are from">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-base-content/70">
           {middle !== null && `Half of your ${isTime ? 'time is in titles' : 'titles are'} from ${middle} or later.`}

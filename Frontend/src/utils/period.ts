@@ -57,6 +57,17 @@ export function previousRange(period: PeriodName, { from, to }: DayRange): Requi
   return { from: back(from), to: back(to) };
 }
 
+/** Such as "Dec 27, 2026". */
+export const dayText = (day: string) =>
+  parseDateValue(day)!.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** The days of a range in words. A saved picture needs them, because "This year" says nothing later. */
+export function rangeText({ from, to }: DayRange, today: string): string {
+  if (!from) return to ? `Until ${dayText(to)}` : `All time until ${dayText(today)}`;
+  const last = to ?? today;
+  return from === last ? dayText(from) : `${dayText(from)} to ${dayText(last)}`;
+}
+
 /** The number of days, with the first and the last one. */
 export function countDays(from: string, to: string): number {
   const [first, last] = [from, to].map((day) => Date.parse(`${day}T00:00:00Z`));

@@ -5,6 +5,7 @@ import { plural } from '../../utils/plural';
 import { passName, repeatWords } from '../../utils/repeats';
 import { passChangeText, passNumbers } from '../../utils/titleNumbers';
 import NumbersTable from './NumbersTable';
+import PictureButton from '../PictureButton';
 
 /** The first read of a title beside each reread. It shows nothing before a second pass has a log. */
 export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IMediaDocument }) {
@@ -20,10 +21,13 @@ export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IM
   return (
     <section className="card surface" aria-label={title}>
       <div className="card-body">
-        <h2 className="card-title text-xl flex items-center gap-2">
-          <Repeat className="w-5 h-5" />
-          {title}
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="card-title text-xl flex items-center gap-2">
+            <Repeat className="w-5 h-5" />
+            {title}
+          </h2>
+          <PictureButton title={title} />
+        </div>
         {change && <p className="text-sm text-base-content/70">{change}</p>}
         <NumbersTable
           label={title}

@@ -134,7 +134,7 @@ export default function CompareScreen() {
       )}
 
       {speeds.length > 1 && (
-        <StatsCard title="Characters per hour">
+        <StatsCard isChart title="Characters per hour">
           <SpeedBars
             rows={speeds.map(({ key, media, numbers }) => ({
               id: key,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -33,7 +33,7 @@ import {
   type TitleEstimate,
   type WorkloadTotals,
 } from '../utils/immersionListStats';
-import { getLogTypeLabel } from '../utils/logTypes';
+import { chosenTypesText, getLogTypeLabel } from '../utils/logTypes';
 import { getLocale } from '../utils/timezone';
 import DropStats from './stats/DropStats';
 import Button from './ui/Button';
@@ -44,6 +44,8 @@ import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import PictureButton from './PictureButton';
+import { PictureDetails } from '../contexts/pictureDetails';
 
 const STATUS_ORDER: StatusFilter[] = [...MEDIA_STATUSES, 'unset'];
 
@@ -100,6 +102,7 @@ export default function ImmersionListStats({
     staleTime: 30 * 1000,
   });
   const statsLanguage = useStatsLanguage();
+  const pageDetails = use(PictureDetails);
   const { data: extra, isLoading: extraLoading } = useQuery({
     queryKey: ['ImmersionListStats', username, statsLanguage],
     queryFn: () => getImmersionListStatsFn(username!, statsLanguage),
@@ -207,6 +210,8 @@ export default function ImmersionListStats({
       : `Reading time uses your all-time speed of ${fmt.number(speed.charsPerHour)} chars/h. Episodes without a duration count as 24 min.`
     : `Reading time uses a default speed of ${fmt.number(DEFAULT_READING_SPEED_CPH)} chars/h, because there are not enough reading logs with time and characters.`;
 
+  const chosenTypes = chosenTypesText(selectedTypes, LIST_TYPES);
+  const pictureDetails = chosenTypes ? [...pageDetails, chosenTypes] : pageDetails;
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -262,10 +267,13 @@ export default function ImmersionListStats({
           <div className="grid gap-4 lg:grid-cols-5">
             <section className="card surface lg:col-span-2">
               <div className="card-body gap-4">
-                <h3 className="card-title text-lg">
-                  <Gauge className="w-5 h-5 text-primary" />
-                  Status distribution
-                </h3>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="card-title text-lg">
+                    <Gauge className="w-5 h-5 text-primary" />
+                    Status distribution
+                  </h3>
+                  <PictureButton title="Status distribution" details={pictureDetails} />
+                </div>
                 <StackedBar
                   counts={stats.byStatus}
                   total={stats.total}
@@ -299,10 +307,13 @@ export default function ImmersionListStats({
 
             <section className="card surface lg:col-span-3">
               <div className="card-body gap-4">
-                <h3 className="card-title text-lg">
-                  <Layers className="w-5 h-5 text-primary" />
-                  By media type
-                </h3>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="card-title text-lg">
+                    <Layers className="w-5 h-5 text-primary" />
+                    By media type
+                  </h3>
+                  <PictureButton title="By media type" details={pictureDetails} />
+                </div>
                 <ul className="space-y-4">
                   {stats.byType.map((entry) => {
                     const backlogMinutes =
@@ -366,7 +377,9 @@ export default function ImmersionListStats({
             <TitlesCard titles={stats.titles} fmt={fmt} typeLabel={typeLabel} />
           </div>
 
-          <DropStats media={media} characterCounts={extra?.characterCounts} />
+          <PictureDetails value={pictureDetails}>
+            <DropStats media={media} characterCounts={extra?.characterCounts} />
+          </PictureDetails>
 
           {(stats.completedChars > 0 || stats.completedWatchMinutes > 0) && (
             <p className="text-sm text-base-content/70">

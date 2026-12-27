@@ -16,6 +16,7 @@ import { accuracyText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemTopics } from '../queries';
 import type { InsightMonth, StemStats } from '../types';
+import PictureButton from '../../components/PictureButton';
 
 const DIGEST_MONTHS = 6;
 
@@ -56,10 +57,13 @@ function TrendCard({ months }: { months: InsightMonth[] }) {
   return (
     <section className="card surface" aria-label="Exercises by month">
       <div className="card-body gap-4">
-        <h2 className="card-title">
-          <TrendingUp className="h-5 w-5" />
-          Exercises by month
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="card-title">
+            <TrendingUp className="h-5 w-5" />
+            Exercises by month
+          </h2>
+          <PictureButton title="Exercises by month" />
+        </div>
         {months.some(({ exercises, reviews }) => exercises + reviews > 0) ? (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="min-w-0" role="img" aria-label="Right answers">

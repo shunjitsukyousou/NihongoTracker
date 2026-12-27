@@ -3,6 +3,7 @@ import { useSlowDown } from '../../hooks/useSlowDown';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import LineChart from '../LineChart';
+import PictureButton from '../PictureButton';
 
 const SPEED = 'Speed in % of the first 30 minutes';
 
@@ -17,10 +18,13 @@ export default function SlowDownCard() {
   return (
     <section className="card surface" aria-labelledby="slow-down-title">
       <div className="card-body gap-4">
-        <h2 id="slow-down-title" className="card-title">
-          <Hourglass className="h-5 w-5" />
-          When you slow down
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="slow-down-title" className="card-title">
+            <Hourglass className="h-5 w-5" />
+            When you slow down
+          </h2>
+          <PictureButton title="When you slow down" />
+        </div>
         <div className="surface-muted rounded-box p-4">
           <p className="text-lg font-semibold">
             {slowsAfter ? `You read slower after about ${slowsAfter} minutes` : `No clear slowdown in the first ${last} minutes`}

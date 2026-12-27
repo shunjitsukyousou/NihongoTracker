@@ -5,6 +5,7 @@ import { plural } from '../../utils/plural';
 import { passName } from '../../utils/repeats';
 import { speedByVolume, volumeChangeText } from '../../utils/volumeSpeed';
 import LineChart from '../LineChart';
+import PictureButton from '../PictureButton';
 
 /** The reading speed from the first volume of a series to the last. It shows nothing before the second volume. */
 export default function SpeedByVolume({ logs, type }: { logs: ILog[]; type: IMediaDocument['type'] }) {
@@ -18,10 +19,13 @@ export default function SpeedByVolume({ logs, type }: { logs: ILog[]; type: IMed
   return (
     <section className="card surface" aria-label="Speed by volume">
       <div className="card-body">
-        <h2 className="card-title text-xl flex items-center gap-2">
-          <Gauge className="w-5 h-5" />
-          Speed by volume
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="card-title text-xl flex items-center gap-2">
+            <Gauge className="w-5 h-5" />
+            Speed by volume
+          </h2>
+          <PictureButton title="Speed by volume" />
+        </div>
         {change && <p className="text-sm text-base-content/70">{change}</p>}
         <div role="img" aria-label="Characters per hour in each volume">
           <LineChart

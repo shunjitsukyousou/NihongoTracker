@@ -47,6 +47,9 @@ import { igdbLink } from '../utils/igdbLink';
 import { currentPassLogs, repeatingLabel } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
 import { isOwnTitle } from '../utils/ownTitles';
+import PictureButton from '../components/PictureButton';
+import { PictureDetails } from '../contexts/pictureDetails';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
 function MediaDetails() {
   const { mediaDocument, mediaType, username } =
@@ -580,6 +583,8 @@ function MediaDetails() {
     dateFilter !== 'all' ||
     sortBy !== 'date' ||
     sortDirection !== 'desc';
+
+  const pictureDetails = mediaDocument ? [getMediaDisplayTitle(mediaDocument)] : [];
 
   // Show loading state while data is being fetched
   if (isLoading) {
@@ -1507,7 +1512,7 @@ function MediaDetails() {
                     Activity Chart
                   </h2>
 
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3" data-no-picture>
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-base-content/70">
                         Metric:
@@ -1561,6 +1566,7 @@ function MediaDetails() {
                         </button>
                       </div>
                     </div>
+                    <PictureButton title="Activity Chart" details={pictureDetails} />
                   </div>
                 </div>
 
@@ -1574,9 +1580,13 @@ function MediaDetails() {
               </div>
             </div>
 
-            {mediaDocument && <TitleCalendar logs={logsArray} type={mediaDocument.type} />}
-            {mediaDocument && <ComparePasses logs={logsArray} media={mediaDocument} />}
-            {mediaDocument && <SpeedByVolume logs={logsArray} type={mediaDocument.type} />}
+            {mediaDocument && (
+              <PictureDetails value={pictureDetails}>
+                <TitleCalendar logs={logsArray} type={mediaDocument.type} />
+                <ComparePasses logs={logsArray} media={mediaDocument} />
+                <SpeedByVolume logs={logsArray} type={mediaDocument.type} />
+              </PictureDetails>
+            )}
 
             <div className="card surface">
               <div className="card-body">

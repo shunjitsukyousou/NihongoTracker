@@ -540,7 +540,7 @@ export default function GanttChart({
   return (
     <div className="relative select-none">
       {hasResults && (
-        <div className="flex items-center justify-end gap-1 mb-2 pr-1">
+        <div className="flex items-center justify-end gap-1 mb-2 pr-1" data-no-picture>
           <span className="text-xs text-base-content/70 mr-1 select-none">
             Ctrl+Scroll to zoom · Middle-click drag to pan
           </span>

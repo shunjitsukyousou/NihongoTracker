@@ -89,7 +89,7 @@ export default function StatsLanguages({ username, request, types, range, today 
   );
   return (
     <div className="space-y-5">
-      <StatsCard title="Time by language and date">
+      <StatsCard isChart title="Time by language and date">
         {from && all > 0 ? (
           <LanguageChart rows={rows} from={from} to={logged.to && logged.to > end ? logged.to : end} />
         ) : (
@@ -97,7 +97,7 @@ export default function StatsLanguages({ username, request, types, range, today 
         )}
       </StatsCard>
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
-        <StatsCard title="In this period">
+        <StatsCard isChart title="In this period">
           {table('Numbers of the languages', [
             { name: 'Time', of: ({ minutes }) => hoursText(minutes) },
             { name: 'Part of the time', of: ({ minutes }) => (all ? `${Math.round((minutes / all) * 100)}%` : '-') },
@@ -108,7 +108,7 @@ export default function StatsLanguages({ username, request, types, range, today 
             Languages need more or fewer characters to say the same thing, so a higher number does not mean faster reading.
           </p>
         </StatsCard>
-        <StatsCard title="Levels now">
+        <StatsCard isChart title="Levels now">
           {table('Levels of the languages', [
             { name: 'Level', of: ({ levels: own }) => String(own?.level ?? '-') },
             { name: 'Reading', of: ({ levels: own }) => String(own?.reading.level ?? '-') },

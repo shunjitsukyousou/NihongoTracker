@@ -18,6 +18,7 @@ import { hoursText } from "../../utils/yearText";
 import DatePickerInput from "../ui/DatePickerInput";
 import DropdownSelect from "../ui/DropdownSelect";
 import ChangeBadge from "./ChangeBadge";
+import PictureButton from "../PictureButton";
 
 /** Chooses two periods. `children` shows their numbers. */
 export default function ComparePeriods({
@@ -45,26 +46,29 @@ export default function ComparePeriods({
     <section className="card surface">
       <div className="card-body gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="card-title">
+          <h2 className="card-title sm:mr-auto">
             <Scale className="h-5 w-5" />
             Compare periods
           </h2>
-          <DropdownSelect
-            className="btn btn-outline btn-sm w-full sm:w-80"
-            value={preset}
-            onChange={(event) => setPreset(event.target.value as PresetId)}
-            aria-label="Comparison"
-          >
-            {PRESETS.map((id) => (
-              <option key={id} value={id}>
-                {PRESET_LABELS[id]}
-              </option>
-            ))}
-          </DropdownSelect>
+          <div data-no-picture>
+            <DropdownSelect
+              className="btn btn-outline btn-sm w-full sm:w-80"
+              value={preset}
+              onChange={(event) => setPreset(event.target.value as PresetId)}
+              aria-label="Comparison"
+            >
+              {PRESETS.map((id) => (
+                <option key={id} value={id}>
+                  {PRESET_LABELS[id]}
+                </option>
+              ))}
+            </DropdownSelect>
+          </div>
+          {valid && <PictureButton title="Compare periods" />}
         </div>
 
         {preset === "custom" && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2" data-no-picture>
             {(["a", "b"] as const).map((side) => (
               <div
                 key={side}

@@ -9,8 +9,9 @@ import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import { PictureDetails } from '../../contexts/pictureDetails';
 import { usePeriod } from '../../hooks/usePeriod';
-import { previousRange } from '../../utils/period';
+import { previousRange, rangeText } from '../../utils/period';
 import { PREVIOUS_NAMES } from '../../utils/statsText';
 import { KIND_LABELS } from '../labels';
 import { stemKeys } from '../queryKeys';
@@ -41,12 +42,14 @@ export default function StemStats({ hasPeriod = true }: { hasPeriod?: boolean })
     <div className="space-y-5">
       <StatsTabs tabs={TABS} tab={tab} onChange={(id) => set('tab', id === 'overview' ? null : id)} />
       {tab === 'insights' ? (
-        <StemInsights />
+        <PictureDetails value={['STEM']}>
+          <StemInsights />
+        </PictureDetails>
       ) : tab === 'years' ? (
-        <>
+        <PictureDetails value={['STEM']}>
           <YearRace scope={hasPeriod ? 'stem' : 'both'} />
           <StemYearTable />
-        </>
+        </PictureDetails>
       ) : (
         <Report tab={tab} hasPeriod={hasPeriod} />
       )}
@@ -76,13 +79,20 @@ function Report({ tab, hasPeriod }: { tab: 'overview' | 'exercises' | 'topics'; 
     queryFn: () => getStemStatsFn(filterBefore),
     enabled: tab === 'overview' && before !== null,
   });
+  const details = [
+    'STEM',
+    rangeText(range, today),
+    topic && tree.get(topic)?.name,
+    resource && resources.find(({ _id: id }) => id === resource)?.title,
+    kind && KIND_LABELS[kind as keyof typeof KIND_LABELS],
+  ].filter((text): text is string => Boolean(text));
   const width = 'max-w-56';
   const lastDay = data?.days[data.days.length - 1]?.day;
   const to = range.to ?? today;
   // A log can have a day to come.
   const days = { from: range.from ?? data?.days[0]?.day ?? today, to: lastDay && lastDay > to ? lastDay : to };
   return (
-    <>
+    <PictureDetails value={details}>
       <div className="flex flex-wrap items-center gap-2">
         {hasPeriod && <PeriodPicker asButtons period={period} range={typed} onChange={setPeriod} />}
         <Button size="sm" appearance="outline" aria-expanded={showsFilters} onClick={() => setShowsFilters(!showsFilters)}>
@@ -146,6 +156,6 @@ function Report({ tab, hasPeriod }: { tab: 'overview' | 'exercises' | 'topics'; 
       ) : (
         <StemStatsTopics stats={data} tree={tree} />
       )}
-    </>
+    </PictureDetails>
   );
 }

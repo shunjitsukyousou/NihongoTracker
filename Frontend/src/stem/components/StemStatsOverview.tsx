@@ -56,7 +56,7 @@ export default function StemStatsOverview({ stats, previous, tree, from, to, top
       </MetricTiles>
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-3">
-        <StatsCard title={`${label} by subject`}>
+        <StatsCard isChart title={`${label} by subject`}>
           <RankedBars
             rows={rows.map(({ id, value, note }) => {
               const subject = subjects.find((other) => other.id === id)!;
@@ -67,7 +67,7 @@ export default function StemStatsOverview({ stats, previous, tree, from, to, top
           />
         </StatsCard>
         <div className="flex min-w-0 flex-col gap-5">
-          <StatsCard title="Right answers">
+          <StatsCard isChart title="Right answers">
             <Share name="First try" right={totals.right} all={totals.exercises} />
             <Share name="Reviews" right={totals.reviewsRight} all={totals.reviews} />
           </StatsCard>

@@ -10,6 +10,7 @@ import { CAUSE_LABELS, exerciseName, exercisePlace, minutesText, partText } from
 import type { CauseStats, StatsDay, StemStats } from '../types';
 import RightByHour from './RightByHour';
 import StemStatsTable from './StemStatsTable';
+import PictureButton from '../../components/PictureButton';
 
 interface StemStatsExercisesProps {
   stats: StemStats;
@@ -32,13 +33,14 @@ export default function StemStatsExercises({ stats, from, to, filter }: StemStat
     <div className="space-y-5">
       <section className="surface min-w-0 space-y-5 p-4 sm:p-5" aria-label="Right answers">
         <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
-          <div>
+          <div className="mr-auto">
             <h2 className="font-semibold">Right answers</h2>
             <p className="text-3xl font-bold">
               {partText(totals.right, totals.exercises)}{' '}
               <span className="text-sm font-normal text-base-content/70">right on the first try</span>
             </p>
           </div>
+          <PictureButton title="Right answers" className="sm:order-last" />
           <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:flex-wrap">
             {facts.map(({ label, value }) => (
               <div key={label}>
@@ -57,7 +59,7 @@ export default function StemStatsExercises({ stats, from, to, filter }: StemStat
       <RightByHour filter={filter} />
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
         {due.some(({ count }) => count > 0) && (
-          <StatsCard title="Reviews due in the next 30 days">
+          <StatsCard isChart title="Reviews due in the next 30 days">
             <div className="h-72 min-w-0" role="img" aria-label="Reviews due in the next 30 days">
               <BarChart
                 compact
@@ -128,7 +130,7 @@ function Causes({ causes }: { causes: CauseStats[] }) {
   if (!all) return null;
   const unmarked = causes.find(({ cause }) => !cause)?.wrong ?? 0;
   return (
-    <StatsCard title="Why it went wrong">
+    <StatsCard isChart title="Why it went wrong">
       <ul className="space-y-3">
         {marked.map(({ cause, wrong, minutes }) => (
           <li key={cause} className="space-y-1">

@@ -56,6 +56,13 @@ export const READING_TYPES = [
 export const EPISODE_TYPES: readonly string[] = ['anime', 'tv show'];
 
 /** Label of a log type, for lists that build their own options. */
+/** The chosen types in words. Empty when the user chose all of them. */
+export function chosenTypesText(types: string[], all: readonly string[]): string {
+  if (types.length === all.length) return '';
+  if (types.length > 3 || !types.length) return `${types.length} types`;
+  return types.map((type) => getLogTypeLabel(type) ?? type).join(', ');
+}
+
 export function getLogTypeLabel(type: string): string | undefined {
   return (MEDIA_TYPE_LABELS as Record<string, string>)[type];
 }

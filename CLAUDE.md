@@ -101,6 +101,8 @@ Language statistics: `StatsScreen` has the tabs, the period, and the filters. `c
 
 Years: the tab is `?tab=years` on both sides. `YearRace` (`utils/yearRace.ts`) shows the running total of this year beside the one of last year, from the days of `useStudy`. With Both, it adds the two sides. Below it, `YearTable` (`GET /api/users/<name>/years`, `Server/src/years.rs`) and `StemYearTable` have a row for each year. `ReleaseYears` (`GET /api/users/<name>/releases`, `Server/src/releases.rs`) has the titles by release year. Read the year of a title only with `release_year` from `Server/src/media.rs`.
 
+Pictures: `PictureButton` saves or copies the `surface` around it as an image (`utils/chartPicture.ts`). Give a new chart one, with `isChart` of `StatsCard` or in its heading. The context `PictureDetails` has the language, the period, and the filters of the page for the image. The image leaves out each part with `data-no-picture` and each button without `aria-pressed`. Look at a new kind of element in the image, because the library misses some styles, such as the colors of `<progress>`.
+
 Hours of the day: `SpeedByHour` and `RightByHour` use `utils/bestHours.ts`, which leaves out an hour with few logs or tries. `Moments::hours` in `Server/src/study_day.rs` and `Stem/src/hours.rs` give the hours. Both leave out a log that has only a day.
 
 `StatsLanguages` (`?tab=languages`) puts the languages of the settings beside each other, with one statistics request for each. The tab shows only with more than one language. Get the color of a language with `useLanguageColor`, or show it with `LanguageDot`. `utils/languageColors.ts` has the set that the owner chooses from, and `settings.languageColors` keeps the choice.
