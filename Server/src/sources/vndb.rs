@@ -9,7 +9,7 @@ use crate::languages;
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::media::card;
-use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES, VN_GENRES};
+use crate::taste::{Feature, Features, MAX_TAGS, MIN_VN_VOTES};
 use crate::xp::round;
 
 const FIELDS: &str = "olang,titles.lang,titles.title,titles.latin,aliases,released,description,image.url,image.sexual,\
@@ -369,8 +369,7 @@ impl Sources {
             let cast = casts.iter().find(|other| other["id"] == vn["id"]).map(cast).unwrap_or_default();
             let features = features(vn, cast);
             let mut media = convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id)));
-            let genres = features.tags.iter().map(|tag| tag.name.as_str()).filter(|name| VN_GENRES.contains(name));
-            media["genres"] = genres.collect();
+            media["genres"] = features.genres("vn").collect();
             Entry {
                 source: Source::Vndb,
                 media,

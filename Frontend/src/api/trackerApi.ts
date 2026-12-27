@@ -29,6 +29,7 @@ import {
   ICustomizationOptionsResponse,
   IUserCustomization,
   IGanttMediaItem,
+  IGenreReport,
   IAchievement,
   ILogCelebration,
   IPendingAchievement,
@@ -484,6 +485,24 @@ export async function getRecentLogsFn(username: string | undefined, limit: numbe
     throw new Error('Username is required to fetch recent logs');
   }
   const { data } = await api.get<ILog[]>(`users/${username}/recentlogs`, { params: { limit } });
+  return data;
+}
+
+/** The time of each genre. No `type` means all types. */
+export async function getGenresFn(
+  username: string,
+  params: {
+    type?: string[];
+    language?: string;
+    start?: string;
+    end?: string;
+    timezone?: string;
+    dayStartHour?: number;
+    includedTags?: string;
+    excludedTags?: string;
+  }
+): Promise<IGenreReport> {
+  const { data } = await api.get<IGenreReport>(`users/${username}/genres`, { params });
   return data;
 }
 

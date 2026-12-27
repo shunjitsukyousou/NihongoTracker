@@ -509,6 +509,24 @@ export interface IWrappedMedia {
 /** What a card needs to show a title. */
 export type TitleCard = Omit<IWrappedMedia, 'time' | 'xp'>;
 
+/** The answer of `GET /users/:username/genres`. Times are in minutes. */
+export interface IGenreReport {
+  /** The longest time first. A title counts in full for each of its genres. */
+  genres: {
+    name: string;
+    minutes: number;
+    titleCount: number;
+    /** The titles with the most time. */
+    top: (TitleCard & { time: number })[];
+    days: { day: string; minutes: number }[];
+  }[];
+  /** The time of the titles with a genre, each one time. */
+  minutes: number;
+  minutesWithout: number;
+  /** The visual novels whose genres the app did not read yet. */
+  waiting: number;
+}
+
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
   | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }

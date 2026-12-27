@@ -28,6 +28,7 @@ pub mod foreground;
 pub mod game_folders;
 pub mod game_pictures;
 pub mod game_saves;
+pub mod genres;
 pub mod goals;
 pub mod hotkey;
 pub mod images;

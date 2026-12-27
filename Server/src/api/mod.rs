@@ -28,7 +28,6 @@ mod transfer;
 mod vn_routes;
 mod whats_new;
 
-use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -53,7 +52,7 @@ use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::kept_covers;
-use crate::library::{Library, Ref};
+use crate::library::Library;
 use crate::notices::Notifier;
 use crate::presence::Presence;
 use crate::programs::Tracker;
@@ -125,7 +124,7 @@ pub struct App {
     /// Only one sync with GitHub runs at a time.
     sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Only one repair of logs runs at a time.
-    repairing: Arc<tokio::sync::Mutex<BTreeSet<Ref>>>,
+    repairing: Arc<tokio::sync::Mutex<repairs::Asked>>,
     anki: Arc<crate::anki::AnkiConnect>,
     stem: Stem,
     /// The version of the desktop app. `None` without it.
@@ -629,6 +628,7 @@ fn api() -> Router<App> {
         .route("/users/{name}/logs", get(logs::list))
         .route("/users/{name}/recentlogs", get(logs::recent))
         .route("/users/{name}/stats", get(statistics::report))
+        .route("/users/{name}/genres", get(statistics::genres))
         .route("/users/{name}/gantt", get(statistics::timeline))
         .route("/users/{name}/wrapped", get(statistics::wrapped))
         .route("/users/{name}/story", get(statistics::story))

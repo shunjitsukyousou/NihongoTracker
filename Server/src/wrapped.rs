@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, Months, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::day::streaks;
+use crate::genres;
 use crate::languages;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
@@ -141,10 +142,10 @@ fn titles<'a>(store: &'a Store, logs: &[&'a Log]) -> Vec<Title<'a>> {
     titles
 }
 
-fn genres(titles: &[Title]) -> Vec<Value> {
+fn top_genres(titles: &[Title]) -> Vec<Value> {
     let mut times: HashMap<&str, f64> = HashMap::new();
     for title in titles.iter().take(GENRE_MEDIA) {
-        for genre in title.media["genres"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        for genre in genres::of(title.media) {
             *times.entry(genre).or_default() += title.sum.time;
         }
     }
@@ -395,7 +396,7 @@ pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: Dat
         "topRead": top(&READ),
         "firstMedia": titles.iter().min_by_key(|title| title.first).map(report),
         "lastMedia": titles.iter().max_by_key(|title| title.last).map(report),
-        "genres": genres(&titles),
+        "genres": top_genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
         "finished": finished.into_iter().map(|(_, title)| title).collect::<Vec<_>>(),
         "achievementsUnlocked": 0,

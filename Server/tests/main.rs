@@ -12,6 +12,7 @@ mod deleted_logs;
 mod discovery;
 mod forecasts;
 mod game_pictures;
+mod genres;
 mod kept_covers;
 mod languages;
 mod log_check;

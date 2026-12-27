@@ -34,7 +34,7 @@ const OWN_BONUS: f64 = 0.05;
 /// Requests to one service at the same time.
 const PARALLEL: usize = 4;
 /// VNDB refuses large answers, and the features of a VN are large.
-const FEATURES_AT_ONCE: usize = 25;
+pub const FEATURES_AT_ONCE: usize = 25;
 
 /// The answer of the source of one type.
 #[derive(Clone, Default)]
@@ -427,7 +427,13 @@ impl Library {
         if id.starts_with("igdb-") && self.sources.config.igdb_keys.is_none() {
             return Err(ApiError::new("media.igdbKey", 502, "IGDB needs a key"));
         }
-        let media = self.fetch(kind, id).await?;
+        let mut media = self.fetch(kind, id).await?;
+        if let Some(media) = media.as_mut().filter(|_| kind == "vn") {
+            // The other request for a VN has no tags. Without an answer, the saved genres stay.
+            if let Some(entry) = self.sources.vn_entries(&[id]).await.ok().and_then(|mut found| found.pop()) {
+                media["genres"] = entry.media["genres"].clone();
+            }
+        }
         if let Some(media) = &media {
             self.titles.set(key(kind, id), media.clone(), KEEP);
             self.updates.set(key(kind, id), media.clone(), KEEP);
