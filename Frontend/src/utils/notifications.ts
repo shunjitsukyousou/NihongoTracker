@@ -1,6 +1,7 @@
 import {
   Award,
   Bell,
+  CalendarCheck,
   Flag,
   Flame,
   Target,
@@ -20,6 +21,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   goal_completed: Target,
   streak_lost: Flame,
   insights_digest: TrendingUp,
+  new_release: CalendarCheck,
   system: Bell,
 };
 
@@ -32,6 +34,7 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
   vn_ending_rejected: 'text-error bg-error/10',
   streak_lost: 'text-error bg-error/10',
   insights_digest: 'text-accent bg-accent/10',
+  new_release: 'text-info bg-info/10',
 };
 
 /**
@@ -46,6 +49,7 @@ const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   vn_ending_rejected: 'bg-error text-error-content',
   streak_lost: 'bg-error text-error-content',
   insights_digest: 'bg-accent text-accent-content',
+  new_release: 'bg-info text-info-content',
   system: 'bg-neutral text-neutral-content',
 };
 

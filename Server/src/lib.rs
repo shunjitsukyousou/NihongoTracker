@@ -65,6 +65,7 @@ pub mod reading_titles;
 pub mod saved_lines;
 pub mod screen;
 pub mod server;
+pub mod release_alerts;
 pub mod releases;
 pub mod rooms;
 pub mod series;

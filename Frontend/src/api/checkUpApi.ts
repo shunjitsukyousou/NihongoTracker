@@ -31,6 +31,18 @@ export interface KeptCovers {
   kept: number;
 }
 
+/** The finished titles whose sequels and seasons the app looks for. */
+export interface ReleaseWatch {
+  watched: number;
+  /** The sequels and seasons that are not out yet. */
+  waiting: number;
+  checkedAt: string | null;
+}
+
+export async function getReleaseWatchFn() {
+  return (await api.get<ReleaseWatch>('releases/watch')).data;
+}
+
 export async function getKeptCoversFn() {
   return (await api.get<KeptCovers>('media/covers/kept')).data;
 }
