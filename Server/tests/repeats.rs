@@ -139,3 +139,26 @@ async fn finds_the_pass_of_an_old_date() {
     assert_eq!((on(30), on(7), on(0)), (1, 2, 3));
     assert_eq!(pass_on(None, now), 1);
 }
+
+#[tokio::test]
+async fn counts_all_passes_in_the_table_of_titles() {
+    let app = new_server();
+    watch(&app, 12).await;
+    repeat(&app, "POST", json!({})).await;
+    watch(&app, 2).await;
+    let entry = entry(&app).await;
+    assert_eq!((&entry["totalEpisodes"], &entry["allMinutes"]), (&json!(2), &json!(14 * 24)));
+    assert_eq!((&entry["allChars"], &entry["charsPerHour"]), (&json!(0), &Value::Null));
+
+    let media = json!({ "contentTitleNative": "本" });
+    for log in [json!({ "chars": 6000, "time": 30 }), json!({ "chars": 4000 }), json!({ "time": 60 })] {
+        let mut log = log;
+        log["type"] = json!("vn");
+        log["mediaId"] = json!("v1");
+        log["mediaData"] = media.clone();
+        add(&app, log).await;
+    }
+    let vn = get(&app, "/users/learner/immersionlist").await["vn"][0].clone();
+    assert_eq!((&vn["allChars"], &vn["allMinutes"]), (&json!(10000), &json!(90)));
+    assert_eq!(vn["charsPerHour"], 12000, "only a log with both numbers has a speed");
+}
