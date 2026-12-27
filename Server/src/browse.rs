@@ -7,8 +7,7 @@ use serde_json::{json, Value};
 use crate::catalogue::Snapshot;
 use crate::languages;
 use crate::library::{Results, Twins};
-use crate::media::card;
-use crate::sources::year;
+use crate::media::{card, release_year};
 use crate::store::{media_type, Store};
 use crate::user::hides_adult;
 use crate::xp::round;
@@ -64,11 +63,6 @@ impl Candidate<'_> {
     fn difficulty(&self) -> Option<f64> {
         self.media["jitenDifficulty"].as_f64()
     }
-}
-
-fn release_year(media: &Value) -> Option<i64> {
-    let start = year(media["airingStartDate"].as_str()).or_else(|| media["releaseYear"].as_i64());
-    start.or_else(|| year(media["publishedDate"].as_str()))
 }
 
 fn genres(media: &Value) -> impl Iterator<Item = &str> {

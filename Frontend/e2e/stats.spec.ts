@@ -198,3 +198,21 @@ test('shows a row for each year', async ({ page, request }) => {
   await table.getByRole('link', { name: String(year - 1) }).click();
   await expect(page).toHaveURL(new RegExp(`/wrapped\\?year=${year - 1}$`));
 });
+
+test('shows when the titles are from', async ({ page, request }) => {
+  const book = (id: string, time: number, publishedDate?: string) =>
+    addLog(request, { type: 'book', time, mediaId: id, mediaData: { contentTitleNative: id, publishedDate } });
+  await book('b1', 60, '1999');
+  await book('b2', 30, '2004');
+  await book('b3', 120, '2010-05');
+  await book('b4', 15);
+  await page.goto('/user/learner/stats?tab=years');
+  const card = page.getByRole('region', { name: 'When your titles are from' });
+  await expect(card).toContainText('Half of your titles are from 2004 or later.');
+  await expect(card).toContainText('1 title has no known year.');
+  await expect(card.getByRole('img', { name: 'Titles by release year' }).locator('canvas')).toBeVisible();
+  await card.getByRole('button', { name: 'Hours' }).click();
+  await expect(card).toContainText('Half of your time is in titles from 2010 or later.');
+  await expect(card).toContainText('no known year (15 min).');
+  await expect(card.getByRole('img', { name: 'Hours by release year' }).locator('canvas')).toBeVisible();
+});

@@ -6,6 +6,7 @@ import { getUserStatsFn } from '../api/trackerApi';
 import ImmersionListStats from '../components/ImmersionListStats';
 import InsightsSection from '../components/insights/InsightsSection';
 import PeriodPicker from '../components/PeriodPicker';
+import ReleaseYears from '../components/stats/ReleaseYears';
 import StatsFilters from '../components/stats/StatsFilters';
 import StatsGenres from '../components/stats/StatsGenres';
 import StatsLanguages from '../components/stats/StatsLanguages';
@@ -191,6 +192,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
         <>
           <YearRace scope={hasChoices ? 'languages' : 'both'} />
           <YearTable username={username} />
+          <ReleaseYears username={username} />
         </>
       )}
       {tab === 'insights' && <InsightsSection />}

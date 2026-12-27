@@ -9,6 +9,7 @@ use crate::languages;
 use crate::library::Ref;
 use crate::nicknames;
 use crate::series;
+use crate::sources::year;
 use crate::store::{media_type, Kind, Store};
 use crate::user::owner;
 
@@ -22,6 +23,12 @@ const PREVIEW: [&str; 8] =
 pub fn name(media: Option<&Value>) -> Option<&str> {
     let title = &media?["title"];
     TITLES.iter().find_map(|name| title[*name].as_str().filter(|text| !text.is_empty()))
+}
+
+/// The year in which a title came out.
+pub fn release_year(media: &Value) -> Option<i64> {
+    let start = year(media["airingStartDate"].as_str()).or_else(|| media["releaseYear"].as_i64());
+    start.or_else(|| year(media["publishedDate"].as_str()))
 }
 
 /// The name for the feed, which prefers Latin letters.

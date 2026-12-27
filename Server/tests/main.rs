@@ -26,6 +26,7 @@ mod nicknames;
 mod own_titles;
 mod programs;
 mod quizzes;
+mod releases;
 mod repeats;
 mod rules;
 mod saved_lines;

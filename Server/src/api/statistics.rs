@@ -10,7 +10,7 @@ use crate::error::{ApiError, Result};
 use crate::log::is_id;
 use crate::statistics::{self, Query, Range, Titles, TYPES};
 use crate::store::Store;
-use crate::{genres, immersion_list, insights, makers, story, user, wrapped, years};
+use crate::{genres, immersion_list, insights, makers, releases, story, user, wrapped, years};
 
 const MAX_TOP_MEDIA: usize = 5;
 
@@ -90,6 +90,11 @@ pub async fn makers(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
     Ok(Json(makers::report(&store, &read_query(&store, &params)?, Utc::now())))
+}
+
+/// The release years of the titles.
+pub async fn releases(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    Ok(Json(releases::report(&*app.owner_in(&name, &Params::new(query))?)))
 }
 
 /// One row for each year.
