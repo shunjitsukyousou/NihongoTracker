@@ -357,3 +357,15 @@ mod search {
         assert_eq!(get(&app, "/users/learner/logs?search=X&mediaTitle=").await.as_array().unwrap().len(), 2, "a description");
     }
 }
+
+#[tokio::test]
+async fn keeps_a_color_for_each_language() {
+    let app = new_server();
+    let change = |body: Value| call(&app, "PATCH", "/users/settings/language-colors", body);
+    assert_eq!(change(json!({ "language": "ja", "color": "red" })).await, (200, json!({ "languageColors": { "ja": "red" } })));
+    change(json!({ "language": "zh-TW", "color": "gold" })).await;
+    assert_eq!(get(&app, "/users/me").await["settings"]["languageColors"], json!({ "ja": "red", "zh": "gold" }));
+    for body in [json!({ "language": "ja", "color": "#ff0000" }), json!({ "color": "red" }), json!({ "language": "ja", "color": null })] {
+        assert_eq!(change(body).await.0, 400);
+    }
+}

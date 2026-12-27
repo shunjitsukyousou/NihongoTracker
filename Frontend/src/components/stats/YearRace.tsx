@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { useLanguageColor } from '../../hooks/useLanguageColor';
 import { useLanguageStudy } from '../../hooks/useStudy';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useStatsLanguage } from '../../store/statsLanguage';
 import type { StudyScope } from '../../store/studyScope';
 import { hoursText } from '../../utils/statsText';
 import { yearRace } from '../../utils/yearRace';
@@ -16,6 +18,8 @@ const hours = (minutes: number | null) => (minutes === null ? null : Math.round(
 export default function YearRace({ scope }: { scope: StudyScope }) {
   const { data, error, isFetching, refetch } = useLanguageStudy();
   const { primary } = useThemeColors(1);
+  const language = useStatsLanguage();
+  const colorOf = useLanguageColor();
   const { baseContent: muted } = useThemeColors(0.5);
   const race = useMemo(() => data && yearRace(data.days, data.today, scope), [data, scope]);
   if (!data || !race)
@@ -57,7 +61,7 @@ export default function YearRace({ scope }: { scope: StudyScope }) {
           showsLabel={(index) => days[index].isMonthStart}
           data={{
             labels: days.map(({ label }) => label),
-            datasets: [line(year, now, primary), ...(before ? [line(year - 1, before, muted)] : [])],
+            datasets: [line(year, now, language && scope === 'languages' ? colorOf(language) : primary), ...(before ? [line(year - 1, before, muted)] : [])],
           }}
         />
       </div>

@@ -22,6 +22,7 @@ import Button from '../components/ui/Button';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { usePeriod } from '../hooks/usePeriod';
+import { useLanguageColor } from '../hooks/useLanguageColor';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import { useTimezone } from '../hooks/useTimezone';
 import { useAddressFilters } from '../stem/useAddressFilters';
@@ -64,6 +65,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const language = titles.length ? undefined : chosenLanguage;
   /** The years, the list, and the insights have no period and no filters. */
   const hasFilters = !['years', 'list', 'insights'].includes(tab);
+  const colorOf = useLanguageColor();
   /** This tab shows all languages beside each other. */
   const hasLanguage = tab !== 'languages';
   const hasReport = tab === 'overview' || tab === 'reading';
@@ -158,6 +160,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
         ) : (
           <StatsReading
             {...shared}
+            color={language && colorOf(language)}
             speeds={(data.readingSpeedData ?? []).filter(isChosen)}
             difficulties={(data.readingSpeedByDifficultyData ?? []).filter(isChosen)}
           />

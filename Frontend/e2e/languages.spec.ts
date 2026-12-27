@@ -128,3 +128,17 @@ test('shows the languages beside each other', async ({ page, request }) => {
   await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Audio' }).click();
   await expect(row('Part of the time')).toHaveText(['100%', '0%']);
 });
+
+test('gives a language its color', async ({ page, request }) => {
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  await addLog(request, { type: 'audio', time: 60, description: 'Chinese podcast', language: 'zh' });
+  await page.goto('/settings?tab=preferences');
+  await page.getByRole('button', { name: 'Color of Chinese' }).click();
+  const colors = page.getByRole('group', { name: 'Colors for Chinese' });
+  await expect(colors.getByRole('button', { name: 'orange' })).toHaveAttribute('aria-pressed', 'true');
+  await colors.getByRole('button', { name: 'green' }).click();
+  await expect(colors.getByRole('button', { name: 'green' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/user/learner/stats?tab=languages');
+  const dot = page.getByRole('table', { name: 'Numbers of the languages' }).getByRole('columnheader', { name: 'Chinese' }).locator('span span');
+  await expect(dot).toHaveCSS('background-color', 'rgb(22, 163, 74)');
+});

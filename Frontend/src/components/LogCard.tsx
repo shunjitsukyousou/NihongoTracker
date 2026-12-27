@@ -61,6 +61,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import VnRoutePicker from './vn/VnRoutePicker';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import { languageName, logLanguage } from '../utils/immersionLanguages';
+import LanguageDot from './LanguageDot';
 import { textLang } from '../utils/mediaTitle';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import {
@@ -556,6 +557,7 @@ function LogCard({
   const shownLanguage = logLanguage(log);
   const languageBadge = (languages.length > 1 || shownLanguage !== languages[0]) && (
     <span className="badge badge-ghost badge-sm shrink-0">
+      {languages.length > 1 && <LanguageDot code={shownLanguage} />}
       {languageName(shownLanguage)}
     </span>
   );

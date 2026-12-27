@@ -124,6 +124,18 @@ pub fn vndb_codes(code: &str) -> Vec<String> {
     }
 }
 
+/// The colors that the user can choose for a language. The frontend has their values in `utils/languageColors.ts`.
+pub const COLORS: [&str; 10] = ["indigo", "orange", "teal", "red", "gold", "blue", "green", "purple", "sky", "pink"];
+
+/// Changes the color of one language in the saved colors.
+pub fn change_color(saved: &Value, body: &Value) -> Result<Value> {
+    let code = read(body)?.ok_or_else(|| ApiError::invalid("Validation Error: language"))?;
+    let mut colors = saved.as_object().cloned().unwrap_or_default();
+    let color = body["color"].as_str().filter(|color| COLORS.contains(color));
+    colors.insert(code, json!(color.ok_or_else(|| ApiError::invalid("Validation Error: color"))?));
+    Ok(Value::Object(colors))
+}
+
 pub fn list_value(codes: &[String]) -> Value {
     json!(codes)
 }

@@ -60,6 +60,11 @@ pub async fn home_layout(State(app): State<App>, Body(body): Body) -> Result<Jso
     Ok(Json(settings::home_layout(&mut app.store(), &body)?))
 }
 
+/// Saves the color of one language.
+pub async fn language_color(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(settings::language_color(&mut app.store(), &body)?))
+}
+
 pub async fn profile_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     Ok(Json(settings::profile_layout(&mut app.store(), &body)?))
 }

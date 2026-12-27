@@ -7,8 +7,10 @@ import { useImmersionLanguages } from '../../hooks/useLogLanguage';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { LANGUAGE_CHOICES, languageName } from '../../utils/immersionLanguages';
+import LanguageDot from '../LanguageDot';
 import DropdownSelect from '../ui/DropdownSelect';
 import Spinner from '../ui/Spinner';
+import LanguageColorPicker from './LanguageColorPicker';
 
 const MAX_LANGUAGES = 12;
 
@@ -18,6 +20,8 @@ export default function ImmersionLanguagesSettings() {
   const languages = useImmersionLanguages();
   const choices = LANGUAGE_CHOICES.filter((code) => !languages.includes(code));
   const [added, setAdded] = useState('');
+  /** The language with its colors open. */
+  const [colorsOf, setColorsOf] = useState<string | null>(null);
   const name = (code: string) => languageName(code);
 
   const { mutate: save, isPending } = useMutation({
@@ -47,8 +51,20 @@ export default function ImmersionLanguagesSettings() {
 
         <ul className="space-y-2">
           {languages.map((code, index) => (
-            <li key={code} className="surface-muted flex items-center gap-2 px-3 py-2">
+            <li key={code} className="surface-muted flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="font-medium min-w-0 flex-1 truncate">{name(code)}</span>
+              {languages.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-label={`Color of ${name(code)}`}
+                  aria-expanded={colorsOf === code}
+                  onClick={() => setColorsOf(colorsOf === code ? null : code)}
+                >
+                  <LanguageDot code={code} />
+                  Color
+                </button>
+              )}
               {index === 0 ? (
                 <span className="badge badge-primary badge-sm">Default</span>
               ) : (
@@ -73,6 +89,7 @@ export default function ImmersionLanguagesSettings() {
                   <X className="h-4 w-4" />
                 </button>
               )}
+              {colorsOf === code && languages.length > 1 && <LanguageColorPicker code={code} />}
             </li>
           ))}
         </ul>
