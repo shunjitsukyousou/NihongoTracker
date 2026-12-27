@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: draft of 2026-12-26. Nothing is built. The owner asked for the plan, and has not yet decided the [open questions](#open-questions).
+Status: draft of 2026-12-26. Nothing is built. The owner asked for the plan, and has not yet decided the [open questions](#open-questions). On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites.
 
 ## Goal
 
@@ -27,7 +27,7 @@ The owner wants to learn integration by parts, and sets it as the target.
 
 A **skill** is a topic of the third level, below a subject and a field. It is the same record as today, so logs, exercises, goals, statistics, and XP work without a change. The limit of three levels stays.
 
-- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) is the draft for Math: 168 skills and 296 links. 98 of the links go to another field.
+- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) is the draft for Math: 388 skills in 19 fields, and 754 links. 269 of the links go to another field. Ten of the fields are new.
 - Only direct needs are links. The app finds the others by following them.
 - A link can go to another subject, such as from pH in Chemistry to logarithms in Math.
 - The owner can add a skill, and add or remove a link. A link that would make a loop is refused.
@@ -77,9 +77,9 @@ These numbers are first guesses. There is no real data to tune them with yet, so
 
 **Fading** comes after 30 days without practice. Each time that the owner practices a fading skill and it is solid again, the time doubles, up to 240 days.
 
-**Practice below:** a right answer also counts as practice for the direct needs of the skill, so they do not fade while the owner uses them. It never makes them solid.
+**Practice below:** a right answer also counts as practice for all skills below that one, so algebra does not fade while the owner studies calculus. It never makes them solid. Without this rule, a map of 388 skills would always have a long list of old school skills to repeat.
 
-**Known:** the owner can mark a skill as known. This also covers all skills that it needs. Later tries count more than the mark: 3 wrong exercises after it make the skill "learning" again.
+**Known:** the owner can mark a skill as known. This also covers all skills that it needs. A known skill does not fade. Later tries count more than the mark: 3 wrong exercises after it make the skill "learning" again.
 
 An exercise that has only a field, and no skill, changes no state.
 
@@ -91,7 +91,7 @@ A state without a reason is hard to trust. The page of a skill says it in one li
 
 ### Targets
 
-The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. Without a target, the app uses the sections of the active resources.
+The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. A whole course, such as Differential equations, is a target too: its 29 skills need 148 from other fields. Without a target, the app uses the sections of the active resources.
 
 ### On the STEM home
 
@@ -184,18 +184,18 @@ Each step is one pull request that is useful without the next ones.
 
 - **The map can be wrong.** Order and size of skills are partly a matter of taste. So each link can be edited, and a need that is not solid never blocks study. It only shows.
 - **Too few answers.** Some skills have few exercises in a book. "I know this" is the way out.
-- **168 topics are many in a list.** The pickers have a search already. The topic page must open with its fields closed.
+- **388 topics are many in a list.** The pickers have a search already. The topic page must open with its fields closed. The statistics and the levels must show only topics with study.
+- **Many states on each request.** The app must read the tries once for all skills, not once for each skill.
 - **False precision.** Four states and a reason in words, with no percent for "how well you know it".
 
 ## Open questions
 
-The first proposal of each question is what the plan assumes.
+The plan assumes the proposal of each question.
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| 1 | How far does Math go? | To first calculus and the start of linear algebra, as in the draft |
-| 2 | In which languages are the names of the sections in the books? | English only at first. Each other language needs its own list of names for the matching |
-| 3 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
-| 4 | Can a quiz make a skill solid? | No, it only counts as practice |
-| 5 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
-| 6 | Does a solid skill give XP? | No. XP stays for exercises |
+| 1 | In which languages are the names of the sections in the books? | English only at first. Each other language needs its own list of names for the matching |
+| 2 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
+| 3 | Can a quiz make a skill solid? | No, it only counts as practice |
+| 4 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
+| 5 | Does a solid skill give XP? | No. XP stays for exercises |
