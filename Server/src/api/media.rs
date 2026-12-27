@@ -20,7 +20,7 @@ use crate::media::{names, parse_type, pick};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, status, title_update, uploads, user};
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -340,6 +340,41 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    Ok(Json(json!(*app.library.characters_of(kind, &id).await?)))
+}
+
+pub async fn favorite_characters(State(app): State<App>) -> Json<Value> {
+    Json(json!(favorite_characters::list(&app.store())))
+}
+
+pub async fn arrange_favorite_characters(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::arrange(&mut store, &body)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
+}
+
+pub async fn pin_character(
+    State(app): State<App>,
+    Path((kind, id, character)): Path<(String, String, String)>,
+) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    let characters = app.library.characters_of(kind, &id).await?;
+    let found = characters.iter().find(|item| item["characterId"] == character);
+    let found = found.ok_or_else(|| ApiError::new("favorites.unknownCharacter", 404, "This title has no such character"))?;
+    favorite_characters::pin(&mut app.store(), kind, &id, found)?;
+    // The profile shows the title of a pin, also when it has no log.
+    app.restore().await;
+    Ok(Json(json!(favorite_characters::list(&app.store()))))
+}
+
+pub async fn unpin_character(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_characters::unpin(&mut store, &id)?;
+    Ok(Json(json!(favorite_characters::list(&store))))
 }
 
 /// The voice actors of the characters of a VN, and where the owner heard them before.

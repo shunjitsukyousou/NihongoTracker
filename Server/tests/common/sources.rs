@@ -105,6 +105,19 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             let is_known = body["variables"]["ids"][0] == 1;
             json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
         }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("CharacterConnection")) => {
+            let role = |id: i64, role: &str, about: &str| json!({ "role": role, "node": {
+                "id": id, "name": { "full": format!("Neko {id}"), "native": format!("猫 {id}") }, "age": "17-",
+                "image": { "large": format!("https://s4.anilist.co/{id}.jpg") }, "description": about,
+            } });
+            let first = role(11, "MAIN", "__Height:__ 160 cm. ~!She is a [cat](https://anilist.co/1).!~");
+            let media = json!({
+                "isAdult": false, "page1": { "edges": [first, role(12, "SUPPORTING", "")] },
+                "page2": { "edges": [role(12, "BACKGROUND", ""), role(13, "BACKGROUND", "")] },
+            });
+            let is_known = body["variables"]["ids"][0] == 1;
+            json!({ "data": { "Page": { "media": if is_known { vec![media] } else { vec![] } } } })
+        }
         // The makers of the anime 1. Its writer also wrote the VN v1, with another ID.
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("full native")) => {
             let staff = |id: i64, role: &str, full: &str, native: &str| {

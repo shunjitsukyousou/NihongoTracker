@@ -614,6 +614,22 @@ impl Library {
         Ok(makers)
     }
 
+    /// The characters of a title. Only VNDB and AniList have them.
+    pub async fn characters_of(&self, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+        if kind == "vn" {
+            return self.characters(id).await;
+        }
+        let number = id.parse().ok().filter(|_| ["anime", "movie", "manga", "light-novel"].contains(&kind));
+        let Some(number) = number else { return Ok(Arc::default()) };
+        // AniList has one series of IDs for all its types, and an ID of VNDB starts with a letter.
+        if let Some(characters) = self.characters.get(id) {
+            return Ok(characters);
+        }
+        let characters = Arc::new(self.sources.anilist_characters(number).await?);
+        self.characters.set(id.to_string(), characters.clone(), KEEP_DETAILS);
+        Ok(characters)
+    }
+
     pub async fn characters(&self, vn_id: &str) -> Result<Arc<Vec<Value>>> {
         if is_own(vn_id) {
             return Ok(Arc::default());

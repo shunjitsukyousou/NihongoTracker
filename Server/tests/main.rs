@@ -10,6 +10,7 @@ mod covers;
 mod current_media;
 mod deleted_logs;
 mod discovery;
+mod favorite_characters;
 mod forecasts;
 mod game_pictures;
 mod genres;

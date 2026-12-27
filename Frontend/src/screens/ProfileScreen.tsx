@@ -10,6 +10,7 @@ import ImmersionGoals from '../components/ImmersionGoals';
 import StudyGoals from '../components/StudyGoals';
 import StemGoals from '../stem/components/StemGoals';
 import ImmersionHeatmap from '../components/ImmersionHeatmap';
+import FavoriteCharacters from '../components/FavoriteCharacters';
 import FavoriteMedia from '../components/FavoriteMedia';
 import CurrentMedia from '../components/CurrentMedia';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -811,6 +812,7 @@ function ProfileScreen() {
         blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
       />
     ) : null,
+    favoriteCharacters: <FavoriteCharacters blurAdult={loggedUser?.settings?.blurAdultContent ?? false} />,
     currentMedia: username ? (
       <CurrentMedia
         username={username}

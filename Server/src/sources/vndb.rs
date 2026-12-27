@@ -32,7 +32,7 @@ pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
 const CHARACTER_PAGES: usize = 5;
 const MAX_SCREENSHOTS: usize = 12;
-const MAX_CHARACTER_DESCRIPTION: usize = 5000;
+pub const MAX_CHARACTER_DESCRIPTION: usize = 5000;
 /// Browse shows VNs of these languages only when they are the original language. Many Japanese VNs
 /// have a Chinese translation, and they would hide the Chinese VNs.
 const ORIGINAL_ONLY: [&str; 1] = ["zh"];
