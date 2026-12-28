@@ -30,7 +30,8 @@ test('a link gives a reading log its title, and the log is in the immersion list
   await page.goto(`/reading/${mediaId}`);
   await expect(page.getByText('夏目')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the page' })).toHaveAttribute('href', LINK);
-  await page.getByRole('button', { name: 'Edit title' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Edit title' }).click();
   await page.getByRole('dialog').getByLabel('Author').fill('漱石');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('漱石')).toBeVisible();

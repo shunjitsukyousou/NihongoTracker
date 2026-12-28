@@ -1,5 +1,7 @@
 //! Anki decks attached to languages, and their review time from a fake AnkiConnect.
 
+use std::sync::LazyLock;
+
 use axum::routing::post;
 use axum::{Json, Router};
 use crate::common::{add, call, get, new_server, server, server_with};
@@ -7,9 +9,13 @@ use nihongotracker::sources::Config;
 use nihongotracker::store::Store;
 use serde_json::{json, Value};
 
+/// The reviews are of today, because older ones do not count.
+static NOW: LazyLock<i64> = LazyLock::new(|| chrono::Utc::now().timestamp_millis());
+const DAY: i64 = 24 * 60 * 60 * 1000;
+
 /// A review row of `cardReviews`: ID, card, usn, ease, interval, last interval, factor, time, type.
-fn review(id: i64, time: i64) -> Value {
-    json!([id, 1, 0, 3, 1, 0, 2500, time, 1])
+fn review(after: i64, time: i64) -> Value {
+    json!([*NOW + after, 1, 0, 3, 1, 0, 2500, time, 1])
 }
 
 /// Answers like AnkiConnect with two decks and a subdeck.
@@ -29,7 +35,7 @@ async fn answer(Json(request): Json<Value>) -> Json<Value> {
                     assert_eq!(action["version"], 6, "each action needs a version");
                     let since = action["params"]["startID"].as_i64().unwrap();
                     let rows: Vec<Value> = match action["params"]["deck"].as_str().unwrap() {
-                        "日本語" => vec![review(100, 60_000), review(200, 30_000)],
+                        "日本語" => vec![review(-DAY, 600_000), review(100, 60_000), review(200, 30_000)],
                         "日本語::Kanji" => vec![review(150, 90_000), review(300, 0)],
                         "中文" => vec![review(120, 45_000)],
                         _ => vec![],
@@ -57,7 +63,7 @@ fn deck<'a>(overview: &'a Value, name: &str) -> &'a Value {
 }
 
 #[tokio::test]
-async fn counts_the_review_time_since_the_last_log() {
+async fn counts_the_review_time_of_today_since_the_last_log() {
     let app = with_anki().await;
     let (status, japanese) = call(&app, "POST", "/anki/decks", json!({ "name": "日本語", "since": 0 })).await;
     assert_eq!(status, 201, "{japanese}");
@@ -71,14 +77,14 @@ async fn counts_the_review_time_since_the_last_log() {
     assert_eq!(overview["connected"], true);
     assert_eq!(overview["ankiDecks"], json!(["Default", "中文", "日本語", "日本語::Kanji"]));
     let pending = &deck(&overview, "日本語")["pending"];
-    assert_eq!(pending, &json!({ "reviews": 3, "time": 180_000, "until": 300 }), "the subdeck counts too");
+    assert_eq!(pending, &json!({ "reviews": 3, "time": 180_000, "until": *NOW + 300 }), "the subdeck counts too");
     assert_eq!(deck(&overview, "中文")["language"], "zh");
 
     let id = japanese["_id"].as_str().unwrap();
-    let (status, _) = call(&app, "PATCH", &format!("/anki/decks/{id}"), json!({ "loggedUntil": 150 })).await;
+    let (status, _) = call(&app, "PATCH", &format!("/anki/decks/{id}"), json!({ "loggedUntil": *NOW + 150 })).await;
     assert_eq!(status, 200);
     let overview = get(&app, "/anki").await;
-    assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 1, "time": 30_000, "until": 300 }));
+    assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 1, "time": 30_000, "until": *NOW + 300 }));
 
     let (status, _) = call(&app, "PATCH", &format!("/anki/decks/{id}"), json!({ "language": "zh-TW" })).await;
     assert_eq!(status, 200);
@@ -96,8 +102,8 @@ async fn counts_a_review_once_for_the_most_specific_deck() {
     assert_eq!(status, 201);
 
     let overview = get(&app, "/anki").await;
-    assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 2, "time": 90_000, "until": 200 }));
-    assert_eq!(deck(&overview, "日本語::Kanji")["pending"], json!({ "reviews": 1, "time": 90_000, "until": 300 }));
+    assert_eq!(deck(&overview, "日本語")["pending"], json!({ "reviews": 2, "time": 90_000, "until": *NOW + 200 }));
+    assert_eq!(deck(&overview, "日本語::Kanji")["pending"], json!({ "reviews": 1, "time": 90_000, "until": *NOW + 300 }));
 }
 
 #[tokio::test]

@@ -70,7 +70,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   3. The YouTube Data API, only when `YOUTUBE_API_KEY` is set.
   - An error comes only when no way answers. When a way answers that the item does not exist, the result is "not found".
   - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
-- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The server keeps an answer in memory for a day.
+- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The same request gives `facts`: the score, the status, the year, the makers, the genres, and the tags of the title, or null when the source has none. The app does not save them, and it leaves out tags that are spoilers. The server keeps an answer in memory for a day.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log or a list.
@@ -149,6 +149,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `GET /api/quiz/mistakes` counts the missed cards from all reports of a channel each time. A card leaves the list after three right answers in a row, or when its deck no longer has its question.
 - `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
   - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".
+  - Only the reviews of the current day of the owner count. An older `loggedUntil` reads as the start of the day, so the reviews of an earlier day without a log never come back.
   - `GET /api/anki` reads the review time after `loggedUntil` of each deck and its subdecks with one `multi` request. `cardReviews` creates a deck that does not exist, so the server asks only for names that `deckNames` gives.
   - When a deck and one of its subdecks are both attached, the reviews of the subdeck count only for the subdeck. Each review counts once, for the most specific attached deck.
   - The owner logs the time by hand: the frontend creates an `anki` log with the language of the deck, then moves `loggedUntil` with `PATCH /api/anki/decks/{id}`. The operation ID of the log names the deck and its `loggedUntil`, so a repeated save makes no second log. Nothing logs on its own.
@@ -255,6 +256,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - Until the owner chooses a time zone, a start of the server replaces UTC with the zone of the computer (`user::take_time_zone`). `settings.timezoneChosen` keeps the choice, so UTC can also be a choice.
 - Catalogue entries have `languages`. AniList lists of Japan are Japanese and lists of China are Chinese. A VN has the languages of the VNDB lists that have it. The Japanese list has VNs with a Japanese release. The Chinese list has only VNs whose original language is Chinese (`ORIGINAL_ONLY` in `vndb.rs`), and a search in Browse does the same. The search of the log form also finds translations. Browse and "For you" show titles in the `language` parameter, or else in all languages of the user. A logged title is in the languages of its logs.
 - `voiced` of Browse (`full`, `partial`, `ero`, `none`, or `any`) filters VNs by the best voicing of their releases on VNDB. Other types ignore it. The page asks for `full` by default. Without a search, a logged VN outside the catalogue has no known voicing, so only `any` shows it.
+- `tags` of Browse (names with `|` between them) keeps the titles that have all of these tags. Only the catalogue has tags, so a title outside it never matches.
 - "For your level" needs Jiten difficulty, so another language than Japanese gets no titles and `languageWithoutDifficulty`.
 
 ### Story
