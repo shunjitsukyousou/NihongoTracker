@@ -461,15 +461,10 @@ export default function ProgressChart({
     <div className="w-full h-full min-w-0">
       <div className="h-full w-full min-w-0">
         {(showTitle || !externalTimeframe) && (
-          <div className="flex items-center justify-between mb-6 px-4">
+          <div className="flex items-center justify-between gap-3 mb-4">
           <div className="min-w-0">
-            {showTitle && (
-              <h2 className="text-2xl font-bold text-primary mb-2">
-                Activity
-              </h2>
-            )}
             {showTitle && hasData ? (
-              <p className="text-sm text-base-content mb-4 break-words">
+              <p className="text-sm text-base-content/70 break-words">
                 {typeLabel} -
                 {timeframe === 'today'
                   ? ` Hourly ${metric === 'xp' ? 'XP' : 'Time'} - Today`
@@ -518,9 +513,7 @@ export default function ProgressChart({
               options={{
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                  legend: {
-                    position: 'right',
-                  },
+                  legend: { display: false },
                 },
               }}
             />

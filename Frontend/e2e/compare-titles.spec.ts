@@ -10,7 +10,8 @@ test('puts titles beside each other with the latest read of each one', async ({ 
   await read('v3', '鳥のゲーム', 30, 4500, '2026-03-01T12:00:00Z');
 
   await page.goto('/vn/v1');
-  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Compare' }).click();
   const table = page.getByRole('table', { name: 'Numbers of the titles' });
   const row = (name: string) => table.getByRole('row', { name }).getByRole('cell');
   // A reread without a log does not replace the first read.

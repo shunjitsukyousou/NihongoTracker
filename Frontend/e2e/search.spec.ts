@@ -120,7 +120,8 @@ test('finds a title by its nickname', async ({ page, request }) => {
   await addLog(request, { type: 'book', pages: 10, mediaId: 'b1', mediaData: { contentTitleNative: '吾輩は猫である' } });
   await addLog(request, { type: 'anime', episodes: 1, mediaId: '8', mediaData: { contentTitleNative: 'ひぐらし' } });
   await page.goto('/book/b1');
-  await page.getByRole('button', { name: 'Nicknames' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Nicknames' }).click();
   const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Nicknames' }) });
   const field = form.getByRole('textbox', { name: 'New nickname' });
   const names = form.getByRole('list', { name: 'Nicknames' }).getByRole('listitem');
