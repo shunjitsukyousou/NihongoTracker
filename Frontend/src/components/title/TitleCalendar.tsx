@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTimezone } from '../../hooks/useTimezone';
 import { minutesText } from '../../stem/labels';
@@ -14,8 +14,10 @@ import { getLocale } from '../../utils/timezone';
 import { numberWithCommas } from '../../utils/utils';
 import Button from '../ui/Button';
 import PictureButton from '../PictureButton';
+import NumberTile from './NumberTile';
 
-const SHOWN_MONTHS = 3;
+/** As many rows as fit beside a month. */
+const FIRST_DAYS = 7;
 const STRENGTHS = [0, 25, 45, 65, 100];
 const FIRST = 'var(--color-primary)';
 const AGAIN = 'var(--color-accent)';
@@ -44,16 +46,38 @@ function lookOf(passes: number[], level: number) {
 const dateText = (day: string, options: Intl.DateTimeFormatOptions) => parseDateValue(day)!.toLocaleDateString(getLocale(), options);
 const DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
-function hintOf({ day, minutes, chars, episodes, pages, passes }: TitleDay, type: IMediaDocument['type'], isRepeated: boolean) {
-  const amounts = [
+function amountsOf({ minutes, chars, episodes, pages, passes }: TitleDay, type: IMediaDocument['type'], isRepeated: boolean) {
+  return [
     minutes > 0 && minutesText(minutes),
     chars > 0 && `${numberWithCommas(chars)} characters`,
     episodes > 0 && `${episodes} ${plural(episodes, 'episode', 'episodes')}`,
     pages > 0 && `${pages} ${plural(pages, 'page', 'pages')}`,
     isRepeated && passes.map((pass) => passName(type, pass)).join(' and '),
-  ].filter(Boolean);
-  const date = dateText(day, { weekday: 'short', ...DATE });
-  return amounts.length ? `${date}: ${amounts.join(', ')}` : date;
+  ].filter(Boolean).join(', ');
+}
+
+function DayRows({ days, highest, amounts }: { days: TitleDay[]; highest: number; amounts: (day: TitleDay) => string }) {
+  return (
+    <ul className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr_auto]">
+      {days.map((day) => (
+        <li key={day.day} className="col-span-full grid grid-cols-subgrid">
+          <Link
+            to={`/day?day=${day.day}`}
+            className="col-span-full grid grid-cols-subgrid items-center rounded-field py-1 text-sm hover:bg-base-300"
+          >
+            <span className="whitespace-nowrap">{dateText(day.day, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+            <span className="h-2 overflow-hidden rounded-full bg-base-300" aria-hidden="true">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${(day.minutes / highest) * 100}%`, background: lookOf(day.passes, 4).background }}
+              />
+            </span>
+            <span className="col-span-full text-base-content/70 sm:col-span-1 sm:text-right">{amounts(day)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The days on which the owner read, watched, or played a title. */
@@ -61,15 +85,24 @@ export default function TitleCalendar({ logs, type }: { logs: ILog[]; type: IMed
   const { timezone, dayStartHour } = useTimezone();
   const weekStartsOn = useUserDataStore((state) => state.user?.settings?.weekStartsOn ?? 1);
   const [showsAll, setShowsAll] = useState(false);
+  /** Without a choice, the last month shows. */
+  const [chosen, setChosen] = useState<string>();
   const { days, undated } = titleDays(logs, { timezone, dayStartHour, weekStartsOn });
   if (!logs.length) return null;
 
   const byDay = new Map(days.map((day) => [day.day, day]));
   const highest = Math.max(1, ...days.map(({ minutes }) => minutes));
   const months = calendarMonths([...byDay.keys()], weekStartsOn);
-  const shown = showsAll ? months : months.slice(-SHOWN_MONTHS);
+  const found = months.findIndex(({ month }) => month === chosen);
+  const place = found < 0 ? months.length - 1 : found;
+  const shown = months[place];
+  const monthDays = days.filter(({ day }) => day.startsWith(shown.month));
+  const total = days.reduce((sum, { minutes }) => sum + minutes, 0);
+  const longest = days.reduce<TitleDay | undefined>((best, day) => (best && best.minutes >= day.minutes ? best : day), undefined);
   const words = repeatWords(type);
   const isRepeated = days.some(({ passes }) => passes[passes.length - 1] > 1);
+  const amounts = (day: TitleDay) => amountsOf(day, type, isRepeated);
+  const monthName = shown ? dateText(`${shown.month}-01`, { month: 'long', year: 'numeric' }) : '';
   const title = `When you ${VERBS[type] ?? 'read it'}`;
 
   return (
@@ -89,48 +122,69 @@ export default function TitleCalendar({ logs, type }: { logs: ILog[]; type: IMed
               : `${days.length} days, from ${dateText(days[0].day, DATE)} to ${dateText(days[days.length - 1].day, DATE)}`}
           </p>
         )}
-        <div className="mt-2 flex flex-wrap gap-x-8 gap-y-5">
-          {shown.map(({ month, blanks, days: monthDays }) => {
-            const name = dateText(`${month}-01`, { month: 'long', year: 'numeric' });
-            return (
-              <div key={month} role="group" aria-label={name}>
-                <h3 className="mb-2 text-sm font-medium">{name}</h3>
-                <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-                  {monthDays.slice(0, 7).map((_, index) => (
-                    <span key={index} className="text-base-content/70" aria-hidden="true">
-                      {/* January 4 of 2026 is a Sunday. */}
-                      {new Date(2026, 0, 4 + weekStartsOn + index).toLocaleDateString(getLocale(), { weekday: 'narrow' })}
-                    </span>
-                  ))}
-                  {Array.from({ length: blanks }, (_, index) => <span key={`blank-${index}`} />)}
-                  {monthDays.map((day) => {
-                    const read = byDay.get(day);
-                    const number = Number(day.slice(8));
-                    if (!read)
-                      return (
-                        <span key={day} className="flex size-7 items-center justify-center text-base-content/70">{number}</span>
-                      );
-                    const level = Math.max(1, heatLevel(read.minutes, highest));
-                    const { look, background } = lookOf(read.passes, level);
-                    const hint = hintOf(read, type, isRepeated);
-                    return (
-                      <Link
-                        key={day}
-                        to={`/day?day=${day}`}
-                        title={hint}
-                        aria-label={hint}
-                        className={`flex size-7 items-center justify-center font-medium outline-offset-1 hover:outline-2 ${look}`}
-                        style={{ background }}
-                      >
-                        {number}
-                      </Link>
-                    );
-                  })}
-                </div>
+        {days.length === 1 && <DayRows days={days} highest={highest} amounts={amounts} />}
+        {days.length > 1 && (
+          <div className="mt-2 grid gap-6 md:grid-cols-[auto_1fr] md:gap-10">
+            <div role="group" aria-label={monthName} className="justify-self-center md:justify-self-start">
+              <div className="mb-2 flex h-8 items-center justify-between">
+                <h3 className="text-sm font-medium">{monthName}</h3>
+                {months.length > 1 && (
+                  <div className="flex">
+                    <Button size="sm" appearance="ghost" shape="square" aria-label="Earlier month" disabled={place === 0} onClick={() => setChosen(months[place - 1].month)}>
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <Button size="sm" appearance="ghost" shape="square" aria-label="Later month" disabled={place === months.length - 1} onClick={() => setChosen(months[place + 1].month)}>
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
-            );
-          })}
-        </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
+                {shown.days.slice(0, 7).map((_, index) => (
+                  <span key={index} className="text-base-content/70" aria-hidden="true">
+                    {/* January 4 of 2026 is a Sunday. */}
+                    {new Date(2026, 0, 4 + weekStartsOn + index).toLocaleDateString(getLocale(), { weekday: 'narrow' })}
+                  </span>
+                ))}
+                {Array.from({ length: shown.blanks }, (_, index) => <span key={`blank-${index}`} />)}
+                {shown.days.map((day) => {
+                  const read = byDay.get(day);
+                  const number = Number(day.slice(8));
+                  if (!read) return <span key={day} className="flex size-8 items-center justify-center text-base-content/70">{number}</span>;
+                  const { look, background } = lookOf(read.passes, Math.max(1, heatLevel(read.minutes, highest)));
+                  const hint = [dateText(day, { weekday: 'short', ...DATE }), amounts(read)].filter(Boolean).join(': ');
+                  return (
+                    <Link
+                      key={day}
+                      to={`/day?day=${day}`}
+                      title={hint}
+                      aria-label={hint}
+                      className={`flex size-8 items-center justify-center font-medium outline-offset-1 hover:outline-2 ${look}`}
+                      style={{ background }}
+                    >
+                      {number}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="min-w-0 space-y-4">
+              {total > 0 && longest && (
+                <div className="grid grid-cols-2 gap-3 max-sm:*:last:col-span-2 sm:grid-cols-3">
+                  <NumberTile label="Days" value={days.length} />
+                  <NumberTile label="On an average day" value={minutesText(Math.round(total / days.length))} />
+                  <NumberTile label="Longest day" value={minutesText(longest.minutes)}>{dateText(longest.day, DATE)}</NumberTile>
+                </div>
+              )}
+              <DayRows days={showsAll ? monthDays : monthDays.slice(0, FIRST_DAYS)} highest={highest} amounts={amounts} />
+              {monthDays.length > FIRST_DAYS && (
+                <Button size="sm" appearance="ghost" onClick={() => setShowsAll(!showsAll)}>
+                  {showsAll ? 'Show less' : `Show all ${monthDays.length} days`}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {(isRepeated || undated > 0) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-base-content/70">
             {isRepeated && (
@@ -147,11 +201,6 @@ export default function TitleCalendar({ logs, type }: { logs: ILog[]; type: IMed
             )}
             {undated > 0 && <span>{`${undated} ${plural(undated, 'log has', 'logs have')} no date`}</span>}
           </div>
-        )}
-        {months.length > SHOWN_MONTHS && (
-          <Button size="sm" appearance="ghost" className="-ml-3 self-start" onClick={() => setShowsAll(!showsAll)}>
-            {showsAll ? 'Show less' : `Show all ${months.length} months`}
-          </Button>
         )}
       </div>
     </section>

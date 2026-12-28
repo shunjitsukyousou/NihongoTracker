@@ -17,10 +17,13 @@ test('shows the days of a title, with another look for a repeat', async ({ page,
   const calendar = page.getByRole('region', { name: 'When you read it' });
   await expect(calendar).toContainText('4 days, from Jan 5, 2026 to Jun 7, 2026');
   await expect(calendar).toContainText('First read');
-  await expect(calendar.getByRole('group')).toHaveCount(3);
+  await expect(calendar).toContainText('Longest day1 h 30 minJan 5, 2026');
+  await expect(calendar.getByRole('group', { name: 'June 2026' })).toBeVisible();
+  await expect(calendar.getByRole('listitem')).toHaveText(['Sun, Jun 71 h, 9,000 characters, Reread 1']);
   await expect(calendar.getByRole('link', { name: 'Sun, Jun 7, 2026: 1 h, 9,000 characters, Reread 1' })).toBeVisible();
 
-  await calendar.getByRole('button', { name: 'Show all 4 months' }).click();
+  for (let month = 0; month < 3; month += 1) await calendar.getByRole('button', { name: 'Earlier month' }).click();
+  await expect(calendar.getByRole('button', { name: 'Earlier month' })).toBeDisabled();
   await calendar.getByRole('link', { name: 'Mon, Jan 5, 2026: 1 h 30 min, 10,000 characters, First read' }).click();
   await expect(page).toHaveURL(/\/day\?day=2026-01-05/);
 });

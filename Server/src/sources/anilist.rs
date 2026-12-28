@@ -5,7 +5,7 @@ use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
 use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources};
+use super::{description, facts, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
@@ -49,11 +49,19 @@ fragment found on Media {
 }";
 pub const PAGE_SIZE: usize = 50;
 
-/// A page of titles gives no error for an unknown ID, but one title does.
+/// A page of titles gives no error for an unknown ID, but one title does. The fields of `taste` are
+/// in the same request, because AniList allows few requests in a minute.
 const RELATED_QUERY: &str = "
 query ($ids: [Int]) {
   Page(perPage: 1) {
     media(id_in: $ids) {
+      ...taste
+      format
+      status
+      season
+      seasonYear
+      source(version: 3)
+      startDate { year }
       relations { edges { relationType(version: 2) node { ...card } } }
       recommendations(perPage: 25, sort: [RATING_DESC, ID]) { nodes { rating mediaRecommendation { ...card } } }
     }
@@ -247,7 +255,26 @@ fn linked(node: &Value) -> Value {
     card(&if node["format"] == "MOVIE" { as_kind(media, "movie") } else { media })
 }
 
-/// The related titles of a title, and the recommendations of the AniList users with their votes.
+/// The genres have a field of their own, so the tags leave them out.
+fn facts_of(media: &Value) -> Value {
+    let mut features = features(media);
+    features.tags.retain(|tag| !tag.id.starts_with("ag:"));
+    let code = |field: &str| media[field].as_str().map(str::to_lowercase);
+    facts(features, json!({
+        "genres": items(&media["genres"]).collect::<Vec<_>>(),
+        // AniList uses 0 for a title without a score.
+        "score": media["averageScore"].as_f64().filter(|score| *score > 0.0),
+        "votes": null,
+        "format": code("format"),
+        "status": code("status"),
+        "season": code("season"),
+        "year": media["seasonYear"].as_i64().or(media["startDate"]["year"].as_i64()),
+        "source": code("source"),
+        "minutes": null,
+    }))
+}
+
+/// The related titles of a title, the recommendations of the AniList users with their votes, and its facts.
 pub fn related(media: &Value) -> Related {
     let relations = items(&media["relations"]["edges"]).filter(|edge| edge["node"].is_object()).map(|edge| {
         let mut item = linked(&edge["node"]);
@@ -260,7 +287,8 @@ pub fn related(media: &Value) -> Related {
         item["votes"] = node["rating"].clone();
         item
     });
-    Related::new(relations.collect(), recommendations.collect())
+    let facts = if media.is_object() { facts_of(media) } else { Value::Null };
+    Related::new(relations.collect(), recommendations.collect(), facts)
 }
 
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
@@ -521,7 +549,8 @@ impl Sources {
     }
 
     pub async fn anilist_related(&self, id: u32) -> std::result::Result<Related, Failure> {
-        let data = self.graphql(&format!("{RELATED_QUERY}{CARD}"), json!({ "ids": [id] })).await?;
+        let query = format!("{RELATED_QUERY}{CARD}\nfragment taste on Media {{{TASTE_FIELDS}\n}}");
+        let data = self.graphql(&query, json!({ "ids": [id] })).await?;
         Ok(related(&data["Page"]["media"][0]))
     }
 
