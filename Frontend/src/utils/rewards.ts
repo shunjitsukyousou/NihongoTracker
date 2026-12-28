@@ -1,4 +1,4 @@
-import type { Reward } from '../api/rewardsApi';
+import type { Milestone, Reward } from '../api/rewardsApi';
 import { minutesText } from '../stem/labels';
 import type { RevealCard } from '../store/rewardReveal';
 import { languageName } from './immersionLanguages';
@@ -10,8 +10,34 @@ const GOLD = '#fbbf24';
 
 export const speedText = (charsPerHour: number) => `${numberText(charsPerHour)} characters per hour`;
 
+const BLUE = '#60a5fa';
+
+/** The first amount of each total that deserves more confetti. */
+const LARGE: Record<Milestone['total'], number> = { chars: 1_000_000, title: 100, exercises: 1000, stem: 100 };
+
+function milestoneCard(milestone: Milestone): RevealCard {
+  const amount = numberText(milestone.amount);
+  const shared = {
+    id: `${milestone.id}:${milestone.amount}`,
+    heading: 'Milestone',
+    color: BLUE,
+    size: milestone.amount >= LARGE[milestone.total] ? 'large' : 'medium',
+  } as const;
+  switch (milestone.total) {
+    case 'chars':
+      return { ...shared, name: `${amount} characters`, description: `Everything you read in ${languageName(milestone.language)}`, icon: 'open-book' };
+    case 'title':
+      return { ...shared, name: `${amount} hours in one title`, description: getMediaDisplayTitle(milestone.media, ''), icon: 'hourglass' };
+    case 'exercises':
+      return { ...shared, name: `${amount} exercises`, description: 'All your STEM exercises, with the reviews', icon: 'pencil' };
+    case 'stem':
+      return { ...shared, name: `${amount} hours of STEM`, description: 'All the time that you studied STEM', icon: 'atlas' };
+  }
+}
+
 /** The card of the animation for a reward. */
 export function rewardCard(reward: Reward): RevealCard {
+  if (reward.kind === 'milestone') return milestoneCard(reward);
   const shared = { heading: 'New personal record', color: GOLD, size: 'medium' } as const;
   if (reward.record === 'speed') {
     const { now, before, language } = reward;

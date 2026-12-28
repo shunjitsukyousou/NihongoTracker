@@ -53,6 +53,7 @@ pub mod log_view;
 pub mod long_term_goals;
 pub mod makers;
 pub mod media;
+pub mod milestones;
 pub mod nicknames;
 pub mod notices;
 pub mod notifications;

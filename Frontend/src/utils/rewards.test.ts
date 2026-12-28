@@ -22,6 +22,21 @@ describe('rewardCard', () => {
     });
   });
 
+  it('names a round total', () => {
+    const media = { type: 'vn', contentId: 'v1', title: { contentTitleNative: '本v1' } } as NextTitle;
+    expect(rewardCard({ kind: 'milestone', id: 'chars:zh', amount: 1_000_000, total: 'chars', language: 'zh' })).toMatchObject({
+      id: 'chars:zh:1000000',
+      name: '1,000,000 characters',
+      description: 'Everything you read in Chinese',
+      size: 'large',
+    });
+    expect(rewardCard({ kind: 'milestone', id: 'title:vn:v1', amount: 50, total: 'title', media })).toMatchObject({
+      name: '50 hours in one title',
+      description: '本v1',
+      size: 'medium',
+    });
+  });
+
   it('names a day and a week', () => {
     const day = { from: '2026-03-02', to: '2026-03-02', minutes: 200 };
     expect(rewardCard({ kind: 'record', record: 'day', now: day, before: null })).toMatchObject({

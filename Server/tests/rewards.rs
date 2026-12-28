@@ -93,3 +93,52 @@ async fn shows_the_records_of_each_side() {
     assert_eq!(records["languages"]["day"]["minutes"], 35);
     assert_eq!(records["stem"], json!({ "day": null, "week": null }));
 }
+
+/// The IDs and the amounts of the milestones in an answer.
+fn milestones(found: &[Value]) -> Vec<(&str, i64)> {
+    let milestones = found.iter().filter(|reward| reward["kind"] == "milestone");
+    milestones.map(|reward| (reward["id"].as_str().unwrap(), reward["amount"].as_i64().unwrap())).collect()
+}
+
+fn play(id: &str, days_ago: u64, minutes: i64) -> Value {
+    json!({ "type": "vn", "mediaId": id, "mediaData": { "contentTitleNative": id }, "time": minutes, "date": noon(days_ago) })
+}
+
+#[tokio::test]
+async fn celebrates_only_the_highest_new_total() {
+    let app = new_server();
+    add(&app, play("v1", 30, 60 * 60)).await;
+    read(&app, 30, 600, 90_000).await;
+    assert!(check(&app).await.is_empty(), "the totals of before the first check are no news");
+
+    read(&app, 0, 1000, 500_000).await;
+    assert_eq!(milestones(&check(&app).await), [("chars:ja", 500_000)], "not the two below it");
+    read(&app, 0, 100, 50_000).await;
+    assert!(milestones(&check(&app).await).is_empty());
+
+    add(&app, play("v1", 0, 41 * 60)).await;
+    let found = check(&app).await;
+    assert_eq!(milestones(&found), [("title:vn:v1", 100)]);
+    let title = found.iter().find(|reward| reward["kind"] == "milestone").unwrap();
+    assert_eq!(title["media"]["title"]["contentTitleNative"], "v1");
+
+    // An import has old days.
+    add(&app, play("v2", 40, 70 * 60)).await;
+    add(&app, play("v2", 0, 60)).await;
+    assert!(milestones(&check(&app).await).is_empty());
+    let mut unknown = play("v3", 0, 70 * 60);
+    unknown["unknownDate"] = json!(true);
+    add(&app, unknown).await;
+    assert!(milestones(&check(&app).await).is_empty());
+}
+
+#[cfg(feature = "stem")]
+#[tokio::test]
+async fn celebrates_the_hours_of_stem() {
+    let app = new_server();
+    check(&app).await;
+    let topics = get(&app, "/stem/topics").await;
+    let math = topics.as_array().unwrap().iter().find(|topic| topic["name"] == "Math").unwrap()["_id"].clone();
+    call(&app, "POST", "/stem/logs", json!({ "topics": [math], "minutes": 11 * 60 })).await;
+    assert_eq!(milestones(&check(&app).await), [("stem", 10)]);
+}

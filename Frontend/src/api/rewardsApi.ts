@@ -39,7 +39,16 @@ export interface PersonalRecords {
 /** Something new to celebrate. Keep it equal to Server/src/rewards.rs. */
 export type Reward =
   | { kind: 'record'; record: 'speed'; language: string; now: RecordSession; before: RecordSession | null }
-  | { kind: 'record'; record: 'day' | 'week'; now: RecordTime; before: RecordTime | null };
+  | { kind: 'record'; record: 'day' | 'week'; now: RecordTime; before: RecordTime | null }
+  | Milestone;
+
+/** A round total. Keep it equal to Server/src/milestones.rs. */
+export type Milestone = { kind: 'milestone'; id: string; amount: number } & (
+  | { total: 'chars'; language: string }
+  | { total: 'title'; media: NextTitle | null }
+  | { total: 'exercises' }
+  | { total: 'stem' }
+);
 
 export async function getRecordsFn() {
   return (await api.get<PersonalRecords>('study/records')).data;

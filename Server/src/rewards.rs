@@ -1,4 +1,4 @@
-//! What deserves a celebration: a new personal record.
+//! What deserves a celebration: a new personal record, and a round total.
 //!
 //! `settings.rewards` keeps what the owner saw, so a second computer does not celebrate it again.
 //! A part that is missing there starts with the values of now and celebrates nothing. In this way,
@@ -7,6 +7,7 @@ use chrono::{DateTime, Days, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::error::Result;
+use crate::milestones;
 use crate::records::{best_of, Best, Records};
 use crate::settings;
 use crate::stem::Study;
@@ -37,10 +38,10 @@ impl Check<'_> {
     }
 }
 
-fn new_records(store: &Store, stem: &Study, seen: &Value, today: NaiveDate) -> (Value, Vec<Value>) {
+fn new_records(store: &Store, stem: &Study, seen: &Value, since: NaiveDate) -> (Value, Vec<Value>) {
     let records = Records::read(store, stem);
     let (mut now, mut found) = (Map::new(), Vec::new());
-    let mut check = Check { seen, now: &mut now, since: today - Days::new(RECENT_DAYS) };
+    let mut check = Check { seen, now: &mut now, since };
     for (language, Best { key: log, value, before, count }) in &records.speeds {
         let day = day_rule(store).day_of(log.date);
         if check.is_new(&format!("speed:{language}"), &log.id, *value, day, *count >= MIN_SESSIONS) {
@@ -68,10 +69,12 @@ fn new_records(store: &Store, stem: &Study, seen: &Value, today: NaiveDate) -> (
 
 /// Gives what is new since the last call, and marks it as seen.
 pub fn check(store: &mut Store, stem: &Study, now: DateTime<Utc>) -> Result<Vec<Value>> {
-    let today = day_rule(store).day_of(now);
+    let since = day_rule(store).day_of(now) - Days::new(RECENT_DAYS);
     let seen = owner(store)["settings"]["rewards"].clone();
-    let (records, found) = new_records(store, stem, &seen["records"], today);
-    let next = json!({ "records": records });
+    let (records, mut found) = new_records(store, stem, &seen["records"], since);
+    let (milestones, reached) = milestones::check(store, stem, &seen["milestones"], since);
+    found.extend(reached);
+    let next = json!({ "records": records, "milestones": milestones });
     // An equal value makes no change for the sync.
     if next != seen {
         settings::set(store, "rewards", next)?;

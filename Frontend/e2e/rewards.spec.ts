@@ -34,3 +34,15 @@ test('celebrates new personal records and shows them in the statistics', async (
   await openHome(page);
   await expect(card).toHaveCount(0);
 });
+
+test('celebrates 50 hours in one title', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', mediaId: 'v1', mediaData: { contentTitleNative: '本v1' }, time: 49 * 60, date: noon(3) });
+  await openHome(page);
+  await addLog(request, { type: 'vn', mediaId: 'v1', time: 60, date: noon(1) });
+  await openHome(page);
+  const card = page.getByRole('dialog', { name: 'Milestone' });
+  await expect(card).toContainText('50 hours in one title');
+  await expect(card).toContainText('本v1');
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+});
