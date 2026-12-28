@@ -143,7 +143,7 @@ export default function LanguageWrappedCard({
           <StatPill label="Peak hour" value={peakHour} />
           <StatPill label="Logs" value={number(totals.logs)} />
           <StatPill label="Completed" value={number(stats.completed.total)} />
-          <StatPill label="Achievements" value={number(stats.achievementsUnlocked)} />
+          {stats.achievementsUnlocked !== null && <StatPill label="Achievements" value={number(stats.achievementsUnlocked)} />}
         </>
       }
     >

@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { addLog, expect, test } from './test';
 
+test.use({ celebrations: true });
+
 const noon = (daysAgo: number) => new Date(new Date().setUTCHours(12, 0, 0, 0) - daysAgo * 86_400_000).toISOString();
 
 /** Opens Home and waits until the server knows what the owner saw. */
@@ -43,6 +45,32 @@ test('celebrates 50 hours in one title', async ({ page, request }) => {
   const card = page.getByRole('dialog', { name: 'Milestone' });
   await expect(card).toContainText('50 hours in one title');
   await expect(card).toContainText('本v1');
-  await card.getByRole('button', { name: 'Close' }).click();
+  // The hour also unlocks achievements.
+  await card.getByRole('button', { name: 'Skip all' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('unlocks achievements and shows one as a title', async ({ page, request }) => {
+  await addLog(request, { type: 'reading', time: 9 * 60, description: '本', date: noon(3) });
+  await openHome(page);
+  await addLog(request, { type: 'reading', time: 60, description: '本', date: noon(1) });
+  await openHome(page);
+  const card = page.getByRole('dialog', { name: 'Achievement unlocked' });
+  await expect(card).toContainText('First Ten');
+  await expect(card).toContainText('Log 10 total hours of immersion.');
+  await card.getByRole('button', { name: 'Skip all' }).click();
   await expect(card).toHaveCount(0);
+
+  await page.goto('/user/learner/achievements');
+  await expect(page.getByText('120', { exact: true })).toBeVisible();
+  await page.getByPlaceholder('Search achievements...').fill('total hours');
+  await expect(page.getByRole('heading', { name: 'First Ten' })).toBeVisible();
+  await page.getByPlaceholder('Search achievements...').fill('');
+  await expect(page.getByRole('heading', { name: '???' }).first()).toBeVisible();
+
+  await request.patch('/api/users/me/customization', { data: { equippedTitle: 'hours_10' } });
+  await page.goto('/user/learner');
+  await expect(page.getByText('First Ten').first()).toBeVisible();
+  await page.goto('/settings?tab=customization');
+  await expect(page.getByRole('button', { name: 'First Ten' })).toBeVisible();
 });

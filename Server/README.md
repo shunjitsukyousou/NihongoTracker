@@ -223,6 +223,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `records.rs` has the personal records (`GET /api/study/records`): the longest day and the best week of the languages, of STEM, of both, and of each language, and the fastest reading session of each language. They come from the logs on each request, with the record that each one beat. A session needs 15 minutes and a speed that a person can reach, as in `insights.rs`.
 - `rewards.rs` tells what is new to celebrate (`POST /api/study/rewards`), once for each reward. `settings.rewards` keeps what the owner saw, and it syncs, so the second computer does not celebrate again. A part that is missing there starts with the values of now and celebrates nothing, so an update or a first import is silent. A record counts only on a day of the last week, and with enough sessions, days, or weeks before it. More time on the day of a record makes no second one. A celebration has only the time of both sides, because three for one day are too many.
 - `milestones.rs` finds the round totals for `rewards.rs`: the characters of each language, the hours in one title over all passes, and the exercises and hours of STEM. The app celebrates only the highest one that a total passed, and only when study of the last week passed it, so an import is silent. The hours of a language are no milestone, because the achievements count them.
+- `achievements.rs` computes the 120 achievements from the logs each time (`GET /api/achievements`), so nothing about them is saved. The date of an unlock is the date of the log that reached the goal, and an achievement that only logs without a date reach has no date. A deleted log can lock one again. All count the languages, but the main level and its XP count STEM too (`LEVEL_COUNTS_STEM`). `rewards.rs` celebrates the ones that a log of the last week unlocked, and it keeps the keys that the owner saw. The points come from the rarity. Wrapped, Insights, and the digest count the unlocks of a period, but not for only one language. The titles beside the name are the names of unlocked achievements.
 - `study_goals.rs` has the combined goals (`/api/study/goals`): the minutes of both sides together, each day or each week. Only one goal exists for each period. The time is the same as in `study.rs`. These goals are in `nihongotracker.db`, and they sync.
 - One sync carries both databases. STEM has files of its own in `stem/devices/<device>/`. A version without STEM does not read them.
 - A backup has the copy of `stem.db` in the table `backup_databases`. A version without STEM ignores this table. A backup from before STEM does not change the STEM data. A restore keeps the STEM data of before in `stem-before-restore.db`.
@@ -271,7 +272,8 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
-- The notifications have no changelog entry, and a digest never counts achievements.
+- The notifications have no changelog entry.
+- The achievements have new points and rarities, because this repository never had the old ones. The two about duels and the one of the first 100 users are gone.
 - An import of the same file again skips the logs that it added before. The TypeScript server skipped only Manabe logs.
 - The CSV export keeps the time of each log and its language, and the import reads both back.
 - The import reads only the CSV export of this app. The files of TheMoeWay, Manabe, VN Club Resurrection, and Kechimochi, and the log sync from the Manabe API, are gone. The settings have no Discord ID field.
@@ -318,5 +320,3 @@ To do:
 - [x] Delete `Backend/` and `Desktop/`
 - [x] Sync between computers through a private GitHub repository
 - [ ] STEM study tracking (`Stem/`): the server part is done. `docs/stem-plan.md` has the next phases
-
-Decide later: achievements, because this repository has no achievement data.

@@ -1,7 +1,7 @@
 import { AxiosError, type AxiosResponse } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { getApiErrorMessage } from '../utils/apiError';
-import { getAchievementName } from '../utils/achievementText';
+import { achievementName } from '../utils/achievementText';
 import { getNotificationLabel } from '../utils/notificationText';
 import { catalogText } from './catalog';
 
@@ -58,9 +58,8 @@ describe('texts that the server selects', () => {
     expect(getNotificationLabel({ label: 'Stored', labelKey: 'unknown.key' })).toBe('Stored');
   });
 
-  it('names an achievement by its key and keeps the name of an unknown one', () => {
-    expect(getAchievementName({ key: 'century_club', name: 'x' })).toBe('Century Club');
-    expect(getAchievementName({ key: 'unknown', name: 'From the API' })).toBe('From the API');
-    expect(getAchievementName({ key: 'unknown' })).toBe('');
+  it('names an achievement by its key', () => {
+    expect(achievementName('century_club')).toBe('Century Club');
+    expect(achievementName('unknown')).toBe('');
   });
 });

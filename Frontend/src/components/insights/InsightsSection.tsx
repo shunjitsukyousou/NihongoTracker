@@ -380,13 +380,17 @@ function LanguageComparison({ periods }: { periods: PeriodPair }) {
       b: numberWithCommas(data.b.logs),
       change: undefined,
     },
-    {
-      key: "achievements",
-      label: "Achievements",
-      a: String(data.a.achievements),
-      b: String(data.b.achievements),
-      change: undefined,
-    },
+    ...(data.a.achievements === null
+      ? []
+      : [
+          {
+            key: "achievements",
+            label: "Achievements",
+            a: String(data.a.achievements),
+            b: String(data.b.achievements),
+            change: undefined,
+          },
+        ]),
   ];
 
   const typeRows = (data: IInsightsComparisonResponse) => {

@@ -39,7 +39,16 @@ async function addressOf(server: ChildProcess): Promise<string> {
 }
 
 /** Each test gets a server of its own with an empty database, and fails when the page throws. */
-export const test = base.extend<{ pageErrors: void }, { noInternet: string }>({
+export const test = base.extend<{ pageErrors: void; celebrations: boolean; noRewards: void }, { noInternet: string }>({
+  /** Shows the new rewards. A first log unlocks an achievement, and its animation covers the page. */
+  celebrations: [false, { option: true }],
+  noRewards: [
+    async ({ context, celebrations }, run) => {
+      if (!celebrations) await context.route('**/api/study/rewards', (route) => route.fulfill({ json: [] }));
+      await run();
+    },
+    { auto: true },
+  ],
   // This proxy closes each connection, so AniList, VNDB, and the other sources always fail in the same way.
   // A port without a program is not enough. Windows tries such a connection for two seconds before it fails.
   noInternet: [

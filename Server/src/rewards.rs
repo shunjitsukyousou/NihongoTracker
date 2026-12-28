@@ -1,4 +1,4 @@
-//! What deserves a celebration: a new personal record, and a round total.
+//! What deserves a celebration: a new personal record, a round total, and an achievement.
 //!
 //! `settings.rewards` keeps what the owner saw, so a second computer does not celebrate it again.
 //! A part that is missing there starts with the values of now and celebrates nothing. In this way,
@@ -6,6 +6,7 @@
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::achievements::Unlocks;
 use crate::error::Result;
 use crate::milestones;
 use crate::records::{best_of, Best, Records};
@@ -68,13 +69,14 @@ fn new_records(store: &Store, stem: &Study, seen: &Value, since: NaiveDate) -> (
 }
 
 /// Gives what is new since the last call, and marks it as seen.
-pub fn check(store: &mut Store, stem: &Study, now: DateTime<Utc>) -> Result<Vec<Value>> {
+pub fn check(store: &mut Store, stem: &Study, unlocks: &Unlocks, now: DateTime<Utc>) -> Result<Vec<Value>> {
     let since = day_rule(store).day_of(now) - Days::new(RECENT_DAYS);
     let seen = owner(store)["settings"]["rewards"].clone();
     let (records, mut found) = new_records(store, stem, &seen["records"], since);
     let (milestones, reached) = milestones::check(store, stem, &seen["milestones"], since);
-    found.extend(reached);
-    let next = json!({ "records": records, "milestones": milestones });
+    let (achievements, unlocked) = unlocks.check(&seen["achievements"], since);
+    found.extend(reached.into_iter().chain(unlocked));
+    let next = json!({ "records": records, "milestones": milestones, "achievements": achievements });
     // An equal value makes no change for the sync.
     if next != seen {
         settings::set(store, "rewards", next)?;

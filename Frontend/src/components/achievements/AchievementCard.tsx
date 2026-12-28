@@ -2,28 +2,13 @@ import { useEffect, useState } from 'react';
 import { IAchievement, AchievementRarity } from '../../types';
 import { createPortal } from 'react-dom';
 import { RARITY_COLOR, rarityTint } from './rarity';
-import {
-  getAchievementDescription,
-  getAchievementFullDescription,
-  getAchievementHint,
-  getAchievementName,
-} from '../../utils/achievementText';
+import { achievementHint, achievementName, achievementRule } from '../../utils/achievementText';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { getAchievementIconSlug } from '../../utils/achievementIcon';
+import { achievementIcon } from '../../utils/achievementIcon';
 import { plural } from '../../utils/plural';
 import { RARITY_LABELS } from '../../constants/labels';
 import AchievementGlyph from './AchievementGlyph';
 import { Check, CircleCheck, X } from 'lucide-react';
-
-/**
- * Secrets keep their vague public line on someone else's profile. The user who
- * unlocked one gets the version that spells the requirement out.
- */
-function describe(achievement: IAchievement): string {
-  return achievement.isOwnUnlock
-    ? getAchievementFullDescription(achievement)
-    : getAchievementDescription(achievement);
-}
 
 /**
  * `formatDateInTimezone` merges in hour, minute and time-zone name unless they
@@ -38,37 +23,25 @@ const DATE_ONLY: Intl.DateTimeFormatOptions = {
 /* ─── Icon sub-component ────────────────────────────────────────────────── */
 
 interface AchievementIconProps {
-  iconSlug?: string;
   achievementKey: string;
   rarity: AchievementRarity;
-  isEarned?: boolean;
-  size?: number;
+  isEarned: boolean;
+  /** A locked secret shows a question mark. */
+  isHidden: boolean;
+  size: number;
 }
 
-function AchievementIcon({
-  iconSlug,
-  achievementKey,
-  rarity,
-  isEarned = false,
-  size = 32,
-}: AchievementIconProps) {
-  if (!iconSlug) {
+function AchievementIcon({ achievementKey, rarity, isEarned, isHidden, size }: AchievementIconProps) {
+  if (isHidden) {
     return (
-      <span
-        className={`font-black ${isEarned ? '' : 'text-base-content/70'}`}
-        style={{
-          fontSize: size * 0.6,
-          color: isEarned ? RARITY_COLOR[rarity] : undefined,
-        }}
-      >
+      <span className="font-black text-base-content/70" style={{ fontSize: size * 0.6 }}>
         ?
       </span>
     );
   }
-
   return (
     <span className={isEarned ? '' : 'text-base-content/70'}>
-      <AchievementGlyph slug={getAchievementIconSlug(iconSlug, achievementKey)} pixels={size} color={isEarned ? RARITY_COLOR[rarity] : 'currentColor'} />
+      <AchievementGlyph slug={achievementIcon(achievementKey)} pixels={size} color={isEarned ? RARITY_COLOR[rarity] : 'currentColor'} />
     </span>
   );
 }
@@ -108,9 +81,8 @@ function AchievementProgress({
   compact?: boolean;
 }) {
   const { formatNumber } = useDateFormatting();
-  const threshold = achievement.condition?.threshold;
-  const progress = achievement.progress ?? 0;
-  if (!threshold || progress <= 0) return null;
+  const { goal, progress } = achievement;
+  if (progress <= 0) return null;
 
   return (
     <div className="w-full">
@@ -118,7 +90,7 @@ function AchievementProgress({
         className={`flex justify-between text-xs text-base-content/70 ${compact ? 'mb-1' : 'mb-2'}`}
       >
         <span>{formatNumber(progress)}</span>
-        <span>{formatNumber(threshold)}</span>
+        <span>{formatNumber(goal)}</span>
       </div>
       <div
         className={`${compact ? 'h-1' : 'h-1.5'} rounded-full bg-base-300 overflow-hidden`}
@@ -126,7 +98,7 @@ function AchievementProgress({
         <div
           className="h-full rounded-full transition-all duration-700"
           style={{
-            width: `${Math.min(100, (progress / threshold) * 100)}%`,
+            width: `${Math.min(100, (progress / goal) * 100)}%`,
             background: RARITY_COLOR[achievement.rarity],
           }}
         />
@@ -147,9 +119,8 @@ export function AchievementDetailModal({
   onClose,
 }: DetailModalProps) {
   const { formatDate } = useDateFormatting();
-  const isEarned = achievement.isEarned ?? false;
-  const rarity = achievement.rarity;
-  const isSecret = achievement.isSecret && !isEarned;
+  const { key, isEarned, rarity } = achievement;
+  const isHidden = rarity === 'secret' && !isEarned;
 
   // Close on Escape
   useEffect(() => {
@@ -190,10 +161,10 @@ export function AchievementDetailModal({
             >
               <AchievementIcon
                 size={56}
-                iconSlug={isSecret ? undefined : achievement.iconSlug}
-                achievementKey={achievement.key}
+                achievementKey={key}
                 rarity={rarity}
                 isEarned={isEarned}
+                isHidden={isHidden}
               />
             </div>
 
@@ -206,22 +177,18 @@ export function AchievementDetailModal({
 
           <div className="space-y-2">
             <h2 className="text-2xl font-extrabold">
-              {isSecret
-                ? '???'
-                : getAchievementName(achievement) || 'Secret Achievement'}
+              {isHidden ? '???' : achievementName(key)}
             </h2>
             <RarityBadge rarity={rarity} size="md" />
           </div>
 
           <p className="text-sm leading-relaxed text-base-content/70 max-w-xs">
-            {isSecret
-              ? getAchievementHint(achievement) || 'Complete a secret condition to reveal this achievement.'
-              : describe(achievement)}
+            {isHidden ? achievementHint(key) : achievementRule(key)}
           </p>
 
           <div className="divider my-0" />
 
-          <div className="w-full grid grid-cols-3 gap-4 text-center">
+          <div className="w-full flex justify-center gap-8 text-center">
             {achievement.points > 0 && (
               <div>
                 <div className="text-xl font-extrabold">
@@ -229,16 +196,6 @@ export function AchievementDetailModal({
                 </div>
                 <div className="text-xs text-base-content/70 mt-0.5">
                   points
-                </div>
-              </div>
-            )}
-            {achievement.rarityPercent !== undefined && (
-              <div>
-                <div className="text-xl font-extrabold">
-                  {achievement.rarityPercent}%
-                </div>
-                <div className="text-xs text-base-content/70 mt-0.5">
-                  of users
                 </div>
               </div>
             )}
@@ -254,7 +211,7 @@ export function AchievementDetailModal({
             )}
           </div>
 
-          {!isEarned && !isSecret && (
+          {!isEarned && !isHidden && (
             <AchievementProgress achievement={achievement} />
           )}
         </div>
@@ -280,10 +237,10 @@ export default function AchievementCard({
   onClick,
   compact = false,
 }: AchievementCardProps) {
-  const { formatDate, formatNumber } = useDateFormatting();
+  const { formatDate } = useDateFormatting();
   const [showDetail, setShowDetail] = useState(false);
-  const isEarned = achievement.isEarned ?? false;
-  const rarity = achievement.rarity;
+  const { key, isEarned, rarity } = achievement;
+  const isHidden = rarity === 'secret' && !isEarned;
 
   const handleClick = () => {
     if (onClick) {
@@ -292,37 +249,6 @@ export default function AchievementCard({
     }
     setShowDetail(true);
   };
-
-  /* ── Hidden stub ──────────────────────────────────────────────────────── */
-  if (achievement.isHidden && !isEarned) {
-    return (
-      <div
-        onClick={handleClick}
-        className={`rounded-xl border border-dashed border-base-300 bg-base-200/50 cursor-pointer hover:bg-base-200 transition-colors ${
-          compact ? 'p-3' : 'p-5'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <div
-            className="shrink-0 flex items-center justify-center rounded-lg bg-base-300/60 text-xl font-black text-base-content/70"
-            style={{ width: compact ? 40 : 56, height: compact ? 40 : 56 }}
-          >
-            ?
-          </div>
-          <div>
-            <p className="font-semibold text-sm text-base-content/70">
-              Hidden Achievement
-            </p>
-            <p className="text-xs text-base-content/70 mt-0.5">
-              Unlock to reveal
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const isSecret = achievement.isSecret && !isEarned;
 
   return (
     <>
@@ -346,10 +272,10 @@ export default function AchievementCard({
             }}
           >
             <AchievementIcon
-              iconSlug={isSecret ? undefined : achievement.iconSlug}
-              achievementKey={achievement.key}
+              achievementKey={key}
               rarity={rarity}
               isEarned={isEarned}
+              isHidden={isHidden}
               size={compact ? 24 : 32}
             />
           </div>
@@ -361,9 +287,7 @@ export default function AchievementCard({
                   isEarned ? 'text-base-content' : 'text-base-content/70'
                 }`}
               >
-                {isSecret
-                  ? '???'
-                  : getAchievementName(achievement) || 'Secret Achievement'}
+                {isHidden ? '???' : achievementName(key)}
               </h3>
 
               <RarityBadge rarity={rarity} />
@@ -375,17 +299,13 @@ export default function AchievementCard({
 
             {!compact && (
               <p
-                className={`text-xs mt-1 line-clamp-2 ${
-                  isEarned ? 'text-base-content/70' : 'text-base-content/70'
-                }`}
+                className="text-xs mt-1 line-clamp-2 text-base-content/70"
               >
-                {isSecret
-                  ? getAchievementHint(achievement) || 'Complete a secret condition to reveal this achievement.'
-                  : describe(achievement)}
+                {isHidden ? achievementHint(key) : achievementRule(key)}
               </p>
             )}
 
-            {!isEarned && !isSecret && (
+            {!isEarned && !isHidden && (
               <div className="mt-2">
                 <AchievementProgress achievement={achievement} compact />
               </div>
@@ -393,11 +313,6 @@ export default function AchievementCard({
 
             {!compact && (
               <div className="flex items-center gap-3 mt-2 flex-wrap text-xs text-base-content/70">
-                {achievement.rarityPercent !== undefined && (
-                  <span>
-                    {`${formatNumber(achievement.rarityPercent)}% of users`}
-                  </span>
-                )}
                 {isEarned && achievement.unlockedAt && (
                   <span>{formatDate(achievement.unlockedAt, DATE_ONLY)}</span>
                 )}

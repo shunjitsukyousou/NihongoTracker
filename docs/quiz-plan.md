@@ -41,7 +41,7 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 2. **Anki:** add missed cards to Anki. The app only reads from Anki today. The owner chooses a deck and a note type once for each channel. A card that Anki has already is left out.
 3. **Time:** the log type `quiz` for languages, a STEM log for a STEM quiz, and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
 4. **Tests:** `!quiz <name> test`, with a pass mark, the wait of a day, and the history of the scores.
-5. **Achievements:** a small engine on the server, with the quiz achievements. "Real achievements" in [later.md](later.md) can use it.
+5. **Achievements:** a small engine on the server, with the quiz achievements. `Server/src/achievements.rs` has the ones of the logs, and both can share their page.
 6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
 7. **Built-in decks:** when there is a list with a clear license.
 

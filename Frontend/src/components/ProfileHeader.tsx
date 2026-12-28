@@ -14,7 +14,7 @@ import {
   getProfileAccentStyle,
   getSignatureStatText,
 } from '../utils/customization';
-import { getAchievementName } from '../utils/achievementText';
+import { achievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
 import UserAvatar from './UserAvatar';
 import ImmersionPresence from './ImmersionPresence';
@@ -50,7 +50,7 @@ export default function ProfileHeader() {
 
   const customization = user?.customization;
   const equippedTitle = customization?.equippedTitle
-    ? getAchievementName({ key: customization.equippedTitle })
+    ? achievementName(customization.equippedTitle)
     : '';
   const signatureStat = getSignatureStatText(
     user?.signature?.stat,

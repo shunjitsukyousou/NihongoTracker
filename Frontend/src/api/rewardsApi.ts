@@ -1,4 +1,5 @@
 import api from './axiosConfig';
+import type { AchievementRarity } from '../types';
 import type { NextTitle } from './upNextApi';
 
 /** The minutes of a day or of a week. */
@@ -40,7 +41,8 @@ export interface PersonalRecords {
 export type Reward =
   | { kind: 'record'; record: 'speed'; language: string; now: RecordSession; before: RecordSession | null }
   | { kind: 'record'; record: 'day' | 'week'; now: RecordTime; before: RecordTime | null }
-  | Milestone;
+  | Milestone
+  | { kind: 'achievement'; key: string; rarity: AchievementRarity };
 
 /** A round total. Keep it equal to Server/src/milestones.rs. */
 export type Milestone = { kind: 'milestone'; id: string; amount: number } & (

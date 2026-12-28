@@ -115,7 +115,7 @@ pub fn wrapped_period(params: &Params) -> Result<(Option<f64>, Option<f64>)> {
 pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
-    let report = wrapped::report(&store, wrapped_period(&params)?, Utc::now());
+    let report = wrapped::report(&store, wrapped_period(&params)?, app.unlocks_of_all(&store).as_ref(), Utc::now());
     report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
 }
 
@@ -174,7 +174,7 @@ pub async fn compare_periods(State(app): State<App>, RawQuery(query): RawQuery) 
     };
     let periods = period("aStart", "aEnd").zip(period("bStart", "bEnd"));
     let store = app.store_in(&params)?;
-    let report = periods.and_then(|(a, b)| insights::compare(&store, a, b));
+    let report = periods.and_then(|(a, b)| insights::compare(&store, a, b, app.unlocks_of_all(&store).as_ref()));
     report.map(Json).ok_or_else(|| {
         ApiError::new("insights.invalidPeriod", 400, "Choose two valid periods of at most two years")
     })

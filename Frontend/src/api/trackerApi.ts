@@ -36,7 +36,6 @@ import {
   IMakerReport,
   IAchievement,
   ILogCelebration,
-  IPendingAchievement,
   IFavoriteEntry,
   MediaListMediaType,
   IHiddenRecentMediaItem,
@@ -993,27 +992,7 @@ export async function getGanttDataFn(
 
 // ─── Achievement API ──────────────────────────────────────────────────────────
 
-export async function getMyAchievementsFn(): Promise<IAchievement[]> {
-  const { data } = await api.get<IAchievement[]>('achievements/me');
-  return data;
-}
-
-export async function getUserAchievementsFn(
-  username: string
-): Promise<IAchievement[]> {
-  const { data } = await api.get<IAchievement[]>(
-    `achievements/user/${username}`
-  );
-  return data;
-}
-
-export async function getUserAchievementActivityFn(
-  username: string,
-  limit = 10
-): Promise<IPendingAchievement[]> {
-  const { data } = await api.get<IPendingAchievement[]>(
-    `achievements/user/${username}/recent`,
-    { params: { limit } }
-  );
+export async function getAchievementsFn(): Promise<IAchievement[]> {
+  const { data } = await api.get<IAchievement[]>('achievements');
   return data;
 }

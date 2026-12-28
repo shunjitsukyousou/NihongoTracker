@@ -67,6 +67,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
+use crate::achievements::Unlocks;
 use crate::{challenges, goals, languages, level, long_term_goals, records, rewards, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
@@ -213,6 +214,15 @@ impl App {
     /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
     fn stem_xp(&self) -> i64 {
         self.stem.xp().map_or(0, |xp| xp.whole())
+    }
+
+    fn unlocks(&self, store: &Store) -> Unlocks {
+        Unlocks::read(store, &self.stem.xp_by_day(user::day_rule(store)), Utc::now())
+    }
+
+    /// Nothing when the store shows only one language, because achievements count all of them.
+    fn unlocks_of_all(&self, store: &Store) -> Option<Unlocks> {
+        store.scope().is_none().then(|| self.unlocks(store))
     }
 
     pub fn with_version(mut self, version: Option<String>) -> Self {
@@ -554,7 +564,12 @@ async fn personal_records(State(app): State<App>) -> Json<Value> {
 async fn new_rewards(State(app): State<App>) -> Result<Json<Vec<Value>>> {
     let mut store = app.store();
     let stem = app.stem.study(user::day_rule(&store));
-    rewards::check(&mut store, &stem, Utc::now()).map(Json)
+    let unlocks = app.unlocks(&store);
+    rewards::check(&mut store, &stem, &unlocks, Utc::now()).map(Json)
+}
+
+async fn achievements(State(app): State<App>) -> Json<Value> {
+    Json(app.unlocks(&app.store()).list())
 }
 
 async fn weekly_challenges(State(app): State<App>) -> Json<Value> {
@@ -729,6 +744,7 @@ fn api() -> Router<App> {
         .route("/study/day", get(study_of_day))
         .route("/study/records", get(personal_records))
         .route("/study/rewards", post(new_rewards))
+        .route("/achievements", get(achievements))
         .route("/study/challenges", get(weekly_challenges).put(refuse_challenge))
         .route("/study/timetable", get(timetable_week).put(save_timetable))
         .route("/study/goals", get(study_goals).post(create_study_goal))

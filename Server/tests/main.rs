@@ -1,6 +1,7 @@
 //! All tests of the server in one program, because the linker takes most of the time after a change.
 //! Only `stem.rs` is a program of its own, because it changes the environment.
 mod accounts;
+mod achievements;
 mod anki;
 mod api;
 mod breaks;

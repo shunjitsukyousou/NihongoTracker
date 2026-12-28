@@ -65,7 +65,9 @@ export default function BothWrappedCard({
           <StatPill label="Logs" value={numberText(languages.totals.logs + stem.totals.logs)} />
           <StatPill label="Titles completed" value={numberText(languages.completed.total)} />
           <StatPill label="Resources finished" value={numberText(stem.finished.length)} />
-          <StatPill label="Achievements" value={numberText(languages.achievementsUnlocked)} />
+          {languages.achievementsUnlocked !== null && (
+            <StatPill label="Achievements" value={numberText(languages.achievementsUnlocked)} />
+          )}
         </>
       }
     >

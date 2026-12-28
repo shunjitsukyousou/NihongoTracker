@@ -49,4 +49,20 @@ describe('rewardCard', () => {
     const card = rewardCard({ kind: 'record', record: 'week', now: week, before: { ...week, from: '2026-01-05', minutes: 1140 } });
     expect(card).toMatchObject({ description: 'Mar 2, 2026 to Mar 8, 2026', note: 'Before: 19 h, week of Jan 5, 2026' });
   });
+
+  it('tells the rule of a secret achievement only below its text', () => {
+    expect(rewardCard({ kind: 'achievement', key: 'streak_7', rarity: 'common' })).toMatchObject({
+      heading: 'Achievement unlocked',
+      name: 'One Week Strong',
+      badge: 'Common',
+      note: undefined,
+      icon: 'flame',
+      size: 'small',
+    });
+    expect(rewardCard({ kind: 'achievement', key: 'secret_loyal', rarity: 'secret' })).toMatchObject({
+      name: 'Loyal',
+      note: 'Log every day for a week after you broke a streak.',
+      size: 'large',
+    });
+  });
 });

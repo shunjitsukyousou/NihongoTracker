@@ -18,7 +18,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] Step 12 of the ideas with your own data (2026-12-27): the calendar of a title that you read twice, and of one with many months. The speed by volume of a long series, and the speed of each title on the page of a series. The first read beside a reread. The card of a finished title, after a log and from the list. The statistics of a whole series and of a long list. Many titles beside each other in "Compare titles", with the difficulty from Jiten, also on a phone.
 - [ ] Step 13 of the ideas with your own data (2026-12-27): the race against last year, for the languages, STEM, and both. The tab Languages of the statistics, with Japanese and Chinese. A color for each language, chosen in the settings, on both computers. The table Year by year, with the logs without a date. The release years of your titles, some minutes after the update: the years of AniList for manga and light novels, and the ones of IGDB for games, were not tried with real titles. "What you drop" in the tab Immersion list: the parts of the titles that have their length only from Jiten. The reading speed and the right STEM answers by hour of the day, after some weeks of logs with a real time. The picture of a chart, saved and copied, in the desktop app of Windows and on the phone, and one with covers (the timeline).
 - [ ] Goals in titles with your own data (2026-12-27): a goal such as 12 visual novels in this year, its number beside the one in Year by year, and a goal for one language. A weekly goal in titles on Home. The goals on the second computer: update both computers first, because an older version cannot show a goal in titles.
-- [ ] Step 14 of the ideas with your own data (2026-12-28): the split of the week for your languages and STEM, beside the time of some past weeks, and the same split on the second computer. Also the timetable of the week, after a few days with it: which days it counts as kept, and what it shows after a change of the plan. The three challenges on a new week, and if their steps fit your usual week. The progress on the icon in the taskbar of Windows: after a log, after a close and a new open of the window, and on a new day. The personal records on the statistics pages, and the celebration of a new one after a log. The celebration of a round total, such as 100 hours in one title.
+- [ ] Step 14 of the ideas with your own data (2026-12-28): the split of the week for your languages and STEM, beside the time of some past weeks, and the same split on the second computer. Also the timetable of the week, after a few days with it: which days it counts as kept, and what it shows after a change of the plan. The three challenges on a new week, and if their steps fit your usual week. The progress on the icon in the taskbar of Windows: after a log, after a close and a new open of the window, and on a new day. The personal records on the statistics pages, and the celebration of a new one after a log. The celebration of a round total, such as 100 hours in one title. The achievements: the dates of the old ones, a new one after a log, and the numbers in Wrapped and in the monthly digest.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
 - [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too, and the route map with your own links. "Find my games" with your real folder: the program that it chose for each game, and the titles that it found. The space of large games on the Programs page, a drive that is not connected, and "Open folder". Launch with chibipop: closed, already open, and with a wrong path. The copy of the saves after a real game closed, a restore, the suggested folders, and the copies on another drive. The screenshot key in a real game: in a window, without borders, in full screen, on a screen with a scale, and with a game that runs as administrator. A saved line on a second computer. The lookups that chibipop sends from a real game, and their number on the page of the title.
 - [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, an export of Anki with many images and sounds, the images on a second computer after a real sync, the audio on a phone a STEM quiz, and the page on a real phone with its keyboard open.
@@ -59,7 +59,7 @@ A small idea that needs nothing can also come earlier. Put a new idea in the ste
 
 ### Step 1: Fix what is wrong or lost today
 
-Done on 2026-12-24. The Achievements page also shows an error now, but "Real achievements" is a large idea, so it waits for step 14.
+Done on 2026-12-24.
 
 ### Step 2: Protect the data
 
@@ -139,10 +139,7 @@ Done.
 
 ### Step 14: Goals and rewards
 
-The goals share one page, and the rewards share one animation.
-
-- [ ] **Real achievements:** give achievements for the language logs, not for STEM. The server has no achievements and no route for them, so the Achievements page shows an error. The page, the icons, and the names and descriptions of 123 achievements are still in the frontend. The rules, points, and rarities are missing. Two are about duels, which are gone. The main level and its XP include STEM, so decide what the level and XP achievements count. The titles beside the name come from achievements too.
-  - The owner must decide if STEM counts for the achievements of the level and the XP.
+Done.
 
 ### Step 15: Look back and enjoy
 

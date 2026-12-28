@@ -1,6 +1,11 @@
 import type { Milestone, Reward } from '../api/rewardsApi';
+import { RARITY_COLOR } from '../components/achievements/rarity';
+import { RARITY_LABELS } from '../constants/labels';
 import { minutesText } from '../stem/labels';
 import type { RevealCard } from '../store/rewardReveal';
+import type { AchievementRarity } from '../types';
+import { achievementIcon } from './achievementIcon';
+import { achievementDescription, achievementName, achievementRule } from './achievementText';
 import { languageName } from './immersionLanguages';
 import { getMediaDisplayTitle } from './mediaTitle';
 import { numberText } from './numberText';
@@ -35,9 +40,34 @@ function milestoneCard(milestone: Milestone): RevealCard {
   }
 }
 
+const RARITY_SIZE: Record<AchievementRarity, RevealCard['size']> = {
+  common: 'small',
+  uncommon: 'small',
+  rare: 'medium',
+  epic: 'large',
+  legendary: 'huge',
+  secret: 'large',
+};
+
+function achievementCard(key: string, rarity: AchievementRarity): RevealCard {
+  const [description, rule] = [achievementDescription(key), achievementRule(key)];
+  return {
+    id: `achievement:${key}`,
+    heading: 'Achievement unlocked',
+    name: achievementName(key),
+    badge: RARITY_LABELS[rarity],
+    description,
+    note: rule === description ? undefined : rule,
+    icon: achievementIcon(key),
+    color: RARITY_COLOR[rarity],
+    size: RARITY_SIZE[rarity],
+  };
+}
+
 /** The card of the animation for a reward. */
 export function rewardCard(reward: Reward): RevealCard {
   if (reward.kind === 'milestone') return milestoneCard(reward);
+  if (reward.kind === 'achievement') return achievementCard(reward.key, reward.rarity);
   const shared = { heading: 'New personal record', color: GOLD, size: 'medium' } as const;
   if (reward.record === 'speed') {
     const { now, before, language } = reward;

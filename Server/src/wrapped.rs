@@ -1,9 +1,10 @@
 //! The summary of one year or one month of the languages, and what both sides have together.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{DateTime, Datelike, Months, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Datelike, Days, Months, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::achievements::Unlocks;
 use crate::day::streaks;
 use crate::genres;
 use crate::languages;
@@ -259,7 +260,12 @@ pub fn both(
 }
 
 /// The summary of a year or a month of the languages. `None` means that the period is not valid.
-pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: DateTime<Utc>) -> Option<Value> {
+pub fn report(
+    store: &Store,
+    (year, month): (Option<f64>, Option<f64>),
+    unlocks: Option<&Unlocks>,
+    now: DateTime<Utc>,
+) -> Option<Value> {
     let rule = day_rule(store);
     let today = rule.day_of(now);
     let this_year = today.year();
@@ -392,6 +398,6 @@ pub fn report(store: &Store, (year, month): (Option<f64>, Option<f64>), now: Dat
         "genres": top_genres(&titles),
         "completed": { "total": completed.values().sum::<i64>(), "byType": completed },
         "finished": finished.into_iter().map(|(_, title)| title).collect::<Vec<_>>(),
-        "achievementsUnlocked": 0,
+        "achievementsUnlocked": unlocks.map(|unlocks| unlocks.count(period.first, period.next - Days::new(1))),
     }))
 }

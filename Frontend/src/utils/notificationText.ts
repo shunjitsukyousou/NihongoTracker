@@ -1,8 +1,8 @@
 import { catalogText } from '../text/catalog';
 import notifications from '../text/notifications.json';
 import {
-  getAchievementDescription,
-  getAchievementName,
+  achievementDescription,
+  achievementName,
 } from './achievementText';
 
 interface NotificationLike {
@@ -32,8 +32,8 @@ function resolve(
   }
 
   if (meta?.achievementKey) {
-    const name = getAchievementName({ key: meta.achievementKey });
-    const description = getAchievementDescription({ key: meta.achievementKey });
+    const name = achievementName(meta.achievementKey);
+    const description = achievementDescription(meta.achievementKey);
 
     // Left unset for an unknown achievement, so the check below keeps the stored text.
     if (name) params.name = name;

@@ -67,7 +67,7 @@ async fn ignores_old_days_and_first_logs() {
     check(&app).await;
     for days_ago in (0..5).rev() {
         read(&app, days_ago, 100 - 10 * days_ago as i64, 9000).await;
-        assert!(check(&app).await.is_empty(), "the first days are no records");
+        assert!(names(&check(&app).await).is_empty(), "the first days are no records");
     }
     let app = new_server();
     some_weeks(&app).await;
