@@ -115,7 +115,7 @@ async fn checks_each_source() {
         list
     };
     let expect = |state: &str| {
-        ["AniList", "VNDB", "Jiten", "TVmaze", "Open Library", "Google Books", "IGDB", "YouTube"]
+        ["AniList", "VNDB", "Jiten", "TVmaze", "MangaUpdates", "Open Library", "Google Books", "IGDB", "YouTube"]
             .map(|name| (name.to_string(), if ["Google Books", "IGDB"].contains(&name) { "off".into() } else { state.to_string() }))
             .to_vec()
     };

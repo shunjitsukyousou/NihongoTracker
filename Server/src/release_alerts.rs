@@ -1,4 +1,4 @@
-//! Tells the owner when the sequel of a finished title or a new season of a finished show comes out. Each
+//! Tells the owner when the sequel, a new season, or a new volume of a finished title comes out. Each
 //! finished title has a record (`Kind::ReleaseWatch`) with what was out and what is still to come.
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,6 +7,7 @@ use serde_json::{json, Map, Value};
 
 use crate::library::Ref;
 use crate::log::{date_text, parse_date};
+use crate::media;
 use crate::notifications::{self, New};
 use crate::notices::Notice;
 use crate::series::{has_source, is_out, title_of};
@@ -25,6 +26,48 @@ pub struct Release {
     /// The text and the page of the notification. `None` means that the owner does not want to hear of it, for
     /// example of a sequel that the owner dropped.
     pub news: Option<News>,
+}
+
+/// The published volumes of a title. MangaUpdates gives only their number, without dates.
+#[derive(Clone, Copy)]
+pub struct Volumes {
+    /// The ID at MangaUpdates, so the next check needs no search.
+    pub series: u64,
+    pub count: i64,
+}
+
+/// What the sources say about a finished title.
+pub struct Answer {
+    pub title: Ref,
+    pub releases: Vec<Release>,
+    /// `None` for a title without volumes, or when the source did not answer.
+    pub volumes: Option<Volumes>,
+}
+
+pub fn has_volumes(kind: &str) -> bool {
+    matches!(kind, "manga" | "light-novel")
+}
+
+/// The series of a title at MangaUpdates, from the check before.
+pub fn known_series(store: &Store, title: &Ref) -> Option<u64> {
+    store.document(Kind::ReleaseWatch, &key(&title.0, &title.1))?["series"].as_u64()
+}
+
+pub fn page(kind: &str, id: &str) -> String {
+    let part = |text: &str| form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>().replace('+', "%20");
+    format!("/{}/{}", part(kind), part(id))
+}
+
+/// The news of the newest volume, when there are more than at the check before.
+fn volume_news(store: &Store, (kind, id): &Ref, known: Option<i64>, now: Option<i64>) -> Option<News> {
+    let count = now.filter(|count| known.is_some_and(|known| *count > known))?;
+    let name = media::name(store.known(id, kind)).unwrap_or("a title");
+    Some(News {
+        key: format!("{}#v{count}", key(kind, id)),
+        title: format!("Volume {count} of {name} is out"),
+        body: "You finished this title. MangaUpdates has the number of volumes.".into(),
+        link: page(kind, id),
+    })
 }
 
 #[derive(Clone)]
@@ -64,15 +107,16 @@ pub fn unused(store: &Store) -> Vec<Change> {
 
 /// Saves what the sources answered, and gives the news. The first check of a title tells nothing, because the
 /// card of the finished title already shows what is out.
-pub fn note(store: &Store, answers: Vec<(Ref, Vec<Release>)>, now: DateTime<Utc>) -> (Vec<Change>, Vec<News>) {
+pub fn note(store: &Store, answers: Vec<Answer>, now: DateTime<Utc>) -> (Vec<Change>, Vec<News>) {
     let today = now.date_naive();
     // Two finished titles can have the same sequel.
     let told = store.documents(Kind::ReleaseWatch).flat_map(|record| record["out"].as_array().into_iter().flatten());
     let mut told: BTreeSet<String> = told.filter_map(Value::as_str).map(String::from).collect();
     let (mut changes, mut news) = (Vec::new(), Vec::new());
-    for ((kind, id), releases) in answers {
-        let key = key(&kind, &id);
-        let is_first = store.document(Kind::ReleaseWatch, &key).is_none();
+    for Answer { title, releases, volumes } in answers {
+        let key = key(&title.0, &title.1);
+        let old = store.document(Kind::ReleaseWatch, &key);
+        let is_first = old.is_none();
         let (out, waiting): (Vec<_>, Vec<_>) =
             releases.into_iter().partition(|release| release.released.as_deref().is_some_and(|date| is_out(date, today)));
         for release in out.iter().filter(|release| !is_first && !told.contains(&release.key)) {
@@ -81,7 +125,15 @@ pub fn note(store: &Store, answers: Vec<(Ref, Vec<Release>)>, now: DateTime<Utc>
         told.extend(out.iter().map(|release| release.key.clone()));
         let out: Vec<String> = out.into_iter().map(|release| release.key).collect();
         let waiting: BTreeMap<String, Option<String>> = waiting.into_iter().map(|release| (release.key, release.released)).collect();
-        let record = json!({ "type": kind, "mediaId": id, "checkedAt": date_text(&now), "out": out, "waiting": waiting });
+        let known = old.and_then(|record| record["volumes"].as_i64());
+        news.extend(volume_news(store, &title, known, volumes.map(|volumes| volumes.count)));
+        // A corrected number can be lower, and the owner already heard of the higher one.
+        let count = known.max(volumes.map(|volumes| volumes.count));
+        let series = volumes.map(|volumes| volumes.series).or_else(|| old?["series"].as_u64());
+        let record = json!({
+            "type": title.0, "mediaId": title.1, "checkedAt": date_text(&now), "out": out, "waiting": waiting,
+            "volumes": count, "series": series,
+        });
         changes.push(Change::Put(Kind::ReleaseWatch, key, record));
     }
     changes.extend(news.iter().map(|news| {
@@ -133,7 +185,7 @@ mod tests {
 
     fn check(store: &mut Store, id: &str, releases: Vec<Release>, day: &str) -> Vec<String> {
         let now = parse_date(&format!("{day}T12:00:00.000Z")).unwrap();
-        let (changes, news) = note(store, vec![(("vn".into(), id.into()), releases)], now);
+        let (changes, news) = note(store, vec![Answer { title: ("vn".into(), id.into()), releases, volumes: None }], now);
         store.apply(changes).unwrap();
         news.into_iter().map(|news| news.key).collect()
     }
@@ -157,6 +209,25 @@ mod tests {
         // A second title with the same sequel says nothing again.
         assert!(check(&mut store, "v9", vec![], "2026-05-27").is_empty());
         assert!(check(&mut store, "v9", sequels(Some("2026-05-20")), "2026-06-04").is_empty());
+    }
+
+    #[test]
+    fn tells_a_new_volume_once() {
+        let mut store = Store::in_memory().unwrap();
+        let mut check = |count: Option<i64>| {
+            let volumes = count.map(|count| Volumes { series: 9, count });
+            let answer = Answer { title: ("manga".into(), "4".into()), releases: Vec::new(), volumes };
+            let (changes, news) = note(&store, vec![answer], Utc::now());
+            store.apply(changes).unwrap();
+            news.into_iter().map(|news| news.key).collect::<Vec<_>>()
+        };
+        assert!(check(None).is_empty());
+        assert!(check(Some(14)).is_empty(), "the first number tells nothing, also when the title has a record");
+        assert!(check(None).is_empty(), "the source did not answer");
+        assert_eq!(check(Some(16)), ["manga:4#v16"], "only the newest one");
+        assert!(check(Some(15)).is_empty());
+        assert!(check(Some(16)).is_empty());
+        assert_eq!(known_series(&store, &("manga".into(), "4".into())), Some(9));
     }
 
     #[test]

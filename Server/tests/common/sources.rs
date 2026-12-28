@@ -1,5 +1,5 @@
 //! A small copy of the media sources. It answers with a few titles and counts the requests.
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Request, State};
@@ -16,6 +16,8 @@ pub const CHINESE_VN: &str = "v7";
 pub struct Sources {
     requests: Arc<Mutex<Vec<String>>>,
     down: Arc<AtomicBool>,
+    /// The number of volumes of each series.
+    volumes: Arc<AtomicUsize>,
     /// Texts of requests that get an error status once.
     refused: Arc<Mutex<Vec<(String, u16)>>>,
 }
@@ -298,6 +300,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         "/jiten/media-deck/5/detail" => {
             json!({ "data": { "mainDeck": { "deckId": 5, "mediaType": 1, "difficultyRaw": 5, "characterCount": 9000 } } })
         }
+        "/mangaupdates/series/search" => json!({ "results": [
+            { "hit_title": body["search"], "record": { "series_id": 8, "type": "Manga", "title": "Neko" } },
+            { "hit_title": format!("{} （小説）", body["search"].as_str().unwrap()), "record": { "series_id": 9, "type": "Novel" } },
+        ] }),
         "/tvmaze/search/shows" => json!([
             { "show": { "id": 1, "name": "猫の店", "language": "Japanese", "premiered": "2020-04-01" } },
             { "show": { "id": 2, "name": "猫の国", "language": "Japanese" } },
@@ -387,6 +393,10 @@ async fn handle(State(sources): State<Sources>, request: Request) -> Response {
     if path == "/cover.png" {
         return b"\x89PNG\r\n\x1a\n".into_response();
     }
+    if path.starts_with("/mangaupdates/series/") && path != "/mangaupdates/series/search" {
+        let count = sources.volumes.load(Ordering::SeqCst);
+        return Json(json!({ "status": format!("{count} Volumes (Ongoing)") })).into_response();
+    }
     if path == "/yt/" {
         return r#"<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261201.01.00"});</script>"#.into_response();
     }
@@ -408,6 +418,7 @@ impl Sources {
             vndb: format!("{base}/vndb"),
             jiten: format!("{base}/jiten"),
             tvmaze: format!("{base}/tvmaze"),
+            manga_updates: format!("{base}/mangaupdates"),
             google_books: format!("{base}/books"),
             open_library: format!("{base}/open/search.json"),
             youtube: format!("{base}/youtube"),
@@ -417,6 +428,10 @@ impl Sources {
             ..Config::default()
         };
         (sources, config)
+    }
+
+    pub fn set_volumes(&self, count: usize) {
+        self.volumes.store(count, Ordering::SeqCst);
     }
 
     pub fn set_down(&self, down: bool) {

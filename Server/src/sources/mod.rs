@@ -6,6 +6,7 @@ pub mod google_books;
 pub mod igdb;
 pub mod jiten;
 pub mod open_library;
+pub mod manga_updates;
 pub mod tvmaze;
 pub mod vndb;
 pub mod youtube;
@@ -36,6 +37,7 @@ pub struct Config {
     pub vndb: String,
     pub jiten: String,
     pub tvmaze: String,
+    pub manga_updates: String,
     pub igdb: String,
     pub twitch: String,
     pub google_books: String,
@@ -66,6 +68,7 @@ impl Config {
             jiten: setting("JITEN_API_URL")
                 .map_or_else(|| "https://api.jiten.moe/api".into(), |url| url.trim_end_matches('/').into()),
             tvmaze: "https://api.tvmaze.com".into(),
+            manga_updates: "https://api.mangaupdates.com/v1".into(),
             igdb: "https://api.igdb.com/v4".into(),
             twitch: "https://id.twitch.tv/oauth2/token".into(),
             google_books: "https://www.googleapis.com/books/v1/volumes".into(),

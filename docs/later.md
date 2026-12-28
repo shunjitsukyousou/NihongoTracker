@@ -123,12 +123,6 @@ The skill map comes first (2026-12-26). It says what the owner knows, what a ski
 - [ ] **STEM in another language:** mark a textbook as Chinese or Japanese, so its study time can also count for that language, if the owner wants it. Today a STEM resource has no language. This changes a rule of `docs/stem-plan.md`: the data of STEM and of the languages stay separate. Only the server can join them, so a STEM log must not become a language log. Decide if the time also counts for the streak, the goals, and the XP of the language. The list "Not planned" leaves out XP for study time in STEM, and the XP of a language is for time. The totals for both sides add the two, so they must count this time once.
   - The owner must decide if the time counts for the streak, the goals, and the XP of the language.
 
-### Step 10: The list and the next title
-
-The page of all titles, and help to choose what to read or watch.
-
-- [ ] **New volumes:** tell the owner when the next volume of a manga or a light novel comes out. The app already does this for sequels and for the seasons of shows (`Server/src/release_alerts.rs`). AniList gives the number of volumes only after a series ends, so this needs another source with release dates.
-
 ### Step 12: The page of a title
 
 Done.

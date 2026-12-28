@@ -168,7 +168,7 @@ pub fn convert(deck: &Value, kind: &str) -> Value {
 }
 
 /// Removes spaces and punctuation, because Jiten and Google Books write titles differently.
-fn compact(text: &str) -> String {
+pub fn compact(text: &str) -> String {
     const MARKS: &str = "!！?？。、,.:：;；「」『』（）()【】[]〈〉《》~〜・_-—–";
     text.to_lowercase().chars().filter(|letter| !letter.is_whitespace() && !MARKS.contains(*letter)).collect()
 }
