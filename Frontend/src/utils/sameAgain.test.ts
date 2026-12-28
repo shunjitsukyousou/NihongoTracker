@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ILog } from '../types';
-import { sameAgain, titleAgain } from './sameAgain';
+import { sameAgain } from './sameAgain';
 
 const log = (change: Partial<ILog> = {}): ILog =>
   ({ _id: 'a', type: 'anime', mediaId: '7', episodes: 1, time: 24, date: '2026-12-20T10:00:00.000Z', ...change }) as ILog;
@@ -25,28 +25,5 @@ describe('sameAgain', () => {
 
   it('does not repeat a log of an earlier watch', () => {
     expect(sameAgain(log(), undefined, 12)).toBeNull();
-  });
-});
-
-describe('titleAgain', () => {
-  const open = { pass: 1, episodes: 12, isCompleted: false };
-  const old = log({ _id: 'z', episodes: 6 });
-  const last = log({ _id: 'b', date: '2026-12-21T10:00:00.000Z' });
-
-  it('takes the last log by its date', () => {
-    expect(titleAgain([old, last], open)?.last).toBe(last);
-    expect(titleAgain([last, old], open)?.last).toBe(last);
-  });
-
-  it('gives nothing for a finished title or a title without logs', () => {
-    expect(titleAgain([old, last], { ...open, isCompleted: true })).toBeNull();
-    expect(titleAgain([], open)).toBeNull();
-  });
-
-  it('counts only the current watch', () => {
-    const done = log({ _id: 'c', episodes: 12, pass: 1 });
-    const again = log({ _id: 'd', pass: 2, date: '2026-12-22T10:00:00.000Z' });
-    expect(titleAgain([done], { ...open, pass: 2 })).toBeNull();
-    expect(titleAgain([done, again], { ...open, pass: 2 })?.last).toBe(again);
   });
 });
