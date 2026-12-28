@@ -168,6 +168,11 @@ mod on {
             study.map(view).collect()
         }
 
+        /// The done part of each goal of today, where 1 is a finished one.
+        pub fn goals_today(&self, rule: DayRule) -> Vec<f64> {
+            self.0.goals_today(Box::new(move |date| rule.day_of(date)))
+        }
+
         /// The ID and the name of a topic, as the tree shows it now.
         pub fn topic(&self, id: &str) -> Option<(String, String)> {
             self.0.topic(id)
@@ -340,6 +345,10 @@ mod off {
         }
 
         pub fn timed_study(&self, _rule: DayRule, _first: NaiveDate, _last: NaiveDate) -> Vec<TimedStudy> {
+            Vec::new()
+        }
+
+        pub fn goals_today(&self, _rule: DayRule) -> Vec<f64> {
             Vec::new()
         }
 

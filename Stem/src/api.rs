@@ -146,6 +146,12 @@ impl Stem {
         goals::timed(&store, &Schedule::new(&store, day_of), first, last)
     }
 
+    /// The done part of each goal of today, where 1 is a finished one.
+    pub fn goals_today(&self, day_of: DayOf) -> Vec<f64> {
+        let store = self.store();
+        goals::today(&store, &Schedule::new(&store, day_of))
+    }
+
     /// The ID and the name of a topic. A merged topic gives its target, and a deleted one its parent.
     pub fn topic(&self, id: &str) -> Option<(String, String)> {
         goals::topic_now(&self.store(), id)

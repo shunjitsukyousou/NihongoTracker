@@ -67,7 +67,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{challenges, goals, languages, level, long_term_goals, stats, study, study_day, study_goals, timetable, uploads, user, wrapped};
+use crate::{challenges, goals, languages, level, long_term_goals, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -537,6 +537,13 @@ async fn timetable_week(State(app): State<App>, RawQuery(query): RawQuery) -> Re
 async fn save_timetable(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
     timetable::save(&mut app.store(), &app.stem, &body, Utc::now())?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+impl App {
+    /// The done part of all goals of today, from 0 to 1. `None` without such a goal.
+    pub fn progress_today(&self) -> Option<f64> {
+        today_goals::progress(&self.store(), &self.stem, Utc::now())
+    }
 }
 
 async fn weekly_challenges(State(app): State<App>) -> Json<Value> {

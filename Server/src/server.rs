@@ -60,6 +60,7 @@ pub struct Running {
     pub database: PathBuf,
     /// An update brought changes that the owner did not see on this computer yet.
     pub has_news: bool,
+    app: App,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -67,6 +68,12 @@ pub struct Running {
 impl Running {
     pub fn url(&self) -> String {
         format!("http://{}", self.address)
+    }
+
+    /// The done part of all goals of today, from 0 to 1. `None` without such a goal.
+    pub async fn progress_today(&self) -> Option<f64> {
+        let app = self.app.clone();
+        tokio::task::spawn_blocking(move || app.progress_today()).await.unwrap_or(None)
     }
 
     /// Stops the server and waits until the database is closed.
@@ -133,7 +140,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
     app.start_background_work(setting("MEDIA_CACHE_ENABLED").is_none_or(|value| !value.eq_ignore_ascii_case("false")));
 
     let (stop, stopped) = oneshot::channel::<()>();
-    let routes = router(app.clone(), options.frontend);
+    let (routes, own) = (router(app.clone(), options.frontend), app.clone());
     let task = tokio::spawn(async move {
         let result = axum::serve(listener, routes)
             .with_graceful_shutdown(async move {
@@ -145,5 +152,5 @@ pub async fn start(options: Options) -> Result<Running, String> {
         }
         app.close().await;
     });
-    Ok(Running { address, folder, database, has_news, stop, task })
+    Ok(Running { address, folder, database, has_news, app: own, stop, task })
 }

@@ -43,6 +43,7 @@ mod study_day;
 mod texthooker;
 mod timetable;
 mod title_update;
+mod today_goals;
 mod transfer;
 mod up_next;
 mod uploads;
