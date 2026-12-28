@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { GitFork, ThumbsUp, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getRelatedTitlesFn } from '../api/mediaSocialApi';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { useRelatedTitles } from '../hooks/useRelatedTitles';
 import type { IMediaDocument, IRelatedTitle } from '../types';
+import { isOwnTitle } from '../utils/ownTitles';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { numberWithCommas } from '../utils/utils';
 import Button from './ui/Button';
@@ -30,8 +30,8 @@ const RELATION_LABELS: Record<string, string> = {
   character: 'Shared characters',
 };
 
-/** Two rows on a wide screen. */
-const FIRST_COUNT = 12;
+/** One row on a wide screen, so the activity of the owner stays near. */
+const FIRST_COUNT = 8;
 
 function Section<T extends IRelatedTitle>({
   title,
@@ -58,7 +58,7 @@ function Section<T extends IRelatedTitle>({
           <Icon className="w-5 h-5" />
           {title}
         </h2>
-        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-6">
+        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           {(showAll ? items : items.slice(0, FIRST_COUNT)).map((item, index) => {
             const image = item.contentImage || item.coverImage;
             const name = getMediaDisplayTitle(item);
@@ -122,14 +122,7 @@ export default function RelatedTitles({
   contentId: string;
   blurAdult: boolean;
 }) {
-  const query = useQuery({
-    queryKey: ['relatedTitles', type, contentId],
-    queryFn: () => getRelatedTitlesFn(type, contentId),
-    staleTime: 60 * 60 * 1000,
-    // The section shows the failure with a retry action.
-    retry: false,
-    meta: { silentError: true },
-  });
+  const query = useRelatedTitles(type, contentId);
   const source = type === 'vn' ? 'VNDB' : 'AniList';
 
   if (query.isError) {
@@ -143,7 +136,11 @@ export default function RelatedTitles({
       </section>
     );
   }
-  if (!query.data) return null;
+  if (query.isPending) {
+    // The other sources have no related titles.
+    if (!['vn', 'anime', 'movie', 'manga', 'light-novel'].includes(type) || isOwnTitle(contentId)) return null;
+    return <div className="skeleton h-72 w-full rounded-box" aria-hidden="true" />;
+  }
 
   return (
     <>

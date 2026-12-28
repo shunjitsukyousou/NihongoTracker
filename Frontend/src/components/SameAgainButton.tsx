@@ -3,18 +3,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Repeat } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createLogOnceFn, deleteLogFn } from '../api/trackerApi';
-import { useTitleLogs } from '../hooks/useTitleLogs';
 import { useFinishCardStore } from '../store/finishCard';
 import { useLogCelebrationStore } from '../store/logCelebration';
 import { useUserDataStore } from '../store/userData';
-import type { ICreateLog, ILog, IMediaDocument } from '../types';
+import type { ICreateLog, ILog } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
 import { logLanguage } from '../utils/immersionLanguages';
 import { invalidateLogScreenQueries } from '../utils/logQueryInvalidation';
 import { textLang } from '../utils/mediaTitle';
 import { askAboutOddLog } from '../utils/oddLog';
 import { newOperationId } from '../utils/operationId';
-import { canRepeat, sameAgain, titleAgain } from '../utils/sameAgain';
+import type { sameAgain } from '../utils/sameAgain';
 import { invalidateSocialQueries } from '../utils/socialQueries';
 import Button from './ui/Button';
 
@@ -26,13 +25,11 @@ interface SameAgainButtonProps {
   log: ILog;
   again: NonNullable<ReturnType<typeof sameAgain>>;
   title: string;
-  /** Fills the width of its column. */
-  block?: boolean;
   onChanged?: () => void;
 }
 
 /** Saves the last log of a title again, as a log of now. */
-export default function SameAgainButton({ log, again, title, block = false, onChanged }: SameAgainButtonProps) {
+export default function SameAgainButton({ log, again, title, onChanged }: SameAgainButtonProps) {
   const queryClient = useQueryClient();
   const username = useUserDataStore((state) => state.user?.username);
   // A press after a lost answer sends the same key, so it gives the same log.
@@ -98,9 +95,8 @@ export default function SameAgainButton({ log, again, title, block = false, onCh
 
   return (
     <Button
-      size={block ? 'md' : 'sm'}
-      appearance={block ? 'outline' : 'ghost'}
-      block={block}
+      size="sm"
+      appearance="ghost"
       loading={save.isPending}
       title="Same again"
       aria-label={`Same again for ${title}: ${again.text}`}
@@ -110,12 +106,4 @@ export default function SameAgainButton({ log, again, title, block = false, onCh
       {again.text}
     </Button>
   );
-}
-
-/** The button on the page of a title. */
-export function TitleAgain({ media, title }: { media: IMediaDocument; title: string }) {
-  const username = useUserDataStore((state) => state.user?.username);
-  const { data: logs } = useTitleLogs(username, media, canRepeat(media.type));
-  const found = logs && titleAgain(logs, media);
-  return found ? <SameAgainButton block log={found.last} again={found.again} title={title} /> : null;
 }
