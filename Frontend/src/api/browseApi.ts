@@ -25,10 +25,15 @@ export type BrowseSort =
 /** The best voicing of the releases of a VN. */
 export type BrowseVoiced = 'any' | 'full' | 'partial' | 'ero' | 'none';
 
+/** A name of a tag can have a comma. */
+export const TAG_SEPARATOR = '|';
+
 export interface BrowseParams {
   q?: string;
   types?: BrowseMediaType[];
   genres?: string[];
+  /** Each tag must match. */
+  tags?: string[];
   year?: number;
   minJiten?: number;
   maxJiten?: number;
@@ -72,6 +77,7 @@ export async function browseMediaFn(
       q: params.q || undefined,
       types: params.types?.length ? params.types.join(',') : undefined,
       genres: params.genres?.length ? params.genres.join(',') : undefined,
+      tags: params.tags?.length ? params.tags.join(TAG_SEPARATOR) : undefined,
       year: params.year,
       minJiten: params.minJiten,
       maxJiten: params.maxJiten,

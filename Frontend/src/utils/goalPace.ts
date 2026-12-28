@@ -41,3 +41,19 @@ export function goalTimeframePace(input: GoalPaceInput): GoalPace {
     percentage
   };
 }
+
+/**
+ * The days that the owner has for each title, when a goal needs less than one title in its period.
+ * Null for all other goals, because the server rounds their amounts up.
+ */
+export function daysPerTitle({
+  requiredPerTimeframe,
+  remainingTarget,
+  remainingDays
+}: Pick<
+  GoalPaceInput,
+  'requiredPerTimeframe' | 'remainingTarget' | 'remainingDays'
+>): number | null {
+  if (requiredPerTimeframe <= 0 || requiredPerTimeframe >= 1) return null;
+  return Math.floor((remainingDays + 1) / remainingTarget);
+}

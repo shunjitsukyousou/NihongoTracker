@@ -166,8 +166,11 @@ export type OutletProfileContextType = {
   username: string;
 };
 
+/** A title as its own page gets it. */
+export type IMediaPage = IMediaDocument & { jiten?: IJitenResponse };
+
 export type OutletMediaContextType = {
-  mediaDocument?: IMediaDocument & { jiten?: IJitenResponse };
+  mediaDocument?: IMediaPage;
   mediaType?: string;
   username?: string;
 };
@@ -812,6 +815,8 @@ export interface IMediaDocument {
   link?: string;
   authors?: string[];
   publishedDate?: string;
+  /** The year of a manga, a light novel, or a game. */
+  releaseYear?: number | null;
   genres?: string[];
   platforms?: string[];
   synonyms?: string[] | null;
@@ -1000,9 +1005,12 @@ export interface youtubeChannelInfo {
   channelDescription: string;
 }
 
+/** What a goal counts. `titles` are finished titles. */
+export type GoalType = 'time' | 'chars' | 'episodes' | 'pages' | 'titles';
+
 export interface IDailyGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1051,7 +1059,7 @@ export type GoalMediaType =
 
 export interface ILongTermGoal {
   _id?: string;
-  type: 'time' | 'chars' | 'episodes' | 'pages';
+  type: GoalType;
   mediaType?: GoalMediaType | null;
   /** The language that the goal counts. Null counts all languages. */
   language?: string | null;
@@ -1068,7 +1076,7 @@ export interface ILongTermGoal {
 export interface ILongTermGoalProgress {
   goalId: string;
   totalProgress: number; // Current total progress
-  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal
+  requiredPerTimeframe: number; // Required progress per display timeframe to meet goal, below 1 only for titles
   remainingDays: number;
   remainingTarget: number;
   isOnTrack: boolean; // Whether current pace will meet the goal
@@ -1500,7 +1508,29 @@ export interface IRelatedTitle {
   isAdultImage: boolean;
 }
 
+/** What AniList or VNDB says about a title and the app does not save. The codes are in small letters. */
+export interface ITitleFacts {
+  /** From 0 to 100. */
+  score: number | null;
+  /** Only VNDB gives the number of votes. */
+  votes: number | null;
+  format: string | null;
+  status: string | null;
+  season: string | null;
+  year: number | null;
+  source: string | null;
+  /** The usual time to read a VN. */
+  minutes: number | null;
+  genres: string[];
+  tags: string[];
+  makers: string[];
+  writers: string[];
+  directors: string[];
+}
+
 export interface IRelatedTitlesResponse {
+  /** Null when the source has no such title. */
+  facts: ITitleFacts | null;
   /** `relation` is a key of `RELATION_LABELS`. Only VNDB marks unofficial titles. */
   relations: (IRelatedTitle & { relation: string; isUnofficial?: boolean })[];
   recommendations: (IRelatedTitle & { votes: number })[];

@@ -21,6 +21,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::taste::{Feature, Features};
 
 /// The start of the message of a source that gave no usable answer.
 const NO_ANSWER: &str = "A media source did not answer: ";
@@ -144,6 +145,24 @@ pub struct Related {
     pub relations: Vec<Value>,
     /// Cards with `votes`. The one with the most votes comes first.
     pub recommendations: Vec<Value>,
+    /// What the source says about the title itself. See `facts`.
+    pub facts: Value,
+}
+
+/// The facts of a title that the page shows and the app does not save. `more` has the fields that
+/// only one source gives. A list without values is empty, and another missing value is null.
+fn facts(features: Features, more: Value) -> Value {
+    let names = |list: Vec<Feature>| list.into_iter().map(|feature| feature.name).collect::<Vec<_>>();
+    let mut facts = json!({
+        "tags": names(features.tags),
+        "makers": names(features.developers),
+        "writers": names(features.writers),
+        "directors": names(features.directors),
+    });
+    for (field, value) in more.as_object().into_iter().flatten() {
+        facts[field] = value.clone();
+    }
+    facts
 }
 
 /// Other relations come after these, in the order of the source.
@@ -153,13 +172,13 @@ const CLOSEST_RELATIONS: [&str; 9] = [
 const LOOSEST_RELATIONS: [&str; 2] = ["character", "other"];
 
 impl Related {
-    fn new(mut relations: Vec<Value>, recommendations: Vec<Value>) -> Self {
+    fn new(mut relations: Vec<Value>, recommendations: Vec<Value>, facts: Value) -> Self {
         relations.sort_by_key(|item| {
             let place = |names: &[&str]| names.iter().position(|name| item["relation"] == *name);
             let last = place(&LOOSEST_RELATIONS).map(|place| CLOSEST_RELATIONS.len() + 1 + place);
             place(&CLOSEST_RELATIONS).or(last).unwrap_or(CLOSEST_RELATIONS.len())
         });
-        Self { relations, recommendations }
+        Self { relations, recommendations, facts }
     }
 }
 

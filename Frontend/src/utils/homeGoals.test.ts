@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StemGoal } from '../stem/types';
-import type { IDailyGoalsResponse } from '../types';
+import type { IDailyGoalsResponse, ILongTermGoal } from '../types';
 import { homeGoals } from './homeGoals';
 
 const topicName = (id: string) => ({ math: 'Math' })[id];
@@ -51,5 +51,21 @@ describe('homeGoals', () => {
     expect(homeGoals({ topicName, stem: [book] }).goals[0]).toMatchObject({ name: 'Spivak', text: '20 min of 30 min' });
     expect(homeGoals({ topicName, stem: [{ ...book, dates: { ...dates, hasStarted: false } }] }).goals).toEqual([]);
     expect(homeGoals({ topicName, stem: [{ ...book, progress: 600 }] }).goals).toEqual([]);
+  });
+
+  it('shows titles only in a period that needs a full one', () => {
+    const progress = {
+      goalId: 't', totalProgress: 2, requiredPerTimeframe: 10 / 365, remainingDays: 364, remainingTarget: 10,
+      isOnTrack: true, timeframeName: 'today', progressToday: 0, progressThisWeek: 1,
+    };
+    const goal: ILongTermGoal = {
+      _id: 't', type: 'titles', mediaType: 'vn', totalTarget: 12, startDate: '2026-01-01', targetDate: '2026-12-31',
+      displayTimeframe: 'daily', isActive: true, progress,
+    };
+    expect(homeGoals({ topicName, longTerm: [goal] }).goals).toEqual([]);
+    const weekly: ILongTermGoal = { ...goal, displayTimeframe: 'weekly', progress: { ...progress, requiredPerTimeframe: 2 } };
+    expect(homeGoals({ topicName, longTerm: [weekly] }).goals[0]).toMatchObject({ name: 'Visual Novel', text: '1 of 2 titles', percent: 50 });
+    const all = immersion([{ _id: 'w', type: 'titles', cadence: 'weekly', target: 1, isActive: true }], { w: 0 });
+    expect(homeGoals({ topicName, immersion: all }).goals[0]).toMatchObject({ name: 'Finished titles', text: '0 of 1 title' });
   });
 });

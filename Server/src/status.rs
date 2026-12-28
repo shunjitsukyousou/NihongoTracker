@@ -1,11 +1,12 @@
 //! The status of a title in the immersion list. Logs start a title and can complete it.
 //! A repeat (a rewatch or a reread) is a new pass of the title, and each log keeps its pass.
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log};
 use crate::store::{Change, Kind, Store};
 use crate::user::owner_id;
@@ -83,6 +84,12 @@ pub fn finished_titles(store: &Store) -> impl Iterator<Item = Finished<'_>> {
         let is_shown = passes > 0 && (store.scope().is_none() || store.logs().any(is_of_title));
         is_shown.then(|| Finished { kind, id, undated: passes.saturating_sub(dates.len()), dates })
     })
+}
+
+/// The types and the IDs of the titles with a log in a language.
+pub fn titles_in<'a>(store: &'a Store, language: &str) -> HashSet<(&'a str, &'a str)> {
+    let logs = store.logs().filter(|log| languages::of_log(log) == language);
+    logs.filter_map(|log| Some((log.kind.as_str(), log.media_id.as_deref()?))).collect()
 }
 
 fn earlier_passes(status: &Value) -> i64 {
