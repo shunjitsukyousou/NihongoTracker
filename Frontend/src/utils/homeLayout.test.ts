@@ -10,7 +10,7 @@ describe('resolveLayout', () => {
     const saved = [{ id: 'month', visible: false }, { id: 'today', visible: true }] as const;
     const layout = resolveLayout(HOME_BLOCKS, [...saved]);
     expect(layout.slice(0, 2)).toEqual(saved);
-    expect(layout.map(({ id }) => id)).toEqual(['month', 'today', 'waiting', 'continue', 'activity', 'onThisDay', 'levelPicks']);
+    expect(layout.map(({ id }) => id)).toEqual(['month', 'today', 'waiting', 'continue', 'activity', 'challenges', 'onThisDay', 'levelPicks']);
   });
 
   it('ignores unknown and repeated blocks', () => {
@@ -25,8 +25,8 @@ describe('resolveLayout', () => {
 describe('homeRows', () => {
   it('has the known order without a change', () => {
     const rows = homeRows(all);
-    expect(rows.map(({ id, ids }) => ids ?? id)).toEqual(['today', 'waiting', 'continue', ['activity', 'month', 'onThisDay', 'levelPicks']]);
-    expect(homeColumns(rows[3].ids!)).toEqual([['activity'], ['month', 'onThisDay', 'levelPicks']]);
+    expect(rows.map(({ id, ids }) => ids ?? id)).toEqual(['today', 'waiting', 'continue', ['activity', 'challenges', 'month', 'onThisDay', 'levelPicks']]);
+    expect(homeColumns(rows[3].ids!)).toEqual([['activity'], ['challenges', 'month', 'onThisDay', 'levelPicks']]);
   });
 
   it('starts a new row after a wide block', () => {

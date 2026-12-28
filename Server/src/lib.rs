@@ -9,6 +9,7 @@ pub mod attention;
 pub mod browse;
 pub mod cache;
 pub mod catalogue;
+pub mod challenges;
 pub mod chinese;
 pub mod chibipop;
 pub mod covers;

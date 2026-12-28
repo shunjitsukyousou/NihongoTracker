@@ -182,3 +182,30 @@ export async function getTimetableFn(from: string) {
 export async function saveTimetableFn(items: PlanItem[]) {
   await api.put('study/timetable', { items });
 }
+
+/** A small goal of this week. Keep it equal to Server/src/challenges.rs. */
+export interface Challenge {
+  /** Such as `listening` or `language:zh`. */
+  id: string;
+  metric: 'minutes' | 'chars' | 'exercises' | 'days';
+  target: number;
+  progress: number;
+  /** The average of the last four weeks. */
+  usual: number;
+  isRefused: boolean;
+}
+
+export interface WeekChallenges {
+  /** The first and the last day of the week. */
+  week: string;
+  lastDay: string;
+  challenges: Challenge[];
+}
+
+export async function getChallengesFn() {
+  return (await api.get<WeekChallenges>('study/challenges')).data;
+}
+
+export async function refuseChallengeFn(challenge: Pick<Challenge, 'id' | 'isRefused'>) {
+  return (await api.put<WeekChallenges>('study/challenges', challenge)).data;
+}

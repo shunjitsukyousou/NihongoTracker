@@ -5,6 +5,7 @@ mod anki;
 mod api;
 mod breaks;
 mod bring_back;
+mod challenges;
 mod common;
 mod covers;
 mod current_media;

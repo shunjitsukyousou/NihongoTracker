@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
+import { getChallengesFn, getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
 import { studyOfLanguage } from '../utils/studyLanguage';
+
+export const CHALLENGES_KEY = ['study', 'challenges'];
 
 export function useStudy(enabled = true) {
   return useQuery({ queryKey: ['study'], queryFn: getStudyFn, enabled });
@@ -18,6 +20,11 @@ export function useStudyGoals(enabled = true) {
     refetchInterval: 10 * 60 * 1000,
     enabled,
   });
+}
+
+/** The small goals of this week. */
+export function useChallenges() {
+  return useQuery({ queryKey: CHALLENGES_KEY, queryFn: getChallengesFn, refetchInterval: 10 * 60 * 1000 });
 }
 
 /** The planned days of a week, from its first day. */

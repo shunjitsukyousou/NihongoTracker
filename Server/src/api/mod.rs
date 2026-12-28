@@ -67,7 +67,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, study_day, study_goals, timetable, uploads, user, wrapped};
+use crate::{challenges, goals, languages, level, long_term_goals, stats, study, study_day, study_goals, timetable, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -539,6 +539,17 @@ async fn save_timetable(State(app): State<App>, Body(body): Body) -> Result<Stat
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn weekly_challenges(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(challenges::list(&store, &app.stem.study(user::day_rule(&store)), Utc::now()))
+}
+
+async fn refuse_challenge(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    challenges::refuse(&mut store, &body, Utc::now())?;
+    Ok(Json(challenges::list(&store, &app.stem.study(user::day_rule(&store)), Utc::now())))
+}
+
 async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = params::Params::new(query);
     let store = app.store();
@@ -698,6 +709,7 @@ fn api() -> Router<App> {
         .route("/study", get(study_report))
         .route("/study/wrapped", get(study_wrapped))
         .route("/study/day", get(study_of_day))
+        .route("/study/challenges", get(weekly_challenges).put(refuse_challenge))
         .route("/study/timetable", get(timetable_week).put(save_timetable))
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))

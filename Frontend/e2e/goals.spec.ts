@@ -280,3 +280,27 @@ test('plans the days of the week and shows what the day had', async ({ page, req
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(table).toContainText('This week had no plan');
 });
+
+test('makes small goals from the usual week, and the owner can refuse one', async ({ page, request }) => {
+  await page.goto('/user/learner/goals?tab=week');
+  const challenges = page.getByRole('region', { name: 'Challenges' });
+  await expect(challenges).toContainText('Challenges start after two weeks with study');
+  for (const days of [7, 14, 21])
+    await addLog(request, { type: 'audio', time: 60, date: new Date(Date.now() - days * 86_400_000).toISOString() });
+  await page.goto('/');
+  const listen = challenges.getByRole('listitem', { name: 'Listen for 1 h' });
+  await expect(listen).toContainText('0 minUsually 45 min');
+  await challenges.getByRole('link', { name: 'Your week' }).click();
+  await expect(page).toHaveURL(/goals\?tab=week/);
+  await listen.getByRole('button', { name: 'Refuse: Listen for 1 h' }).click();
+  await expect(listen).toHaveCount(0);
+  await page.reload();
+  await expect(challenges).toContainText('1 refused challenge');
+  await challenges.getByRole('button', { name: 'Bring back' }).click();
+  await addLog(request, { type: 'audio', time: 60 });
+  await page.reload();
+  await expect(listen.getByRole('img', { name: 'Done' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(challenges).toHaveCount(0);
+});
