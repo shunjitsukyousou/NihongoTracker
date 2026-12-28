@@ -27,6 +27,7 @@ import type {
   InsightMonth,
   StemStats,
   StemWrapped,
+  NextSkills,
   SkillChange,
   StemSkill,
   StemTopic,
@@ -117,6 +118,22 @@ export async function getStemSkillsFn() {
 /** Returns all skills, because a mark also counts for the skills below it. */
 export async function updateStemSkillFn(id: string, change: SkillChange) {
   return (await api.patch<StemSkill[]>(`stem/skills/${id}`, change)).data;
+}
+
+export async function getNextSkillsFn() {
+  return (await api.get<NextSkills>('stem/skills/next')).data;
+}
+
+export async function setStemTargetFn(id: string, isTarget: boolean) {
+  const path = `stem/targets/${id}`;
+  return (await (isTarget ? api.put<NextSkills>(path) : api.delete<NextSkills>(path))).data;
+}
+
+/** Changes the targets from one list to another one. */
+export async function setStemTargetsFn(before: string[], wanted: string[]) {
+  for (const id of wanted.filter((id) => !before.includes(id))) await setStemTargetFn(id, true);
+  for (const id of before.filter((id) => !wanted.includes(id))) await setStemTargetFn(id, false);
+  return getNextSkillsFn();
 }
 
 // Resources and sections

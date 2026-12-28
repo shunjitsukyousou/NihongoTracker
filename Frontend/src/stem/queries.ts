@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
+  getNextSkillsFn,
   getStemGoalsFn,
   getStemLogsFn,
   getStemResourceFn,
@@ -21,7 +22,7 @@ import { LOG_PAGE } from './filters';
 import { invalidateStem, stemKeys } from './queryKeys';
 import { buildSkillMap } from './skillMap';
 import { buildTopicTree } from './topicTree';
-import type { StemSkill } from './types';
+import type { NextSkills, StemSkill } from './types';
 
 export function useStemTopics(enabled = true) {
   const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
@@ -33,6 +34,11 @@ export function useStemSkills(enabled = true) {
   const query = useQuery({ queryKey: stemKeys.skills, queryFn: getStemSkillsFn, enabled });
   const map = useMemo(() => buildSkillMap(query.data ?? []), [query.data]);
   return { ...query, map };
+}
+
+/** The targets, and what to study next. */
+export function useNextSkills() {
+  return useQuery({ queryKey: stemKeys.nextSkills, queryFn: getNextSkillsFn });
 }
 
 export function useStemResources(enabled = true) {
@@ -114,6 +120,21 @@ export function useSkillChange<Input>(
     onSuccess: (skills, input) => {
       queryClient.setQueryData(stemKeys.skills, skills);
       onSuccess?.(skills, input);
+    },
+  });
+}
+
+/** Saves a change of the targets. */
+export function useTargetChange<Input>(
+  change: (input: Input) => Promise<NextSkills>,
+  { onSuccess, showsError }: StemChangeOptions<Input, NextSkills> = {},
+) {
+  const queryClient = useQueryClient();
+  return useStemChange(change, {
+    showsError,
+    onSuccess: (next, input) => {
+      queryClient.setQueryData(stemKeys.nextSkills, next);
+      onSuccess?.(next, input);
     },
   });
 }

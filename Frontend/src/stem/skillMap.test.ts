@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { buildSkillMap } from './skillMap';
 import type { StemSkill } from './types';
 
-const skill = (_id: string, needs: string[], known: StemSkill['known'] = null): StemSkill => ({ _id, needs, known });
+const skill = (_id: string, needs: string[], known: StemSkill['known'] = null): StemSkill => ({
+  _id,
+  needs,
+  known,
+  state: 'not-started',
+  exercises: 0,
+  rightDays: 0,
+  score: null,
+  idleDays: null,
+  doubts: 0,
+});
 
 const map = buildSkillMap([
   skill('numbers', [], 'covered'),

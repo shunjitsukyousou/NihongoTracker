@@ -4,6 +4,7 @@ import { updateStemSkillFn } from '../../api/stemApi';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useSkillChange, useStemSkills, useStemTopics } from '../queries';
+import { isKnown } from '../skillState';
 
 /** The skills of a field, the most advanced ones first, to mark the ones that the user knows. */
 export default function KnownSkillsScreen() {
@@ -25,7 +26,7 @@ export default function KnownSkillsScreen() {
     .below(id)
     .filter((topic) => !topic.archived && map.get(topic._id))
     .sort((a, b) => map.depth(b._id) - map.depth(a._id));
-  const known = shown.filter((topic) => map.get(topic._id)?.known).length;
+  const known = shown.filter((topic) => isKnown(map.get(topic._id))).length;
   return (
     <div className="space-y-4">
       <Link
@@ -50,24 +51,24 @@ export default function KnownSkillsScreen() {
           </p>
           <ul className="surface divide-y divide-base-300/60 overflow-hidden">
             {shown.map(({ _id: skill, name }) => {
-              const isKnown = Boolean(map.get(skill)?.known);
+              const checked = isKnown(map.get(skill));
               return (
                 <li key={skill}>
                   <button
                     type="button"
-                    aria-pressed={isKnown}
-                    onClick={() => mark.mutate({ skill, known: !isKnown })}
+                    aria-pressed={checked}
+                    onClick={() => mark.mutate({ skill, known: !checked })}
                     className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm hover:bg-base-200/60 focus-visible:bg-base-200"
                   >
                     <span
                       aria-hidden="true"
                       className={
-                        isKnown
+                        checked
                           ? 'flex h-5 w-5 shrink-0 items-center justify-center rounded-selector bg-success text-success-content'
                           : 'flex h-5 w-5 shrink-0 items-center justify-center rounded-selector border border-base-content/40'
                       }
                     >
-                      {isKnown && <Check className="h-4 w-4" />}
+                      {checked && <Check className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1 break-words">{name}</span>
                   </button>

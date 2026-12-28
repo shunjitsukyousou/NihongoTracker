@@ -127,6 +127,19 @@ pub struct KnownMark {
     pub other: Other,
 }
 
+/// A skill, or a field with skills, that the user wants to reach.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Target {
+    /// The ID of the topic.
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(with = "date")]
+    pub created_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Length {
     pub unit: String,

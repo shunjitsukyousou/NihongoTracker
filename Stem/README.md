@@ -25,6 +25,8 @@ cargo clippy --all-targets
 | `model.rs` | The records and their IDs |
 | `seeds.rs` | The four subjects and 50 fields of a new database |
 | `skills.rs` | The skill map: the skills of the app from `maps/`, their links, and what the user knows |
+| `mastery.rs` | The rule for the state of a skill, with its cases in `mastery.cases.txt` |
+| `path.rs` | The targets of the user, and the next skills on the way to them |
 | `topics.rs` | The topic tree |
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
@@ -61,6 +63,11 @@ cargo clippy --all-targets
 - The links follow the tree. A merged skill gives its links to the target. The skills above a deleted one get its needs.
 - A save cannot make a loop. Two computers can make one together, and then the map leaves out one link in the same way on all computers.
 - A `knownMark` record says that the user knows a skill. The mark also covers all skills below it, up to one with the mark "not known". A new mark above removes these.
+- `mastery::read` computes the state of a skill (not started, learning, solid, or fading) from the tries on each request. The database never has a state. The numbers of the rule are at the top of `mastery.rs`, and `contract.rs` gives the frontend the ones that it shows.
+- A right answer is also practice for all skills below. It stops them from fading, and it never starts one or makes one solid.
+- Three wrong exercises after the mark as known end the mark. A new mark counts from its own date.
+- A `target` record is a skill, a field, or a subject that the user wants to reach. `path.rs` follows the needs down, and stops at each skill that is solid or fading. An archived skill is not part of a path, and stops nothing.
+- Without a target, the open sections of the active resources give the path.
 - An update adds new skills to a database that exists. It needs a higher `SCHEMA_VERSION`, and it skips each topic that was there before.
 
 ### Resources and sections
@@ -168,8 +175,10 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/topics/{id}` | `GET` with the resources and sections that have it, `PATCH`, `DELETE` |
 | `/topics/order` | `PUT` with `topics`, all subjects or all topics below one parent in the new order |
 | `/topics/{id}/merge` | `POST` with `into` |
-| `/skills` | `GET` with the direct needs of each skill, and if the user knows it |
+| `/skills` | `GET` with the direct needs of each skill, if the user knows it, and its state with the numbers of the reason |
 | `/skills/{id}` | `PATCH` with `needs` (the whole list) and `known`. The answer has all skills |
+| `/skills/next` | `GET` with the targets and their progress, and the first skills to fix and to start |
+| `/targets/{id}` | `PUT` and `DELETE` with the ID of a topic. The answer is the one of `/skills/next` |
 | `/resources` | `GET`, `POST` |
 | `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
 | `/resources/{id}/sections` | `POST` |

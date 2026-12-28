@@ -628,6 +628,9 @@ async fn links_and_marks_of_skills_join() {
     two.call("PATCH", &path(&mean), json!({ "needs": with(needs(&before, &mean), &chain) })).await;
     two.call("PATCH", &path(&lines), json!({ "known": false })).await;
     two.call("PATCH", &path(&mean), json!({ "known": true })).await;
+    one.call("PUT", &format!("/targets/{chain}"), json!({})).await;
+    later().await;
+    two.call("PUT", &format!("/targets/{lines}"), json!({})).await;
     let mut repository = Repository::default();
     for computer in [&one, &two, &one, &two] {
         repository.sync(computer);
@@ -638,4 +641,7 @@ async fn links_and_marks_of_skills_join() {
     assert!(has(&chain, &mean) != has(&mean, &chain), "one link of the loop stays");
     let known = |id: &str| first.as_array().unwrap().iter().find(|skill| skill["_id"] == id).unwrap()["known"].clone();
     assert_eq!((known(&chain), known(&mean)), (json!("marked"), json!("marked")));
+    let next = one.get("/skills/next").await;
+    assert_eq!(next, two.get("/skills/next").await);
+    assert_eq!(names(&next["targets"], "_id"), [chain, lines]);
 }

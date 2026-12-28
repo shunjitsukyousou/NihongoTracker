@@ -355,6 +355,7 @@
     "titleRequired": "Enter a title for the resource.",
     "tooManyPhotos": "An exercise can have at most {{max}} photos.",
     "tooManySections": "A resource can have at most {{max}} sections.",
+    "noSkills": "This topic has no skills to reach yet.",
     "notASkill": "Only a topic below a field can have prerequisites.",
     "skillLoop": "A skill cannot need itself, or a skill that needs it.",
     "topicExists": "There would be two topics with the name {{name}} in the same place.",

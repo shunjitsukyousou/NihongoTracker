@@ -17,7 +17,7 @@ use ts_rs::{Config, TS};
 
 use crate::model::{Origin, Outcome, Pages, Place};
 use crate::views::*;
-use crate::{router, Stem, Store};
+use crate::{mastery, router, Stem, Store};
 
 /// The TypeScript names for fields that are numbers and texts in Rust.
 macro_rules! names {
@@ -310,6 +310,12 @@ fn typescript() -> String {
     names("PHOTO_KINDS", "PhotoKind", &PHOTO_KINDS);
     names("GOAL_METRICS", "GoalMetric", &GOAL_METRICS);
     names("GOAL_PERIODS", "GoalPeriod", &GOAL_PERIODS);
+    write!(
+        out,
+        "\n/** What a solid skill needs. The score is in percent. */\nexport const SOLID = {{ exercises: {}, rightDays: {}, score: {} }} as const;\n",
+        mastery::EXERCISES, mastery::RIGHT_DAYS, mastery::SCORE,
+    )
+    .unwrap();
     // JSON has no large integers, and all numbers here are small.
     let config = Config::new().with_large_int("number");
     macro_rules! add {
@@ -319,7 +325,7 @@ fn typescript() -> String {
         )*};
     }
     add!(
-        Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillView, ExerciseCounts, LengthView, ResourceView, SectionView,
+        Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillState, SkillView, TargetView, SkillSection, NextSkill, NextSkills, ExerciseCounts, LengthView, ResourceView, SectionView,
         ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HourStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, SkillChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,

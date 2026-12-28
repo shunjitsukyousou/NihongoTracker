@@ -11,6 +11,7 @@ import { stemKeys } from '../queryKeys';
 import { activeResources } from '../resourceProgress';
 import ActiveResources from './ActiveResources';
 import NewResourceButton from './NewResourceButton';
+import NextSkills from './NextSkills';
 import StemLogCard from './StemLogCard';
 import StemGoals from './StemGoals';
 import StemLevels from './StemLevels';
@@ -78,6 +79,7 @@ export default function StemHome() {
     );
   return (
     <div className="space-y-6">
+      <NextSkills />
       {isNew ? (
         <div className="surface">
           <FirstUse />

@@ -11,17 +11,19 @@ import { PageLoader } from '../../components/ui/Spinner';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
 import KnownButton from '../components/KnownButton';
-import KnownMark from '../components/KnownMark';
 import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import ResultMark from '../components/ResultMark';
 import SkillLinks from '../components/SkillLinks';
+import StateMark from '../components/StateMark';
 import StemLogList from '../components/StemLogList';
+import TargetButton from '../components/TargetButton';
 import TopicDot from '../components/TopicDot';
 import { accuracyText, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
 import { stemKeys } from '../queryKeys';
 import { useStemSkills, useStemTopics } from '../queries';
 import type { SkillMap } from '../skillMap';
+import { STATE_LABELS, stateReason } from '../skillState';
 import { pathText, type TopicTree } from '../topicTree';
 import type { StemExercise, StemTopicDetail } from '../types';
 import { useTopicActions } from '../useTopicActions';
@@ -56,8 +58,9 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
   });
   const below = tree.below(topic._id).filter((other) => !other.archived);
   const { _id: id, exercises } = topic;
-  const isSkill = Boolean(map.get(id));
+  const skill = map.get(id);
   const hasSkills = below.some((other) => map.get(other._id));
+  const reason = skill && stateReason(skill);
   const { data: levels } = useLevels();
   const level = levels?.stem.topics[id];
   return (
@@ -90,7 +93,19 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
           </Link>
           <ActionMenu label="Options for the topic" actions={actionsOf(topic)} />
         </div>
-        {isSkill && <KnownButton id={id} tree={tree} map={map} />}
+        {skill && (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
+            <StateMark skill={skill} />
+            <span className="font-medium">{STATE_LABELS[skill.state]}</span>
+            {reason && <span className="text-base-content/70">{reason}</span>}
+          </p>
+        )}
+        {(skill || hasSkills) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <TargetButton id={id} />
+            {skill && <KnownButton id={id} tree={tree} map={map} />}
+          </div>
+        )}
         {level && <LevelProgress title="Progress" node={level} />}
         <NumberList
           numbers={[
@@ -102,7 +117,7 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
         />
       </header>
 
-      {isSkill && <SkillLinks topic={topic} tree={tree} map={map} />}
+      {skill && <SkillLinks topic={topic} tree={tree} map={map} />}
 
       {below.length > 0 && (
         <section className="space-y-3" aria-labelledby="stem-below">
@@ -140,7 +155,7 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
-                <KnownMark known={map.get(other._id)?.known} />
+                <StateMark skill={map.get(other._id)} />
               </li>
             ))}
           </ul>
