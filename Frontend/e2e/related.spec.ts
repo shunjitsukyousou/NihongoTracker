@@ -53,6 +53,12 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   await page.goBack();
   await tags.filter({ hasText: /^Tag 3$/ }).getByRole('link').click();
   await expect(page).toHaveURL(/types=anime&tags=Tag\+3$/);
+  const askedAdult = page.waitForRequest((sent) => sent.url().includes('/api/media/browse?') && sent.url().includes('adult=true'));
+  await page.getByRole('checkbox', { name: 'Adult titles only' }).check();
+  await askedAdult;
+  await expect(page).toHaveURL(/types=anime&adult=true$/);
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Adult titles only' })).not.toBeChecked();
   await page.goBack();
 
   // The wheel scrolls the page over the chart until the chart has the focus.

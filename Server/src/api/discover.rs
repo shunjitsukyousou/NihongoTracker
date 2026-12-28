@@ -42,6 +42,11 @@ fn languages_of(app: &App, params: &Params) -> Result<Vec<String>> {
     }
 }
 
+/// Whether the page asks for adult titles only.
+fn only_adult(params: &Params) -> bool {
+    params.one("adult") == Some("true")
+}
+
 fn genres_of(params: &Params) -> Vec<String> {
     let genres = list(params, "genres").into_iter().filter(|genre| genre.chars().count() <= MAX_GENRE);
     genres.map(String::from).collect()
@@ -100,12 +105,17 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
             Some("none") => Some(1),
             Some(_) => return Err(ApiError::invalid("Invalid voiced")),
         },
+        only_adult: only_adult(&params),
     };
     let found = if text.is_empty() {
         None
     } else {
         let language = (filters.languages.len() == 1).then(|| filters.languages[0].clone());
-        let limits = Limits { vns: Some(BrowseFilter { voiced: filters.voiced }), ..Limits::default() };
+        let limits = Limits {
+            vns: Some(BrowseFilter { voiced: filters.voiced }),
+            only_adult: filters.only_adult,
+            ..Limits::default()
+        };
         Some(media::find(&app, &filters.types, &text, language, limits).await)
     };
     let catalogue = app.library.catalogue.snapshot();
@@ -118,7 +128,7 @@ pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     let wanted = languages_of(&app, &params)?;
     let types = types_of(&params, &SEARCHABLE);
     let catalogue = app.library.catalogue.snapshot();
-    Ok(Json(json!({ "genres": browse::all_genres(&app.store(), &catalogue, &types, &wanted) })))
+    Ok(Json(json!({ "genres": browse::all_genres(&app.store(), &catalogue, &types, &wanted, only_adult(&params)) })))
 }
 
 /// Titles near the level of the user. The level uses Jiten difficulty, which only Japanese titles

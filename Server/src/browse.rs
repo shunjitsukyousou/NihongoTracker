@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
-use crate::catalogue::Snapshot;
+use crate::catalogue::{Entry, Snapshot};
 use crate::languages;
 use crate::library::{Results, Twins};
 use crate::media::{card, release_year};
@@ -45,6 +45,9 @@ pub struct Filters<'a> {
     pub languages: Vec<String>,
     /// The best voicing of the releases of a VN, from 1 to 4. Other types ignore it.
     pub voiced: Option<i64>,
+    /// Shows only adult titles, also when the settings hide them. Else the adult lists of the catalogue
+    /// stay hidden.
+    pub only_adult: bool,
 }
 
 struct Candidate<'a> {
@@ -79,8 +82,10 @@ fn candidates<'a>(
     catalogue: &'a Snapshot,
     types: &'a [&'a str],
     wanted: &'a [String],
+    only_adult: bool,
     found: Option<&'a [(f64, Value)]>,
 ) -> Vec<Candidate<'a>> {
+    let is_shown = |entry: &Entry| only_adult || !entry.is_adult_extra();
     let mut twins = Twins::default();
     let mut known: HashMap<(&str, &str), &Value> = HashMap::new();
     let key = |media: &'a Value| (media_type(media), media["contentId"].as_str().unwrap_or_default());
@@ -95,7 +100,7 @@ fn candidates<'a>(
         twins.add(media);
         known.insert(key(media), media);
     }
-    for entry in catalogue.of(types).filter(|entry| entry.is_in(wanted)) {
+    for entry in catalogue.with_adult(types).filter(|entry| is_shown(entry) && entry.is_in(wanted)) {
         if !known.contains_key(&key(&entry.media)) && !twins.contains(&entry.media) {
             known.insert(key(&entry.media), &entry.media);
         }
@@ -107,11 +112,11 @@ fn candidates<'a>(
     };
     let candidate = |(relevance, media): (f64, &'a Value)| {
         let (kind, id) = key(media);
-        let entry = catalogue.get(kind, id);
+        let entry = catalogue.get(kind, id).filter(|entry| is_shown(entry));
         Candidate {
             media,
             relevance,
-            popularity: catalogue.popularity(kind, id),
+            popularity: entry.map_or(0.0, |_| catalogue.popularity(kind, id)),
             trending: entry.and_then(|entry| entry.trending),
             rating: entry.and_then(|entry| entry.rating),
             voiced: entry.and_then(|entry| entry.voiced),
@@ -168,7 +173,8 @@ pub fn browse(
     now: DateTime<Utc>,
 ) -> Value {
     let hides_adult = hides_adult(store);
-    let mut titles = candidates(store, catalogue, &filters.types, &filters.languages, found.map(|found| found.titles.as_slice()));
+    let found_titles = found.map(|found| found.titles.as_slice());
+    let mut titles = candidates(store, catalogue, &filters.types, &filters.languages, filters.only_adult, found_titles);
     titles.retain(|title| {
         // Without a search, these sorts show only titles that have a place or a rating.
         let has_rank = match filters.sort {
@@ -182,7 +188,9 @@ pub fn browse(
             || title.voiced == filters.voiced
             || found.is_some_and(|found| found.vns.contains(title.id()));
         let has_tags = filters.tags.iter().all(|name| title.tags.iter().any(|tag| tag.name == *name));
-        has_rank && is_voiced && has_tags && !(hides_adult && title.media["isAdult"] == true) && filters.matches(title.media)
+        let is_adult = title.media["isAdult"] == true;
+        let fits_age = if filters.only_adult { is_adult } else { !(hides_adult && is_adult) };
+        has_rank && is_voiced && has_tags && fits_age && filters.matches(title.media)
     });
     filters.sort(&mut titles);
     let skip = (filters.page - 1) * filters.limit;
@@ -206,9 +214,10 @@ pub fn browse(
 }
 
 /// The most common genres of the types, by name.
-pub fn all_genres(store: &Store, catalogue: &Snapshot, types: &[&str], wanted: &[String]) -> Vec<String> {
+pub fn all_genres(store: &Store, catalogue: &Snapshot, types: &[&str], wanted: &[String], only_adult: bool) -> Vec<String> {
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for title in candidates(store, catalogue, types, wanted, None) {
+    let titles = candidates(store, catalogue, types, wanted, only_adult, None).into_iter();
+    for title in titles.filter(|title| !only_adult || title.media["isAdult"] == true) {
         genres(title.media).for_each(|genre| *counts.entry(genre).or_default() += 1);
     }
     let mut genres: Vec<(&str, usize)> = counts.into_iter().collect();
