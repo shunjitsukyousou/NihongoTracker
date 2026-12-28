@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Tag, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { setNicknamesFn } from '../api/trackerApi';
 import type { IMediaDocument } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -12,9 +12,8 @@ import Modal from './ui/Modal';
 const SEARCHES = ['titleMatches', 'searchMedia', 'mentionSearch', 'title-search', 'logs'];
 
 /** The names that the owner gives a title for the search. Each change is saved at once. */
-export default function TitleNicknames({ media }: { media: IMediaDocument }) {
+export default function TitleNicknames({ media, onClose }: { media: IMediaDocument; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const { contentId, type, nicknames = [] } = media;
@@ -41,55 +40,41 @@ export default function TitleNicknames({ media }: { media: IMediaDocument }) {
   };
 
   return (
-    <>
-      <Button
-        appearance="outline"
-        block
-        onClick={() => {
-          setText('');
-          setError('');
-          setOpen(true);
-        }}
-      >
-        <Tag className="w-4 h-4" />
-        Nicknames
-      </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Nicknames" size="sm">
-        {nicknames.length > 0 && (
-          <ul className="mb-2 flex flex-wrap gap-2" aria-label="Nicknames">
-            {nicknames.map((name) => (
-              <li key={name} className="badge badge-soft h-auto max-w-full gap-1 py-1 pr-1">
-                <span className="min-w-0 break-words">{name}</span>
-                <Button
-                  appearance="ghost"
-                  size="xs"
-                  shape="circle"
-                  aria-label={`Remove ${name}`}
-                  disabled={save.isPending}
-                  onClick={() => change(nicknames.filter((other) => other !== name))}
-                >
-                  <X className="h-3 w-3" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={add} noValidate>
-          <Field label="New nickname" hint="Only the search uses it." error={error}>
-            {(id) => (
-              <div className="flex gap-2">
-                <input
-                  id={id}
-                  className="input min-w-0 flex-1 focus:input-primary"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                />
-                <Button type="submit" variant="primary" loading={save.isPending}>Add</Button>
-              </div>
-            )}
-          </Field>
-        </form>
-      </Modal>
-    </>
+    <Modal open onClose={onClose} title="Nicknames" size="sm">
+      {nicknames.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-2" aria-label="Nicknames">
+          {nicknames.map((name) => (
+            <li key={name} className="badge badge-soft h-auto max-w-full gap-1 py-1 pr-1">
+              <span className="min-w-0 break-words">{name}</span>
+              <Button
+                appearance="ghost"
+                size="xs"
+                shape="circle"
+                aria-label={`Remove ${name}`}
+                disabled={save.isPending}
+                onClick={() => change(nicknames.filter((other) => other !== name))}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} noValidate>
+        <Field label="New nickname" hint="Only the search uses it." error={error}>
+          {(id) => (
+            <div className="flex gap-2">
+              <input
+                id={id}
+                className="input min-w-0 flex-1 focus:input-primary"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
+              <Button type="submit" variant="primary" loading={save.isPending}>Add</Button>
+            </div>
+          )}
+        </Field>
+      </form>
+    </Modal>
   );
 }

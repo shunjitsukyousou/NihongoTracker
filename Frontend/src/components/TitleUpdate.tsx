@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { previewTitleUpdateFn, saveTitleUpdateFn, type TitleUpdate as Update } from '../api/trackerApi';
 import { useUserDataStore } from '../store/userData';
@@ -71,8 +70,11 @@ function Changes({ update, media, blur }: { update: Update; media: IMediaDocumen
   );
 }
 
-/** Each opening asks the source again, because the query goes away with the dialog. */
-function UpdateDialog({ media, onClose }: { media: IMediaDocument; onClose: () => void }) {
+/**
+ * Reads the info of a title from its source again, and shows the differences before the save.
+ * Each opening asks the source again, because the query goes away with the dialog.
+ */
+export default function TitleUpdate({ media, onClose }: { media: IMediaDocument; onClose: () => void }) {
   const queryClient = useQueryClient();
   const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
   const { contentId, type } = media;
@@ -130,19 +132,5 @@ function UpdateDialog({ media, onClose }: { media: IMediaDocument; onClose: () =
         <Changes update={update} media={media} blur={isAdult && blurAdult ? 'blur-sm' : ''} />
       )}
     </Modal>
-  );
-}
-
-/** Reads the info of a title from its source again, and shows the differences before the save. */
-export default function TitleUpdate({ media }: { media: IMediaDocument }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button appearance="outline" block onClick={() => setOpen(true)}>
-        <RefreshCw className="h-4 w-4" />
-        Update info
-      </Button>
-      {open && <UpdateDialog media={media} onClose={() => setOpen(false)} />}
-    </>
   );
 }

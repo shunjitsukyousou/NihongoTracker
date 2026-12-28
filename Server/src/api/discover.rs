@@ -14,6 +14,7 @@ use crate::library::{Limits, SEARCHABLE};
 use crate::log::Category;
 use crate::sources::vndb::BrowseFilter;
 use crate::store::{Change, Kind, Store};
+use crate::taste::MAX_TAGS;
 use crate::{covers, languages, taste};
 use crate::xp::{round, JITEN_MAX};
 
@@ -74,6 +75,8 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     let filters = browse::Filters {
         types: types_of(&params, &SEARCHABLE),
         genres,
+        // A name of a tag can have a comma.
+        tags: params.one("tags").unwrap_or_default().split('|').filter(|tag| !tag.is_empty()).take(MAX_TAGS).map(String::from).collect(),
         year: params.one("year").and_then(|year| year.parse().ok()).filter(|year| years.contains(year)),
         min_difficulty: low,
         max_difficulty: high,
