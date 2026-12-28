@@ -24,6 +24,7 @@ pub fn default_settings() -> Value {
         "dayStartHour": 0,
         "immersionLanguages": ["ja"],
         "languageColors": {},
+        "weekSplit": {},
         "hiddenRecentMedia": [],
         "statsLayout": [],
         "profileLayout": [],
