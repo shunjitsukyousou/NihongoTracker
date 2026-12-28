@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
@@ -278,6 +278,27 @@ pub fn language_color(store: &mut Store, body: &Value) -> Result<Value> {
     let colors = crate::languages::change_color(&owner(store)["settings"]["languageColors"], body)?;
     set(store, "languageColors", colors.clone())?;
     Ok(json!({ "languageColors": colors }))
+}
+
+/// The part of STEM in the split of the week. The other parts are languages.
+const STEM_PART: &str = "stem";
+
+/// Saves the parts of the week in percent. No parts remove the split.
+pub fn week_split(store: &mut Store, body: &Value) -> Result<Value> {
+    let invalid = || ApiError::new("user.invalidWeekSplit", 400, "The parts must be whole numbers that add up to 100%");
+    let mut split = Map::new();
+    for (name, part) in body["parts"].as_object().ok_or_else(invalid)? {
+        let id = if name == STEM_PART { Some(name.clone()) } else { languages::parse(name) };
+        let part = part.as_i64().filter(|part| (0..=100).contains(part)).ok_or_else(invalid)?;
+        if part > 0 {
+            split.insert(id.ok_or_else(invalid)?, json!(part));
+        }
+    }
+    if !split.is_empty() && split.values().filter_map(Value::as_i64).sum::<i64>() != 100 {
+        return Err(invalid());
+    }
+    set(store, "weekSplit", json!(split))?;
+    Ok(json!({ "weekSplit": split }))
 }
 
 /// The order of the blocks of a page, with the hidden ones.

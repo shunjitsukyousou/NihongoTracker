@@ -880,6 +880,11 @@ export async function setLanguageColorFn(language: string, color: LanguageColor)
   return (await api.patch<Saved>('users/settings/language-colors', { language, color })).data.languageColors;
 }
 
+/** Saves the parts of the week in percent. No parts remove the split. */
+export async function setWeekSplitFn(parts: Record<string, number>) {
+  return (await api.put<{ weekSplit: Record<string, number> }>('users/settings/week-split', { parts })).data.weekSplit;
+}
+
 export async function hideRecentMediaFn(
   action: 'add' | 'remove',
   mediaId: string

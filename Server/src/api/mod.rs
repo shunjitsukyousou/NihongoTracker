@@ -648,6 +648,7 @@ fn api() -> Router<App> {
         .route("/users/settings/profile-layout", patch(settings::profile_layout))
         .route("/users/settings/home-layout", patch(settings::home_layout))
         .route("/users/settings/language-colors", patch(settings::language_color))
+        .route("/users/settings/week-split", put(settings::week_split))
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/favorite-characters", get(media::favorite_characters).patch(media::arrange_favorite_characters))

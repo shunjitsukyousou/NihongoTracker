@@ -202,3 +202,38 @@ test('counts finished titles for a goal of the year, also a finished reread', as
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('No goals yet');
 });
+
+test('splits the week between a language and STEM', async ({ page, request }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const math = topics.find((topic: { name: string }) => topic.name === 'Math')._id;
+  await addLog(request, { type: 'audio', time: 90 });
+  await request.post('/api/stem/logs', { data: { topics: [math], minutes: 30 } });
+
+  await page.goto('/user/learner/goals');
+  await page.getByRole('button', { name: 'Your week' }).click();
+  await expect(page).toHaveURL(/tab=week/);
+  const split = page.getByRole('region', { name: 'Split of the week' });
+  await split.getByRole('button', { name: 'Set the parts' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('textbox', { name: 'Japanese' }).fill('50');
+  await form.getByRole('textbox', { name: 'STEM' }).fill('40');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter whole numbers that add up to 100%.');
+  await form.getByRole('textbox', { name: 'STEM' }).fill('50');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(split.getByRole('listitem', { name: 'Japanese' })).toContainText('1 h 30 min75% of 50%30 min more');
+  await expect(split.getByRole('listitem', { name: 'STEM' })).toContainText('30 min25% of 50%30 min less');
+
+  // The week before has the same split and no study.
+  const next = page.getByRole('button', { name: 'Next week' });
+  await expect(next).toBeDisabled();
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(split).toContainText('No study');
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(next).toBeDisabled();
+
+  await page.reload();
+  await split.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(split.getByRole('button', { name: 'Set the parts' })).toBeVisible();
+});

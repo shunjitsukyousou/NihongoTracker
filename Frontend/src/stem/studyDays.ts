@@ -20,7 +20,8 @@ export function addDays(day: string, count: number): string {
 export const dayOf = (date: Date | string, { timezone, dayStartHour }: DayRule) =>
   getDayKeyInTimezone(shiftByDayStart(date, dayStartHour), timezone);
 
-const weekStart = (today: string, { weekStartsOn }: DayRule) =>
+/** The first day of the week of a day. */
+export const weekStart = (today: string, { weekStartsOn }: Pick<DayRule, 'weekStartsOn'>) =>
   addDays(today, -((parseDateValue(today)!.getDay() - weekStartsOn + 7) % 7));
 
 /** The first moment of a day, after the start hour of the days. */
