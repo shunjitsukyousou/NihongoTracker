@@ -68,6 +68,49 @@ async fn fills_the_catalogue_once_a_week() {
 }
 
 #[tokio::test]
+async fn browses_adult_titles_only_when_asked() {
+    let (sources, app, page) = online().await;
+    app.refresh_catalogue().await;
+    let shown = |query: &'static str| {
+        let page = page.clone();
+        async move { get(&page, &format!("/media/browse{query}")).await }
+    };
+    assert_eq!(ids(&shown("?types=anime").await["items"]), ["3", "1"]);
+    assert_eq!(ids(&shown("?types=anime&adult=true").await["items"]), ["60"]);
+    assert_eq!(ids(&shown("?types=anime&adult=true&sort=trending").await["items"]), ["60"]);
+    assert_eq!(shown("/genres?types=anime&adult=true").await["genres"], json!(["Hentai"]));
+    assert!(!shown("/genres?types=anime").await["genres"].as_array().unwrap().contains(&json!("Hentai")));
+
+    // A search asks AniList for adult titles only with the toggle.
+    sources.all();
+    assert_eq!(ids(&shown("?types=anime&adult=true&q=neko").await["items"]), ["60"]);
+    assert!(sources.all().iter().any(|request| request.contains(r#""isAdult":true"#)));
+    assert!(!ids(&shown("?types=anime&q=neko").await["items"]).contains(&"60"));
+    assert!(!sources.all().iter().any(|request| request.contains(r#""isAdult":true"#)));
+
+    // A logged adult title stays in Browse, as before.
+    call(&page, "POST", "/logs", json!({ "type": "anime", "episodes": 1, "mediaId": "60" })).await;
+    assert_eq!(ids(&shown("?types=anime").await["items"]), ["3", "1", "60"]);
+}
+
+#[tokio::test]
+async fn an_older_catalogue_gets_the_adult_titles_at_once() {
+    let (sources, config) = Sources::start().await;
+    let file = std::env::temp_dir().join(format!("nihongotracker-{}", new_id())).join("catalogue.db");
+    let open = || app_with(Store::in_memory().unwrap(), config.clone(), Catalogue::open(&file));
+    open().refresh_catalogue().await;
+    rusqlite::Connection::open(&file).unwrap().pragma_update(None, "user_version", 2).unwrap();
+    sources.take("");
+    let app = open();
+    assert_eq!(ids(&get(&router(app.clone(), None), "/media/browse?types=anime").await["items"]), ["3", "1"], "the titles stay");
+    app.refresh_catalogue().await;
+    let requests = sources.all();
+    assert!(requests.iter().any(|request| request.contains(r#""isAdult":true"#)));
+    assert!(!requests.iter().any(|request| request.contains("votecount")), "VNDB is not due");
+    let _ = fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[tokio::test]
 async fn browses_vns_by_original_language_and_voicing() {
     let (sources, app, page) = online().await;
     app.refresh_catalogue().await;

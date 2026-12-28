@@ -22,6 +22,12 @@ pub struct Sources {
     refused: Arc<Mutex<Vec<(String, u16)>>>,
 }
 
+fn adult_anime() -> Value {
+    let mut media = anime(60, "夜の猫", "Yoru no Neko", json!(2));
+    (media["isAdult"], media["genres"]) = (json!(true), json!(["Hentai"]));
+    media
+}
+
 fn anime(id: i64, native: &str, romaji: &str, episodes: Value) -> Value {
     json!({
         "id": id, "title": { "romaji": romaji, "native": native, "english": null }, "type": "ANIME", "format": "TV",
@@ -76,6 +82,13 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             }
             json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
         }
+        "/anilist" if body["variables"]["formats"].is_array() && body["variables"]["isAdult"] == true => {
+            let mut media = adult_anime();
+            (media["popularity"], media["averageScore"]) = (json!(90), json!(70));
+            let media = if body["variables"]["formats"][0] == "TV" { vec![media] } else { vec![] };
+            json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
+        }
+        "/anilist" if body["variables"]["isAdult"] == true => json!({ "data": { "Page": { "media": [adult_anime()] } } }),
         "/anilist" if body["variables"]["formats"].is_array() => {
             let is_anime = body["variables"]["formats"][0] == "TV";
             let mut media = vec![anime(1, "猫物語", "Nekomonogatari", json!(4)), anime(3, "犬物語", "Inumonogatari", json!(12))];
