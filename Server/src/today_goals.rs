@@ -23,7 +23,7 @@ fn parts(store: &Store, stem: &Stem, now: DateTime<Utc>) -> Vec<f64> {
     // A goal in titles can need less than one title a day, so it asks for nothing today.
     parts.extend(long["goals"].as_array().into_iter().flatten().filter(is_daily).filter_map(|goal| {
         let (done, left) = (amount(&goal["progress"]["progressToday"]), amount(&goal["progress"]["requiredPerTimeframe"]));
-        (left >= 1.0).then(|| done / left)
+        (left >= 1.0).then_some(done / left)
     }));
 
     let both = study_goals::list(store, &stem.study(rule), now);

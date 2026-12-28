@@ -76,8 +76,8 @@ fn study_since<'a>(store: &'a Store, tree: &Tree<'a>, schedule: &Schedule, first
 pub fn today(store: &Store, schedule: &Schedule) -> Vec<f64> {
     // The day of the week changes only the weekly goals.
     let part = |goal: GoalView| match goal.dates {
-        Some(dates) => (dates.has_started && dates.per_day > 0).then(|| dates.today / dates.per_day as f64),
-        None => (goal.period != WEEKLY).then(|| goal.progress / goal.target as f64),
+        Some(dates) => (dates.has_started && dates.per_day > 0).then_some(dates.today / dates.per_day as f64),
+        None => (goal.period != WEEKLY).then_some(goal.progress / goal.target as f64),
     };
     list(store, schedule, 1).into_iter().filter_map(part).collect()
 }
