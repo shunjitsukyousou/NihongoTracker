@@ -23,20 +23,23 @@ test('adds a title by hand, logs it, changes it, and deletes it', async ({ page,
   const id = page.url().match(/own-\w+/)![0];
   await expect(page.getByRole('img', { name: '手作りの本' }).first()).toHaveAttribute('src', /^\/api\/uploads\/covers\//);
   await expect(page.getByText('1,000', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'External Links' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'External links' })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Edit title' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Edit title' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('新しい本');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: '新しい本' })).toBeVisible();
 
   const log = await (await request.post('/api/logs', { data: { type: 'book', mediaId: id, chars: 100 } })).json();
   await page.reload();
-  await page.getByRole('button', { name: 'Delete title' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete title' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('Move or delete the logs of this title first')).toBeVisible();
   await request.delete(`/api/logs/${log._id}`);
-  await page.getByRole('button', { name: 'Delete title' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete title' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   expect((await request.get(`/api/media/book/${id}`)).status()).toBe(404);

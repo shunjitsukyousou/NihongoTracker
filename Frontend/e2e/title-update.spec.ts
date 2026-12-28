@@ -6,11 +6,14 @@ test('shows the new info of a title before the save', async ({ page, request }) 
     mediaData: { contentTitleNative: '猫物語', contentImage: '/favicon.png', episodes: 12 },
   });
   await page.goto('/anime/1/learner');
-  const button = page.getByRole('button', { name: 'Update info' });
+  const open = async () => {
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Update info' }).click();
+  };
   const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Update info' }) });
 
   // The tests have no internet, so the source does not answer.
-  await button.click();
+  await open();
   await expect(dialog.getByText('A media source did not answer. Try again later.')).toBeVisible();
 
   let saved = 0;
@@ -37,11 +40,11 @@ test('shows the new info of a title before the save', async ({ page, request }) 
   expect(saved).toBe(1);
 
   answer = { found: true, status: null, characters: null, changes: [] };
-  await button.click();
+  await open();
   await expect(dialog.getByText('The saved info is up to date.')).toBeVisible();
   await dialog.locator('.modal-action').getByRole('button', { name: 'Close' }).click();
   answer = { found: false, status: null, characters: null, changes: [] };
-  await button.click();
+  await open();
   await expect(dialog.getByText('The app keeps the saved info.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);
 });

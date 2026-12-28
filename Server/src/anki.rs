@@ -4,10 +4,11 @@
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use reqwest::Client;
 use serde_json::{json, Value};
 
+use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::known_words::has_kanji;
 use crate::languages;
@@ -226,7 +227,7 @@ fn read_answer(answer: Value) -> Result<Value> {
     }
 }
 
-/// The reviews that no log covers yet.
+/// The reviews of today that no log covers yet.
 #[derive(Default, Debug, PartialEq)]
 pub struct Pending {
     pub reviews: u64,
@@ -277,7 +278,7 @@ fn owners<'a>(attached: &[Value], names: &'a [String]) -> Vec<(&'a String, usize
         .collect()
 }
 
-fn decks(store: &Store) -> Vec<Value> {
+pub fn decks(store: &Store) -> Vec<Value> {
     let mut decks: Vec<Value> = store.documents(Kind::AnkiDeck).cloned().collect();
     decks.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
     decks
@@ -326,8 +327,15 @@ fn with_pending(mut deck: Value, names: Option<&[String]>, pending: Option<Pendi
     deck
 }
 
-pub fn attached(store: &Store) -> Vec<Value> {
-    decks(store)
+/// The attached decks. Only the reviews of today count, so an older `loggedUntil` moves to the start
+/// of the day. The key of a log contains this value, so the logs of two days never have the same key.
+pub fn attached(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Vec<Value> {
+    let today = rule.start_of(rule.day_of(now)).timestamp_millis();
+    let mut decks = decks(store);
+    for deck in &mut decks {
+        deck["loggedUntil"] = json!(deck["loggedUntil"].as_i64().unwrap_or_default().max(today));
+    }
+    decks
 }
 
 pub fn deck(store: &Store, id: &str) -> Result<Value> {

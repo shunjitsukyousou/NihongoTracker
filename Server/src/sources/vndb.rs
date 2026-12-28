@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, items, request, text, title, year, Failure, Related, Sources};
+use super::{description, facts, items, request, text, title, year, Failure, Related, Sources};
 use crate::languages;
 use crate::makers;
 use crate::catalogue::{Entry, Source};
@@ -28,6 +28,8 @@ const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,develo
     va.character.vns.id,va.character.vns.role,va.character.vns.spoiler";
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
+const FACT_FIELDS: &str = "released,devstatus,length_minutes,votecount,rating,tags.id,tags.name,tags.category,tags.rating,\
+    tags.spoiler,tags.lie,developers.id,developers.name,staff.id,staff.name,staff.role";
 const SERIES_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,\
     relations.id,relations.relation,relations.relation_official";
 const SEARCH_RESULTS: usize = 20;
@@ -134,7 +136,35 @@ fn relation(code: &str) -> &'static str {
     }
 }
 
-/// The related VNs of a VN. VNDB has no recommendations of its users.
+/// A page shows the tags without a warning, so this leaves out small spoilers too.
+fn facts_of(vn: &Value) -> Value {
+    let mut vn = vn.clone();
+    if let Some(tags) = vn["tags"].as_array_mut() {
+        tags.retain(|tag| tag["spoiler"].as_f64().unwrap_or(0.0) == 0.0);
+    }
+    let mut features = features(&vn, Vec::new());
+    let genres: Vec<String> = features.genres("vn").map(String::from).collect();
+    features.tags.retain(|tag| !genres.contains(&tag.name));
+    let status = match vn["devstatus"].as_i64() {
+        Some(0) => Some("finished"),
+        Some(1) => Some("in_development"),
+        Some(2) => Some("cancelled"),
+        _ => None,
+    };
+    facts(features, json!({
+        "genres": genres,
+        "score": vn["rating"],
+        "votes": vn["votecount"],
+        "format": null,
+        "status": status,
+        "season": null,
+        "year": year(vn["released"].as_str()),
+        "source": null,
+        "minutes": vn["length_minutes"],
+    }))
+}
+
+/// The related VNs of a VN, and its facts. VNDB has no recommendations of its users.
 pub fn related(vn: &Value) -> Related {
     let relations = items(&vn["relations"]).map(|other| {
         let mut item = card(&convert(other, false));
@@ -142,7 +172,8 @@ pub fn related(vn: &Value) -> Related {
         item["isUnofficial"] = json!(other["relation_official"] == false);
         item
     });
-    Related::new(relations.collect(), Vec::new())
+    let facts = if vn.is_object() { facts_of(vn) } else { Value::Null };
+    Related::new(relations.collect(), Vec::new(), facts)
 }
 
 /// Removes the formatting. The `[spoiler]` tags stay, so the page can hide these parts.
@@ -461,7 +492,8 @@ impl Sources {
     }
 
     pub async fn vndb_related(&self, vn_id: &str) -> std::result::Result<Related, Failure> {
-        let body = json!({ "filters": any_id(&[vn_id]), "fields": RELATION_FIELDS, "results": 1 });
+        let fields = format!("{RELATION_FIELDS},{FACT_FIELDS}");
+        let body = json!({ "filters": any_id(&[vn_id]), "fields": fields, "results": 1 });
         Ok(related(&self.vndb_query("vn", &body).await?["results"][0]))
     }
 

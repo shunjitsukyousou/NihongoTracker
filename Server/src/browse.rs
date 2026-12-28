@@ -9,6 +9,7 @@ use crate::languages;
 use crate::library::{Results, Twins};
 use crate::media::{card, release_year};
 use crate::store::{media_type, Store};
+use crate::taste::Feature;
 use crate::user::hides_adult;
 use crate::xp::round;
 
@@ -32,6 +33,8 @@ pub struct Filters<'a> {
     pub types: Vec<&'a str>,
     /// Each genre must match.
     pub genres: Vec<String>,
+    /// Each tag must match. Only the catalogue knows the tags of a title.
+    pub tags: Vec<String>,
     pub year: Option<i64>,
     pub min_difficulty: Option<f64>,
     pub max_difficulty: Option<f64>,
@@ -53,6 +56,7 @@ struct Candidate<'a> {
     /// The average of the source, from 0 to 100.
     rating: Option<f64>,
     voiced: Option<i64>,
+    tags: &'a [Feature],
 }
 
 impl Candidate<'_> {
@@ -111,6 +115,7 @@ fn candidates<'a>(
             trending: entry.and_then(|entry| entry.trending),
             rating: entry.and_then(|entry| entry.rating),
             voiced: entry.and_then(|entry| entry.voiced),
+            tags: entry.and_then(|entry| entry.features.as_ref()).map_or(&[], |features| &features.tags),
         }
     };
     titles.into_iter().map(candidate).collect()
@@ -176,7 +181,8 @@ pub fn browse(
             || media_type(title.media) != "vn"
             || title.voiced == filters.voiced
             || found.is_some_and(|found| found.vns.contains(title.id()));
-        has_rank && is_voiced && !(hides_adult && title.media["isAdult"] == true) && filters.matches(title.media)
+        let has_tags = filters.tags.iter().all(|name| title.tags.iter().any(|tag| tag.name == *name));
+        has_rank && is_voiced && has_tags && !(hides_adult && title.media["isAdult"] == true) && filters.matches(title.media)
     });
     filters.sort(&mut titles);
     let skip = (filters.page - 1) * filters.limit;
