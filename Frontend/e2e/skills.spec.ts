@@ -49,3 +49,56 @@ test('shows and changes what a skill needs', async ({ page }) => {
   await page.reload();
   await expect(needs.getByRole('link', { name: 'Percentages' })).toBeVisible();
 });
+
+test('follows a target to the next skill', async ({ page }) => {
+  await page.goto('/stem');
+  const next = page.getByRole('region', { name: 'Next skills' });
+  await expect(next.getByText('Choose a skill or a field that you want to reach')).toBeVisible();
+  await next.getByRole('button', { name: 'Targets' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('searchbox').fill('chain rule');
+  await dialog.getByRole('button', { name: 'Chain rule Math › Calculus' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(next.getByText('0 of 20 skills')).toBeVisible();
+  const ready = next.getByRole('region', { name: 'Ready' });
+  const first = ready.getByRole('listitem').first();
+  const name = await first.getByRole('link').innerText();
+  await first.getByRole('button', { name: 'I know this' }).click();
+  await expect(ready.getByRole('link', { name, exact: true })).toHaveCount(0);
+  await expect(next.getByText('1 of 20 skills')).toBeVisible();
+
+  // The page of the target has its state, and the mark of the user reaches it.
+  await next.getByRole('link', { name: 'Chain rule', exact: true }).click();
+  await expect(page.getByText('Not started')).toBeVisible();
+  const target = page.getByRole('button', { name: 'Target', exact: true });
+  await expect(target).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'I know this' }).click();
+  await expect(page.getByText('Solid', { exact: true })).toBeVisible();
+  await page.goto('/stem');
+  await expect(next.getByText('You reached all your targets')).toBeVisible();
+
+  await next.getByRole('link', { name: 'Chain rule', exact: true }).click();
+  await target.click();
+  await expect(target).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Next skills' })).toHaveCount(0);
+});
+
+test('shows why a skill is not solid', async ({ page }) => {
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('chain rule');
+  await page.getByRole('link', { name: 'Chain rule', exact: true }).click();
+  const id = new URL(page.url()).pathname.split('/').pop()!;
+  const row = (name: string, result: string) => ({ where: { text: name }, topics: [id], difficulty: 3, result });
+  const answer = await page.request.post('/api/stem/logs', {
+    data: { topics: [id], minutes: 20, exercises: [row('a', 'right'), row('b', 'right'), row('c', 'wrong')] },
+  });
+  expect(answer.ok()).toBe(true);
+  await page.getByRole('button', { name: 'Target', exact: true }).click();
+  await page.goto('/stem');
+  const fix = page.getByRole('region', { name: 'Fix first' });
+  await expect(fix.getByText('3 of 5 exercises, right answers on 1 of 2 days, score 66% of 80%')).toBeVisible();
+  await expect(fix.getByRole('img', { name: 'Learning' })).toBeVisible();
+  await fix.getByRole('button', { name: 'Start timer' }).click();
+  await expect(page.getByRole('dialog').getByText('Chain rule')).toBeVisible();
+});

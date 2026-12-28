@@ -8,7 +8,7 @@ import { useSkillChange } from '../queries';
 import type { SkillMap } from '../skillMap';
 import { pathText, type TopicTree } from '../topicTree';
 import type { StemTopic } from '../types';
-import KnownMark from './KnownMark';
+import StateMark from './StateMark';
 import TopicDot from './TopicDot';
 import TopicSelectModal from './TopicSelectModal';
 
@@ -85,7 +85,7 @@ function SkillRows({ ids, tree, map, empty }: { ids: string[]; tree: TopicTree; 
               {tree.paths(id).map((path) => pathText(path.slice(0, -1))).join(', ')}
             </p>
           </div>
-          <KnownMark known={map.get(id)?.known} />
+          <StateMark skill={map.get(id)} />
         </li>
       ))}
     </ul>

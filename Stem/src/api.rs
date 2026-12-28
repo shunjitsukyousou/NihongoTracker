@@ -16,13 +16,13 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, ClockOf, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, hours, input, insights, logs, problems, resources, skills, topics, wrapped};
+use crate::{backups, exercises, export, goals, hours, input, insights, logs, path, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -276,14 +276,32 @@ async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body
 }
 
 async fn skill_list(State(stem): State<Stem>) -> Json<Vec<SkillView>> {
-    Json(skills::list(&stem.store()))
+    let (store, schedule) = stem.with_schedule();
+    Json(skills::list(&store, &schedule))
 }
 
 /// The answer has all skills, because a mark also counts for the skills below it.
 async fn change_skill(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<Vec<SkillView>> {
-    let mut store = stem.store();
+    let (mut store, schedule) = stem.with_schedule();
     skills::update(&mut store, &id, &body)?;
-    Ok(Json(skills::list(&store)))
+    Ok(Json(skills::list(&store, &schedule)))
+}
+
+async fn next_skills(State(stem): State<Stem>) -> Json<NextSkills> {
+    let (store, schedule) = stem.with_schedule();
+    Json(path::next(&store, &schedule))
+}
+
+async fn add_target(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<NextSkills> {
+    let (mut store, schedule) = stem.with_schedule();
+    path::add_target(&mut store, &schedule, &id)?;
+    Ok(Json(path::next(&store, &schedule)))
+}
+
+async fn remove_target(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<NextSkills> {
+    let (mut store, schedule) = stem.with_schedule();
+    path::remove_target(&mut store, &id)?;
+    Ok(Json(path::next(&store, &schedule)))
 }
 
 async fn resource_list(State(stem): State<Stem>) -> Json<Vec<ResourceView>> {
@@ -574,6 +592,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/topics/{id}/merge", post(merge_topic))
         .route("/skills", get(skill_list))
         .route("/skills/{id}", patch(change_skill))
+        .route("/skills/next", get(next_skills))
+        .route("/targets/{id}", put(add_target).delete(remove_target))
         .route("/resources", get(resource_list).post(add_resource))
         .route("/resources/{id}", get(resource).patch(change_resource).delete(delete_resource))
         .route("/resources/{id}/sections", post(add_section))

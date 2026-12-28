@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: step 1 of the [build order](#6-build-order) is built (2026-12-27). The other steps are open. The owner has not yet decided the [open questions](#open-questions). On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
+Status: steps 1 and 2 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -71,15 +71,15 @@ These numbers are first guesses. There is no real data to tune them with yet, so
 
 **The score** gives each exercise a weight:
 
-- A right answer to a hard exercise counts more than one to an easy exercise. A wrong answer to an easy exercise counts more than one to a hard exercise.
+- A right answer to a hard exercise counts more than one to an easy exercise. A wrong answer to an easy exercise counts more than one to a hard exercise. From difficulty 1 to 5, a right answer weighs 4 to 8, and a wrong one 8 to 4.
 - A wrong try with the cause "misread" counts half, because it says little about the skill.
 - A right try marked as unsure counts as half right.
 
-**Fading** comes after 30 days without practice. Each time that the owner practices a fading skill and it is solid again, the time doubles, up to 240 days.
+**Fading** comes after 30 days without practice. Practice is a right answer. Each time that the owner practices a fading skill and it is solid again, the time doubles, up to 240 days.
 
 **Practice below:** a right answer also counts as practice for all skills below that one, so algebra does not fade while the owner studies calculus. It never makes them solid. Without this rule, a map of 388 skills would always have a long list of old school skills to repeat.
 
-**Known:** the owner can mark a skill as known. This also covers all skills that it needs. A known skill does not fade. Later tries count more than the mark: 3 wrong exercises after it make the skill "learning" again.
+**Known:** the owner can mark a skill as known. This also covers all skills that it needs. A known skill does not fade. Later tries count more than the mark: 3 wrong exercises after it end the mark, and then the rule above decides. A wrong try with the cause "misread" counts half here too.
 
 An exercise that has only a field, and no skill, changes no state.
 
@@ -91,7 +91,9 @@ A state without a reason is hard to trust. The page of a skill says it in one li
 
 ### Targets
 
-The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. A whole course, such as Differential equations, is a target too: its 29 skills need 148 from other fields. Without a target, the app uses the sections of the active resources.
+The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. A whole course, such as Differential equations, is a target too: its 29 skills need 148 from other fields. Without a target, the app uses the sections of the active resources that are not done.
+
+The path stops at each skill that is solid or fading, because the skills below it are no longer needed. An archived skill is not part of the path.
 
 ### On the STEM home
 
@@ -100,7 +102,7 @@ One new part comes first, with at most three rows in each list:
 1. **Fix first:** skills that are learning or fading, and that the path needs.
 2. **Ready:** skills that are not started, with all needs solid.
 
-Skills that open the most other skills of the path come first. Each row has a button for the timer, or for practice.
+Skills that open the most other skills of the path come first. Each row names the section that teaches the skill, and has a button for the timer. A ready skill also has "I know this". The button for practice comes with step 4.
 
 ### On the page of a skill
 
@@ -159,7 +161,7 @@ The results of the CSCA app would be the largest source without typing. It stays
 Each step is one pull request that is useful without the next ones.
 
 1. **The map of Math (built).** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
-2. **States and the next step.** The rule with its tests, the reasons, targets, and the new part of the STEM home.
+2. **States and the next step (built).** The rule with its tests, the reasons, targets, and the new part of the STEM home.
 3. **Less typing.** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
 4. **Practice and mistakes.** Practice by skill, the needs after a mistake, and the mistake notebook.
 5. **The picture.** The map of a field as a drawing with the links, colored by state.
@@ -170,14 +172,15 @@ Each step is one pull request that is useful without the next ones.
 
 ## 7. Work in the code
 
-- `Stem/src/skills.rs`: the map, the links, the loops, and the known marks (built). The paths follow in step 2.
-- `Stem/src/mastery.rs` (new): the rule of part 2, with its numbers at the top. It reads the tries through `exercises::tried`.
+- `Stem/src/skills.rs`: the map, the links, the loops, and the known marks (built).
+- `Stem/src/mastery.rs`: the rule of part 2, with its numbers at the top (built).
+- `Stem/src/path.rs`: the targets and the next skills (built).
 - `Stem/maps/`: one file with the skills of each subject. The one of Math is built.
-- `Stem/src/store.rs`: a new kind for the targets. The kinds for links and known marks are built.
+- `Stem/src/store.rs`: the kinds for the links, the known marks, and the targets (built).
 - `Stem/src/exercises.rs`: the optional difficulty.
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
-- `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part goes into `StemHome`, and the matching gets a page that opens from the resource.
-- Tests of the rule: a file with cases, as the problem timer has.
+- `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching gets a page that opens from the resource.
+- Tests of the rule: `Stem/src/mastery.cases.txt` (built).
 
 ## 8. Risks
 
@@ -196,5 +199,5 @@ The plan assumes the proposal of each question.
 | --- | --- | --- |
 | 1 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
 | 2 | Can a quiz make a skill solid? | No, it only counts as practice |
-| 3 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Yes, on the STEM home only, and never on Home |
+| 3 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Decided on 2026-12-28: yes, on the STEM home only |
 | 4 | Does a solid skill give XP? | No. XP stays for exercises |

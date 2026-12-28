@@ -1,0 +1,43 @@
+# Cases of the state of a skill, for mastery.rs.
+# An event is day:what. "above" is a right answer in a skill above, "log" a log of the skill, and
+# "known" the mark of the user. Any other event is a try: the letter of the exercise, its difficulty
+# (3 without one), and + right, - wrong, ? right but unsure, or ~ wrong because of a misread text.
+# events | today | state | exercises | days with a right try | score | name
+
+| 0 | NotStarted | 0 | 0 | - | nothing
+0:above | 0 | NotStarted | 0 | 0 | - | practice above does not start a skill
+0:log | 0 | Learning | 0 | 0 | - | only a log
+0:a+ | 0 | Learning | 1 | 1 | 100 | one exercise
+
+0:a+ 0:b+ 0:c+ 1:d+ | 1 | Learning | 4 | 2 | 100 | too few exercises
+0:a+ 0:b+ 0:c+ 0:d+ 0:e+ | 0 | Learning | 5 | 1 | 100 | all on one day
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ | 1 | Solid | 5 | 2 | 100 | enough on two days
+0:a+ 0:b+ 0:c+ 1:d+ 1:e- | 1 | Solid | 5 | 2 | 80 | exactly the score
+0:a+ 0:b+ 0:c+ 1:a+ 1:a+ | 1 | Learning | 3 | 2 | 100 | a repeated exercise counts once
+0:a+ 0:b+ 0:c+ 1:d- 1:e- | 1 | Learning | 5 | 1 | 60 | too many wrong
+0:a+ 0:b+ 0:c+ 1:d- 1:e- 2:d+ | 2 | Solid | 5 | 2 | 80 | a repaired mistake
+
+0:a5+ 0:b5+ 0:c5+ 1:d5+ 1:e5- | 1 | Solid | 5 | 2 | 88 | hard exercises
+0:a1+ 0:b1+ 0:c1+ 1:d1+ 1:e1- | 1 | Learning | 5 | 2 | 66 | a wrong easy one weighs more
+0:a+ 0:b+ 0:c+ 1:d+ 1:e~ | 1 | Solid | 5 | 2 | 88 | a misread text counts half
+0:a+ 0:b+ 0:c+ 1:d? 1:e? | 1 | Solid | 5 | 2 | 80 | unsure answers count as half right
+0:a+ 0:b+ 0:c? 1:d? 1:e? | 1 | Learning | 5 | 2 | 70 | too many unsure answers
+0:a- 0:b- 0:c- 1:d+ 1:e+ 1:f+ 1:g+ 1:h+ 2:i+ 2:j+ 2:k+ 2:l+ 2:m+ | 2 | Solid | 13 | 2 | 100 | only the last ten count
+
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ | 31 | Solid | 5 | 2 | 100 | the last day before it fades
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ | 32 | Fading | 5 | 2 | 100 | no practice for a long time
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 20:above | 50 | Solid | 5 | 2 | 100 | practice above keeps it
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:f+ | 100 | Solid | 6 | 3 | 100 | the time doubles
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:f+ | 101 | Fading | 6 | 3 | 100 | and then ends
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 20:f+ | 51 | Fading | 6 | 3 | 100 | early practice does not double it
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:e- | 40 | Fading | 5 | 2 | 80 | a wrong try is no practice
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:a- 40:b- | 40 | Learning | 5 | 2 | 60 | a faded skill that is lost
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:above 110:above 240:above 490:above | 730 | Solid | 5 | 2 | 100 | the longest time
+0:a+ 0:b+ 0:c+ 1:d+ 1:e+ 40:above 110:above 240:above 490:above | 731 | Fading | 5 | 2 | 100 | no longer than that
+
+0:known | 900 | Solid | 0 | 0 | - | a known skill does not fade
+0:known 1:a- 1:b- | 1 | Solid | 2 | 0 | 0 | two wrong exercises are not enough
+0:known 1:a- 1:b- 1:c- | 1 | Learning | 3 | 0 | 0 | three end the mark
+0:known 1:a- 1:b- 1:c~ | 1 | Solid | 3 | 0 | 0 | a misread text is half a doubt
+0:known 1:a- 1:b- 1:c- 2:c+ | 2 | Solid | 3 | 1 | 33 | a repaired mistake gives the mark back
+0:a- 0:b- 0:c- 1:known | 1 | Solid | 3 | 0 | 0 | tries before the mark do not count

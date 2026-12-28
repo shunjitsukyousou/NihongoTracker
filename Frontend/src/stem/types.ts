@@ -66,6 +66,9 @@ export const GOAL_PERIODS = [
 ] as const;
 export type GoalPeriod = (typeof GOAL_PERIODS)[number];
 
+/** What a solid skill needs. The score is in percent. */
+export const SOLID = { exercises: 5, rightDays: 2, score: 80 } as const;
+
 export type Pages = {
   from: number;
   to: number;
@@ -110,12 +113,63 @@ export type StemTopic = {
 /** How a skill is known: the user marked it, or marked a skill that needs it. */
 export type Known = 'marked' | 'covered';
 
-/** A skill of the map: a topic of the third level, with its links. */
+/** How well the user can do a skill. `mastery.rs` has the rule. */
+export type SkillState = 'not-started' | 'learning' | 'solid' | 'fading';
+
+/** A skill of the map: a topic of the third level, with its links and its state. */
 export type StemSkill = {
   _id: string;
   /** The skills that it needs directly. */
   needs: Array<string>;
   known: Known | null;
+  state: SkillState;
+  /** The different exercises that the user tried. */
+  exercises: number;
+  /** The days with a right try. */
+  rightDays: number;
+  /** The score of the newest exercises, in percent. */
+  score: number | null;
+  /** The days since the last right try, here or in a skill above. */
+  idleDays: number | null;
+  /** The wrong exercises that ended the mark as known. */
+  doubts: number;
+};
+
+/** A skill or a field that the user wants to reach. */
+export type SkillTarget = {
+  /** The ID of the topic. */
+  _id: string;
+  /** The skills of the target with all that they need. */
+  skills: number;
+  /** The skills that the target does not need any more. */
+  done: number;
+};
+
+/** A section that teaches a skill. */
+export type SkillSection = {
+  resourceId: string;
+  resourceTitle: string;
+  sectionId: string;
+  sectionName: string;
+};
+
+export type NextSkill = {
+  _id: string;
+  section: SkillSection | null;
+};
+
+/** What to study next. The lists have only their first rows, and the counts have all skills. */
+export type NextSkills = {
+  /** Empty when the open sections of the active resources give the skills. */
+  targets: Array<SkillTarget>;
+  /** The targets or the resources name a skill. */
+  hasPath: boolean;
+  /** Learning or fading. */
+  fix: Array<NextSkill>;
+  fixCount: number;
+  /** Not started, with all needs solid. */
+  ready: Array<NextSkill>;
+  readyCount: number;
 };
 
 export type ExerciseCounts = {

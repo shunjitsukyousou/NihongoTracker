@@ -59,8 +59,21 @@ pub enum Known {
     Covered,
 }
 
-/// A skill of the map: a topic of the third level, with its links.
+/// How well the user can do a skill. `mastery.rs` has the rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(TS))]
+pub enum SkillState {
+    NotStarted,
+    Learning,
+    Solid,
+    /// It was solid, but there was no practice for a long time.
+    Fading,
+}
+
+/// A skill of the map: a topic of the third level, with its links and its state.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(TS), ts(rename = "StemSkill"))]
 pub struct SkillView {
     #[serde(rename = "_id")]
@@ -68,6 +81,66 @@ pub struct SkillView {
     /// The skills that it needs directly.
     pub needs: Vec<String>,
     pub known: Option<Known>,
+    pub state: SkillState,
+    /// The different exercises that the user tried.
+    pub exercises: usize,
+    /// The days with a right try.
+    pub right_days: usize,
+    /// The score of the newest exercises, in percent.
+    pub score: Option<i64>,
+    /// The days since the last right try, here or in a skill above.
+    pub idle_days: Option<i64>,
+    /// The wrong exercises that ended the mark as known.
+    pub doubts: usize,
+}
+
+/// A skill or a field that the user wants to reach.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS), ts(rename = "SkillTarget"))]
+pub struct TargetView {
+    /// The ID of the topic.
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// The skills of the target with all that they need.
+    pub skills: usize,
+    /// The skills that the target does not need any more.
+    pub done: usize,
+}
+
+/// A section that teaches a skill.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct SkillSection {
+    pub resource_id: String,
+    pub resource_title: String,
+    pub section_id: String,
+    pub section_name: String,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct NextSkill {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub section: Option<SkillSection>,
+}
+
+/// What to study next. The lists have only their first rows, and the counts have all skills.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS))]
+pub struct NextSkills {
+    /// Empty when the open sections of the active resources give the skills.
+    pub targets: Vec<TargetView>,
+    /// The targets or the resources name a skill.
+    pub has_path: bool,
+    /// Learning or fading.
+    pub fix: Vec<NextSkill>,
+    pub fix_count: usize,
+    /// Not started, with all needs solid.
+    pub ready: Vec<NextSkill>,
+    pub ready_count: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]

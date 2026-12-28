@@ -1,20 +1,23 @@
-//! The skill map: the topics that the app brings below its fields, what each one needs, and what the
-//! user knows already. A skill is a topic of the third level.
+//! The skill map: the topics that the app brings below its fields, what each one needs, and its state. A skill is a topic of the third level.
 //!
 //! The links of the app are not in the database, so a new version can correct them. The database has
 //! only the changes of the user.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
-use chrono::Utc;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
 
 use crate::error::{Error, Result};
+use crate::exercises::{self, Tried};
 use crate::input;
-use crate::model::{id_of, KnownMark, SkillLink};
+use crate::logs;
+use crate::mastery::{self, Answer, Context, Mastery};
+use crate::model::{id_of, KnownMark, Outcome, SkillLink};
+use crate::reviews::Schedule;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree, MAX_LEVEL};
-use crate::views::{Known, SkillView};
+use crate::views::{Known, SkillState, SkillView};
 
 const MAPS: [(&str, &str); 1] = [("Math", include_str!("../maps/math.txt"))];
 
@@ -131,12 +134,20 @@ impl<'a> SkillMap<'a> {
         ids.into_iter().for_each(|id| visit(self, id, &mut Vec::new(), &mut done));
     }
 
-    fn needs(&self, id: &str) -> impl Iterator<Item = &'a str> + '_ {
+    pub fn has(&self, id: &str) -> bool {
+        self.needs.contains_key(id)
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.needs.keys().copied()
+    }
+
+    pub fn needs(&self, id: &str) -> impl Iterator<Item = &'a str> + '_ {
         self.needs.get(id).into_iter().flatten().copied()
     }
 
     /// All skills below a skill, without the skill. It does not go through the ones that `stops` names.
-    fn below(&self, id: &str, stops: impl Fn(&str) -> bool) -> BTreeSet<&'a str> {
+    pub fn below(&self, id: &str, stops: impl Fn(&str) -> bool) -> BTreeSet<&'a str> {
         let mut found = BTreeSet::new();
         let mut open: Vec<&str> = self.needs(id).collect();
         while let Some(id) = open.pop() {
@@ -148,16 +159,18 @@ impl<'a> SkillMap<'a> {
     }
 
     /// The skills that the user knows. A mark counts for all skills below it, up to one that the user
-    /// does not know.
-    fn known(&self, marks: &BTreeMap<&'a str, bool>) -> HashMap<&'a str, Known> {
-        let mut known = HashMap::new();
-        for (id, _) in marks.iter().filter(|(_, known)| **known) {
-            for below in self.below(id, |id| marks.get(id) == Some(&false)) {
-                known.entry(below).or_insert(Known::Covered);
+    /// does not know. Each one has the date of the newest mark that counts for it.
+    fn known(&self, marks: &Marks<'a>) -> HashMap<&'a str, (Known, DateTime<Utc>)> {
+        let mut found: HashMap<&str, (Known, DateTime<Utc>)> = HashMap::new();
+        for (id, mark) in marks.iter().filter(|(_, mark)| mark.known) {
+            for below in self.below(id, |id| marks.get(id).is_some_and(|mark| !mark.known)) {
+                let known = found.entry(below).or_insert((Known::Covered, mark.date));
+                known.1 = known.1.max(mark.date);
             }
-            known.insert(*id, Known::Marked);
+            let known = found.entry(id).or_insert((Known::Marked, mark.date));
+            *known = (Known::Marked, known.1.max(mark.date));
         }
-        known
+        found
     }
 }
 
@@ -174,32 +187,106 @@ fn resolve<'a>(tree: &Tree<'a>, recorded: &Needs<'a>, id: &'a str, seen: &mut Ha
     }
 }
 
+type Marks<'a> = BTreeMap<&'a str, &'a KnownMark>;
+
 /// The marks of the visible topics. The mark of a topic wins over the one of a topic that was merged
 /// into it.
-fn marks<'a>(store: &'a Store, tree: &Tree<'a>) -> BTreeMap<&'a str, bool> {
+fn marks<'a>(store: &'a Store, tree: &Tree<'a>) -> Marks<'a> {
     let mut marks = BTreeMap::new();
     for mark in store.known_marks().values() {
         let Some(id) = tree.stands_for(&mark.id) else { continue };
         if id == mark.id {
-            marks.insert(id, mark.known);
+            marks.insert(id, mark);
         } else {
-            marks.entry(id).or_insert(mark.known);
+            marks.entry(id).or_insert(mark);
         }
     }
     marks
 }
 
+/// The tries of an exercise, for a skill that it has.
+fn answers<'a>(schedule: &Schedule, tried: &Tried<'a>) -> Vec<Answer<'a>> {
+    let newest = tried.attempts.len() - 1;
+    let answers = tried.attempts.iter().enumerate().map(|(index, attempt)| Answer {
+        exercise: &tried.exercise.id,
+        date: attempt.date,
+        day: schedule.day_of(attempt.date),
+        difficulty: tried.exercise.difficulty,
+        is_right: attempt.result == Outcome::Right,
+        // The mark of an exercise says how the user feels about it now.
+        is_unsure: tried.exercise.unsure && index == newest,
+        is_misread: attempt.cause.as_deref() == Some("misread"),
+    });
+    answers.collect()
+}
+
+/// The skill map with the state of each skill today.
+pub struct Skills<'a> {
+    pub tree: Tree<'a>,
+    pub map: SkillMap<'a>,
+    known: HashMap<&'a str, (Known, DateTime<Utc>)>,
+    mastery: HashMap<&'a str, Mastery>,
+}
+
+impl<'a> Skills<'a> {
+    pub fn new(store: &'a Store, schedule: &Schedule) -> Self {
+        let tree = Tree::new(store.topics());
+        let map = SkillMap::new(store, &tree);
+        let known = map.known(&marks(store, &tree));
+        let tried = exercises::tried(store);
+        let logs = logs::by_topic(store, &tree, &tried);
+
+        let mut answers_of: HashMap<&str, Vec<Answer>> = HashMap::new();
+        for tried in &tried {
+            let answers = answers(schedule, tried);
+            for skill in tree.resolve(&tried.exercise.topics).into_iter().filter(|id| map.has(id)) {
+                answers_of.entry(skill).or_default().extend(answers.iter().cloned());
+            }
+        }
+        let mut practice: HashMap<&str, BTreeSet<NaiveDate>> = HashMap::new();
+        for (skill, answers) in &mut answers_of {
+            answers.sort_by_key(|answer| (answer.date, answer.exercise));
+            let days: BTreeSet<NaiveDate> = answers.iter().filter(|answer| answer.is_right).map(|answer| answer.day).collect();
+            for below in map.below(skill, |_| false) {
+                practice.entry(below).or_default().extend(&days);
+            }
+        }
+        let today = schedule.day_of(Utc::now());
+        let read = |id: &'a str| {
+            let context = Context {
+                practice: practice.remove(id).unwrap_or_default(),
+                has_log: logs.contains_key(id),
+                known_since: known.get(id).map(|(_, date)| *date),
+            };
+            (id, mastery::read(answers_of.get(id).map_or(&[], Vec::as_slice), &context, today))
+        };
+        let mastery = map.ids().map(read).collect();
+        Self { tree, map, known, mastery }
+    }
+
+    pub fn state(&self, id: &str) -> SkillState {
+        self.mastery.get(id).map_or(SkillState::NotStarted, |mastery| mastery.state)
+    }
+}
+
 /// All skills, in the order of their IDs.
-pub fn list(store: &Store) -> Vec<SkillView> {
-    let tree = Tree::new(store.topics());
-    let map = SkillMap::new(store, &tree);
-    let known = map.known(&marks(store, &tree));
-    let view = |(id, needs): (&&str, &BTreeSet<&str>)| SkillView {
-        id: id.to_string(),
-        needs: needs.iter().map(|need| need.to_string()).collect(),
-        known: known.get(*id).copied(),
+pub fn list(store: &Store, schedule: &Schedule) -> Vec<SkillView> {
+    let skills = Skills::new(store, schedule);
+    let view = |id: &str| {
+        let Mastery { state, exercises, right_days, score, idle_days, doubts } = skills.mastery[id].clone();
+        SkillView {
+            id: id.into(),
+            needs: skills.map.needs(id).map(String::from).collect(),
+            known: skills.known.get(id).map(|(known, _)| *known),
+            state,
+            exercises,
+            right_days,
+            score,
+            idle_days,
+            doubts,
+        }
     };
-    map.needs.iter().map(view).collect()
+    skills.map.ids().map(view).collect()
 }
 
 fn not_a_skill() -> Error {

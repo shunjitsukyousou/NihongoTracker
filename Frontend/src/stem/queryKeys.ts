@@ -7,6 +7,7 @@ export const stemKeys = {
   topics: ['stem', 'topics'],
   topic: (id: string) => ['stem', 'topic', id],
   skills: ['stem', 'skills'],
+  nextSkills: ['stem', 'nextSkills'],
   resources: ['stem', 'resources'],
   resource: (id: string) => ['stem', 'resource', id],
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],

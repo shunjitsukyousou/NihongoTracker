@@ -1,5 +1,5 @@
 //! Books, courses, and other resources, with their sections in two levels.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -12,13 +12,15 @@ use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
 use crate::xp;
 use crate::views::{
-    LengthView, ResourceDetail, ResourceView, SectionName, SectionView, TopicResource, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
+    LengthView, ResourceDetail, ResourceView, SectionName, SectionView, SkillSection, TopicResource, LENGTH_UNITS, RESOURCE_KINDS, RESOURCE_STATUSES, SECTION_STATUSES,
 };
 
 const NOT_STARTED: &str = SECTION_STATUSES[0];
 const IN_PROGRESS: &str = SECTION_STATUSES[1];
 const DONE: &str = SECTION_STATUSES[2];
+const ACTIVE: &str = RESOURCE_STATUSES[1];
 pub const FINISHED: &str = RESOURCE_STATUSES[3];
+const DROPPED: &str = RESOURCE_STATUSES[4];
 
 const MAX_TITLE: usize = 300;
 const MAX_LINK: usize = 2000;
@@ -115,6 +117,35 @@ pub fn section_topics<'a>(store: &'a Store, id: &str) -> Vec<&'a String> {
     let Some(section) = store.sections().get(id) else { return Vec::new() };
     let chapter = section.parent.as_ref().and_then(|id| store.sections().get(id));
     section.topics.iter().chain(chapter.into_iter().flat_map(|chapter| &chapter.topics)).collect()
+}
+
+/// The topics of the sections that the user did not finish yet in the active resources.
+pub fn open_topics<'a>(store: &'a Store, tree: &Tree<'a>) -> BTreeSet<&'a str> {
+    let active = store.resources().values().filter(|resource| !resource.deleted && resource.status == ACTIVE);
+    let sections = active.flat_map(|resource| lowest(store, &resource.id)).filter(|section| section.status != DONE);
+    sections.flat_map(|section| section_topics(store, &section.id)).flat_map(|id| tree.resolve(std::slice::from_ref(id))).collect()
+}
+
+/// The best section for each topic. A section of an active resource comes first, then one that is not
+/// done, then the order of the book.
+pub fn teaching<'a>(store: &'a Store, tree: &Tree<'a>) -> HashMap<&'a str, SkillSection> {
+    let mut resources: Vec<&Resource> = store.resources().values().filter(|resource| !resource.deleted && resource.status != DROPPED).collect();
+    resources.sort_by_key(|resource| (resource.status != ACTIVE, &resource.id));
+    let mut sections: Vec<(&Resource, &Section)> =
+        resources.into_iter().flat_map(|resource| lowest(store, &resource.id).into_iter().map(move |section| (resource, section))).collect();
+    sections.sort_by_key(|(resource, section)| (resource.status != ACTIVE, section.status == DONE));
+    let mut found = HashMap::new();
+    for (resource, section) in sections {
+        for topic in section_topics(store, &section.id).into_iter().flat_map(|id| tree.resolve(std::slice::from_ref(id))) {
+            found.entry(topic).or_insert_with(|| SkillSection {
+                resource_id: resource.id.clone(),
+                resource_title: resource.title.clone(),
+                section_id: section.id.clone(),
+                section_name: section.name.clone(),
+            });
+        }
+    }
+    found
 }
 
 fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> f64 {
