@@ -4,6 +4,7 @@
 mod background;
 mod notices;
 mod small_window;
+mod taskbar;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, PoisonError};
@@ -448,6 +449,7 @@ fn main() {
             if !background::starts_hidden(app.handle()) {
                 create_window(app.handle(), None)?;
             }
+            taskbar::show_goals(app.handle());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 show_last_crash(&handle);

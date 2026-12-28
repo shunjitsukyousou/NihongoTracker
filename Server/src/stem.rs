@@ -13,11 +13,22 @@ pub struct StudyDay {
     pub review_minutes: f64,
     pub reviews: usize,
     pub reviews_right: usize,
+    /// All tries of exercises, on the review screen and in the logs.
+    pub tries: usize,
     pub subjects: std::collections::BTreeSet<String>,
 }
 
 /// All days with STEM study.
 pub type Study = std::collections::BTreeMap<chrono::NaiveDate, StudyDay>;
+
+/// The time of a STEM log or of a review.
+pub struct TimedStudy {
+    pub day: chrono::NaiveDate,
+    pub minutes: f64,
+    /// The topics with all topics above them.
+    pub topics: std::collections::HashSet<String>,
+    pub resource: Option<String>,
+}
 
 /// The XP of all STEM study.
 pub struct Xp {
@@ -47,7 +58,7 @@ mod on {
     use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
-    use super::{Study, StudyDay, Xp};
+    use super::{Study, StudyDay, TimedStudy, Xp};
     use crate::level::continuous_level;
     use crate::study_day::{Moments, Reviews, Span, StemDay};
     use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
@@ -141,10 +152,34 @@ mod on {
         pub fn study(&self, rule: DayRule) -> Study {
             let days = self.0.days(Box::new(move |date| rule.day_of(date)));
             let days = days.into_iter().map(|(date, day)| {
-                let nihongotracker_stem::StudyDay { minutes, review_minutes, reviews, reviews_right, subjects } = day;
-                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, subjects })
+                let nihongotracker_stem::StudyDay { minutes, review_minutes, reviews, reviews_right, tries, subjects } = day;
+                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, tries, subjects })
             });
             days.collect()
+        }
+
+        /// The study with a time from the first to the last day.
+        pub fn timed_study(&self, rule: DayRule, first: NaiveDate, last: NaiveDate) -> Vec<TimedStudy> {
+            let study = self.0.timed_study(Box::new(move |date| rule.day_of(date)), first, last).into_iter();
+            let view = |study| {
+                let nihongotracker_stem::TimedStudy { day, minutes, topics, resource } = study;
+                TimedStudy { day, minutes, topics, resource }
+            };
+            study.map(view).collect()
+        }
+
+        /// The done part of each goal of today, where 1 is a finished one.
+        pub fn goals_today(&self, rule: DayRule) -> Vec<f64> {
+            self.0.goals_today(Box::new(move |date| rule.day_of(date)))
+        }
+
+        /// The ID and the name of a topic, as the tree shows it now.
+        pub fn topic(&self, id: &str) -> Option<(String, String)> {
+            self.0.topic(id)
+        }
+
+        pub fn resource_title(&self, id: &str) -> Option<String> {
+            self.0.resource_title(id)
         }
 
         /// The STEM part of one day with its moments.
@@ -269,7 +304,7 @@ mod off {
 
     use crate::day::DayRule;
     use crate::error::Result;
-    use super::{Study, Xp};
+    use super::{Study, TimedStudy, Xp};
     use crate::study_day::{Span, StemDay};
     use crate::sync::{Remote, Report};
 
@@ -307,6 +342,22 @@ mod off {
 
         pub fn study(&self, _rule: DayRule) -> Study {
             Study::new()
+        }
+
+        pub fn timed_study(&self, _rule: DayRule, _first: NaiveDate, _last: NaiveDate) -> Vec<TimedStudy> {
+            Vec::new()
+        }
+
+        pub fn goals_today(&self, _rule: DayRule) -> Vec<f64> {
+            Vec::new()
+        }
+
+        pub fn topic(&self, _id: &str) -> Option<(String, String)> {
+            None
+        }
+
+        pub fn resource_title(&self, _id: &str) -> Option<String> {
+            None
         }
 
         pub fn day(&self, _span: Span) -> Result<StemDay> {

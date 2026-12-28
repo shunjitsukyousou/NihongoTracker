@@ -71,6 +71,46 @@ fn study_since<'a>(store: &'a Store, tree: &Tree<'a>, schedule: &Schedule, first
     found
 }
 
+/// The done part of each goal that asks for something today: the daily ones, and the daily amounts of
+/// the ones with a date.
+pub fn today(store: &Store, schedule: &Schedule) -> Vec<f64> {
+    // The day of the week changes only the weekly goals.
+    let part = |goal: GoalView| match goal.dates {
+        Some(dates) => (dates.has_started && dates.per_day > 0).then_some(dates.today / dates.per_day as f64),
+        None => (goal.period != WEEKLY).then_some(goal.progress / goal.target as f64),
+    };
+    list(store, schedule, 1).into_iter().filter_map(part).collect()
+}
+
+/// The time of a log or of a review, for the timetable of the host.
+pub struct TimedStudy {
+    pub day: NaiveDate,
+    pub minutes: f64,
+    /// The topics with all topics above them.
+    pub topics: HashSet<String>,
+    pub resource: Option<String>,
+}
+
+/// The study with a time from the first to the last day.
+pub fn timed(store: &Store, schedule: &Schedule, first: NaiveDate, last: NaiveDate) -> Vec<TimedStudy> {
+    let tree = Tree::new(store.topics());
+    let study = study_since(store, &tree, schedule, first).into_iter();
+    let own = study.filter(|study| study.day <= last && study.minutes > 0.0).map(|study| TimedStudy {
+        day: study.day,
+        minutes: study.minutes,
+        topics: study.topics.into_iter().map(String::from).collect(),
+        resource: study.resource.map(String::from),
+    });
+    own.collect()
+}
+
+/// The ID and the name of a topic, as the tree shows it now.
+pub fn topic_now(store: &Store, id: &str) -> Option<(String, String)> {
+    let id = Tree::new(store.topics()).resolve(&[id.to_string()]).first()?.to_string();
+    let name = store.topics().get(&id)?.name.clone();
+    Some((id, name))
+}
+
 /// The first day of the week. `starts_on` is 0 for Sunday and 1 for Monday.
 fn week_start(today: NaiveDate, starts_on: u32) -> NaiveDate {
     let since = (today.weekday().num_days_from_sunday() + 7 - starts_on % 7) % 7;

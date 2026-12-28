@@ -52,7 +52,6 @@ const ACHIEVEMENT_ICON_BY_KEY: Record<string, string> = {
   'no_days_off': 'calendar-half-year',
   'secret_long_streak': 'infinity',
   'secret_xp_10m': 'eclipse',
-  'secret_dethroned': 'broken-shield',
   'secret_phoenix': 'flame-spin',
   'secret_keeper': 'key',
   'secret_speedrunner': 'fast-forward-button',
@@ -60,7 +59,6 @@ const ACHIEVEMENT_ICON_BY_KEY: Record<string, string> = {
   'secret_loyal': 'sitting-dog',
   'secret_absorbed': 'meditation',
   'secret_floor_lava': 'lava',
-  'secret_early_adopter': 'sunrise',
   'hours_10': 'alarm-clock',
   'hours_25': 'cuckoo-clock',
   'hours_50': 'empty-hourglass',
@@ -119,36 +117,9 @@ const ACHIEVEMENT_ICON_BY_KEY: Record<string, string> = {
   'completed_media_1': 'finish-line',
   'completed_media_5': 'checkered-flag',
   'completed_media_10': 'medal-skull',
-  'duels_won_1': 'trophy',
-  'duels_won_10': 'medal-skull',
   'reading_listening_level_10': 'yin-yang',
   'reading_listening_days_7': 'duality',
 };
 
-const ACHIEVEMENT_ICON_ALIASES: Record<string, string> = {
-  clock: 'time-trap',
-  list: 'archive-register',
-  sparkles: 'star-formation',
-  award: 'trophy',
-  tv: 'aerial-signal',
-  book: 'open-book',
-  'trending-up': 'chart',
-  library: 'bookshelf',
-  compass: 'treasure-map',
-  sun: 'sunrise',
-  users: 'all-for-one',
-  check: 'key',
-  flag: 'laurel-crown',
-  scale: 'all-for-one',
-  repeat: 'infinity',
-};
-
-/** Returns the catalog icon for this achievement, including for older DB records. */
-export function getAchievementIconSlug(
-  iconSlug: string,
-  achievementKey?: string
-): string {
-  return (achievementKey ? ACHIEVEMENT_ICON_BY_KEY[achievementKey] : undefined)
-    ?? ACHIEVEMENT_ICON_ALIASES[iconSlug]
-    ?? iconSlug;
-}
+/** The slug of the icon of an achievement. One without an icon shows a trophy. */
+export const achievementIcon = (key: string) => ACHIEVEMENT_ICON_BY_KEY[key] ?? 'trophy';

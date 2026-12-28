@@ -67,7 +67,8 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{goals, languages, level, long_term_goals, stats, study, study_day, study_goals, uploads, user, wrapped};
+use crate::achievements::Unlocks;
+use crate::{challenges, goals, languages, level, long_term_goals, records, rewards, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -213,6 +214,15 @@ impl App {
     /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
     fn stem_xp(&self) -> i64 {
         self.stem.xp().map_or(0, |xp| xp.whole())
+    }
+
+    fn unlocks(&self, store: &Store) -> Unlocks {
+        Unlocks::read(store, &self.stem.xp_by_day(user::day_rule(store)), Utc::now())
+    }
+
+    /// Nothing when the store shows only one language, because achievements count all of them.
+    fn unlocks_of_all(&self, store: &Store) -> Option<Unlocks> {
+        store.scope().is_none().then(|| self.unlocks(store))
     }
 
     pub fn with_version(mut self, version: Option<String>) -> Self {
@@ -527,6 +537,52 @@ async fn study_of_day(State(app): State<App>, RawQuery(query): RawQuery) -> Resu
     study_day::report(&store, rule, day, stem, now).map(Json)
 }
 
+/// The planned days of a week. `from` is its first day.
+async fn timetable_week(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let first = params::Params::new(query).one("from").and_then(|text| text.parse().ok());
+    let first = first.ok_or_else(|| ApiError::invalid("Invalid day"))?;
+    Ok(Json(timetable::week(&app.store(), &app.stem, first, Utc::now())))
+}
+
+async fn save_timetable(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    timetable::save(&mut app.store(), &app.stem, &body, Utc::now())?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+impl App {
+    /// The done part of all goals of today, from 0 to 1. `None` without such a goal.
+    pub fn progress_today(&self) -> Option<f64> {
+        today_goals::progress(&self.store(), &self.stem, Utc::now())
+    }
+}
+
+async fn personal_records(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(records::report(&store, &app.stem.study(user::day_rule(&store))))
+}
+
+async fn new_rewards(State(app): State<App>) -> Result<Json<Vec<Value>>> {
+    let mut store = app.store();
+    let stem = app.stem.study(user::day_rule(&store));
+    let unlocks = app.unlocks(&store);
+    rewards::check(&mut store, &stem, &unlocks, Utc::now()).map(Json)
+}
+
+async fn achievements(State(app): State<App>) -> Json<Value> {
+    Json(app.unlocks(&app.store()).list())
+}
+
+async fn weekly_challenges(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(challenges::list(&store, &app.stem.study(user::day_rule(&store)), Utc::now()))
+}
+
+async fn refuse_challenge(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    challenges::refuse(&mut store, &body, Utc::now())?;
+    Ok(Json(challenges::list(&store, &app.stem.study(user::day_rule(&store)), Utc::now())))
+}
+
 async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = params::Params::new(query);
     let store = app.store();
@@ -686,6 +742,11 @@ fn api() -> Router<App> {
         .route("/study", get(study_report))
         .route("/study/wrapped", get(study_wrapped))
         .route("/study/day", get(study_of_day))
+        .route("/study/records", get(personal_records))
+        .route("/study/rewards", post(new_rewards))
+        .route("/achievements", get(achievements))
+        .route("/study/challenges", get(weekly_challenges).put(refuse_challenge))
+        .route("/study/timetable", get(timetable_week).put(save_timetable))
         .route("/study/goals", get(study_goals).post(create_study_goal))
         .route("/study/goals/{id}", patch(update_study_goal).delete(delete_study_goal))
         .route("/insights", get(statistics::insights))

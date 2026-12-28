@@ -1,63 +1,22 @@
 import achievements from '../text/achievements.json';
 
-interface AchievementLike {
-  key?: string;
-  name?: string;
-  description?: string;
+interface AchievementText {
+  name: string;
+  description: string;
+  /** What to do for a secret one. Show it only after the unlock. */
+  fullDescription?: string;
+  /** A secret one shows only this before the unlock. */
   hint?: string;
 }
 
-type AchievementField = 'name' | 'description' | 'hint' | 'fullDescription';
+const TEXTS: Record<string, AchievementText> = achievements;
 
-const TEXTS: Record<string, Partial<Record<AchievementField, string>>> =
-  achievements;
+/** The server knows only the keys, and `text/achievements.json` has the texts. */
+export const achievementName = (key: string) => TEXTS[key]?.name ?? '';
 
-/**
- * `text/achievements.json` has the texts by the stable `key` of the achievement. The values of the
- * API are the fallback: it withholds the text of a secret achievement until the user unlocks it.
- */
-function lookup(
-  achievement: AchievementLike | null | undefined,
-  field: AchievementField
-): string {
-  if (!achievement) return '';
+export const achievementDescription = (key: string) => TEXTS[key]?.description ?? '';
 
-  const text = achievement.key && TEXTS[achievement.key]?.[field];
-  if (text) return text;
+/** What the owner did for an unlocked achievement. */
+export const achievementRule = (key: string) => TEXTS[key]?.fullDescription ?? achievementDescription(key);
 
-  // The API has no `fullDescription`. The caller then uses the public description.
-  return field === 'fullDescription' ? '' : (achievement[field] ?? '');
-}
-
-export function getAchievementName(
-  achievement: AchievementLike | null | undefined
-): string {
-  return lookup(achievement, 'name');
-}
-
-export function getAchievementDescription(
-  achievement: AchievementLike | null | undefined
-): string {
-  return lookup(achievement, 'description');
-}
-
-export function getAchievementHint(
-  achievement: AchievementLike | null | undefined
-): string {
-  return lookup(achievement, 'hint');
-}
-
-/**
- * The spelled-out description of a secret, for the user who unlocked it.
- *
- * Secrets describe themselves vaguely in public so they stay a surprise. Only
- * `isOwnUnlock` payloads should reach this. Falls back to the public line for
- * achievements that have nothing extra to say.
- */
-export function getAchievementFullDescription(
-  achievement: AchievementLike | null | undefined
-): string {
-  return (
-    lookup(achievement, 'fullDescription') || lookup(achievement, 'description')
-  );
-}
+export const achievementHint = (key: string) => TEXTS[key]?.hint ?? '';

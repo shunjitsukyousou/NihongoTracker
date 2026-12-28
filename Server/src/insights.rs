@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use chrono::{DateTime, Datelike, Days, Duration, Months, NaiveDate, Utc};
 use serde_json::{json, Value};
 
+use crate::achievements::Unlocks;
 use crate::day::DayRule;
 use crate::level::continuous_level;
 use crate::log::{category, date_text, positive, Category, Log};
@@ -286,7 +287,6 @@ pub fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
     report["listeningTime"] = json!(time(&logs, Some(Category::Listening)));
     report["activeDays"] = json!(days.len());
     report["charsPerHour"] = json!(Speed::of(reading).chars_per_hour());
-    report["achievements"] = json!(0);
     report["byType"] = json!(by_type);
     report["startKey"] = json!(first.to_string());
     report["endKey"] = json!(last.to_string());
@@ -295,11 +295,20 @@ pub fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
 }
 
 /// Compares two periods. `None` means that a period is too long or ends before it starts.
-pub fn compare(store: &Store, a: (NaiveDate, NaiveDate), b: (NaiveDate, NaiveDate)) -> Option<Value> {
+pub fn compare(
+    store: &Store,
+    a: (NaiveDate, NaiveDate),
+    b: (NaiveDate, NaiveDate),
+    unlocks: Option<&Unlocks>,
+) -> Option<Value> {
     if [a, b].iter().any(|(first, last)| !(0..MAX_PERIOD_DAYS).contains(&(*last - *first).num_days())) {
         return None;
     }
-    let (a, b) = (summary(store, a.0, a.1), summary(store, b.0, b.1));
+    let [a, b] = [a, b].map(|(first, last)| {
+        let mut report = summary(store, first, last);
+        report["achievements"] = json!(unlocks.map(|unlocks| unlocks.count(first, last)));
+        report
+    });
     let mut change = json!({});
     for field in ["xp", "time", "chars", "activeDays", "charsPerHour"] {
         let values = a[field].as_f64().zip(b[field].as_f64());

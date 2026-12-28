@@ -17,7 +17,7 @@ pub const LOG_TYPES: [&str; 13] = [
 pub const READING_TYPES: [&str; 6] = ["light-novel", "reading", "manga", "vn", "game", "book"];
 pub const LISTENING_TYPES: [&str; 5] = ["anime", "video", "movie", "tv show", "audio"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Category {
     Reading,
     Listening,

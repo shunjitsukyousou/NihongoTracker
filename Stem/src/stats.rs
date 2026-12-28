@@ -35,6 +35,8 @@ pub struct StudyDay {
     /// The tries on the review screen.
     pub reviews: usize,
     pub reviews_right: usize,
+    /// All tries, on the review screen and in the logs.
+    pub tries: usize,
     pub subjects: BTreeSet<String>,
 }
 
@@ -56,8 +58,12 @@ pub fn days(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTree
         day.subjects.extend(tree.only_subjects(&topics).into_iter().map(String::from));
     }
     for tried in &tried {
-        for attempt in tried.attempts.iter().filter(|attempt| attempt.log_id.is_none()) {
+        for attempt in &tried.attempts {
             let day = found.entry(day_of(attempt.date)).or_default();
+            day.tries += 1;
+            if attempt.log_id.is_some() {
+                continue;
+            }
             day.minutes += minutes_of(attempt);
             day.review_minutes += minutes_of(attempt);
             day.reviews += 1;

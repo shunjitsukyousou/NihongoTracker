@@ -11,13 +11,14 @@ export const HOME_BLOCKS: BlockMeta<HomeBlockId>[] = [
   },
   { id: 'continue', label: 'Continue' },
   { id: 'activity', label: 'Activity' },
+  { id: 'challenges', label: 'Challenges', description: 'Three small goals for this week, from your usual week.' },
   { id: 'month', label: 'This month' },
   { id: 'onThisDay', label: 'On this day' },
   { id: 'levelPicks', label: 'For your level' },
 ];
 
 /** The other blocks need the whole width. */
-const NARROW: HomeBlockId[] = ['activity', 'month', 'onThisDay', 'levelPicks'];
+const NARROW: HomeBlockId[] = ['activity', 'challenges', 'month', 'onThisDay', 'levelPicks'];
 
 export type HomeRow = { id: HomeBlockId; ids?: undefined } | { id: string; ids: HomeBlockId[] };
 

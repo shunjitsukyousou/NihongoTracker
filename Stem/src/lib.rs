@@ -30,6 +30,7 @@ mod xp;
 
 pub use api::{router, Stem};
 pub use day::{Moments, ReviewSession};
+pub use goals::TimedStudy;
 pub use error::{report_errors_to, Error, Result};
 pub use reviews::{ClockOf, DayOf};
 pub use stats::StudyDay;

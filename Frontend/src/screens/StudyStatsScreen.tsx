@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
+import PersonalRecords from '../components/stats/PersonalRecords';
 import StudyTimeChart from '../components/StudyTimeChart';
 import { BTN } from '../components/ui/buttons';
 import { PageLoader } from '../components/ui/Spinner';
@@ -37,6 +38,7 @@ export default function StudyStatsScreen() {
       {scope === 'both' && (
         <>
           <StudyTimeChart />
+          <PersonalRecords side="both" />
           <div className="join" role="group" aria-label="Statistics of">
             {(['languages', 'stem'] as const).map((name) => (
               <button

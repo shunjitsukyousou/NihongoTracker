@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Datelike, Days, Duration, Months, NaiveDate, Timelike, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::achievements::Unlocks;
 use crate::error::Result;
 use crate::goals::week_start;
 use crate::insights::{percent_change, summary};
@@ -91,6 +92,7 @@ struct Sums {
     languages: f64,
     stem: f64,
     xp: f64,
+    achievements: usize,
     has_study: bool,
 }
 
@@ -104,6 +106,7 @@ impl Sums {
 struct Reader {
     study: Study,
     stem_xp: BTreeMap<NaiveDate, f64>,
+    unlocks: Unlocks,
 }
 
 impl Reader {
@@ -113,7 +116,13 @@ impl Reader {
         let mut stem = self.study.range(first..=last).peekable();
         let has_study = languages["logs"] != 0 || stem.peek().is_some();
         let stem_xp: f64 = self.stem_xp.range(first..=last).map(|(_, xp)| xp).sum();
-        Sums { languages: field("time"), stem: stem.map(|(_, day)| day.minutes).sum(), xp: field("xp") + stem_xp, has_study }
+        Sums {
+            languages: field("time"),
+            stem: stem.map(|(_, day)| day.minutes).sum(),
+            xp: field("xp") + stem_xp,
+            achievements: self.unlocks.count(first, last),
+            has_study,
+        }
     }
 }
 
@@ -153,8 +162,7 @@ fn content(current: &Sums, previous: &Sums) -> (String, String, Map<String, Valu
     for (key, value) in values {
         meta.insert(key.into(), json!(value));
     }
-    // This server has no achievements.
-    meta.insert("count".into(), json!("0"));
+    meta.insert("count".into(), json!(current.achievements.to_string()));
     (body, format!("{TEXTS}.{body_key}"), meta)
 }
 
@@ -191,7 +199,10 @@ pub fn run(store: &mut Store, stem: &Stem, now: DateTime<Utc>) -> Result<usize> 
         if settings[frequency.sent_field()] == period.key.as_str() {
             continue;
         }
-        let reader = reader.get_or_insert_with(|| Reader { study: stem.study(rule), stem_xp: stem.xp_by_day(rule) });
+        let reader = reader.get_or_insert_with(|| {
+            let stem_xp = stem.xp_by_day(rule);
+            Reader { study: stem.study(rule), unlocks: Unlocks::read(store, &stem_xp, now), stem_xp }
+        });
         let current = reader.sums(store, period.first, period.last);
         let previous = reader.sums(store, period.previous_first, period.first - Days::new(1));
         let key = period.key.clone();

@@ -107,10 +107,11 @@ fn stats(app: &App, store: &Store) -> Value {
 
 pub async fn customization(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    Json(customization::report(&store, &stats(&app, &store)))
+    Json(customization::report(&store, &stats(&app, &store), &app.unlocks(&store).titles()))
 }
 
 pub async fn customize(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let mut store = app.store();
-    Ok(Json(customization::update(&mut store, &body)?))
+    let titles = app.unlocks(&store).titles();
+    Ok(Json(customization::update(&mut store, &body, &titles)?))
 }

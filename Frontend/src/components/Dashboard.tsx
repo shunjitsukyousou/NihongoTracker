@@ -15,6 +15,7 @@ import GettingStartedModal from './GettingStartedModal';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import StudyScopeSwitch from './StudyScopeSwitch';
 import ActivityList from './home/ActivityList';
+import ChallengesCard from './home/ChallengesCard';
 import ContinueList from './home/ContinueList';
 import HiddenWaiting from './home/HiddenWaiting';
 import HomeLayoutModal from './home/HomeLayoutModal';
@@ -31,6 +32,7 @@ const BLOCKS: Record<HomeBlockId, ReactNode> = {
   waiting: <WaitingRow />,
   continue: <ContinueList />,
   activity: <ActivityList />,
+  challenges: <ChallengesCard />,
   month: <MonthCard />,
   onThisDay: <OnThisDay />,
   levelPicks: <LevelPicks />,

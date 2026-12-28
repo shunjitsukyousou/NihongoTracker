@@ -32,7 +32,8 @@ const PROFILE_WIDGETS: [&str; 10] = [
     "immersionGoals", "duels", "achievements",
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
-const HOME_BLOCKS: [&str; 7] = ["today", "waiting", "continue", "activity", "month", "onThisDay", "levelPicks"];
+const HOME_BLOCKS: [&str; 8] =
+    ["today", "waiting", "continue", "activity", "challenges", "month", "onThisDay", "levelPicks"];
 const MAX_FAVORITES: usize = 50;
 const MAX_FAVORITE_NOTE: usize = 500;
 

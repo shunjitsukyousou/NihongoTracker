@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MetricTiles, RankedBars, StackedChart, StatsCard, StatsFacts, StreakCard } from '../../components/stats/StatsParts';
+import PersonalRecords from '../../components/stats/PersonalRecords';
 import { useStudy } from '../../hooks/useStudy';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { numberText } from '../../utils/numberText';
@@ -77,6 +78,7 @@ export default function StemStatsOverview({ stats, previous, tree, from, to, top
         </div>
         <Streaks tree={tree} />
       </div>
+      {!topic && <PersonalRecords side="stem" />}
     </div>
   );
 }

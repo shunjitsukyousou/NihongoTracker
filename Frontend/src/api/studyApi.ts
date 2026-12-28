@@ -1,6 +1,7 @@
 import type { StemLog } from '../stem/types';
 import type { ILog } from '../types';
 import api from './axiosConfig';
+import type { NextTitle } from './upNextApi';
 
 export interface Streak {
   current: number;
@@ -134,4 +135,77 @@ export interface DayStudy {
 
 export async function getDayStudyFn(day?: string) {
   return (await api.get<DayStudy>('study/day', { params: { day } })).data;
+}
+
+/**
+ * What the owner plans for some days of the week. The names of the other fields are the ones of a
+ * log. An item without them counts all languages. Keep it equal to Server/src/timetable.rs.
+ */
+export interface PlanItem {
+  id?: string;
+  /** 0 for Sunday. */
+  days: number[];
+  minutes: number;
+  language?: string;
+  type?: ILog['type'];
+  mediaId?: string;
+  /** Counts STEM in place of the languages. */
+  stem?: boolean;
+  topic?: string;
+  resource?: string;
+}
+
+export interface PlannedItem extends PlanItem {
+  id: string;
+  /** The topic or the resource. */
+  name?: string;
+  /** Null for a title that the app does not know anymore. */
+  media?: NextTitle | null;
+}
+
+export interface TimetableDay {
+  day: string;
+  items: (PlannedItem & { done: number; isKept: boolean })[];
+}
+
+/** Seven days, each with the plan that it had, and the plan of today. */
+export interface Timetable {
+  days: TimetableDay[];
+  plan: PlannedItem[];
+}
+
+export async function getTimetableFn(from: string) {
+  return (await api.get<Timetable>('study/timetable', { params: { from } })).data;
+}
+
+/** Saves the plan from today on. */
+export async function saveTimetableFn(items: PlanItem[]) {
+  await api.put('study/timetable', { items });
+}
+
+/** A small goal of this week. Keep it equal to Server/src/challenges.rs. */
+export interface Challenge {
+  /** Such as `listening` or `language:zh`. */
+  id: string;
+  metric: 'minutes' | 'chars' | 'exercises' | 'days';
+  target: number;
+  progress: number;
+  /** The average of the last four weeks. */
+  usual: number;
+  isRefused: boolean;
+}
+
+export interface WeekChallenges {
+  /** The first and the last day of the week. */
+  week: string;
+  lastDay: string;
+  challenges: Challenge[];
+}
+
+export async function getChallengesFn() {
+  return (await api.get<WeekChallenges>('study/challenges')).data;
+}
+
+export async function refuseChallengeFn(challenge: Pick<Challenge, 'id' | 'isRefused'>) {
+  return (await api.put<WeekChallenges>('study/challenges', challenge)).data;
 }

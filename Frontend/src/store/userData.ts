@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import queryClient from '../queryClient';
-import { useAchievementRevealStore } from './achievementReveal';
 import { useLogCelebrationStore } from './logCelebration';
+import { useRewardRevealStore } from './rewardReveal';
 import { stopSessionTimer } from './sessionTimer';
 import { ILoginResponse } from '../types';
 
 function clearAccountState() {
   queryClient.clear();
-  useAchievementRevealStore.setState({ queue: [], suspended: false });
+  useRewardRevealStore.setState({ queue: [], suspended: false });
   useLogCelebrationStore.setState({ pending: null });
 }
 

@@ -3,10 +3,7 @@ import { ILogCelebration } from '../types';
 
 const LogCelebration = lazy(() => import('./LogCelebration'));
 import { useLogCelebrationStore } from '../store/logCelebration';
-import {
-  suspendAchievementReveal,
-  resumeAchievementReveal,
-} from '../store/achievementReveal';
+import { useRewardRevealStore } from '../store/rewardReveal';
 
 /**
  * Global mount point for the post-log celebration overlay. Fed by
@@ -14,8 +11,8 @@ import {
  * quick log, playlist batches) triggers it without
  * wiring anything itself.
  *
- * While a celebration is showing, the achievement reveal modal is suspended
- * so the sequence reads: XP and level first, then achievement cards.
+ * While a celebration is showing, the rewards wait, so the XP and
+ * the level come first.
  */
 const DEMO: ILogCelebration = {
   xpGained: 245,
@@ -31,12 +28,13 @@ export default function LogCelebrationHost() {
 
   useEffect(() => {
     if (pending) {
-      suspendAchievementReveal();
-      return () => resumeAchievementReveal();
+      const { setSuspended } = useRewardRevealStore.getState();
+      setSuspended(true);
+      return () => setSuspended(false);
     }
   }, [pending]);
 
-  // On-demand preview from the console, mirroring previewAchievementReveal.
+  // On-demand preview from the console.
   useEffect(() => {
     window.previewLogCelebration = (overrides?: Partial<ILogCelebration>) =>
       celebrate({ ...DEMO, ...overrides });

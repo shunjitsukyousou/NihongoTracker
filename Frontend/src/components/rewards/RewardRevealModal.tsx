@@ -2,38 +2,24 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import '../../utils/gsapReducedMotion';
 import { confetti } from '@tsparticles/confetti';
-import { IPendingAchievement } from '../../types';
-import { RARITY_COLOR, rarityTint } from './rarity';
+import AchievementGlyph from '../achievements/AchievementGlyph';
+import type { RevealCard } from '../../store/rewardReveal';
 import { playAchievement } from '../../utils/sfx';
-import {
-  getAchievementFullDescription,
-  getAchievementName,
-} from '../../utils/achievementText';
-import { getAchievementIconSlug } from '../../utils/achievementIcon';
-import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { plural } from '../../utils/plural';
-import { RARITY_LABELS } from '../../constants/labels';
-import AchievementGlyph from './AchievementGlyph';
 
-/** Per-rarity particle intensity for the flip-reveal burst. */
-const RARITY_BURST: Record<string, number> = {
-  common: 40,
-  rare: 70,
-  epic: 110,
-  legendary: 180,
-  secret: 130,
-};
+/** The confetti and the sound of each size. */
+const SIZES = {
+  small: { particles: 40, sound: 'common' },
+  medium: { particles: 70, sound: 'rare' },
+  large: { particles: 110, sound: 'epic' },
+  huge: { particles: 180, sound: 'legendary' },
+} as const;
 
-interface AchievementRevealModalProps {
-  achievements: IPendingAchievement[];
+interface RewardRevealModalProps {
+  cards: RevealCard[];
   onClose: () => void;
 }
 
-export default function AchievementRevealModal({
-  achievements,
-  onClose,
-}: AchievementRevealModalProps) {
-  const { formatNumber } = useDateFormatting();
+export default function RewardRevealModal({ cards, onClose }: RewardRevealModalProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showContent, setShowContent] = useState(false);
@@ -44,14 +30,13 @@ export default function AchievementRevealModal({
   const flashRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const descRef = useRef<HTMLParagraphElement>(null);
-  const rarityRef = useRef<HTMLSpanElement>(null);
-  const unlockTextRef = useRef<HTMLDivElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
   const isFirstCardRef = useRef(true);
 
-  const current = achievements[currentIndex];
-  const a = current?.achievement;
+  const card = cards[currentIndex];
   const isFirst = currentIndex === 0;
-  const isLast = currentIndex === achievements.length - 1;
+  const isLast = currentIndex === cards.length - 1;
 
   // Fade in the overlay once, not on each card.
   useEffect(() => {
@@ -64,7 +49,7 @@ export default function AchievementRevealModal({
 
   // Per-card timing: hold the face-down card, flip it, then reveal the text.
   useEffect(() => {
-    if (!a) return;
+    if (!card) return;
 
     setIsFlipped(false);
     setShowContent(false);
@@ -74,29 +59,29 @@ export default function AchievementRevealModal({
     timelineRef.current = tl;
     isFirstCardRef.current = false;
 
-    const cardRarity = a.rarity ?? 'common';
+    const { particles, sound } = SIZES[card.size];
+    const isHuge = card.size === 'huge';
 
     tl.call(() => setIsFlipped(true), [], '+=0.6');
     // Mid-flip (the face becomes visible around halfway through the 0.8s
-    // CSS transition): sound + particle burst scaled by rarity.
+    // CSS transition): the sound and the confetti.
     tl.call(
       () => {
-        playAchievement(cardRarity);
+        playAchievement(sound);
         navigator.vibrate?.(35);
 
-        const color = RARITY_COLOR[cardRarity] ?? RARITY_COLOR.common;
         void confetti({
           disableForReducedMotion: true,
-          particleCount: RARITY_BURST[cardRarity] ?? 40,
-          spread: cardRarity === 'legendary' ? 360 : 90,
-          startVelocity: cardRarity === 'legendary' ? 45 : 30,
+          particleCount: particles,
+          spread: isHuge ? 360 : 90,
+          startVelocity: isHuge ? 45 : 30,
           origin: { y: 0.42 },
-          colors: [color, '#ffffff'],
+          colors: [card.color, '#ffffff'],
           zIndex: 10000,
         });
 
-        // Legendary gets a full-screen flash on top of the burst.
-        if (cardRarity === 'legendary' && flashRef.current) {
+        // The biggest size also gets a flash of the whole screen.
+        if (isHuge && flashRef.current) {
           gsap.fromTo(
             flashRef.current,
             { opacity: 0.55 },
@@ -114,7 +99,7 @@ export default function AchievementRevealModal({
       tl.kill();
       if (timelineRef.current === tl) timelineRef.current = null;
     };
-  }, [currentIndex, a]);
+  }, [currentIndex, card]);
 
   // Text intro runs in its own effect so it fires after the elements are
   // actually mounted: animating straight from the timeline callback hit the
@@ -124,9 +109,9 @@ export default function AchievementRevealModal({
 
     const elements = [
       titleRef.current,
-      rarityRef.current,
+      badgeRef.current,
       descRef.current,
-      unlockTextRef.current,
+      noteRef.current,
     ].filter(Boolean);
 
     if (elements.length === 0) return;
@@ -183,14 +168,16 @@ export default function AchievementRevealModal({
     });
   };
 
-  if (!a) return null;
+  if (!card) return null;
 
-  const rarity = a.rarity ?? 'common';
-  const rarityColor = RARITY_COLOR[rarity] ?? RARITY_COLOR.common;
+  /** The color of the card with an alpha value in hexadecimal. */
+  const tint = (alpha: string) => `${card.color}${alpha}`;
 
   return (
     <div
       ref={overlayRef}
+      role="dialog"
+      aria-label={card.heading}
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm"
       style={{ opacity: 0 }}
       onClick={(e) => {
@@ -207,9 +194,9 @@ export default function AchievementRevealModal({
         style={{ opacity: 0 }}
       />
 
-      {achievements.length > 1 && (
+      {cards.length > 1 && (
         <div className="absolute top-6 left-1/2 -translate-x-1/2 flex gap-2">
-          {achievements.map((_, i) => (
+          {cards.map((_, i) => (
             <div
               key={i}
               className={`w-2 h-2 rounded-full transition-all duration-300 ${
@@ -222,13 +209,13 @@ export default function AchievementRevealModal({
 
       <div className="flex flex-col items-center gap-6 px-4 max-w-sm w-full">
         <div className="text-xs font-bold uppercase tracking-widest text-white/70">
-          Achievement Unlocked!
+          {card.heading}
         </div>
 
         <div className="achievement-flip-scene w-48 h-48">
           {/* Keyed on the index so advancing mounts a fresh card: reusing the
               node would play the 0.8s flip in reverse, briefly showing the next
-              achievement's icon before it flipped away again. */}
+              icon before it flipped away again. */}
           <div
             key={currentIndex}
             className={`achievement-flip-card ${isFlipped ? 'flipped' : ''} ${
@@ -248,16 +235,12 @@ export default function AchievementRevealModal({
               }`}
               style={
                 {
-                  borderColor: rarityTint(rarity, '66'),
-                  '--rarity-glow': rarityTint(rarity, '59'),
+                  borderColor: tint('66'),
+                  '--rarity-glow': tint('59'),
                 } as CSSProperties
               }
             >
-              {a.iconSlug ? (
-                <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={96} color={rarityColor} />
-              ) : (
-                <span className="text-6xl">🏆</span>
-              )}
+              <AchievementGlyph slug={card.icon} pixels={96} color={card.color} />
             </div>
           </div>
         </div>
@@ -269,41 +252,37 @@ export default function AchievementRevealModal({
               className="text-2xl font-extrabold text-white"
               style={{ opacity: 0 }}
             >
-              {getAchievementName(a) || 'Secret Achievement'}
+              {card.name}
             </h2>
 
-            <span
-              ref={rarityRef}
-              className="self-center text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border"
-              style={{
-                borderColor: rarityTint(rarity, '40'),
-                background: rarityTint(rarity, '1a'),
-                color: rarityColor,
-                opacity: 0,
-              }}
-            >
-              {RARITY_LABELS[rarity]}
-            </span>
+            {card.badge && (
+              <span
+                ref={badgeRef}
+                className="self-center text-sm font-bold px-3 py-1 rounded-full border tabular-nums"
+                style={{
+                  borderColor: tint('40'),
+                  background: tint('1a'),
+                  color: card.color,
+                  opacity: 0,
+                }}
+              >
+                {card.badge}
+              </span>
+            )}
 
             <p
               ref={descRef}
               className="text-sm text-white/70 mt-1 max-w-xs"
               style={{ opacity: 0 }}
             >
-              {/* The reveal only ever shows the viewer their own unlock, so a
-                  secret can describe itself in full here. */}
-              {getAchievementFullDescription(a)}
+              {card.description}
             </p>
 
-            <div
-              ref={unlockTextRef}
-              className="text-xs text-white/40 mt-2"
-              style={{ opacity: 0 }}
-            >
-              {a.rarityPercent !== undefined &&
-                `${`${formatNumber(a.rarityPercent)}% of users`} • `}
-              {a.points > 0 && `${a.points} ${plural(a.points, 'pt', 'pts')}`}
-            </div>
+            {card.note && (
+              <div ref={noteRef} className="text-sm text-white/70 tabular-nums" style={{ opacity: 0 }}>
+                {card.note}
+              </div>
+            )}
           </div>
         )}
 
@@ -327,8 +306,8 @@ export default function AchievementRevealModal({
             className="btn btn-primary btn-sm px-6"
           >
             {isLast
-              ? 'Awesome!'
-              : `Next (${currentIndex + 1}/${achievements.length})`}
+              ? 'Close'
+              : `Next (${currentIndex + 1}/${cards.length})`}
           </button>
           {!isLast && (
             <button
