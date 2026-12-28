@@ -14,7 +14,8 @@ test('replaces a cover and goes back to the original one', async ({ page, reques
     canvas.getContext('2d')!.fillRect(0, 0, 2000, 3000);
     return canvas.toDataURL('image/png').split(',')[1];
   });
-  await page.getByRole('button', { name: 'Change cover' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Change cover' }).click();
   const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Cover' }) });
   const file = dialog.getByLabel('Picture for the cover');
   await file.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('text') });
@@ -32,7 +33,8 @@ test('replaces a cover and goes back to the original one', async ({ page, reques
 
   await page.goto('/book/b1/learner');
   await expect(cover).toHaveAttribute('src', own);
-  await page.getByRole('button', { name: 'Change cover' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Change cover' }).click();
   await dialog.getByRole('button', { name: 'Use the original cover' }).click();
   await expect(cover).toHaveAttribute('src', '/favicon.png');
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);

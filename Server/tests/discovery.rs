@@ -138,6 +138,28 @@ async fn hides_a_title_from_the_recommendations() {
 }
 
 #[tokio::test]
+async fn finds_the_titles_with_all_chosen_tags() {
+    let app = server(Vec::new());
+    let expected = |names: &[&str]| {
+        let has = |entry: &Value, name: &&str| entry["features"]["tags"].as_array().is_some_and(|tags| tags.iter().any(|tag| tag["name"] == *name));
+        let mut ids: Vec<String> = rows("entries").iter()
+            .filter(|entry| entry["media"]["type"] == "vn" && names.iter().all(|name| has(entry, name)))
+            .map(|entry| entry["media"]["contentId"].as_str().unwrap().to_string()).collect();
+        ids.sort();
+        ids
+    };
+    for (query, names) in [("Twins", vec!["Twins"]), ("Twins%7CTime%20Travel", vec!["Twins", "Time Travel"])] {
+        let found = get(&app, &format!("/media/browse?types=vn&limit=48&tags={query}")).await;
+        let mut ids: Vec<String> = found["items"].as_array().unwrap().iter().map(|item| item["contentId"].as_str().unwrap().to_string()).collect();
+        ids.sort();
+        assert!(!ids.is_empty(), "{query}");
+        assert_eq!(ids, expected(&names), "{query}");
+    }
+    let unknown = get(&app, "/media/browse?types=vn&tags=Twins%7CNo%20such%20tag").await;
+    assert_eq!(unknown["items"], json!([]));
+}
+
+#[tokio::test]
 async fn searches_the_catalogue_without_a_connection() {
     let app = server(Vec::new());
     let found = get(&app, "/media/browse?q=Monogatari%2012&types=vn").await;

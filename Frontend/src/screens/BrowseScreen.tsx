@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ImageOff, RotateCcw, Search, Star, TrendingUp, Users } from 'lucide-react';
+import { ImageOff, RotateCcw, Search, Star, TrendingUp, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BROWSE_MEDIA_TYPES,
   browseMediaFn,
   getBrowseGenresFn,
+  TAG_SEPARATOR,
   type BrowseMediaType,
   type BrowseParams,
   type BrowseSort,
@@ -285,6 +286,7 @@ export default function BrowseScreen() {
   const q = searchParams.get('q') ?? '';
   const types = parseList<BrowseMediaType>(searchParams.get('types'), BROWSE_MEDIA_TYPES);
   const genres = parseList<string>(searchParams.get('genres'));
+  const tags = searchParams.get('tags')?.split(TAG_SEPARATOR).filter(Boolean) ?? [];
   const yearParam = Number(searchParams.get('year'));
   const year = Number.isInteger(yearParam) && yearParam > 0 ? yearParam : undefined;
   const difficultyParam = searchParams.get('difficulty');
@@ -344,7 +346,7 @@ export default function BrowseScreen() {
     staleTime: 60 * 60 * 1000,
   });
 
-  const isFiltering = Boolean(q || genres.length || year || difficulty || sort);
+  const isFiltering = Boolean(q || genres.length || tags.length || year || difficulty || sort);
   const hasAnyFilter = isFiltering || types.length > 0 || chosenVoiced !== DEFAULT_VOICED;
   const activeSort: BrowseSort = sort ?? (q ? 'relevance' : 'popular');
 
@@ -353,6 +355,7 @@ export default function BrowseScreen() {
     types,
     language,
     genres,
+    tags,
     year,
     sort,
     voiced,
@@ -418,6 +421,7 @@ export default function BrowseScreen() {
               updateParams({
                 types: next.length ? next.join(',') : undefined,
                 genres: undefined,
+                tags: undefined,
               })
             }
             selectAllLabel="Select all"
@@ -532,8 +536,25 @@ export default function BrowseScreen() {
       </div>
 
       {hasAnyFilter && (
-        <div className="-mt-6 flex justify-end">
-          <Button size="sm" appearance="ghost" onClick={resetAll}>
+        <div className="-mt-6 flex flex-wrap items-center gap-2">
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Tags">
+              {tags.map((tag) => (
+                <li key={tag}>
+                  <Button
+                    size="xs"
+                    appearance="outline"
+                    aria-label={`Remove the tag ${tag}`}
+                    onClick={() => updateParams({ tags: tags.filter((other) => other !== tag).join(TAG_SEPARATOR) || undefined })}
+                  >
+                    {tag}
+                    <X className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" appearance="ghost" className="ml-auto" onClick={resetAll}>
             <RotateCcw className="h-4 w-4" />
             Reset filters
           </Button>

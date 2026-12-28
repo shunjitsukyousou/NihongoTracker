@@ -2,14 +2,19 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
+use chrono::Utc;
 use serde_json::Value;
 
 use super::{App, Body};
 use crate::anki;
 use crate::error::Result;
+use crate::user;
 
 pub async fn overview(State(app): State<App>) -> Json<Value> {
-    let attached = anki::attached(&app.store());
+    let attached = {
+        let store = app.store();
+        anki::attached(&store, user::day_rule(&store), Utc::now())
+    };
     Json(anki::overview(&app.anki, attached).await)
 }
 
