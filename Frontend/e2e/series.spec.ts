@@ -9,7 +9,8 @@ test('joins titles into one series and counts all of it', async ({ page, request
   await addLog(request, { type: 'vn', time: 60, mediaId: vn });
 
   await page.goto(`/book/${book}`);
-  await page.getByRole('link', { name: 'Series', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Series' }).click();
   const titles = page.getByRole('list', { name: 'Titles of the series' });
   await expect(titles.getByRole('listitem')).toHaveCount(1);
 
@@ -28,7 +29,8 @@ test('joins titles into one series and counts all of it', async ({ page, request
 
   // The page of the other title shows the same series.
   await titles.getByRole('link', { name: '猫のゲーム' }).click();
-  await page.getByRole('link', { name: 'Series', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Series' }).click();
   await expect(total).toContainText('2.5 h');
   await page.getByRole('button', { name: 'Actions for 猫の本' }).click();
   await page.getByRole('menuitem', { name: 'Remove from the series' }).click();

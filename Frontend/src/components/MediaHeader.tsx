@@ -1,6 +1,6 @@
 import { getApiErrorMessage } from '../utils/apiError';
 import Spinner from './ui/Spinner';
-import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   getAverageColorFn,
   getMediaFn,
@@ -20,13 +20,10 @@ import {
   Gamepad2,
   ChevronDown,
   Clock,
-  Layers,
-  Scale,
   Ban,
   Star,
   Trash2,
   TriangleAlert,
-  CalendarClock,
   Timer,
 } from 'lucide-react';
 import { useStartSession } from '../hooks/useStartSession';
@@ -36,22 +33,15 @@ import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import QuickLog from '../components/QuickLog';
-import { TitleAgain } from './SameAgainButton';
 import ProgramActions from './programs/ProgramActions';
-import AddToListModal from '../components/AddToListModal';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import ForecastModal from './ForecastModal';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
-import { isOwnTitle } from '../utils/ownTitles';
-import { comparePath } from '../utils/titleKeys';
 import { repeatingLabel } from '../utils/repeats';
-import OwnTitleActions from './OwnTitleActions';
-import TitleCover from './TitleCover';
-import TitleUpdate from './TitleUpdate';
-import TitleNicknames from './TitleNicknames';
+import TitleAbout from './title/TitleAbout';
+import TitleMenu from './title/TitleMenu';
 import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
 
@@ -118,8 +108,6 @@ export default function MediaHeader() {
   const [averageColor, setAverageColor] = useState<string>('#ffffff');
   const [logModalOpen, setLogModalOpen] = useState(false);
   const sessionStarter = useStartSession();
-  const [addToListOpen, setAddToListOpen] = useState(false);
-  const [forecastModalOpen, setForecastModalOpen] = useState(false);
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
   const [removeWithLogs, setRemoveWithLogs] = useState(false);
   const [completionStatus, setCompletionStatus] = useState({
@@ -350,6 +338,11 @@ export default function MediaHeader() {
     }
   );
 
+  const askToRemove = () => {
+    setRemoveWithLogs(false);
+    setRemoveModalOpen(true);
+  };
+
   if (mediaError) {
     if (mediaError instanceof AxiosError) {
       if (mediaError.status === 404) navigate('/404', { replace: true });
@@ -470,21 +463,6 @@ export default function MediaHeader() {
         media={media}
       />
       {sessionStarter.dialog}
-      {media && (
-        <ForecastModal
-          open={forecastModalOpen}
-          onClose={() => setForecastModalOpen(false)}
-          initialMedia={media}
-        />
-      )}
-      {media?.contentId && media?.type && (
-        <AddToListModal
-          open={addToListOpen}
-          mediaId={media.contentId}
-          mediaType={media.type}
-          onClose={() => setAddToListOpen(false)}
-        />
-      )}
       {removeModalOpen && media && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
           <div className="modal-box border border-error/20">
@@ -609,10 +587,10 @@ export default function MediaHeader() {
       </div>
 
       <div className="min-h-12 bg-base-100">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto max-w-7xl px-4">
           <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] lg:grid-cols-[215px_1fr] gap-6">
             <div className="flex flex-col items-center md:items-start">
-              <div className="w-full max-w-[200px] md:w-full -mt-16 sm:-mt-24 md:-mt-32">
+              <div className="w-full max-w-[140px] sm:max-w-[200px] md:w-full -mt-16 sm:-mt-24 md:-mt-32">
                 {isLoadingMedia ? (
                   <div className="w-full aspect-[2/3] rounded-lg shadow-sm border-2 border-white/20 skeleton"></div>
                 ) : media?.contentImage ? (
@@ -638,14 +616,24 @@ export default function MediaHeader() {
               {isLoadingMedia ? (
                 <div className="skeleton h-12 w-full max-w-[200px] mt-4 rounded-lg"></div>
               ) : (
-                <div className="w-full max-w-[200px] mt-4 flex flex-col gap-2">
-                  <button
-                    className="btn btn-primary w-full"
-                    onClick={() => setLogModalOpen(true)}
-                  >
-                    Log
-                  </button>
-                  {user && media && <TitleAgain media={media} title={getMediaDisplayTitle(media)} />}
+                <div className="w-full max-w-[200px] mt-4 flex flex-col gap-3">
+                  <div className="flex gap-2">
+                    <button
+                      className="btn btn-primary flex-1"
+                      onClick={() => setLogModalOpen(true)}
+                    >
+                      Log
+                    </button>
+                    {user && media && (
+                      <TitleMenu
+                        // The next title starts without an open dialog.
+                        key={`${media.type}:${media.contentId}`}
+                        media={media}
+                        // A YouTube channel has no status, so its status menu does not show.
+                        onRemove={media.type === 'video' ? askToRemove : undefined}
+                      />
+                    )}
+                  </div>
                   {/* The computer measures the time of its own programs. */}
                   {user && media && (
                     <button
@@ -658,56 +646,10 @@ export default function MediaHeader() {
                     </button>
                   )}
                   {user && media && <ProgramActions media={media} />}
-                  {user && media && (
-                    <button
-                      className="btn btn-outline w-full"
-                      onClick={() => setForecastModalOpen(true)}
-                    >
-                      <CalendarClock className="w-4 h-4" />
-                      Plan a finish date
-                    </button>
-                  )}
-                  {user && media?.contentId && media?.type && (
-                    <button
-                      className="btn btn-outline w-full"
-                      onClick={() => setAddToListOpen(true)}
-                    >
-                      Add to list
-                    </button>
-                  )}
-                  {media && media.type !== 'video' && (
-                    <Link to={`/series/${media.type}/${encodeURIComponent(media.contentId)}`} className="btn btn-outline w-full">
-                      <Layers className="w-4 h-4" />
-                      Series
-                    </Link>
-                  )}
-                  {media && (
-                    <Link to={comparePath([media])} className="btn btn-outline w-full">
-                      <Scale className="w-4 h-4" />
-                      Compare
-                    </Link>
-                  )}
-                  {user && media && <TitleNicknames media={media} />}
-                  {user && media && <TitleCover media={media} />}
-                  {user && media && (isOwnTitle(media.contentId) ? <OwnTitleActions media={media} /> : <TitleUpdate media={media} />)}
-                  {/* YouTube channels have no status */}
-                  {media?.type === 'video' && (
-                    <button
-                      type="button"
-                      className="btn btn-error btn-outline w-full"
-                      onClick={() => {
-                        setRemoveWithLogs(false);
-                        setRemoveModalOpen(true);
-                      }}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Remove from list
-                    </button>
-                  )}
                   {media?.contentId &&
                     media?.type &&
                     media.type !== 'video' && (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-3">
                       <div
                         className={
                           completionStatus.completedAt
@@ -788,10 +730,7 @@ export default function MediaHeader() {
                               <button
                                 type="button"
                                 className="gap-2 text-error"
-                                onClick={() => {
-                                  setRemoveWithLogs(false);
-                                  setRemoveModalOpen(true);
-                                }}
+                                onClick={askToRemove}
                               >
                                 <Trash2 className="w-4 h-4" />
                                 Remove from list
@@ -819,11 +758,8 @@ export default function MediaHeader() {
                   </div>
                 </div>
               ) : (
-                <>
-                  <h1 className="text-xl sm:text-2xl font-bold text-base-content" lang={titleLang(media)}>
-                    {media?.title?.contentTitleNative}
-                  </h1>
-                  <div className="text-base-content text-opacity-75 mt-4 text-sm sm:text-base">
+                media && (
+                  <TitleAbout key={`${media.type}:${media.contentId}`} media={media}>
                     {(() => {
                       const engDescription = media?.description?.filter(
                         (desc) => desc.language === 'eng'
@@ -838,8 +774,8 @@ export default function MediaHeader() {
                         return renderDescription(jpnDescription.description);
                       }
                     })()}
-                  </div>
-                </>
+                  </TitleAbout>
+                )
               )}
             </div>
           </div>

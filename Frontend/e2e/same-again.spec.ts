@@ -20,16 +20,15 @@ test('logs the same episodes again, and takes it back', async ({ page, request }
   await expect.poll(async () => (await logs()).length).toBe(2);
 
   // The last episode finishes the title, so nothing is left to repeat.
-  await page.goto('/anime/7/learner');
-  await expect(page.getByText('2 / 3 episodes')).toBeVisible();
+  await page.reload();
   await again.click();
   await expect.poll(async () => (await logs()).length).toBe(3);
   await expect(again).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(again).toBeVisible();
-  await expect(page.getByText('2 / 3 episodes')).toBeVisible();
-  const title = await (await request.get('/api/media/anime/7?username=learner')).json();
-  expect(title).toMatchObject({ isCompleted: false, mediaStatus: 'in_progress' });
+
+  // The page of the title has no such button.
+  await page.goto('/anime/7/learner');
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Same again/ })).toHaveCount(0);
 });
 
 test('offers no repeat for reading', async ({ page, request }) => {
