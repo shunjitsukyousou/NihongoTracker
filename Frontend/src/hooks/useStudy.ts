@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getStudyFn, getStudyGoalsFn } from '../api/studyApi';
+import { getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
 import { studyOfLanguage } from '../utils/studyLanguage';
@@ -17,6 +17,15 @@ export function useStudyGoals(enabled = true) {
     // The progress starts again with a new day.
     refetchInterval: 10 * 60 * 1000,
     enabled,
+  });
+}
+
+/** The planned days of a week, from its first day. */
+export function useTimetable(from: string) {
+  return useQuery({
+    queryKey: ['study', 'timetable', from],
+    queryFn: () => getTimetableFn(from),
+    refetchInterval: 10 * 60 * 1000,
   });
 }
 

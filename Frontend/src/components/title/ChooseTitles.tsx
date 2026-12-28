@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
+import { getUpNextFn, UP_NEXT_KEY, type NextTitle } from '../../api/upNextApi';
 import { useOwnTitles } from '../../hooks/useOwnTitles';
 import { useTitleMatches } from '../../hooks/useTitleMatches';
+import { mediaSelectionKey } from '../../utils/immersionList';
 import { getLogTypeLabel, typeOptions } from '../../utils/logTypes';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
@@ -10,6 +13,7 @@ import Button from '../ui/Button';
 import DropdownSelect from '../ui/DropdownSelect';
 import Modal from '../ui/Modal';
 import QueryError from '../ui/QueryError';
+import RowButton from '../ui/RowButton';
 import { PageLoader } from '../ui/Spinner';
 
 const PAGE = 40;
@@ -26,30 +30,77 @@ interface ChooseTitlesProps {
 
 /** Chooses any number of titles from the ones with a log. */
 export default function ChooseTitles({ chosen, saveText = showText, onSave, onClose }: ChooseTitlesProps) {
-  const { titles, data, error, refetch, isFetching } = useOwnTitles();
   const [keys, setKeys] = useState(chosen);
-  const [search, setSearch] = useState('');
-  const [type, setType] = useState('all');
-  const [count, setCount] = useState(PAGE);
-  const isMatch = useTitleMatches(search);
-
-  const offered = [...titles];
-  const ownTypes = [...new Set(offered.map(([, title]) => title.type))];
-  const found = offered.filter(([, title]) => (type === 'all' || title.type === type) && isMatch(title.type, title.contentId));
   const toggle = (key: string) => setKeys(keys.includes(key) ? keys.filter((other) => other !== key) : [...keys, key]);
-
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <TitlesModal
       title="Choose titles"
-      size="lg"
+      onClose={onClose}
       actions={
         <>
           <Button appearance="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={() => onSave(keys)}>{saveText(keys.length)}</Button>
         </>
       }
+      row={(key, _, text) => (
+        <label className="flex cursor-pointer items-center gap-3 px-1 py-2 hover:bg-base-200">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-primary checkbox-sm"
+            checked={keys.includes(key)}
+            onChange={() => toggle(key)}
+          />
+          {text}
+        </label>
+      )}
+    />
+  );
+}
+
+/** Chooses one title with one press, from the ones with a log and the planned ones. */
+export function ChooseTitle({ onPick, onClose }: { onPick: (title: NextTitle) => void; onClose: () => void }) {
+  const { data } = useQuery({ queryKey: UP_NEXT_KEY, queryFn: getUpNextFn, meta: { silentError: true } });
+  return (
+    <TitlesModal
+      title="Choose a title"
+      planned={data?.titles}
+      onClose={onClose}
+      row={(_, media, text) => (
+        <RowButton className="px-1 py-2" onClick={() => onPick(media)}>
+          {text}
+        </RowButton>
+      )}
+    />
+  );
+}
+
+interface TitlesModalProps {
+  title: string;
+  /** Titles that can be without a log. */
+  planned?: NextTitle[];
+  actions?: ReactNode;
+  row: (key: string, title: NextTitle, text: ReactNode) => ReactNode;
+  onClose: () => void;
+}
+
+function TitlesModal({ title: heading, planned = [], actions, row, onClose }: TitlesModalProps) {
+  const { titles, data, error, refetch, isFetching } = useOwnTitles();
+  const [search, setSearch] = useState('');
+  const [type, setType] = useState('all');
+  const [count, setCount] = useState(PAGE);
+  const isMatch = useTitleMatches(search);
+
+  const offered = [...new Map<string, NextTitle>([...titles, ...planned.map((title) => [mediaSelectionKey(title), title] as const)])];
+  const ownTypes = [...new Set(offered.map(([, title]) => title.type))];
+  const found = offered.filter(([, title]) => (type === 'all' || title.type === type) && isMatch(title.type, title.contentId));
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={heading}
+      size="lg"
+      actions={actions}
     >
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
@@ -91,19 +142,17 @@ export default function ChooseTitles({ chosen, saveText = showText, onSave, onCl
             <ul className="divide-y divide-base-300" aria-label="Your titles">
               {found.slice(0, count).map(([key, title]) => (
                 <li key={key}>
-                  <label className="flex cursor-pointer items-center gap-3 px-1 py-2 hover:bg-base-200">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-primary checkbox-sm"
-                      checked={keys.includes(key)}
-                      onChange={() => toggle(key)}
-                    />
-                    <MediaCover type={title.type} media={title} className="h-14 w-10" />
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 text-sm font-medium break-words" lang={titleLang(title)}>{getMediaDisplayTitle(title)}</span>
-                      <span className="block text-xs text-base-content/70">{getLogTypeLabel(title.type)}</span>
-                    </span>
-                  </label>
+                  {row(
+                    key,
+                    title,
+                    <>
+                      <MediaCover type={title.type} media={title} className="h-14 w-10" />
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 text-sm font-medium break-words" lang={titleLang(title)}>{getMediaDisplayTitle(title)}</span>
+                        <span className="block text-xs text-base-content/70">{getLogTypeLabel(title.type)}</span>
+                      </span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

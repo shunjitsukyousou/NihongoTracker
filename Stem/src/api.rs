@@ -140,6 +140,22 @@ impl Stem {
         stats::days(&self.store(), day_of)
     }
 
+    /// The study with a time from the first to the last day, for the timetable of the host.
+    pub fn timed_study(&self, day_of: DayOf, first: NaiveDate, last: NaiveDate) -> Vec<goals::TimedStudy> {
+        let store = self.store();
+        goals::timed(&store, &Schedule::new(&store, day_of), first, last)
+    }
+
+    /// The ID and the name of a topic. A merged topic gives its target, and a deleted one its parent.
+    pub fn topic(&self, id: &str) -> Option<(String, String)> {
+        goals::topic_now(&self.store(), id)
+    }
+
+    /// The title of a resource. A deleted one keeps it.
+    pub fn resource_title(&self, id: &str) -> Option<String> {
+        self.store().resources().get(id).map(|resource| resource.title.clone())
+    }
+
     /// The logs that the host selects by their moments, as the answers show them.
     pub fn logs_at(&self, is_wanted: impl Fn(&Moments) -> bool) -> Result<Vec<(Moments, Value)>> {
         let logs = day::logs(&self.store(), is_wanted)?;

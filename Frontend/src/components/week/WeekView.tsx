@@ -1,4 +1,5 @@
 import { useWeek } from '../../hooks/useWeek';
+import Timetable from './Timetable';
 import WeekPicker from './WeekPicker';
 import WeekSplit from './WeekSplit';
 
@@ -9,6 +10,7 @@ export default function WeekView() {
     <div className="space-y-6">
       <WeekPicker {...week} />
       <WeekSplit week={week} />
+      <Timetable week={week} />
     </div>
   );
 }

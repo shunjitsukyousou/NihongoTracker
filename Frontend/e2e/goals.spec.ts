@@ -237,3 +237,46 @@ test('splits the week between a language and STEM', async ({ page, request }) =>
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(split.getByRole('button', { name: 'Set the parts' })).toBeVisible();
 });
+
+test('plans the days of the week and shows what the day had', async ({ page, request }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const math = topics.find((topic: { name: string }) => topic.name === 'Math')._id;
+  const end = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+  const start = new Date().toISOString().slice(0, 10);
+  await request.post('/api/stem/goals', { data: { metric: 'minutes', period: 'dated', topic: math, target: 200, start, end } });
+  await addLog(request, { type: 'vn', time: 50, mediaId: 'v1', mediaData: { contentTitleNative: '本v1' } });
+
+  await page.goto('/user/learner/goals?tab=week');
+  const table = page.getByRole('region', { name: 'Timetable' });
+  await table.getByRole('button', { name: 'Plan the days' }).click();
+  const form = page.getByRole('dialog').first();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toContainText('Select a day.');
+  await expect(form).toContainText('Enter a whole number from 1 to 1440.');
+
+  // The goal with a date fills the form for each day.
+  await form.getByRole('button', { name: /^Math: 20 min a day until/ }).click();
+  await expect(form.getByRole('textbox', { name: 'Minutes on each of these days' })).toHaveValue('20');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('listitem', { name: 'Math' })).toContainText('20 min · Each day');
+
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'All titles' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: '本v1' }).click();
+  for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+    await form.getByRole('button', { name: day }).click();
+  await form.getByRole('textbox', { name: 'Minutes on each of these days' }).fill('45');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('listitem', { name: '本v1' })).toContainText('Visual Novel · 45 min · Each day');
+  await form.getByRole('button', { name: 'Close' }).last().click();
+
+  const today = table.locator('[aria-current="date"]');
+  await expect(today).toContainText('Math20 min');
+  await expect(today).toContainText('本v150 min of 45 min');
+  await expect(today.getByLabel('Kept')).toHaveCount(1);
+  await expect(table).toContainText('Kept 1 of 1');
+
+  // The week before had no plan.
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(table).toContainText('This week had no plan');
+});

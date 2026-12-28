@@ -25,6 +25,7 @@ pub fn default_settings() -> Value {
         "immersionLanguages": ["ja"],
         "languageColors": {},
         "weekSplit": {},
+        "timetable": [],
         "hiddenRecentMedia": [],
         "statsLayout": [],
         "profileLayout": [],

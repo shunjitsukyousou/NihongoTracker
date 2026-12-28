@@ -40,6 +40,7 @@ mod sources;
 mod story;
 mod study_day;
 mod texthooker;
+mod timetable;
 mod title_update;
 mod transfer;
 mod up_next;
