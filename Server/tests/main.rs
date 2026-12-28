@@ -32,6 +32,7 @@ mod release_alerts;
 mod releases;
 mod reading_titles;
 mod repeats;
+mod rewards;
 mod rules;
 mod saved_lines;
 mod series;

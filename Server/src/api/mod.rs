@@ -67,7 +67,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::Store;
-use crate::{challenges, goals, languages, level, long_term_goals, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
+use crate::{challenges, goals, languages, level, long_term_goals, records, rewards, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
 
 pub const DEFAULT_PHONE_PORT: u16 = 3001;
 /// A digest is due at a local hour, so the check runs more often than once an hour.
@@ -546,6 +546,17 @@ impl App {
     }
 }
 
+async fn personal_records(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(records::report(&store, &app.stem.study(user::day_rule(&store))))
+}
+
+async fn new_rewards(State(app): State<App>) -> Result<Json<Vec<Value>>> {
+    let mut store = app.store();
+    let stem = app.stem.study(user::day_rule(&store));
+    rewards::check(&mut store, &stem, Utc::now()).map(Json)
+}
+
 async fn weekly_challenges(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     Json(challenges::list(&store, &app.stem.study(user::day_rule(&store)), Utc::now()))
@@ -716,6 +727,8 @@ fn api() -> Router<App> {
         .route("/study", get(study_report))
         .route("/study/wrapped", get(study_wrapped))
         .route("/study/day", get(study_of_day))
+        .route("/study/records", get(personal_records))
+        .route("/study/rewards", post(new_rewards))
         .route("/study/challenges", get(weekly_challenges).put(refuse_challenge))
         .route("/study/timetable", get(timetable_week).put(save_timetable))
         .route("/study/goals", get(study_goals).post(create_study_goal))

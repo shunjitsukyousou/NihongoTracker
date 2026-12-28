@@ -1366,11 +1366,6 @@ export interface IUserAchievement {
 
 declare global {
   interface Window {
-    /**
-     * Replays the achievement reveal modal with demo data.
-     * Optional rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret'.
-     */
-    previewAchievementReveal?: (rarity?: string) => void;
     /** Replays the post-log celebration overlay with demo data. */
     previewLogCelebration?: (overrides?: Partial<ILogCelebration>) => void;
   }

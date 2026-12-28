@@ -1,6 +1,6 @@
 import type { BookSource } from '../hooks/useBookSource';
 import axiosInstance from './axiosConfig';
-import { revealAchievements } from '../store/achievementReveal';
+import { checkRewards } from '../utils/checkRewards';
 import { offerFinishCard } from '../store/finishCard';
 import { celebrateLog } from '../store/logCelebration';
 import type { LanguageColor } from '../utils/languageColors';
@@ -238,7 +238,6 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
   };
   const { data } = await api.post<
     ILog & {
-      newAchievements?: IAchievement[];
       celebration?: ILogCelebration;
       justFinished?: boolean;
     }
@@ -248,7 +247,7 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
   // the full feedback sequence.
   celebrateLog(data?.celebration);
   offerFinishCard(data?.justFinished, data.type, data.mediaId);
-  revealAchievements(data?.newAchievements);
+  checkRewards();
   offerTitle(data);
   return data;
 }
@@ -331,7 +330,6 @@ export interface MediaStatusAnswer {
   score: number | null;
   /** This change finished the title. */
   justFinished?: boolean;
-  newAchievements?: IAchievement[];
 }
 
 interface StatusChange {
@@ -352,7 +350,7 @@ export async function updateMediaCompletionStatusFn(payload: StatusChange) {
 /** Changes the status of a title without a card, for a change of many titles. */
 export async function setMediaStatusFn(payload: StatusChange) {
   const { data } = await api.post<MediaStatusAnswer>(`users/media/status`, payload);
-  revealAchievements(data?.newAchievements);
+  checkRewards();
   return data;
 }
 
@@ -1005,15 +1003,6 @@ export async function getUserAchievementsFn(
 ): Promise<IAchievement[]> {
   const { data } = await api.get<IAchievement[]>(
     `achievements/user/${username}`
-  );
-  return data;
-}
-
-export async function getPendingAchievementsFn(): Promise<
-  IPendingAchievement[]
-> {
-  const { data } = await api.get<IPendingAchievement[]>(
-    'achievements/me/pending'
   );
   return data;
 }

@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import { KeyLine } from '../../components/ui/KeyCaps';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useKeys } from '../../hooks/useKeys';
+import { checkRewards } from '../../utils/checkRewards';
 import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
@@ -228,6 +229,10 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
   const right = answers.filter((answer) => answer.result === 'right').length;
   const xp = sessionXp(answers);
   const time = answers.reduce((sum, answer) => sum + answer.seconds, 0);
+  // A celebration between two answers would stop the session, so it waits for the end.
+  useEffect(() => {
+    if (answers.length) checkRewards();
+  }, [answers.length]);
   return (
     <div className="surface mx-auto flex max-w-2xl flex-col items-center gap-3 px-4 py-10 text-center">
       <h1 className="text-2xl font-bold">Reviews done</h1>

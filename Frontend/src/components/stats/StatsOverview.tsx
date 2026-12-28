@@ -15,6 +15,7 @@ import {
 } from '../../utils/statsReport';
 import { hoursText } from '../../utils/statsText';
 import LanguageStreaks from '../LanguageStreaks';
+import PersonalRecords from './PersonalRecords';
 import { MetricTiles, RankedBars, StackedChart, StatsCard, StatsFacts } from './StatsParts';
 
 const METRICS: { id: StatsMetric; label: string }[] = [
@@ -35,7 +36,7 @@ interface StatsOverviewProps {
   to: string;
   dayCount: number;
   onlyImmersedDays: boolean;
-  /** The streaks count all logs, so chosen titles have none. */
+  /** The streaks and the records count all logs, so chosen titles have none. */
   hasStreaks: boolean;
 }
 
@@ -101,6 +102,7 @@ export default function StatsOverview({ stats, previous, from, to, dayCount, onl
         </div>
         {hasStreaks && <LanguageStreaks />}
       </div>
+      {hasStreaks && <PersonalRecords side="languages" />}
     </div>
   );
 }
