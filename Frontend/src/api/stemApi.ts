@@ -1,3 +1,4 @@
+import { checkRewards } from '../utils/checkRewards';
 import type { StemSection } from '../stem/types';
 import type {
   AddedAttempt,
@@ -199,7 +200,9 @@ export async function getStemLogFn(id: string) {
 }
 
 export async function addStemLogFn(log: LogChange, key?: string) {
-  return (await api.post<StemLog>('stem/logs', log, saveOnce(key))).data;
+  const { data } = await api.post<StemLog>('stem/logs', log, saveOnce(key));
+  checkRewards();
+  return data;
 }
 
 export async function updateStemLogFn(id: string, change: LogChange) {

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
-import { getUserAchievementsFn } from '../api/trackerApi';
+import { useAchievements } from '../hooks/useAchievements';
 import ShareStatsModal from './ShareStatsModal';
 import { useLanguageStudy } from '../hooks/useStudy';
 import { useStudyScope } from '../store/studyScope';
@@ -30,13 +29,7 @@ export default function ProfileStatsBand({ username }: ProfileStatsBandProps) {
   const scope = useStudyScope();
   const { data: study, chosenName } = useLanguageStudy();
 
-  // Shares the query key with AchievementShowcaseWidget on the profile page
-  const { data: achievements } = useQuery({
-    queryKey: ['userAchievements', username],
-    queryFn: () => getUserAchievementsFn(username),
-    staleTime: 5 * 60 * 1000,
-    enabled: !!username,
-  });
+  const { data: achievements } = useAchievements();
 
   const sum = (field: 'minutes' | 'xp') =>
     (scope === 'stem' ? 0 : (study?.totals.languages[field] ?? 0)) +

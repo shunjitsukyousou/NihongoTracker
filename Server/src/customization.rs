@@ -40,13 +40,13 @@ pub fn saved(store: &Store) -> Value {
     values
 }
 
-fn options() -> Value {
+fn options(titles: &[&str]) -> Value {
     json!({
         "avatarFrames": AVATAR_FRAMES,
         "profileAccents": PROFILE_ACCENTS,
         "signatureStats": SIGNATURE_STATS,
         "bannerEffects": BANNER_EFFECTS,
-        "titles": [],
+        "titles": titles,
     })
 }
 
@@ -70,10 +70,11 @@ pub fn signature(store: &Store, stats: &Value) -> Value {
     json!({ "stat": stat, "value": signature_values(store, stats)[stat] })
 }
 
-pub fn report(store: &Store, stats: &Value) -> Value {
+/// `titles` has the keys of the unlocked achievements. The owner can show the name of one.
+pub fn report(store: &Store, stats: &Value, titles: &[&str]) -> Value {
     json!({
         "customization": saved(store),
-        "options": options(),
+        "options": options(titles),
         "signatureValues": signature_values(store, stats),
     })
 }
@@ -87,7 +88,7 @@ fn is_color(text: &str) -> bool {
 }
 
 /// Changes only the fields that the request has.
-pub fn update(store: &mut Store, body: &Value) -> Result<Value> {
+pub fn update(store: &mut Store, body: &Value, titles: &[&str]) -> Result<Value> {
     let mut next = saved(store);
     for (field, choices) in CHOICES {
         let Some(value) = body.get(field) else { continue };
@@ -105,13 +106,13 @@ pub fn update(store: &mut Store, body: &Value) -> Result<Value> {
         }
         next[field] = json!(color.to_lowercase());
     }
-    if let Some(title) = body["equippedTitle"].as_str().map(str::trim).filter(|title| !title.is_empty()) {
-        // Titles come from achievements, which this server does not have.
-        let message = format!("Achievement \"{title}\" is not unlocked for this user");
-        return Err(ApiError::new("customization.titleNotUnlocked", 403, message));
-    }
-    if body.get("equippedTitle").is_some() {
-        next["equippedTitle"] = json!("");
+    if let Some(value) = body.get("equippedTitle") {
+        let title = value.as_str().map(str::trim).unwrap_or_default();
+        if !title.is_empty() && !titles.contains(&title) {
+            let message = format!("Achievement \"{title}\" is not unlocked for this user");
+            return Err(ApiError::new("customization.titleNotUnlocked", 403, message));
+        }
+        next["equippedTitle"] = json!(title);
     }
     if next["profileAccent"] == "custom" && next["accentColor"] == "" {
         let message = "A custom profile accent needs an accentColor";
@@ -137,6 +138,6 @@ mod tests {
         let values = saved(&store);
         assert_eq!((&values["avatarFrame"], &values["frameColor1"]), (&json!("none"), &json!("#aabbcc")));
         assert_eq!((&values["bannerEffect"], values.get("nameEffect")), (&json!("snow"), None));
-        assert!(update(&mut store, &json!({ "signatureStat": "logs" })).is_ok());
+        assert!(update(&mut store, &json!({ "signatureStat": "logs" }), &[]).is_ok());
     }
 }

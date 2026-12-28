@@ -1,10 +1,12 @@
 //! All tests of the server in one program, because the linker takes most of the time after a change.
 //! Only `stem.rs` is a program of its own, because it changes the environment.
 mod accounts;
+mod achievements;
 mod anki;
 mod api;
 mod breaks;
 mod bring_back;
+mod challenges;
 mod common;
 mod covers;
 mod current_media;
@@ -31,6 +33,7 @@ mod release_alerts;
 mod releases;
 mod reading_titles;
 mod repeats;
+mod rewards;
 mod rules;
 mod saved_lines;
 mod series;
@@ -40,7 +43,9 @@ mod sources;
 mod story;
 mod study_day;
 mod texthooker;
+mod timetable;
 mod title_update;
+mod today_goals;
 mod transfer;
 mod up_next;
 mod uploads;

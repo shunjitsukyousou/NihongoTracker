@@ -16,7 +16,7 @@ export interface ProfileWidgetLayout {
   visible: boolean;
 }
 
-export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'month' | 'onThisDay' | 'levelPicks';
+export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'challenges' | 'month' | 'onThisDay' | 'levelPicks';
 
 export interface IUser {
   _id: string;
@@ -153,7 +153,8 @@ export interface ICustomizationOptionsResponse {
     profileAccents: ProfileAccent[];
     signatureStats: SignatureStat[];
     bannerEffects: BannerEffect[];
-    titles: { key: string; rarity: string; unlockedAt: string }[];
+    /** The keys of the unlocked achievements. */
+    titles: string[];
   };
 }
 
@@ -643,7 +644,8 @@ export interface IWrappedStats {
   completed: { total: number; byType: Record<string, number> };
   /** The titles that the owner finished, in this order. A title is in the list once. */
   finished: TitleCard[];
-  achievementsUnlocked: number;
+  /** Null with only one language, because achievements count all of them. */
+  achievementsUnlocked: number | null;
 }
 
 export interface IImmersionList {
@@ -1308,74 +1310,25 @@ export type AchievementRarity =
 export type AchievementCategory =
   | 'streaks'
   | 'immersion'
-  | 'social'
   | 'milestone'
   | 'secret';
 
+/** Keep it equal to `Server/src/achievements.rs`. The texts and the icon come from the key. */
 export interface IAchievement {
-  _id: string;
   key: string;
-  name?: string; // undefined for hidden secrets
-  description?: string; // undefined for hidden secrets
-  hint?: string;
   category: AchievementCategory;
   rarity: AchievementRarity;
-  iconSlug?: string;
-  isSecret: boolean;
-  isHidden: boolean;
-  condition?: IAchievementCondition;
   points: number;
-  order?: number;
-  rarityPercent?: number;
-  isEarned?: boolean;
-  isActive?: boolean;
-  unlockedAt?: string | null;
-  progress?: number;
-  /**
-   * Set this only when the viewer unlocked the secret.
-   * Send it only to that viewer.
-   * Use it to show `fullDescription` instead of public text.
-   */
-  isOwnUnlock?: boolean;
-}
-
-/** Mirror of Backend/src/types.ts IAchievementCondition. */
-export interface IAchievementCondition {
-  type: string;
-  threshold?: number;
-  mediaType?: string;
-  stat?: string;
-  /** logTimeRange: hour range [startHour, endHour) in the user's timezone */
-  startHour?: number;
-  endHour?: number;
-  /** logOnDate: MM-DD pattern */
-  datePattern?: string;
-  /** mediaReleasedBefore: exclusive upper bound on the release year */
-  year?: number;
-  /** mediaTypesInWeek: rolling window size in days */
-  days?: number;
-  /** consecutiveDaysWithHours: hours required on each day */
-  hours?: number;
-  /** rapidSuccession: max gap between two logs, in seconds */
-  seconds?: number;
-}
-
-export interface IUserAchievement {
-  _id: string;
-  user: string;
-  achievement: IAchievement;
-  unlockedAt: string;
+  goal: number;
+  /** Always 0 for a locked secret. */
   progress: number;
-  notified: boolean;
+  isEarned: boolean;
+  /** Null for a locked one, and when only logs without a date reach the goal. */
+  unlockedAt: string | null;
 }
 
 declare global {
   interface Window {
-    /**
-     * Replays the achievement reveal modal with demo data.
-     * Optional rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret'.
-     */
-    previewAchievementReveal?: (rarity?: string) => void;
     /** Replays the post-log celebration overlay with demo data. */
     previewLogCelebration?: (overrides?: Partial<ILogCelebration>) => void;
   }
@@ -1405,19 +1358,11 @@ export interface ILogCelebration {
   };
 }
 
-export interface IPendingAchievement {
-  userAchievementId: string;
-  unlockedAt: string;
-  achievement: IAchievement;
-  rarityPercent: number;
-  user?: { username: string; avatar?: string };
-}
-
 // ─── Unified Feed ─────────────────────────────────────────────────────────────
 
 export type UnifiedFeedItem =
   | { kind: 'log'; sortDate: Date; data: ILog }
-  | { kind: 'achievement'; sortDate: Date; data: IPendingAchievement }
+  | { kind: 'achievement'; sortDate: Date; data: IAchievement }
   | { kind: 'post'; sortDate: Date; data: ISocialActivity }
   | { kind: 'stem'; sortDate: Date; data: import('./stem/types').StemLog };
 
@@ -1742,7 +1687,7 @@ export interface IInsightsPeriodSummary {
   logs: number;
   activeDays: number;
   charsPerHour: number | null;
-  achievements: number;
+  achievements: number | null;
   byType: {
     type: string;
     time: number;

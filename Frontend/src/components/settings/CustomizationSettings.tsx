@@ -12,7 +12,7 @@ import {
 } from '../../api/trackerApi';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getAchievementName } from '../../utils/achievementText';
+import { achievementName } from '../../utils/achievementText';
 import {
   ACCENT_PRESET_COLORS,
   getHeatmapCellColor,
@@ -125,7 +125,7 @@ export default function CustomizationSettings() {
   const options = data?.options;
 
   const equippedTitleName = draft.equippedTitle
-    ? getAchievementName({ key: draft.equippedTitle })
+    ? achievementName(draft.equippedTitle)
     : '';
 
   const previewSignature = getSignatureStatText(
@@ -138,11 +138,7 @@ export default function CustomizationSettings() {
   const titleOptions = useMemo(() => {
     if (!options?.titles) return [];
     return options.titles
-      .map((title) => ({
-        key: title.key,
-        label: getAchievementName({ key: title.key }) || title.key,
-        rarity: title.rarity,
-      }))
+      .map((key) => ({ key, label: achievementName(key) || key }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [options?.titles]);
 

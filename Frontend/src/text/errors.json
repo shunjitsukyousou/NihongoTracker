@@ -215,6 +215,9 @@
     "dismissalLimit": "You reached the limit of hidden titles",
     "invalidMedia": "Choose a valid title to hide"
   },
+  "timetable": {
+    "invalid": "Check the days, the time, and what to study"
+  },
   "user": {
     "aboutTooLong": "Your bio must be 2000 characters or less",
     "invalidDiscordId": "That Discord ID is not valid",

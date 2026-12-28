@@ -14,13 +14,13 @@ import FavoriteCharacters from '../components/FavoriteCharacters';
 import FavoriteMedia from '../components/FavoriteMedia';
 import CurrentMedia from '../components/CurrentMedia';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   getUserLogsFn,
-  getUserAchievementsFn,
-  getUserAchievementActivityFn,
 } from '../api/trackerApi';
-import { getAchievementIconSlug } from '../utils/achievementIcon';
+import { achievementIcon } from '../utils/achievementIcon';
+import { achievementDescription, achievementName } from '../utils/achievementText';
+import { useAchievements } from '../hooks/useAchievements';
 import AchievementFeedItem from '../components/achievements/AchievementFeedItem';
 import { AchievementDetailModal } from '../components/achievements/AchievementCard';
 import { RARITY_COLOR, rarityTint } from '../components/achievements/rarity';
@@ -28,7 +28,6 @@ import {
   OutletProfileContextType,
   UnifiedFeedItem,
   UnifiedFeedFilter,
-  IPendingAchievement,
   IAchievement,
   ISocialActivity,
   AchievementCategory,
@@ -103,7 +102,6 @@ const achievementCategoryOptions: Array<{
   { value: 'all', label: 'All Categories' },
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
-  { value: 'social', label: 'Social' },
   { value: 'milestone', label: 'Milestone' },
   { value: 'secret', label: 'Secret' },
 ];
@@ -499,22 +497,21 @@ function ProfileScreen() {
     });
   }, [displayedLogs]);
 
-  // Achievement activity for unified feed
-  const { data: achievementActivity } = useQuery({
-    queryKey: ['userAchievementActivity', username],
-    queryFn: () => getUserAchievementActivityFn(username as string, 50),
-    staleTime: 2 * 60 * 1000,
-    enabled: !!username,
-  });
+  // The activity has a day for each entry, so it leaves out an achievement without a date.
+  const { data: achievements } = useAchievements();
+  const unlocked = useMemo(
+    () => (achievements ?? []).flatMap((a) => (a.unlockedAt ? [{ ...a, unlockedAt: a.unlockedAt }] : [])),
+    [achievements]
+  );
 
   // Apply the search/category/date/sort filters to achievements too (client-side,
   // since a user's unlocked achievements are a small bounded set already fetched in full).
   const filteredAchievements = useMemo(() => {
-    let items = achievementActivity ?? [];
+    let items = unlocked;
 
     if (achievementCategory !== 'all') {
       items = items.filter(
-        (a) => a.achievement.category === achievementCategory
+        (a) => a.category === achievementCategory
       );
     }
 
@@ -522,8 +519,8 @@ function ProfileScreen() {
     if (term) {
       items = items.filter(
         (a) =>
-          a.achievement.name?.toLowerCase().includes(term) ||
-          a.achievement.description?.toLowerCase().includes(term)
+          achievementName(a.key).toLowerCase().includes(term) ||
+          achievementDescription(a.key).toLowerCase().includes(term)
       );
     }
 
@@ -540,13 +537,13 @@ function ProfileScreen() {
     if (sortBy === 'rarity') {
       sorted.sort((a, b) => {
         const diff =
-          RARITY_ORDER[b.achievement.rarity] -
-          RARITY_ORDER[a.achievement.rarity];
+          RARITY_ORDER[b.rarity] -
+          RARITY_ORDER[a.rarity];
         return sortDirection === 'asc' ? -diff : diff;
       });
     } else if (sortBy === 'points') {
       sorted.sort((a, b) => {
-        const diff = b.achievement.points - a.achievement.points;
+        const diff = b.points - a.points;
         return sortDirection === 'asc' ? -diff : diff;
       });
     } else {
@@ -559,7 +556,7 @@ function ProfileScreen() {
 
     return sorted;
   }, [
-    achievementActivity,
+    unlocked,
     achievementCategory,
     searchTerm,
     dateRange,
@@ -689,9 +686,9 @@ function ProfileScreen() {
 
       switch (sortBy) {
         case 'rarity':
-          return RARITY_ORDER[item.data.achievement.rarity] ?? null;
+          return RARITY_ORDER[item.data.rarity] ?? null;
         case 'points':
-          return item.data.achievement.points ?? null;
+          return item.data.points ?? null;
         default:
           return null;
       }
@@ -1449,7 +1446,7 @@ function ProfileScreen() {
               filteredAchievements.length === 0 ? (
                 <div className="card w-full surface p-4">
                   <p className="text-center text-base-content/70">
-                    {(achievementActivity ?? []).length === 0
+                    {unlocked.length === 0
                       ? 'No achievements yet'
                       : 'No achievements match your filters'}
                   </p>
@@ -1457,10 +1454,7 @@ function ProfileScreen() {
               ) : (
                 <div className="flex flex-col gap-3">
                   {filteredAchievements.map((item) => (
-                    <AchievementFeedItem
-                      key={String(item.userAchievementId)}
-                      item={item as IPendingAchievement}
-                    />
+                    <AchievementFeedItem key={item.key} achievement={item} />
                   ))}
                 </div>
               )
@@ -1578,10 +1572,7 @@ function ProfileScreen() {
                     {visibleUnifiedFeed.map((item) => {
                       if (item.kind === 'achievement') {
                         return (
-                          <AchievementFeedItem
-                            key={`ach-${item.data.userAchievementId}`}
-                            item={item.data as IPendingAchievement}
-                          />
+                          <AchievementFeedItem key={`ach-${item.data.key}`} achievement={item.data} />
                         );
                       }
                       if (item.kind === 'post') {
@@ -1658,11 +1649,7 @@ function ProfileScreen() {
 // ─── Achievement Showcase Widget ─────────────────────────────────────────────
 
 function AchievementShowcaseWidget({ username }: { username: string }) {
-  const { data: achievements, isLoading } = useQuery({
-    queryKey: ['userAchievements', username],
-    queryFn: () => getUserAchievementsFn(username),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: achievements, isLoading } = useAchievements();
 
   const [selected, setSelected] = useState<IAchievement | null>(null);
 
@@ -1711,10 +1698,10 @@ function AchievementShowcaseWidget({ username }: { username: string }) {
               const color = RARITY_COLOR[a.rarity] ?? RARITY_COLOR.common;
               return (
                 <button
-                  key={a._id}
+                  key={a.key}
                   type="button"
                   onClick={() => setSelected(a)}
-                  title={a.name ?? '???'}
+                  title={achievementName(a.key)}
                   className="group flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-base-300 bg-base-200/40 p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200 hover:shadow-lg"
                 >
                   <div
@@ -1726,14 +1713,10 @@ function AchievementShowcaseWidget({ username }: { username: string }) {
                       borderColor: rarityTint(a.rarity, '40'),
                     }}
                   >
-                    {a.iconSlug ? (
-                      <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={32} color={color} />
-                    ) : (
-                      <span className="text-2xl">🏆</span>
-                    )}
+                    <AchievementGlyph slug={achievementIcon(a.key)} pixels={32} color={color} />
                   </div>
                   <span className="line-clamp-2 w-full text-center text-xs font-semibold leading-tight text-base-content/90">
-                    {a.name ?? '???'}
+                    {achievementName(a.key)}
                   </span>
                   <span
                     className="text-xs font-medium capitalize leading-none"

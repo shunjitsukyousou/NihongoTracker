@@ -1,44 +1,19 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { IPendingAchievement } from '../../types';
+import type { IAchievement } from '../../types';
 import { RARITY_COLOR, rarityTint } from './rarity';
 import { AchievementDetailModal } from './AchievementCard';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { getAchievementName } from '../../utils/achievementText';
-import { getAchievementIconSlug } from '../../utils/achievementIcon';
-import { displayNameOf } from '../../utils/displayName';
+import { achievementName } from '../../utils/achievementText';
+import { achievementIcon } from '../../utils/achievementIcon';
 import { RARITY_LABELS } from '../../constants/labels';
 import AchievementGlyph from './AchievementGlyph';
 
-interface AchievementFeedItemProps {
-  item: IPendingAchievement;
-  /** Whether to show the user's avatar/username (global feed). Default false (profile feed). */
-  showUser?: boolean;
-  /** Optional formatted relative date string. */
-  relativeDate?: string;
-}
-
-export default function AchievementFeedItem({
-  item,
-  showUser = false,
-  relativeDate,
-}: AchievementFeedItemProps) {
+/** An unlocked achievement in the activity of the profile. */
+export default function AchievementFeedItem({ achievement }: { achievement: IAchievement }) {
   const { formatDate } = useDateFormatting();
   const [showDetail, setShowDetail] = useState(false);
-  const a = item.achievement;
-  const rarity = a.rarity ?? 'common';
-  const color = RARITY_COLOR[rarity] ?? RARITY_COLOR.common;
-  const user = item.user as { username: string; avatar?: string } | undefined;
-
-  const dateLabel = relativeDate
-    ? relativeDate
-    : item.unlockedAt
-      ? formatDate(item.unlockedAt, {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-        })
-      : '';
+  const { key, rarity, unlockedAt } = achievement;
+  const color = RARITY_COLOR[rarity];
 
   return (
     <div
@@ -53,51 +28,14 @@ export default function AchievementFeedItem({
       }}
       className="flex items-center gap-3 rounded-2xl px-3 py-2.5 bg-base-200/60 border border-base-300 cursor-pointer hover:border-primary/40 hover:bg-base-200 transition"
     >
-      {showUser && user?.username && (
-        <Link
-          to={`/user/${user.username}`}
-          onClick={(e) => e.stopPropagation()}
-          className="shrink-0"
-        >
-          <div className="w-10 h-10 rounded-full bg-base-300 flex items-center justify-center text-sm font-bold overflow-hidden border border-base-300">
-            {user.avatar ? (
-              <img
-                src={user.avatar}
-                alt={user.username}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span>{user.username[0]?.toUpperCase()}</span>
-            )}
-          </div>
-        </Link>
-      )}
-
       <div className="shrink-0">
-        {a.iconSlug ? (
-          <AchievementGlyph slug={getAchievementIconSlug(a.iconSlug, a.key)} pixels={26} color={color} />
-        ) : (
-          <span className="text-xl">🏆</span>
-        )}
+        <AchievementGlyph slug={achievementIcon(key)} pixels={26} color={color} />
       </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          {showUser && user?.username ? (
-            <Link
-              to={`/user/${user.username}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-semibold hover:underline"
-            >
-              {displayNameOf(user)}
-            </Link>
-          ) : null}
-          <span className="text-base-content/70 text-xs">
-            {showUser ? 'earned' : 'Achievement unlocked:'}
-          </span>
-          <span className="font-medium text-sm">
-            {getAchievementName(a) || 'Secret Achievement'}
-          </span>
+          <span className="text-base-content/70 text-xs">Achievement unlocked:</span>
+          <span className="font-medium text-sm">{achievementName(key)}</span>
         </div>
         <div className="flex items-center gap-2 mt-0.5">
           <span
@@ -110,21 +48,15 @@ export default function AchievementFeedItem({
           >
             {RARITY_LABELS[rarity]}
           </span>
-          <span className="text-xs text-base-content/70">{dateLabel}</span>
+          {unlockedAt && (
+            <span className="text-xs text-base-content/70">
+              {formatDate(unlockedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
+            </span>
+          )}
         </div>
       </div>
 
-      {showDetail && (
-        <AchievementDetailModal
-          achievement={{
-            ...a,
-            isEarned: true,
-            unlockedAt: a.unlockedAt ?? item.unlockedAt,
-            rarityPercent: a.rarityPercent ?? item.rarityPercent,
-          }}
-          onClose={() => setShowDetail(false)}
-        />
-      )}
+      {showDetail && <AchievementDetailModal achievement={achievement} onClose={() => setShowDetail(false)} />}
     </div>
   );
 }

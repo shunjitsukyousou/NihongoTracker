@@ -1,15 +1,13 @@
+import PageContainer from '../components/ui/PageContainer';
+import QueryError from '../components/ui/QueryError';
 import Spinner from '../components/ui/Spinner';
 import React, { useEffect, useState, useTransition } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useUserDataStore } from '../store/userData';
-import { getMyAchievementsFn } from '../api/trackerApi';
+import { useAchievements } from '../hooks/useAchievements';
 import AchievementCard from '../components/achievements/AchievementCard';
 import { useDateFormatting } from '../hooks/useDateFormatting';
-import {
-  getAchievementDescription,
-  getAchievementName,
-} from '../utils/achievementText';
+import { achievementDescription, achievementHint, achievementName } from '../utils/achievementText';
 import { RARITY_COLOR, rarityTint } from '../components/achievements/rarity';
 import { AchievementRarity, AchievementCategory } from '../types';
 import {
@@ -24,7 +22,6 @@ import {
   ListFilter,
   Star,
   Flame,
-  Users,
   Zap,
   Eye,
   Circle,
@@ -78,7 +75,6 @@ const CATEGORIES: {
   { value: 'milestone', label: 'Milestones' },
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
-  { value: 'social', label: 'Social' },
   { value: 'secret', label: 'Secret' },
 ];
 
@@ -87,7 +83,6 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   milestone: <Star className="w-4 h-4" />,
   streaks: <Flame className="w-4 h-4" />,
   immersion: <Zap className="w-4 h-4" />,
-  social: <Users className="w-4 h-4" />,
   secret: <Eye className="w-4 h-4" />,
 };
 
@@ -118,23 +113,12 @@ export default function AchievementsScreen() {
     };
   }, [username]);
 
-  const queryFn = getMyAchievementsFn;
-  const queryKey = ['myAchievements'];
-
-  const {
-    data: achievements,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey,
-    queryFn,
-    enabled: Boolean(username),
-  });
+  const { data: achievements, isLoading, error, refetch } = useAchievements();
 
   // Stats
   const earned = achievements?.filter((a) => a.isEarned) ?? [];
-  const visible = achievements?.filter((a) => !a.isHidden) ?? [];
-  const totalPoints = earned.reduce((sum, a) => sum + (a.points ?? 0), 0);
+  const total = achievements?.length ?? 0;
+  const totalPoints = earned.reduce((sum, a) => sum + a.points, 0);
   const rarityBreakdown = RARITY_ORDER.map((r) => ({
     rarity: r,
     earned: earned.filter((a) => a.rarity === r).length,
@@ -150,33 +134,26 @@ export default function AchievementsScreen() {
     if (filterStatus === 'locked' && a.isEarned) return false;
     if (search) {
       const q = search.toLowerCase();
-      if (a.isHidden && !a.isEarned) return false;
-      // Match the text the user can actually see, not the English original.
-      return (
-        getAchievementName(a).toLowerCase().includes(q) ||
-        getAchievementDescription(a).toLowerCase().includes(q) ||
-        a.key?.toLowerCase().includes(q)
-      );
+      // A search does not tell more about a locked secret than its card.
+      const isHidden = a.rarity === 'secret' && !a.isEarned;
+      const texts = isHidden ? [achievementHint(a.key)] : [achievementName(a.key), achievementDescription(a.key)];
+      return texts.some((text) => text.toLowerCase().includes(q));
     }
     return true;
   });
 
+  // The server gives the default order, and the sort keeps it for equal ones.
   filtered = [...filtered].sort((a, b) => {
     if (sortBy === 'rarity') {
       return RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
     }
-    if (sortBy === 'earned') {
-      if (a.isEarned && !b.isEarned) return -1;
-      if (!a.isEarned && b.isEarned) return 1;
-      return 0;
-    }
-    return (a.order ?? 99) - (b.order ?? 99);
+    return sortBy === 'earned' ? Number(b.isEarned) - Number(a.isEarned) : 0;
   });
 
-  const firstAchievementIdByRarity = new Map<AchievementRarity, string>();
+  const firstKeyByRarity = new Map<AchievementRarity, string>();
   filtered.forEach((achievement) => {
-    if (!firstAchievementIdByRarity.has(achievement.rarity)) {
-      firstAchievementIdByRarity.set(achievement.rarity, achievement._id);
+    if (!firstKeyByRarity.has(achievement.rarity)) {
+      firstKeyByRarity.set(achievement.rarity, achievement.key);
     }
   });
 
@@ -199,9 +176,9 @@ export default function AchievementsScreen() {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-64 gap-3 opacity-60">
-        <p>Failed to load achievements.</p>
-      </div>
+      <PageContainer>
+        <QueryError error={error} onRetry={refetch} />
+      </PageContainer>
     );
   }
 
@@ -232,7 +209,7 @@ export default function AchievementsScreen() {
             </p>
           </div>
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
-            <p className="text-2xl font-extrabold">{visible.length}</p>
+            <p className="text-2xl font-extrabold">{total}</p>
             <p className="text-xs opacity-50 mt-0.5">
               Total
             </p>
@@ -247,8 +224,8 @@ export default function AchievementsScreen() {
           </div>
           <div className="rounded-xl p-4 border border-base-300 bg-base-200/50">
             <p className="text-2xl font-extrabold">
-              {visible.length > 0
-                ? Math.round((earned.length / visible.length) * 100)
+              {total > 0
+                ? Math.round((earned.length / total) * 100)
                 : 0}
               %
             </p>
@@ -483,7 +460,7 @@ export default function AchievementsScreen() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {group.map((a) => (
-                    <AchievementCard key={a._id} achievement={a} />
+                    <AchievementCard key={a.key} achievement={a} />
                   ))}
                 </div>
               </div>
@@ -498,9 +475,9 @@ export default function AchievementsScreen() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {groupedAchievements.ungrouped.map((a) => (
                 <div
-                  key={a._id}
+                  key={a.key}
                   id={
-                    firstAchievementIdByRarity.get(a.rarity) === a._id
+                    firstKeyByRarity.get(a.rarity) === a.key
                       ? `achievement-rarity-${a.rarity}`
                       : undefined
                   }
@@ -546,7 +523,7 @@ export default function AchievementsScreen() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {items.map((a) => (
-                        <AchievementCard key={a._id} achievement={a} />
+                        <AchievementCard key={a.key} achievement={a} />
                       ))}
                     </div>
                   </div>

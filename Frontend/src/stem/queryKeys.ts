@@ -31,5 +31,5 @@ export const stemKeys = {
  * of both sides count STEM too.
  */
 export function invalidateStem(queryClient: QueryClient) {
-  return Promise.all([stemKeys.all, ['levels'], ['study'], ['user']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  return Promise.all([stemKeys.all, ['levels'], ['study'], ['user'], ['achievements']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

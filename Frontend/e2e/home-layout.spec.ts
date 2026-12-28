@@ -11,7 +11,7 @@ test('moves and hides the blocks of Home', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Edit Home' }).click();
   const editor = page.locator('dialog[open]');
   const rows = editor.getByRole('listitem');
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await expect(rows.first()).toContainText('Today');
 
   // The keyboard moves a block too: Space takes it, and Space again puts it down.
