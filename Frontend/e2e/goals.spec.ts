@@ -268,7 +268,7 @@ test('plans the days of the week and shows what the day had', async ({ page, req
   await form.getByRole('textbox', { name: 'Minutes on each of these days' }).fill('45');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form.getByRole('listitem', { name: '本v1' })).toContainText('Visual Novel · 45 min · Each day');
-  await form.getByRole('button', { name: 'Close' }).last().click();
+  await form.locator('.modal-action').getByRole('button', { name: 'Close' }).click();
 
   const today = table.locator('[aria-current="date"]');
   await expect(today).toContainText('Math20 min');
