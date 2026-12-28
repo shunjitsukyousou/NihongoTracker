@@ -45,6 +45,8 @@ export interface IUser {
     immersionLanguages?: string[];
     /** The colors that the user chose, by the code of the language. */
     languageColors?: Partial<Record<string, LanguageColor>>;
+    /** The parts of the week in percent, by the code of a language or `stem`. Empty without a split. */
+    weekSplit?: Record<string, number>;
     profileLayout?: ProfileWidgetLayout[];
     homeLayout?: { id: HomeBlockId; visible: boolean }[];
     notificationsLastViewedAt?: string | Date | null;

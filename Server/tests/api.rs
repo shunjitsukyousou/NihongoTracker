@@ -405,6 +405,16 @@ async fn saves_layouts_and_customization() {
     assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": blocks })).await.0, 200);
     assert_eq!(get(&app, "/users/me").await["settings"]["homeLayout"], blocks);
     assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": widgets })).await.0, 400, "a block of the profile");
+    let split = |parts: Value| call(&app, "PUT", "/users/settings/week-split", json!({ "parts": parts }));
+    assert_eq!(split(json!({ "zh-TW": 30, "ja": 30, "stem": 40, "en": 0 })).await.0, 200);
+    let saved = json!({ "zh": 30, "ja": 30, "stem": 40 });
+    assert_eq!(get(&app, "/users/me").await["settings"]["weekSplit"], saved);
+    for wrong in [json!({ "ja": 60, "stem": 30 }), json!({ "ja": 101, "stem": -1 }), json!({ "books": 100 }), json!({ "ja": 99.5 }), json!([])] {
+        let (status, error) = split(wrong.clone()).await;
+        assert_eq!((status, &error["code"]), (400, &json!("user.invalidWeekSplit")), "{wrong}");
+    }
+    assert_eq!(get(&app, "/users/me").await["settings"]["weekSplit"], saved, "an error changes nothing");
+    assert_eq!(split(json!({})).await, (200, json!({ "weekSplit": {} })));
     let twice = json!({ "layout": [widgets[0], widgets[0]] });
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", twice).await.1["code"], "layout.duplicateWidgetId");
     let change = json!({ "avatarFrame": "petals", "frameColor1": "#AABBCC", "signatureStat": "logs" });

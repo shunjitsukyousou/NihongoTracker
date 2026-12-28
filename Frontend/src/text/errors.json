@@ -220,6 +220,7 @@
     "invalidDiscordId": "That Discord ID is not valid",
     "invalidLanguages": "Choose between 1 and 12 languages",
     "invalidTimezone": "That timezone is not valid",
+    "invalidWeekSplit": "The parts must be whole numbers that add up to 100%",
     "notFound": "User not found",
     "usernameInvalid": "Username can only contain letters, numbers and underscores",
     "usernameLength": "Your username must be between 1 and 20 characters",
