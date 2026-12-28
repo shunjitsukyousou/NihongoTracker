@@ -1,6 +1,6 @@
 import { addLog, expect, test } from './test';
 
-/** The server of a test uses UTC until the owner chooses a time zone, or the zone of the browser. */
+/** The times below are in UTC. */
 test.use({ timezoneId: 'UTC' });
 
 test('draws the times of a day, and lists the logs without a start', async ({ page, request }) => {

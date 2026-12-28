@@ -38,6 +38,14 @@ async function addressOf(server: ChildProcess): Promise<string> {
   throw new Error('The server stopped before it opened a port.');
 }
 
+/** The server takes the time zone of the computer, so a test with a zone of its own must choose it there too. */
+async function chooseTimeZone(address: string, zone: string) {
+  const form = new FormData();
+  form.set('timezone', zone);
+  const answer = await fetch(`${address}/api/users`, { method: 'PUT', body: form });
+  if (!answer.ok) throw new Error(`The server did not take the time zone: ${await answer.text()}`);
+}
+
 /** Each test gets a server of its own with an empty database, and fails when the page throws. */
 export const test = base.extend<{ pageErrors: void; celebrations: boolean; noRewards: void }, { noInternet: string }>({
   /** Shows the new rewards. A first log unlocks an achievement, and its animation covers the page. */
@@ -63,11 +71,13 @@ export const test = base.extend<{ pageErrors: void; celebrations: boolean; noRew
     },
     { scope: 'worker' },
   ],
-  baseURL: async ({ noInternet }, run) => {
+  baseURL: async ({ noInternet, timezoneId }, run) => {
     const data = await mkdtemp(join(tmpdir(), 'nihongotracker-test-'));
     const server = startServer(data, noInternet);
     try {
-      await run(await addressOf(server));
+      const address = await addressOf(server);
+      if (timezoneId) await chooseTimeZone(address, timezoneId);
+      await run(address);
     } finally {
       if (server.exitCode === null && server.kill()) await once(server, 'exit');
       await rm(data, { recursive: true, force: true, maxRetries: 5 });
