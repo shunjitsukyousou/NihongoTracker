@@ -4,7 +4,6 @@ import {
   ILog,
   IMediaDocument,
 } from '../types';
-import ProgressChart from '../components/ProgressChart';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateMediaCompletionStatusFn } from '../api/trackerApi';
 import { plural } from '../utils/plural';
@@ -20,18 +19,15 @@ import {
   Search,
   Funnel,
   Clock4,
-  Clock3,
   ChevronDown,
   ListFilter,
   ArrowUp,
   ArrowDown,
-  Zap,
-  LineChart,
-  BarChart3,
   ArrowRightLeft,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleLogs } from '../hooks/useTitleLogs';
+import TitleChart from '../components/title/TitleChart';
 import TitleCalendar from '../components/title/TitleCalendar';
 import ComparePasses from '../components/title/ComparePasses';
 import SpeedByVolume from '../components/title/SpeedByVolume';
@@ -45,7 +41,6 @@ import { getDeckForVolume } from '../utils/volumes';
 import { currentPassLogs } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
-import PictureButton from '../components/PictureButton';
 import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 
@@ -73,8 +68,6 @@ function MediaDetails() {
     'date' | 'xp' | 'episodes' | 'chars' | 'pages' | 'time' | 'readingSpeed'
   >('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [chartMetric, setChartMetric] = useState<'xp' | 'hours'>('xp');
-  const [chartView, setChartView] = useState<'line' | 'bar'>('line');
   const autoCompletionTriggerRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
@@ -716,96 +709,15 @@ function MediaDetails() {
           </div>
 
           <div className="space-y-6 min-w-0">
-            <div className="card surface">
-              <div className="card-body">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                  <h2 className="card-title text-xl flex items-center gap-2">
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                      />
-                    </svg>
-                    Activity Chart
-                  </h2>
-
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3" data-no-picture>
-                    <div className="flex items-center gap-2">
-                      <span className="hidden text-sm text-base-content/70 sm:inline">
-                        Metric:
-                      </span>
-                      <div className="join">
-                        <button
-                          className={`join-item btn btn-sm ${
-                            chartMetric === 'xp' ? 'btn-primary' : 'btn-outline'
-                          }`}
-                          onClick={() => setChartMetric('xp')}
-                        >
-                          <Zap className="hidden w-4 h-4 sm:block" />
-                          XP
-                        </button>
-                        <button
-                          className={`join-item btn btn-sm ${
-                            chartMetric === 'hours'
-                              ? 'btn-primary'
-                              : 'btn-outline'
-                          }`}
-                          onClick={() => setChartMetric('hours')}
-                        >
-                          <Clock3 className="hidden w-4 h-4 sm:block" />
-                          Hours
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="hidden text-sm text-base-content/70 sm:inline">
-                        View:
-                      </span>
-                      <div className="join">
-                        <button
-                          className={`join-item btn btn-sm ${
-                            chartView === 'line' ? 'btn-primary' : 'btn-outline'
-                          }`}
-                          onClick={() => setChartView('line')}
-                        >
-                          <LineChart className="hidden w-4 h-4 sm:block" />
-                          Line
-                        </button>
-                        <button
-                          className={`join-item btn btn-sm ${
-                            chartView === 'bar' ? 'btn-primary' : 'btn-outline'
-                          }`}
-                          onClick={() => setChartView('bar')}
-                        >
-                          <BarChart3 className="hidden w-4 h-4 sm:block" />
-                          Bar
-                        </button>
-                      </div>
-                    </div>
-                    <PictureButton title="Activity Chart" details={pictureDetails} />
-                  </div>
-                </div>
-
-                <ProgressChart
-                  logs={logs as ILog[]}
-                  selectedType={mediaDocument?.type}
-                  metric={chartMetric}
-                  chartType={chartView}
-                 
-                />
-              </div>
-            </div>
-
             {mediaDocument && (
               <PictureDetails value={pictureDetails}>
+                <TitleChart
+                  // Another title starts without the choices of this one.
+                  key={`${mediaDocument.type}:${mediaDocument.contentId}`}
+                  logs={logsArray}
+                  type={mediaDocument.type}
+                  length={{ chars: totalCharCount, episodes: totalEpisodeCount }}
+                />
                 <TitleCalendar logs={logsArray} type={mediaDocument.type} />
                 <ComparePasses logs={logsArray} media={mediaDocument} />
                 <SpeedByVolume logs={logsArray} type={mediaDocument.type} />

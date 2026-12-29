@@ -9,11 +9,12 @@ export interface TitleDay {
   chars: number;
   episodes: number;
   pages: number;
+  xp: number;
   /** The passes with a log on this day, the first one first. */
   passes: number[];
 }
 
-type DatedLog = Pick<ILog, 'type' | 'date' | 'unknownDate' | 'time' | 'chars' | 'episodes' | 'pages' | 'pass'>;
+type DatedLog = Pick<ILog, 'type' | 'date' | 'unknownDate' | 'time' | 'chars' | 'episodes' | 'pages' | 'pass'> & Partial<Pick<ILog, 'xp'>>;
 
 /** The days with a log of a title in order, and the number of logs without a date. */
 export function titleDays(logs: DatedLog[], rule: DayRule) {
@@ -25,7 +26,7 @@ export function titleDays(logs: DatedLog[], rule: DayRule) {
       continue;
     }
     const day = dayOf(log.date, rule);
-    const sum = days.get(day) ?? { day, minutes: 0, chars: 0, episodes: 0, pages: 0, passes: [] };
+    const sum = days.get(day) ?? { day, minutes: 0, chars: 0, episodes: 0, pages: 0, xp: 0, passes: [] };
     const pass = log.pass ?? 1;
     days.set(day, {
       day,
@@ -33,6 +34,7 @@ export function titleDays(logs: DatedLog[], rule: DayRule) {
       chars: sum.chars + (log.chars ?? 0),
       episodes: sum.episodes + (log.episodes ?? 0),
       pages: sum.pages + (log.pages ?? 0),
+      xp: sum.xp + (log.xp ?? 0),
       passes: sum.passes.includes(pass) ? sum.passes : [...sum.passes, pass].sort((a, b) => a - b),
     });
   }

@@ -7,6 +7,9 @@ const card = (contentId: string, name: string, more: object) => ({
 
 test('shows the relations and recommendations of a title', async ({ page, request }) => {
   await addLog(request, { type: 'anime', episodes: 1, mediaId: '1', mediaData: { contentTitleNative: '猫物語' } });
+  // The chart needs a second day, and only a short title starts with the line that zooms.
+  const before2Days = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '1', date: before2Days });
   await addLog(request, { type: 'anime', episodes: 1, mediaId: '2', mediaData: { contentTitleNative: '犬物語' } });
 
   await page.route('**/api/media/anime/1/related', (route) =>
