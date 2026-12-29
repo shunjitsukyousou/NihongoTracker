@@ -100,6 +100,34 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             media.truncate(if is_anime { 2 } else { 0 });
             json!({ "data": { "Page": { "pageInfo": { "hasNextPage": false }, "media": media } } })
         }
+        // The works of the person 6 and the studio 5. The second page of the person has one title.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("staffRole") || query.contains("Studio(")) => {
+            let is_studio = body["query"].as_str().is_some_and(|query| query.contains("Studio("));
+            let work = |role: &str, media: Value| json!({ "staffRole": role, "node": media });
+            let mut movie = anime(30, "猫の映画", "Neko Movie", json!(1));
+            movie["format"] = json!("MOVIE");
+            let mut song = anime(99, "歌", "Uta", json!(1));
+            song["format"] = json!("MUSIC");
+            let first = body["variables"]["page"] == 1;
+            let edges = match (is_studio, first) {
+                (true, _) => json!([{ "node": anime(1, "猫物語", "Nekomonogatari", json!(4)) }]),
+                (_, true) => json!([
+                    work("Director", anime(1, "猫物語", "Nekomonogatari", json!(4))),
+                    work("Script (eps 1-3)", anime(1, "猫物語", "Nekomonogatari", json!(4))),
+                    work("Director", song),
+                    work("Director", adult_anime()),
+                ]),
+                _ => json!([work("Storyboard", movie)]),
+            };
+            let list = json!({ "pageInfo": { "hasNextPage": first && !is_studio }, "edges": edges });
+            let id = &body["variables"]["id"];
+            json!({ "data": if is_studio {
+                json!({ "Studio": if *id == 5 { json!({ "name": "Neko Studio", "media": list }) } else { Value::Null } })
+            } else {
+                let name = json!({ "full": "Taro Neko", "native": "猫太郎" });
+                json!({ "Staff": if *id == 6 { json!({ "name": name, "staffMedia": list }) } else { Value::Null } })
+            } })
+        }
         // The anime 1 has a sequel, a movie, and the novel 21. The anime 3 only has the same characters.
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("node { id format }")) => {
             let title = |id: i64, format: &str, year: i64, links: &[(&str, i64)]| {
@@ -204,6 +232,19 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 data["other"] = json!({ "media": [anime(50, "斗罗大陆", "Douluo Dalu", json!(26))] });
             }
             json!({ "data": data })
+        }
+        // The person s5 and the developer p1 made v1.
+        "/vndb/staff" => json!({ "results": if body["filters"].to_string().contains("\"s5\"") {
+            json!([{ "id": "s5", "name": "Real Name", "original": "本名" }])
+        } else { json!([]) } }),
+        "/vndb/producer" => json!({ "results": [{ "id": "p1", "name": "Neko Soft", "original": null }] }),
+        "/vndb/vn" if body["filters"][0] == "staff" || body["filters"][0] == "developer" => {
+            let mut vn = vn("v1");
+            vn["released"] = json!("2004-04-28");
+            let role = |id: &str, role: &str| json!({ "id": id, "role": role, "name": "Neko Tarou", "original": "猫太郎" });
+            vn["staff"] = json!([role("s5", "staff"), role("s5", "scenario"), role("s6", "art"), role("s5", "director"), role("s5", "scenario")]);
+            let is_known = ["\"s5\"", "\"p1\""].iter().any(|id| body["filters"].to_string().contains(id));
+            json!({ "results": if is_known { vec![vn] } else { vec![] }, "more": false })
         }
         "/vndb/vn" if body["sort"] == "votecount" && body["filters"].to_string().contains("zh-Hans") => {
             json!({ "results": [{ "id": "v2" }], "more": false })

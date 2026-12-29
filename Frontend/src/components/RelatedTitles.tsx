@@ -1,14 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { GitFork, ThumbsUp, type LucideIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { useRelatedTitles } from '../hooks/useRelatedTitles';
 import type { IMediaDocument, IRelatedTitle } from '../types';
 import { isOwnTitle } from '../utils/ownTitles';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { numberWithCommas } from '../utils/utils';
 import Button from './ui/Button';
 import QueryError from './ui/QueryError';
+import TitleCard from './title/TitleCard';
 
 /** The keys come from `Server/src/sources/`. AniList and VNDB can add new ones. */
 const RELATION_LABELS: Record<string, string> = {
@@ -59,40 +57,12 @@ function Section<T extends IRelatedTitle>({
           {title}
         </h2>
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {(showAll ? items : items.slice(0, FIRST_COUNT)).map((item, index) => {
-            const image = item.contentImage || item.coverImage;
-            const name = getMediaDisplayTitle(item);
-            const isBlurred = blurAdult && (item.isAdult || item.isAdultImage);
-            return (
-              // A source can connect the same title twice.
-              <li key={`${item.type}:${item.contentId}:${index}`} className="min-w-0">
-                <Link
-                  to={`/${item.type}/${encodeURIComponent(item.contentId)}`}
-                  className="group block"
-                >
-                  <div className="aspect-2/3 overflow-hidden rounded-field bg-base-300">
-                    {image && (
-                      <img
-                        src={image}
-                        alt=""
-                        loading="lazy"
-                        className={`size-full object-cover transition-transform group-hover:scale-105 ${isBlurred ? 'blur-md' : ''}`}
-                      />
-                    )}
-                  </div>
-                  <p
-                    className="mt-1 line-clamp-2 break-words text-sm font-medium group-hover:underline"
-                    title={name}
-                    lang={titleLang(item)}
-                  >
-                    {name}
-                  </p>
-                  <p className="text-xs text-base-content/70">{note(item)}</p>
-                  <p className="text-xs text-base-content/70">{MEDIA_TYPE_LABELS[item.type]}</p>
-                </Link>
-              </li>
-            );
-          })}
+          {(showAll ? items : items.slice(0, FIRST_COUNT)).map((item, index) => (
+            // A source can connect the same title twice.
+            <li key={`${item.type}:${item.contentId}:${index}`} className="min-w-0">
+              <TitleCard item={item} blurAdult={blurAdult} note={note(item)} />
+            </li>
+          ))}
         </ul>
         <div className="mt-2 flex items-center justify-between gap-2">
           <p className="text-xs text-base-content/70">{`From the users of ${source}.`}</p>

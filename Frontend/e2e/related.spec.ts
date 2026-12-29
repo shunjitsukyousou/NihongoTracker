@@ -17,7 +17,7 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   const facts = {
     score: 82, votes: null, format: 'tv', status: 'finished', season: 'summer', year: 2020, source: 'manga', minutes: null,
     genres: ['Drama'], tags: Array.from({ length: 12 }, (_, index) => `Tag ${index + 1}`),
-    makers: ['Neko Studio'], writers: [], directors: [],
+    makers: [{ id: 'ast5', name: 'Neko Studio' }], writers: [], directors: [{ id: 'as6', name: 'Taro Neko' }, { id: 'as7', name: 'Inu' }],
   };
   const votes = Array.from({ length: 14 }, (_, index) => card(`${index + 10}`, `推薦${index + 1}`, { votes: 1500 - index }));
   await page.route('**/api/media/anime/1/related', (route) =>
@@ -34,6 +34,8 @@ test('shows the relations and recommendations of a title', async ({ page, reques
 
   const details = page.getByLabel('Details', { exact: true });
   for (const text of ['8.2 / 10', 'Summer 2020', 'Neko Studio']) await expect(details).toContainText(text);
+  await expect(details.getByRole('link')).toHaveText(['2020', 'Neko Studio', 'Taro Neko', 'Inu']);
+  await expect(details.getByRole('link', { name: '2020' })).toHaveAttribute('href', '/browse?types=anime&year=2020');
   await expect(page.getByRole('list', { name: 'Genres' }).getByRole('link', { name: 'Drama' }))
     .toHaveAttribute('href', '/browse?types=anime&genres=Drama');
   const tags = page.getByRole('list', { name: 'Tags' }).getByRole('listitem');
@@ -87,4 +89,39 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   await expect(page).toHaveURL(/\/anime\/2$/);
   await expect(page.getByRole('heading', { name: '犬物語' }).first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Relations' })).toHaveCount(0);
+});
+
+test('opens the other works of a director', async ({ page, request }) => {
+  await addLog(request, { type: 'anime', episodes: 1, mediaId: '1', mediaData: { contentTitleNative: '猫物語' } });
+  await addLog(request, { type: 'manga', pages: 20, mediaId: '2', mediaData: { contentTitleNative: '犬物語' } });
+  const facts = {
+    score: null, votes: null, format: 'ova', status: null, season: null, year: null, source: 'manga', minutes: null,
+    genres: [], tags: [], makers: [], writers: [], directors: [{ id: 'as6', name: 'Taro Neko' }],
+  };
+  await page.route('**/api/media/anime/1/related', (route) =>
+    route.fulfill({ json: { facts, relations: [card('2', '犬物語', { type: 'manga', relation: 'source' })], recommendations: [] } }));
+  const work = (id: string, name: string, role: string) => card(id, name, { year: 2020, roles: [role] });
+  await page.route('**/api/makers/as6?page=*', (route) => {
+    const isFirst = new URL(route.request().url()).searchParams.get('page') === '1';
+    const titles = isFirst ? [work('1', '猫物語', 'Director'), work('3', '鳥物語', 'Storyboard')] : [work('3', '鳥物語', 'Script')];
+    return route.fulfill({ json: { name: 'Taro Neko', original: '猫太郎', titles, hasMore: isFirst } });
+  });
+
+  await page.goto('/anime/1');
+  const details = page.getByLabel('Details', { exact: true });
+  await expect(details.getByRole('link', { name: 'Manga' })).toHaveAttribute('href', '/manga/2');
+  await details.getByRole('link', { name: 'Taro Neko' }).click();
+  await expect(page.getByRole('heading', { name: '猫太郎' })).toBeVisible();
+  await expect(page).toHaveTitle(/^猫太郎/);
+  await expect(page.getByRole('link', { name: 'AniList' })).toHaveAttribute('href', 'https://anilist.co/staff/6');
+  // The second page has another role of the same title.
+  const works = page.getByRole('list', { name: 'Titles' }).getByRole('listitem');
+  await expect(works).toHaveCount(2);
+  await expect(works.nth(1)).toContainText('Storyboard, Script');
+  await works.first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/anime\/1$/);
+
+  // Without internet, the page says it and offers another try.
+  await page.goto('/makers/p1');
+  await expect(page.getByRole('alert')).toContainText('did not answer');
 });

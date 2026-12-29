@@ -6,15 +6,12 @@ import { mediaTypeConfig } from '../../constants/mediaTypeConfig';
 import { useRelatedTitles } from '../../hooks/useRelatedTitles';
 import type { IMediaPage } from '../../types';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
-import { sourceScore, titleFacts } from '../../utils/titleFacts';
+import { BROWSED, sourceScore, titleFacts } from '../../utils/titleFacts';
 import { titleLinks } from '../../utils/titleLinks';
 import { numberWithCommas } from '../../utils/utils';
 import { buttonClass } from '../ui/buttons';
 import TitleTags from './TitleTags';
 import VnNextRoute from '../vn/VnNextRoute';
-
-/** The types that Browse can filter by genre and by tag. */
-const BROWSED = ['anime', 'manga', 'light-novel', 'vn', 'movie'];
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -27,7 +24,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /** The names, the genres, the facts, and the description of a title. */
 export default function TitleAbout({ media, children }: { media: IMediaPage; children: ReactNode }) {
-  const facts = useRelatedTitles(media.type, media.contentId).data?.facts;
+  const { facts, relations } = useRelatedTitles(media.type, media.contentId).data ?? {};
   const { label, icon: Icon } = mediaTypeConfig(media.type);
   const name = getMediaDisplayTitle(media);
   const { contentTitleRomaji, contentTitleEnglish } = media.title;
@@ -83,7 +80,13 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
             </span>
           </Fact>
         )}
-        {titleFacts(media, facts).map((fact) => <Fact key={fact.label} label={fact.label}>{fact.value}</Fact>)}
+        {titleFacts(media, facts, relations).map(({ label: fact, parts }) => (
+          <Fact key={fact} label={fact}>
+            {parts.map(({ text, to }, index) =>
+              to ? <Link key={index} to={to} className="link-hover text-primary">{text}</Link> : text
+            )}
+          </Fact>
+        ))}
       </dl>
 
       {media.type === 'vn' && <VnNextRoute mediaId={media.contentId} />}

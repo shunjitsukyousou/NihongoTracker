@@ -1470,9 +1470,25 @@ export interface ITitleFacts {
   minutes: number | null;
   genres: string[];
   tags: string[];
-  makers: string[];
-  writers: string[];
-  directors: string[];
+  makers: IMakerRef[];
+  writers: IMakerRef[];
+  directors: IMakerRef[];
+}
+
+/** A person or a studio. The ID opens `/makers/<id>`. */
+export interface IMakerRef {
+  id: string;
+  name: string;
+}
+
+export type IWork = IRelatedTitle & { year: number | null; roles: string[] };
+
+/** One page of the titles of a person or a studio. */
+export interface IWorks {
+  name: string;
+  original: string | null;
+  titles: IWork[];
+  hasMore: boolean;
 }
 
 export interface IRelatedTitlesResponse {

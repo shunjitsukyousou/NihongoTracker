@@ -1,10 +1,11 @@
 //! Visual novels and their characters from the VNDB Kana API.
 use std::collections::{HashMap, HashSet};
 
+use futures_util::future::try_join;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, facts, items, request, text, title, year, Failure, Related, Sources};
+use super::{description, facts, items, request, text, title, year, Failure, Related, Sources, Works};
 use crate::languages;
 use crate::makers;
 use crate::catalogue::{Entry, Source};
@@ -32,6 +33,10 @@ const FACT_FIELDS: &str = "released,devstatus,length_minutes,votecount,rating,ta
     tags.spoiler,tags.lie,developers.id,developers.name,staff.id,staff.name,staff.role";
 const SERIES_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,\
     relations.id,relations.relation,relations.relation_official";
+const WORK_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,staff.id,staff.role,\
+    staff.name,staff.original";
+/// The most titles in one page of a person or a developer.
+const WORKS: usize = 24;
 const SEARCH_RESULTS: usize = 20;
 pub const PAGE_SIZE: usize = 50;
 const CHARACTER_PAGE_SIZE: usize = 100;
@@ -174,6 +179,53 @@ pub fn related(vn: &Value) -> Related {
     });
     let facts = if vn.is_object() { facts_of(vn) } else { Value::Null };
     Related::new(relations.collect(), Vec::new(), facts)
+}
+
+/// The name of a role in the staff of a VN. The app calls the scenario writer a writer.
+fn staff_role(code: &str) -> &str {
+    match code {
+        "scenario" => "Writer",
+        "director" => "Director",
+        "chardesign" => "Character design",
+        "art" => "Art",
+        "music" => "Music",
+        "songs" => "Vocals",
+        "translator" => "Translator",
+        "editor" => "Editor",
+        "qa" => "Quality assurance",
+        other => other,
+    }
+}
+
+fn credits<'a>(vn: &'a Value, person: &'a str) -> impl Iterator<Item = &'a Value> {
+    items(&vn["staff"]).filter(move |member| member["id"] == person)
+}
+
+/// The different roles of a person in a VN. `staff` is any other work, so it shows only alone.
+fn roles_of(vn: &Value, person: &str) -> Vec<String> {
+    let mut roles: Vec<String> = Vec::new();
+    for role in credits(vn, person).filter_map(|credit| credit["role"].as_str()).filter(|role| *role != "staff") {
+        if !roles.iter().any(|known| known == staff_role(role)) {
+            roles.push(staff_role(role).into());
+        }
+    }
+    if roles.is_empty() && credits(vn, person).next().is_some() {
+        roles.push("Staff".into());
+    }
+    roles
+}
+
+/// The name that most VNs give a person. The main name of VNDB can be the real name behind a pen name.
+fn usual_name<'a>(vns: &[&'a Value], person: &'a str) -> Option<&'a Value> {
+    let mut names: Vec<(&Value, usize)> = Vec::new();
+    for credit in vns.iter().filter_map(|vn| credits(vn, person).next()) {
+        match names.iter_mut().find(|(known, _)| known["name"] == credit["name"]) {
+            Some((_, count)) => *count += 1,
+            None => names.push((credit, 1)),
+        }
+    }
+    // The first name wins when two have the same number of VNs.
+    names.into_iter().rev().max_by_key(|(_, count)| *count).map(|(credit, _)| credit)
 }
 
 /// Removes the formatting. The `[spoiler]` tags stay, so the page can hide these parts.
@@ -495,6 +547,40 @@ impl Sources {
         let fields = format!("{RELATION_FIELDS},{FACT_FIELDS}");
         let body = json!({ "filters": any_id(&[vn_id]), "fields": fields, "results": 1 });
         Ok(related(&self.vndb_query("vn", &body).await?["results"][0]))
+    }
+
+    /// The VNs of a person (`s5`) or a developer (`p5`). `None` means that VNDB does not know the ID.
+    pub async fn vndb_works(&self, id: &str, page: usize) -> std::result::Result<Option<Works>, Failure> {
+        let is_person = id.starts_with('s');
+        // One person can have several names, and only one is the main one.
+        let (path, wanted, field) = if is_person {
+            ("staff", json!(["and", ["id", "=", id], ["ismain", "=", 1]]), "staff")
+        } else {
+            ("producer", json!(["id", "=", id]), "developer")
+        };
+        let maker = json!({ "filters": wanted, "fields": "name,original" });
+        let vns = json!({
+            "filters": [field, "=", ["id", "=", id]], "fields": WORK_FIELDS,
+            "sort": "votecount", "reverse": true, "results": WORKS, "page": page,
+        });
+        let (maker, found) = try_join(self.vndb_query(path, &maker), self.vndb_query("vn", &vns)).await?;
+        let vns: Vec<&Value> = items(&found["results"]).collect();
+        let maker = usual_name(&vns, id).unwrap_or(&maker["results"][0]);
+        let Some(name) = text(maker, "name") else { return Ok(None) };
+        let ids: Vec<&str> = vns.iter().filter_map(|vn| vn["id"].as_str()).collect();
+        let adult = if ids.is_empty() { HashSet::new() } else { self.adult_vns(&ids).await? };
+        let title = |vn: &&Value| {
+            let mut item = card(&convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id))));
+            item["year"] = json!(year(text(vn, "released")));
+            item["roles"] = json!(roles_of(vn, id));
+            item
+        };
+        Ok(Some(Works {
+            name: name.into(),
+            original: text(maker, "original").map(String::from),
+            titles: vns.iter().map(title).collect(),
+            has_more: found["more"] == true,
+        }))
     }
 
     /// The characters of a VN. The main ones come first.
