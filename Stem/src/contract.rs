@@ -221,6 +221,14 @@ struct NewAttempt {
     date: Option<String>,
 }
 
+/// The first try of a number of a section, from a practice.
+#[derive(Serialize, TS)]
+struct FirstAttempt {
+    r#where: PlaceInput,
+    #[serde(flatten)]
+    attempt: NewAttempt,
+}
+
 #[derive(Default, Serialize, TS)]
 #[ts(optional_fields)]
 struct AttemptChange {
@@ -312,6 +320,7 @@ fn typescript() -> String {
     names("RESOURCE_STATUSES", "ResourceStatus", &RESOURCE_STATUSES);
     names("SECTION_STATUSES", "SectionStatus", &SECTION_STATUSES);
     names("WRONG_CAUSES", "WrongCause", &WRONG_CAUSES);
+    names("PRACTICE_SOURCES", "PracticeSource", &PRACTICE_SOURCES);
     names("PHOTO_KINDS", "PhotoKind", &PHOTO_KINDS);
     names("GOAL_METRICS", "GoalMetric", &GOAL_METRICS);
     names("GOAL_PERIODS", "GoalPeriod", &GOAL_PERIODS);
@@ -331,9 +340,9 @@ fn typescript() -> String {
     }
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillState, SkillView, TargetView, SkillSection, NextSkill, NextSkills, ExerciseCounts, LengthView, ResourceView, SectionView,
-        SectionMatch, ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
+        SectionMatch, ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, UntriedExercise, PracticeExercise, PracticeList, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HourStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, SkillChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
-        LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
+        LogRowInput, LogChange, LogsChange, NewAttempt, FirstAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
     );
     out
@@ -503,6 +512,12 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let change = AttemptChange { result: Some(Outcome::Wrong), seconds: Some(62), cause: text("misread") };
     let path = format!("/attempts/{}", answer["attempts"][1]["_id"].as_str().unwrap());
     has(&call(&app, "PATCH", &path, &change).await["attempts"][1], &change, &[]);
+
+    let attempt = NewAttempt { result: Outcome::Wrong, seconds: Some(63), cause: text("concept"), date: text("2026-12-04T10:00:00.000Z") };
+    let first_try = FirstAttempt { r#where: place(Some(12)), attempt };
+    let answer = call(&app, "POST", "/exercises", &first_try).await;
+    has(&answer, &first_try, &["result", "seconds", "cause", "date"]);
+    has(&answer["attempts"][0], &first_try.attempt, &[]);
 
     let change = SettingsChange { desired_retention: Some(0.85) };
     has(&call(&app, "PATCH", "/settings", &change).await, &change, &[]);
