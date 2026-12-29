@@ -118,6 +118,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - Progress and the automatic completion count only the logs of the current pass (`Log::pass`, `Passes`). A plan of the Immersion Planner keeps the pass of its start.
   - The recent logs (`GET /api/users/{name}/recentlogs`) give `episodesDone`, the episodes of the current pass, when the log belongs to it. The button that logs the same again needs it.
   - The logs complete a title and can open it again. A title that the owner completed by hand stays completed (`autoCompleteSuppressed`). A title without this mark also stays completed when its logs never reached its length.
+  - The finish has the date of the log that reached the length, not the day of the save, and none when this log has no known date. It moves when this log gets another date.
   - A repeat counts when it is finished. `finished` keeps the dates of the earlier passes, and Wrapped counts each date.
 - `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the old TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
@@ -270,7 +271,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 - `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log, the first finished title of each type, and each new level. It has no STEM moments.
 - Nothing is saved, because a changed log can move a moment.
-- A log without a date has no place in the order, but its XP counts before the first day. So the last level is the one of now. A finished title with only such logs is left out, because its finish date is the day of the save.
+- A log without a date has no place in the order, but its XP counts before the first day. So the last level is the one of now. A finished title with only such logs is left out, because an older version saved the day of the save as its finish date.
 
 ### Differences from the old TypeScript server
 
