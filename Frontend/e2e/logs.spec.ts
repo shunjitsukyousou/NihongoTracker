@@ -26,6 +26,69 @@ test('creates a log', async ({ page }) => {
   await expect(log).toContainText('XP');
 });
 
+test('gives a log the title that was chosen last', async ({ page }) => {
+  // The tests have no internet, so the answers of the source come from here.
+  const names: Record<string, string> = { '1': '猫の話', '2': '犬の話' };
+  const titles = Object.entries(names).map(([contentId, contentTitleNative]) => ({
+    contentId, type: 'manga', title: { contentTitleNative },
+  }));
+  await page.route('**/api/media/search?*', (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search') ?? '';
+    return route.fulfill({ json: titles.filter(({ title }) => title.contentTitleNative.includes(search)) });
+  });
+  const save = async (press: () => Promise<void>) => {
+    const saved = page.waitForResponse((answer) => answer.request().method() === 'POST' && new URL(answer.url()).pathname === '/api/logs');
+    await press();
+    const answer = await saved;
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return answer.request().postDataJSON();
+  };
+
+  const name = page.getByPlaceholder('Search for media...');
+  const pick = async (text: string, title: string) => {
+    await name.fill(text);
+    await page.getByRole('listitem').filter({ hasText: title }).click();
+    await expect(name).toHaveValue(title);
+  };
+  const open = async () => {
+    await page.goto('/log');
+    await page.getByRole('button', { name: 'Manga', exact: true }).click();
+    await page.getByPlaceholder('Number of pages').fill('20');
+  };
+  const create = () => save(() => page.locator('form').getByRole('button', { name: 'Create Log' }).click());
+
+  await open();
+  await pick('猫', '猫の話');
+  await pick('犬', '犬の話');
+  const second = await create();
+  expect([second.mediaId, second.pages]).toEqual(['2', 20]);
+
+  // A name without a choice makes a log with only this name.
+  await open();
+  await pick('猫', '猫の話');
+  await name.fill('鳥の話');
+  const typed = await create();
+  expect([typed.mediaId || null, typed.mediaTitle]).toEqual([null, '鳥の話']);
+
+  // The quick form has the same rule. It opens with the title of the page.
+  const search = page.getByPlaceholder('Search media...');
+  await page.route('**/api/media/multi-search?*', (route) => route.fulfill({ json: titles.slice(0, 1) }));
+  await page.goto('/check-up');
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await search.fill('猫の話');
+  await page.getByRole('button', { name: 'Log 猫の話' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Quick Log' }) });
+  await expect(form.getByPlaceholder('Description')).toHaveValue('猫の話');
+  await form.getByPlaceholder('Number of pages').fill('30');
+  await form.getByPlaceholder('Description').fill('犬');
+  await form.getByRole('listitem').filter({ hasText: '犬の話' }).click();
+  const quick = await save(() => form.getByRole('button', { name: 'Log', exact: true }).click());
+  expect([quick.mediaId, quick.pages]).toEqual(['2', 30]);
+});
+
 test('edits a log', async ({ page, request }) => {
   await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
   let form = await openEdit(page);
