@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpDown, ListPlus, NotebookPen, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
+import { ArrowUpDown, ListPlus, Network, NotebookPen, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import { addStemSectionsFn, deleteStemSectionFn, updateStemSectionFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
@@ -9,7 +9,8 @@ import Modal from '../../components/ui/Modal';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { accuracyText, minutesText, SECTION_STATUS_LABELS } from '../labels';
-import { useStemChange } from '../queries';
+import { useStemChange, useStemSkills } from '../queries';
+import { lowestSections } from '../sections';
 import type { TopicTree } from '../topicTree';
 import { useStartTimer } from '../useStartTimer';
 import { SECTION_STATUSES, type SectionStatus, type StemResourceDetail, type StemSection } from '../types';
@@ -40,6 +41,10 @@ export default function SectionList({
   const remove = useStemChange(deleteStemSectionFn);
   const { sections } = resource;
   const timer = useStartTimer();
+  const skills = useStemSkills(sections.length > 0);
+  const unmatched = skills.data
+    ? lowestSections(sections).filter((section) => !section.topics.some((topic) => skills.map.get(topic))).length
+    : 0;
 
   const askDelete = async (section: StemSection) => {
     const lower = sections.some((other) => other.parent === section._id);
@@ -57,6 +62,12 @@ export default function SectionList({
         </h2>
         {!ordering && sections.length > 0 && (
           <div className="flex flex-wrap gap-2">
+            {unmatched > 0 && (
+              <Button size="sm" onClick={() => navigate(`/stem/resources/${resource._id}/skills`)}>
+                <Network className="h-4 w-4" />
+                Match skills ({unmatched})
+              </Button>
+            )}
             {sections.length > 1 && (
               <Button size="sm" appearance="ghost" onClick={() => setOrdering(true)}>
                 <ArrowUpDown className="h-4 w-4" />

@@ -119,7 +119,7 @@ pub fn try_file(store: &Store) -> Result<String> {
     });
     let row = |(tried, index): (&Tried, usize)| {
         let attempt = tried.attempts[index];
-        let Exercise { place, topics, difficulty, unsure, retired, note, .. } = tried.exercise;
+        let Exercise { place, topics, unsure, retired, note, .. } = tried.exercise;
         let [subjects, topics] = topic_names(store, &tree, &tree.with_above(topics));
         let result = if attempt.result == Outcome::Right { "right" } else { "wrong" };
         let source = match tried.source(attempt) {
@@ -135,7 +135,7 @@ pub fn try_file(store: &Store) -> Result<String> {
             text(place.text.as_ref()),
             subjects,
             topics,
-            difficulty.to_string(),
+            text(tried.exercise.rating()),
             result.into(),
             source.into(),
             text(attempt.seconds),

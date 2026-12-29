@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::exercises::{self, Tried};
 use crate::input;
-use crate::model::{date_text, new_id, Length, Log, Resource, Section};
+use crate::model::{date_text, new_id, Length, Log, Pages, Resource, Section};
 use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
 use crate::xp;
@@ -37,7 +37,7 @@ fn section_not_found() -> Error {
     Error::new("stem.sectionNotFound", 404, "Section not found")
 }
 
-fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Resource> {
+pub fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Resource> {
     store.resources().get(id).filter(|resource| !resource.deleted).ok_or_else(not_found)
 }
 
@@ -82,7 +82,7 @@ fn ordered<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
 }
 
 /// The sections without the chapters that have sections.
-fn lowest<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
+pub fn lowest<'a>(store: &'a Store, resource: &str) -> Vec<&'a Section> {
     let sections = ordered(store, resource);
     let parents: BTreeSet<&str> = sections.iter().filter_map(|section| parent_of(store, section)).collect();
     sections.into_iter().filter(|section| !parents.contains(section.id.as_str())).collect()
@@ -105,7 +105,7 @@ pub fn section_places(store: &Store) -> BTreeMap<&str, usize> {
 
 /// The visible chapter of a section. A section of a deleted chapter has the first level. Two
 /// computers can move sections at the same time, so a chapter that is itself in a chapter is none.
-fn parent_of<'a>(store: &Store, section: &'a Section) -> Option<&'a str> {
+pub fn parent_of<'a>(store: &Store, section: &'a Section) -> Option<&'a str> {
     let id = section.parent.as_deref()?;
     let chapter = store.sections().get(id).filter(|chapter| !chapter.deleted && chapter.resource_id == section.resource_id)?;
     let has_parent = chapter.parent.as_ref().and_then(|id| store.sections().get(id)).is_some_and(|parent| !parent.deleted);
@@ -152,6 +152,13 @@ fn minutes<'a>(logs: impl Iterator<Item = &'a Log>) -> f64 {
     logs.filter_map(|log| log.minutes).sum()
 }
 
+/// The ranges of the topics that the section still has.
+fn ranges(tree: &Tree, section: &Section) -> BTreeMap<String, Pages> {
+    let topics = tree.ids_of_record(&section.topics);
+    let ranges = section.ranges.iter().filter_map(|(topic, range)| Some((tree.stands_for(topic)?.to_string(), *range)));
+    ranges.filter(|(topic, _)| topics.contains(topic)).collect()
+}
+
 fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> SectionView {
     let logs = store.logs().values().filter(|log| log.sections.contains(&section.id));
     let own: Vec<&Tried> =
@@ -166,6 +173,7 @@ fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) 
         topics: tree.ids_of_record(&section.topics),
         pages: section.pages,
         exercise_count: section.exercise_count,
+        ranges: ranges(tree, section),
         status: status_of(store, section).into(),
         minutes: minutes(logs),
         exercises: exercises::counts(own, section.exercise_count.or(highest), highest),
@@ -550,6 +558,7 @@ fn new_section(resource: &str, name: String, parent: Option<String>, order: i64)
         topics: Vec::new(),
         pages: None,
         exercise_count: None,
+        ranges: BTreeMap::new(),
         status: NOT_STARTED.into(),
         status_at: None,
         deleted: false,
@@ -572,6 +581,27 @@ fn read_parent(store: &Store, section: &Section, value: &Value) -> Result<Option
     Ok(Some(parent.id.clone()))
 }
 
+/// Reads the first and the last exercise of topics of the section.
+fn read_ranges(store: &Store, section: &Section, value: &Value) -> Result<BTreeMap<String, Pages>> {
+    let invalid = || Error::invalid("ranges");
+    let ranges: BTreeMap<String, Pages> = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
+    let is_valid = |range: &Pages| 1 <= range.from && range.from <= range.to && range.to <= exercises::MAX_NUMBER;
+    let topics = Tree::new(store.topics()).ids_of_record(&section.topics);
+    let valid = ranges.iter().all(|(topic, range)| topics.contains(topic) && is_valid(range));
+    valid.then_some(ranges).ok_or_else(invalid)
+}
+
+/// Sets the topics of many sections of a resource.
+pub fn set_topics(store: &mut Store, resource: &str, topics: &BTreeMap<String, Vec<String>>) -> Result<()> {
+    find(store, resource)?;
+    let changes = topics.iter().map(|(id, topics)| {
+        check_section(store, id, Some(resource))?;
+        Ok(Change::put(Section { topics: topics.clone(), ..find_section(store, id)?.clone() }))
+    });
+    let changes = changes.collect::<Result<Vec<Change>>>()?;
+    store.apply(changes)
+}
+
 fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<()> {
     if let Some(value) = body.get("name") {
         section.name = read_section_name(value)?;
@@ -587,6 +617,9 @@ fn change_section(store: &Store, section: &mut Section, body: &Value) -> Result<
     }
     if let Some(value) = body.get("exerciseCount") {
         section.exercise_count = input::whole(value, "exerciseCount", 0, exercises::MAX_NUMBER)?;
+    }
+    if let Some(value) = body.get("ranges") {
+        section.ranges = read_ranges(store, section, value)?;
     }
     if let Some(value) = body.get("status") {
         let status = input::choice(value, "status", &SECTION_STATUSES)?;

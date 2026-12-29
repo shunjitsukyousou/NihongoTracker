@@ -24,6 +24,7 @@ const MAPS: [(&str, &str); 1] = [("Math", include_str!("../maps/math.txt"))];
 /// A skill that the app brings.
 pub struct Skill {
     pub id: String,
+    pub key: &'static str,
     pub subject: &'static str,
     pub field: &'static str,
     pub name: &'static str,
@@ -48,7 +49,7 @@ fn read_map(subject: &'static str, map: &'static str) -> Vec<Skill> {
         let (Some(field), Some(key), Some(name)) = (field, parts.next(), parts.next()) else { continue };
         let needs = parts.next().unwrap_or_default().split(',').map(str::trim).filter(|key| !key.is_empty());
         let needs = needs.map(|key| id_of_key(subject, key)).collect();
-        skills.push(Skill { id: id_of_key(subject, key), subject, field, name, needs });
+        skills.push(Skill { id: id_of_key(subject, key), key, subject, field, name, needs });
     }
     skills
 }
@@ -87,7 +88,7 @@ pub struct SkillMap<'a> {
 }
 
 impl<'a> SkillMap<'a> {
-    fn new(store: &'a Store, tree: &Tree<'a>) -> Self {
+    pub fn new(store: &'a Store, tree: &Tree<'a>) -> Self {
         let recorded = recorded(store);
         let own: HashSet<&str> = all().map(|skill| skill.id.as_str()).collect();
         // Without its field, a skill of the app moves up to the second level and stays a skill.

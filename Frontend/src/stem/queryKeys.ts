@@ -10,6 +10,7 @@ export const stemKeys = {
   nextSkills: ['stem', 'nextSkills'],
   resources: ['stem', 'resources'],
   resource: (id: string) => ['stem', 'resource', id],
+  matches: (id: string) => ['stem', 'matches', id],
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],
   /** The same logs in pages, for a list that loads more. */
   logPages: (filter: StemLogFilter = {}) => ['stem', 'logPages', filter],

@@ -31,8 +31,6 @@ test('logs exercises, does one again, and edits the log', async ({ page, request
   await expect(page.getByRole('textbox', { name: 'Number of exercise 8' })).toBeVisible();
   await page.getByRole('button', { name: 'Result of exercise 3: right' }).click();
   await page.getByRole('button', { name: 'Result of exercise 5: right' }).click();
-  await page.getByRole('button', { name: 'Save log' }).click();
-  await expect(page.getByText('8 exercises need a difficulty: 1, 2, 3, 4, 5, 6, 7, 8.')).toBeVisible();
 
   // One rating for a range, and another one for a single row.
   await page.getByRole('checkbox', { name: 'Select exercise 1' }).click();

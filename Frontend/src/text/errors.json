@@ -322,7 +322,7 @@
   "stem": {
     "deletedLogNotFound": "These logs are not in the list anymore",
     "attemptNotFound": "This attempt no longer exists.",
-    "difficultyRequired": "Rate the difficulty of each exercise, from 1 to 5.",
+    "invalidDifficulty": "The difficulty must be from 1 to 5.",
     "exerciseExists": "Another exercise already has this number.",
     "exerciseNotFound": "Exercise not found.",
     "exerciseNumberRequired": "Enter the number of each exercise of the resource.",

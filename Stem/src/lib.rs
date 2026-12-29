@@ -15,6 +15,7 @@ mod input;
 mod insights;
 mod logs;
 mod mastery;
+mod matching;
 mod model;
 mod path;
 mod problems;

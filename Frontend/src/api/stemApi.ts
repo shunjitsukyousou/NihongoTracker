@@ -12,6 +12,7 @@ import type {
   LogsChange,
   NewAttempt,
   PhotoKind,
+  SectionMatch,
   ResourceChange,
   SectionChange,
   SettingsChange,
@@ -180,6 +181,15 @@ export async function addStemSectionsFn(resourceId: string, text: string) {
       { text }
     )
   ).data;
+}
+
+/** The suggested topics of the sections without a skill. */
+export async function getSectionMatchesFn(resourceId: string) {
+  return (await api.get<SectionMatch[]>(`stem/resources/${resourceId}/matches`)).data;
+}
+
+export async function saveSectionMatchesFn(resourceId: string, sections: SectionMatch[]) {
+  return (await api.put<StemResourceDetail>(`stem/resources/${resourceId}/matches`, { sections })).data;
 }
 
 /** Puts the sections in a new order. `sections` must have the IDs of all of them. */

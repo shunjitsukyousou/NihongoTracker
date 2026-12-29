@@ -41,6 +41,7 @@ names!(
     GoalMetric = "GoalMetric",
     GoalPeriod = "GoalPeriod",
     Shares = "Record<string, number>",
+    Ranges = "Record<string, Pages>",
 );
 
 /// The fields of a topic. A new topic needs `name`.
@@ -100,6 +101,9 @@ struct SectionChange {
     pages: Option<Pages>,
     #[ts(optional = nullable)]
     exercise_count: Option<i64>,
+    /// The first and the last exercise of topics that the section has.
+    #[ts(as = "Option<Ranges>", optional)]
+    ranges: Option<BTreeMap<String, Pages>>,
     #[ts(as = "Option<SectionStatus>", optional)]
     status: Option<String>,
 }
@@ -122,7 +126,8 @@ struct PlaceInput {
 struct ExerciseInput {
     r#where: Option<PlaceInput>,
     topics: Option<Vec<String>>,
-    #[ts(as = "Option<Rating>", optional)]
+    /// Null takes the rating away.
+    #[ts(as = "Option<Rating>", optional = nullable)]
     difficulty: Option<i64>,
     /// The weight of each subject. Null means even parts.
     #[ts(as = "Option<Shares>", optional = nullable)]
@@ -143,7 +148,7 @@ struct ExerciseChange {
     join: Option<bool>,
 }
 
-/// A row of a log. A new exercise needs `topics`, `difficulty`, and `result`. A row with `attemptId`
+/// A row of a log. A new exercise needs `topics` and `result`. A row with `attemptId`
 /// changes that attempt, and a row without it is a new one.
 #[derive(Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -326,7 +331,7 @@ fn typescript() -> String {
     }
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillState, SkillView, TargetView, SkillSection, NextSkill, NextSkills, ExerciseCounts, LengthView, ResourceView, SectionView,
-        ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
+        SectionMatch, ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HourStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, SkillChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
         LogRowInput, LogChange, LogsChange, NewAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
@@ -422,6 +427,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
         topics: Some(vec![second.clone()]),
         pages: Some(Pages { from: 3, to: 9 }),
         exercise_count: Some(20),
+        ranges: Some(BTreeMap::from([(second.clone(), Pages { from: 1, to: 12 })])),
         status: text("done"),
     };
     let answer = call(&app, "POST", &format!("/resources/{book}/sections"), &section).await;

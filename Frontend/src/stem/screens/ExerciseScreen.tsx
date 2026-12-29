@@ -113,7 +113,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
           />
         </div>
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          Difficulty {exercise.difficulty} of 5
+          {exercise.difficulty ? `Difficulty ${exercise.difficulty} of 5` : 'No difficulty'}
           {exercise.unsure && (
             <span className="badge badge-warning badge-soft badge-sm">Unsure</span>
           )}

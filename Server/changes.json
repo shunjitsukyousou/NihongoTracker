@@ -4,6 +4,10 @@
     "changes": [
       "Each Math skill of STEM shows how well you can do it (learning, solid, or fading), and why.",
       "Set a STEM skill or a field as a target. The STEM page then shows what to fix first and what you are ready to start.",
+      "Match skills on the page of a STEM book suggests the skills of its sections from their names, in English, Portuguese, or Chinese.",
+      "Log STEM exercises with one line, such as \"1 to 20, wrong: 4, 7, 13\".",
+      "The difficulty of a STEM exercise is optional. Without one, the exercise counts as 3.",
+      "A STEM section with more than one topic can give each topic its range of exercises.",
       "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only."
     ]
   },
