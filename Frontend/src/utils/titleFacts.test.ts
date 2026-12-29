@@ -50,6 +50,12 @@ describe('the links of the facts', () => {
     });
   });
 
+  it('shows the names of an older answer as text', () => {
+    const facts = { ...NONE, directors: ['B', 'C'] as unknown as ITitleFacts['directors'] };
+    expect(shown(title({ type: 'anime' }), facts)).toEqual({ Director: 'B, C' });
+    expect(links(title({ type: 'anime' }), facts)).toEqual({ Director: [] });
+  });
+
   it('opens the authors of a book, and not the ones of free reading', () => {
     expect(links(title({ type: 'book', authors: ['猫'], releaseYear: 2020 }), null)).toEqual({
       Released: [], Author: [{ text: '猫', to: `/makers/${encodeURIComponent('author:猫')}` }],

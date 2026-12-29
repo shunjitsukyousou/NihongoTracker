@@ -47,8 +47,11 @@ const STATUSES: Record<string, string> = {
 const count = (value: number | null | undefined) => (value ? value.toLocaleString('en-US') : '');
 const plain = (text: string): FactPart[] => (text ? [{ text }] : []);
 
-function makers(list: IMakerRef[] | undefined): FactPart[] {
-  const links = (list ?? []).slice(0, 3).map(({ id, name }) => ({ text: name, to: makerPath(id) }));
+/** An answer that the computer kept from an older version has only the names. */
+function makers(list: (IMakerRef | string)[] | undefined): FactPart[] {
+  const links = (list ?? []).slice(0, 3).map((maker): FactPart =>
+    typeof maker === 'string' ? { text: maker } : { text: maker.name, to: makerPath(maker.id) },
+  );
   return links.flatMap((link, index) => (index > 0 ? [{ text: ', ' }, link] : [link]));
 }
 
