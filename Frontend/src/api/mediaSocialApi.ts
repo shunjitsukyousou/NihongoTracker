@@ -4,6 +4,7 @@ import {
   ILevelRecommendationsResponse,
   IRelatedTitlesResponse,
   ITasteRecommendationsResponse,
+  IWorks,
   TasteRecommendationFilters,
   TasteRecommendationType,
   LevelRecommendationCategory,
@@ -84,6 +85,11 @@ export async function getRelatedTitlesFn(
   const { data } = await api.get<IRelatedTitlesResponse>(
     `/media/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}/related`
   );
+  return data;
+}
+
+export async function getWorksFn(makerId: string, page: number): Promise<IWorks> {
+  const { data } = await api.get<IWorks>(`/makers/${encodeURIComponent(makerId)}`, { params: { page } });
   return data;
 }
 

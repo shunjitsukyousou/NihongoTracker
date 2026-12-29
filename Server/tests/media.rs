@@ -200,8 +200,8 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     assert_eq!(found["recommendations"][0]["votes"], 40);
     assert_eq!(found["facts"], json!({
         "score": 82.0, "votes": null, "format": "tv", "status": "finished", "season": "summer", "year": 2020,
-        "source": "light_novel", "minutes": null, "genres": ["Drama"], "tags": ["Cats"], "makers": ["Neko Studio"],
-        "directors": ["Taro Neko"], "writers": [],
+        "source": "light_novel", "minutes": null, "genres": ["Drama"], "tags": ["Cats"],
+        "makers": [{ "id": "ast5", "name": "Neko Studio" }], "directors": [{ "id": "as6", "name": "Taro Neko" }], "writers": [],
     }), "a spoiler does not show");
     // The user has the movie as an anime.
     let movie = json!({ "type": "anime", "episodes": 1, "mediaId": "30", "mediaData": { "contentTitleNative": "猫の映画" } });
@@ -217,7 +217,8 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     assert_eq!(found["recommendations"], json!([]));
     assert_eq!(found["facts"], json!({
         "score": 75.5, "votes": 100, "format": null, "status": "finished", "season": null, "year": 2004,
-        "source": null, "minutes": 3000, "genres": ["Drama"], "tags": ["Cats"], "makers": ["Neko Soft"],
+        "source": null, "minutes": 3000, "genres": ["Drama"], "tags": ["Cats"],
+        "makers": [{ "id": "p1", "name": "Neko Soft" }],
         "directors": [], "writers": [],
     }));
 
@@ -228,6 +229,46 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     assert_eq!(get(&app, "/media/movie/jiten-70/related").await, nothing);
     let failed = error(&app, "GET", "/media/manga/20/related", json!({})).await;
     assert_eq!(failed, (502, "media.sourceUnavailable".into()));
+}
+
+#[tokio::test]
+async fn shows_the_works_of_a_maker() {
+    let (sources, app) = online().await;
+    let roles_of = |found: &Value| found["titles"].as_array().unwrap().iter().map(|title| title["roles"].clone()).collect::<Vec<_>>();
+
+    // The page shows the name of the credits, and not the real name.
+    let writer = get(&app, "/makers/s5").await;
+    assert_eq!((&writer["original"], roles_of(&writer)), (&json!("猫太郎"), vec![json!(["Writer", "Director"])]));
+    assert_eq!((&writer["titles"][0]["contentId"], &writer["titles"][0]["year"]), (&json!("v1"), &json!(2004)));
+    assert_eq!(get(&app, "/makers/p1").await["name"], "Neko Soft");
+
+    let person = get(&app, "/makers/as6").await;
+    assert_eq!((&person["name"], &person["original"], &person["hasMore"]), (&json!("Taro Neko"), &json!("猫太郎"), &json!(true)));
+    assert_eq!(roles_of(&person), [json!(["Director"]), json!(["Script (eps 1-3)"]), json!(["Director"])]);
+    assert_eq!(ids(&person["titles"], "contentId"), ["1", "1", "60"], "a music video is no title of the app");
+    let form = "--x\r\ncontent-disposition: form-data; name=\"hideAdultFromSearch\"\r\n\r\ntrue\r\n--x--\r\n";
+    let request = Request::put("/api/users").header("content-type", "multipart/form-data; boundary=x");
+    crate::common::send(&app, request.body(form.into()).unwrap()).await;
+    assert_eq!(ids(&get(&app, "/makers/as6").await["titles"], "contentId"), ["1", "1"], "the settings hide adult titles");
+    assert_eq!((&person["titles"][0]["type"], &person["titles"][0]["year"]), (&json!("anime"), &json!(2020)));
+    let second = get(&app, "/makers/as6?page=2").await;
+    assert_eq!((ids(&second["titles"], "type"), &second["hasMore"]), (vec!["movie".to_string()], &json!(false)));
+    let studio = get(&app, "/makers/ast5").await;
+    assert_eq!((&studio["name"], &studio["original"], roles_of(&studio)), (&json!("Neko Studio"), &Value::Null, vec![json!([])]));
+
+    // Open Library answers first without a key.
+    sources.take("");
+    let author = get(&app, "/makers/author:%E7%8C%AB%E7%94%B0").await;
+    assert_eq!((&author["name"], ids(&author["titles"], "contentId")), (&json!("猫田"), vec!["olib-OL5W".to_string()]));
+    get(&app, "/makers/author:%E7%8C%AB%E7%94%B0").await;
+    assert_eq!(sources.take("/open/"), 1, "the server keeps the answer");
+
+    let unknown = (404, "media.makerNotFound".to_string());
+    for id in ["as7", "ast7", "s7", "v1", "author:"] {
+        assert_eq!(error(&app, "GET", &format!("/makers/{id}"), json!({})).await, unknown, "{id}");
+    }
+    sources.set_down(true);
+    assert_eq!(error(&app, "GET", "/makers/as8", json!({})).await, (502, "media.sourceUnavailable".into()));
 }
 
 #[tokio::test]

@@ -28,10 +28,35 @@ const VOICED_THERE: [&str; 2] = ["anime", "movie"];
 pub const OF_CHARACTER: [&str; 6] = ["characterId", "name", "original", "image", "isAdultImage", "spoiler"];
 const MAX_MAKERS: usize = 100;
 const MAX_TITLES: usize = 30;
+const MAX_NAME: usize = 200;
 
 /// Someone who made a title, in one role.
 pub fn maker(role: &str, id: &str, name: &str, original: Option<&str>) -> Value {
     json!({ "role": role, "id": id, "name": name, "original": original.filter(|text| !text.is_empty()) })
+}
+
+/// A maker whose other works a source can give.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Id<'a> {
+    AnilistStaff(u32),
+    AnilistStudio(u32),
+    /// A person (`s5`) or a developer (`p5`).
+    Vndb(&'a str),
+    /// The sources of books give only the names of the authors.
+    Author(&'a str),
+}
+
+impl<'a> Id<'a> {
+    pub fn parse(id: &'a str) -> Option<Self> {
+        let number = |prefix: &str| id.strip_prefix(prefix)?.parse().ok();
+        if let Some(name) = id.strip_prefix("author:") {
+            let name = name.trim();
+            return (!name.is_empty() && name.chars().count() <= MAX_NAME).then_some(Self::Author(name));
+        }
+        let studio = number("ast").map(Self::AnilistStudio);
+        let is_vndb = number("s").or(number("p")).is_some();
+        studio.or(number("as").map(Self::AnilistStaff)).or(is_vndb.then_some(Self::Vndb(id)))
+    }
 }
 
 /// Puts a maker into the list of a title, one time for each role. A voice actor can have several
@@ -318,4 +343,20 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
     let waiting = times.keys().filter(|(kind, id)| has_source(kind, id) && !is_complete(store, kind, id));
     report["waiting"] = json!(waiting.count());
     report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Id;
+
+    #[test]
+    fn reads_the_ids_of_makers() {
+        assert_eq!(Id::parse("as9"), Some(Id::AnilistStaff(9)));
+        assert_eq!(Id::parse("ast5"), Some(Id::AnilistStudio(5)));
+        assert_eq!((Id::parse("s2"), Id::parse("p24")), (Some(Id::Vndb("s2")), Some(Id::Vndb("p24"))));
+        assert_eq!(Id::parse("author:夏目 漱石"), Some(Id::Author("夏目 漱石")));
+        for id in ["", "s", "as", "v1", "s1x", "author: ", "5"] {
+            assert_eq!(Id::parse(id), None, "{id}");
+        }
+    }
 }

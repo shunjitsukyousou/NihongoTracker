@@ -5,7 +5,7 @@ use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
 use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
-use super::{description, facts, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources};
+use super::{description, facts, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources, Works};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
@@ -78,6 +78,9 @@ fragment card on Media {
   isAdult
   countryOfOrigin
 }";
+
+/// The most titles in one page of a person or a studio.
+const WORKS: usize = 25;
 
 /// One list has at most 25 characters, so the request asks for some pages of it.
 const CHARACTER_PAGES: usize = 4;
@@ -296,6 +299,25 @@ pub fn related(media: &Value) -> Related {
     });
     let facts = if media.is_object() { facts_of(media) } else { Value::Null };
     Related::new(relations.collect(), recommendations.collect(), facts)
+}
+
+/// The titles of a person or a studio, from the field `list`. Music videos are no titles of the app.
+fn works(maker: &Value, list: &str) -> Works {
+    let titles = items(&maker[list]["edges"]).filter(|edge| edge["node"].is_object() && edge["node"]["format"] != "MUSIC");
+    let title = |edge: &Value| {
+        let mut item = linked(&edge["node"]);
+        item["year"] = edge["node"]["startDate"]["year"].clone();
+        item["roles"] = text(edge, "staffRole").into_iter().collect();
+        item
+    };
+    // The name of a studio is a text, and a person has several names.
+    let name = maker["name"].as_str().or(text(&maker["name"], "full")).unwrap_or_default().to_string();
+    Works {
+        original: text(&maker["name"], "native").map(str::trim).filter(|original| *original != name).map(String::from),
+        name,
+        titles: titles.map(title).collect(),
+        has_more: maker[list]["pageInfo"]["hasNextPage"] == true,
+    }
 }
 
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
@@ -561,6 +583,39 @@ impl Sources {
         let query = format!("{RELATED_QUERY}{CARD}\nfragment taste on Media {{{TASTE_FIELDS}\n}}");
         let data = self.graphql(&query, json!({ "ids": [id] })).await?;
         Ok(related(&data["Page"]["media"][0]))
+    }
+
+    /// The titles that a person worked on. `None` means that AniList does not know the ID.
+    pub async fn anilist_staff_works(&self, id: u32, page: usize) -> std::result::Result<Option<Works>, Failure> {
+        self.anilist_works("Staff", "name { full native }", "staffMedia", "", "staffRole", id, page).await
+    }
+
+    /// The titles that a studio made as the main one.
+    pub async fn anilist_studio_works(&self, id: u32, page: usize) -> std::result::Result<Option<Works>, Failure> {
+        self.anilist_works("Studio", "name", "media", "isMain: true, ", "", id, page).await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn anilist_works(
+        &self,
+        maker: &str,
+        name: &str,
+        list: &str,
+        filter: &str,
+        role: &str,
+        id: u32,
+        page: usize,
+    ) -> std::result::Result<Option<Works>, Failure> {
+        let query = format!(
+            "query ($id: Int, $page: Int) {{ {maker}(id: $id) {{ {name}
+  {list}({filter}sort: [POPULARITY_DESC, ID], page: $page, perPage: {WORKS}) {{
+    pageInfo {{ hasNextPage }} edges {{ {role} node {{ ...card startDate {{ year }} }} }} }} }} }}{CARD}"
+        );
+        let found = match self.graphql(&query, json!({ "id": id, "page": page })).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => Value::Null,
+            answer => answer?[maker].take(),
+        };
+        Ok(found.is_object().then(|| works(&found, list)))
     }
 
     async fn anilist(&self, query: &str, variables: Value) -> Result<Vec<Value>> {

@@ -811,6 +811,7 @@ fn api() -> Router<App> {
         .route("/own-titles", post(media::add_own_title))
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
+        .route("/makers/{id}", get(media::works))
         .route("/media/{type}/{id}/voices", get(media::voices))
         .route("/media/{type}/{id}/characters", get(media::characters))
         .route("/media/{type}/{id}/characters/{character}/favorite", put(media::pin_character))

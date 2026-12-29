@@ -112,6 +112,7 @@
     "typeRequired": "A log type is required"
   },
   "media": {
+    "makerNotFound": "AniList and VNDB do not know this name",
     "notFound": "Media not found",
     "coverNotKept": "This cover is not on the computer",
     "imageFailed": "That image could not be loaded",

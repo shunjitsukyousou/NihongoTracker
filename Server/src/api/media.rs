@@ -24,6 +24,7 @@ use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
 use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, up_next, uploads, user};
+use crate::user::hides_adult;
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -33,6 +34,7 @@ const FOUND: [&str; 20] = [
 ];
 const MAX_LENGTH_LOOKUPS: usize = 40;
 const LENGTH_LOOKUPS_AT_ONCE: usize = 4;
+const MAX_WORK_PAGE: usize = 200;
 
 fn not_found() -> ApiError {
     ApiError::new("media.notFound", 404, "Media not found")
@@ -367,6 +369,25 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+/// The titles of a person or a studio, for the names on the page of a title.
+pub async fn works(State(app): State<App>, Path(id): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let page = Params::new(query).count("page", 1).clamp(1, MAX_WORK_PAGE);
+    let languages = languages::of_user(&app.store());
+    let works = app.library.works(&id, page, &languages).await?;
+    let works = works.ok_or_else(|| ApiError::new("media.makerNotFound", 404, "AniList and VNDB do not know this name"))?;
+    let store = app.store();
+    let hides_adult = hides_adult(&store);
+    let mut answer = json!(*works);
+    if let Some(titles) = answer["titles"].as_array_mut() {
+        titles.retain(|title| !(hides_adult && title["isAdult"] == true));
+        for title in titles {
+            series::own_type(&store, title);
+            covers::apply_to_card(&store, title);
+        }
+    }
+    Ok(Json(answer))
 }
 
 pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {

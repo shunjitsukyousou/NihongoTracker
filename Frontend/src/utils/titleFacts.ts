@@ -1,10 +1,29 @@
 import { languageName } from './immersionLanguages';
-import type { IMediaPage, ITitleFacts } from '../types';
+import { authorId, makerPath } from './makers';
+import type { IMakerRef, IMediaPage, IRelatedTitlesResponse, ITitleFacts } from '../types';
+
+/** A piece of a text. With `to`, it is a link. */
+export interface FactPart {
+  text: string;
+  to?: string;
+}
 
 export interface FactRow {
   label: string;
-  value: string;
+  /** The parts make one text. */
+  parts: FactPart[];
 }
+
+/** The types that Browse can filter by genre, by tag, and by year. */
+export const BROWSED = ['anime', 'manga', 'light-novel', 'vn', 'movie'];
+
+/** The type of the title for a source of AniList. The app cannot find the other sources there. */
+const SOURCE_TYPES: Record<string, IMediaPage['type']> = {
+  manga: 'manga',
+  light_novel: 'light-novel',
+  web_novel: 'light-novel',
+  novel: 'light-novel',
+};
 
 /** The codes of AniList. The app has pages of their own for manga, novels, and movies. */
 const FORMATS: Record<string, string> = {
@@ -26,7 +45,18 @@ const STATUSES: Record<string, string> = {
 };
 
 const count = (value: number | null | undefined) => (value ? value.toLocaleString('en-US') : '');
-const names = (list: string[] | null | undefined, most = 3) => (list ?? []).slice(0, most).join(', ');
+const plain = (text: string): FactPart[] => (text ? [{ text }] : []);
+
+function makers(list: IMakerRef[] | undefined): FactPart[] {
+  const links = (list ?? []).slice(0, 3).map(({ id, name }) => ({ text: name, to: makerPath(id) }));
+  return links.flatMap((link, index) => (index > 0 ? [{ text: ', ' }, link] : [link]));
+}
+
+/** The saved authors have no ID. The one of free reading can be the name of a site. */
+function authors({ type, authors: saved }: IMediaPage, facts: ITitleFacts | null | undefined): FactPart[] {
+  if (!saved?.length) return makers(facts?.writers);
+  return type === 'book' ? makers(saved.map((name) => ({ id: authorId(name), name }))) : plain(saved.slice(0, 3).join(', '));
+}
 
 /** Such as `light_novel` to "Light novel". */
 function words(code: string | null | undefined): string {
@@ -40,11 +70,24 @@ function duration(minutes: number | null | undefined): string {
   return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ');
 }
 
-function released(media: IMediaPage, facts: ITitleFacts | null | undefined): string {
+function released(media: IMediaPage, facts: ITitleFacts | null | undefined): FactPart[] {
   const start = media.airingStartDate ?? media.publishedDate;
   const year = facts?.year ?? (start ? new Date(start).getUTCFullYear() : media.releaseYear);
-  if (!year) return '';
-  return facts?.season ? `${words(facts.season)} ${year}` : String(year);
+  if (!year) return [];
+  const { type } = media;
+  const to = BROWSED.includes(type) ? `/browse?${new URLSearchParams({ types: type, year: String(year) })}` : undefined;
+  // Browse has no seasons, so only the year is a link.
+  return [...plain(facts?.season ? `${words(facts.season)} ` : ''), { text: String(year), to }];
+}
+
+/** The kind of the source, with a link when the relations have one title of this kind as the source. */
+function basedOn(facts: ITitleFacts | null | undefined, relations: IRelatedTitlesResponse['relations']): FactPart[] {
+  // A light novel is often its own source, which says nothing.
+  if (!facts?.source || facts.source === 'original') return [];
+  const type = SOURCE_TYPES[facts.source];
+  const sources = relations.filter((other) => other.relation === 'source' && other.type === type);
+  const to = sources.length === 1 ? `/${sources[0].type}/${encodeURIComponent(sources[0].contentId)}` : undefined;
+  return [{ text: words(facts.source), to }];
 }
 
 /** Such as "8.2 / 10", from the 0 to 100 of the sources. */
@@ -53,12 +96,16 @@ export function sourceScore(facts: ITitleFacts | null | undefined): string {
 }
 
 /** The facts of a title that somebody knows, in the order of the page. */
-export function titleFacts(media: IMediaPage, facts: ITitleFacts | null | undefined): FactRow[] {
+export function titleFacts(
+  media: IMediaPage,
+  facts: ITitleFacts | null | undefined,
+  relations: IRelatedTitlesResponse['relations'] = [],
+): FactRow[] {
   const { type } = media;
   const isWatched = type === 'anime' || type === 'movie' || type === 'tv show';
   const isAnime = type === 'anime';
   const characters = media.jiten?.mainDeck.characterCount || media.characters;
-  const rows: [string, string][] = [
+  const rows: [string, string | FactPart[]][] = [
     ['Format', isAnime ? (FORMATS[facts?.format ?? ''] ?? '') : ''],
     ['Released', released(media, facts)],
     ['Status', STATUSES[facts?.status ?? ''] ?? ''],
@@ -70,13 +117,14 @@ export function titleFacts(media: IMediaPage, facts: ITitleFacts | null | undefi
     ['Pages', count(media.pageCount)],
     ['Characters', count(characters)],
     ['Usual length', type === 'vn' ? duration(facts?.minutes && Math.round(facts.minutes / 60) * 60) : ''],
-    [isWatched ? 'Studio' : 'Developer', names(facts?.makers)],
-    ['Director', names(facts?.directors)],
-    [isWatched || type === 'vn' ? 'Writer' : 'Author', names(media.authors?.length ? media.authors : facts?.writers)],
-    // A light novel is often its own source, which says nothing.
-    ['Based on', isWatched && facts?.source !== 'original' ? words(facts?.source) : ''],
-    ['Platforms', names(media.platforms, 5)],
+    [isWatched ? 'Studio' : 'Developer', makers(facts?.makers)],
+    ['Director', makers(facts?.directors)],
+    [isWatched || type === 'vn' ? 'Writer' : 'Author', authors(media, facts)],
+    ['Based on', isWatched ? basedOn(facts, relations) : ''],
+    ['Platforms', (media.platforms ?? []).slice(0, 5).join(', ')],
     ['Language', media.originalLanguage ? languageName(media.originalLanguage) : ''],
   ];
-  return rows.filter(([, value]) => value).map(([label, value]) => ({ label, value }));
+  return rows
+    .map(([label, value]) => ({ label, parts: typeof value === 'string' ? plain(value) : value }))
+    .filter(({ parts }) => parts.length > 0);
 }
