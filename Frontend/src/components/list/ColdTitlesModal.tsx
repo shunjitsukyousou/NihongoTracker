@@ -59,7 +59,7 @@ export default function ColdTitlesModal({ open, onClose, titles }: { open: boole
                   </Link>
                   <p className="text-sm text-base-content/70">
                     {MEDIA_TYPE_LABELS[media.type]}
-                    {media.lastLogDate ? `, last log ${formatRelativeDate(media.lastLogDate)}` : ', no logs'}
+                    {media.lastLogDate ? `, last log ${formatRelativeDate(media.lastLogDate)}` : media.logCount ? '' : ', no logs'}
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {CHOICES.map(({ action, label }) => (

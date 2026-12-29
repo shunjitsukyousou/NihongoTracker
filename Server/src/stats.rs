@@ -137,7 +137,7 @@ pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTim
 pub fn of_title(store: &Store, rule: DayRule, kind: &str, media_id: &str, now: DateTime<Utc>) -> Value {
     let is_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(media_id);
     let mut totals = periods(store, rule, now, is_title);
-    let dates = || store.logs().filter(|log| is_title(log)).map(|log| log.date);
+    let dates = || store.logs().filter(|log| is_title(log)).filter_map(Log::known_date);
     totals["total"]["firstLogDate"] = json!(dates().min().map(|date| date_text(&date)));
     totals["total"]["lastLogDate"] = json!(dates().max().map(|date| date_text(&date)));
     totals["mediaId"] = json!(media_id);

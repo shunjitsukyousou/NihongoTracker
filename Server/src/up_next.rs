@@ -76,7 +76,7 @@ fn finished(store: &Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, &Value)
         let is_own = |log: &&crate::log::Log| {
             status["type"] == log.kind.as_str() && status["mediaId"].as_str() == log.media_id.as_deref() && passes.has_current(log)
         };
-        chosen || store.logs().filter(is_own).map(|log| log.date).min().is_some_and(|first| first > date)
+        chosen || store.logs().filter(is_own).filter_map(|log| log.known_date()).min().is_some_and(|first| first > date)
     };
     let is_other_started = statuses().filter(|status| status["status"] == "in_progress").any(|status| has_started(&status));
     (!is_other_started).then_some((date, title))

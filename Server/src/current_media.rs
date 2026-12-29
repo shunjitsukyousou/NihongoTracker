@@ -62,9 +62,9 @@ pub fn candidates(store: &Store, now: DateTime<Utc>) -> Vec<Candidate> {
     for log in store.logs().filter(|log| TYPES.contains(&log.kind.as_str())) {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
         let key = (log.kind.clone(), id.to_string());
-        if log.date >= since && log.date <= now {
-            let newest = last.entry(key.clone()).or_insert(log.date);
-            *newest = (*newest).max(log.date);
+        if let Some(date) = log.known_date().filter(|date| (since..=now).contains(date)) {
+            let newest = last.entry(key.clone()).or_insert(date);
+            *newest = (*newest).max(date);
         }
         if !passes.has_current(log) {
             continue;

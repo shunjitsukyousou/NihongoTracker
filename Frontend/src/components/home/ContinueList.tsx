@@ -22,6 +22,7 @@ import type { ILog, IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { logLanguage } from '../../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import { placeInTime } from '../../utils/logTimes';
 import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
@@ -111,7 +112,8 @@ export default function ContinueList() {
     // Logs of a playlist have the channel as their title, and the channel is not what the user watched.
     const logs = (hasLanguages ? (recent.data ?? []) : []).filter((log) => log.media?.contentId && !log.playlistBatchId);
     const { items } = mixLogs(
-      { items: logs, dateOf: (log) => log.date, hasMore: false },
+      // The server puts the logs without a known date last.
+      { items: logs, dateOf: (log) => new Date(placeInTime(log)), hasMore: false },
       {
         items: hasStem ? activeResources(resources.data ?? [], limit) : [],
         dateOf: (resource) => resource.lastLogAt ?? resource.createdAt,
@@ -243,7 +245,7 @@ function TitleCard({
       lang={titleLang(media)}
       to={`/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`}
       kind={MEDIA_TYPE_LABELS[media.type]}
-      last={[amountText(log), formatRelativeDate(log.date)].filter(Boolean).join(', ')}
+      last={[amountText(log), log.unknownDate ? 'unknown date' : formatRelativeDate(log.date)].filter(Boolean).join(', ')}
       menu={
         <ActionMenu
           label={`Options for ${title}`}

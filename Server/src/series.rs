@@ -170,7 +170,7 @@ struct Sum<'a> {
 impl Sum<'_> {
     fn report(&self) -> Value {
         let total = |amount: fn(&Log) -> Option<f64>| self.logs.iter().filter_map(|log| amount(log)).sum::<f64>() as i64;
-        let dates = || self.logs.iter().map(|log| log.date);
+        let dates = || self.logs.iter().filter_map(|log| log.known_date());
         json!({
             "logs": self.logs.len(),
             "minutes": self.logs.iter().map(|log| minutes(log)).sum::<f64>().round() as i64,
