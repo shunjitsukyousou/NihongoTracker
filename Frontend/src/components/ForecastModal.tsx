@@ -29,7 +29,7 @@ import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 type InitialMedia = Pick<
   IMediaDocument,
-  'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'
+  'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'trackLanguage'
 >;
 
 function tomorrow(): string {
@@ -172,6 +172,7 @@ export default function ForecastModal({
       return createImmersionForecastFn({
         mediaId: selected.contentId,
         mediaType: selected.type,
+        language: selected.trackLanguage,
         targetDate,
         metric: targetMetric,
         targetTotal: manualTotal.trim() ? Number(manualTotal) : undefined,
@@ -208,6 +209,7 @@ export default function ForecastModal({
     previewMutation.mutate({
       mediaId,
       mediaType,
+      language: forecast ? forecast.language : selected?.trackLanguage,
       targetDate,
       metric: targetMetric,
       targetTotal: manualTotal.trim() ? Number(manualTotal) : undefined,

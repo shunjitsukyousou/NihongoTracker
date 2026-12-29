@@ -11,6 +11,7 @@ use crate::media;
 use crate::stats::{minutes, number};
 use crate::status::{self, LISTED};
 use crate::store::{Kind, Store};
+use crate::tracks;
 use crate::xp::round;
 
 const WINDOW_DAYS: i64 = 90;
@@ -37,10 +38,13 @@ fn speed<'a>(logs: impl Iterator<Item = &'a Log>) -> Option<(f64, f64)> {
 }
 
 fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
-    // The amounts are the progress, so a repeat starts them again.
+    // The amounts are the progress, so a repeat and another language start them again.
     let pass = status::pass_of(Some(status));
+    let is_current = |log: &&&Log| {
+        log.pass() >= pass && tracks::language(status).is_none_or(|code| languages::of_log(log) == code)
+    };
     let sum = |value: fn(&Log) -> Option<f64>| {
-        number(logs.iter().filter(|log| log.pass() >= pass).filter_map(|log| value(log)).sum())
+        number(logs.iter().filter(is_current).filter_map(|log| value(log)).sum())
     };
     let mut entry = media.clone();
     if let (Some(first), Some(last)) = (logs.iter().map(|log| log.date).min(), logs.iter().map(|log| log.date).max()) {
@@ -89,8 +93,9 @@ pub fn list(store: &Store, filter: &str) -> Value {
             .iter()
             .filter(|((found, _), _)| *found == kind)
             .filter_map(|((_, id), logs)| {
-                let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).unwrap_or(&Value::Null);
-                let mut entry = entry(store.known(id, kind)?, status, logs);
+                let saved = store.document(Kind::MediaStatus, &status::key(kind, id));
+                let status = saved.map_or(Value::Null, |status| tracks::open(status, logs));
+                let mut entry = entry(store.known(id, kind)?, &status, logs);
                 entry["originalLanguage"] = json!(languages::to_show(store, kind, id));
                 let shown = status["hiddenFromList"] != true
                     && matches(filter, entry["mediaStatus"].as_str(), entry["isCompleted"] == true);

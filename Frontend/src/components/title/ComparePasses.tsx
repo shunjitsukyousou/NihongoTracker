@@ -2,21 +2,25 @@ import { Repeat } from 'lucide-react';
 import { useTimezone } from '../../hooks/useTimezone';
 import type { ILog, IMediaDocument } from '../../types';
 import { plural } from '../../utils/plural';
-import { passName, repeatWords } from '../../utils/repeats';
-import { passChangeText, passNumbers } from '../../utils/titleNumbers';
+import { passName, repeatWords, withTrack } from '../../utils/repeats';
+import { passChangeText, passNumbers, type PassNumbers } from '../../utils/titleNumbers';
 import NumbersTable from './NumbersTable';
 import PictureButton from '../PictureButton';
 
-/** The first read of a title beside each reread. It shows nothing before a second pass has a log. */
+/** The first read of a title beside each reread, and beside the reads in other languages. It shows nothing before a second pass has a log. */
 export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IMediaDocument }) {
   const { timezone, dayStartHour } = useTimezone();
-  const { type, pass: current = 1, isCompleted, repeatCount = 0, trackedRepeats = 0 } = media;
+  const { type } = media;
   const passes = passNumbers(logs, { timezone, dayStartHour, weekStartsOn: 1 });
   if (passes.length < 2) return null;
-  const { name, names, first } = repeatWords(type);
-  const title = `${first} and ${plural(passes.length - 1, name, names)}`;
+  const { name, names, first, each } = repeatWords(type);
+  const title = passes[0].language ? each : `${first} and ${plural(passes.length - 1, name, names)}`;
   const change = passChangeText(type, passes);
-  const counted = repeatCount - trackedRepeats;
+  const counted = (media.tracks ?? [media]).reduce((sum, { repeatCount = 0, trackedRepeats = 0 }) => sum + repeatCount - trackedRepeats, 0);
+  const isOpen = ({ pass, language }: PassNumbers) => {
+    const track = withTrack(media, language);
+    return pass === (track.pass ?? 1) && !track.isCompleted;
+  };
 
   return (
     <section className="card surface" aria-label={title}>
@@ -32,12 +36,12 @@ export default function ComparePasses({ logs, media }: { logs: ILog[]; media: IM
         <NumbersTable
           label={title}
           columns={passes.map((numbers) => ({
-            id: String(numbers.pass),
+            id: `${numbers.language ?? ''}${numbers.pass}`,
             numbers,
             head: (
               <>
-                {passName(type, numbers.pass)}
-                {numbers.pass === current && !isCompleted && (
+                {passName(type, numbers.pass, numbers.language)}
+                {isOpen(numbers) && (
                   <span className="block text-xs font-normal text-base-content/70">Not finished</span>
                 )}
               </>

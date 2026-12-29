@@ -14,6 +14,7 @@ use crate::series::{has_source, is_out, title_of};
 use crate::sources::tvmaze;
 use crate::status::key;
 use crate::store::{Change, Kind, Store};
+use crate::tracks;
 
 /// A source is asked again about a title after this time, or on the day of a release that it named.
 const CHECK_DAYS: i64 = 7;
@@ -80,7 +81,9 @@ pub struct News {
 
 fn is_watched(status: &Value) -> bool {
     let has_releases = title_of(status).is_some_and(|(kind, id)| has_source(&kind, &id) || tvmaze::show_id(&id).is_some());
-    status["completed"] == true && status["hiddenFromList"] != true && has_releases
+    // The owner can still watch a finished title in another language.
+    let is_finished = tracks::each(status).iter().any(|track| track["completed"] == true);
+    is_finished && status["hiddenFromList"] != true && has_releases
 }
 
 fn is_due(record: &Value, now: DateTime<Utc>, today: NaiveDate) -> bool {

@@ -16,8 +16,10 @@ use crate::user::owner_id;
 use crate::{nicknames, status, vn_routes};
 
 /// The fields of a status that the owner sees. The others change by themselves, or only time a reminder (`keptAt`).
-const STATUS: [&str; 9] =
-    ["status", "completed", "completedAt", "hiddenFromList", "pass", "startedAt", "finished", "untrackedRepeats", "score"];
+const STATUS: [&str; 11] = [
+    "status", "completed", "completedAt", "hiddenFromList", "pass", "startedAt", "finished", "untrackedRepeats", "score",
+    "language", "tracks",
+];
 const ROUTE: [&str; 6] = ["name", "type", "spoiler", "completed", "order", "after"];
 
 /// What the owner wants back.

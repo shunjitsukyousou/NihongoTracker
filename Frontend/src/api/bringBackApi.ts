@@ -22,6 +22,8 @@ export interface BackupStatus {
   hiddenFromList?: boolean | null;
   pass?: number | null;
   score?: number | null;
+  /** The status in each other language, by its code. */
+  tracks?: Record<string, { status?: string | null; pass?: number | null }> | null;
 }
 
 export interface BackupRoute {

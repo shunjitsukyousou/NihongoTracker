@@ -33,8 +33,8 @@ export default function SpeedByVolume({ logs, type }: { logs: ILog[]; type: IMed
             maxLabels={12}
             data={{
               labels: volumes.map((volume) => `Vol. ${volume}`),
-              datasets: passes.map(({ pass, speeds: values }, index) => ({
-                label: passes.length > 1 ? passName(type, pass) : 'Characters per hour',
+              datasets: passes.map(({ pass, language, speeds: values }, index) => ({
+                label: passes.length > 1 ? passName(type, pass, language) : 'Characters per hour',
                 data: values.map((value) => (value === null ? null : Math.round(value))),
                 borderColor: colors[index % colors.length],
                 backgroundColor: colors[index % colors.length],

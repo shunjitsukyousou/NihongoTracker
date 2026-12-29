@@ -7,6 +7,7 @@ import { useUserDataStore } from '../../store/userData';
 import type { ILog, IMediaDocument } from '../../types';
 import { parseDateValue } from '../../utils/dateInput';
 import { heatLevel } from '../../utils/heatLevel';
+import { languageName } from '../../utils/immersionLanguages';
 import { plural } from '../../utils/plural';
 import { passName, repeatWords } from '../../utils/repeats';
 import { calendarMonths, titleDays, type TitleDay } from '../../utils/titleDays';
@@ -46,13 +47,19 @@ function lookOf(passes: number[], level: number) {
 const dateText = (day: string, options: Intl.DateTimeFormatOptions) => parseDateValue(day)!.toLocaleDateString(getLocale(), options);
 const DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
-function amountsOf({ minutes, chars, episodes, pages, passes }: TitleDay, type: IMediaDocument['type'], isRepeated: boolean) {
+interface Shown {
+  passes: boolean;
+  languages: boolean;
+}
+
+function amountsOf({ minutes, chars, episodes, pages, passes, languages }: TitleDay, type: IMediaDocument['type'], shown: Shown) {
   return [
     minutes > 0 && minutesText(minutes),
     chars > 0 && `${numberWithCommas(chars)} characters`,
     episodes > 0 && `${episodes} ${plural(episodes, 'episode', 'episodes')}`,
     pages > 0 && `${pages} ${plural(pages, 'page', 'pages')}`,
-    isRepeated && passes.map((pass) => passName(type, pass)).join(' and '),
+    shown.passes && passes.map((pass) => passName(type, pass)).join(' and '),
+    shown.languages && languages.map(languageName).join(' and '),
   ].filter(Boolean).join(', ');
 }
 
@@ -101,7 +108,8 @@ export default function TitleCalendar({ logs, type }: { logs: ILog[]; type: IMed
   const longest = days.reduce<TitleDay | undefined>((best, day) => (best && best.minutes >= day.minutes ? best : day), undefined);
   const words = repeatWords(type);
   const isRepeated = days.some(({ passes }) => passes[passes.length - 1] > 1);
-  const amounts = (day: TitleDay) => amountsOf(day, type, isRepeated);
+  const hasLanguages = new Set(days.flatMap(({ languages }) => languages)).size > 1;
+  const amounts = (day: TitleDay) => amountsOf(day, type, { passes: isRepeated, languages: hasLanguages });
   const monthName = shown ? dateText(`${shown.month}-01`, { month: 'long', year: 'numeric' }) : '';
   const title = `When you ${VERBS[type] ?? 'read it'}`;
 

@@ -135,7 +135,7 @@ pub fn add_missing(store: &mut Store) -> Result<()> {
         let id = title["contentId"].as_str().unwrap_or_default().to_string();
         let mut log = log.clone();
         attach(&mut log, &id);
-        log.set_pass(status::pass_on(store.document(Kind::MediaStatus, &status::key(READING, &id)), log.date));
+        log.set_pass(status::pass_on(status::track(store, READING, &id, languages::of_log(&log)).as_ref(), log.date));
         groups.entry(id).or_insert_with(|| (title, Vec::new())).1.push(log);
     }
     let mut changes = Vec::new();

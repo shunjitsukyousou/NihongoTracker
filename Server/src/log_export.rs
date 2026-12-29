@@ -110,9 +110,15 @@ pub fn titles(store: &Store) -> Result<String> {
         titles.as_array().into_iter().flatten().map(move |title| {
             let id = text(&title["contentId"]);
             let names = &title["title"];
-            let finishes = title["finishDates"].as_array();
             // The repeats leave out the first time.
-            let finished = title["repeatCount"].as_i64().unwrap_or(0) + i64::from(finishes.is_some_and(|dates| !dates.is_empty()));
+            let times = |track: &Value| {
+                let is_finished = track["finishDates"].as_array().is_some_and(|dates| !dates.is_empty());
+                track["repeatCount"].as_i64().unwrap_or(0) + i64::from(is_finished)
+            };
+            // Each language has times of its own.
+            let tracks = title["tracks"].as_array().map_or(std::slice::from_ref(title), Vec::as_slice);
+            let finished: i64 = tracks.iter().map(times).sum();
+            let last = tracks.iter().filter_map(|track| track["finishDates"].as_array()?.last()?.as_str()).max();
             let hours = title["allMinutes"].as_f64().filter(|minutes| *minutes > 0.0);
             [
                 crate::media::name(Some(title)).unwrap_or_default().to_string(),
@@ -126,7 +132,7 @@ pub fn titles(store: &Store) -> Result<String> {
                 title["logCount"].to_string(),
                 title["totalXp"].to_string(),
                 finished.to_string(),
-                day(finishes.and_then(|dates| dates.last()).and_then(Value::as_str)),
+                day(last),
                 text(&names["contentTitleRomaji"]),
                 text(&names["contentTitleEnglish"]),
                 text(&title["originalLanguage"]),

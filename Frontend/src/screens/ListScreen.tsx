@@ -81,7 +81,7 @@ import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { tierListText } from '../utils/tierList';
 import { downloadFile } from '../utils/downloadFile';
 import { plural } from '../utils/plural';
-import { repeatCountText, repeatingLabel } from '../utils/repeats';
+import { repeatCountText, statusText } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 
 type ViewMode = 'grid' | 'list' | 'table';
@@ -1534,7 +1534,7 @@ function MediaCard({
         {statusCfg && (
           <div className="absolute bottom-2 left-2">
             <div className={`badge ${statusCfg.badgeClass} badge-sm gap-1`}>
-              <statusCfg.icon className="w-3 h-3" /> {repeatingLabel(media) ?? statusCfg.label}
+              <statusCfg.icon className="w-3 h-3" /> {statusText(media, statusCfg.label)}
             </div>
           </div>
         )}
@@ -1794,7 +1794,7 @@ function MediaListItem({
                     className={`badge ${statusCfg.badgeClass} badge-sm shrink-0 gap-1`}
                   >
                     <statusCfg.icon className="h-3 w-3" />{' '}
-                    {repeatingLabel(media) ?? statusCfg.label}
+                    {statusText(media, statusCfg.label)}
                   </span>
                 )}
                 {media.repeatCount ? (

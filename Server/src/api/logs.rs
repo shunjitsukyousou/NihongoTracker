@@ -145,20 +145,20 @@ pub async fn list(State(app): State<App>, Path(name): Path<String>, RawQuery(que
     Ok(Json(json!(search(&*app.owner_in(&name, &params)?, &params)?)))
 }
 
-/// The newest log of each unfinished title.
+/// The newest log of each unfinished title, for each language of it.
 pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner(&name)?;
     let limit = Params::new(query).count("limit", 4);
     let hidden = user::owner(&store)["settings"]["hiddenRecentMedia"].as_array().cloned().unwrap_or_default();
     let passes = status::Passes::read(&store);
-    let mut newest: HashMap<&str, &Log> = HashMap::new();
-    let mut episodes: HashMap<(&str, &str), f64> = HashMap::new();
+    let mut newest: HashMap<(&str, &str), &Log> = HashMap::new();
+    let mut episodes: HashMap<(&str, &str, &str), f64> = HashMap::new();
     for log in store.logs() {
         let Some(id) = log.media_id.as_deref().filter(|id| !id.is_empty()) else { continue };
         if matches!(log.kind.as_str(), "anime" | "tv show") && passes.has_current(log) {
-            *episodes.entry((&log.kind, id)).or_default() += log.episodes.unwrap_or(0.0);
+            *episodes.entry((&log.kind, id, languages::of_log(log))).or_default() += log.episodes.unwrap_or(0.0);
         }
-        let best = newest.entry(id).or_insert(log);
+        let best = newest.entry((id, languages::of_log(log))).or_insert(log);
         if (log.date, &log.id) > (best.date, &best.id) {
             *best = log;
         }
@@ -166,14 +166,14 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
     let mut logs: Vec<&Log> = newest
         .into_values()
         .filter(|log| !hidden.iter().any(|id| id.as_str() == log.media_id.as_deref()))
-        .filter(|log| !status::is_completed(&store, log))
+        .filter(|log| !passes.is_completed(log))
         .collect();
     logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
     let logs = logs.into_iter().take(limit).map(|log| {
         let mut body = present(&store, log, None)?;
         body["isAdult"] = json!(body["media"]["isAdult"].as_bool().unwrap_or(false));
         // A log of an earlier pass finished the title, so the client offers no repeat of it.
-        let title = (log.kind.as_str(), log.media_id.as_deref().unwrap_or_default());
+        let title = (log.kind.as_str(), log.media_id.as_deref().unwrap_or_default(), languages::of_log(log));
         if let Some(done) = episodes.get(&title).filter(|_| passes.has_current(log)) {
             body["episodesDone"] = json!(done);
         }
@@ -478,7 +478,6 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     if let Some(id) = known.as_ref().and_then(|title| title["contentId"].as_str()) {
         reading_titles::attach(&mut log, id);
     }
-    log.set_pass(current_pass(&store, &log));
     log.vn_route = vn_routes::read_for_log(&store, &body["vnRoute"], &log)?;
 
     let title = log.media_id.as_deref().map(|id| LogTitle::new(&store, &log.kind, id, answers, &body["mediaData"]));
@@ -502,6 +501,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
         }
     }
     log.language = languages::stored(language);
+    log.set_pass(current_pass(&store, &log));
     title.mark(&mut log);
     let (xp, breakdown) = xp::for_new_log(&store, &Amounts::from(&log), languages::of_log(&log), title.difficulty());
     log.xp = xp;
@@ -527,7 +527,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
 }
 
 fn current_pass(store: &Store, log: &Log) -> i64 {
-    log.media_id.as_deref().map_or(1, |id| status::current_pass(store, &log.kind, id))
+    log.media_id.as_deref().map_or(1, |id| status::current_pass(store, &log.kind, id, languages::of_log(log)))
 }
 
 /// A new log puts a hidden title back in the recent titles.
@@ -555,10 +555,19 @@ pub(super) fn unlogged_media(store: &Store, before: &[Log], after: &[Log]) -> Ve
     ids.into_iter().filter(|id| !in_use(id)).map(|id| Change::DeleteMedia(id.to_string())).collect()
 }
 
-/// The pass that the title of a log had on the date of the log.
-fn pass_of_date(store: &Store, log: &Log) -> i64 {
-    let status = log.media_id.as_deref().and_then(|id| store.document(Kind::MediaStatus, &status::key(&log.kind, id)));
-    status::pass_on(status, log.date)
+/// The pass of an edited log. Another title or another language has passes of its own, and the log joins the
+/// one of its date.
+fn pass_after_edit(store: &Store, old: &Log, new: &Log) -> i64 {
+    let Some(id) = new.media_id.as_deref() else { return 1 };
+    let (kind, language) = (new.kind.as_str(), languages::of_log(new));
+    if (&old.kind, &old.media_id) == (&new.kind, &new.media_id) {
+        // A language that the title does not have yet takes the pass with the log.
+        let is_new = || status::track(store, kind, id, language).is_none();
+        if languages::of_log(old) == language || is_new() {
+            return old.pass();
+        }
+    }
+    status::pass_on(status::track(store, kind, id, language).as_ref(), new.date)
 }
 
 /// Saves edited logs with new XP, statuses, and titles. With a `title`, all logs move to it from another one.
@@ -576,9 +585,7 @@ pub(super) fn save_edits(
         if new.vn_route.as_deref().is_some_and(|route| !vn_routes::belongs(store, route, new)) {
             new.vn_route = None;
         }
-        if (&old.kind, &old.media_id) != (&new.kind, &new.media_id) {
-            new.set_pass(pass_of_date(store, new));
-        }
+        new.set_pass(pass_after_edit(store, old, new));
         let (xp, breakdown) = match &title {
             Some(title) => {
                 title.mark(new);

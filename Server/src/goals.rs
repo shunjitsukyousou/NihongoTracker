@@ -5,7 +5,7 @@ use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
 use crate::stats::{has_episode_time, number};
-use crate::status::{finished_titles, titles_in, LISTED};
+use crate::status::{finished_titles_in, LISTED};
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner, owner_id};
 use crate::xp::EPISODE_MINUTES;
@@ -53,14 +53,10 @@ fn metric(goal: &Value) -> Option<usize> {
 }
 
 /// The dates of the finished titles that a goal counts. A repeat counts again when the owner
-/// finishes it, as in Wrapped. The logs of a title give its languages.
+/// finishes it, as in Wrapped. Each language of a title has finishes of its own.
 fn finishes<'a>(store: &'a Store, goal: &'a Value) -> impl Iterator<Item = DateTime<Utc>> + 'a {
-    let titles = goal["language"].as_str().map(|language| titles_in(store, language));
-    finished_titles(store)
-        .filter(move |title| {
-            goal["mediaType"].as_str().is_none_or(|kind| kind == title.kind)
-                && titles.as_ref().is_none_or(|titles| titles.contains(&(title.kind, title.id)))
-        })
+    finished_titles_in(store, goal["language"].as_str().or(store.scope()))
+        .filter(|title| goal["mediaType"].as_str().is_none_or(|kind| kind == title.kind))
         .flat_map(|title| title.dates)
 }
 

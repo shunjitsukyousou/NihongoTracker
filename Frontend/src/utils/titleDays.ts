@@ -1,6 +1,7 @@
 import { addDays, dayOf, type DayRule } from '../stem/studyDays';
 import type { ILog } from '../types';
 import { parseDateValue } from './dateInput';
+import { logLanguage } from './immersionLanguages';
 import { effectiveLogMinutes } from './immersionTime';
 
 export interface TitleDay {
@@ -11,9 +12,10 @@ export interface TitleDay {
   pages: number;
   /** The passes with a log on this day, the first one first. */
   passes: number[];
+  languages: string[];
 }
 
-type DatedLog = Pick<ILog, 'type' | 'date' | 'unknownDate' | 'time' | 'chars' | 'episodes' | 'pages' | 'pass'>;
+type DatedLog = Pick<ILog, 'type' | 'date' | 'unknownDate' | 'time' | 'chars' | 'episodes' | 'pages' | 'pass' | 'language'>;
 
 /** The days with a log of a title in order, and the number of logs without a date. */
 export function titleDays(logs: DatedLog[], rule: DayRule) {
@@ -25,8 +27,9 @@ export function titleDays(logs: DatedLog[], rule: DayRule) {
       continue;
     }
     const day = dayOf(log.date, rule);
-    const sum = days.get(day) ?? { day, minutes: 0, chars: 0, episodes: 0, pages: 0, passes: [] };
+    const sum = days.get(day) ?? { day, minutes: 0, chars: 0, episodes: 0, pages: 0, passes: [], languages: [] };
     const pass = log.pass ?? 1;
+    const language = logLanguage(log);
     days.set(day, {
       day,
       minutes: sum.minutes + effectiveLogMinutes(log),
@@ -34,6 +37,7 @@ export function titleDays(logs: DatedLog[], rule: DayRule) {
       episodes: sum.episodes + (log.episodes ?? 0),
       pages: sum.pages + (log.pages ?? 0),
       passes: sum.passes.includes(pass) ? sum.passes : [...sum.passes, pass].sort((a, b) => a - b),
+      languages: sum.languages.includes(language) ? sum.languages : [...sum.languages, language].sort(),
     });
   }
   return { days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)), undated };

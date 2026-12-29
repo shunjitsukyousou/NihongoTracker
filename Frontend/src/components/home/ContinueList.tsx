@@ -20,7 +20,7 @@ import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog, IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { logLanguage } from '../../utils/immersionLanguages';
+import { languageName, logLanguage } from '../../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
@@ -69,7 +69,7 @@ export default function ContinueList() {
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(readCardLimit);
   const [isManaging, setIsManaging] = useState(false);
-  const [logging, setLogging] = useState<IMediaDocument | null>(null);
+  const [logging, setLogging] = useState<{ media: IMediaDocument; language: string } | null>(null);
   const session = useStartSession();
   const problems = useStartTimer();
 
@@ -134,6 +134,7 @@ export default function ContinueList() {
             {entry.side === 'first' ? (
               <TitleCard
                 log={entry.item}
+                hasLanguages={logs.some((log) => log !== entry.item && log.mediaId === entry.item.mediaId)}
                 onLog={setLogging}
                 onStart={session.start}
                 onHide={(id) => hide.mutate(id)}
@@ -169,7 +170,13 @@ export default function ContinueList() {
       }
     >
       {content()}
-      <QuickLog open={logging !== null} onClose={() => setLogging(null)} media={logging ?? undefined} onLogged={refreshUser} />
+      <QuickLog
+        open={logging !== null}
+        onClose={() => setLogging(null)}
+        media={logging?.media}
+        initialValues={logging ? { language: logging.language } : undefined}
+        onLogged={refreshUser}
+      />
       <HiddenMediaModal
         open={isManaging}
         onClose={() => setIsManaging(false)}
@@ -221,20 +228,25 @@ function WorkCard({ cover, title, lang, to, kind, last, menu, children }: WorkCa
 
 function TitleCard({
   log,
+  hasLanguages,
   onLog,
   onStart,
   onHide,
   onRepeated,
 }: {
   log: ILog;
-  onLog: (media: IMediaDocument) => void;
+  /** Another card has the same title in another language. */
+  hasLanguages: boolean;
+  onLog: (logging: { media: IMediaDocument; language: string }) => void;
   onStart: (media: IMediaDocument) => void;
   onHide: (mediaId: string) => void;
   onRepeated: () => void;
 }) {
   const { formatRelativeDate } = useDateFormatting();
-  const media = toMedia(log.media!, logLanguage(log));
+  const language = logLanguage(log);
+  const media = toMedia(log.media!, language);
   const title = getMediaDisplayTitle(media, log.description);
+  const name = hasLanguages ? `${title} (${languageName(language)})` : title;
   const again = sameAgain(log, log.episodesDone, (log.media as Partial<IMediaDocument>).episodes);
   return (
     <WorkCard
@@ -242,7 +254,7 @@ function TitleCard({
       title={title}
       lang={titleLang(media)}
       to={`/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`}
-      kind={MEDIA_TYPE_LABELS[media.type]}
+      kind={[MEDIA_TYPE_LABELS[media.type], hasLanguages && languageName(language)].filter(Boolean).join(', ')}
       last={[amountText(log), formatRelativeDate(log.date)].filter(Boolean).join(', ')}
       menu={
         <ActionMenu
@@ -252,7 +264,7 @@ function TitleCard({
         />
       }
     >
-      <Button size="sm" aria-label={`Log ${title}`} onClick={() => onLog(media)}>
+      <Button size="sm" aria-label={`Log ${name}`} onClick={() => onLog({ media, language })}>
         Log
       </Button>
       {/* The computer measures the time of its own programs. */}

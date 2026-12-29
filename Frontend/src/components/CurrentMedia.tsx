@@ -6,6 +6,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { languageName } from '../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { useStudyScope } from '../store/studyScope';
 import ActiveResources from '../stem/components/ActiveResources';
@@ -24,9 +25,12 @@ const PROGRESS_UNITS: Record<
 
 function CurrentMediaRow({
   item,
+  hasLanguages,
   blurAdult,
 }: {
   item: ICurrentMediaItem;
+  /** Another row has the same title in another language. */
+  hasLanguages: boolean;
   blurAdult: boolean;
 }) {
   const { formatNumber, formatRelativeDate } = useDateFormatting();
@@ -56,7 +60,7 @@ function CurrentMediaRow({
           {title}
         </p>
         <p className="text-xs text-base-content/70 truncate">
-          {MEDIA_TYPE_LABELS[item.type]} ·{' '}
+          {hasLanguages ? `${MEDIA_TYPE_LABELS[item.type]}, ${languageName(item.language)}` : MEDIA_TYPE_LABELS[item.type]} ·{' '}
           {`Last logged ${formatRelativeDate(item.lastLogDate)}`}
         </p>
         {progress && (
@@ -119,8 +123,9 @@ export default function CurrentMedia({
               <div className="flex flex-col gap-1">
                 {works.map((item) => (
                   <CurrentMediaRow
-                    key={`${item.type}:${item.mediaId}`}
+                    key={`${item.type}:${item.mediaId}:${item.language}`}
                     item={item}
+                    hasLanguages={works.some((other) => other !== item && other.mediaId === item.mediaId && other.type === item.type)}
                     blurAdult={blurAdult}
                   />
                 ))}
