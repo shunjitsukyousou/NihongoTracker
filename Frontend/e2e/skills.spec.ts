@@ -102,3 +102,68 @@ test('shows why a skill is not solid', async ({ page }) => {
   await fix.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('dialog').getByText('Chain rule')).toBeVisible();
 });
+
+test('matches the sections of a book with skills', async ({ page, request }) => {
+  const added = await request.post('/api/stem/resources', { data: { title: 'Cálculo', kind: 'textbook', level: 3 } });
+  const { _id: id } = await added.json();
+  const text = 'Derivadas\n  3.4 A Regra da Cadeia\n  3.5 Derivação Implícita\n  Exercícios\n第三节 分部积分法';
+  await request.post(`/api/stem/resources/${id}/sections/bulk`, { data: { text } });
+  await page.goto(`/stem/resources/${id}`);
+  await page.getByRole('button', { name: 'Match skills (4)' }).click();
+
+  await expect(page.getByText('3 of 4 sections have a skill')).toBeVisible();
+  const row = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, level: 3 }) });
+  await expect(row('3.4 A Regra da Cadeia')).toContainText('Chain rule');
+  await expect(row('第三节 分部积分法')).toContainText('Integration by parts');
+  await expect(row('Exercícios')).toContainText('No skill');
+
+  // The user can refuse a suggestion. Nothing is saved before the button.
+  await row('3.5 Derivação Implícita').getByRole('button', { name: /^Remove / }).click();
+  await expect(page.getByText('2 of 4 sections have a skill')).toBeVisible();
+  await page.getByRole('button', { name: 'Save 2 sections' }).click();
+  await expect(page.getByText('Skills saved')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Match skills (2)' })).toBeVisible();
+  await expect(page.getByText('Chain rule', { exact: true })).toBeVisible();
+});
+
+test('logs exercises with one line, by the ranges of the skills', async ({ page, request }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = (name: string) => topics.find((other: { name: string }) => other.name === name)._id as string;
+  const added = await request.post('/api/stem/resources', { data: { title: 'Book', kind: 'textbook', level: 3 } });
+  const { _id: id } = await added.json();
+  const book = await (await request.post(`/api/stem/resources/${id}/sections/bulk`, { data: { text: 'One' } })).json();
+  const section = book.sections[0]._id;
+  await request.patch(`/api/stem/sections/${section}`, { data: { topics: [topic('Chain rule'), topic('Integration by parts')] } });
+
+  await page.goto(`/stem/resources/${id}`);
+  await page.getByRole('button', { name: 'Options for One' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByRole('textbox', { name: 'First exercise of Chain rule' }).fill('1');
+  await page.getByRole('textbox', { name: 'Last exercise of Chain rule' }).fill('10');
+  await page.getByRole('textbox', { name: 'First exercise of Integration by parts' }).fill('11');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Enter the first and the last exercise.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Last exercise of Integration by parts' }).fill('30');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await page.goto(`/stem/log?resource=${id}&section=${section}`);
+  const line = page.getByRole('textbox', { name: 'Exercises in one line' });
+  await line.fill('1 to 20, wrong: 4, 25');
+  await line.press('Enter');
+  await expect(page.getByText('Wrong, but not in the exercises: 25.')).toBeVisible();
+  await line.fill('1 to 20, wrong: 4, 17');
+  await line.press('Enter');
+  await expect(line).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Result of exercise 17: wrong' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Number of exercise 20' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page.getByText('STEM log added')).toBeVisible();
+
+  const exercises = await (await request.get(`/api/stem/exercises?resource=${id}`)).json();
+  type Exercise = { where: { number: number }; topics: string[]; difficulty: number | null };
+  const of = (number: number) => exercises.find((other: Exercise) => other.where.number === number) as Exercise;
+  expect(exercises).toHaveLength(20);
+  expect([of(10).topics, of(11).topics]).toEqual([[topic('Chain rule')], [topic('Integration by parts')]]);
+  expect(of(1).difficulty).toBeNull();
+});

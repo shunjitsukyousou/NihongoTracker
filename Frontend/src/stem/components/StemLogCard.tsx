@@ -114,7 +114,7 @@ export default function StemLogCard({ log, tree }: { log: StemLog; tree: TopicTr
 function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean }) {
   const facts = [
     showSection && row.sectionName,
-    `difficulty ${row.difficulty}`,
+    row.difficulty && `difficulty ${row.difficulty}`,
     row.cause && CAUSE_LABELS[row.cause].toLowerCase(),
     row.source !== 'first' && SOURCE_LABELS[row.source].toLowerCase(),
     row.seconds && secondsText(row.seconds),

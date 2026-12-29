@@ -16,13 +16,13 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SkillView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, ClockOf, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, hours, input, insights, logs, path, problems, resources, skills, topics, wrapped};
+use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, path, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -347,6 +347,16 @@ async fn order_sections(State(stem): State<Stem>, Path(id): Path<String>, Body(b
     Ok(Json(resources::read_one(&store, &id)?))
 }
 
+async fn section_matches(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<Vec<SectionMatch>> {
+    Ok(Json(matching::suggest(&stem.store(), &id)?))
+}
+
+async fn save_matches(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
+    let mut store = stem.store();
+    matching::save(&mut store, &id, &body)?;
+    Ok(Json(resources::read_one(&store, &id)?))
+}
+
 async fn change_section(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<ResourceDetail> {
     let mut store = stem.store();
     let resource = resources::update_section(&mut store, &id, &body)?;
@@ -599,6 +609,7 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/resources/{id}/sections", post(add_section))
         .route("/resources/{id}/sections/bulk", post(add_sections))
         .route("/resources/{id}/sections/order", put(order_sections))
+        .route("/resources/{id}/matches", get(section_matches).put(save_matches))
         .route("/sections/{id}", patch(change_section).delete(delete_section))
         .route("/logs", get(log_list).post(add_log))
         .route("/logs/bulk", patch(change_logs).delete(delete_logs))

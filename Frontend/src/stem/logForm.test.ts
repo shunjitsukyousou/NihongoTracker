@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changeGroup, changedParts, changeRow, checkForm, emptyForm, formOfLog, hasErrors, logOfForm, readRows, removeRow, setCount,
+  addLine, changeGroup, changedParts, changeRow, checkForm, emptyForm, formOfLog, hasErrors, logOfForm, readRows, removeRow, setCount,
   photosToAdd, withResource, withSections, type FormData, type FormGroup, type LogForm,
 } from './logForm';
 import { buildTopicTree } from './topicTree';
@@ -102,13 +102,50 @@ describe('an exercise that has a try', () => {
   });
 });
 
+describe('a line of exercises', () => {
+  const add = (form: LogForm, numbers: number[], wrong: number[] = [], from = data) =>
+    addLine(form, { numbers, wrong }, 's1', from) as LogForm;
+  const results = (form: LogForm, from = data) => readRows(form, from).map((view) => [view.number, view.row.result]);
+
+  it('adds rows, and gives an old row only its result', () => {
+    const form = add(add(start(), [1, 2, 3], [2]), [3, 4], [3]);
+    expect(results(form)).toEqual([[1, 'right'], [2, 'wrong'], [3, 'wrong'], [4, 'right']]);
+    expect(form.groups).toHaveLength(1);
+    expect(labels(setCount(form, form.groups[0], 5))).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('keeps the numbers that the other rows show', () => {
+    const before = setCount(setCount(start(), group, 2), { ...group, id: 'h', topic: 'sets' }, 1);
+    expect(labels(before)).toEqual(['32', '33', '34']);
+    expect(labels(add(before, [40, 41])).sort()).toEqual(['32', '33', '34', '40', '41']);
+  });
+
+  it('gives an exercise the skills of its section by their ranges, and keeps the ones of an old exercise', () => {
+    const [section, ...others] = resource.sections;
+    const ranges = { sums: { from: 1, to: 2 } };
+    const ranged = { ...data, resource: { ...resource, sections: [{ ...section, topics: ['sums', 'sets'], ranges }, ...others] } };
+    const form = add(start(), [2, 3, 14], [], ranged);
+    expect(readRows(form, ranged).map((view) => view.topics)).toEqual([['sums', 'sets'], ['sets'], ['sums']]);
+    expect(logOfForm(form, readRows(form, ranged), ranged).exercises!.map((row) => row.topics)).toEqual([['sums', 'sets'], ['sets'], undefined]);
+  });
+
+  it('stops at the limit of a log', () => {
+    const all = Array.from({ length: 200 }, (_, index) => index + 1);
+    const form = add(start(), all);
+    expect(add(form, [1], [1]).rows[0].result).toBe('wrong');
+    expect(add(form, [201])).toEqual({ error: 'A log has at most 200 exercises.' });
+  });
+});
+
 describe('checks', () => {
   const errorsOf = (form: LogForm, from = data) => checkForm(form, readRows(form, from), from);
 
-  it('needs a difficulty for a new exercise', () => {
-    const form = setCount(start(), group, 2);
-    expect(Object.keys(errorsOf(form).rows)).toHaveLength(2);
-    expect(errorsOf(form).exercises).toBe('2 exercises need a difficulty: 32, 33.');
+  it('needs no difficulty for a new exercise, and sends none', () => {
+    const form = setCount(start(), group, 1);
+    expect(hasErrors(errorsOf(form))).toBe(false);
+    expect(logOfForm(form, readRows(form, data), data).exercises).toEqual([
+      { where: { sectionId: 's1', number: 32 }, result: 'right', topics: ['sums'] },
+    ]);
   });
 
   it('refuses the same number twice', () => {

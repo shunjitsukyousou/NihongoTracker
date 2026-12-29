@@ -269,12 +269,23 @@ pub struct SectionView {
     pub pages: Option<Pages>,
     /// The count that the user set.
     pub exercise_count: Option<i64>,
+    /// The numbers of the exercises of a topic, when the section has more than one.
+    #[cfg_attr(test, ts(type = "Record<string, Pages>"))]
+    pub ranges: BTreeMap<String, Pages>,
     #[cfg_attr(test, ts(type = "SectionStatus"))]
     pub status: String,
     #[serde(serialize_with = "number")]
     #[cfg_attr(test, ts(type = "number"))]
     pub minutes: f64,
     pub exercises: ExerciseCounts,
+}
+
+/// The topics that the names suggest for a section, with the ones that it keeps.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct SectionMatch {
+    pub section: String,
+    pub topics: Vec<String>,
 }
 
 /// What a try is: the first one, one on the review screen, or a later one in a log.
@@ -296,8 +307,9 @@ pub struct ExerciseFields {
     pub resource_title: Option<String>,
     pub section_name: Option<String>,
     pub topics: Vec<String>,
-    #[cfg_attr(test, ts(type = "Rating"))]
-    pub difficulty: i64,
+    /// Null without a rating. The exercise then counts like 3.
+    #[cfg_attr(test, ts(type = "Rating | null"))]
+    pub difficulty: Option<i64>,
     /// The weight of each subject. Null means even parts.
     #[cfg_attr(test, ts(type = "Record<string, number> | null"))]
     pub shares: Option<BTreeMap<String, f64>>,

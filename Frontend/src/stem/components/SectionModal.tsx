@@ -6,8 +6,9 @@ import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { SECTION_STATUS_LABELS } from '../labels';
-import { useStemChange } from '../queries';
+import { useStemChange, useStemTopics } from '../queries';
 import { SECTION_STATUSES, type SectionStatus, type StemResourceDetail, type StemSection } from '../types';
+import { MAX_NUMBER } from '../logForm';
 import TopicPicker from './TopicPicker';
 
 interface SectionModalProps {
@@ -29,7 +30,16 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
   const [to, setTo] = useState(section?.pages ? String(section.pages.to) : '');
   const [count, setCount] = useState(section?.exerciseCount != null ? String(section.exerciseCount) : '');
   const [status, setStatus] = useState<SectionStatus>(section?.status ?? 'not-started');
-  const [errors, setErrors] = useState<{ name?: string; pages?: string; count?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; pages?: string; count?: string; ranges?: string }>({});
+  const { tree } = useStemTopics();
+  const [ranges, setRanges] = useState<Record<string, { from: string; to: string }>>(() =>
+    Object.fromEntries(
+      Object.entries(section?.ranges ?? {}).map(([topic, range]) => [topic, { from: String(range.from), to: String(range.to) }]),
+    ),
+  );
+  const rangeOf = (topic: string) => ranges[topic] ?? { from: '', to: '' };
+  // The server sorts them too, so an unchanged range is not sent.
+  const usedRanges = topics.length > 1 ? [...topics].sort().filter((topic) => rangeOf(topic).from.trim() || rangeOf(topic).to.trim()) : [];
 
   const save = useStemChange(
     async () => {
@@ -40,6 +50,7 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
         topics,
         pages: first ? { from: Number(first), to: Number(last) } : null,
         exerciseCount: count.trim() ? Number(count) : null,
+        ranges: Object.fromEntries(usedRanges.map((topic) => [topic, { from: Number(rangeOf(topic).from), to: Number(rangeOf(topic).to) }])),
         status,
       };
       if (section) await updateStemSectionFn(section, fields);
@@ -60,9 +71,15 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
           ? undefined
           : 'Enter a page range from the first to the last page.',
       count: !count.trim() || count.trim() === '0' || isWhole(count.trim()) ? undefined : 'Enter a whole number.',
+      ranges: usedRanges.every((topic) => {
+        const [first, last] = [rangeOf(topic).from.trim(), rangeOf(topic).to.trim()];
+        return isWhole(first) && isWhole(last) && Number(first) <= Number(last) && Number(last) <= MAX_NUMBER;
+      })
+        ? undefined
+        : 'Enter the first and the last exercise.',
     };
     setErrors(found);
-    if (!found.name && !found.pages && !found.count) save.mutate(undefined);
+    if (!found.name && !found.pages && !found.count && !found.ranges) save.mutate(undefined);
   };
 
   return (
@@ -117,6 +134,37 @@ export default function SectionModal({ resource, section, chapter, onClose }: Se
         <Field label="Topics">
           <TopicPicker topics={topics} onChange={setTopics} />
         </Field>
+        {topics.length > 1 && (
+          <Field label="Exercises of each topic" error={errors.ranges} hint="Empty: all exercises of the section.">
+            <ul className="space-y-2">
+              {topics.map((topic) => {
+                const name = tree.get(topic)?.name ?? '';
+                const change = (range: Partial<{ from: string; to: string }>) =>
+                  setRanges((old) => ({ ...old, [topic]: { ...rangeOf(topic), ...range } }));
+                return (
+                  <li key={topic} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 text-sm break-words">{name}</span>
+                    <input
+                      aria-label={`First exercise of ${name}`}
+                      inputMode="numeric"
+                      className="input input-sm w-18 text-center focus:input-primary"
+                      value={rangeOf(topic).from}
+                      onChange={(event) => change({ from: event.target.value })}
+                    />
+                    <span className="text-base-content/70">to</span>
+                    <input
+                      aria-label={`Last exercise of ${name}`}
+                      inputMode="numeric"
+                      className="input input-sm w-18 text-center focus:input-primary"
+                      value={rangeOf(topic).to}
+                      onChange={(event) => change({ to: event.target.value })}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </Field>
+        )}
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field label="Pages" error={errors.pages}>
             <div className="flex items-center gap-2">
