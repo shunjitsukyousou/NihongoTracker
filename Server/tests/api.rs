@@ -321,6 +321,40 @@ async fn counts_24_minutes_for_each_episode_without_a_time() {
 }
 
 #[tokio::test]
+async fn a_log_without_a_known_date_is_in_no_period() {
+    let app = new_server();
+    let hour = json!({ "type": "time", "target": 60 });
+    assert_eq!(call(&app, "POST", "/goals/daily", hour).await.0, 201);
+    let long = json!({ "type": "time", "totalTarget": 6000, "startDate": day(0), "targetDate": day(30) });
+    assert_eq!(call(&app, "POST", "/goals/long-term", long).await.0, 201);
+    let media = json!({ "contentTitleNative": "猫" });
+    let old = json!({ "type": "vn", "time": 1200, "chars": 90000, "mediaId": "v1", "mediaData": media, "unknownDate": true });
+    add(&app, old).await;
+
+    let goals = get(&app, "/goals/daily/learner").await;
+    assert_eq!((&goals["todayProgress"]["time"], &goals["weeklyProgress"]["time"]), (&json!(0), &json!(0)));
+    assert_eq!(goals["goalProgress"], json!({ (goals["goals"][0]["_id"].as_str().unwrap()): 0 }));
+    let long = get(&app, "/goals/long-term/learner").await["goals"][0]["progress"].clone();
+    assert_eq!((&long["totalProgress"], &long["progressToday"]), (&json!(0), &json!(0)));
+
+    let screen = get(&app, "/logs/stats/logscreen").await;
+    assert_eq!(["today", "thisWeek", "thisMonth", "total"].map(|period| screen[period]["minutes"].clone()), [0, 0, 0, 1200]);
+    let query = format!("aStart={}&aEnd={}&bStart={}&bEnd={}", day(0), day(0), day(-1), day(-1));
+    assert_eq!(get(&app, &format!("/insights/compare?{query}")).await["a"]["time"], 0);
+    let insights = get(&app, "/insights").await;
+    assert_eq!(insights["readingSpeed"]["overall"][11]["logs"], 0);
+
+    let hours = |range: String| {
+        let app = app.clone();
+        async move { get(&app, &format!("/users/learner/stats?{range}")).await["totals"]["totalTimeHours"].clone() }
+    };
+    for range in ["timeRange=today".to_string(), "timeRange=year".into(), format!("start={}&end={}", day(0), day(0))] {
+        assert_eq!(hours(range.clone()).await, 0, "{range}");
+    }
+    assert_eq!(hours("timeRange=total".into()).await, 20, "all time has it");
+}
+
+#[tokio::test]
 async fn reports_insights_and_the_year() {
     let app = new_server();
     for _ in 0..2 {
