@@ -9,6 +9,7 @@ import {
 import { toast } from 'react-toastify';
 import {
   getNextSkillsFn,
+  getPracticeFn,
   getSectionMatchesFn,
   getStemGoalsFn,
   getStemLogsFn,
@@ -16,6 +17,7 @@ import {
   getStemResourcesFn,
   getStemSkillsFn,
   getStemTopicsFn,
+  type PracticeFilter,
   type StemLogFilter,
 } from '../api/stemApi';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -65,6 +67,16 @@ export function useStemGoals(enabled = true) {
     queryFn: getStemGoalsFn,
     // The day can end while the page is open.
     refetchInterval: 10 * 60_000,
+    enabled,
+  });
+}
+
+/** The exercises of a new practice. Each answer of the server has another choice. */
+export function usePractice(filter: PracticeFilter, enabled: boolean) {
+  return useQuery({
+    queryKey: stemKeys.practice(filter),
+    queryFn: () => getPracticeFn(filter),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }

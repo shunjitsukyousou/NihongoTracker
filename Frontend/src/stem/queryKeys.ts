@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { StemExerciseFilter, StemLogFilter, StemStatsFilter } from '../api/stemApi';
+import type { PracticeFilter, StemExerciseFilter, StemLogFilter, StemStatsFilter } from '../api/stemApi';
 
 /** The query keys of all STEM data. */
 export const stemKeys = {
@@ -14,6 +14,7 @@ export const stemKeys = {
   logs: (filter: StemLogFilter = {}) => ['stem', 'logs', filter],
   /** The same logs in pages, for a list that loads more. */
   logPages: (filter: StemLogFilter = {}) => ['stem', 'logPages', filter],
+  practice: (filter: PracticeFilter) => ['stem', 'practice', filter],
   deletedLogs: ['stem', 'deletedLogs'],
   log: (id: string) => ['stem', 'log', id],
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],

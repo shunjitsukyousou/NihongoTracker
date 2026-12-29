@@ -6,12 +6,16 @@ import type {
   AttemptChange,
   DeletedLogs,
   ExerciseChange,
+  ExercisePlace,
+  FirstAttempt,
   GoalChange,
   HourStats,
   LogChange,
   LogsChange,
   NewAttempt,
   PhotoKind,
+  PracticeList,
+  PracticeSource,
   SectionMatch,
   ResourceChange,
   SectionChange,
@@ -35,6 +39,7 @@ import type {
   StemTopicDetail,
   TopicChange,
   UpdatedLogs,
+  WrongCause,
 } from '../stem/types';
 import { newOperationId } from '../utils/operationId';
 import api from './axiosConfig';
@@ -62,6 +67,17 @@ export interface StemExerciseFilter {
   /** A section, or `none` for the exercises of a resource that are in no section. */
   section?: string;
   topic?: string;
+  /** Only the exercises with a wrong try. */
+  wrong?: boolean;
+  /** The reason of a wrong try, or `none` for one without a reason. */
+  cause?: WrongCause | 'none';
+}
+
+export interface PracticeFilter {
+  topics: string[];
+  count: number;
+  /** Without it, the practice has both kinds. */
+  source?: PracticeSource;
 }
 
 /** The same key for a repeated save gives the same record. */
@@ -287,6 +303,10 @@ export async function getStemReviewsFn() {
   return data;
 }
 
+export async function getPracticeFn({ topics, ...params }: PracticeFilter) {
+  return (await api.get<PracticeList>('stem/practice', { params: { ...params, topics: topics.join(',') } })).data;
+}
+
 export interface StemStatsFilter {
   /** The first and the last day, such as `2026-12-31`. */
   from?: string;
@@ -335,7 +355,16 @@ export interface SavedReview {
 
 /** Saves an answer of the review screen. */
 export async function answerReviewFn(exerciseId: string, attempt: NewAttempt): Promise<SavedReview> {
-  const { attemptId, attempts } = await addStemAttemptFn(exerciseId, attempt, newOperationId());
+  return savedReview(await addStemAttemptFn(exerciseId, attempt, newOperationId()));
+}
+
+/** Saves the first answer to an exercise that a practice offered. */
+export async function answerFirstFn({ resourceId, sectionId, number }: ExercisePlace, attempt: NewAttempt): Promise<SavedReview> {
+  const first: FirstAttempt = { where: { resourceId, sectionId, number }, ...attempt };
+  return savedReview((await api.post<AddedAttempt>('stem/exercises', first, saveOnce(newOperationId()))).data);
+}
+
+function savedReview({ attemptId, attempts }: AddedAttempt): SavedReview {
   return { attemptId, xp: attempts.find((other) => other._id === attemptId)?.xp ?? 0 };
 }
 

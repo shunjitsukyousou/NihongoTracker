@@ -1,35 +1,31 @@
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CircleHelp, ListChecks, Pencil } from 'lucide-react';
+import { ArrowLeft, Dumbbell, ListChecks, Pencil } from 'lucide-react';
 import { getStemExercisesFn, getStemTopicFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
-import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
+import ExerciseList from '../components/ExerciseList';
 import KnownButton from '../components/KnownButton';
 import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
-import ResultMark from '../components/ResultMark';
 import SkillLinks from '../components/SkillLinks';
 import StateMark from '../components/StateMark';
 import StemLogList from '../components/StemLogList';
 import TargetButton from '../components/TargetButton';
 import TopicDot from '../components/TopicDot';
-import { accuracyText, exerciseName, exercisePlace, KIND_LABELS, minutesText } from '../labels';
+import { accuracyText, KIND_LABELS, minutesText } from '../labels';
+import { sortByNeed } from '../mistakes';
 import { stemKeys } from '../queryKeys';
 import { useStemSkills, useStemTopics } from '../queries';
 import type { SkillMap } from '../skillMap';
 import { STATE_LABELS, stateReason } from '../skillState';
 import { pathText, type TopicTree } from '../topicTree';
-import type { StemExercise, StemTopicDetail } from '../types';
+import type { StemTopicDetail } from '../types';
 import { useTopicActions } from '../useTopicActions';
-
-/** The exercises that show before a press on "Show all". */
-const SHOWN_EXERCISES = 10;
 
 export default function TopicScreen() {
   const { id = '' } = useParams();
@@ -103,6 +99,10 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
         {(skill || hasSkills) && (
           <div className="flex flex-wrap items-center gap-2">
             <TargetButton id={id} />
+            <Link to={`/stem/practice?topics=${id}`} className={BTN.action}>
+              <Dumbbell className="h-4 w-4" />
+              Practice
+            </Link>
             {skill && <KnownButton id={id} tree={tree} map={map} />}
           </div>
         )}
@@ -206,22 +206,12 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
   );
 }
 
-/** Wrong exercises first, then unsure ones, each with the newest try first. */
-function sortByNeed(exercises: StemExercise[]) {
-  const need = (exercise: StemExercise) =>
-    exercise.lastResult === 'wrong' ? 0 : exercise.unsure ? 1 : 2;
-  return [...exercises].sort((a, b) => need(a) - need(b) || b.lastDate.localeCompare(a.lastDate));
-}
-
 function TopicExercises({ id }: { id: string }) {
-  const [showAll, setShowAll] = useState(false);
   const filter = { topic: id };
   const { data, isError, error, isFetching, refetch } = useQuery({
     queryKey: stemKeys.exercises(filter),
     queryFn: () => getStemExercisesFn(filter),
   });
-  const sorted = sortByNeed(data ?? []);
-  const shown = showAll ? sorted : sorted.slice(0, SHOWN_EXERCISES);
   return (
     <section className="space-y-3" aria-labelledby="stem-topic-exercises">
       <h2 id="stem-topic-exercises" className="text-xl font-semibold">
@@ -233,44 +223,7 @@ function TopicExercises({ id }: { id: string }) {
         ) : (
           <PageLoader />
         ))}
-      {data && (
-        <ul className="surface divide-y divide-base-300">
-          {shown.map((exercise) => (
-            <li
-              key={exercise._id}
-              className="relative flex items-center gap-3 px-4 py-2.5 hover:bg-base-200/60"
-            >
-              <ResultMark result={exercise.lastResult} />
-              <div className="min-w-0 flex-1">
-                <Link
-                  to={`/stem/exercises/${exercise._id}`}
-                  className="text-sm font-medium break-words after:absolute after:inset-0"
-                >
-                  {exerciseName(exercise.where)}
-                </Link>
-                <p className="truncate text-xs text-base-content/70">{exercisePlace(exercise)}</p>
-              </div>
-              {exercise.unsure && (
-                <CircleHelp
-                  className="h-4 w-4 shrink-0 text-warning"
-                  role="img"
-                  aria-label="Unsure"
-                />
-              )}
-              {exercise.difficulty && (
-                <span className="shrink-0 text-xs text-base-content/70">
-                  Difficulty {exercise.difficulty}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {shown.length < sorted.length && (
-        <Button size="sm" onClick={() => setShowAll(true)}>
-          Show all ({sorted.length})
-        </Button>
-      )}
+      {data && <ExerciseList exercises={sortByNeed(data)} />}
     </section>
   );
 }

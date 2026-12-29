@@ -13,6 +13,12 @@ export interface SkillMap {
   coveredBy: (id: string) => string[];
 }
 
+/** The direct needs of some skills that are not solid, without doubles. */
+export function weakNeeds(map: SkillMap, topics: string[]): string[] {
+  const needs = new Set(topics.flatMap((id) => map.get(id)?.needs ?? []));
+  return [...needs].filter((id) => !topics.includes(id) && map.get(id)?.state !== 'solid');
+}
+
 /** Reads the skills of the server. Their links have no loop. */
 export function buildSkillMap(skills: StemSkill[]): SkillMap {
   const byId = new Map(skills.map((skill) => [skill._id, skill]));
