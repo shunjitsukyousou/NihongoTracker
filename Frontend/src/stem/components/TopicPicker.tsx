@@ -8,9 +8,12 @@ import TopicSelectModal from './TopicSelectModal';
 /** The topics of a record as chips, with a dialog to select or add more. */
 export default function TopicPicker({
   topics,
+  label,
   onChange,
 }: {
   topics: string[];
+  /** The name of the button for a screen reader, when the page has more than one. */
+  label?: string;
   onChange: (topics: string[]) => void;
 }) {
   const { tree } = useStemTopics();
@@ -22,7 +25,7 @@ export default function TopicPicker({
         topics={topics}
         onRemove={(id) => onChange(topics.filter((other) => other !== id))}
       />
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button size="sm" aria-label={label} onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4" />
         Topic
       </Button>

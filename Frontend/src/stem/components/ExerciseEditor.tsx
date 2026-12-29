@@ -17,6 +17,7 @@ import {
   type RowView,
 } from '../logForm';
 import DifficultyButtons from './DifficultyButtons';
+import ExerciseLineInput from './ExerciseLineInput';
 import ExerciseRow from './ExerciseRow';
 import TopicDot from './TopicDot';
 
@@ -69,11 +70,13 @@ export default function ExerciseEditor({
     setLastSelected(key);
   };
 
+  const line = <ExerciseLineInput form={form} data={data} onChange={onChange} />;
   if (!topics.length && !form.rows.length)
-    return <p className="text-sm text-base-content/70">Select a topic or a resource first.</p>;
+    return form.resourceId ? line : <p className="text-sm text-base-content/70">Select a topic or a resource first.</p>;
 
   return (
     <div className="space-y-4">
+      {form.resourceId && line}
       {shown.map((group) => (
         <ExerciseGroup
           key={group.id}
@@ -116,7 +119,7 @@ export default function ExerciseEditor({
             label="Difficulty of the selected exercises"
             value={null}
             onSelect={(difficulty) => {
-              // A new exercise needs a rating. Keep the saved ratings, unless only old ones are selected.
+              // Keep the saved ratings, unless only old exercises are selected.
               const fresh = chosen.filter((view) => !view.exercise);
               const keys = (fresh.length ? fresh : chosen).map((view) => view.row.key);
               onChange((current) => keys.reduce((form, key) => changeRow(form, key, { difficulty }), current));
@@ -150,7 +153,8 @@ function ExerciseGroup({
   const [count, setCountText] = useState<string | null>(null);
   const hasNumbers = Boolean(form.resourceId);
   const topic = tree.get(group.topic);
-  const name = topic?.name ?? 'Other exercises';
+  const own = group.bySection && resource?.sections.find((section) => section._id === group.sectionId);
+  const name = (own ? own.name : topic?.name) ?? 'Other exercises';
   const keys = views.map((view) => view.row.key);
   const sections = (resource?.sections ?? []).filter(
     (section) => form.sections.includes(section._id) || section._id === group.sectionId,
@@ -278,7 +282,7 @@ function ExerciseGroup({
               />
             ))}
           </ul>
-          {otherSection && (
+          {otherSection && !group.bySection && (
             <div className="border-t border-base-300 px-2 py-1">
               <Button
                 appearance="ghost"

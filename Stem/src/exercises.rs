@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::input;
-use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Photo, Place};
+use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Photo, Place, UNRATED};
 use crate::problems;
 use crate::resources;
 use crate::reviews::Schedule;
@@ -127,7 +127,7 @@ fn fields(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseFields {
         resource_title: resource.map(|resource| resource.title.clone()),
         section_name: section.map(|section| section.name.clone()),
         topics: tree.ids_of_record(&exercise.topics),
-        difficulty: exercise.difficulty,
+        difficulty: exercise.rating(),
         shares: exercise.shares.clone(),
         unsure: exercise.unsure,
         retired: exercise.retired,
@@ -289,11 +289,12 @@ fn change(store: &Store, exercise: &mut Exercise, body: &Value) -> Result<()> {
         exercise.topics = topics;
     }
     if let Some(value) = body.get("difficulty") {
-        exercise.difficulty = input::rating(
-            value,
-            "stem.difficultyRequired",
-            "Rate the difficulty of each exercise, from 1 to 5",
-        )?;
+        exercise.unrated = value.is_null();
+        exercise.difficulty = if exercise.unrated {
+            UNRATED
+        } else {
+            input::rating(value, "stem.invalidDifficulty", "The difficulty must be from 1 to 5")?
+        };
     }
     if let Some(value) = body.get("shares") {
         exercise.shares = read_shares(&tree, value, &exercise.topics)?;
@@ -417,17 +418,16 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
             // The row got another number, so the new exercise starts with the fields of the old one.
             (None, Some(old)) => Exercise { id: exercise_id.clone(), ..old.clone() },
             (None, None) => {
-                // A new exercise must have these fields, so a missing one is an error.
-                for field in ["topics", "difficulty"] {
-                    if row.get(field).is_none() {
-                        fields[field] = Value::Null;
-                    }
+                // A new exercise must have a topic, so a missing one is an error.
+                if row.get("topics").is_none() {
+                    fields["topics"] = Value::Null;
                 }
                 Exercise {
                     id: exercise_id.clone(),
                     place: saved.map(|saved| saved.place.clone()).unwrap_or_default(),
                     topics: Vec::new(),
-                    difficulty: 0,
+                    difficulty: UNRATED,
+                    unrated: true,
                     shares: None,
                     unsure: false,
                     retired: false,

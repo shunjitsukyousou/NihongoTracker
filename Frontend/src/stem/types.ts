@@ -224,9 +224,17 @@ export type StemSection = {
   pages: Pages | null;
   /** The count that the user set. */
   exerciseCount: number | null;
+  /** The numbers of the exercises of a topic, when the section has more than one. */
+  ranges: Record<string, Pages>;
   status: SectionStatus;
   minutes: number;
   exercises: ExerciseCounts;
+};
+
+/** The topics that the names suggest for a section, with the ones that it keeps. */
+export type SectionMatch = {
+  section: string;
+  topics: Array<string>;
 };
 
 /** A resource with its sections in book order: each chapter, then its sections. */
@@ -329,7 +337,8 @@ export type ExerciseFields = {
   resourceTitle: string | null;
   sectionName: string | null;
   topics: Array<string>;
-  difficulty: Rating;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares: Record<string, number> | null;
   unsure: boolean;
@@ -353,7 +362,8 @@ export type StemExercise = {
   resourceTitle: string | null;
   sectionName: string | null;
   topics: Array<string>;
-  difficulty: Rating;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares: Record<string, number> | null;
   unsure: boolean;
@@ -395,7 +405,8 @@ export type StemExerciseDetail = {
   resourceTitle: string | null;
   sectionName: string | null;
   topics: Array<string>;
-  difficulty: Rating;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares: Record<string, number> | null;
   unsure: boolean;
@@ -422,7 +433,8 @@ export type AddedAttempt = {
   resourceTitle: string | null;
   sectionName: string | null;
   topics: Array<string>;
-  difficulty: Rating;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares: Record<string, number> | null;
   unsure: boolean;
@@ -470,7 +482,8 @@ export type StemLogRow = {
   resourceTitle: string | null;
   sectionName: string | null;
   topics: Array<string>;
-  difficulty: Rating;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares: Record<string, number> | null;
   unsure: boolean;
@@ -725,6 +738,8 @@ export type SectionChange = {
   topics?: Array<string>;
   pages?: Pages | null;
   exerciseCount?: number | null;
+  /** The first and the last exercise of topics that the section has. */
+  ranges?: Record<string, Pages>;
   status?: SectionStatus;
 };
 
@@ -743,7 +758,8 @@ export type PlaceInput = {
 export type ExerciseInput = {
   where?: PlaceInput;
   topics?: Array<string>;
-  difficulty?: Rating;
+  /** Null takes the rating away. */
+  difficulty?: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares?: Record<string, number> | null;
   unsure?: boolean;
@@ -758,7 +774,8 @@ export type ExerciseChange = {
   join?: boolean;
   where?: PlaceInput;
   topics?: Array<string>;
-  difficulty?: Rating;
+  /** Null takes the rating away. */
+  difficulty?: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares?: Record<string, number> | null;
   unsure?: boolean;
@@ -769,7 +786,7 @@ export type ExerciseChange = {
 };
 
 /**
- * A row of a log. A new exercise needs `topics`, `difficulty`, and `result`. A row with `attemptId`
+ * A row of a log. A new exercise needs `topics` and `result`. A row with `attemptId`
  * changes that attempt, and a row without it is a new one.
  */
 export type LogRowInput = {
@@ -781,7 +798,8 @@ export type LogRowInput = {
   cause?: WrongCause | null;
   where?: PlaceInput;
   topics?: Array<string>;
-  difficulty?: Rating;
+  /** Null takes the rating away. */
+  difficulty?: Rating | null;
   /** The weight of each subject. Null means even parts. */
   shares?: Record<string, number> | null;
   unsure?: boolean;

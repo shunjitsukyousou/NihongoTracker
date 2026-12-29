@@ -9,6 +9,7 @@ import {
 import { toast } from 'react-toastify';
 import {
   getNextSkillsFn,
+  getSectionMatchesFn,
   getStemGoalsFn,
   getStemLogsFn,
   getStemResourceFn,
@@ -51,6 +52,11 @@ export function useStemResource(id: string, enabled = true) {
     queryFn: () => getStemResourceFn(id),
     enabled,
   });
+}
+
+/** The skills that the names of the sections of a resource suggest. */
+export function useSectionMatches(id: string) {
+  return useQuery({ queryKey: stemKeys.matches(id), queryFn: () => getSectionMatchesFn(id) });
 }
 
 export function useStemGoals(enabled = true) {

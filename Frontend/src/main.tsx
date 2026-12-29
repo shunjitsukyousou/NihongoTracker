@@ -93,6 +93,7 @@ const TimerScreen = lazy(() => import('./stem/screens/TimerScreen.tsx'));
 const LogListScreen = lazy(() => import('./stem/screens/LogListScreen.tsx'));
 const ExerciseScreen = lazy(() => import('./stem/screens/ExerciseScreen.tsx'));
 const TopicScreen = lazy(() => import('./stem/screens/TopicScreen.tsx'));
+const MatchSkillsScreen = lazy(() => import('./stem/screens/MatchSkillsScreen.tsx'));
 const KnownSkillsScreen = lazy(() => import('./stem/screens/KnownSkillsScreen.tsx'));
 const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
 
@@ -148,6 +149,7 @@ const router = createBrowserRouter(
           <Route path="reviews" element={<ReviewScreen />} />
           <Route path="resources" element={<ResourceListScreen />} />
           <Route path="resources/:id" element={<ResourceScreen />} />
+          <Route path="resources/:id/skills" element={<MatchSkillsScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />
           <Route path="topics/:id" element={<TopicScreen />} />
           <Route path="topics/:id/known" element={<KnownSkillsScreen />} />

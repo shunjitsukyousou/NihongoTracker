@@ -491,7 +491,6 @@ function LogFormFields({
           <h2 id="stem-log-exercises" className="text-lg font-semibold">
             Exercises
           </h2>
-          {errors.exercises && <p className="text-sm text-error">{errors.exercises}</p>}
           {isReady ? (
             <ExerciseEditor
               form={form}

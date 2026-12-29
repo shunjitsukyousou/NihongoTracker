@@ -154,6 +154,11 @@ impl<'a> Tree<'a> {
         self.without_ancestors(&self.resolve(ids))
     }
 
+    /// The name of a visible topic.
+    pub fn name(&self, id: &str) -> &'a str {
+        self.all.get(id).map_or("", |topic| &topic.name)
+    }
+
     /// Whether a topic is the other one, or below it.
     pub fn is_in(&self, id: &str, other: &str) -> bool {
         id == other || self.above(id).contains(other)

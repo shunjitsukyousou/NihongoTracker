@@ -1,5 +1,7 @@
 import type { LogMoment } from '../utils/logTimes';
 import type { NewPhoto } from './photos';
+import type { ExerciseLine } from './exerciseLine';
+import { topicsOfNumber } from './sections';
 import type { TopicTree } from './topicTree';
 import type {
   AttemptResult,
@@ -63,6 +65,8 @@ export interface FormGroup {
   sectionId: string | null;
   /** The first number that the user entered. Empty means the next free number. */
   from: string;
+  /** A new exercise gets all topics of its section, by their ranges, and not only `topic`. */
+  bySection?: boolean;
 }
 
 export interface LogForm {
@@ -390,6 +394,47 @@ export function setCount(form: LogForm, group: FormGroup, count: number): LogFor
   return { ...form, groups, rows: [...others, ...rows] };
 }
 
+/** The group for exercises that the user named by their section only. */
+export function groupOfSection(sectionId: string | null, topics: string[], resource: StemResourceDetail | null): FormGroup {
+  const section = resource?.sections.find((other) => other._id === sectionId);
+  const chapter = resource?.sections.find((other) => other._id === section?.parent);
+  const topic = section?.topics[0] ?? chapter?.topics[0] ?? topics[0] ?? resource?.topics[0] ?? '';
+  return section && section.topics.length > 1
+    ? { id: `section/${section._id}`, topic, sectionId, from: '', bySection: true }
+    : { id: `${topic}/${sectionId ?? ''}`, topic, sectionId, from: '' };
+}
+
+/** Adds the exercises of a line. A number that the log has already only gets its result. */
+export function addLine(form: LogForm, { numbers, wrong }: ExerciseLine, sectionId: string | null, data: FormData): LogForm | { error: string } {
+  const views = readRows(form, data).filter((view) => view.number !== null && view.group.sectionId === sectionId);
+  // The last one is the newest try, when the timer has more than one.
+  const old = new Map(views.map((view) => [view.number!, view.row.key]));
+  const fresh = numbers.filter((number) => !old.has(number));
+  if (form.rows.length + fresh.length > MAX_ROWS) return { error: `A log has at most ${MAX_ROWS} exercises.` };
+  const resultOf = (number: number): AttemptResult => (wrong.includes(number) ? 'wrong' : 'right');
+  const results = new Map(numbers.flatMap((number) => (old.has(number) ? [[old.get(number)!, resultOf(number)] as const] : [])));
+
+  const wanted = groupOfSection(sectionId, form.topics, data.resource);
+  const known = form.groups.find((group) => group.id === wanted.id && group.sectionId === sectionId);
+  const group = known ?? { ...wanted, id: form.groups.some((other) => other.id === wanted.id) ? `${wanted.id}/${newKey()}` : wanted.id };
+  // More numbers in the section change the next free one, so each row keeps the number that it shows.
+  const shown = new Map(views.map((view) => [view.row.key, view.number!]));
+  const first = Math.min(...fresh, ...views.filter((view) => view.group.id === group.id).map((view) => view.number!));
+  const rows = form.rows.map((row) => {
+    const number = shown.get(row.key);
+    const place = number === undefined ? {} : { number: String(number), ...(row.group === group.id ? { offset: number - first } : {}) };
+    return { ...row, ...place, result: results.get(row.key) ?? row.result };
+  });
+  if (!fresh.length) return { ...form, rows };
+  const added = fresh.map((number): FormRow => ({ ...newRow(group.id, number - first), number: String(number), result: resultOf(number) }));
+  const next = { ...group, from: String(first) };
+  return {
+    ...form,
+    groups: known ? form.groups.map((other) => (other === known ? next : other)) : [...form.groups, next],
+    rows: [...rows, ...added],
+  };
+}
+
 export function removeRow(form: LogForm, key: string): LogForm {
   const rows = form.rows.filter((row) => row.key !== key);
   return {
@@ -408,7 +453,7 @@ export interface RowView {
   /** Null when the row has no valid number, or when it has a text. */
   number: number | null;
   /** The saved values of the exercise. Null for a new one. */
-  exercise: (Pick<StemLogRow, 'topics' | 'shares' | 'unsure' | 'note' | 'problem'> & { difficulty: Rating | null }) | null;
+  exercise: Pick<StemLogRow, 'topics' | 'shares' | 'unsure' | 'note' | 'problem' | 'difficulty'> | null;
   /** An earlier row has the first try of this exercise, and gives this one its values. */
   isRepeat: boolean;
   /** The last try of the exercise, when the row has a new try of it. */
@@ -449,7 +494,7 @@ export function whole(value: string, max: number): number | null {
 const placeKey = (section: string | null, number: number) => `${section ?? ''}/${number}`;
 
 /** The rows by group, with their numbers and the values of the exercises that already exist. */
-export function readRows(form: LogForm, { exercises, tree, log }: FormData): RowView[] {
+export function readRows(form: LogForm, { resource, exercises, tree, log }: FormData): RowView[] {
   const tried = new Map(
     exercises.flatMap((exercise) =>
       exercise.where.number === null
@@ -465,6 +510,7 @@ export function readRows(form: LogForm, { exercises, tree, log }: FormData): Row
   const views: RowView[] = [];
   for (const group of form.groups) {
     const place = group.sectionId ?? '';
+    const section = group.bySection ? resource?.sections.find((other) => other._id === group.sectionId) : undefined;
     const start = whole(group.from, MAX_NUMBER) ?? (highest.get(place) ?? 0) + 1;
     for (const row of form.rows.filter((other) => other.group === group.id)) {
       const wanted = row.number === null ? start + row.offset : whole(row.number, MAX_NUMBER);
@@ -482,9 +528,9 @@ export function readRows(form: LogForm, { exercises, tree, log }: FormData): Row
       const first = views.find((view) => !view.isRepeat && isSameExercise(view.row, row));
       // A saved row with a new number starts with the values that it had. The server does the same.
       const exercise = (samePlace ? saved : (first ?? known ?? saved)) ?? null;
-      const topics =
-        row.topics ??
-        (exercise?.topics.length ? exercise.topics : group.topic ? [group.topic] : []);
+      const ofSection = topicsOfNumber(section, number);
+      const ofGroup = ofSection.length || !group.topic ? ofSection : [group.topic];
+      const topics = row.topics ?? (exercise?.topics.length ? exercise.topics : ofGroup);
       const subjects = subjectsOf(tree, topics);
       const shares = row.shares ?? exercise?.shares ?? null;
       const fits = shares && Object.keys(shares).sort().join() === subjects.join();
@@ -547,7 +593,6 @@ export interface FormErrors {
   units?: string;
   date?: string;
   topics?: string;
-  exercises?: string;
   rows: Record<string, string>;
 }
 
@@ -620,15 +665,11 @@ export function checkForm(form: LogForm, views: RowView[], data: FormData): Form
     else if (!form.resourceId && !row.text.trim() && (row.result === 'wrong' || view.unsure))
       error = 'Write where this exercise is, so you can find it for a review.';
     else if (!view.topics.length) error = 'Select a topic for this exercise.';
-    else if (!view.difficulty && !view.isRepeat) error = 'Rate the difficulty.';
     else if (view.shares && !Object.values(view.shares).some((part) => part > 0))
       error = 'One subject needs a part above 0.';
     else if (readSeconds(row) === undefined) error = 'Enter a time of at most one day.';
     if (error) errors.rows[row.key] = error;
   }
-  const unrated = views.filter((view) => !view.difficulty && !view.isRepeat).map((view) => view.label);
-  if (unrated.length > 1)
-    errors.exercises = `${unrated.length} exercises need a difficulty: ${unrated.join(', ')}.`;
   return errors;
 }
 
@@ -682,7 +723,7 @@ export function logOfForm(form: LogForm, views: RowView[], data: FormData, momen
         // `checkForm` stops a row without a result.
         result: row.result!,
         ...(!exercise || row.topics || !exercise.topics.length ? { topics: view.topics } : {}),
-        ...(!exercise || row.difficulty ? { difficulty: view.difficulty! } : {}),
+        ...(row.difficulty ? { difficulty: row.difficulty } : {}),
         ...(row.shares && view.shares && view.subjects.length > 1 ? { shares: view.shares } : {}),
         ...(row.unsure === null ? {} : { unsure: view.unsure }),
         ...(row.note === null ? {} : { note: view.note.trim() }),

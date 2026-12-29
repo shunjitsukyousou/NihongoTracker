@@ -1,6 +1,6 @@
 import type { LogTimes } from '../utils/logTimes';
 import type { TargetSource } from '../utils/sessionTarget';
-import type { LogForm } from './logForm';
+import { groupOfSection, type LogForm } from './logForm';
 import type { AttemptResult, StemResourceDetail } from './types';
 
 /**
@@ -252,15 +252,12 @@ export function formOfTimer(timer: ProblemTimer, blank: LogForm, resource: StemR
 
   const isGone = Boolean(timer.resourceId) && !resource;
   const hasNumbers = Boolean(resource);
-  const topicOf = (id: string | null) => {
-    const section = resource?.sections.find((other) => other._id === id);
-    const chapter = resource?.sections.find((other) => other._id === section?.parent);
-    return timer.topicId ?? section?.topics[0] ?? chapter?.topics[0] ?? resource?.topics[0] ?? '';
-  };
   const sectionOf = (problem: { sectionId: string | null }) => (isGone ? null : problem.sectionId);
-  const groups = [...new Set(problems.map(sectionOf))].map((sectionId) => ({
-    id: `${topicOf(sectionId)}/${sectionId ?? ''}`, topic: topicOf(sectionId), sectionId, from: '',
-  }));
+  const groups = [...new Set(problems.map(sectionOf))].map((sectionId) =>
+    timer.topicId
+      ? { id: `${timer.topicId}/${sectionId ?? ''}`, topic: timer.topicId, sectionId, from: '' }
+      : groupOfSection(sectionId, [], resource),
+  );
   const rows = problems.map((problem, index) => {
     const seconds = secondsOf(problem.ms);
     return {
