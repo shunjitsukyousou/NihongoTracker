@@ -1,7 +1,7 @@
 //! The summary of one year or one month of the languages, and what both sides have together.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{DateTime, Datelike, Days, Months, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Datelike, Days, Months, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::achievements::Unlocks;
@@ -14,6 +14,7 @@ use crate::stats::{minutes, number};
 use crate::status::{finished_titles, Finished};
 use crate::stem::Study;
 use crate::store::Store;
+use crate::study_day::Moments;
 use crate::user::day_rule;
 use crate::xp::round;
 
@@ -297,8 +298,10 @@ pub fn report(
             types.entry(&log.kind).or_default().add(log);
         }
         weekdays[day.weekday().num_days_from_sunday() as usize] += time;
-        if !log.unknown_date {
-            hours[log.date.with_timezone(&rule.tz).hour() as usize] += time;
+        // A log of a chosen day has no hour, and its saved time is noon.
+        let parts = if log.unknown_date { Vec::new() } else { Moments::of(log).hours(rule) };
+        for (hour, part) in parts {
+            hours[hour as usize] += time * part;
         }
         types.entry(&log.kind).or_default().push(log);
     }
