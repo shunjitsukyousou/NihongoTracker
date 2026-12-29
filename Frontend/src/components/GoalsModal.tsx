@@ -18,6 +18,7 @@ import {
 } from '../api/trackerApi';
 import { GoalType, IDailyGoal, ILongTermGoal } from '../types';
 import { keptMediaType, mediaTypesForGoal } from '../utils/goalMediaTypes';
+import { targetError } from '../utils/goalLimits';
 import { goalUnit } from '../utils/goalUnits';
 
 import {
@@ -205,7 +206,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
 
   const validateGoal = (
     goal: {
-      type: string;
+      type: GoalType;
       mediaType?: IDailyGoal['mediaType'];
       language?: string | null;
       target: number;
@@ -215,26 +216,8 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
   ) => {
     const validationErrors: Record<string, string> = {};
 
-    if (goal.target <= 0) {
-      validationErrors.target = 'Target must be greater than 0';
-    }
-
-    const targetScale = goal.cadence === 'weekly' ? 7 : 1;
-    if (goal.type === 'time' && goal.target > 1440 * targetScale) {
-      validationErrors.target = 'Daily time target cannot exceed 24 hours (1440 minutes)';
-    }
-
-    if (goal.type === 'chars' && goal.target > 100000 * targetScale) {
-      validationErrors.target = 'Daily character target seems unreasonably high (max: 100,000)';
-    }
-
-    if (goal.type === 'episodes' && goal.target > 50 * targetScale) {
-      validationErrors.target = 'Daily episode target seems unreasonably high (max: 50)';
-    }
-
-    if (goal.type === 'pages' && goal.target > 500 * targetScale) {
-      validationErrors.target = 'Daily page target seems unreasonably high (max: 500)';
-    }
+    const wrongTarget = targetError(goal.type, goal.target, goal.cadence);
+    if (wrongTarget) validationErrors.target = wrongTarget;
 
     // Check for duplicate goal types when creating
     if (!isEdit) {
@@ -322,7 +305,8 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       const validationErrors = validateGoal(
         {
           type: editGoal.type,
-          target: editGoal.target
+          target: editGoal.target,
+          cadence: editGoal.cadence
         },
         true
       );
@@ -338,6 +322,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
 
   const startEdit = (goal: IDailyGoal) => {
     setEditingGoal(goal._id!);
+    setErrors({});
     setEditGoal({
       type: goal.type,
       mediaType: goal.mediaType ?? null,
@@ -350,6 +335,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
 
   const cancelEdit = () => {
     setEditingGoal(null);
+    setErrors({});
     setEditGoal({});
   };
 
@@ -774,12 +760,13 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               value={
                                 editGoal.cadence || goal.cadence || 'daily'
                               }
-                              onChange={(e) =>
+                              onChange={(e) => {
                                 setEditGoal({
                                   ...editGoal,
                                   cadence: e.target.value as 'daily' | 'weekly'
-                                })
-                              }
+                                });
+                                setErrors({});
+                              }}
                             >
                               <option value="daily">Daily</option>
                               <option value="weekly">
@@ -794,7 +781,8 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                               className={`input input-sm w-full ${
                                 errors.target ? 'input-error' : ''
                               }`}
-                              value={editGoal.target || goal.target}
+                              aria-label="Target"
+                              value={editGoal.target || ''}
                               onChange={(e) => {
                                 setEditGoal({
                                   ...editGoal,
