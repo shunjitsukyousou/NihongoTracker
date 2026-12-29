@@ -707,7 +707,10 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
             }
             "date" => {
                 let date = read_date(updates)?.ok_or_else(invalid)?;
-                patch.push(Box::new(move |log| log.move_to(date)));
+                patch.push(Box::new(move |log| {
+                    log.move_to(date);
+                    log.unknown_date = false;
+                }));
                 continue;
             }
             "dayOnly" => {
