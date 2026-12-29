@@ -188,6 +188,25 @@ fn fill(media: &mut Value, newer: &Value) {
     }
 }
 
+impl App {
+    /// Adds the details that the source of a stored title has now. The page does not wait for them.
+    fn fill_soon(&self, kind: &'static str, id: &str) {
+        let (app, id) = (self.clone(), id.to_string());
+        tokio::spawn(async move {
+            let Ok(Some(newer)) = app.library.title(kind, &id).await else { return };
+            let mut store = app.store();
+            let Some(mut media) = store.title(&id, kind).cloned() else { return };
+            fill(&mut media, &newer);
+            if store.title(&id, kind) == Some(&media) {
+                return;
+            }
+            if let Err(error) = store.apply(vec![Change::PutMedia(media)]) {
+                crate::problems::report(format!("Could not save the new details of a title: {error}"));
+            }
+        });
+    }
+}
+
 pub async fn read(
     State(app): State<App>,
     Path((kind, id)): Path<(String, String)>,
@@ -198,12 +217,9 @@ pub async fn read(
     let is_stored = app.store().title(&id, kind).is_some();
     let before = media.clone();
     if is_stored && is_incomplete(&media) {
-        // The page works without the new details.
-        if let Ok(Some(newer)) = app.library.title(kind, &id).await {
-            fill(&mut media, &newer);
-        }
+        app.fill_soon(kind, &id);
     }
-    let detail = app.library.jiten(kind, &id, &media).await;
+    let detail = app.jiten_of_page(kind, &id, &media).await;
     if let Some(difficulty) = detail.as_ref().and_then(|detail| jiten::difficulty(&detail["mainDeck"])) {
         media["jitenDifficulty"] = json!(difficulty);
     }
@@ -362,7 +378,7 @@ pub async fn link(State(app): State<App>, RawQuery(query): RawQuery) -> Result<J
 /// The titles that the users of AniList and VNDB connected to a title.
 pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Related>> {
     let kind = parse_type(&kind).map_err(|_| not_found())?;
-    let mut related = app.library.related(kind, &id).await?;
+    let mut related = app.related_of_page(kind, &id).await?;
     let store = app.store();
     for item in related.relations.iter_mut().chain(&mut related.recommendations) {
         series::own_type(&store, item);

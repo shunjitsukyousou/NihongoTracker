@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use reqwest::{header, Client, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
@@ -139,7 +139,7 @@ impl Sources {
 }
 
 /// The titles that the users of a source connected to a title.
-#[derive(Clone, Default, Serialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Related {
     /// Cards with `relation`. The closest relations come first.
     pub relations: Vec<Value>,

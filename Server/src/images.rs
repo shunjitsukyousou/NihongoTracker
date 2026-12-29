@@ -99,14 +99,13 @@ impl Images {
         Err(Failure::Refused("Too many image redirects"))
     }
 
-    /// Reads an uploaded image from the disk, or downloads an image of a source. Without an answer, the
-    /// kept cover takes its place.
+    /// Reads an uploaded image or a kept cover from the disk, or downloads an image of a source.
     async fn read(&self, folder: &Path, address: &str) -> Result<Vec<u8>> {
         match uploads::path_of(folder, address) {
             Some(path) => fs::read(path).map_err(|_| failed("Image download failed")),
-            None => match self.download(address).await {
-                Ok(bytes) => Ok(bytes),
-                Err(failure) => kept_covers::read(&kept_covers::folder(folder), address).ok_or_else(|| failure.into()),
+            None => match kept_covers::read(&kept_covers::folder(folder), address) {
+                Some(bytes) => Ok(bytes),
+                None => Ok(self.download(address).await?),
             },
         }
     }
