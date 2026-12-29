@@ -42,8 +42,14 @@ fn tag_names(store: &Store) -> TagNames<'_> {
     store.documents(Kind::Tag).filter_map(|tag| Some((tag["_id"].as_str()?, tag["name"].as_str()?))).collect()
 }
 
+/// The name of a title that the owner added. No source has it, so an import needs it from the file.
+fn own_name<'a>(store: &'a Store, log: &Log) -> Option<&'a str> {
+    let id = log.media_id.as_deref().filter(|id| own_titles::is_own(id))?;
+    crate::media::name(store.title(id, &log.kind))
+}
+
 /// The row of a log, in the order of `HEADERS`.
-fn row(log: &Log, tags: &TagNames) -> [String; HEADERS.len()] {
+fn row(store: &Store, log: &Log, tags: &TagNames) -> [String; HEADERS.len()] {
     let names: Vec<&str> = log.tags.iter().filter_map(|id| tags.get(id.as_str()).copied()).collect();
     [
         date_text(&log.date),
@@ -57,7 +63,7 @@ fn row(log: &Log, tags: &TagNames) -> [String; HEADERS.len()] {
         names.join(";"),
         languages::of_log(log).to_string(),
         amount(log.volume),
-        log.media_title.clone().unwrap_or_default(),
+        log.media_title.as_deref().or_else(|| own_name(store, log)).unwrap_or_default().to_string(),
         flag(log.unknown_date),
         log.vn_route.clone().unwrap_or_default(),
         moment(log.started_at),
@@ -70,7 +76,7 @@ fn row(log: &Log, tags: &TagNames) -> [String; HEADERS.len()] {
 pub fn cells(store: &Store) -> impl Iterator<Item = HashMap<String, String>> + '_ {
     let tags = tag_names(store);
     store.logs().map(move |log| {
-        let cells = HEADERS.iter().zip(row(log, &tags));
+        let cells = HEADERS.iter().zip(row(store, log, &tags));
         cells.map(|(name, value)| (name.to_string(), value.trim().to_string())).collect()
     })
 }
@@ -80,7 +86,7 @@ pub fn csv(store: &Store) -> Result<String> {
     let tags = tag_names(store);
     let mut logs: Vec<&Log> = store.logs().collect();
     logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.id.cmp(&b.id)));
-    write(HEADERS, logs.into_iter().map(|log| row(log, &tags)))
+    write(HEADERS, logs.into_iter().map(|log| row(store, log, &tags)))
 }
 
 fn write<const N: usize>(headers: [&str; N], rows: impl Iterator<Item = [String; N]>) -> Result<String> {

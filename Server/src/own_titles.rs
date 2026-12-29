@@ -9,7 +9,7 @@ use crate::forecasts;
 use crate::languages;
 use crate::log::{date_text, new_id};
 use crate::nicknames;
-use crate::reading_titles::{set_author, READING};
+use crate::reading_titles::{set_author, Typed, READING};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
 use crate::user::owner;
@@ -72,6 +72,18 @@ pub fn create(store: &mut Store, body: &Value) -> Result<Value> {
     write(&mut title, body)?;
     store.apply(vec![Change::Put(Kind::OwnTitle, id, title.clone())])?;
     Ok(title)
+}
+
+/// The title of an imported log. The file has only its ID and its name, so the rest stays empty. `None`
+/// means that the file does not have the name.
+pub fn from_import(kind: &str, id: &str, name: Option<&str>, language: &str) -> Option<Value> {
+    if !is_own(id) || !(TYPES.contains(&kind) || kind == READING) {
+        return None;
+    }
+    let mut title = Typed::new(name?, None)?.title(language);
+    title["contentId"] = json!(id);
+    title["type"] = json!(kind);
+    Some(title)
 }
 
 /// Changes a title. A new length can finish it or open it again.
