@@ -94,6 +94,17 @@ async fn shows_the_records_of_each_side() {
     assert_eq!(records["stem"], json!({ "day": null, "week": null }));
 }
 
+#[tokio::test]
+async fn a_record_names_the_one_that_it_beat() {
+    let app = new_server();
+    for (days_ago, minutes) in [(50, 120), (30, 300), (10, 280)] {
+        read(&app, days_ago, minutes, minutes * 100).await;
+    }
+    let records = get(&app, "/study/records").await;
+    let day = &records["languages"]["day"];
+    assert_eq!((&day["minutes"], &day["before"]["minutes"]), (&json!(300), &json!(120)), "not the later day with 280");
+}
+
 /// The IDs and the amounts of the milestones in an answer.
 fn milestones(found: &[Value]) -> Vec<(&str, i64)> {
     let milestones = found.iter().filter(|reward| reward["kind"] == "milestone");
