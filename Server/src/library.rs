@@ -74,6 +74,8 @@ pub struct Limits {
     pub books: Option<BookSource>,
     /// The VNs of Browse. The log form also finds translations, so it has none.
     pub vns: Option<BrowseFilter>,
+    /// AniList then gives only adult titles, and the catalogue adds its adult lists.
+    pub only_adult: bool,
 }
 
 /// The titles of a search.
@@ -285,7 +287,7 @@ impl Library {
     async fn ask(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Answer {
         let sources = &self.sources;
         let texts = &texts_to_ask(query, wanted);
-        let anilist = async || ("AniList", vec![sources.search_anilist(kind, texts).await]);
+        let anilist = async || ("AniList", vec![sources.search_anilist(kind, texts, limits.only_adult).await]);
         let jiten = async || ("Jiten", vec![self.jiten_search(kind, query, wanted).await]);
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
@@ -361,7 +363,8 @@ impl Library {
         // The catalogue has popular Japanese titles.
         let has_japanese = wanted.iter().any(|code| code == languages::JAPANESE);
         let popular: Vec<&Value> = catalogue
-            .of(kinds)
+            .with_adult(kinds)
+            .filter(|entry| limits.only_adult || !entry.is_adult_extra())
             .map(|entry| &entry.media)
             .filter(|media| has_japanese && match_score(text, media) > 0.0)
             .collect();

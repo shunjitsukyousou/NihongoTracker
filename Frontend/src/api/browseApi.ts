@@ -40,6 +40,8 @@ export interface BrowseParams {
   sort?: BrowseSort;
   /** Filters only VNs. */
   voiced?: BrowseVoiced;
+  /** Shows only adult titles. */
+  adult?: boolean;
   page?: number;
   limit?: number;
   /** One language, or undefined for all languages of the user. */
@@ -83,6 +85,7 @@ export async function browseMediaFn(
       maxJiten: params.maxJiten,
       sort: params.sort,
       voiced: params.voiced,
+      adult: params.adult || undefined,
       page: params.page,
       limit: params.limit,
       language: params.language,
@@ -93,10 +96,11 @@ export async function browseMediaFn(
 
 export async function getBrowseGenresFn(
   types: BrowseMediaType[],
-  language?: string
+  language?: string,
+  adult?: boolean
 ): Promise<string[]> {
   const { data } = await api.get<{ genres: string[] }>('/media/browse/genres', {
-    params: { types: types.length ? types.join(',') : undefined, language },
+    params: { types: types.length ? types.join(',') : undefined, language, adult: adult || undefined },
   });
   return data.genres;
 }

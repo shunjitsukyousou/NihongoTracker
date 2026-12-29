@@ -302,6 +302,8 @@ export default function BrowseScreen() {
   const chosenVoiced = isVoiced(voicedParam) ? voicedParam : DEFAULT_VOICED;
   const voiced = hasVns ? chosenVoiced : undefined;
 
+  const adult = searchParams.get('adult') === 'true';
+
   const [searchText, setSearchText] = useState(q);
   const lastWrittenQuery = useRef(q);
 
@@ -341,12 +343,12 @@ export default function BrowseScreen() {
 
   const language = useStatsLanguage();
   const genresQuery = useQuery({
-    queryKey: ['browse', 'genres', types, language],
-    queryFn: () => getBrowseGenresFn(types, language),
+    queryKey: ['browse', 'genres', types, language, adult],
+    queryFn: () => getBrowseGenresFn(types, language, adult),
     staleTime: 60 * 60 * 1000,
   });
 
-  const isFiltering = Boolean(q || genres.length || tags.length || year || difficulty || sort);
+  const isFiltering = Boolean(q || genres.length || tags.length || year || difficulty || sort || adult);
   const hasAnyFilter = isFiltering || types.length > 0 || chosenVoiced !== DEFAULT_VOICED;
   const activeSort: BrowseSort = sort ?? (q ? 'relevance' : 'popular');
 
@@ -359,6 +361,7 @@ export default function BrowseScreen() {
     year,
     sort,
     voiced,
+    adult,
     ...(difficulty ? DIFFICULTIES[difficulty] : {}),
   };
 
@@ -533,6 +536,21 @@ export default function BrowseScreen() {
             ))}
           </DropdownSelect>
         </div>
+        <label className="flex h-10 cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            className="toggle toggle-primary"
+            checked={adult}
+            onChange={(event) =>
+              updateParams({
+                adult: event.target.checked ? 'true' : undefined,
+                genres: undefined,
+                tags: undefined,
+              })
+            }
+          />
+          Adult titles only
+        </label>
       </div>
 
       {hasAnyFilter && (

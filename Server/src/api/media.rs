@@ -134,7 +134,7 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         None | Some("auto") => None,
         Some(text) => Some(BookSource::parse(text).ok_or_else(|| ApiError::invalid("Invalid source"))?),
     };
-    let found = find(&app, &[kind], text, read_language(&params)?, Limits { books: source, vns: None }).await;
+    let found = find(&app, &[kind], text, read_language(&params)?, Limits { books: source, ..Limits::default() }).await;
     if found.incomplete && source == Some(BookSource::GoogleBooks) && !app.library.sources.has_google_books_key() {
         return Err(ApiError::new("media.googleBooksKey", 502, "Google Books needs a key"));
     }
