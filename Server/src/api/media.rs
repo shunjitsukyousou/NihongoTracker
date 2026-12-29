@@ -24,6 +24,7 @@ use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
 use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, up_next, uploads, user};
+use crate::user::hides_adult;
 
 /// The fields of a search result. A stored title has more, such as its description.
 const FOUND: [&str; 20] = [
@@ -33,6 +34,7 @@ const FOUND: [&str; 20] = [
 ];
 const MAX_LENGTH_LOOKUPS: usize = 40;
 const LENGTH_LOOKUPS_AT_ONCE: usize = 4;
+const MAX_WORK_PAGE: usize = 200;
 
 fn not_found() -> ApiError {
     ApiError::new("media.notFound", 404, "Media not found")
@@ -186,6 +188,25 @@ fn fill(media: &mut Value, newer: &Value) {
     }
 }
 
+impl App {
+    /// Adds the details that the source of a stored title has now. The page does not wait for them.
+    fn fill_soon(&self, kind: &'static str, id: &str) {
+        let (app, id) = (self.clone(), id.to_string());
+        tokio::spawn(async move {
+            let Ok(Some(newer)) = app.library.title(kind, &id).await else { return };
+            let mut store = app.store();
+            let Some(mut media) = store.title(&id, kind).cloned() else { return };
+            fill(&mut media, &newer);
+            if store.title(&id, kind) == Some(&media) {
+                return;
+            }
+            if let Err(error) = store.apply(vec![Change::PutMedia(media)]) {
+                crate::problems::report(format!("Could not save the new details of a title: {error}"));
+            }
+        });
+    }
+}
+
 pub async fn read(
     State(app): State<App>,
     Path((kind, id)): Path<(String, String)>,
@@ -196,12 +217,9 @@ pub async fn read(
     let is_stored = app.store().title(&id, kind).is_some();
     let before = media.clone();
     if is_stored && is_incomplete(&media) {
-        // The page works without the new details.
-        if let Ok(Some(newer)) = app.library.title(kind, &id).await {
-            fill(&mut media, &newer);
-        }
+        app.fill_soon(kind, &id);
     }
-    let detail = app.library.jiten(kind, &id, &media).await;
+    let detail = app.jiten_of_page(kind, &id, &media).await;
     if let Some(difficulty) = detail.as_ref().and_then(|detail| jiten::difficulty(&detail["mainDeck"])) {
         media["jitenDifficulty"] = json!(difficulty);
     }
@@ -360,13 +378,32 @@ pub async fn link(State(app): State<App>, RawQuery(query): RawQuery) -> Result<J
 /// The titles that the users of AniList and VNDB connected to a title.
 pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Related>> {
     let kind = parse_type(&kind).map_err(|_| not_found())?;
-    let mut related = app.library.related(kind, &id).await?;
+    let mut related = app.related_of_page(kind, &id).await?;
     let store = app.store();
     for item in related.relations.iter_mut().chain(&mut related.recommendations) {
         series::own_type(&store, item);
         covers::apply_to_card(&store, item);
     }
     Ok(Json(related))
+}
+
+/// The titles of a person or a studio, for the names on the page of a title.
+pub async fn works(State(app): State<App>, Path(id): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let page = Params::new(query).count("page", 1).clamp(1, MAX_WORK_PAGE);
+    let languages = languages::of_user(&app.store());
+    let works = app.library.works(&id, page, &languages).await?;
+    let works = works.ok_or_else(|| ApiError::new("media.makerNotFound", 404, "AniList and VNDB do not know this name"))?;
+    let store = app.store();
+    let hides_adult = hides_adult(&store);
+    let mut answer = json!(*works);
+    if let Some(titles) = answer["titles"].as_array_mut() {
+        titles.retain(|title| !(hides_adult && title["isAdult"] == true));
+        for title in titles {
+            series::own_type(&store, title);
+            covers::apply_to_card(&store, title);
+        }
+    }
+    Ok(Json(answer))
 }
 
 pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {

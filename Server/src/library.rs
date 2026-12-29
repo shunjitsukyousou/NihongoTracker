@@ -5,18 +5,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::{join, join_all};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::catalogue::Catalogue;
 use crate::chinese;
 use crate::error::{ApiError, Result};
 use crate::expiring::Expiring;
 use crate::{languages, makers};
-use crate::media::names;
+use crate::media::{card, names, release_year};
 use crate::own_titles::is_own;
 use crate::series::{Node, Nodes};
 use crate::sources::vndb::BrowseFilter;
-use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources};
+use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources, Works};
 use crate::store::media_type;
 use crate::taste::{self, Features};
 use crate::title_match::{normalize, Wanted};
@@ -107,6 +107,8 @@ pub struct Library {
     unanswered: Expiring<()>,
     characters: Expiring<Arc<Vec<Value>>>,
     related: Expiring<Related>,
+    /// The pages of the works of a maker.
+    works: Expiring<Arc<Works>>,
     /// The makers of VNs that the owner did not log.
     makers: Expiring<Arc<Vec<Value>>>,
     /// The titles of series. `None` means that the source does not know the title.
@@ -217,6 +219,7 @@ impl Library {
             unanswered: Expiring::new(MAX_ENTRIES),
             characters: Expiring::new(MAX_ENTRIES),
             related: Expiring::new(MAX_ENTRIES),
+            works: Expiring::new(MAX_ENTRIES),
             makers: Expiring::new(MAX_ENTRIES),
             nodes: Expiring::new(MAX_NODES),
             features: Expiring::new(MAX_ENTRIES),
@@ -616,6 +619,52 @@ impl Library {
         };
         self.related.set(key, related.clone(), KEEP_DETAILS);
         Ok(related)
+    }
+
+    /// One page of the titles of a maker. `None` means that no source knows the ID. Only books need the languages.
+    pub async fn works(&self, id: &str, page: usize, languages: &[String]) -> Result<Option<Arc<Works>>> {
+        let Some(maker) = makers::Id::parse(id) else { return Ok(None) };
+        let key = format!("{id}:{page}:{}", if matches!(maker, makers::Id::Author(_)) { languages.join(",") } else { String::new() });
+        if let Some(works) = self.works.get(&key) {
+            return Ok(Some(works));
+        }
+        let found = match maker {
+            makers::Id::AnilistStaff(id) => self.sources.anilist_staff_works(id, page).await?,
+            makers::Id::AnilistStudio(id) => self.sources.anilist_studio_works(id, page).await?,
+            makers::Id::Vndb(id) => self.sources.vndb_works(id, page).await?,
+            makers::Id::Author(name) => Some(self.books_of(name, languages).await?),
+        };
+        let works = found.map(Arc::new);
+        if let Some(works) = &works {
+            self.works.set(key, works.clone(), KEEP_DETAILS);
+        }
+        Ok(works)
+    }
+
+    /// The books of an author. As in a search, the second source helps when the first one fails or has no book.
+    async fn books_of(&self, author: &str, languages: &[String]) -> Result<Works> {
+        let asked = [format!("inauthor:\"{}\"", author.replace('"', " "))];
+        let google = self.google_books(&asked, languages);
+        let open_library = self.sources.open_library_author(author, languages);
+        let books = if self.sources.has_google_books_key() {
+            match google.await {
+                Ok(books) if !books.is_empty() => Ok(books),
+                first => open_library.await.or(first),
+            }
+        } else {
+            match open_library.await {
+                Ok(books) if !books.is_empty() => Ok(books),
+                first => google.await.or(first),
+            }
+        }?;
+        let title = |book: &Value| {
+            self.remember(book);
+            let mut item = card(book);
+            item["year"] = json!(release_year(book));
+            item["roles"] = json!([]);
+            item
+        };
+        Ok(Works { name: author.into(), titles: books.iter().map(title).collect(), ..Works::default() })
     }
 
     /// Reads titles with their relations for the page of a series, and adds them to `nodes`. Says if a source

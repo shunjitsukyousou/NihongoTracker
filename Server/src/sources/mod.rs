@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use reqwest::{header, Client, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
@@ -139,7 +139,7 @@ impl Sources {
 }
 
 /// The titles that the users of a source connected to a title.
-#[derive(Clone, Default, Serialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Related {
     /// Cards with `relation`. The closest relations come first.
     pub relations: Vec<Value>,
@@ -152,17 +152,29 @@ pub struct Related {
 /// The facts of a title that the page shows and the app does not save. `more` has the fields that
 /// only one source gives. A list without values is empty, and another missing value is null.
 fn facts(features: Features, more: Value) -> Value {
-    let names = |list: Vec<Feature>| list.into_iter().map(|feature| feature.name).collect::<Vec<_>>();
+    // The page opens the other works of a maker by the ID. See `makers::Id`.
+    let makers = |list: Vec<Feature>| list.into_iter().map(|maker| json!({ "id": maker.id, "name": maker.name })).collect::<Vec<_>>();
     let mut facts = json!({
-        "tags": names(features.tags),
-        "makers": names(features.developers),
-        "writers": names(features.writers),
-        "directors": names(features.directors),
+        "tags": features.tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>(),
+        "makers": makers(features.developers),
+        "writers": makers(features.writers),
+        "directors": makers(features.directors),
     });
     for (field, value) in more.as_object().into_iter().flatten() {
         facts[field] = value.clone();
     }
     facts
+}
+
+/// One page of the titles of a person or a studio. The most popular ones come first.
+#[derive(Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Works {
+    pub name: String,
+    pub original: Option<String>,
+    /// Cards with `year` and `roles`. AniList gives a title again for each role of a person.
+    pub titles: Vec<Value>,
+    pub has_more: bool,
 }
 
 /// Other relations come after these, in the order of the source.

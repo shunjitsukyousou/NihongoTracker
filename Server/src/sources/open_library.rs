@@ -46,18 +46,28 @@ fn marc(code: &str) -> Option<&'static str> {
 fn query(words: &str, languages: &[String]) -> Option<String> {
     let plain: String = words.chars().map(|c| if c.is_alphanumeric() || c == '\'' { c } else { ' ' }).collect();
     let words = plain.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
-    if words.is_empty() {
-        return None;
-    }
+    (!words.is_empty()).then(|| in_languages(words, languages))
+}
+
+/// The books of an author. Between quotation marks, no sign is an operator.
+fn author_query(name: &str, languages: &[String]) -> String {
+    in_languages(format!("author:\"{}\"", name.replace(['"', '\\'], " ").trim()), languages)
+}
+
+fn in_languages(words: String, languages: &[String]) -> String {
     // A language without a code here must not hide its books.
     let codes: Option<Vec<&str>> = languages.iter().map(|code| marc(code)).collect();
     let mut wanted: Vec<String> = codes.unwrap_or_default().iter().map(|code| format!("language:{code}")).collect();
     wanted.dedup();
-    Some(match wanted.as_slice() {
+    match wanted.as_slice() {
         [] => words,
         [one] => format!("{words} {one}"),
         many => format!("{words} ({})", many.join(" OR ")),
-    })
+    }
+}
+
+fn first_language(languages: &[String]) -> Option<&str> {
+    languages.first().map(String::as_str).filter(|code| code.len() == 2)
 }
 
 fn is_japanese(text: &str) -> bool {
@@ -100,8 +110,11 @@ impl Sources {
 
     pub async fn search_open_library(&self, words: &str, languages: &[String]) -> Result<Vec<Value>> {
         let Some(query) = query(words, languages) else { return Ok(Vec::new()) };
-        let language = languages.first().map(String::as_str).filter(|code| code.len() == 2);
-        self.open_library(&query, language).await
+        self.open_library(&query, first_language(languages)).await
+    }
+
+    pub async fn open_library_author(&self, name: &str, languages: &[String]) -> Result<Vec<Value>> {
+        self.open_library(&author_query(name, languages), first_language(languages)).await
     }
 
     /// Reads one work. The search has all fields of the app, and the page of a work has no authors.
@@ -134,6 +147,7 @@ mod tests {
         assert_eq!(asked("cats", &["en", "eo"]).as_deref(), Some("cats"), "an unknown language has no filter");
         assert_eq!(asked("C++: \"AND\" (key:x)", &[]).as_deref(), Some("c and key x"), "no operator stays");
         assert_eq!(asked("??", &["en"]), None);
+        assert_eq!(author_query("J. R. R. \"T\" Tolkien", &["en".into()]), "author:\"J. R. R.  T  Tolkien\" language:eng");
     }
 
     #[test]

@@ -131,6 +131,7 @@ function getTitle(pathname: string): string | null {
   }
 
   if (segments[0] === 'series') return 'Series';
+  if (segments[0] === 'makers') return 'Works';
   if (segments[0] === 'compare') return 'Compare titles';
   if (segments[0] === 'extension') return 'Connect extension';
   if (segments[0] === 'about') return 'About';

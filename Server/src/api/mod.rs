@@ -4,6 +4,7 @@ mod breaks;
 mod devices;
 mod discover;
 mod forecasts;
+mod kept_answers;
 mod known_words;
 mod lists;
 pub(crate) mod logs;
@@ -55,6 +56,7 @@ use crate::devices::PairingCode;
 use crate::error::{ApiError, Result};
 use crate::images::Images;
 use crate::link_page::Pages;
+use crate::kept_answers::KeptAnswers;
 use crate::kept_covers;
 use crate::library::Library;
 use crate::notices::Notifier;
@@ -136,6 +138,8 @@ pub struct App {
     reading_casts: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
     /// Lock the store first when both are necessary.
+    kept_answers: Arc<Mutex<KeptAnswers>>,
+    /// Lock the store first when both are necessary.
     known_words: Arc<Mutex<KnownWords>>,
     /// Starts the search for the words of titles at once.
     words_wanted: Arc<tokio::sync::Notify>,
@@ -184,6 +188,7 @@ impl App {
             repairing: Arc::default(),
             reading_casts: Arc::default(),
             anki: Arc::new(anki),
+            kept_answers: Arc::new(Mutex::new(KeptAnswers::in_memory())),
             known_words: Arc::new(Mutex::new(KnownWords::in_memory())),
             words_wanted: Arc::default(),
             stem: Stem::in_memory(),
@@ -204,6 +209,12 @@ impl App {
     /// Sets the file of the known words. Without this, they stay only in memory.
     pub fn with_known_words(mut self, words: KnownWords) -> Self {
         self.known_words = Arc::new(Mutex::new(words));
+        self
+    }
+
+    /// Sets the file of the kept answers of the sources. Without this, they stay only in memory.
+    pub fn with_kept_answers(mut self, answers: KeptAnswers) -> Self {
+        self.kept_answers = Arc::new(Mutex::new(answers));
         self
     }
 
@@ -252,6 +263,7 @@ impl App {
         self.start_known_words();
         self.start_backups();
         self.keep_covers();
+        self.start_kept_answers();
         let app = self.clone();
         tokio::spawn(async move {
             loop {
@@ -811,6 +823,7 @@ fn api() -> Router<App> {
         .route("/own-titles", post(media::add_own_title))
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
+        .route("/makers/{id}", get(media::works))
         .route("/media/{type}/{id}/voices", get(media::voices))
         .route("/media/{type}/{id}/characters", get(media::characters))
         .route("/media/{type}/{id}/characters/{character}/favorite", put(media::pin_character))
