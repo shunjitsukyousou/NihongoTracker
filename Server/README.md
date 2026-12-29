@@ -117,6 +117,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - A log keeps its `pass`, and a missing value means the first one. A new log gets the current pass. An imported log gets the pass of its date. All logs count for XP, time, and statistics.
   - Progress and the automatic completion count only the logs of the current pass (`Log::pass`, `Passes`). A plan of the Immersion Planner keeps the pass of its start.
   - The recent logs (`GET /api/users/{name}/recentlogs`) give `episodesDone`, the episodes of the current pass, when the log belongs to it. The button that logs the same again needs it.
+  - The logs complete a title and can open it again. A title that the owner completed by hand stays completed (`autoCompleteSuppressed`). A title without this mark also stays completed when its logs never reached its length.
   - A repeat counts when it is finished. `finished` keeps the dates of the earlier passes, and Wrapped counts each date.
 - `forecasts.rs` keeps the plans of the Immersion Planner. A plan keeps the target total of its start, and its progress comes from the logs of the title. Days are calendar days in the time zone of the plan, without the day start hour, as in the old TypeScript server. A plan keeps its title in the cache.
 - `notifications.rs` keeps the notifications. Only the server makes them, and a notification can expire.
