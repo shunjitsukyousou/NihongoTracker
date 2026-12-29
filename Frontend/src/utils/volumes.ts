@@ -30,15 +30,24 @@ export const writeLastLoggedVolume = (
 export const forgetLastLoggedVolume = (type: 'manga' | 'light-novel', mediaId: string) =>
   localStorage.removeItem(getLastLoggedVolumeKey(type, mediaId));
 
-const parseVolumeNumberFromTitle = (
-  title: string | null | undefined
-): number | null => {
-  if (!title) return null;
-  const match = title.match(/(\d+)/);
-  if (!match) return null;
-  const parsed = Number.parseInt(match[1], 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-};
+/** The start that all names share, without the digits at its end: they can belong to a volume, as in "10" and "11". */
+function sharedStart(names: string[]): string {
+  let start = names[0] ?? '';
+  for (const name of names) while (!name.startsWith(start)) start = start.slice(0, -1);
+  return start.replace(/\d+$/, '');
+}
+
+/** The number of the volume in each name. The name of the series can have a number too, as in 3月のライオン. */
+function volumeNumbers(names: (string | null)[]): (number | null)[] {
+  const known = names.filter((name) => name !== null);
+  const start = known.length > 1 ? sharedStart(known) : '';
+  return names.map((name) => {
+    const numbers = name?.slice(start.length).match(/\d+/g);
+    // One name alone does not show where the name of the series ends.
+    const number = Number((known.length > 1 ? numbers?.[0] : numbers?.[numbers.length - 1]) ?? 0);
+    return number > 0 ? number : null;
+  });
+}
 
 /** The Jiten deck of a volume: the one with the number in its title, or the one at that place. */
 export const getDeckForVolume = (
@@ -53,17 +62,8 @@ export const getDeckForVolume = (
   volume: number
 ) => {
   const decks = subDecks ?? [];
-  const byTitle = decks.find((deck) => {
-    const candidates = [
-      deck.originalTitle,
-      deck.romajiTitle,
-      deck.englishTitle,
-    ];
-    return candidates.some(
-      (candidate) => parseVolumeNumberFromTitle(candidate) === volume
-    );
-  });
-
-  if (byTitle) return byTitle;
-  return decks[volume - 1];
+  const numbers = (['originalTitle', 'romajiTitle', 'englishTitle'] as const).map((field) =>
+    volumeNumbers(decks.map((deck) => deck[field]))
+  );
+  return decks.find((_, index) => numbers.some((list) => list[index] === volume)) ?? decks[volume - 1];
 };
