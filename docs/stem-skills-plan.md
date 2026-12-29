@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: steps 1 and 2 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
+Status: steps 1, 2, and 3 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open, and step 4 waits until the owner has studied with the first three for two or three weeks. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -162,7 +162,7 @@ Each step is one pull request that is useful without the next ones.
 
 1. **The map of Math (built).** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
 2. **States and the next step (built).** The rule with its tests, the reasons, targets, and the new part of the STEM home.
-3. **Less typing.** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
+3. **Less typing (built).** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
 4. **Practice and mistakes.** Practice by skill, the needs after a mistake, and the mistake notebook.
 5. **The picture.** The map of a field as a drawing with the links, colored by state.
 6. **Quizzes.** Skills on decks and cards, and their answers as practice.
@@ -177,9 +177,10 @@ Each step is one pull request that is useful without the next ones.
 - `Stem/src/path.rs`: the targets and the next skills (built).
 - `Stem/maps/`: one file with the skills of each subject. The one of Math is built.
 - `Stem/src/store.rs`: the kinds for the links, the known marks, and the targets (built).
-- `Stem/src/exercises.rs`: the optional difficulty.
+- `Stem/src/matching.rs`: the matching, with the names in `Stem/maps/math.names.txt` and the headings of real books in `matching.cases.txt` (built).
+- `Stem/src/exercises.rs`: the optional difficulty (built).
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
-- `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching gets a page that opens from the resource.
+- `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching has a page that opens from the resource (built).
 - Tests of the rule: `Stem/src/mastery.cases.txt` (built).
 
 ## 8. Risks

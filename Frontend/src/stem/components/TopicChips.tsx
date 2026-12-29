@@ -12,7 +12,7 @@ export default function TopicChips({ tree, topics, onRemove }: TopicChipsProps) 
   const known = topics.flatMap((id) => tree.get(id) ?? []);
   if (!known.length) return null;
   return (
-    <ul className="flex flex-wrap gap-1.5">
+    <ul className="flex max-w-full min-w-0 flex-wrap gap-1.5">
       {known.map((topic) => (
         <li
           key={topic._id}

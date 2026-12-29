@@ -1,0 +1,435 @@
+Other names of the skills of Math, to match the sections of a book. `src/matching.rs` reads this file.
+
+Each line has a key of `math.txt`, and then the names in English, in Portuguese, and in Chinese. A
+semicolon separates two names of one language. The name in `math.txt` counts too, so it is not here.
+A line that starts with # is a field.
+
+Use the words of a heading in a book. Two skills can have the same name. The chapter then decides.
+Add and change names freely, because the database does not have them.
+
+
+# Algebra | Elementary algebra; College algebra | Álgebra; Álgebra elementar | 代数; 初等代数
+arithmetic | Order of operations; Whole numbers; Integers; Arithmetic | Ordem das operações; Números naturais; Números inteiros; Aritmética | 运算顺序; 整数; 有理数的运算; 四则运算
+fractions | Fractions; Decimals; Ratios | Frações; Números decimais; Razões | 分数; 小数; 比和比例
+percentages | Percent; Interest | Porcentagem; Juros | 百分数; 百分比; 利率
+proportion | Proportion; Direct variation; Inverse variation | Proporção; Regra de três; Grandezas proporcionais | 比例; 正比例; 反比例
+powers | Exponents; Integer exponents; Laws of exponents | Potenciação; Potências; Expoentes inteiros | 整数指数幂; 幂的运算; 乘方
+scientific-notation | Standard form of numbers | Notação científica | 科学记数法; 科学计数法
+roots | Radicals; Rational exponents; Square roots | Radiciação; Radicais; Raízes; Expoentes racionais | 根式; 二次根式; 分数指数幂; 平方根
+expressions | Algebraic expressions; Polynomials; Adding and subtracting polynomials | Expressões algébricas; Polinômios; Monômios | 代数式; 整式; 多项式
+expanding | Special products; Multiplying polynomials | Produtos notáveis; Multiplicação de polinômios | 乘法公式; 整式的乘法; 完全平方公式
+factoring | Factoring polynomials; Factorization of polynomials | Fatoração; Fatoração de polinômios | 因式分解; 分解因式
+algebraic-fractions | Rational expressions | Frações algébricas; Expressões racionais | 分式; 分式的运算
+linear-equations | Linear equations in one variable; Solving linear equations | Equações do primeiro grau; Equações lineares | 一元一次方程; 一次方程
+linear-systems | Systems of equations; Linear systems; Simultaneous equations | Sistemas lineares; Sistemas de equações lineares; Sistemas de equações | 二元一次方程组; 方程组; 三元一次方程组
+formulas | Literal equations; Formulas | Isolar variáveis; Transformação de fórmulas | 公式变形
+word-problems | Word problems; Applications of equations; Modeling with equations | Problemas com equações; Problemas do primeiro grau | 应用题; 列方程解应用题
+linear-inequalities | Inequalities; Solving inequalities | Inequações do primeiro grau; Inequações; Desigualdades | 一元一次不等式; 不等式组; 不等式的性质
+absolute-value | Absolute value; Modulus equations | Módulo; Valor absoluto; Equações modulares; Inequações modulares | 绝对值; 绝对值不等式
+completing-square | Completing the square | Completar quadrados; Completamento de quadrados | 配方法
+quadratic-equations | Quadratic formula; Solving quadratic equations | Equações do segundo grau; Equações quadráticas; Fórmula de Bhaskara | 一元二次方程; 二次方程; 求根公式
+vieta | Vieta's formulas; Sum and product of roots | Relações de Girard; Soma e produto das raízes | 韦达定理; 根与系数的关系
+quadratic-inequalities | Polynomial inequalities | Inequações do segundo grau; Inequações quadráticas | 一元二次不等式; 二次不等式
+polynomial-division | Polynomial division; Long division of polynomials; Synthetic division; Remainder theorem; Factor theorem | Divisão de polinômios; Teorema do resto; Briot-Ruffini | 多项式除法; 余式定理; 因式定理; 综合除法
+polynomial-equations | Polynomial equations; Rational root theorem; Zeros of polynomials; Roots of polynomials | Equações polinomiais; Equações algébricas; Raízes de polinômios; Raízes racionais | 高次方程; 多项式方程; 有理根定理
+rational-equations | Rational equations; Fractional equations | Equações fracionárias; Equações racionais | 分式方程
+rational-inequalities | Rational inequalities; Fractional inequalities | Inequações fracionárias; Inequações quociente; Inequações racionais | 分式不等式
+radical-equations | Radical equations; Irrational equations | Equações irracionais | 无理方程; 根式方程
+mean-inequalities | AM-GM inequality; Inequality of means | Desigualdade das médias; Médias aritmética e geométrica | 基本不等式; 均值不等式; 算术平均与几何平均
+partial-fraction-decomposition | Partial fraction decomposition; Partial fractions | Decomposição em frações parciais; Frações parciais | 部分分式; 部分分式分解
+
+# Sets and logic | Set theory; Logic; Mathematical proof | Conjuntos; Lógica; Conjuntos e lógica | 集合; 逻辑; 集合与逻辑
+sets | Sets; Set operations; Intervals; Real numbers | Conjuntos; Operações com conjuntos; Intervalos; Conjuntos numéricos | 集合; 集合的运算; 区间; 交集; 并集
+statements | Propositions; Logical connectives; Truth tables; Propositional logic | Proposições; Conectivos lógicos; Tabela-verdade | 命题; 逻辑联结词; 真值表
+necessary-sufficient | Conditional statements; If and only if | Condição necessária e suficiente; Condições necessárias e suficientes | 充分条件与必要条件; 充要条件; 充分必要条件
+quantifiers | Quantifiers | Quantificadores | 量词; 全称量词; 存在量词
+proofs | Direct proof; Proof by contradiction; Methods of proof; Proof by contrapositive | Demonstração direta; Demonstração por absurdo; Redução ao absurdo; Técnicas de demonstração | 反证法; 直接证明; 证明方法
+induction | Induction; Proof by induction; Principle of mathematical induction | Indução matemática; Indução finita; Princípio da indução | 数学归纳法; 归纳法
+
+# Functions | Functions; Precalculus; Functions and graphs | Funções; Pré-cálculo | 函数; 初等函数
+coordinate-plane | Coordinate plane; Cartesian coordinates; Rectangular coordinates | Plano cartesiano; Coordenadas cartesianas | 平面直角坐标系; 直角坐标系
+function-concept | Functions; Domain and range; Functions and their graphs; Representing functions; Graphs of functions | Funções; Conceito de função; Domínio e imagem; Domínio, contradomínio e imagem; Gráficos de funções | 函数的概念; 定义域; 值域; 函数的表示法; 函数及其图像
+linear-functions | Linear functions; Slope; Rate of change of a line | Função afim; Função do primeiro grau; Funções lineares; Coeficiente angular | 一次函数; 线性函数; 正比例函数
+piecewise-functions | Piecewise defined functions | Funções definidas por partes; Função definida por várias sentenças | 分段函数
+quadratic-functions | Quadratic functions; Graphing quadratic functions | Função quadrática; Função do segundo grau; Funções quadráticas | 二次函数; 二次函数的图像
+quadratic-extremes | Maximum and minimum of quadratic functions | Máximo e mínimo da função quadrática; Vértice da parábola | 二次函数的最值; 二次函数的最大值与最小值
+transformations | Transformations of functions; Transformations of graphs; Shifting and stretching graphs; New functions from old functions | Transformações de funções; Transformações de gráficos; Translação de gráficos | 图像变换; 函数图像的变换; 平移变换
+monotonicity | Monotonic functions | Funções crescentes e decrescentes; Monotonicidade | 函数的单调性; 单调性; 增函数
+parity | Even functions; Odd functions; Symmetry of functions | Funções pares e ímpares; Paridade de funções | 函数的奇偶性; 奇偶性; 奇函数; 偶函数
+composition | Composite functions; Combining functions | Função composta; Composição de funções; Funções compostas | 复合函数
+inverse-functions | Inverse functions; One-to-one functions | Função inversa; Funções inversas | 反函数
+power-functions | Power functions | Função potência; Funções potência | 幂函数
+exponential-functions | Exponential functions | Função exponencial; Funções exponenciais | 指数函数
+logarithms | Logarithms; Laws of logarithms; Properties of logarithms | Logaritmos; Propriedades dos logaritmos | 对数; 对数的运算; 对数运算
+logarithmic-functions | Logarithmic functions; Natural logarithm | Função logarítmica; Funções logarítmicas; Logaritmo natural | 对数函数
+exp-log-equations | Exponential equations; Logarithmic equations | Equações exponenciais; Equações logarítmicas; Equações exponenciais e logarítmicas; Inequações exponenciais | 指数方程; 对数方程; 指数方程与对数方程
+exponential-models | Exponential growth and decay; Exponential models; Modeling with exponential functions | Crescimento e decaimento exponencial; Crescimento exponencial | 指数增长与衰减; 指数增长; 函数模型
+polynomial-functions | Polynomial functions; Polynomial functions and their graphs | Funções polinomiais; Gráficos de polinômios | 多项式函数
+rational-functions | Rational functions; Asymptotes of rational functions | Funções racionais; Assíntotas | 有理函数; 渐近线
+function-zeros | Zeros of functions; Intersection of graphs | Zeros de funções; Zeros da função | 函数的零点; 零点; 函数与方程
+hyperbolic-functions | Hyperbolic functions; Inverse hyperbolic functions | Funções hiperbólicas; Funções hiperbólicas inversas | 双曲函数; 反双曲函数; 双曲正弦
+
+# Geometry | Geometry; Euclidean geometry; Analytic geometry; Conic sections | Geometria; Geometria plana; Geometria analítica; Geometria espacial; Cônicas | 几何; 平面几何; 解析几何; 立体几何; 圆锥曲线
+angles | Angles; Parallel lines; Parallel lines and transversals | Ângulos; Retas paralelas; Retas paralelas cortadas por transversal | 角; 平行线; 相交线与平行线
+triangles | Triangles; Medians, altitudes, and bisectors | Triângulos; Pontos notáveis do triângulo; Mediana, altura e bissetriz | 三角形; 三角形的中线; 角平分线
+congruence | Congruent triangles; Triangle congruence | Congruência de triângulos; Triângulos congruentes | 全等三角形; 三角形全等
+similarity | Similar triangles; Similarity; Triangle similarity | Semelhança de triângulos; Teorema de Tales | 相似三角形; 相似; 图形的相似
+pythagoras | Pythagorean theorem; Pythagoras | Teorema de Pitágoras | 勾股定理
+quadrilaterals | Quadrilaterals; Polygons; Parallelograms | Quadriláteros; Polígonos; Paralelogramos; Polígonos regulares | 四边形; 平行四边形; 多边形; 正多边形
+circles | Circles; Chords and arcs; Inscribed angles; Tangents to a circle | Circunferência e círculo; Ângulos na circunferência; Ângulo inscrito | 圆的性质; 圆周角; 圆; 切线的性质
+area | Area; Perimeter; Area of polygons; Area of plane figures | Áreas; Perímetro; Área de figuras planas; Áreas de superfícies planas | 面积; 周长; 图形的面积
+solids | Volume; Surface area; Prisms and cylinders; Pyramids and cones; Spheres; Solid geometry | Volume de sólidos; Prismas; Pirâmides; Cilindros; Cones; Esferas; Poliedros | 棱柱; 棱锥; 球; 几何体的表面积与体积; 空间几何体; 圆柱
+space-geometry | Lines and planes in space; Points, lines, and planes | Geometria de posição; Retas e planos no espaço; Posições relativas | 空间点、直线、平面; 直线与平面平行; 直线与平面垂直; 线面关系
+distance-midpoint | Distance formula; Midpoint formula; Distance between two points | Distância entre dois pontos; Ponto médio | 两点间的距离; 中点坐标公式; 距离公式
+line-equations | Equation of a line; Equations of lines; Straight lines | Equação da reta; Equações da reta; Estudo da reta | 直线的方程; 直线方程; 直线的倾斜角与斜率
+line-relations | Parallel and perpendicular lines; Distance from a point to a line | Retas paralelas e perpendiculares; Distância de ponto a reta | 两直线的位置关系; 点到直线的距离; 两条直线平行与垂直
+circle-equations | Equation of a circle; Circles in the coordinate plane | Equação da circunferência; Equações da circunferência | 圆的方程; 圆的标准方程
+line-circle | Line and circle | Reta e circunferência; Posições relativas entre reta e circunferência | 直线与圆的位置关系; 直线与圆
+ellipse | Ellipses; Equation of an ellipse | Elipse | 椭圆; 椭圆的标准方程
+hyperbola | Hyperbolas; Equation of a hyperbola | Hipérbole | 双曲线; 双曲线的标准方程
+parabola | Parabolas; Focus and directrix | Parábola; Foco e diretriz | 抛物线; 抛物线的标准方程
+line-conic | Lines and conics | Reta e cônicas; Posições relativas de reta e cônica | 直线与圆锥曲线; 直线与椭圆
+parametric-equations | Curves defined by parametric equations; Parametric curves; Parametrization of plane curves | Equações paramétricas; Curvas paramétricas | 参数方程; 参数曲线
+
+# Trigonometry | Trigonometry; Trigonometric functions | Trigonometria; Funções trigonométricas | 三角学; 三角函数
+right-triangle-trig | Right triangle trigonometry; Trigonometric ratios | Trigonometria no triângulo retângulo; Razões trigonométricas; Seno, cosseno e tangente | 锐角三角函数; 解直角三角形
+radians | Radians; Radian measure; Arc length and sectors; Angle measure | Radianos; Arcos e ângulos; Medidas de arcos | 弧度制; 弧度; 任意角和弧度制; 扇形面积
+trig-any-angle | Unit circle; Trigonometric functions of any angle; Trigonometric functions | Ciclo trigonométrico; Circunferência trigonométrica; Funções trigonométricas; Redução ao primeiro quadrante | 任意角的三角函数; 单位圆; 诱导公式; 三角函数
+trig-identities | Trigonometric identities; Fundamental identities; Pythagorean identities | Identidades trigonométricas; Relações trigonométricas fundamentais | 同角三角函数的基本关系; 三角恒等式; 三角恒等变换
+trig-graphs | Graphs of trigonometric functions; Graphs of sine and cosine; Trigonometric graphs | Gráficos das funções trigonométricas; Função seno; Função cosseno | 三角函数的图像; 正弦函数的图像; 三角函数的图像与性质; 正弦函数、余弦函数的图像
+trig-equations | Trigonometric equations; Solving trigonometric equations | Equações trigonométricas; Inequações trigonométricas | 三角方程
+angle-sums | Addition formulas; Sum and difference identities; Angle addition formulas | Adição de arcos; Fórmulas de adição; Seno da soma; Soma e diferença de arcos | 两角和与差; 两角和与差的正弦、余弦; 和差公式
+double-angles | Double-angle formulas; Half-angle formulas | Arco duplo; Arco metade; Arcos duplos | 二倍角公式; 倍角公式; 半角公式
+sine-cosine-sum | Sum-to-product formulas; Harmonic form | Transformação em produto; Combinação de seno e cosseno | 辅助角公式; 和差化积
+inverse-trig | Inverse trigonometric functions; Inverse trig functions | Funções trigonométricas inversas; Arco seno | 反三角函数; 反正弦函数
+law-of-sines | Law of sines; Sine rule | Lei dos senos | 正弦定理
+law-of-cosines | Law of cosines; Cosine rule | Lei dos cossenos | 余弦定理
+solving-triangles | Solving triangles; Area of a triangle | Resolução de triângulos; Área do triângulo | 解三角形; 三角形的面积公式
+polar-coordinates | Polar coordinates; Polar curves; Graphs of polar equations | Coordenadas polares; Curvas polares; Curvas em coordenadas polares | 极坐标; 极坐标系; 极坐标方程
+
+# Vectors | Vectors; Vectors and the geometry of space | Vetores; Vetores e geometria analítica | 向量; 向量代数与空间解析几何; 平面向量
+vectors | Vectors; Vector addition; Vectors in the plane; Linear combinations of vectors | Vetores; Vetores no plano; Operações com vetores; Soma de vetores | 平面向量; 向量; 向量的线性运算; 向量及其线性运算
+dot-product | Dot product; Scalar product; Lengths and dot products | Produto escalar; Ângulo entre vetores | 数量积; 向量的数量积; 点积; 内积
+space-vectors | Three-dimensional coordinate systems; Vectors in space; Three-dimensional space | Vetores no espaço; Sistema de coordenadas tridimensional | 空间向量; 空间直角坐标系
+cross-product | Cross product; Vector product | Produto vetorial | 向量积; 叉积; 外积
+triple-product | Scalar triple product; Triple products | Produto misto | 混合积
+plane-equations | Equations of lines and planes; Planes; Equation of a plane; Lines in space | Equação do plano; Retas e planos; Equações do plano | 平面及其方程; 空间直线及其方程; 平面方程; 平面的方程
+space-distances | Distance from a point to a plane; Distances in space | Distância de ponto a plano; Distâncias no espaço | 点到平面的距离; 空间距离; 异面直线的距离
+
+# Complex numbers | Complex numbers; Complex analysis | Números complexos | 复数; 复变函数
+complex-numbers | Complex numbers; Complex conjugate; Arithmetic of complex numbers | Números complexos; Conjugado; Forma algébrica | 复数; 复数的四则运算; 复数的运算; 共轭复数
+complex-plane | Complex plane; Argand diagram; Modulus and argument | Plano complexo; Plano de Argand-Gauss; Módulo e argumento | 复平面; 复数的几何意义; 模与辐角
+complex-polar | Polar form of complex numbers; Trigonometric form of complex numbers | Forma polar; Forma trigonométrica dos complexos; Forma trigonométrica | 复数的三角形式; 复数的极坐标形式; 三角形式
+complex-exponential | Euler's formula; Complex exponentials; Complex exponential function | Fórmula de Euler; Exponencial complexa | 欧拉公式; 复指数; 指数形式
+de-moivre | De Moivre's theorem; Powers of complex numbers | Fórmula de De Moivre; Teorema de De Moivre; Potências de números complexos | 棣莫弗定理; 棣莫弗公式
+complex-roots | Roots of unity; Roots of complex numbers; nth roots of complex numbers | Raízes da unidade; Raízes de números complexos; Radiciação de complexos | 单位根; 复数的方根; 复数的n次方根
+complex-polynomials | Fundamental theorem of algebra; Complex zeros of polynomials; Complex roots of polynomials | Teorema fundamental da álgebra; Raízes complexas de polinômios | 代数基本定理; 共轭虚根
+complex-loci | Loci in the complex plane; Regions in the complex plane | Lugares geométricos no plano complexo; Regiões do plano complexo | 复平面上的曲线; 复平面上的区域; 复平面上的轨迹
+complex-trig | Complex trigonometric functions; Complex sine and cosine | Funções trigonométricas complexas; Seno e cosseno complexos | 复三角函数; 复变三角函数
+complex-logarithm | Complex logarithm; Logarithm of a complex number; Complex powers; Principal value | Logaritmo complexo; Potências complexas | 复对数; 对数函数的主值; 复数的幂
+phasors | Phasors; Sinusoids and complex exponentials | Fasores | 相量; 相量法; 复指数表示振动
+complex-mappings | Mappings by complex functions; Conformal mapping; Functions of a complex variable | Transformações conformes; Funções de variável complexa; Mapeamentos complexos | 保形映射; 共形映射; 复变函数
+
+# Combinatorics | Combinatorics; Counting | Análise combinatória; Combinatória | 组合数学; 排列组合; 计数原理
+counting-principles | Fundamental counting principle; Basic counting principles; Counting; Rule of product; Product rule for counting | Princípio fundamental da contagem; Princípio multiplicativo; Princípio aditivo | 加法原理与乘法原理; 分类加法计数原理; 分步乘法计数原理; 计数原理
+permutations | Permutations; Factorials; Arrangements | Permutações; Fatorial; Arranjos; Permutações simples | 排列; 排列数; 阶乘; 全排列
+combinations | Combinations; Binomial coefficients | Combinações; Combinações simples; Números binomiais | 组合; 组合数; 二项式系数
+restricted-counting | Permutations with repetition; Circular permutations; Counting problems | Permutações com repetição; Permutações circulares; Problemas de contagem | 排列组合的应用; 圆排列; 有限制的排列; 重复排列
+inclusion-exclusion | Inclusion-exclusion; Principle of inclusion-exclusion; Derangements | Princípio da inclusão e exclusão; Inclusão-exclusão; Desarranjos | 容斥原理; 错位排列
+binomial-theorem | Binomial theorem; Pascal's triangle; Binomial expansion | Binômio de Newton; Teorema binomial; Triângulo de Pascal | 二项式定理; 杨辉三角
+pigeonhole | Pigeonhole principle; Dirichlet's box principle | Princípio da casa dos pombos; Princípio das gavetas | 抽屉原理; 鸽巢原理
+multinomials | Multinomial theorem; Stars and bars; Multinomial coefficients | Coeficientes multinomiais; Combinações com repetição; Combinações completas | 多项式定理; 多项式系数; 隔板法; 可重组合
+
+# Sequences | Sequences; Sequences and series | Sequências; Progressões; Sequências e séries | 数列
+sequence-concept | Sequences; Introduction to sequences | Sequências; Sequências numéricas | 数列; 数列的概念; 通项公式
+arithmetic-sequences | Arithmetic sequences; Arithmetic progressions | Progressão aritmética; Progressões aritméticas | 等差数列
+arithmetic-series | Arithmetic series; Sum of an arithmetic progression | Soma dos termos de uma PA; Soma da progressão aritmética | 等差数列的前n项和; 等差数列求和
+geometric-sequences | Geometric sequences; Geometric progressions | Progressão geométrica; Progressões geométricas | 等比数列
+geometric-series | Geometric series; Sum of a geometric progression; Finite geometric series | Soma dos termos de uma PG; Soma da progressão geométrica | 等比数列的前n项和; 等比数列求和
+summation | Sigma notation; Summation notation; Sums and sigma notation | Somatório; Notação sigma; Somatórios | 求和符号; 连加号
+summation-methods | Telescoping sums; Sums of powers; Summation techniques | Soma telescópica; Somas telescópicas | 裂项相消; 错位相减; 数列求和
+recurrences | Recurrence relations; Recursive sequences; Recursion | Recorrências; Relações de recorrência; Recorrências lineares | 递推数列; 递推关系; 递推公式
+sequence-limits | Limits of sequences; Limit of a sequence; Convergence of sequences | Limite de uma sequência; Limites de sequências; Sequências convergentes | 数列的极限; 数列极限
+infinite-series | Infinite geometric series; Sum of an infinite geometric series | Série geométrica; Soma da PG infinita | 无穷等比级数; 几何级数; 等比级数
+monotone-sequences | Monotone convergence theorem; Monotonic sequences; Bounded sequences | Sequências monótonas; Sequências limitadas; Sequências monótonas e limitadas | 单调有界准则; 单调有界数列
+
+# Number theory | Number theory; Elementary number theory | Teoria dos números; Aritmética elementar | 数论; 初等数论
+divisibility | Divisibility; Division algorithm | Divisibilidade; Algoritmo da divisão; Divisão euclidiana | 整除; 带余除法; 整除性
+primes | Prime numbers; Primes; Prime factorization; Fundamental theorem of arithmetic | Números primos; Teorema fundamental da aritmética; Fatoração em primos | 质数; 素数; 质因数分解; 算术基本定理
+gcd-lcm | Greatest common divisor; Least common multiple | Máximo divisor comum; Mínimo múltiplo comum; MDC e MMC | 最大公约数; 最小公倍数; 最大公因数
+euclid | Euclidean algorithm; Bézout's identity; Extended Euclidean algorithm | Algoritmo de Euclides; Teorema de Bézout; Identidade de Bézout | 辗转相除法; 欧几里得算法; 裴蜀定理
+linear-diophantine | Linear Diophantine equations; Diophantine equations | Equações diofantinas; Equações diofantinas lineares | 不定方程; 丢番图方程; 二元一次不定方程
+modular-arithmetic | Modular arithmetic; Congruences; Congruence of integers | Congruências; Aritmética modular; Congruência módulo m | 同余; 模运算; 同余的性质
+linear-congruences | Linear congruences; Chinese remainder theorem | Congruências lineares; Teorema chinês dos restos | 一次同余方程; 中国剩余定理; 一次同余式; 孙子定理
+fermat | Fermat's little theorem; Euler's theorem on congruences; Wilson's theorem | Pequeno teorema de Fermat; Teorema de Wilson | 费马小定理; 威尔逊定理
+number-bases | Number bases; Base conversion; Binary numbers; Integer representations | Sistemas de numeração; Bases numéricas; Mudança de base numérica | 进位制; 进制转换; 二进制
+
+# Calculus | Calculus; Derivatives; Differentiation; Integrals; Integration; Limits and continuity; Applications of derivatives; Applications of integration; Techniques of integration | Cálculo; Derivadas; Integrais; Limites e continuidade; Aplicações da derivada; Aplicações da integral; Técnicas de integração | 微积分; 高等数学; 导数; 导数与微分; 函数与极限; 不定积分; 定积分; 定积分的应用
+limits | Limits; Limit of a function; Limit laws; Calculating limits; One-sided limits | Limites; Limite de uma função; Leis do limite; Cálculo de limites; Limites laterais | 函数的极限; 极限运算法则; 极限; 左极限; 单侧极限
+continuity | Continuous functions; Continuity | Continuidade; Funções contínuas | 函数的连续性; 连续性; 连续函数; 函数的连续性与间断点
+special-limits | Limits of trigonometric functions; Squeeze theorem; Fundamental limits | Limites fundamentais; Limites trigonométricos; Teorema do confronto | 两个重要极限; 重要极限; 夹逼准则; 无穷小的比较
+derivative-concept | Derivatives and rates of change; The derivative as a function; Definition of the derivative; Rates of change; The derivative | Derivada; Definição de derivada; Derivadas e taxas de variação; A derivada como uma função; Taxa de variação | 导数的概念; 导数的定义; 导数概念; 变化率
+limit-definition | Precise definition of a limit; Epsilon-delta definition; Formal definition of a limit | Definição precisa de limite; Definição formal de limite | 极限的定义; 极限的精确定义
+derivative-rules | Differentiation rules; Product and quotient rules; Product rule; Quotient rule; Power rule; Derivatives of polynomials; Basic differentiation formulas; Higher derivatives | Regras de derivação; Regra do produto; Regra do quociente; Derivadas de polinômios; Derivada da potência; Derivadas de ordem superior | 求导法则; 函数的求导法则; 导数的运算; 导数的四则运算; 高阶导数
+definite-integral | Definite integral; Riemann sums; Areas and distances; Area under a curve | Integral definida; A integral definida; Somas de Riemann; Áreas e distâncias | 定积分; 定积分的概念; 定积分的概念与性质; 黎曼和
+intermediate-value | Intermediate value theorem; Extreme value theorem | Teorema do valor intermediário; Teorema de Weierstrass; Teorema de Bolzano | 介值定理; 闭区间上连续函数的性质; 最值定理; 零点定理
+tangent-lines | Tangent lines; Tangent and velocity problems; Tangents and normals | Reta tangente; Retas tangentes; Problemas da tangente e da velocidade | 切线; 切线方程; 切线与法线
+chain-rule | Chain rule; Derivatives of composite functions | Regra da cadeia; Derivada da função composta | 链式法则; 复合函数的导数; 复合函数求导; 复合函数的求导法则
+derivative-monotonicity | Increasing and decreasing functions; First derivative test; How derivatives affect the shape of a graph; Monotonicity and concavity | Funções crescentes e decrescentes; Teste da primeira derivada; Como as derivadas afetam a forma do gráfico | 导数与单调性; 函数的单调性与导数; 函数的单调性与曲线的凹凸性; 函数单调性的判定
+mean-value-theorem | Mean value theorem; Rolle's theorem | Teorema do valor médio; Teorema de Rolle | 微分中值定理; 中值定理; 拉格朗日中值定理; 罗尔定理
+limits-infinity | Limits at infinity; Infinite limits; Horizontal asymptotes; Vertical asymptotes; Limits involving infinity | Limites no infinito; Limites infinitos; Assíntotas horizontais | 无穷小与无穷大; 无穷远处的极限; 无穷大; 无穷极限
+derivative-special | Derivatives of trigonometric functions; Derivatives of exponential functions; Derivatives of logarithmic functions; Derivatives of exponential and logarithmic functions | Derivadas de funções trigonométricas; Derivadas de funções exponenciais; Derivadas de funções logarítmicas; Derivada da exponencial | 基本初等函数的导数; 三角函数的导数; 指数函数的导数; 对数函数的导数
+implicit-differentiation | Implicit differentiation; Implicit functions | Derivação implícita; Diferenciação implícita; Derivada implícita | 隐函数求导; 隐函数的导数; 隐函数及由参数方程所确定的函数的导数
+extrema | Maximum and minimum values; Extreme values of functions; Maxima and minima; Local extrema; Critical points | Valores máximo e mínimo; Máximos e mínimos; Extremos de funções; Pontos críticos; Extremos locais | 函数的极值; 极值与最值; 函数的极值与最大值最小值; 极值
+linear-approximation | Linear approximations; Differentials; Linearization and differentials; Linearization | Aproximação linear; Aproximações lineares e diferenciais; Diferenciais; Diferencial | 函数的微分; 线性近似; 微分在近似计算中的应用; 微分
+related-rates | Related rates | Taxas relacionadas | 相关变化率
+curve-sketching | Curve sketching; Concavity; Second derivative test; Inflection points; Summary of curve sketching | Esboço de curvas; Esboço de gráficos; Concavidade; Pontos de inflexão; Teste da segunda derivada | 函数图形的描绘; 曲线的凹凸性; 拐点; 函数作图
+optimization | Optimization; Applied optimization | Problemas de otimização; Otimização; Problemas de máximos e mínimos | 最优化问题; 优化问题; 最值问题
+lhopital | L'Hospital's rule; L'Hôpital's rule; Indeterminate forms | Regra de L'Hospital; Regra de L'Hôpital; Formas indeterminadas | 洛必达法则; 未定式
+derivative-inequalities | Proving inequalities with derivatives; Number of zeros with derivatives | Desigualdades com derivadas; Demonstração de desigualdades com derivadas | 利用导数证明不等式; 导数与不等式; 导数与零点
+taylor | Taylor polynomials; Taylor's theorem; Taylor's formula; Quadratic approximation; Approximating functions with polynomials | Polinômios de Taylor; Fórmula de Taylor; Polinômio de Taylor | 泰勒公式; 泰勒多项式; 泰勒中值定理; 麦克劳林公式
+antiderivatives | Antiderivatives; Indefinite integrals; Indefinite integral; Table of integrals | Primitivas; Antiderivadas; Integral indefinida; Integrais indefinidas; Primitivação | 不定积分; 原函数; 不定积分的概念与性质
+logarithmic-differentiation | Logarithmic differentiation | Derivação logarítmica; Diferenciação logarítmica | 对数求导法; 对数微分法
+derivative-inverse | Derivatives of inverse functions; Derivatives of inverse trigonometric functions | Derivada da função inversa; Derivadas de funções inversas; Derivadas das funções trigonométricas inversas | 反函数的导数; 反函数的求导法则; 反三角函数的导数
+derivative-hyperbolic | Derivatives of hyperbolic functions; Hyperbolic functions | Derivadas das funções hiperbólicas; Funções hiperbólicas | 双曲函数的导数; 双曲函数的微积分
+fundamental-theorem | Fundamental theorem of calculus; Evaluating definite integrals; Net change theorem | Teorema fundamental do cálculo; Teorema da variação total | 微积分基本定理; 微积分基本公式; 牛顿-莱布尼茨公式
+substitution | Substitution rule; Integration by substitution; u-substitution; Substitution method | Regra da substituição; Integração por substituição; Mudança de variável na integral | 换元积分法; 换元法; 第一类换元法; 凑微分法; 定积分的换元法
+area-between-curves | Areas between curves; Area of a region between two curves | Áreas entre curvas; Área entre curvas | 平面图形的面积; 曲线之间的面积
+integral-average | Average value of a function; Mean value theorem for integrals | Valor médio de uma função; Teorema do valor médio para integrais | 函数的平均值; 积分中值定理
+integration-by-parts | Integration by parts | Integração por partes | 分部积分法; 分部积分
+partial-fractions | Integration of rational functions; Integration of rational functions by partial fractions; Partial fractions | Integração por frações parciais; Integração de funções racionais; Frações parciais | 有理函数的积分; 部分分式积分; 有理函数积分
+volume-revolution | Volumes; Volumes by slicing; Volumes by cylindrical shells; Volumes of revolution; Solids of revolution; Disk method | Volumes; Volumes por cascas cilíndricas; Volumes de sólidos de revolução; Sólidos de revolução | 旋转体的体积; 体积; 已知平行截面面积的立体体积
+improper-integrals | Improper integrals | Integrais impróprias | 反常积分; 广义积分; 反常积分的审敛法
+trig-integrals | Trigonometric integrals; Powers of trigonometric functions; Integrals of trigonometric functions | Integrais trigonométricas; Integrais de potências de seno e cosseno | 三角函数的积分; 三角函数有理式的积分
+integral-applications | Work; Moments and centers of mass; Applications to physics and engineering; Hydrostatic pressure; Center of mass | Trabalho; Momentos e centros de massa; Aplicações à física e à engenharia; Centro de massa | 定积分在物理学上的应用; 变力沿直线所作的功; 质心; 水压力
+trig-substitution | Trigonometric substitutions; Trigonometric substitution | Substituição trigonométrica; Substituições trigonométricas | 三角代换; 三角换元; 第二类换元法
+reduction-formulas | Reduction formulas | Fórmulas de redução | 递推公式积分; 积分递推公式
+arc-length | Arc length; Area of a surface of revolution; Length of a curve | Comprimento de arco; Área de uma superfície de revolução; Comprimento de curva | 弧长; 平面曲线的弧长; 旋转曲面的面积
+gamma-function | Gamma function; Beta function | Função gama; Função beta | 伽马函数; Γ函数; Gamma函数
+parametric-calculus | Calculus with parametric curves; Derivatives of parametric equations | Cálculo com curvas paramétricas; Derivadas de curvas paramétricas | 由参数方程所确定的函数的导数; 参数方程求导
+polar-calculus | Areas and lengths in polar coordinates; Calculus in polar coordinates; Area in polar coordinates | Áreas e comprimentos em coordenadas polares; Área em coordenadas polares | 极坐标下的面积; 极坐标系下的面积
+
+# Infinite series | Infinite series; Series; Infinite sequences and series | Séries; Séries infinitas; Sequências e séries infinitas | 无穷级数; 级数
+series-convergence | Series; Infinite series; Convergence of series; Divergence test; Test for divergence | Séries; Séries infinitas; Convergência de séries; Séries numéricas; Teste da divergência | 常数项级数; 常数项级数的概念和性质; 级数的收敛与发散; 数项级数; 级数收敛
+integral-test | Integral test; Integral test and estimates of sums; p-series | Teste da integral; Teste da integral e estimativas de somas; Séries p | 积分判别法; p级数; 积分审敛法
+comparison-tests | Comparison test; Comparison tests; Limit comparison test | Testes de comparação; Teste da comparação; Teste da comparação no limite | 比较判别法; 比较审敛法; 正项级数
+alternating-series | Alternating series; Alternating series test | Séries alternadas; Teste da série alternada; Critério de Leibniz | 交错级数; 莱布尼茨判别法
+absolute-convergence | Absolute convergence; Conditional convergence | Convergência absoluta; Convergência condicional | 绝对收敛; 条件收敛; 绝对收敛与条件收敛
+ratio-root-tests | Ratio test; Root test; Ratio and root tests | Teste da razão; Teste da raiz; Testes da razão e da raiz | 比值判别法; 根值判别法; 比值审敛法; 根值审敛法
+power-series | Power series; Radius of convergence; Interval of convergence | Séries de potências; Raio de convergência | 幂级数; 收敛半径; 收敛域
+power-series-calculus | Representations of functions as power series; Functions as power series; Differentiation and integration of power series | Representações de funções como séries de potências; Derivação e integração de séries de potências | 幂级数的和函数; 幂级数的运算; 和函数
+taylor-series | Taylor series; Taylor and Maclaurin series; Maclaurin series | Séries de Taylor; Séries de Taylor e Maclaurin; Séries de Maclaurin | 泰勒级数; 函数展开成幂级数; 麦克劳林级数
+taylor-applications | Applications of Taylor polynomials; Applications of Taylor series; Binomial series | Aplicações dos polinômios de Taylor; Aplicações das séries de Taylor; Série binomial | 函数的幂级数展开式的应用; 幂级数展开式的应用; 近似计算
+uniform-convergence | Uniform convergence; Sequences and series of functions; Weierstrass M-test | Convergência uniforme; Sequências e séries de funções; Teste M de Weierstrass | 一致收敛; 函数项级数的一致收敛性; 函数项级数
+
+# Linear algebra | Linear algebra; Matrix algebra | Álgebra linear; Álgebra matricial | 线性代数; 高等代数; 矩阵论
+matrices | Matrices; Matrix operations; Matrix multiplication; Rules for matrix operations; Transpose of a matrix; Transposes | Matrizes; Operações com matrizes; Multiplicação de matrizes; Matriz transposta | 矩阵; 矩阵的运算; 矩阵的乘法; 矩阵的转置; 矩阵乘法
+gaussian-elimination | Gaussian elimination; Row reduction; Row reduction and echelon forms; Elimination; Elimination using matrices; Systems of linear equations | Eliminação de Gauss; Eliminação gaussiana; Escalonamento; Forma escalonada; Sistemas de equações lineares; Sistemas lineares | 高斯消元法; 消元法; 初等行变换; 矩阵的初等变换; 行最简形; 初等变换
+linear-solution-sets | Solution sets of linear systems; Complete solution to Ax = b; Nullspace; Null space; Solving Ax = 0 | Solução geral de sistemas lineares; Sistemas homogêneos; Conjunto solução | 线性方程组的解; 齐次线性方程组; 非齐次线性方程组; 线性方程组解的结构; 线性方程组; 零空间
+inverse-matrix | Inverse matrices; Inverse of a matrix; Invertible matrices; Matrix inverse | Matriz inversa; Inversa de uma matriz; Matrizes inversas; Matrizes invertíveis | 逆矩阵; 矩阵的逆; 可逆矩阵
+lu-factorization | LU factorization; LU decomposition; Matrix factorizations; Permutation matrices; Elimination = factorization | Fatoração LU; Decomposição LU; Matrizes de permutação | LU分解; 矩阵的LU分解; 三角分解; 置换矩阵
+determinants | Determinants; Properties of determinants; Introduction to determinants | Determinantes; Propriedades dos determinantes | 行列式; 行列式的性质; n阶行列式
+cofactors | Cofactors; Cofactor expansion; Cramer's rule; Permutations and cofactors | Cofatores; Expansão em cofatores; Regra de Cramer; Teorema de Laplace para determinantes | 代数余子式; 克拉默法则; 行列式按行展开; 余子式; 克莱姆法则; 行列式按行(列)展开
+vector-spaces | Vector spaces; Subspaces; Spaces of vectors; Vector spaces and subspaces; Column space | Espaços vetoriais; Subespaços vetoriais; Subespaços | 向量空间; 线性空间; 子空间; 线性空间的定义与性质
+linear-independence | Linear independence; Span; Linear dependence; Linearly independent sets | Independência linear; Dependência linear; Dependência e independência linear; Combinação linear | 线性相关; 线性无关; 向量组的线性相关性; 线性组合; 向量组及其线性组合
+basis-dimension | Basis and dimension; Bases; Dimension; Independence, basis, and dimension; Dimension of a vector space; Coordinate systems | Base e dimensão; Bases; Dimensão; Base de um espaço vetorial | 基与维数; 维数、基与坐标; 基底; 向量空间的基
+four-subspaces | Rank; Rank of a matrix; Four fundamental subspaces; Dimensions of the four subspaces; Rank theorem | Posto de uma matriz; Posto; Quatro subespaços fundamentais; Teorema do posto | 矩阵的秩; 向量组的秩; 四个基本子空间; 秩
+incidence-matrices | Graphs and networks; Incidence matrices | Grafos e redes; Matriz de incidência | 关联矩阵; 图与网络
+linear-maps | Linear transformations; Linear maps; Kernel and image; Kernel and range | Transformações lineares; Núcleo e imagem; Aplicações lineares | 线性变换; 线性映射; 核与像; 值域与核
+matrix-of-map | Matrix of a linear transformation; Matrix representation of linear transformations | Matriz de uma transformação linear; Representação matricial | 线性变换的矩阵表示; 线性变换的矩阵; 线性变换的矩阵表示式
+change-of-basis | Change of basis; Similar matrices; Similarity transformations; Change of coordinates | Mudança de base; Matrizes semelhantes | 基变换与坐标变换; 相似矩阵; 基变换; 过渡矩阵
+orthogonality | Orthogonality; Orthogonal sets; Orthogonality of the four subspaces; Orthogonal complements; Inner product, length, and orthogonality | Ortogonalidade; Vetores ortogonais; Complemento ortogonal; Conjuntos ortogonais | 正交; 正交性; 向量的正交; 正交补; 向量的内积、长度及正交性
+projections | Projections; Orthogonal projections | Projeções; Projeções ortogonais; Projeção ortogonal | 正交投影; 投影
+least-squares | Least squares; Least-squares problems; Least squares approximations | Mínimos quadrados; Método dos mínimos quadrados | 最小二乘法; 最小二乘
+gram-schmidt | Gram-Schmidt process; Gram-Schmidt; QR factorization; QR decomposition; Orthonormal bases and Gram-Schmidt | Processo de Gram-Schmidt; Ortogonalização de Gram-Schmidt; Fatoração QR; Bases ortonormais | 施密特正交化; 格拉姆-施密特正交化; QR分解; 标准正交基
+orthogonal-matrices | Orthogonal matrices; Rotations and reflections | Matrizes ortogonais; Matriz ortogonal | 正交矩阵; 正交变换
+inner-products | Inner product spaces; Inner products | Produto interno; Espaços com produto interno | 内积空间; 欧氏空间; 欧几里得空间
+eigenvalues | Eigenvalues; Eigenvectors; Introduction to eigenvalues; Characteristic equation; Characteristic polynomial | Autovalores e autovetores; Autovalores; Valores próprios; Polinômio característico | 特征值与特征向量; 特征值; 矩阵的特征值; 方阵的特征值与特征向量; 特征多项式
+complex-eigenvalues | Complex eigenvalues | Autovalores complexos | 复特征值
+diagonalization | Diagonalization; Diagonalizing a matrix | Diagonalização; Diagonalização de matrizes; Diagonalização de operadores | 对角化; 矩阵的对角化; 矩阵可对角化的条件; 相似对角化
+matrix-powers | Powers of a matrix; Matrix powers; Discrete dynamical systems; Difference equations; Fibonacci numbers | Potências de matrizes; Sistemas dinâmicos discretos; Equações de diferenças | 矩阵的幂; 方阵的幂; 差分方程
+markov-matrices | Markov matrices; Applications to Markov chains; Stochastic matrices | Matrizes de Markov; Matrizes estocásticas | 马尔可夫矩阵; 随机矩阵; 转移矩阵
+symmetric-matrices | Symmetric matrices; Spectral theorem; Diagonalization of symmetric matrices | Matrizes simétricas; Teorema espectral; Diagonalização de matrizes simétricas | 对称矩阵; 对称矩阵的对角化; 实对称矩阵的对角化; 谱定理; 实对称矩阵
+hermitian-matrices | Hermitian matrices; Unitary matrices; Complex matrices | Matrizes hermitianas; Matrizes unitárias | 埃尔米特矩阵; 酉矩阵; 厄米矩阵
+quadratic-forms | Quadratic forms; Positive definite matrices; Definite matrices | Formas quadráticas; Matrizes positivas definidas; Matrizes definidas positivas | 二次型; 正定矩阵; 二次型及其标准形; 正定二次型; 二次型的标准形
+svd | Singular value decomposition; SVD; Singular values | Decomposição em valores singulares; Valores singulares | 奇异值分解; 奇异值
+pseudoinverse | Pseudoinverse; Moore-Penrose inverse | Pseudoinversa; Matriz pseudoinversa | 伪逆; 广义逆矩阵; 广义逆
+principal-components | Principal component analysis; PCA | Análise de componentes principais; Componentes principais | 主成分分析
+jordan-form | Jordan form; Jordan canonical form; Generalized eigenvectors | Forma de Jordan; Forma canônica de Jordan; Autovetores generalizados | 若尔当标准形; 若当标准型; 约当标准形; 若尔当标准型
+matrix-exponential | Matrix exponential; Matrix exponentials | Exponencial de matriz; Exponencial de matrizes; Exponencial de uma matriz | 矩阵指数; 矩阵指数函数
+
+# Multivariable calculus | Multivariable calculus; Functions of several variables; Partial derivatives; Multiple integrals; Vector functions | Cálculo de várias variáveis; Funções de várias variáveis; Derivadas parciais; Integrais múltiplas; Funções vetoriais | 多元函数微积分; 多元函数微分学; 多元函数微分法及其应用; 重积分; 多元微积分
+multivariable-functions | Functions of several variables; Functions of two variables; Level curves; Contour maps | Funções de várias variáveis; Funções de duas variáveis; Curvas de nível | 多元函数; 多元函数的基本概念; 二元函数; 等高线
+quadric-surfaces | Quadric surfaces; Cylinders and quadric surfaces | Superfícies quádricas; Quádricas; Cilindros e superfícies quádricas | 二次曲面; 曲面及其方程
+vector-functions | Vector functions; Vector-valued functions; Space curves; Velocity and acceleration; Motion in space; Derivatives and integrals of vector functions | Funções vetoriais; Curvas espaciais; Movimento no espaço; Velocidade e aceleração; Derivadas e integrais de funções vetoriais | 向量值函数; 向量函数; 空间曲线; 空间曲线及其方程; 速度与加速度
+curvature | Curvature; Arc length and curvature; Frenet-Serret formulas; TNB frame | Curvatura; Comprimento de arco e curvatura; Triedro de Frenet | 曲率; 弗莱纳标架
+multivariable-limits | Limits and continuity of functions of several variables; Multivariable limits; Limits and continuity | Limites e continuidade de funções de várias variáveis; Limites e continuidade | 多元函数的极限; 二重极限; 多元函数的连续性
+partial-derivatives | Partial derivatives; Higher partial derivatives | Derivadas parciais; Derivadas parciais de ordem superior | 偏导数; 高阶偏导数; 混合偏导数
+tangent-planes | Tangent planes; Tangent planes and linear approximations; Total differential | Planos tangentes; Planos tangentes e aproximações lineares; Plano tangente; Diferencial total | 切平面; 全微分; 切平面与法线; 曲面的切平面与法线
+differentiability | Differentiability; Differentiable functions | Diferenciabilidade; Funções diferenciáveis | 可微性; 多元函数的可微性
+multivariable-chain-rule | Multivariable chain rule; Chain rule; Chain rule for functions of several variables | Regra da cadeia; Regra da cadeia para várias variáveis | 多元复合函数的求导法则; 多元复合函数求导; 多元链式法则
+gradient | Gradient; Directional derivatives; Directional derivatives and the gradient vector; Gradient vector | Gradiente; Derivadas direcionais; Derivadas direcionais e o vetor gradiente; Vetor gradiente | 方向导数与梯度; 方向导数; 梯度
+constrained-partials | Partial derivatives with constrained variables; Non-independent variables | Derivadas parciais com variáveis dependentes; Variáveis não independentes | 非独立变量的偏导数; 约束变量的偏导数
+jacobian | Jacobian; Jacobian matrix; Derivative as a matrix; Total derivative | Matriz jacobiana; Jacobiano | 雅可比矩阵; 雅可比行列式; 雅克比矩阵
+implicit-function | Implicit function theorem; Inverse function theorem | Teorema da função implícita; Teorema da função inversa | 隐函数存在定理; 隐函数定理; 反函数定理; 隐函数的求导公式; 隐函数组
+multivariable-taylor | Hessian matrix; Taylor's formula for two variables; Taylor's theorem in several variables; Quadratic approximations of functions of two variables | Matriz hessiana; Fórmula de Taylor para funções de duas variáveis; Hessiana | 二元函数的泰勒公式; 黑塞矩阵; 海森矩阵; 多元函数的泰勒公式
+multivariable-extrema | Maximum and minimum values; Extreme values and saddle points; Saddle points; Second derivatives test; Maxima and minima of functions of several variables | Valores máximo e mínimo; Pontos de sela; Máximos e mínimos de funções de várias variáveis; Extremos de funções de várias variáveis | 多元函数的极值; 多元函数的极值及其求法; 鞍点; 二元函数的极值
+lagrange-multipliers | Lagrange multipliers; Constrained optimization | Multiplicadores de Lagrange; Extremos condicionados | 拉格朗日乘数法; 条件极值; 拉格朗日乘子法
+double-integrals | Double integrals; Iterated integrals; Double integrals over rectangles; Fubini's theorem | Integrais duplas; Integrais iteradas; Integrais duplas sobre retângulos; Teorema de Fubini | 二重积分; 二重积分的概念与性质; 累次积分
+integration-regions | Double integrals over general regions; Changing the order of integration; Order of integration | Integrais duplas sobre regiões gerais; Mudança da ordem de integração | 二重积分的计算法; 交换积分次序; 直角坐标计算二重积分
+polar-integrals | Double integrals in polar coordinates; Double integrals in polar form | Integrais duplas em coordenadas polares | 利用极坐标计算二重积分; 极坐标系下的二重积分; 极坐标下的二重积分
+gaussian-integral | Gaussian integral | Integral gaussiana; Integral de Gauss | 高斯积分; 泊松积分
+triple-integrals | Triple integrals; Triple integrals in rectangular coordinates | Integrais triplas | 三重积分
+cylindrical-spherical | Cylindrical coordinates; Spherical coordinates; Triple integrals in cylindrical coordinates; Triple integrals in spherical coordinates | Coordenadas cilíndricas; Coordenadas esféricas; Integrais triplas em coordenadas cilíndricas; Integrais triplas em coordenadas esféricas | 柱面坐标; 球面坐标; 柱坐标; 球坐标
+change-of-variables | Change of variables in multiple integrals; Substitutions in multiple integrals; Change of variables | Mudança de variáveis em integrais múltiplas; Mudança de variáveis | 二重积分的换元法; 重积分的换元法; 重积分的变量替换
+multiple-integral-applications | Applications of double integrals; Applications of triple integrals; Moments of inertia; Moments and centers of mass | Aplicações de integrais duplas; Aplicações de integrais triplas; Momentos de inércia | 重积分的应用; 转动惯量; 曲面的面积、质心
+parameter-integrals | Differentiation under the integral sign; Integrals depending on a parameter; Leibniz integral rule | Derivação sob o sinal de integral; Integrais dependentes de parâmetro; Regra de Leibniz | 含参变量的积分; 含参变量积分; 含参积分
+
+# Vector calculus | Vector calculus; Vector analysis; Line and surface integrals | Cálculo vetorial; Integrais de linha e de superfície; Análise vetorial | 向量分析; 曲线积分与曲面积分; 场论; 矢量分析
+vector-fields | Vector fields | Campos vetoriais | 向量场; 矢量场
+scalar-line-integrals | Line integrals; Line integrals of scalar functions | Integrais de linha; Integrais de linha de funções escalares | 对弧长的曲线积分; 第一类曲线积分; 第一型曲线积分
+work-integrals | Line integrals of vector fields; Line integrals and work; Work, circulation, and flux | Integrais de linha de campos vetoriais; Trabalho e integrais de linha; Circulação | 对坐标的曲线积分; 第二类曲线积分; 第二型曲线积分
+conservative-fields | Conservative vector fields; Fundamental theorem for line integrals; Path independence; Potential functions; Independence of path | Campos conservativos; Teorema fundamental das integrais de linha; Independência do caminho; Função potencial | 保守场; 曲线积分与路径无关; 平面上曲线积分与路径无关的条件; 势函数
+divergence-curl | Curl and divergence; Divergence; Curl | Rotacional e divergente; Divergente e rotacional; Rotacional; Divergente | 散度与旋度; 散度; 旋度; 环流量与旋度; 通量与散度
+greens-theorem | Green's theorem; Green's theorem in the plane | Teorema de Green | 格林公式; 格林公式及其应用
+plane-flux | Flux across a curve; Flux in the plane; Normal form of Green's theorem | Fluxo no plano; Fluxo através de uma curva | 平面通量; 平面流量
+parametric-surfaces | Parametric surfaces; Parametric surfaces and their areas; Surface area | Superfícies parametrizadas; Superfícies paramétricas e suas áreas; Área de superfície | 参数曲面; 曲面的面积; 曲面面积
+surface-integrals | Surface integrals; Flux integrals; Surface integrals of vector fields | Integrais de superfície; Fluxo; Integrais de superfície de campos vetoriais | 曲面积分; 对面积的曲面积分; 对坐标的曲面积分; 第一类曲面积分; 第二类曲面积分; 通量
+divergence-theorem | Divergence theorem; Gauss's theorem; Gauss divergence theorem | Teorema da divergência; Teorema de Gauss; Teorema do divergente | 高斯公式; 散度定理; 高斯定理
+stokes-theorem | Stokes' theorem | Teorema de Stokes | 斯托克斯公式; 斯托克斯定理
+vector-identities | Vector identities; Laplacian; Vector operators | Identidades vetoriais; Laplaciano; Operador laplaciano | 向量恒等式; 拉普拉斯算子; 矢量恒等式
+index-notation | Index notation; Einstein summation convention; Levi-Civita symbol; Tensor notation | Notação indicial; Convenção de Einstein; Símbolo de Levi-Civita | 指标记法; 爱因斯坦求和约定; 指标表示
+curvilinear-operators | Curvilinear coordinates; Orthogonal curvilinear coordinates | Coordenadas curvilíneas; Coordenadas curvilíneas ortogonais | 曲线坐标; 正交曲线坐标系; 曲线坐标系
+conservation-laws | Continuity equation; Maxwell's equations; Conservation laws; Diffusion equation | Equação da continuidade; Equações de Maxwell; Leis de conservação | 连续性方程; 麦克斯韦方程组; 守恒定律
+
+# Differential equations | Differential equations; Ordinary differential equations; Partial differential equations | Equações diferenciais; Equações diferenciais ordinárias; Equações diferenciais parciais | 微分方程; 常微分方程; 偏微分方程
+ode-concept | Differential equations; Initial value problems; Classification of differential equations; Introduction to differential equations; Modeling with differential equations | Equações diferenciais; Problemas de valor inicial; Classificação de equações diferenciais; Modelagem com equações diferenciais | 微分方程的基本概念; 初值问题; 微分方程的概念
+direction-fields | Direction fields; Slope fields; Direction fields and Euler's method; Isoclines | Campos de direções; Campos de direção; Isóclinas | 方向场; 斜率场; 等倾线
+separable-equations | Separable equations; Separable differential equations; Separation of variables; Separable variables | Equações separáveis; Variáveis separáveis; Equações de variáveis separáveis; Separação de variáveis | 可分离变量的微分方程; 分离变量法; 变量分离方程; 可分离变量
+linear-first-order | Linear equations; First-order linear differential equations; Integrating factors; Method of integrating factors; Linear first-order equations | Equações lineares de primeira ordem; Fator integrante; Equações lineares; Equações diferenciais lineares de primeira ordem | 一阶线性微分方程; 一阶线性方程; 积分因子; 常数变易法
+exact-equations | Exact equations; Exact differential equations; Exact equations and integrating factors | Equações exatas; Equações diferenciais exatas; Equações exatas e fatores integrantes | 全微分方程; 恰当方程; 恰当微分方程
+ode-substitutions | Bernoulli equations; Homogeneous equations; Solutions by substitutions; Substitution methods; Riccati equation | Equação de Bernoulli; Equações homogêneas; Equações de Bernoulli; Soluções por substituição | 齐次方程; 伯努利方程; 齐次型方程; 伯努利微分方程
+ode-models | Modeling with first-order equations; Linear models; Mixing problems; Newton's law of cooling; Electric circuits; Models of population growth | Modelagem com equações de primeira ordem; Modelos lineares; Problemas de mistura; Lei do resfriamento de Newton; Circuitos elétricos | 一阶微分方程的应用; 混合问题; 牛顿冷却定律; 微分方程模型
+autonomous-equations | Autonomous equations; Autonomous equations and population dynamics; Logistic equation; Equilibrium solutions | Equações autônomas; Equação logística; Dinâmica populacional | 自治方程; 自治系统; 逻辑斯谛方程; 平衡解
+existence-uniqueness | Existence and uniqueness theorem; Existence and uniqueness; Picard's theorem; Picard iteration | Existência e unicidade; Teorema de existência e unicidade; Teorema de Picard | 存在唯一性定理; 解的存在唯一性; 皮卡定理; 存在与唯一性
+second-order-homogeneous | Homogeneous equations with constant coefficients; Second-order linear equations; Homogeneous linear equations with constant coefficients; Characteristic equation; Repeated roots; Complex roots of the characteristic equation | Equações lineares de segunda ordem; Equações homogêneas com coeficientes constantes; Equação característica; Equações homogêneas de segunda ordem; Raízes repetidas | 二阶常系数齐次线性微分方程; 常系数齐次线性微分方程; 二阶线性微分方程; 常系数线性微分方程; 特征方程
+wronskian | Wronskian; Solutions of linear homogeneous equations; Fundamental solutions; Principle of superposition; Reduction of order | Wronskiano; Princípio da superposição; Soluções fundamentais; Redução de ordem | 朗斯基行列式; 线性微分方程解的结构; 叠加原理; 降阶法; 高阶线性微分方程
+undetermined-coefficients | Method of undetermined coefficients; Nonhomogeneous equations; Nonhomogeneous linear equations | Coeficientes indeterminados; Coeficientes a determinar; Método dos coeficientes indeterminados; Equações não homogêneas | 待定系数法; 常系数非齐次线性微分方程; 二阶常系数非齐次线性微分方程
+exponential-response | Exponential response formula; Differential operators; Operator method; Annihilator approach | Operadores diferenciais; Fórmula da resposta exponencial; Método dos aniquiladores | 微分算子法; 算子法; 指数响应公式
+variation-parameters | Variation of parameters | Variação dos parâmetros; Variação de parâmetros | 参数变易法; 常数变易法
+damped-oscillations | Mechanical and electrical vibrations; Forced vibrations; Forced oscillations; Mechanical vibrations; Resonance; Spring-mass systems; Harmonic oscillator | Vibrações mecânicas; Vibrações mecânicas e elétricas; Oscilações forçadas; Vibrações forçadas; Ressonância; Sistema massa-mola | 机械振动; 强迫振动; 阻尼振动; 共振; 受迫振动; 弹簧振子
+higher-order-equations | Higher-order linear equations; Higher order linear differential equations; General theory of nth order linear equations | Equações lineares de ordem superior; Equações diferenciais de ordem superior | 高阶微分方程; 可降阶的高阶微分方程; 高阶常系数线性微分方程
+euler-cauchy | Euler equations; Cauchy-Euler equation; Cauchy-Euler equations; Euler-Cauchy equation | Equação de Cauchy-Euler; Equações de Euler; Equação de Euler | 欧拉方程; 柯西-欧拉方程
+series-solutions | Series solutions near an ordinary point; Series solutions; Series solutions of differential equations; Ordinary points | Soluções em séries; Soluções em séries de potências; Soluções em série perto de um ponto ordinário | 幂级数解法; 微分方程的幂级数解法; 级数解法
+frobenius | Regular singular points; Method of Frobenius; Frobenius method; Series solutions near a regular singular point | Pontos singulares regulares; Método de Frobenius; Pontos singulares | 弗罗贝尼乌斯方法; 正则奇点; 广义幂级数解法
+special-functions | Bessel's equation; Bessel functions; Legendre polynomials; Special functions; Legendre's equation | Equação de Bessel; Funções de Bessel; Polinômios de Legendre; Funções especiais | 贝塞尔函数; 勒让德多项式; 特殊函数; 贝塞尔方程
+linear-ode-systems | Systems of first-order linear equations; Homogeneous linear systems with constant coefficients; Homogeneous linear systems; Systems of differential equations; Linear systems of differential equations | Sistemas de equações diferenciais; Sistemas lineares homogêneos com coeficientes constantes; Sistemas de equações diferenciais lineares | 线性微分方程组; 常系数线性微分方程组; 微分方程组; 一阶线性微分方程组
+fundamental-matrix | Fundamental matrices; Nonhomogeneous linear systems; Fundamental matrix | Matriz fundamental; Matrizes fundamentais; Sistemas lineares não homogêneos | 基解矩阵; 非齐次线性微分方程组; 基本解矩阵
+phase-portraits | Phase plane; Phase portraits; Phase plane: linear systems; Trace and determinant plane | Plano de fase; Retratos de fase; Retrato de fase | 相平面; 相图; 相轨线; 奇点分类
+nonlinear-systems | Nonlinear systems; Locally linear systems; Almost linear systems; Predator-prey equations; Competing species; Stability of nonlinear systems; Limit cycles; Lyapunov's method | Sistemas não lineares; Sistemas localmente lineares; Equações predador-presa; Estabilidade | 非线性系统; 非线性微分方程组; 捕食者-食饵模型; 稳定性理论; 极限环; 李雅普诺夫
+boundary-values | Boundary value problems; Two-point boundary value problems; Eigenfunctions | Problemas de valores de contorno; Problemas de valor de contorno; Problemas de contorno | 边值问题; 两点边值问题; 特征函数; 本征函数
+sturm-liouville | Sturm-Liouville problem; Sturm-Liouville theory; Sturm-Liouville boundary value problems | Problema de Sturm-Liouville; Problemas de Sturm-Liouville; Teoria de Sturm-Liouville | 施图姆-刘维尔问题; 斯图姆-刘维尔; 施图姆-刘维尔; S-L问题
+pde-concept | Partial differential equations; Heat equation; Wave equation; Laplace's equation; Classification of partial differential equations; Heat conduction | Equações diferenciais parciais; Equação do calor; Equação da onda; Equação de Laplace | 偏微分方程; 热传导方程; 波动方程; 拉普拉斯方程; 数学物理方程; 热方程
+separation-variables | Separation of variables; Method of separation of variables; Heat conduction in a rod; Separable partial differential equations | Separação de variáveis; Método da separação de variáveis; Condução de calor em uma barra | 分离变量法; 偏微分方程的分离变量法
+dalembert | D'Alembert's solution; Traveling waves; d'Alembert's formula; Method of characteristics | Solução de d'Alembert; Fórmula de d'Alembert; Ondas viajantes; Método das características | 达朗贝尔公式; 行波法; 达朗贝尔解; 特征线法
+
+# Fourier and Laplace transforms | Fourier analysis; Laplace transform; Fourier transform; Integral transforms; Fourier series; Signals and systems | Análise de Fourier; Transformada de Laplace; Transformada de Fourier; Transformadas integrais; Séries de Fourier; Sinais e sistemas | 积分变换; 傅里叶变换; 拉普拉斯变换; 傅里叶级数; 信号与系统
+fourier-series | Fourier series; Trigonometric series; Fourier coefficients | Séries de Fourier; Séries trigonométricas; Coeficientes de Fourier | 傅里叶级数; 傅立叶级数; 三角级数
+fourier-half-range | Fourier cosine and sine series; Half-range expansions; Even and odd functions; Sine series; Cosine series | Séries de Fourier de senos e cossenos; Expansões de meio período; Funções pares e ímpares; Séries de senos; Séries de cossenos | 正弦级数和余弦级数; 正弦级数; 余弦级数; 奇延拓与偶延拓
+fourier-operations | Differentiation of Fourier series; Integration of Fourier series; Term-by-term differentiation; Fourier series with arbitrary period | Derivação de séries de Fourier; Integração de séries de Fourier; Integração termo a termo | 傅里叶级数的逐项微分; 逐项积分; 一般周期函数的傅里叶级数; 一般周期的函数的傅里叶级数
+fourier-convergence | Fourier convergence theorem; Convergence of Fourier series; Gibbs phenomenon | Convergência das séries de Fourier; Teorema de convergência de Fourier; Fenômeno de Gibbs | 傅里叶级数的收敛性; 狄利克雷收敛定理; 吉布斯现象; 收敛定理
+fourier-orthogonality | Orthogonal functions; Orthogonal sets of functions; Orthogonal expansions | Funções ortogonais; Conjuntos ortogonais de funções; Expansões ortogonais | 正交函数系; 正交函数; 三角函数系的正交性
+fourier-complex | Complex form of Fourier series; Complex Fourier series; Exponential Fourier series | Forma complexa da série de Fourier; Série complexa de Fourier; Séries exponenciais de Fourier | 傅里叶级数的复数形式; 复数形式的傅里叶级数; 复指数形式的傅里叶级数
+parseval | Parseval's theorem; Parseval's identity; Bessel's inequality | Teorema de Parseval; Identidade de Parseval; Desigualdade de Bessel | 帕塞瓦尔定理; 帕塞瓦尔等式; 贝塞尔不等式
+fourier-response | Periodic forcing; Periodic inputs; Forced oscillations with Fourier series; Frequency response | Força periódica; Resposta periódica; Resposta em frequência | 周期激励; 周期强迫; 频率响应
+laplace-transform | Laplace transform; Laplace transforms; Definition of the Laplace transform | Transformada de Laplace; Definição da transformada de Laplace; Transformadas de Laplace | 拉普拉斯变换; 拉普拉斯变换的概念; 拉氏变换
+laplace-rules | Properties of the Laplace transform; Translation theorems; Operational properties; Derivatives of transforms; Transforms of derivatives | Propriedades da transformada de Laplace; Teoremas de translação; Propriedades operacionais; Transformadas de derivadas | 拉普拉斯变换的性质; 拉氏变换的性质; 位移性质; 微分性质
+inverse-laplace | Inverse Laplace transform; Inverse transforms; Inverse transforms and transforms of derivatives | Transformada inversa de Laplace; Transformada inversa; Transformadas inversas | 拉普拉斯逆变换; 拉氏逆变换; 拉普拉斯反变换
+laplace-initial-values | Solution of initial value problems; Solving initial value problems with the Laplace transform; Laplace transforms and differential equations | Solução de problemas de valor inicial; Problemas de valor inicial com Laplace; Transformada de Laplace e equações diferenciais | 拉普拉斯变换的应用; 用拉普拉斯变换解微分方程; 拉氏变换解微分方程
+step-functions | Step functions; Unit step function; Heaviside function; Differential equations with discontinuous forcing functions; Discontinuous forcing | Funções degrau; Função degrau unitário; Função de Heaviside; Equações com termos descontínuos | 单位阶跃函数; 阶跃函数; 赫维赛德函数; 延迟性质
+delta-function | Dirac delta function; Impulse functions; Delta function; Impulse response; Unit impulse | Função delta de Dirac; Delta de Dirac; Funções impulso; Resposta ao impulso | 狄拉克函数; 单位脉冲函数; δ函数; 冲激函数; 冲激响应; 狄拉克δ函数
+convolution | Convolution; Convolution integral; Convolution theorem | Convolução; Integral de convolução; Teorema da convolução | 卷积; 卷积定理; 卷积积分
+transfer-functions | Transfer functions; Poles and zeros; System functions; Pole diagram | Funções de transferência; Função de transferência; Polos e zeros | 传递函数; 系统函数; 零极点; 极点
+fourier-transform | Fourier transform; Fourier transforms; Fourier integral; Fourier integrals | Transformada de Fourier; Integral de Fourier; Transformadas de Fourier | 傅里叶变换; 傅立叶变换; 傅里叶积分; 傅里叶变换的概念
+fourier-transform-rules | Properties of the Fourier transform; Fourier transform properties | Propriedades da transformada de Fourier | 傅里叶变换的性质; 傅立叶变换的性质
+fourier-inversion | Inverse Fourier transform; Plancherel theorem; Fourier inversion theorem | Transformada inversa de Fourier; Teorema de Plancherel; Teorema da inversão de Fourier | 傅里叶逆变换; 傅里叶反变换; 普朗歇尔定理
+fourier-convolution | Convolution theorem for Fourier transforms; Filters; Filtering; Ideal filters | Convolução e transformada de Fourier; Filtros; Filtragem | 滤波器; 滤波; 傅里叶变换的卷积定理
+fourier-delta | Fourier transform of periodic signals; Generalized Fourier transforms; Fourier transform of the delta function | Transformada de Fourier de sinais periódicos; Transformada de Fourier da delta | 周期信号的傅里叶变换; 广义傅里叶变换; δ函数的傅里叶变换
+sampling-theorem | Sampling theorem; Nyquist-Shannon sampling theorem; Aliasing; Nyquist rate | Teorema da amostragem; Aliasing; Teorema de Nyquist; Amostragem de sinais | 采样定理; 抽样定理; 混叠; 奈奎斯特采样定理
+discrete-fourier | Discrete Fourier transform; Fast Fourier transform; FFT; DFT | Transformada discreta de Fourier; Transformada rápida de Fourier; FFT | 离散傅里叶变换; 快速傅里叶变换; FFT
+transforms-pde | Applications of transforms to partial differential equations; Laplace transform for partial differential equations; Fourier transforms and boundary value problems | Transformadas em equações diferenciais parciais; Aplicações das transformadas a equações diferenciais parciais | 积分变换解偏微分方程; 积分变换法; 傅里叶变换解偏微分方程
+
+# Probability and statistics | Probability; Statistics; Probability theory; Mathematical statistics; Statistical inference | Probabilidade; Estatística; Probabilidade e estatística; Inferência estatística | 概率论; 数理统计; 概率论与数理统计; 统计; 概率
+averages | Mean; Median; Mode; Measures of central tendency; Measures of center | Média, mediana e moda; Medidas de tendência central; Medidas de posição | 平均数; 中位数; 众数; 平均数、中位数、众数
+probability-basics | Probability; Introduction to probability; Equally likely outcomes; Classical probability; Events | Probabilidade; Introdução à probabilidade; Espaço amostral e eventos; Eventos equiprováveis | 古典概型; 随机事件; 随机事件与概率; 等可能概型; 随机试验; 概率
+reading-charts | Tables; Charts; Frequency distributions; Histograms; Graphical displays of data; Data displays | Tabelas e gráficos; Distribuição de frequências; Histogramas; Gráficos estatísticos | 统计图表; 统计图; 频率分布直方图; 直方图
+sampling | Sampling; Random sampling; Populations and samples; Sampling methods | Amostragem; População e amostra; Técnicas de amostragem | 抽样; 随机抽样; 总体与样本; 总体和样本; 随机样本
+conditional-probability | Conditional probability; Conditional probabilities | Probabilidade condicional; Probabilidade condicionada | 条件概率; 乘法公式
+random-variables | Random variables; Discrete random variables; Probability mass functions; Discrete distributions; Cumulative distribution functions | Variáveis aleatórias; Variáveis aleatórias discretas; Distribuições discretas; Função de distribuição | 随机变量; 离散型随机变量; 离散型随机变量及其分布律; 随机变量的分布函数; 分布列; 分布律
+probability-axioms | Axioms of probability; Sample space and events; Sample spaces | Axiomas da probabilidade; Espaço amostral; Axiomas de probabilidade | 概率的公理化定义; 样本空间; 概率的性质; 频率与概率
+spread | Standard deviation; Measures of spread; Measures of variability; Measures of dispersion; Variability | Desvio padrão; Variância e desvio padrão; Medidas de dispersão | 标准差; 方差和标准差; 离散程度; 方差与标准差
+probability-counting | Counting methods in probability; Combinatorial probability; Probability and counting techniques | Probabilidade e contagem; Probabilidade com análise combinatória | 概率与排列组合; 古典概型与计数
+independence | Independence; Independent events; Independence of events | Independência; Eventos independentes; Independência de eventos | 事件的独立性; 独立性; 相互独立事件
+bayes | Bayes' theorem; Bayes' rule; Law of total probability; Bayes' formula | Teorema de Bayes; Teorema da probabilidade total; Probabilidade total | 全概率公式; 贝叶斯公式; 全概率公式和贝叶斯公式; 贝叶斯定理
+linear-regression | Linear regression; Regression line; Correlation; Simple linear regression; Scatterplots | Regressão linear; Correlação; Reta de regressão; Correlação e regressão | 线性回归; 回归直线; 一元线性回归; 线性相关性; 相关关系; 变量间的相关关系
+expected-value | Expected value; Expectation; Expected values; Mean and variance of a random variable; Variance of a random variable | Valor esperado; Esperança; Esperança matemática; Esperança e variância; Variância | 数学期望; 期望; 方差; 期望与方差; 随机变量的数字特征
+binomial-distribution | Binomial distribution; Bernoulli trials; Binomial random variables; Bernoulli and binomial distributions | Distribuição binomial; Ensaios de Bernoulli; Distribuição de Bernoulli | 二项分布; 伯努利试验; 独立重复试验
+geometric-poisson | Geometric distribution; Poisson distribution; Negative binomial distribution; Hypergeometric distribution | Distribuição geométrica; Distribuição de Poisson; Distribuição hipergeométrica; Distribuição binomial negativa | 几何分布; 泊松分布; 超几何分布
+normal-distribution | Normal distribution; Normal random variables; Gaussian distribution; Standard normal distribution; Z-scores | Distribuição normal; Distribuição normal padrão; Distribuição gaussiana | 正态分布; 标准正态分布
+continuous-variables | Continuous random variables; Probability density functions; Uniform distribution; Continuous distributions; Density functions | Variáveis aleatórias contínuas; Função densidade de probabilidade; Distribuição uniforme; Distribuições contínuas | 连续型随机变量; 概率密度; 连续型随机变量及其概率密度; 均匀分布; 概率密度函数
+transformed-variables | Functions of a random variable; Functions of random variables; Transformations of random variables | Funções de variáveis aleatórias; Função de uma variável aleatória; Transformação de variáveis aleatórias | 随机变量的函数的分布; 随机变量函数的分布; 随机变量的函数
+exponential-distribution | Exponential distribution; Poisson process; Exponential random variables; Poisson processes | Distribuição exponencial; Processo de Poisson; Processos de Poisson | 指数分布; 泊松过程
+joint-distributions | Joint distributions; Marginal distributions; Jointly distributed random variables; Joint probability distributions; Independent random variables | Distribuições conjuntas; Distribuição conjunta; Distribuições marginais; Variáveis aleatórias bidimensionais; Vetores aleatórios | 二维随机变量; 边缘分布; 联合分布; 多维随机变量; 多维随机变量及其分布; 相互独立的随机变量
+probability-inequalities | Chebyshev's inequality; Markov's inequality; Jensen's inequality; Inequalities in probability | Desigualdade de Chebyshev; Desigualdade de Markov; Desigualdade de Jensen | 切比雪夫不等式; 马尔可夫不等式; 詹森不等式
+gamma-beta | Gamma distribution; Beta distribution | Distribuição gama; Distribuição beta | 伽马分布; 贝塔分布; Γ分布
+sums-of-variables | Sums of random variables; Sums of independent random variables; Convolution of distributions | Soma de variáveis aleatórias; Somas de variáveis aleatórias independentes | 随机变量和的分布; 两个随机变量的函数的分布; 随机变量之和; 两个随机变量函数的分布
+covariance | Covariance; Correlation; Covariance and correlation; Correlation coefficient | Covariância; Correlação; Coeficiente de correlação; Covariância e correlação | 协方差; 协方差及相关系数; 相关系数
+conditional-expectation | Conditional expectation; Conditional distributions; Law of total expectation; Conditional distribution | Esperança condicional; Distribuições condicionais; Distribuição condicional | 条件期望; 条件分布; 全期望公式
+normal-density | Normal density; Normal density function | Densidade normal; Densidade da normal | 正态密度; 正态分布的密度函数; 正态概率密度
+joint-transformations | Transformations of joint densities; Transformations of two random variables; Jacobian for joint densities | Transformação de vetores aleatórios; Transformações de densidades conjuntas | 二维随机变量的变换; 随机向量的变换; 联合密度的变换
+law-large-numbers | Law of large numbers; Weak law of large numbers; Strong law of large numbers | Lei dos grandes números; Lei fraca dos grandes números | 大数定律; 大数定理; 弱大数定律
+markov-chains | Markov chains; Stationary distributions; Transition probabilities | Cadeias de Markov; Distribuição estacionária; Probabilidades de transição | 马尔可夫链; 马尔科夫链; 平稳分布; 转移概率
+multivariate-normal | Multivariate normal distribution; Bivariate normal distribution | Distribuição normal multivariada; Distribuição normal bivariada | 多元正态分布; 二维正态分布; 多维正态分布; n维正态分布
+estimators | Point estimation; Estimators; Unbiased estimators; Bias; Mean squared error; Properties of estimators; Method of moments | Estimação pontual; Estimadores; Estimadores não viesados; Erro quadrático médio; Método dos momentos | 点估计; 估计量; 估计量的评选标准; 无偏估计; 矩估计; 参数估计
+maximum-likelihood | Maximum likelihood estimation; Maximum likelihood estimators; Likelihood function | Máxima verossimilhança; Estimação por máxima verossimilhança; Função de verossimilhança | 最大似然估计; 极大似然估计; 似然函数
+bayesian-inference | Bayesian inference; Bayesian estimation; Bayesian statistics; Prior and posterior distributions; Conjugate priors; Bayesian updating | Inferência bayesiana; Estimação bayesiana; Distribuições a priori e a posteriori | 贝叶斯推断; 贝叶斯估计; 先验分布; 后验分布; 共轭先验
+moment-generating | Moment generating functions; Moments; Characteristic functions; Generating functions | Função geradora de momentos; Funções geradoras de momentos; Momentos | 矩母函数; 矩; 特征函数; 生成函数; 矩、协方差矩阵
+central-limit | Central limit theorem; Normal approximation to the binomial | Teorema central do limite; Teorema do limite central | 中心极限定理
+sampling-distributions | Sampling distributions; Chi-square distribution; t distribution; F distribution; Student's t distribution; Distributions derived from the normal distribution | Distribuições amostrais; Distribuição qui-quadrado; Distribuição t de Student; Distribuição F | 抽样分布; 卡方分布; t分布; F分布; χ2分布
+confidence-intervals | Confidence intervals; Interval estimation; Confidence interval for the mean; Confidence intervals for proportions | Intervalos de confiança; Intervalo de confiança; Estimação intervalar; Estimação por intervalo | 置信区间; 区间估计; 正态总体均值与方差的区间估计
+hypothesis-tests | Hypothesis testing; Hypothesis tests; Tests of hypotheses; Significance tests; p-values; t-tests; Tests of significance | Testes de hipóteses; Teste de hipóteses; Teste de significância; Valor-p; Teste t | 假设检验; 显著性检验; 正态总体均值的假设检验; t检验; P值; p值
+bootstrap | Bootstrap; Bootstrap confidence intervals; Resampling | Bootstrap; Reamostragem | 自助法; 重抽样; bootstrap方法
+test-power | Power of a test; Type I and type II errors; Power; Neyman-Pearson lemma | Poder do teste; Erros do tipo I e do tipo II; Lema de Neyman-Pearson | 检验的功效; 两类错误; 功效函数; 第一类错误
+chi-squared-tests | Chi-square tests; Goodness of fit; Chi-square test; Contingency tables; Test of independence; Goodness-of-fit tests | Teste qui-quadrado; Testes qui-quadrado; Testes de aderência; Tabelas de contingência | 卡方检验; 拟合优度检验; 独立性检验; 列联表; 分布拟合检验
+analysis-of-variance | Analysis of variance; ANOVA; One-way ANOVA | Análise de variância; ANOVA | 方差分析; 单因素试验的方差分析; 单因素方差分析
+regression-model | Linear regression model; Multiple regression; Inference for regression; Multiple linear regression; Residuals; Linear models | Modelo de regressão linear; Regressão múltipla; Regressão linear múltipla; Inferência na regressão; Resíduos | 线性回归模型; 多元线性回归; 回归分析; 残差
+
+# Numerical methods | Numerical analysis; Numerical methods; Scientific computing | Métodos numéricos; Análise numérica; Cálculo numérico | 数值分析; 计算方法; 数值计算方法; 数值方法
+floating-point | Floating-point arithmetic; Round-off errors; Computer arithmetic; Floating point; Rounding errors; Machine numbers | Aritmética de ponto flutuante; Ponto flutuante; Erros de arredondamento | 浮点数; 舍入误差; 浮点运算; 计算机中数的表示
+error-analysis | Error analysis; Sources of error; Absolute and relative error; Conditioning; Errors and stability; Propagation of errors | Análise de erros; Erros; Erro absoluto e relativo; Propagação de erros; Condicionamento | 误差分析; 绝对误差; 相对误差; 误差与有效数字; 误差; 有效数字; 误差的传播
+convergence-order | Order of convergence; Rate of convergence; Error analysis for iterative methods; Accelerating convergence | Ordem de convergência; Taxa de convergência; Aceleração da convergência | 收敛阶; 收敛速度; 收敛性与收敛阶; 迭代的加速
+bisection | Bisection method; Bisection; Root finding | Método da bissecção; Bissecção; Método da bisseção | 二分法; 对分法
+fixed-point-iteration | Fixed-point iteration; Fixed points; Fixed point method | Iteração de ponto fixo; Método do ponto fixo; Ponto fixo | 不动点迭代; 不动点迭代法; 迭代法求根; 简单迭代法
+newtons-method | Newton's method; Newton-Raphson method; Secant method; Newton's method and its extensions | Método de Newton; Método de Newton-Raphson; Método da secante | 牛顿法; 牛顿迭代法; 弦截法; 割线法; 方程的近似解
+newton-systems | Newton's method for systems; Nonlinear systems of equations; Systems of nonlinear equations | Método de Newton para sistemas; Sistemas de equações não lineares; Sistemas não lineares | 非线性方程组; 非线性方程组的牛顿法; 解非线性方程组的牛顿迭代法; 非线性方程组的数值解法
+polynomial-interpolation | Polynomial interpolation; Lagrange interpolation; Interpolation; Divided differences; Newton interpolation; Hermite interpolation; Interpolation and the Lagrange polynomial | Interpolação polinomial; Interpolação; Interpolação de Lagrange; Diferenças divididas; Interpolação de Newton | 插值; 多项式插值; 拉格朗日插值; 牛顿插值; 插值法; 均差; 差商; 埃尔米特插值
+interpolation-error | Interpolation error; Chebyshev points; Chebyshev polynomials; Runge phenomenon; Error in polynomial interpolation | Erro na interpolação; Erro de interpolação; Polinômios de Chebyshev; Fenômeno de Runge | 插值余项; 切比雪夫多项式; 龙格现象; 插值误差; 切比雪夫点
+splines | Splines; Cubic splines; Spline interpolation; Cubic spline interpolation | Splines; Splines cúbicos; Interpolação por splines; Splines cúbicas | 样条; 三次样条插值; 样条插值; 样条函数; 三次样条
+finite-differences | Numerical differentiation; Finite differences; Richardson extrapolation; Finite difference formulas | Diferenciação numérica; Derivação numérica; Diferenças finitas; Extrapolação de Richardson | 数值微分; 差分公式; 理查森外推; 有限差分
+numerical-integration | Numerical integration; Trapezoidal rule; Simpson's rule; Approximate integration; Newton-Cotes formulas; Composite numerical integration; Romberg integration; Adaptive quadrature | Integração numérica; Regra dos trapézios; Regra de Simpson; Integração aproximada; Regra do trapézio; Fórmulas de Newton-Cotes | 数值积分; 梯形公式; 辛普森公式; 牛顿-柯特斯公式; 复合求积公式; 龙贝格求积; 定积分的近似计算
+gaussian-quadrature | Gaussian quadrature; Gauss quadrature; Gauss-Legendre quadrature | Quadratura gaussiana; Quadratura de Gauss | 高斯求积公式; 高斯型求积公式; 高斯求积
+numerical-elimination | Pivoting; Pivoting strategies; Cholesky factorization; Cholesky decomposition; Direct methods for linear systems; Direct methods for solving linear systems | Pivoteamento; Fatoração de Cholesky; Métodos diretos para sistemas lineares; Decomposição de Cholesky; Estratégias de pivoteamento | 列主元消去法; 选主元; 楚列斯基分解; 平方根法; 解线性方程组的直接方法; 乔列斯基分解; 主元素法
+condition-number | Condition number; Matrix norms; Norms of vectors and matrices; Norms and condition numbers; Vector norms | Número de condição; Normas de matrizes; Normas de vetores e matrizes; Norma matricial | 条件数; 矩阵范数; 向量和矩阵的范数; 范数; 矩阵的条件数
+iterative-solvers | Jacobi method; Gauss-Seidel method; Iterative methods for linear systems; Jacobi and Gauss-Seidel; Iterative techniques for solving linear systems; Relaxation techniques; SOR method | Método de Jacobi; Método de Gauss-Seidel; Métodos iterativos para sistemas lineares; Métodos de Jacobi e Gauss-Seidel | 雅可比迭代法; 高斯-塞德尔迭代法; 超松弛迭代法; 解线性方程组的迭代法; 雅可比迭代; 高斯-赛德尔迭代法
+gradient-descent | Gradient descent; Steepest descent; Method of steepest descent; Steepest descent techniques | Gradiente descendente; Método do gradiente; Descida do gradiente; Máxima descida | 梯度下降法; 最速下降法; 梯度下降; 梯度法
+conjugate-gradient | Conjugate gradient; Conjugate gradient method; Conjugate gradients | Gradientes conjugados; Método dos gradientes conjugados; Gradiente conjugado | 共轭梯度法; 共轭梯度; 共轭斜量法
+numerical-least-squares | Numerical least squares; Householder reflections; Householder transformations; Discrete least squares approximation | Mínimos quadrados numéricos; Transformações de Householder; Mínimos quadrados discretos | 豪斯霍尔德变换; 最小二乘的数值解法; 曲线拟合的最小二乘法; 曲线拟合
+eigenvalue-algorithms | Power method; QR algorithm; Inverse iteration; Computing eigenvalues; Approximating eigenvalues | Método da potência; Método das potências; Algoritmo QR; Cálculo numérico de autovalores | 幂法; QR算法; 反幂法; 矩阵特征值计算; 特征值的计算; QR方法
+euler-method | Euler's method; Forward Euler method; Improved Euler method | Método de Euler; Método de Euler melhorado; Método de Euler aprimorado | 欧拉法; 欧拉方法; 改进欧拉法; 欧拉折线法; 改进的欧拉公式
+runge-kutta | Runge-Kutta methods; Runge-Kutta method; Adaptive step size; Higher-order Taylor methods | Métodos de Runge-Kutta; Método de Runge-Kutta; Passo adaptativo | 龙格-库塔方法; 龙格-库塔法; 自适应步长
+multistep-methods | Multistep methods; Linear multistep methods; Adams-Bashforth methods; Predictor-corrector methods | Métodos de passo múltiplo; Métodos multipasso; Métodos de Adams; Métodos preditor-corretor | 线性多步法; 多步法; 亚当斯方法; 预测-校正方法
+stiff-equations | Stiff equations; Stability; Stiff differential equations; Implicit methods; Absolute stability; Backward Euler method | Equações rígidas; Problemas rígidos; Métodos implícitos; Equações stiff | 刚性方程; 刚性方程组; 绝对稳定性; 隐式方法; 刚性问题; 收敛性与稳定性
+numerical-boundary-values | Shooting method; Finite difference methods for boundary value problems; Finite-difference methods for linear problems; Numerical solution of boundary value problems | Método do tiro; Método do disparo; Diferenças finitas para problemas de contorno | 打靶法; 边值问题的数值解法; 边值问题的有限差分法
+finite-difference-pde | Finite difference methods for partial differential equations; Crank-Nicolson method; Numerical solutions of partial differential equations; Explicit and implicit schemes; CFL condition | Diferenças finitas para equações diferenciais parciais; Método de Crank-Nicolson; Soluções numéricas de equações diferenciais parciais | 偏微分方程的数值解法; 偏微分方程的差分方法; 有限差分法; 克兰克-尼科尔森; 差分格式; 偏微分方程数值解
+spectral-methods | Spectral methods; Collocation methods; Pseudospectral methods | Métodos espectrais; Métodos de colocação; Métodos pseudoespectrais | 谱方法; 配置法; 拟谱方法
+monte-carlo | Monte Carlo methods; Monte Carlo integration; Monte Carlo simulation; Importance sampling; Simulation | Método de Monte Carlo; Integração de Monte Carlo; Simulação de Monte Carlo; Simulação | 蒙特卡罗方法; 蒙特卡洛方法; 蒙特卡洛; 蒙特卡罗积分; 随机模拟

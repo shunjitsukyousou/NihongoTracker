@@ -121,7 +121,7 @@ async fn checks_each_exercise() {
         async move { app.fails("POST", "/logs", log).await.1 }
     };
     let own = json!(book.book);
-    assert_eq!(fails(json!({ "difficulty": null }), own.clone()).await, "stem.difficultyRequired");
+    assert_eq!(fails(json!({ "difficulty": 0 }), own.clone()).await, "stem.invalidDifficulty");
     assert_eq!(fails(json!({ "topics": [] }), own.clone()).await, "stem.exerciseTopicRequired");
     assert_eq!(fails(json!({ "result": null }), own.clone()).await, "stem.resultRequired");
     assert_eq!(fails(json!({ "where": null }), own.clone()).await, "stem.exerciseNumberRequired");

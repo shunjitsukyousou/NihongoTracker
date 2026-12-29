@@ -94,7 +94,7 @@ The numbers are the ones of the second list of questions.
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Difficulty rating | Required on every exercise. The form can set one rating for a range of exercises at once |
+| 1 | Difficulty rating | Optional since 2026-12-28 (it was required). The form can set one rating for a range of exercises at once |
 | 2 | Review XP | 1 XP × FSRS difficulty, rounded (1 to 10). Default, not discussed |
 | 3 | Time XP | None. In STEM, time gives statistics, streaks, and the heatmap, but no XP |
 | 4 | Ratio prefill | A two-subject exercise starts at an even split. Default, not discussed |
@@ -288,7 +288,7 @@ An exercise is one problem that you tried. The app knows where it is. Since 2026
 - (resource, section, number) names one exercise. When you log a number that exists, the form shows its last result and date, and the new try becomes a new attempt of the same exercise, not a second exercise. It counts as a review (part 3). Two computers that log the same new exercise before a sync make the same record, because its ID comes from the resource, section, and number. All attempts stay.
 - Without a resource, `text` says where the exercise is: "Fuvest 2024, second phase, question 4". It is required for a wrong or unsure exercise, so the review can point to it.
 - **The note** is a short text that you write about the exercise, for example "forgot to square the denominator". The review screen shows it next time.
-- **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is required on every exercise. The level of the resource tells an easy book from an olympiad book.
+- **The difficulty** is your rating from 1 to 5, relative to the other problems of the same resource: 1 is among its easiest, 5 among its hardest. It is optional since 2026-12-28, and an exercise without one counts as 3. The level of the resource tells an easy book from an olympiad book.
 - **The shares** are the subject ratio of an exercise with topics in more than one subject, for example Physics 70 and Math 30. It starts at an even split, and you change it by hand on that exercise. An exercise with one subject has none.
 - `unsure` puts a right exercise in the reviews. `retired` takes an exercise out of them.
 
@@ -363,7 +363,7 @@ When a trained model with a license and a Rust or ONNX runtime exists, it can be
 4. **Time, date, pages or units.**
 5. **Exercises:** each topic of the log has a field "Exercises: 5". It makes 5 rows under that topic, all Right. You tap the wrong ones, and each row has a number, a difficulty, and a small note button.
    - **Numbers:** they continue from the last number logged in the section, in the order of the rows. You can also type a range ("1 to 8"). Each number stays editable, for skipped problems.
-   - **Difficulty for a range:** select rows (tap the first, then hold Shift or long-press the last) and pick one difficulty for all of them, for example "1 to 8: 2". Then change single rows. The form refuses to save while a row has no difficulty, and it shows which rows.
+   - **Difficulty for a range:** select rows (tap the first, then hold Shift or long-press the last) and pick one difficulty for all of them, for example "1 to 8: 2". Then change single rows. A row can stay without one.
 6. **Subject ratio:** an exercise row with topics in two or more subjects shows a ratio control, at an even split until you change it.
 7. **Note.**
 
@@ -404,7 +404,7 @@ The screen shows the current problem with its number ("Exercise 7, 06:12"), the 
 
 - The date and the session total (problem time plus reading time, without pauses) as the log time.
 - One exercise row per problem segment, with its time in `seconds` of the first attempt. The rows go under the topic that you picked at the start, or under the first topic of the log. Each row can move to another topic of the log.
-- Each row already has its number and result. You fill in the difficulty (a range at once is fine), the unsure toggle, and notes.
+- Each row already has its number and result. You can add the difficulty (a range at once is fine), the unsure toggle, and notes.
 - A problem that was running when you pressed Stop gets a row without a result, which you set in the form.
 - Every time is editable before you save: a row's time, and the log time. When you change a row, the log time follows, unless you changed the log time by hand.
 - Reading segments add only to the log time. They make no rows.

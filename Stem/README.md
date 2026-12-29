@@ -25,6 +25,7 @@ cargo clippy --all-targets
 | `model.rs` | The records and their IDs |
 | `seeds.rs` | The four subjects and 50 fields of a new database |
 | `skills.rs` | The skill map: the skills of the app from `maps/`, their links, and what the user knows |
+| `matching.rs` | The skills that the names of sections suggest, with its cases in `matching.cases.txt` |
 | `mastery.rs` | The rule for the state of a skill, with its cases in `mastery.cases.txt` |
 | `path.rs` | The targets of the user, and the next skills on the way to them |
 | `topics.rs` | The topic tree |
@@ -70,8 +71,16 @@ cargo clippy --all-targets
 - Without a target, the open sections of the active resources give the path.
 - An update adds new skills to a database that exists. It needs a higher `SCHEMA_VERSION`, and it skips each topic that was there before.
 
+### Matching
+
+- `maps/math.names.txt` has the usual headings of each skill in English, Portuguese, and Chinese. A skill also matches its own name, so the skills of the user match too. Names can change at any time, because no record keeps them.
+- A longer name in a heading wins over a shorter one in it. When two skills have the same name, the name of the chapter, the topics of the resource, and the other sections decide.
+- The matching only suggests. It leaves out chapters with sections, and sections that have a skill. A suggested skill replaces its field.
+- Add a heading that goes wrong to `src/matching.cases.txt`, and then correct the names.
+
 ### Resources and sections
 
+- `ranges` of a section gives a topic its first and last exercise. Only the log form uses it, for the topics of a new exercise. A topic without a range has all exercises.
 - A deleted resource or section is hidden. Its logs and exercises keep it.
 - A log gets the topics of its resource, of its sections, and of the chapters of its sections.
 - A log sets its new sections from `not-started` to `in-progress`. With `doneSections`, the named sections of the log are `done` and its other sections are `in-progress`. The log keeps the sections that it finished in `doneSections` of its record.
@@ -182,6 +191,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/resources` | `GET`, `POST` |
 | `/resources/{id}` | `GET` with the sections, `PATCH`, `DELETE` |
 | `/resources/{id}/sections` | `POST` |
+| `/resources/{id}/matches` | `GET` gives the suggested topics of the sections without a skill. `PUT` with `sections` (each with `section` and `topics`) saves them in one change |
 | `/resources/{id}/sections/bulk` | `POST` with `text`, one section on each line. An indented line is a section of the chapter above it |
 | `/resources/{id}/sections/order` | `PUT` with `sections`, all IDs in the new order |
 | `/sections/{id}` | `PATCH`, `DELETE` |
@@ -218,6 +228,6 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 }
 ```
 
-- `topics`, `difficulty`, and `result` are required for a new exercise. An exercise that was tried before needs only `result`, and the fields that the row leaves out stay.
+- `topics` and `result` are required for a new exercise. Without `difficulty`, the record keeps 3 and the mark `unrated`, so an older version can read it, and the answers give null. An exercise that was tried before needs only `result`, and the fields that the row leaves out stay.
 - In a `PATCH` of a log, `exercises` is the whole list. A row with `attemptId` changes that attempt, a row without it is a new one, and an attempt that no row names goes. Without `exercises`, the rows stay.
 - A `PATCH` of an exercise with another `where` moves its attempts. When the new number is taken, the request fails with `stem.exerciseExists`, unless it has `"join": true`.

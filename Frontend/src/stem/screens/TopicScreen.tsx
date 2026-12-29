@@ -257,9 +257,11 @@ function TopicExercises({ id }: { id: string }) {
                   aria-label="Unsure"
                 />
               )}
-              <span className="shrink-0 text-xs text-base-content/70">
-                Difficulty {exercise.difficulty}
-              </span>
+              {exercise.difficulty && (
+                <span className="shrink-0 text-xs text-base-content/70">
+                  Difficulty {exercise.difficulty}
+                </span>
+              )}
             </li>
           ))}
         </ul>

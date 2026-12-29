@@ -203,6 +203,9 @@ pub struct Section {
     pub pages: Option<Pages>,
     #[serde(default)]
     pub exercise_count: Option<i64>,
+    /// The numbers of the exercises of a topic, when the section has more than one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ranges: BTreeMap<String, Pages>,
     pub status: String,
     /// The moment of the last own change of `status`. A chapter that only follows its sections keeps it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -373,7 +376,11 @@ pub struct Exercise {
     pub place: Place,
     #[serde(default)]
     pub topics: Vec<String>,
+    /// From 1 to 5. An exercise without a rating has `UNRATED`, so an older version can read it.
     pub difficulty: i64,
+    /// Nobody rated the exercise. `rating` reads it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unrated: bool,
     /// The weight of each subject. `None` means even parts.
     #[serde(default)]
     pub shares: Option<BTreeMap<String, f64>>,
@@ -385,6 +392,17 @@ pub struct Exercise {
     pub note: String,
     #[serde(flatten)]
     pub other: Other,
+}
+
+/// The difficulty of an exercise without a rating, for the XP and for the score of a skill.
+pub const UNRATED: i64 = 3;
+
+impl Exercise {
+    /// The rating of the user. An older version of the app can rate the exercise and keep the mark, so
+    /// another difficulty is a rating.
+    pub fn rating(&self) -> Option<i64> {
+        (!self.unrated || self.difficulty != UNRATED).then_some(self.difficulty)
+    }
 }
 
 /// What a problem says, for a review without the book. It has the ID of its exercise. It is a record of

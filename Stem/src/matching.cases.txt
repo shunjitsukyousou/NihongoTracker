@@ -1,0 +1,169 @@
+The headings of real books with their skills. The test in `matching.rs` reads this file.
+
+A line with = is the title of a book. A line without an indent is a chapter, and an indented line is a
+section with the keys of its skills. A section without a key must get no suggestion.
+
+= Calculus: Early Transcendentals
+Chapter 1. Functions and Models
+  1.1 Four Ways to Represent a Function
+  1.3 New Functions from Old Functions | transformations
+  1.4 Exponential Functions | exponential-functions
+  1.5 Inverse Functions and Logarithms | inverse-functions, logarithms
+Chapter 2. Limits and Derivatives
+  2.1 The Tangent and Velocity Problems | tangent-lines
+  2.2 The Limit of a Function | limits
+  2.3 Calculating Limits Using the Limit Laws | limits
+  2.4 The Precise Definition of a Limit | limit-definition
+  2.5 Continuity | continuity
+  2.6 Limits at Infinity; Horizontal Asymptotes | limits-infinity
+  2.7 Derivatives and Rates of Change | derivative-concept
+Chapter 3. Differentiation Rules
+  3.1 Derivatives of Polynomials and Exponential Functions | derivative-rules, derivative-special
+  3.2 The Product and Quotient Rules | derivative-rules
+  3.3 Derivatives of Trigonometric Functions | derivative-special
+  3.4 The Chain Rule | chain-rule
+  3.5 Implicit Differentiation | implicit-differentiation
+  3.9 Related Rates | related-rates
+  3.10 Linear Approximations and Differentials | linear-approximation
+  3.11 Hyperbolic Functions | derivative-hyperbolic
+Chapter 4. Applications of Differentiation
+  4.1 Maximum and Minimum Values | extrema
+  4.2 The Mean Value Theorem | mean-value-theorem
+  4.4 Indeterminate Forms and l'Hospital's Rule | lhopital
+  4.5 Summary of Curve Sketching | curve-sketching
+  4.7 Optimization Problems | optimization
+  4.8 Newton's Method | newtons-method
+  4.9 Antiderivatives | antiderivatives
+Chapter 7. Techniques of Integration
+  7.1 Integration by Parts | integration-by-parts
+  7.2 Trigonometric Integrals | trig-integrals
+  7.3 Trigonometric Substitution | trig-substitution
+  7.4 Integration of Rational Functions by Partial Fractions | partial-fractions
+  7.8 Improper Integrals | improper-integrals
+Chapter 11. Infinite Sequences and Series
+  11.3 The Integral Test and Estimates of Sums | integral-test
+  11.5 Alternating Series | alternating-series
+  11.6 Absolute Convergence and the Ratio and Root Tests | absolute-convergence, ratio-root-tests
+  11.8 Power Series | power-series
+  11.10 Taylor and Maclaurin Series | taylor-series
+Chapter 14. Partial Derivatives
+  14.1 Functions of Several Variables | multivariable-functions
+  14.3 Partial Derivatives | partial-derivatives
+  14.5 The Chain Rule | multivariable-chain-rule
+  14.6 Directional Derivatives and the Gradient Vector | gradient
+  14.7 Maximum and Minimum Values | multivariable-extrema
+  14.8 Lagrange Multipliers | lagrange-multipliers
+Chapter 16. Vector Calculus
+  16.1 Vector Fields | vector-fields
+  16.4 Green's Theorem | greens-theorem
+  16.5 Curl and Divergence | divergence-curl
+  16.7 Surface Integrals | surface-integrals
+  16.8 Stokes' Theorem | stokes-theorem
+Laboratory project: running circles around circles
+Answers to odd-numbered exercises
+
+= Introduction to Linear Algebra
+Solving Linear Equations
+  2.1 Vectors and Linear Equations | vectors, linear-equations
+  2.4 Rules for Matrix Operations | matrices
+  2.5 Inverse Matrices | inverse-matrix
+Orthogonality
+  4.2 Projections | projections
+  4.3 Least Squares Approximations | least-squares
+  4.4 Orthonormal Bases and Gram-Schmidt | gram-schmidt
+Eigenvalues and Eigenvectors
+  6.1 Introduction to Eigenvalues | eigenvalues
+  6.2 Diagonalizing a Matrix | diagonalization
+  6.4 Symmetric Matrices | symmetric-matrices
+  6.5 Positive Definite Matrices | quadratic-forms
+Glossary
+
+= Equações Diferenciais Elementares e Problemas de Valores de Contorno
+Capítulo 2. Equações Diferenciais de Primeira Ordem
+  2.1 Equações Lineares; Método dos Fatores Integrantes | linear-first-order
+  2.2 Equações Separáveis | separable-equations
+  2.6 Equações Exatas e Fatores Integrantes | exact-equations
+  2.8 O Teorema de Existência e Unicidade | existence-uniqueness
+Capítulo 3. Equações Lineares de Segunda Ordem
+  3.1 Equações Homogêneas com Coeficientes Constantes | second-order-homogeneous
+  3.6 Variação dos Parâmetros | variation-parameters
+Capítulo 6. A Transformada de Laplace
+  6.1 Definição da Transformada de Laplace | laplace-transform
+  6.3 Funções Degrau | step-functions
+  6.6 A Convolução | convolution
+
+= Cálculo, volume 1
+Limites e derivadas
+  O Limite de uma Função | limits
+  Continuidade | continuity
+Regras de Derivação
+  Derivadas de Funções Trigonométricas | derivative-special
+  A Regra da Cadeia | chain-rule
+  Derivação Implícita | implicit-differentiation
+Integrais
+  A Integral Definida | definite-integral
+  O Teorema Fundamental do Cálculo | fundamental-theorem
+  A Regra da Substituição | substitution
+
+= Fundamentos de matemática elementar
+Função Quadrática | quadratic-functions
+Progressão Aritmética | arithmetic-sequences
+Lei dos Senos e Lei dos Cossenos | law-of-sines, law-of-cosines
+Números Complexos | complex-numbers
+Binômio de Newton | binomial-theorem
+Respostas dos exercícios
+
+= 高等数学 上册
+第一章 函数与极限
+  第二节 数列的极限 | sequence-limits
+  第三节 函数的极限 | limits
+  第六节 极限存在准则 两个重要极限 | special-limits
+  第八节 函数的连续性与间断点 | continuity
+第二章 导数与微分
+  第一节 导数概念 | derivative-concept
+  第二节 函数的求导法则 | derivative-rules
+  第三节 高阶导数 | derivative-rules
+  第五节 函数的微分 | linear-approximation
+第三章 微分中值定理与导数的应用
+  第一节 微分中值定理 | mean-value-theorem
+  第二节 洛必达法则 | lhopital
+  第三节 泰勒公式 | taylor
+第四章 不定积分
+  第二节 换元积分法 | substitution
+  第三节 分部积分法 | integration-by-parts
+  第四节 有理函数的积分 | partial-fractions
+第七章 微分方程
+  第二节 可分离变量的微分方程 | separable-equations
+  第三节 齐次方程 | ode-substitutions
+  第四节 一阶线性微分方程 | linear-first-order
+总习题七
+
+= 工程数学 线性代数
+第一章 行列式
+  §3 n阶行列式的定义 | determinants
+  §7 克拉默法则 | cofactors
+第二章 矩阵及其运算
+  §2 矩阵的运算 | matrices
+  §3 逆矩阵 | inverse-matrix
+第五章 相似矩阵及二次型
+  §2 方阵的特征值与特征向量 | eigenvalues
+  §4 对称矩阵的对角化 | symmetric-matrices
+  §5 二次型及其标准形 | quadratic-forms
+
+= 概率论与数理统计
+第一章 概率论的基本概念
+  §4 等可能概型（古典概型） | probability-basics
+  §5 条件概率 | conditional-probability
+第四章 随机变量的数字特征
+  §1 数学期望 | expected-value
+  §3 协方差及相关系数 | covariance
+第七章 参数估计
+  §1 点估计 | estimators
+  §4 区间估计 | confidence-intervals
+  §3 估计量的评选标准 | estimators
+
+= Análise Numérica
+O Método da Bissecção | bisection
+Iteração de Ponto Fixo | fixed-point-iteration
+Interpolação e o Polinômio de Lagrange | polynomial-interpolation
+O Método de Runge-Kutta | runge-kutta
