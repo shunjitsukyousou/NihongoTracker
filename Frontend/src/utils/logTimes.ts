@@ -47,3 +47,10 @@ const measured = ({ startedAt, endedAt }: LogTimes): LogTimes => ({
 
 /** A moment of a timer (epoch milliseconds) as the server reads it. */
 export const momentText = (at: number | null | undefined) => (at ? new Date(at).toISOString() : undefined);
+
+/**
+ * Orders logs from the oldest to the newest. A log with an unknown date has only the moment of its
+ * save, so it counts as the oldest.
+ */
+export const placeInTime = ({ date, unknownDate }: { date: string | Date; unknownDate?: boolean }) =>
+  unknownDate ? 0 : new Date(date).getTime();

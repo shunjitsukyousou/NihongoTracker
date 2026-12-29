@@ -209,7 +209,7 @@ fn speed_of(store: &Store, kind: &str, language: &str) -> Option<f64> {
         .filter(|log| category(&log.kind) == Some(Category::Reading))
         .filter(|log| positive(log.chars).is_some() && positive(log.time).is_some())
         .collect();
-    logs.sort_by_key(|log| std::cmp::Reverse(log.date));
+    logs.sort_by_key(|log| std::cmp::Reverse((log.known_date(), log.date)));
     let speed = |log: &&Log| log.chars.unwrap_or(0.0) / log.time.unwrap_or(1.0) * 60.0;
     let same: Vec<f64> = logs.iter().filter(|log| log.kind == kind).take(SPEED_SAMPLES).map(speed).collect();
     // A median of few logs is noise, so use the speed of all reading instead.
@@ -222,7 +222,7 @@ fn speed_of(store: &Store, kind: &str, language: &str) -> Option<f64> {
 fn consumed_difficulty(store: &Store, wanted: Category, language: &str, now: DateTime<Utc>) -> Option<f64> {
     let since = now - Duration::days(HISTORY_DAYS);
     let samples: Vec<(f64, f64)> = in_language(store, language)
-        .filter(|log| log.date >= since && category(&log.kind) == Some(wanted))
+        .filter(|log| log.known_date() >= Some(since) && category(&log.kind) == Some(wanted))
         .filter_map(|log| {
             let difficulty = store.difficulty(log.media_id.as_deref()?)?;
             Some((difficulty, rough_minutes(&log.into()) / 60.0))
