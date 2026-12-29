@@ -106,6 +106,12 @@ async fn a_date_replaces_an_unknown_date() {
     let (status, edited) = call(&app, "PATCH", &format!("/logs/{id}"), json!({ "date": "2026-03-11T12:00:00Z" })).await;
     assert_eq!(status, 200, "{edited}");
     assert_eq!(edited["unknownDate"], false);
+
+    let ids = [add(&app, json!({ "type": "audio", "time": 20, "unknownDate": true })).await["_id"].clone()];
+    let updates = json!({ "date": "2026-03-12T12:00:00Z", "dayOnly": true });
+    assert_eq!(call(&app, "PATCH", "/logs/bulk", json!({ "ids": ids, "updates": updates })).await.0, 200);
+    let edited = get(&app, &format!("/logs/{}", ids[0].as_str().unwrap())).await;
+    assert_eq!((&edited["unknownDate"], &edited["dayOnly"]), (&json!(false), &json!(true)), "the bulk edit does the same");
 }
 
 #[tokio::test]
