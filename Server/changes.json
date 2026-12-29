@@ -6,6 +6,7 @@
       "Each Math skill of STEM shows how well you can do it (learning, solid, or fading), and why.",
       "Set a STEM skill or a field as a target. The STEM page then shows what to fix first and what you are ready to start.",
       "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only.",
+      "An import of your own CSV export skips the logs that you still have, and no longer doubles them.",
       "The page of a title that you logged opens at once, also without internet.",
       "Match skills on the page of a STEM book suggests the skills of its sections from their names, in English, Portuguese, or Chinese.",
       "Log STEM exercises with one line, such as \"1 to 20, wrong: 4, 7, 13\".",

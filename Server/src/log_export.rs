@@ -36,35 +36,51 @@ fn amount(value: Option<f64>) -> String {
     value.map(|value| value.to_string()).unwrap_or_default()
 }
 
+type TagNames<'a> = HashMap<&'a str, &'a str>;
+
+fn tag_names(store: &Store) -> TagNames<'_> {
+    store.documents(Kind::Tag).filter_map(|tag| Some((tag["_id"].as_str()?, tag["name"].as_str()?))).collect()
+}
+
+/// The row of a log, in the order of `HEADERS`.
+fn row(log: &Log, tags: &TagNames) -> [String; HEADERS.len()] {
+    let names: Vec<&str> = log.tags.iter().filter_map(|id| tags.get(id.as_str()).copied()).collect();
+    [
+        date_text(&log.date),
+        log.kind.clone(),
+        log.media_id.clone().unwrap_or_default(),
+        amount(log.time),
+        amount(log.chars),
+        amount(log.episodes),
+        amount(log.pages),
+        log.description.clone(),
+        names.join(";"),
+        languages::of_log(log).to_string(),
+        amount(log.volume),
+        log.media_title.clone().unwrap_or_default(),
+        flag(log.unknown_date),
+        log.vn_route.clone().unwrap_or_default(),
+        moment(log.started_at),
+        moment(log.ended_at),
+        flag(log.day_only),
+    ]
+}
+
+/// The rows that the export has for the saved logs, as the import reads them: by the names of the columns.
+pub fn cells(store: &Store) -> impl Iterator<Item = HashMap<String, String>> + '_ {
+    let tags = tag_names(store);
+    store.logs().map(move |log| {
+        let cells = HEADERS.iter().zip(row(log, &tags));
+        cells.map(|(name, value)| (name.to_string(), value.trim().to_string())).collect()
+    })
+}
+
 /// All logs, newest first. The date keeps its time, so an import puts each log back on its hour.
 pub fn csv(store: &Store) -> Result<String> {
-    let tags: HashMap<&str, &str> =
-        store.documents(Kind::Tag).filter_map(|tag| Some((tag["_id"].as_str()?, tag["name"].as_str()?))).collect();
+    let tags = tag_names(store);
     let mut logs: Vec<&Log> = store.logs().collect();
     logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.id.cmp(&b.id)));
-    let rows = logs.into_iter().map(|log| {
-        let names: Vec<&str> = log.tags.iter().filter_map(|id| tags.get(id.as_str()).copied()).collect();
-            [
-                date_text(&log.date),
-                log.kind.clone(),
-                log.media_id.clone().unwrap_or_default(),
-                amount(log.time),
-                amount(log.chars),
-                amount(log.episodes),
-                amount(log.pages),
-                log.description.clone(),
-                names.join(";"),
-                languages::of_log(log).to_string(),
-                amount(log.volume),
-                log.media_title.clone().unwrap_or_default(),
-                flag(log.unknown_date),
-                log.vn_route.clone().unwrap_or_default(),
-                moment(log.started_at),
-                moment(log.ended_at),
-                flag(log.day_only),
-            ]
-    });
-    write(HEADERS, rows)
+    write(HEADERS, logs.into_iter().map(|log| row(log, &tags)))
 }
 
 fn write<const N: usize>(headers: [&str; N], rows: impl Iterator<Item = [String; N]>) -> Result<String> {
