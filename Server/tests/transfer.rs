@@ -84,6 +84,36 @@ async fn exports_logs_and_reads_them_back() {
 }
 
 #[tokio::test]
+async fn an_import_skips_the_logs_that_the_app_has() {
+    let app = new_server();
+    let vn = json!({ "contentTitleNative": "猫" });
+    let own = call(&app, "POST", "/own-titles", json!({ "type": "vn", "name": "一人旅" })).await.1["contentId"].clone();
+    let podcast = json!({ "type": "audio", "time": 30, "description": " radio, \"1\"\nsecond line ", "date": "2026-01-02T10:15:00.123Z" });
+    for log in [
+        podcast.clone(),
+        podcast,
+        json!({ "type": "vn", "mediaId": "v11", "mediaData": vn, "time": 12.5, "chars": 5000.4 }),
+        json!({ "type": "vn", "mediaId": own, "chars": 300 }),
+        json!({ "type": "reading", "mediaTitle": "a blog", "chars": 700, "language": "zh" }),
+        json!({ "type": "video", "time": 0, "mediaTitle": "a stream" }),
+        json!({ "type": "audio", "time": 3, "unknownDate": true }),
+    ] {
+        add(&app, log).await;
+    }
+    let text = String::from_utf8(download(&app, "/users/export/csv", None).await.1).unwrap();
+    let (_, result) = import(&app, None, &text).await;
+    assert_eq!(result["message"], "0 logs imported successfully\n7 duplicate logs skipped");
+    assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 7);
+
+    // The app has two of these logs, so the third row is a new one.
+    let row = text.lines().skip(1).collect::<Vec<_>>().join("\n");
+    let equal = &row[row.find("2026-01-02T10:15").unwrap()..];
+    let one = &equal[..equal[1..].find("2026-01-02T10:15").unwrap() + 1];
+    let (_, result) = import(&app, None, &format!("{text}{one}\n")).await;
+    assert_eq!(result["message"], "1 log imported successfully\n7 duplicate logs skipped");
+}
+
+#[tokio::test]
 async fn exports_the_titles_of_the_list() {
     let app = new_server();
     let media = json!({ "contentTitleNative": "猫, \"犬\"", "contentTitleEnglish": "Cat", "episodes": 2, "episodeDuration": 24 });
