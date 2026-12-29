@@ -21,7 +21,7 @@ const MIN_SESSION_MINUTES: f64 = 15.0;
 /// The minutes of some days or weeks, by their first day.
 pub type Sums = BTreeMap<NaiveDate, f64>;
 
-/// The highest value of a list, and the one that it beat.
+/// The highest value of a list, and the record before it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Best<K> {
     pub key: K,
@@ -31,18 +31,18 @@ pub struct Best<K> {
     pub count: usize,
 }
 
-/// The first one wins when two are equal, because the second one beat nothing.
-fn best<K: Clone>(values: impl Iterator<Item = (K, f64)>) -> Option<Best<K>> {
-    let mut top: Vec<(K, f64)> = Vec::new();
-    let mut count = 0;
+/// Reads values in the order of their dates. The first one wins when two are equal, because the second
+/// one beat nothing.
+fn best<K>(values: impl Iterator<Item = (K, f64)>) -> Option<Best<K>> {
+    let mut found: Option<Best<K>> = None;
     for (key, value) in values.filter(|(_, value)| *value > 0.0) {
-        count += 1;
-        let place = top.iter().position(|(_, other)| value > *other).unwrap_or(top.len());
-        top.insert(place, (key, value));
-        top.truncate(2);
+        found = Some(match found {
+            Some(old) if value <= old.value => Best { count: old.count + 1, ..old },
+            Some(old) => Best { key, value, before: Some((old.key, old.value)), count: old.count + 1 },
+            None => Best { key, value, before: None, count: 1 },
+        });
     }
-    let mut top = top.into_iter();
-    top.next().map(|(key, value)| Best { key, value, before: top.next(), count })
+    found
 }
 
 pub fn best_of(sums: &Sums) -> Option<Best<NaiveDate>> {
