@@ -1128,22 +1128,16 @@ function LogScreen() {
     };
   })();
 
+  const autoMinutes = autoCalculatedTime?.totalMinutes;
+  // Only another number of episodes or another length replaces a time that the user typed.
   useEffect(() => {
-    if (!autoCalculatedTime) return;
-    setLogData((prev) => {
-      if (
-        prev.hours === autoCalculatedTime.hours &&
-        prev.minutes === autoCalculatedTime.minutes
-      ) {
-        return prev;
-      }
-      return {
-        ...prev,
-        hours: autoCalculatedTime.hours,
-        minutes: autoCalculatedTime.minutes,
-      };
-    });
-  }, [autoCalculatedTime]);
+    if (autoMinutes === undefined) return;
+    setLogData((prev) => ({
+      ...prev,
+      hours: Math.floor(autoMinutes / 60),
+      minutes: autoMinutes % 60,
+    }));
+  }, [autoMinutes]);
 
   return (
     <>
@@ -1545,7 +1539,7 @@ function LogScreen() {
                                 </span>
                               </label>
                             )}
-                            {autoCalculatedTime ? (
+                            {autoCalculatedTime && autoMinutes === logData.hours * 60 + logData.minutes ? (
                               <div className="alert alert-success mt-2">
                                 <CircleCheck />
                                 <span>
