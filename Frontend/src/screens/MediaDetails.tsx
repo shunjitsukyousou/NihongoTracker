@@ -49,6 +49,7 @@ function MediaDetails() {
   const { mediaDocument, username } =
     useOutletContext<OutletMediaContextType>();
   const { user: currentUser } = useUserDataStore();
+  const weekStartsOn = currentUser?.settings?.weekStartsOn ?? 1;
   const { getCurrentTime, getDayBounds, formatDateOnly } = useDateFormatting();
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
@@ -104,7 +105,7 @@ function MediaDetails() {
         const now = getCurrentTime();
         const todayBounds = getDayBounds(now);
         const weekStart = new Date(todayBounds.start);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() - weekStartsOn + 7) % 7));
         weekStart.setHours(0, 0, 0, 0);
         const weekEnd = new Date(weekStart);
         weekEnd.setDate(weekStart.getDate() + 6);
