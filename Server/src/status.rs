@@ -126,7 +126,9 @@ fn is_finished<'a>(kind: &str, media: Option<&Value>, logs: impl Iterator<Item =
     Some(logs.map(|log| sum(log).unwrap_or(0.0)).sum::<f64>() >= length)
 }
 
-fn evaluate(mut status: Value, finished: Option<bool>) -> Value {
+/// Completes a title or opens it again. `before` says if the logs finished it before the change. When
+/// they did not, the owner completed it by hand, so a later change of a log leaves it completed.
+fn evaluate(mut status: Value, before: Option<bool>, finished: Option<bool>) -> Value {
     let manual = status["autoCompleteSuppressed"] == true;
     let kept = manual && status["status"].as_str().is_some_and(|status| status != "in_progress");
     match finished {
@@ -136,7 +138,7 @@ fn evaluate(mut status: Value, finished: Option<bool>) -> Value {
             status["completedAt"] = json!(date_text(&Utc::now()));
             status["autoCompleteSuppressed"] = json!(false);
         }
-        Some(false) if !manual && status["completed"] == true => {
+        Some(false) if !manual && before == Some(true) && status["completed"] == true => {
             status["status"] = json!("in_progress");
             status["completed"] = json!(false);
             status["completedAt"] = Value::Null;
@@ -144,6 +146,13 @@ fn evaluate(mut status: Value, finished: Option<bool>) -> Value {
         _ => {}
     }
     status
+}
+
+/// Whether the saved logs of a pass and the saved length finish a title. `None` means that the length
+/// is unknown.
+fn was_finished(store: &Store, kind: &str, id: &str, pass: i64) -> Option<bool> {
+    let logs = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id) && log.pass() >= pass);
+    is_finished(kind, store.media(id, kind), logs)
 }
 
 fn new_status(user: &str, kind: &str, media_id: &str) -> Value {
@@ -171,9 +180,10 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
         status["status"] = json!("in_progress");
     }
     let pass = pass_of(Some(&status));
+    let before = was_finished(store, kind, id, pass);
     let logs = store.logs().filter(|other| other.kind == kind && other.media_id.as_deref() == Some(id));
     let logs = logs.chain(new).filter(|log| log.pass() >= pass);
-    let status = evaluate(status, is_finished(kind, media, logs));
+    let status = evaluate(status, before, is_finished(kind, media, logs));
     Some(Change::Put(Kind::MediaStatus, key, status))
 }
 
@@ -189,7 +199,7 @@ pub fn after_restore(store: &Store, back: &[Log], media: Option<&Value>, kept: &
     let ids: BTreeSet<&str> = back.iter().map(|log| log.id.as_str()).collect();
     let logs = store.logs().filter(|other| other.kind == log.kind && other.media_id.as_deref() == Some(id));
     let logs = logs.filter(|other| !ids.contains(other.id.as_str())).chain(back).filter(|log| log.pass() >= pass);
-    let mut status = evaluate(before.clone(), is_finished(&log.kind, media, logs));
+    let mut status = evaluate(before.clone(), was_finished(store, &log.kind, id, pass), is_finished(&log.kind, media, logs));
     // The title was finished on the old day, not on the day of the restore.
     let finished = kept.iter().find(|kept| kept["completed"] == true && pass_of(Some(kept)) == pass);
     if let Some(finished) = finished.filter(|_| status["completed"] == true && before["completed"] != true) {
@@ -213,7 +223,7 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
         let pass = pass_of(Some(status));
         let is_current = |log: &&Log| log.kind == kind && log.media_id.as_deref() == Some(id) && log.pass() >= pass;
         let logs = logs.filter(is_current);
-        let result = evaluate(status.clone(), is_finished(kind, store.media(id, kind), logs));
+        let result = evaluate(status.clone(), was_finished(store, kind, id, pass), is_finished(kind, store.media(id, kind), logs));
         (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
     };
     titles.into_iter().filter_map(check).collect()
@@ -225,7 +235,7 @@ pub fn after_new_length(store: &Store, kind: &str, id: &str, media: &Value) -> O
     let status = store.document(Kind::MediaStatus, &key)?;
     let pass = pass_of(Some(status));
     let logs = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id) && log.pass() >= pass);
-    let result = evaluate(status.clone(), is_finished(kind, Some(media), logs));
+    let result = evaluate(status.clone(), was_finished(store, kind, id, pass), is_finished(kind, Some(media), logs));
     (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
 }
 
@@ -270,7 +280,8 @@ pub fn read_title(kind: &Value, media_id: &Value) -> Result<(String, String)> {
 }
 
 /// The record of a title after the user chose its status. `date` is for a completed title.
-pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, date: DateTime<Utc>) -> Value {
+/// `autoCompleteSuppressed` marks a status that the logs do not change.
+fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, date: DateTime<Utc>) -> Value {
     let completed = wanted == Some("completed");
     let saved = store.document(Kind::MediaStatus, &key(kind, media_id)).cloned();
     let mut status = saved.unwrap_or_else(|| new_status(&owner_id(store), kind, media_id));
@@ -280,7 +291,7 @@ pub fn chosen(store: &Store, kind: &str, media_id: &str, wanted: Option<&str>, d
     status["status"] = json!(wanted);
     status["completed"] = json!(completed);
     status["completedAt"] = json!(completed.then(|| date_text(&date)));
-    status["autoCompleteSuppressed"] = json!(!completed);
+    status["autoCompleteSuppressed"] = json!(true);
     status["hiddenFromList"] = json!(false);
     if wanted == Some("in_progress") {
         status["keptAt"] = json!(date_text(&Utc::now()));
@@ -333,7 +344,10 @@ pub fn set(store: &mut Store, body: &Value) -> Result<Value> {
     let date = body["completedAt"].as_str().and_then(parse_date).unwrap_or_else(Utc::now);
     let key = key(&kind, &id);
     let was_finished = store.document(Kind::MediaStatus, &key).is_some_and(|status| status["completed"] == true);
-    let status = chosen(store, &kind, &id, wanted, date);
+    let mut status = chosen(store, &kind, &id, wanted, date);
+    if is_auto {
+        status["autoCompleteSuppressed"] = json!(false);
+    }
     store.apply(vec![Change::Put(Kind::MediaStatus, key, status.clone())])?;
     let mut body = answer(&status);
     body["justFinished"] = json!(!was_finished && status["completed"] == true);
@@ -363,7 +377,10 @@ pub fn start_again(store: &mut Store, kind: &str, media_id: &str) -> Result<Valu
     }
     let pass = pass_of(Some(&status));
     let mut finished = status["finished"].as_array().cloned().unwrap_or_default();
-    finished.push(json!({ "startedAt": status["startedAt"], "completedAt": status["completedAt"] }));
+    finished.push(json!({
+        "startedAt": status["startedAt"], "completedAt": status["completedAt"],
+        "autoCompleteSuppressed": status["autoCompleteSuppressed"] == true,
+    }));
     status["finished"] = json!(finished);
     status["pass"] = json!(pass + 1);
     status["startedAt"] = json!(date_text(&Utc::now()));
@@ -391,7 +408,7 @@ pub fn cancel_repeat(store: &mut Store, kind: &str, media_id: &str) -> Result<Va
     status["status"] = json!("completed");
     status["completed"] = json!(true);
     status["completedAt"] = before["completedAt"].clone();
-    status["autoCompleteSuppressed"] = json!(false);
+    status["autoCompleteSuppressed"] = json!(before["autoCompleteSuppressed"] == true);
     status["hiddenFromList"] = json!(false);
 
     let now = Utc::now();
