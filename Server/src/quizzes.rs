@@ -1,10 +1,11 @@
 //! The decks of the quizzes, the reports of finished quizzes, and the cards that the owner misses.
 //! The page runs a quiz and checks the answers. The rules are in `Frontend/src/quiz/`.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::quiz_files;
@@ -20,10 +21,18 @@ const MAX_TITLE: usize = 60;
 const MAX_TEXT: usize = 600;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
+/// A mix can have more cards than one quiz.
+const MAX_TOTAL: usize = 1_000_000;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
-const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
+const RESERVED: [&str; 6] = ["mistakes", "all", "test", "conquest", "restart", "inferno"];
+/// Less time than this gives no log, because the shortest log has a minute.
+const MIN_LOG_SECONDS: f64 = 30.0;
+/// The part of the questions that a test needs, in percent. `Frontend/src/quiz/run.ts` has the same one.
+const PASS_MARK: usize = 80;
+/// A test can start again this long after the start of the last one.
+const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
-const LEARNED: usize = 3;
+pub const LEARNED: usize = 3;
 
 fn deck_not_found() -> ApiError {
     ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
@@ -31,7 +40,7 @@ fn deck_not_found() -> ApiError {
 
 /// A channel is the code of a language or the ID of a STEM subject. This crate does not know the
 /// subjects, so it checks only the form of the ID.
-fn read_channel(value: &Value) -> Result<String> {
+pub fn read_channel(value: &Value) -> Result<String> {
     let text = value.as_str().unwrap_or_default();
     if is_id(text) {
         return Ok(text.into());
@@ -252,11 +261,34 @@ fn read_answer(answer: &Value) -> Option<Value> {
     let deck = answer["deckId"].as_str().filter(|id| is_id(id))?;
     let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
-    Some(json!({
+    let mut saved = json!({
         "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_TEXT)?,
         "note": read_text(&answer["note"], MAX_TEXT)?, "typed": read_text(&answer["typed"], MAX_TEXT)?,
         "right": answer["right"].as_bool()?, "tries": answer["tries"].as_u64()?, "seconds": seconds,
-    }))
+    });
+    if answer["generated"] == true {
+        saved["generated"] = json!(true);
+    }
+    Some(saved)
+}
+
+/// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
+/// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
+/// decks, the ones that its round had before, and the ID of the round.
+fn read_kind(body: &Value, answers: usize) -> Option<Value> {
+    if matches!(body["kind"].as_str(), None | Some("practice")) {
+        return Some(json!({}));
+    }
+    let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
+    let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
+    let decks = decks.filter(|decks| !decks.is_empty())?;
+    let total = body["total"].as_u64().and_then(|total| usize::try_from(total).ok()).filter(|total| (answers..=MAX_TOTAL).contains(total))?;
+    let mut view = json!({ "kind": kind, "decks": decks, "total": total });
+    if kind == "conquest" {
+        view["round"] = json!(read_text(&body["round"], MAX_TITLE).filter(|round| !round.is_empty())?);
+        view["conquered"] = json!(body["conquered"].as_u64().filter(|before| *before as usize + answers <= total)?);
+    }
+    Some(view)
 }
 
 fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
@@ -277,11 +309,15 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
     let answers = answers.ok_or_else(|| invalid("answers"))?;
     let started = read_moment(&body["startedAt"]).ok_or_else(|| invalid("startedAt"))?;
     let ended = read_moment(&body["endedAt"]).filter(|ended| *ended >= started).ok_or_else(|| invalid("endedAt"))?;
+    let kind = read_kind(body, answers.len()).ok_or_else(|| invalid("kind"))?;
     let id = new_id();
     let mut report = json!({
         "_id": id, "channel": channel, "title": title, "answers": answers,
         "startedAt": date_text(&started), "endedAt": date_text(&ended),
     });
+    for (field, value) in kind.as_object().into_iter().flatten() {
+        report[field] = value.clone();
+    }
     if let Some(key) = key {
         report["clientOperationId"] = json!(key);
     }
@@ -290,7 +326,7 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
 }
 
 /// The reports of a channel, the newest first.
-fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
+pub fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     let mut reports: Vec<&Value> = store.documents(Kind::QuizReport).filter(|report| report["channel"] == channel).collect();
     reports.sort_by_key(|report| std::cmp::Reverse((report["endedAt"].as_str(), report["_id"].as_str())));
     reports
@@ -299,6 +335,42 @@ fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
 pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
     let reports = reports_of(store, channel);
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
+}
+
+fn right_answers(report: &Value) -> usize {
+    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["right"] == true).count()
+}
+
+/// The right answers and the questions of a test.
+pub fn score(report: &Value) -> (usize, usize) {
+    (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
+}
+
+pub fn is_passed((right, total): (usize, usize)) -> bool {
+    right * 100 >= total * PASS_MARK
+}
+
+/// The tests of a channel with all scores, the newest first. A test belongs to its decks, so a mix has
+/// a test of its own.
+pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
+    let mut tests: Vec<(&Value, Vec<&Value>)> = Vec::new();
+    for report in reports_of(store, channel).into_iter().filter(|report| report["kind"] == "test") {
+        match tests.iter_mut().find(|(decks, _)| **decks == report["decks"]) {
+            Some((_, reports)) => reports.push(report),
+            None => tests.push((&report["decks"], vec![report])),
+        }
+    }
+    let view = |(ids, reports): (&Value, Vec<&Value>)| {
+        let ids: Vec<&str> = ids.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let next = read_moment(&reports[0]["startedAt"]).map(|started| started + TEST_WAIT).filter(|next| *next > now);
+        let scores = reports.iter().map(|report| {
+            let (right, total) = score(report);
+            json!({ "report": report["_id"], "endedAt": report["endedAt"], "right": right, "total": total, "isPassed": is_passed((right, total)) })
+        });
+        let scores: Vec<Value> = scores.collect();
+        json!({ "decks": ids, "title": reports[0]["title"], "nextAt": next.map(|next| date_text(&next)), "scores": scores })
+    };
+    tests.into_iter().map(view).collect()
 }
 
 /// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.
@@ -322,35 +394,91 @@ pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::QuizReport, id.into())])
 }
 
+/// The time of the quizzes that no log has yet, for each channel and each day, the oldest day first. Only
+/// a day with one quiz has its real moments, because the others have pauses between them.
+pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
+    let mut days: BTreeMap<(NaiveDate, &str), Vec<&Value>> = BTreeMap::new();
+    for report in store.documents(Kind::QuizReport).filter(|report| report["isLogged"] != true) {
+        let (Some(ended), Some(channel)) = (read_moment(&report["endedAt"]), report["channel"].as_str()) else { continue };
+        days.entry((rule.day_of(ended), channel)).or_default().push(report);
+    }
+    let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
+        reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
+        let answers = reports.iter().flat_map(|report| report["answers"].as_array().into_iter().flatten());
+        let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
+        let mut titles: Vec<&Value> = Vec::new();
+        for report in &reports {
+            if !titles.contains(&&report["title"]) {
+                titles.push(&report["title"]);
+            }
+        }
+        let ids: Vec<&Value> = reports.iter().map(|report| &report["_id"]).collect();
+        let mut view = json!({ "channel": channel, "day": day.to_string(), "reports": ids, "titles": titles, "seconds": seconds.round() });
+        if let [report] = reports.as_slice() {
+            view["startedAt"] = report["startedAt"].clone();
+            view["endedAt"] = report["endedAt"].clone();
+        }
+        (seconds >= MIN_LOG_SECONDS).then_some(view)
+    };
+    days.into_iter().filter_map(view).collect()
+}
+
+/// Takes the time of reports off the list, after a log or a skip. A report can be gone.
+pub fn mark_logged(store: &mut Store, body: &Value) -> Result<()> {
+    let ids = body["reports"].as_array().ok_or_else(|| ApiError::invalid("Validation Error: reports"))?;
+    let reports = ids.iter().filter_map(|id| store.document(Kind::QuizReport, id.as_str()?));
+    let changes = reports.map(|report| {
+        let mut report = report.clone();
+        report["isLogged"] = json!(true);
+        Change::Put(Kind::QuizReport, report["_id"].as_str().unwrap_or_default().into(), report)
+    });
+    let changes = changes.collect();
+    store.apply(changes)
+}
+
 /// The cards that the owner missed and did not learn since, the most missed first. A card that its
-/// deck no longer has is left out.
+/// deck no longer has is left out. A generated problem never comes back with the same numbers, so its
+/// quiz counts as one card, with the last missed problem. Only the page knows the quizzes of the app.
 pub fn mistakes(store: &Store, channel: &str) -> Value {
     #[derive(Default)]
     struct Score<'a> {
         missed: usize,
         right_in_a_row: usize,
         last_missed: Option<&'a str>,
+        problem: Option<&'a Value>,
     }
     let mut scores: HashMap<(&str, &str), Score> = HashMap::new();
     for report in reports_of(store, channel).into_iter().rev() {
         for answer in report["answers"].as_array().into_iter().flatten() {
             let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
-            let score = scores.entry((deck, question)).or_default();
+            let is_generated = answer["generated"] == true;
+            let score = scores.entry((deck, if is_generated { "" } else { question })).or_default();
             if answer["right"] == true {
                 score.right_in_a_row += 1;
             } else {
                 score.missed += 1;
                 score.right_in_a_row = 0;
                 score.last_missed = report["endedAt"].as_str();
+                score.problem = is_generated.then_some(answer);
             }
         }
     }
-    let mut found = Vec::new();
+    let is_open = |score: &Score| score.missed > 0 && score.right_in_a_row < LEARNED;
+    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _), score)| {
+        let problem = score.problem?;
+        Some(json!({
+            "deckId": deck, "deckTitle": null, "generated": true, "question": problem["question"], "answers": [problem["answer"]],
+            "note": problem["note"], "missed": score.missed, "lastMissedAt": score.last_missed,
+        }))
+    });
+    let mut found: Vec<Value> = generated.collect();
+    // The scores have no order of their own.
+    found.sort_by_key(|mistake| mistake["deckId"].as_str().map(String::from));
     for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == channel) {
         let id = deck["_id"].as_str().unwrap_or_default();
         for card in deck["cards"].as_array().into_iter().flatten() {
             let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
-            let Some(score) = score.filter(|score| score.missed > 0 && score.right_in_a_row < LEARNED) else { continue };
+            let Some(score) = score.filter(|score| is_open(score)) else { continue };
             let mut mistake = card.clone();
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();

@@ -1,8 +1,23 @@
+/** A conquest leaves out the cards that were right at the first try. */
+export type QuizMode = 'practice' | 'test' | 'conquest';
+
+export interface StartCommand {
+  kind: 'start';
+  /** More than one quiz for a mix. The name `mistakes` is the quiz of the missed cards. */
+  names: string[];
+  /** Null for all cards, which is the default. */
+  count: number | null;
+  mode: QuizMode;
+  /** Opens all cards of a conquest again. */
+  isRestart?: boolean;
+}
+
 export type Command =
   /** `right` counts the last missed question as right. */
   | { kind: 'list' | 'reports' | 'mistakes' | 'right' }
-  /** `names` has more than one quiz for a mix. `count` is null for all cards, which is the default. The name `mistakes` is the quiz of the missed cards. */
-  | { kind: 'start'; names: string[]; count: number | null }
+  /** Asks one more question of the last kind. */
+  | { kind: 'again' }
+  | StartCommand
   | { kind: 'unknown'; text: string };
 
 /** The name of the quiz with the most missed cards of a channel. */
@@ -17,16 +32,21 @@ export function readCommand(message: string): Command | null {
   if (command === '!mistakes' && !name) return { kind: 'mistakes' };
   // The short form costs less of the time of the next question.
   if ((command === '!right' || command === '!r') && !name) return { kind: 'right' };
+  if ((command === '!again' || command === '!a') && !name) return { kind: 'again' };
   if (command !== '!quiz') return { kind: 'unknown', text: command };
   const names = [...new Set((name ?? '').split('+').filter(Boolean))];
   if (!names.length) return { kind: 'list' };
   let count: number | null = null;
+  let mode: QuizMode = 'practice';
+  let isRestart = false;
   for (const option of options) {
     if (option === 'all') count = null;
+    else if ((option === 'test' || option === 'conquest') && mode === 'practice') mode = option;
+    else if (option === 'restart' && mode === 'conquest') isRestart = true;
     else if (/^\d+$/.test(option) && Number(option) > 0) count = Number(option);
     else return { kind: 'unknown', text: option };
   }
-  return { kind: 'start', names, count };
+  return { kind: 'start', names, count, mode, ...(isRestart && { isRestart }) };
 }
 
 /** Words that a running quiz reads as an order and not as an answer. */

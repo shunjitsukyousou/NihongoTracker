@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { updateAnkiDeckFn } from '../api/ankiApi';
 import { discardPlaySessionFn } from '../api/programsApi';
+import { markQuizTimeFn, quizKeys } from '../api/quizApi';
 import { stopSessionTimer, useSessionTimerStore } from '../store/sessionTimer';
 import { getApiErrorMessage } from '../utils/apiError';
 import { logStartState, type LogStart, type MeasuredBy } from '../utils/logStart';
@@ -43,6 +44,9 @@ export function useTakeMeasuredTime() {
         );
       // Anki answers slowly while it is busy.
       void queryClient.invalidateQueries({ queryKey: ['anki'] });
+    } else if (source.kind === 'quiz') {
+      await markQuizTimeFn(source.reports).catch((error) => toast.error(getApiErrorMessage(error)));
+      void queryClient.invalidateQueries({ queryKey: quizKeys.results });
     } else {
       const { state } = useSessionTimerStore.getState();
       if (state && !isProblemTimer(state) && state.startedAt === source.startedAt) stopSessionTimer();

@@ -44,6 +44,7 @@ import { readingSpeed as speedOf } from '../utils/statsReport';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { PictureDetails } from '../contexts/pictureDetails';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { dropdownKeys } from '../utils/menuKeys';
 
 function MediaDetails() {
   const { mediaDocument, username } =
@@ -786,7 +787,7 @@ function MediaDetails() {
                     </label>
 
                     <div className="flex flex-col sm:flex-row gap-3 w-full xl:justify-end">
-                      <div className="dropdown dropdown-bottom w-full sm:w-auto">
+                      <div className="dropdown dropdown-bottom w-full sm:w-auto" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
@@ -804,20 +805,21 @@ function MediaDetails() {
                         >
                           {dateFilterOptions.map((option) => (
                             <li key={option.value}>
-                              <a
+                              <button
+                                type="button"
                                 className={
                                   dateFilter === option.value ? 'active' : ''
                                 }
                                 onClick={() => setDateFilter(option.value)}
                               >
                                 {option.label}
-                              </a>
+                              </button>
                             </li>
                           ))}
                         </ul>
                       </div>
 
-                      <div className="dropdown dropdown-bottom w-full sm:w-auto">
+                      <div className="dropdown dropdown-bottom w-full sm:w-auto" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
@@ -843,14 +845,15 @@ function MediaDetails() {
                           </li>
                           {sortOptions.map((option) => (
                             <li key={option.value}>
-                              <a
+                              <button
+                                type="button"
                                 className={
                                   sortBy === option.value ? 'active' : ''
                                 }
                                 onClick={() => setSortBy(option.value)}
                               >
                                 {option.label}
-                              </a>
+                              </button>
                             </li>
                           ))}
                           <div className="divider my-1"></div>
@@ -858,7 +861,8 @@ function MediaDetails() {
                             <span>Direction</span>
                           </li>
                           <li>
-                            <a
+                            <button
+                              type="button"
                               className={
                                 sortDirection === 'desc' ? 'active' : ''
                               }
@@ -866,10 +870,11 @@ function MediaDetails() {
                             >
                               <ArrowDown className="w-3 h-3" />
                               Highest to lowest
-                            </a>
+                            </button>
                           </li>
                           <li>
-                            <a
+                            <button
+                              type="button"
                               className={
                                 sortDirection === 'asc' ? 'active' : ''
                               }
@@ -877,7 +882,7 @@ function MediaDetails() {
                             >
                               <ArrowUp className="w-3 h-3" />
                               Lowest to highest
-                            </a>
+                            </button>
                           </li>
                         </ul>
                       </div>

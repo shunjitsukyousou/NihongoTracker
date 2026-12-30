@@ -416,11 +416,11 @@ async fn file_status(app: &Router, url: &Value) -> u16 {
 async fn changes_the_profile_and_settings() {
     let app = new_server();
     let (status, user) = send_fields(&app, &[
-        ("username", "reader_1"), ("displayName", " か\u{3099}く\u{202e}\u{3000} せい "), ("about", "hello"),
+        ("username", "reader_1"), ("about", "hello"),
         ("timezone", "America/Sao_Paulo"), ("weekStartsOn", "0"), ("dayStartHour", "4"), ("blurAdultContent", "false"),
     ]).await;
     assert_eq!(status, 200, "{user}");
-    assert_eq!((&user["username"], &user["displayName"]), (&json!("reader_1"), &json!("がく せい")));
+    assert_eq!(user["username"], "reader_1");
     let settings = &get(&app, "/users/reader_1").await["settings"];
     assert_eq!((&settings["timezone"], &settings["dayStartHour"]), (&json!("America/Sao_Paulo"), &json!(4)));
     assert_eq!((&settings["weekStartsOn"], &settings["blurAdultContent"]), (&json!(0), &json!(false)));

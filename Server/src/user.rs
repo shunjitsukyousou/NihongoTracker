@@ -40,7 +40,6 @@ fn default_user(username: &str) -> Value {
     json!({
         "_id": new_id(),
         "username": username,
-        "displayName": null,
         "verified": false,
         "avatar": "",
         "banner": "",

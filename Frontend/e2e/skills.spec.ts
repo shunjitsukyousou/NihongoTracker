@@ -94,7 +94,10 @@ test('shows why a skill is not solid', async ({ page }) => {
     data: { topics: [id], minutes: 20, exercises: [row('a', 'right'), row('b', 'right'), row('c', 'wrong')] },
   });
   expect(answer.ok()).toBe(true);
-  await page.getByRole('button', { name: 'Target', exact: true }).click();
+  const target = page.getByRole('button', { name: 'Target', exact: true });
+  await target.click();
+  // The next page would stop a save that still runs.
+  await expect(target).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/stem');
   const fix = page.getByRole('region', { name: 'Fix first' });
   await expect(fix.getByText('3 of 5 exercises, right answers on 1 of 2 days, score 66% of 80%')).toBeVisible();

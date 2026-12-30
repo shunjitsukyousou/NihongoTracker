@@ -6,6 +6,7 @@ import {
   Gamepad2,
   Headphones,
   Pin,
+  MessageCircleQuestionMark,
   SquareStack,
   Tv,
   Video,
@@ -22,7 +23,6 @@ import UserAvatar from "../UserAvatar";
 import FeedCard from "./FeedCard";
 import { useUserDataStore } from "../../store/userData";
 import { useDateFormatting } from "../../hooks/useDateFormatting";
-import { displayNameOf } from '../../utils/displayName';
 import { plural } from "../../utils/plural";
 
 interface ActivityCardProps {
@@ -129,6 +129,7 @@ const LOG_TYPE_ICONS: Record<string, typeof BookOpen> = {
   game: Gamepad2,
   manga: BookOpen,
   movie: Film,
+  quiz: MessageCircleQuestionMark,
   reading: BookOpen,
   "light-novel": BookOpen,
   "tv show": Tv,
@@ -191,6 +192,8 @@ export default function ActivityCard({
     ? "listened to"
     : logType === "anki"
       ? "reviewed"
+    : logType === "quiz"
+      ? "answered"
     : ["anime", "video", "movie", "tv show"].includes(logType)
       ? "watched"
       : activityType === "game"
@@ -315,14 +318,14 @@ export default function ActivityCard({
                   ))}
                 {activity.actor.deleted ? (
                   <span className="min-w-0 truncate text-sm font-semibold text-base-content/70">
-                    {displayNameOf(activity.actor)}
+                    {activity.actor.username}
                   </span>
                 ) : (
                   <Link
                     to={`/user/${encodeURIComponent(activity.actor.username)}`}
                     className="link link-hover min-w-0 truncate text-sm font-semibold text-primary"
                   >
-                    {displayNameOf(activity.actor)}
+                    {activity.actor.username}
                   </Link>
                 )}
               </div>

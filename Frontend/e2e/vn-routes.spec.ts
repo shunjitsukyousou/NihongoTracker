@@ -57,7 +57,7 @@ test('links the routes on the map and hides a spoiler', async ({ page, request }
   await expect(page.getByText('These routes would wait for each other')).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: 'True end' })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Mark as finished' }).click();
-  await expect(dialog.getByRole('button', { name: 'Finished' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Finished', exact: true })).toBeVisible();
   const list = await (await request.get(`/api/vn-routes/media/${vn}`)).json();
   expect(list.nextRouteId).toBe(ids[0]);
   await page.keyboard.press('Escape');

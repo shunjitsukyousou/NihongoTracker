@@ -1,5 +1,4 @@
 import ProfileNavbar from './ProfileNavbar';
-import { displayNameOf, hasDisplayName } from '../utils/displayName';
 import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useState } from 'react';
@@ -100,21 +99,9 @@ export default function ProfileHeader() {
             </div>
             <div className="py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
               <div className="flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
-                <span
-                  className={
-                    hasDisplayName(user)
-                      ? 'tooltip tooltip-bottom'
-                      : 'inline-block'
-                  }
-                  data-tip={hasDisplayName(user) ? `@${user?.username}` : undefined}
-                >
-                  <h1 className="text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                    {displayNameOf(user)}
-                    {hasDisplayName(user) && (
-                      <span className="sr-only"> @{user?.username}</span>
-                    )}
-                  </h1>
-                </span>
+                <h1 className="text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
+                  {user?.username}
+                </h1>
                 {equippedTitle && (
                   <span className="badge badge-outline badge-sm border-white/40 bg-black/30 text-white backdrop-blur-sm">
                     {equippedTitle}

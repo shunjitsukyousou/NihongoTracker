@@ -7,11 +7,13 @@ import {
   currentCard,
   isOver,
   lastMissed,
+  pausedForBreak,
   pausedRun,
   reportOf,
   resumedRun,
   rightCount,
   settled,
+  withAgain,
   withRight,
   type Outcome,
   type QuizRun,
@@ -64,11 +66,14 @@ const withMessages = ({ chats }: QuizState, channel: string, messages: NewMessag
 export const say = (channel: string, ...messages: NewMessage[]) =>
   useQuizStore.setState((state) => ({ chats: withMessages(state, channel, messages) }));
 
+const PREFIX = { practice: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
+
 /** The question on the screen, or the report when the quiz is over. */
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
-    const { title, cards, answers } = run;
+    const { cards, answers } = run;
+    const title = `${PREFIX[run.mode ?? 'practice']}${run.title}`;
     const { instructions = '' } = card;
     return [
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
@@ -99,14 +104,23 @@ export function answerQuestion(text: string, now = Date.now()) {
     const typed: NewMessage = { kind: 'user', text };
     const { run, isRight } = answered(state.run, text, now);
     if (isRight) return finishQuestion(state, run, 'right', now, [typed]);
+    if (run.answers.length > state.run.answers.length) return finishQuestion(state, run, 'wrong', now, [typed]);
     return { run, chats: withMessages(state, run.channel, [typed]) };
   });
 }
 
-export function endQuestion(outcome: Exclude<Outcome, 'right'>, now = Date.now()) {
+export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = Date.now()) {
   useQuizStore.setState((state) =>
     state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
   );
+}
+
+/** Puts one more question of the last kind after the one on the screen. Gives false without an answer before it. */
+export function askAgain() {
+  const { run } = useQuizStore.getState();
+  const longer = run && withAgain(run);
+  if (longer) useQuizStore.setState({ run: longer });
+  return Boolean(longer);
 }
 
 /** The time counts only while the question is on the screen. */
@@ -116,6 +130,10 @@ export function setRunVisible(isVisible: boolean, now = Date.now()) {
     const run = isVisible ? resumedRun(state.run, now) : pausedRun(state.run, now);
     return run === state.run ? state : { run };
   });
+}
+
+export function pauseRunForBreak(at: number) {
+  useQuizStore.setState(({ run }) => (run ? { run: pausedForBreak(run, at) } : {}));
 }
 
 /**

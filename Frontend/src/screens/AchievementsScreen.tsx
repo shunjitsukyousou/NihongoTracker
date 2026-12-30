@@ -18,6 +18,7 @@ import {
   ChevronDown,
   CircleCheck,
   Layers,
+  MessageCircleQuestionMark,
   Trophy,
   ListFilter,
   Star,
@@ -28,6 +29,7 @@ import {
   CircleDot,
   Crown,
 } from 'lucide-react';
+import { dropdownKeys } from '../utils/menuKeys';
 
 const SCREEN_STATUS_LABELS = {
   earned: 'Earned',
@@ -75,6 +77,7 @@ const CATEGORIES: {
   { value: 'milestone', label: 'Milestones' },
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
+  { value: 'quiz', label: 'Quizzes' },
   { value: 'secret', label: 'Secret' },
 ];
 
@@ -83,6 +86,7 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   milestone: <Star className="w-4 h-4" />,
   streaks: <Flame className="w-4 h-4" />,
   immersion: <Zap className="w-4 h-4" />,
+  quiz: <MessageCircleQuestionMark className="w-4 h-4" />,
   secret: <Eye className="w-4 h-4" />,
 };
 
@@ -288,7 +292,7 @@ export default function AchievementsScreen() {
         </label>
 
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="dropdown flex-1 sm:flex-none relative z-40">
+          <div className="dropdown flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"
@@ -316,7 +320,7 @@ export default function AchievementsScreen() {
             </ul>
           </div>
 
-          <div className="dropdown flex-1 sm:flex-none relative z-40">
+          <div className="dropdown flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"
@@ -362,7 +366,7 @@ export default function AchievementsScreen() {
             </ul>
           </div>
 
-          <div className="dropdown dropdown-end flex-1 sm:flex-none relative z-40">
+          <div className="dropdown dropdown-end flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"

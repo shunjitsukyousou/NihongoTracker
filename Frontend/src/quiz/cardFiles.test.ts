@@ -16,8 +16,9 @@ it('takes the files out of a text', () => {
   expect(splitFiles('駅 [sound:a.mp3] です [image:b.png]')).toEqual({
     text: '駅 です',
     files: [{ kind: 'sound', name: 'a.mp3' }, { kind: 'image', name: 'b.png' }],
+    figures: [],
   });
-  expect(splitFiles('two  spaces')).toEqual({ text: 'two  spaces', files: [] });
+  expect(splitFiles('two  spaces')).toEqual({ text: 'two  spaces', files: [], figures: [] });
   const card = { question: '[sound:a.mp3]', note: '[sound:a.mp3][image:b.png]' };
   expect(filesOf([card, card])).toHaveLength(2);
   expect([kindOfFile('a.MP3'), kindOfFile('a.gif'), kindOfFile('a.txt'), kindOfFile('mp3')]).toEqual(['sound', 'image', null, null]);

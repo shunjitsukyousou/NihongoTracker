@@ -1,8 +1,9 @@
 //! The decks of the quizzes, their reports, and the cards that the owner misses.
-use crate::common::{call, get, new_server, send};
+use crate::common::{add, call, get, new_server, send};
 use axum::body::Body;
 use axum::http::{header, Request};
 use axum::Router;
+use chrono::{Duration, Utc};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 use serde_json::{json, Value};
@@ -198,6 +199,30 @@ async fn lists_the_cards_that_the_owner_misses() {
 }
 
 #[tokio::test]
+async fn counts_a_quiz_of_the_app_as_one_mistake() {
+    let app = new_server();
+    let quiz = json!({ "_id": "3d5e0f81d652bf1c2854688b" });
+    let run = |minute: usize, answers: &[(&str, bool)]| {
+        let mut body = report(&quiz, minute, answers);
+        for answer in body["answers"].as_array_mut().unwrap() {
+            answer["generated"] = json!(true);
+        }
+        body
+    };
+    let saved = finish(&app, run(1, &[("1+2", false), ("3+4", true), ("5+6", false)])).await;
+    assert_eq!(saved["answers"][0]["generated"], true);
+    let list = get(&app, "/quiz/mistakes?channel=ja").await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    let expected = json!({
+        "deckId": quiz["_id"], "deckTitle": null, "generated": true, "question": "5+6", "answers": ["x"], "note": "",
+        "missed": 2, "lastMissedAt": saved["endedAt"],
+    });
+    assert_eq!(list[0], expected, "the last missed problem stands for its quiz");
+    finish(&app, run(2, &[("7+8", true), ("1+2", true), ("2+2", true)])).await;
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]), "other numbers of the same kind count too");
+}
+
+#[tokio::test]
 async fn leaves_out_mistakes_of_cards_that_are_gone() {
     let app = new_server();
     let made = create(&app, deck("n5")).await;
@@ -286,4 +311,205 @@ async fn keeps_the_images_and_the_audio_of_cards() {
     // An older version of the app sends no images.
     assert_eq!(call(&app, "PATCH", &path, json!({ "title": "Words" })).await.0, 200);
     assert_eq!(get(&app, &path).await["images"]["a.png"], image["url"]);
+}
+
+#[tokio::test]
+async fn gives_the_time_of_each_day_until_it_is_logged() {
+    let app = new_server();
+    let deck = create(&app, deck("n5")).await;
+    let time = |minute: usize, day: usize, channel: &str, count: usize| {
+        let mut body = report(&deck, minute, &vec![("駅", true); count]);
+        for field in ["startedAt", "endedAt"] {
+            body[field] = json!(body[field].as_str().unwrap().replace("-26T", &format!("-{day}T")));
+        }
+        body["channel"] = json!(channel);
+        body
+    };
+    let first = finish(&app, time(1, 26, "ja", 20)).await;
+    let mut other = time(9, 26, "ja", 4);
+    other["title"] = json!("Mix");
+    let other = finish(&app, other).await;
+    finish(&app, time(20, 26, "ja", 4)).await;
+    finish(&app, time(1, 26, MATH, 11)).await;
+    let alone = finish(&app, time(1, 27, "ja", 12)).await;
+
+    let waiting = get(&app, "/quiz/time").await;
+    let waiting = waiting.as_array().unwrap();
+    assert_eq!(waiting.len(), 2, "27 seconds are too short for a log: {waiting:?}");
+    assert_eq!((&waiting[0]["channel"], &waiting[0]["day"], &waiting[0]["seconds"]), (&json!("ja"), &json!("2026-12-26"), &json!(70.0)));
+    assert_eq!((&waiting[0]["titles"], &waiting[0]["reports"][0]), (&json!(["Station words", "Mix"]), &first["_id"]));
+    assert_eq!(waiting[0]["startedAt"], Value::Null, "there are pauses between the quizzes");
+    assert_eq!((&waiting[1]["day"], &waiting[1]["startedAt"]), (&json!("2026-12-27"), &alone["startedAt"]));
+
+    let reports = json!({ "reports": [first["_id"], other["_id"], "gone"] });
+    assert_eq!(call(&app, "POST", "/quiz/time", reports).await.0, 204);
+    let left = get(&app, "/quiz/time").await;
+    assert_eq!(left.as_array().unwrap().len(), 1, "the quiz that is left has only 10 seconds: {left}");
+    assert_eq!(get(&app, "/quiz/reports?channel=ja").await["total"], 4, "the reports stay");
+}
+
+#[tokio::test]
+async fn a_quiz_log_gives_xp_as_anki_does() {
+    let app = new_server();
+    assert_eq!(call(&app, "POST", "/logs", json!({ "type": "quiz", "description": "Words" })).await.0, 400, "the time is required");
+    let log = add(&app, json!({ "type": "quiz", "time": 60, "description": "Words" })).await;
+    assert_eq!(log["xp"], 135);
+    let levels = get(&app, "/levels").await;
+    let xp = ["reading", "listening"].map(|part| levels["languages"][part]["xp"].as_f64().unwrap());
+    assert_eq!((levels["languages"]["xp"].as_f64(), xp), (Some(135.0), [0.0, 0.0]));
+}
+
+fn test_report(decks: &[&Value], minutes_ago: i64, right: usize, total: usize) -> Value {
+    let answers: Vec<(&str, bool)> = (0..total.min(right + 1)).map(|index| ("駅", index < right)).collect();
+    let mut body = report(decks[0], 0, &answers);
+    let started = Utc::now() - Duration::minutes(minutes_ago);
+    body["startedAt"] = json!(started.to_rfc3339());
+    body["endedAt"] = json!((started + Duration::minutes(5)).to_rfc3339());
+    body["kind"] = json!("test");
+    body["decks"] = decks.iter().map(|deck| deck["_id"].clone()).collect();
+    body["total"] = json!(total);
+    body
+}
+
+#[tokio::test]
+async fn keeps_the_scores_of_the_tests_and_the_wait_for_the_next_one() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let trains = create(&app, deck("trains")).await;
+    // A stop after the first miss leaves the other questions missed too.
+    finish(&app, test_report(&[&words], 3 * 24 * 60, 7, 10)).await;
+    let failed = finish(&app, test_report(&[&words], 25 * 60, 7, 10)).await;
+    finish(&app, test_report(&[&trains, &words, &trains], 60, 8, 10)).await;
+    finish(&app, report(&words, 1, &[("駅", true)])).await;
+
+    let tests = get(&app, "/quiz/tests?channel=ja").await;
+    assert_eq!(tests.as_array().unwrap().len(), 2, "a mix has a test of its own: {tests}");
+    let [mix, single] = [&tests[0], &tests[1]];
+    assert_eq!(mix["decks"].as_array().unwrap().len(), 2);
+    assert!(mix["nextAt"].is_string());
+    let score = &mix["scores"][0];
+    assert_eq!((&score["right"], &score["total"], &score["isPassed"]), (&json!(8), &json!(10), &json!(true)));
+    assert_eq!((&single["decks"], &single["nextAt"]), (&json!([words["_id"]]), &Value::Null), "a day is over");
+    let passed = |test: &Value| test["scores"].as_array().unwrap().iter().map(|score| score["isPassed"] == true).collect::<Vec<_>>();
+    assert_eq!(passed(single), [false, false]);
+
+    // A typo that counts as right later can pass a test.
+    let path = format!("/quiz/reports/{}", failed["_id"].as_str().unwrap());
+    call(&app, "PATCH", &path, json!({ "right": [7] })).await;
+    call(&app, "DELETE", &format!("/quiz/decks/{}", words["_id"].as_str().unwrap()), json!({})).await;
+    let tests = get(&app, "/quiz/tests?channel=ja").await;
+    assert_eq!((passed(&tests[1]), &tests[1]["decks"]), (vec![true, false], &json!([words["_id"]])));
+
+    let mut bad = test_report(&[&trains], 1, 3, 10);
+    for (field, value) in [("total", json!(2)), ("decks", json!([])), ("kind", json!("race"))] {
+        let old = std::mem::replace(&mut bad[field], value);
+        assert_eq!(call(&app, "POST", "/quiz/reports", bad.clone()).await.0, 400, "{field}");
+        bad[field] = old;
+    }
+}
+
+/// The report of one quiz of a conquest: the questions with their tries, all right at the end.
+async fn conquer(app: &Router, decks: &[&Value], round: &str, before: u64, minute: usize, tries: &[(&Value, &str, u64)]) -> Value {
+    let mut body = report(decks[0], minute, &[]);
+    let answer = |(deck, question, tries): &(&Value, &str, u64)| {
+        json!({ "deckId": deck["_id"], "question": question, "answer": "x", "note": "", "typed": "x", "right": true, "tries": tries, "seconds": 2 })
+    };
+    body["answers"] = tries.iter().map(answer).collect();
+    body["kind"] = json!("conquest");
+    body["decks"] = decks.iter().map(|deck| deck["_id"].clone()).collect();
+    body["total"] = json!(2 * decks.len());
+    body["round"] = json!(round);
+    body["conquered"] = json!(before);
+    finish(app, body).await
+}
+
+#[tokio::test]
+async fn leaves_the_first_right_answers_out_of_a_conquest() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let mut other = deck("trains");
+    other["cards"] = json!([{ "question": "後", "answers": ["うしろ"] }, { "question": "前", "answers": ["まえ"] }]);
+    let trains = create(&app, other).await;
+    let path = format!("/quiz/conquest?channel=ja&deck={}", words["_id"].as_str().unwrap());
+    let mix = format!("{path}&deck={}", trains["_id"].as_str().unwrap());
+    let open = |state: &Value| state["cards"].as_array().unwrap().iter().map(|card| card["question"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+
+    let state = get(&app, &path).await;
+    assert_eq!((&state["round"], &state["total"], open(&state).len()), (&Value::Null, &json!(2), 2));
+    // A practice and the conquest of a mix are no part of the conquest of one quiz.
+    finish(&app, report(&words, 0, &[("駅", true)])).await;
+    conquer(&app, &[&trains, &words], "mix", 0, 1, &[(&trains, "後", 1)]).await;
+    conquer(&app, &[&words], "one", 0, 2, &[(&words, "駅", 1), (&words, "後", 2)]).await;
+    let state = get(&app, &path).await;
+    assert_eq!((&state["round"], open(&state)), (&json!("one"), vec!["後".to_string()]));
+    let state = get(&app, &mix).await;
+    assert_eq!((&state["round"], &state["total"], open(&state).len()), (&json!("mix"), &json!(4), 3), "the same question of the other quiz stays: {state}");
+
+    conquer(&app, &[&words], "one", 1, 3, &[(&words, "後", 1)]).await;
+    assert!(open(&get(&app, &path).await).is_empty());
+    let list = get(&app, "/quiz/conquests?channel=ja").await;
+    assert_eq!((&list[0]["decks"], &list[0]["conquered"], &list[0]["total"]), (&json!([words["_id"]]), &json!(2), &json!(2)));
+    assert_eq!(list.as_array().unwrap().len(), 2);
+
+    // A new card is open at once, and a restart opens all of them.
+    let mut more = deck("words");
+    more["cards"].as_array_mut().unwrap().push(json!({ "question": "道", "answers": ["みち"] }));
+    call(&app, "PATCH", &format!("/quiz/decks/{}", words["_id"].as_str().unwrap()), more).await;
+    assert_eq!(open(&get(&app, &path).await), ["道"]);
+    let again = get(&app, &format!("{path}&restart=true")).await;
+    assert_eq!((&again["round"], open(&again).len()), (&Value::Null, 3));
+    conquer(&app, &[&words], "two", 0, 4, &[(&words, "道", 1)]).await;
+    assert_eq!(open(&get(&app, &path).await).len(), 2, "only the newest round counts");
+
+    assert_eq!(code(&app, "GET", "/quiz/conquest?channel=ja", Value::Null).await.0, 400);
+}
+
+/// The server does not know the quizzes of the app, so it only names the ones that are done.
+#[tokio::test]
+async fn counts_a_quiz_that_makes_its_problems_as_one_card() {
+    let app = new_server();
+    let (first, second) = (json!({ "_id": "a00000000000000000000001" }), json!({ "_id": "a00000000000000000000002" }));
+    let mut body = report(&first, 0, &[("x+1=3", true), ("x+2=5", false)]);
+    body["answers"][1]["deckId"] = second["_id"].clone();
+    for answer in body["answers"].as_array_mut().unwrap() {
+        answer["generated"] = json!(true);
+    }
+    for (field, value) in [("kind", json!("conquest")), ("decks", json!(["b00000000000000000000001"])), ("total", json!(2)), ("round", json!("one")), ("conquered", json!(0))] {
+        body[field] = value;
+    }
+    finish(&app, body).await;
+    let state = get(&app, "/quiz/conquest?channel=ja&deck=b00000000000000000000001").await;
+    assert_eq!(state, json!({ "round": "one", "total": 0, "cards": [], "generators": [first["_id"]] }));
+    let list = get(&app, "/quiz/conquests?channel=ja").await;
+    assert_eq!((&list[0]["generators"], &list[0]["total"], &list[0]["conquered"]), (&json!([first["_id"]]), &json!(0), &json!(0)));
+    let stats = get(&app, "/quiz/stats?channel=ja").await;
+    assert_eq!(stats["decks"].as_array().unwrap().len(), 2);
+    assert_eq!((&stats["decks"][0]["id"], &stats["decks"][0]["title"]), (&first["_id"], &Value::Null));
+}
+
+#[tokio::test]
+async fn adds_the_numbers_of_each_day_and_each_quiz() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let gone = create(&app, deck("gone")).await;
+    finish(&app, report(&words, 0, &[("駅", true), ("後", false), ("駅", true)])).await;
+    let mut early = report(&gone, 1, &[("駅", true)]);
+    early["startedAt"] = json!("2026-12-24T10:00:00Z");
+    early["endedAt"] = json!("2026-12-24T10:01:00Z");
+    finish(&app, early).await;
+    call(&app, "DELETE", &format!("/quiz/decks/{}", gone["_id"].as_str().unwrap()), json!({})).await;
+
+    let stats = get(&app, "/quiz/stats?channel=ja").await;
+    assert_eq!(stats["days"], json!([
+        { "day": "2026-12-24", "quizzes": 1, "answers": 1, "right": 1, "firstTry": 1, "seconds": 3.0 },
+        { "day": "2026-12-26", "quizzes": 1, "answers": 3, "right": 2, "firstTry": 2, "seconds": 8.0 },
+    ]));
+    assert_eq!(stats["decks"], json!([
+        { "id": words["_id"], "title": "Station words", "answers": 3, "right": 2, "seconds": 8.0 },
+        { "id": null, "title": null, "answers": 1, "right": 1, "seconds": 3.0 },
+    ]));
+    let stats = get(&app, "/quiz/stats?channel=ja&from=2026-12-25&to=2026-12-31").await;
+    assert_eq!((stats["days"].as_array().unwrap().len(), stats["decks"].as_array().unwrap().len()), (1, 1));
+    assert_eq!(get(&app, "/quiz/stats?channel=zh").await, json!({ "days": [], "decks": [] }));
+    assert_eq!(code(&app, "GET", "/quiz/stats?channel=ja&from=soon", Value::Null).await.0, 400);
 }

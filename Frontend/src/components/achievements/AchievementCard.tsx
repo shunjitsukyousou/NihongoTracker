@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { IAchievement, AchievementRarity } from '../../types';
 import { createPortal } from 'react-dom';
 import { RARITY_COLOR, rarityTint } from './rarity';
@@ -9,6 +9,7 @@ import { plural } from '../../utils/plural';
 import { RARITY_LABELS } from '../../constants/labels';
 import AchievementGlyph from './AchievementGlyph';
 import { Check, CircleCheck, X } from 'lucide-react';
+import { useEscape } from '../../hooks/useEscape';
 
 /**
  * `formatDateInTimezone` merges in hour, minute and time-zone name unless they
@@ -122,14 +123,7 @@ export function AchievementDetailModal({
   const { key, isEarned, rarity } = achievement;
   const isHidden = rarity === 'secret' && !isEarned;
 
-  // Close on Escape
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const content = (
     <dialog

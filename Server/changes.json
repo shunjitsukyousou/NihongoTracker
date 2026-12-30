@@ -2,6 +2,23 @@
   {
     "version": "1.1.4",
     "changes": [
+      "The Math channel has 618 quizzes that make new problems each time, one for each formula or concept, such as !quiz log-sum. They are in Chinese. Start a whole topic, or mix some of them.",
+      "Each topic of Math ends with problems of several steps, such as !quiz conics-combined. After a miss, the rule shows the steps.",
+      "The Physics channel has 404 quizzes that make their problems, such as !quiz safe-distance. Type a number alone or with its unit: 54 km/h is the same as 15 m/s.",
+      "Some Physics quizzes draw a picture for each problem: graphs of motion, waves, gases, and field lines. Try !quiz vt-distance.",
+      "The topics that come from the CSCA generators are now in the group CSCA, in Math and in Physics.",
+      "Math has 135 more trigonometry quizzes: equations, inequalities, inverse functions, graphs, triangles, and polar coordinates. Try !quiz sin-equation-all, and answer with k, such as pi/6+2kpi.",
+      "Type math in your own way: x<2 or x>5 is the same as (-inf,2)U(5,inf), and 3+2x the same as 2x+3.",
+      "Type !again (or !a) for one more question of the last kind.",
+      "Add the cards that you missed in a quiz to Anki, one or all, and make a quiz from an Anki deck with its images and sounds.",
+      "The time of your quizzes waits on Home until you log or skip it, for languages and for STEM. A quiz of a language gives XP as Anki does.",
+      "Test yourself with !quiz name test: one try for each question, 80% to pass, and the next try after a day.",
+      "Conquer a quiz with !quiz name conquest: the cards that you get right at the first try stay out until you have all of them.",
+      "The new tab Stats of the quizzes shows your questions, right answers, and time, with all test scores and conquests.",
+      "25 new achievements for the quizzes, also for the ones of STEM.",
+      "All dropdown menus work with the keyboard: the arrows, Home, and End move, Enter chooses, and Escape closes. In a list with one choice, type the first letters to find it.",
+      "Escape closes every dialog, and only the one on top.",
+      "Change your username in the Profile settings. The Account settings and the display name are gone.",
       "Watch or read a title in two languages at once. A log in another language starts its own progress, status, and rewatches, and the page of the title lets you choose the language."
     ]
   },

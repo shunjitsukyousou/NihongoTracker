@@ -3,7 +3,7 @@
 //! and the images sync. The audio stays on this computer, so the deck does not name it. Its address comes
 //! from the ID of the deck and the name of the file.
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde_json::{json, Map, Value};
@@ -16,7 +16,7 @@ use crate::uploads::{self, URL};
 
 /// The most images of one deck. The sync sends each one with a request of its own.
 const MAX_IMAGES: usize = 1000;
-const MAX_NAME: usize = 200;
+pub const MAX_NAME: usize = 200;
 /// `Frontend/src/quiz/cardFiles.ts` has the same types.
 const AUDIO_TYPES: [&str; 9] = ["mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "webm"];
 
@@ -74,15 +74,28 @@ pub fn add_audio(store: &Store, folder: &Path, deck: &str, name: &str, bytes: &[
     Ok(())
 }
 
+/// The address of a file of a card and its place on this computer, when it is here. The flag tells if it is an image.
+fn find(store: &Store, folder: &Path, deck: &str, name: &str) -> Result<Option<(String, PathBuf, bool)>> {
+    let image = quizzes::deck(store, deck)?["images"][name].as_str().map(String::from);
+    let is_image = image.is_some();
+    let Some(url) = image.or_else(|| sound_url(deck, name)) else { return Ok(None) };
+    let path = uploads::path_of(folder, &url).filter(|path| path.exists());
+    Ok(path.map(|path| (url, path, is_image)))
+}
+
+/// The place of a file of a card, when this computer has it.
+pub fn path(store: &Store, folder: &Path, deck: &str, name: &str) -> Option<PathBuf> {
+    find(store, folder, deck, name).ok().flatten().map(|(_, path, _)| path)
+}
+
 /// The address of a file of a card, when this computer has it.
 pub fn address(store: &Store, folder: &Path, deck: &str, name: &str) -> Result<String> {
     let missing = || ApiError::new("quiz.fileNotFound", 404, "This computer does not have the file");
-    if let Some(url) = quizzes::deck(store, deck)?["images"][name].as_str() {
-        let is_here = uploads::path_of(folder, url).is_some_and(|path| path.exists());
-        return is_here.then(|| url.to_string()).ok_or_else(missing);
+    let (url, path, is_image) = find(store, folder, deck, name)?.ok_or_else(missing)?;
+    if is_image {
+        return Ok(url);
     }
-    let url = sound_url(deck, name).ok_or_else(missing)?;
-    let data = uploads::path_of(folder, &url).and_then(|path| path.metadata().ok()).ok_or_else(missing)?;
+    let data = path.metadata().map_err(|_| missing())?;
     // Browsers keep an upload for a year, but a new audio file can replace an old one.
     let changed = data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
     Ok(format!("{url}?v={}", changed.as_millis()))

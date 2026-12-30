@@ -70,12 +70,12 @@ import {
   resolveVnRouteChoice,
   type VnRouteChoice,
 } from '../utils/vnRoutes';
-import { displayNameOf } from '../utils/displayName';
 import { invalidateChangedLogs } from '../utils/logQueryInvalidation';
 import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS, typeOptions } from '../utils/logTypes';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { dropdownKeys } from '../utils/menuKeys';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -192,7 +192,7 @@ function LogCard({
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const [isMoving, setIsMoving] = useState(false);
   // These types have no title on purpose.
-  const canMove = type !== 'audio' && type !== 'anki' && type !== 'other';
+  const canMove = type !== 'audio' && type !== 'anki' && type !== 'quiz' && type !== 'other';
   const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
@@ -500,7 +500,7 @@ function LogCard({
         });
       }
     } else if (
-      ['video', 'audio', 'movie', 'anki', 'other'].includes(type) &&
+      ['video', 'audio', 'movie', 'anki', 'quiz', 'other'].includes(type) &&
       time
     ) {
       const timeStr = formatDuration(time);
@@ -511,7 +511,9 @@ function LogCard({
         tooltip:
           type === 'anki'
             ? `${time} minutes of reviews`
-            : `${time} minutes of ${typeLabel.toLowerCase()} content`,
+            : type === 'quiz'
+              ? `${time} minutes of quizzes`
+              : `${time} minutes of ${typeLabel.toLowerCase()} content`,
       });
     }
 
@@ -620,7 +622,7 @@ function LogCard({
             <div className="min-w-0 flex-1">
               {actor?.deleted && (
                 <span className="mb-1 block truncate text-sm font-semibold text-base-content/70">
-                  {displayNameOf(actor)}
+                  {actor.username}
                 </span>
               )}
               {actor && !actor.deleted && (
@@ -639,7 +641,7 @@ function LogCard({
                     />
                   )}
                   <span className="link-hover truncate text-sm font-semibold text-primary">
-                    {displayNameOf(actor)}
+                    {actor.username}
                   </span>
                 </Link>
               )}
@@ -690,7 +692,7 @@ function LogCard({
                 </time>
               </div>
               {!selectionMode && (
-                <div className="dropdown dropdown-end">
+                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
                   <button
                     tabIndex={0}
                     className="btn btn-ghost btn-sm btn-square"
@@ -818,7 +820,7 @@ function LogCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
               {languageBadge}
-              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'other' && (
+              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'quiz' && log.type !== 'other' && (
                 <span className="badge badge-ghost badge-sm capitalize">{repeatWords(log.type).name}</span>
               )}
               <div

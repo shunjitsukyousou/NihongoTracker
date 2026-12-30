@@ -1,19 +1,21 @@
 import type { ReactNode } from 'react';
-import { MessageCircleQuestionMark, Plus, RotateCw } from 'lucide-react';
-import type { QuizReportInput } from '../../api/quizApi';
+import { MessageCircleQuestionMark, Plus, RotateCw, SquareStack } from 'lucide-react';
+import { getQuizDeckFn, type QuizReportInput } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import MathText from '../../components/ui/MathText';
 import UserAvatar from '../../components/UserAvatar';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { useUserDataStore } from '../../store/userData';
 import { hasMath, plainMath } from '../../utils/mathText';
-import { textLang } from '../../utils/mediaTitle';
+import { cardsOfAnswers, forAnki } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { rightCount, totalSeconds } from '../run';
+import { conquestOf, PASS_MARK, scoreOf, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
+import { quizLang } from '../language';
 import type { QuizMessage } from '../store';
+import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
-import type { DeckIndex } from '../deckTree';
+import { cardCount, type DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
 
 /** A short page, so the list fits on the screen. */
@@ -26,10 +28,10 @@ const TONE = {
   warning: 'border-warning',
 } as const;
 
-function Embed({ tone = 'neutral', title, children }: { tone?: keyof typeof TONE; title: string; children?: ReactNode }) {
+function Embed({ tone = 'neutral', title, lang, children }: { tone?: keyof typeof TONE; title: string; lang?: string; children?: ReactNode }) {
   return (
     <div className={`mt-1 max-w-xl border-l-4 bg-base-200 px-4 py-3 break-words ${TONE[tone]}`}>
-      <p className="font-semibold">{title}</p>
+      <p className="font-semibold" lang={lang}>{title}</p>
       {children}
     </div>
   );
@@ -48,7 +50,7 @@ function Fields({ fields }: { fields: [string, ReactNode][] }) {
   );
 }
 
-const RESULT_TITLE = { right: 'Right!', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
+const RESULT_TITLE = { right: 'Right!', wrong: 'Wrong', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
 
 interface QuizMessageRowProps {
   message: QuizMessage;
@@ -58,6 +60,7 @@ interface QuizMessageRowProps {
   onSend: (text: string) => void;
   onAddDeck: () => void;
   onOpenReports: () => void;
+  onOpenStats: () => void;
   onRetry: (id: string, report: QuizReportInput) => void;
   /** Whether this is the question on the screen. */
   isAsked: boolean;
@@ -87,8 +90,8 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
   );
 }
 
-function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
-  const lang = (text: string) => textLang(text, channel.rule === 'stem' ? null : channel.rule);
+function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onOpenStats, onRetry, isAsked }: QuizMessageRowProps) {
+  const lang = (text: string) => quizLang(text, channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
   }
@@ -100,7 +103,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           <div className="mt-2">
             <DeckBrowser index={index} pageSize={LIST_PAGE} onStart={(names) => onSend(`!quiz ${names}`)} />
             <p className="mt-3 text-sm text-base-content/70">
-              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions: <code>!quiz {index.tops[0].deck.name} 20</code>
+              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions, <code>test</code> for a
+              test, or <code>conquest</code> to leave out the cards that you got right at the first try:{' '}
+              <code>!quiz {index.tops[0].deck.name} test 20</code>
             </p>
           </div>
         ) : (
@@ -117,9 +122,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
     const { length } = plainMath(splitFiles(message.question).text);
     const size = length <= 12 ? 'text-5xl' : length <= 40 ? 'text-2xl' : 'text-lg';
     return (
-      <Embed title={message.title}>
+      <Embed title={message.title} lang={lang(message.title)}>
         <p className="text-sm text-base-content/70">
-          {message.instructions} {message.number} of {message.total}
+          <span lang={lang(message.instructions)}>{message.instructions}</span> {message.number} of {message.total}
         </p>
         <div className="py-3">
           <CardContent
@@ -141,9 +146,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
       >
         <Fields
           fields={[
-            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined}><MathText text={message.answer} /></span>],
+            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined} lang={lang(message.answer)}><MathText text={message.answer} /></span>],
             ...(message.note
-              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} />] as [string, ReactNode]]
+              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} />] as [string, ReactNode]]
               : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
@@ -153,14 +158,23 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   }
   const { report, state } = message;
   const { answers } = report;
-  const right = rightCount(answers);
+  const { right, total, percent, isPassed } = scoreOf(report);
+  const isTest = isPassed !== undefined;
+  const conquest = conquestOf(report);
+  const names = conquest ? report.decks!.flatMap((id) => index.byId.get(id)?.deck.name ?? []) : [];
   const seconds = totalSeconds(answers);
   return (
     <>
-      <Embed tone="warning" title={`Report: ${report.title}`}>
+      <Embed
+        tone={isPassed || conquest?.isOver ? 'success' : isTest ? 'error' : 'warning'}
+        title={`${headingOf(isPassed, conquest?.isOver)}: ${report.title}`}
+        lang={lang(report.title)}
+      >
         <Fields
           fields={[
-            ['Right', `${right} of ${answers.length} (${Math.round((right / answers.length) * 100)}%)`],
+            ['Right', `${right} of ${total} (${percent}%)`],
+            ...(isTest ? ([['Needed', `${PASS_MARK}%`]] as [string, ReactNode][]) : []),
+            ...(conquest ? ([['Conquered', `${conquest.done} of ${cardCount(conquest.total)}`]] as [string, ReactNode][]) : []),
             ['Time', formatSessionTime(Math.round(seconds))],
             ['Per question', `${(seconds / answers.length).toFixed(1)} s`],
           ]}
@@ -180,9 +194,22 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
         )}
       </Embed>
       {state === 'saved' && (
-        <Button size="sm" className="mt-2" onClick={onOpenReports}>
-          Open reports
-        </Button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" onClick={onOpenReports}>
+            Open reports
+          </Button>
+          {isTest && (
+            <Button size="sm" onClick={onOpenStats}>
+              All scores
+            </Button>
+          )}
+          {conquest && !conquest.isOver && names.length === report.decks!.length && (
+            <Button size="sm" onClick={() => onSend(`!quiz ${names.join('+')} conquest`)}>
+              Continue the conquest
+            </Button>
+          )}
+          <MissedToAnki channel={channel} report={report} />
+        </div>
       )}
       {state === 'failed' && (
         <div className="mt-2 flex flex-wrap items-center gap-3" role="alert">
@@ -193,6 +220,27 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           </Button>
         </div>
       )}
+    </>
+  );
+}
+
+function headingOf(isPassed?: boolean, isConquered?: boolean) {
+  if (isPassed !== undefined) return isPassed ? 'Test passed' : 'Test not passed';
+  if (isConquered !== undefined) return isConquered ? 'Conquered' : 'Conquest';
+  return 'Report';
+}
+
+function MissedToAnki({ channel, report }: { channel: QuizChannel; report: QuizReportInput }) {
+  const anki = useAddToAnki(channel);
+  const missed = forAnki(report.answers.filter((answer) => !answer.right));
+  if (!missed.length) return null;
+  return (
+    <>
+      <Button size="sm" disabled={anki.isAdding} onClick={() => anki.add(() => cardsOfAnswers(missed, getQuizDeckFn))}>
+        <SquareStack className="h-4 w-4" />
+        Add missed to Anki
+      </Button>
+      {anki.dialog}
     </>
   );
 }

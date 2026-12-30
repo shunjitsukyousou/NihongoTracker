@@ -54,8 +54,10 @@ test('logs exercises, does one again, and edits the log', async ({ page, request
   await expect(page.getByRole('textbox', { name: 'Number of exercise 9' })).toBeVisible();
   await page.getByRole('textbox', { name: 'First number of Combinatorics' }).fill('3');
   await expect(page.getByText(/^Wrong on .* Counts as a review\.$/)).toBeVisible();
+  // The message of the first log can still show, so it does not say that this one is saved.
+  const saved = page.waitForResponse((answer) => answer.url().endsWith('/api/stem/logs') && answer.request().method() === 'POST');
   await page.getByRole('button', { name: 'Save log' }).click();
-  await expect(page.getByText('STEM log added').last()).toBeVisible();
+  await saved;
 
   const { logs } = await (await request.get('/api/stem/logs')).json();
   expect(logs).toHaveLength(2);

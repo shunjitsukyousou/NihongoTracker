@@ -38,6 +38,7 @@ import {
 import GoalLanguageSelect from './GoalLanguageSelect';
 import { languageName } from '../utils/immersionLanguages';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import ModalBackdrop from './ui/ModalBackdrop';
 
 /** Module scope: key names, never text. */
 const goalTypeConfig = {
@@ -886,9 +887,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
           </button>
         </div>
       </div>
-      <form method="dialog" className="modal-backdrop">
-        <button onClick={onClose}>close</button>
-      </form>
+      <ModalBackdrop onClose={onClose} />
 
       {dailyGoalToDelete && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
@@ -925,14 +924,10 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
               </button>
             </div>
           </div>
-          <form method="dialog" className="modal-backdrop">
-            <button
-              onClick={() => setDailyGoalToDelete(null)}
-              disabled={isDeletingGoal}
-            >
-              close
-            </button>
-          </form>
+          <ModalBackdrop
+            onClose={() => setDailyGoalToDelete(null)}
+            disabled={isDeletingGoal}
+          />
         </dialog>
       )}
     </dialog>

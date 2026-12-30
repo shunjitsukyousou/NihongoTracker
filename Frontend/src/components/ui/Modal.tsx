@@ -56,8 +56,17 @@ function Modal({
       event.preventDefault();
       if (dismissable) onClose();
     };
+    // The browser closes a dialog after some presses of Escape, also when `cancel` is prevented each time.
+    const keepOpen = (event: KeyboardEvent) => {
+      const isInside = (event.target as Element).closest('dialog') === dialog;
+      if (event.key === 'Escape' && !dismissable && isInside) event.preventDefault();
+    };
     dialog.addEventListener('cancel', handleCancel);
-    return () => dialog.removeEventListener('cancel', handleCancel);
+    dialog.addEventListener('keydown', keepOpen);
+    return () => {
+      dialog.removeEventListener('cancel', handleCancel);
+      dialog.removeEventListener('keydown', keepOpen);
+    };
   }, [dismissable, onClose]);
 
   return (
