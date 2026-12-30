@@ -50,6 +50,7 @@ import SyncSection from '../components/settings/SyncSection';
 import { PercentCrop } from 'react-image-crop';
 import { useDelayedSave } from '../hooks/useDelayedSave';
 import { canvasPreview } from '../utils/canvasPreview';
+import { croppedFile } from '../utils/croppedFile';
 import ImageCropDialog, {
   ImageCropResult,
 } from '../components/ImageCropDialog';
@@ -932,29 +933,16 @@ function SettingsScreen() {
       await canvasPreview(image, avatarPreviewCanvasRef.current, crop);
       avatarPreviewCanvasRef.current.classList.remove('hidden');
 
-      avatarPreviewCanvasRef.current.toBlob(
-        (blob) => {
-          if (blob) {
-            const sourceName = avatarOriginalFileName || avatarFileName;
-            const baseName = sourceName
-              ? sourceName.replace(/\.[^/.]+$/, '')
-              : 'avatar';
-            const croppedFile = new File([blob], `${baseName}-cropped.jpg`, {
-              type: 'image/jpeg',
-            });
-            setCroppedAvatarFile(croppedFile);
-            setAvatarMimeType(croppedFile.type);
-            setAvatarFileName(croppedFile.name);
-            if (avatarInputRef.current) {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(croppedFile);
-              avatarInputRef.current.files = dataTransfer.files;
-            }
-          }
-        },
-        'image/jpeg',
-        0.9,
-      );
+      const file = await croppedFile(avatarPreviewCanvasRef.current, avatarOriginalFileName || avatarFileName || 'avatar');
+      if (!file) return;
+      setCroppedAvatarFile(file);
+      setAvatarMimeType(file.type);
+      setAvatarFileName(file.name);
+      if (avatarInputRef.current) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        avatarInputRef.current.files = dataTransfer.files;
+      }
     },
     [avatarFileName, avatarMimeType, avatarOriginalFileName],
   );
@@ -995,29 +983,16 @@ function SettingsScreen() {
       await canvasPreview(image, bannerPreviewCanvasRef.current, crop);
       bannerPreviewCanvasRef.current.classList.remove('hidden');
 
-      bannerPreviewCanvasRef.current.toBlob(
-        (blob) => {
-          if (blob) {
-            const sourceName = bannerOriginalFileName || bannerFileName;
-            const baseName = sourceName
-              ? sourceName.replace(/\.[^/.]+$/, '')
-              : 'banner';
-            const croppedFile = new File([blob], `${baseName}-cropped.jpg`, {
-              type: 'image/jpeg',
-            });
-            setCroppedBannerFile(croppedFile);
-            setBannerMimeType(croppedFile.type);
-            setBannerFileName(croppedFile.name);
-            if (bannerInputRef.current) {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(croppedFile);
-              bannerInputRef.current.files = dataTransfer.files;
-            }
-          }
-        },
-        'image/jpeg',
-        0.9,
-      );
+      const file = await croppedFile(bannerPreviewCanvasRef.current, bannerOriginalFileName || bannerFileName || 'banner');
+      if (!file) return;
+      setCroppedBannerFile(file);
+      setBannerMimeType(file.type);
+      setBannerFileName(file.name);
+      if (bannerInputRef.current) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        bannerInputRef.current.files = dataTransfer.files;
+      }
     },
     [bannerFileName, bannerMimeType, bannerOriginalFileName],
   );
