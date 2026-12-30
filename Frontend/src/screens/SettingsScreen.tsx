@@ -2259,15 +2259,7 @@ function ProfileLayoutEditor() {
         predicate: (query) => query.queryKey[0] === 'user',
       });
     },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(
-          `Failed to save layout: ${error.response?.data?.message ?? ''}`,
-        );
-      } else {
-        toast.error('Failed to save profile layout');
-      }
-    },
+    onError: (error) => toast.error(`Failed to save layout: ${getApiErrorMessage(error)}`),
   });
 
   const persist = (next: ProfileWidgetLayout[]) => {
