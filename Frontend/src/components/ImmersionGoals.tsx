@@ -14,11 +14,6 @@ import { mediaTypesForGoal } from '../utils/goalMediaTypes';
 import {
   Trash,
   Pencil,
-  Clock5,
-  BookCheck,
-  BookOpen,
-  Play,
-  FileText,
   CircleCheck,
   Settings,
   EllipsisVertical,
@@ -50,34 +45,10 @@ import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { dropdownKeys } from '../utils/menuKeys';
 import ModalBackdrop from './ui/ModalBackdrop';
-
-const goalTypeConfig = {
-  time: {
-    label: 'Time',
-    icon: Clock5,
-    color: 'text-primary'
-  },
-  chars: {
-    label: 'Characters',
-    icon: BookOpen,
-    color: 'text-secondary'
-  },
-  episodes: {
-    label: 'Episodes',
-    icon: Play,
-    color: 'text-accent'
-  },
-  pages: {
-    label: 'Pages',
-    icon: FileText,
-    color: 'text-info'
-  },
-  titles: {
-    label: 'Finished titles',
-    icon: BookCheck,
-    color: 'text-primary'
-  }
-};
+import { toast } from 'react-toastify';
+import { GOAL_TYPE_CONFIG } from '../constants/goalTypeConfig';
+import { getApiErrorMessage } from '../utils/apiError';
+import DeleteGoalDialog from './DeleteGoalDialog';
 
 /** The goals with dates that show before the user asks for all. */
 const FEW_GOALS = 3;
@@ -117,15 +88,14 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     refetchInterval: 10 * 60 * 1000 // Refetch every 10 minutes for dynamic updates
   });
 
-  // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: deleteLongTermGoalFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [username, 'longTermGoals'] });
-    }
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
-  // Update mutation
   const updateMutation = useMutation({
     mutationFn: ({
       goalId,
@@ -138,7 +108,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
       queryClient.invalidateQueries({ queryKey: [username, 'longTermGoals'] });
       setIsEditModalOpen(false);
       setEditingGoal(null);
-    }
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   const handleConfirmDeleteGoal = () => {
@@ -206,7 +177,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
   const longTermName = ({ type, totalTarget }: ILongTermGoal) => {
     const amount = formatLongTermProgress(totalTarget, type);
     const text = type === 'time' ? amount : `${amount} ${goalUnit(type, totalTarget)}`;
-    return type === 'titles' ? `Finish ${text}` : `${text} ${goalTypeConfig[type].label} Goal`;
+    return type === 'titles' ? `Finish ${text}` : `${text} ${GOAL_TYPE_CONFIG[type].label} Goal`;
   };
 
   const getRemainingTimeText = (
@@ -321,7 +292,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                           current,
                           goal.target
                         );
-                        const config = goalTypeConfig[goal.type];
+                        const config = GOAL_TYPE_CONFIG[goal.type];
                         const Icon = config.icon;
 
                         return (
@@ -399,7 +370,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
           <div className="grid grid-cols-1 gap-4">
             {activeLongTermGoals.slice(0, showsAll ? undefined : FEW_GOALS).map((goal) => {
               const progress = goal.progress;
-              const config = goalTypeConfig[goal.type];
+              const config = GOAL_TYPE_CONFIG[goal.type];
               const Icon = config.icon;
               const progressPercentage = progress
                 ? Math.min(
@@ -793,10 +764,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/15">
                 {(() => {
                   const EditIcon =
-                    goalTypeConfig[editingGoal.type]?.icon || Target;
+                    GOAL_TYPE_CONFIG[editingGoal.type]?.icon || Target;
                   return (
                     <EditIcon
-                      className={`w-5 h-5 ${goalTypeConfig[editingGoal.type]?.color || 'text-primary'}`}
+                      className={`w-5 h-5 ${GOAL_TYPE_CONFIG[editingGoal.type]?.color || 'text-primary'}`}
                     />
                   );
                 })()}
@@ -804,7 +775,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               <div>
                 <h3 className="font-bold text-lg">Edit Goal</h3>
                 <p className="text-xs text-base-content/70">
-                  {`Adjust your ${goalTypeConfig[editingGoal.type].label.toLowerCase()} target`}
+                  {`Adjust your ${GOAL_TYPE_CONFIG[editingGoal.type].label.toLowerCase()} target`}
                 </p>
               </div>
             </div>
@@ -1035,43 +1006,13 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
       )}
 
       {goalToDelete && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box max-w-md">
-            <h3 className="font-bold text-lg mb-2">Delete custom period goal?</h3>
-            <p className="text-base-content/70 mb-4">
-              {`This will permanently delete your ${goalTypeConfig[goalToDelete.type].label.toLowerCase()} goal.`}
-            </p>
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setGoalToDelete(null)}
-                disabled={deleteMutation.isPending}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-error"
-                onClick={handleConfirmDeleteGoal}
-                disabled={deleteMutation.isPending}
-              >
-                {deleteMutation.isPending ? (
-                  <>
-                    <Spinner size="sm" />
-                    Deleting...
-                  </>
-                ) : (
-                  'Delete goal'
-                )}
-              </button>
-            </div>
-          </div>
-          <ModalBackdrop
-            onClose={() => setGoalToDelete(null)}
-            disabled={deleteMutation.isPending}
-          />
-        </dialog>
+        <DeleteGoalDialog
+          title="Delete custom period goal?"
+          text={`This will permanently delete your ${GOAL_TYPE_CONFIG[goalToDelete.type].label.toLowerCase()} goal.`}
+          isDeleting={deleteMutation.isPending}
+          onDelete={handleConfirmDeleteGoal}
+          onClose={() => setGoalToDelete(null)}
+        />
       )}
     </>
   );

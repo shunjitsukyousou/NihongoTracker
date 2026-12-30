@@ -26,12 +26,12 @@ import { IMediaDocument, SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
-import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import SearchResultParts from './SearchResultParts';
 import { SEARCH_KEYS } from '../utils/keys';
 import { KeyCaps } from './ui/KeyCaps';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { limitResults } from '../utils/searchResults';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { useEscape } from '../hooks/useEscape';
 
 const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
@@ -60,8 +60,6 @@ function MediaResultRow({
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
-  const config = mediaTypeConfig(media.type);
-  const TypeIcon = config.icon;
   const shouldBlur =
     (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
     blurAdult;
@@ -101,41 +99,7 @@ function MediaResultRow({
         className="relative z-10 flex items-center gap-3 flex-1 min-w-0 py-3 cursor-pointer"
         onClick={onSelect}
       >
-        <div className="w-9 h-12 rounded-md overflow-hidden flex-shrink-0 ring-1 ring-base-content/10">
-          {media.contentImage ? (
-            <img
-              src={media.contentImage}
-              alt={media.title.contentTitleNative}
-              className={`w-full h-full object-cover ${shouldBlur ? 'blur-sm' : ''}`}
-              loading="lazy"
-            />
-          ) : (
-            <div className="flex items-center justify-center w-full h-full bg-base-300">
-              <TypeIcon className={`w-4 h-4 ${config.color} opacity-50`} />
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 text-left min-w-0">
-          <p className="font-semibold text-sm truncate leading-tight" lang={titleLang(media)}>
-            {getMediaDisplayTitle(media)}
-          </p>
-          {media.title.contentTitleEnglish &&
-            media.title.contentTitleNative && (
-              <p className="text-xs text-base-content/70 truncate mt-0.5">
-                {media.title.contentTitleEnglish}
-              </p>
-            )}
-        </div>
-
-        <span
-          className={`badge badge-sm gap-1 flex-shrink-0 ${
-            isActive ? 'badge-primary' : 'badge-ghost'
-          }`}
-        >
-          <TypeIcon className="w-3 h-3" />
-          <span className="sr-only sm:not-sr-only">{config.label}</span>
-        </span>
+        <SearchResultParts media={media} isBlurred={shouldBlur} isActive={isActive} />
       </button>
       <button
         type="button"

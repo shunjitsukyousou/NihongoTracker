@@ -314,3 +314,22 @@ test('says why a goal is not deleted', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Delete goal' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'NihongoTracker does not answer' })).toBeVisible();
 });
+
+test('says why a goal with a date is not deleted, and then deletes it', async ({ page, request }) => {
+  const goal = { type: 'time', totalTarget: 6000, startDate: '2026-01-01', targetDate: '2099-01-01', displayTimeframe: 'daily' };
+  expect((await request.post('/api/goals/long-term', { data: goal })).ok()).toBe(true);
+  await page.goto('/user/learner/goals');
+  const options = page.getByRole('button', { name: 'Goal options' });
+  await options.focus();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.locator('dialog.modal-open');
+  await expect(dialog).toContainText('This will permanently delete your time goal.');
+  const offline = '**/api/goals/long-term/*';
+  await page.route(offline, (route) => (route.request().method() === 'DELETE' ? route.abort() : route.fallback()));
+  await dialog.getByRole('button', { name: 'Delete goal' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'NihongoTracker does not answer' })).toBeVisible();
+  await page.unroute(offline);
+  await dialog.getByRole('button', { name: 'Delete goal' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(options).toHaveCount(0);
+});

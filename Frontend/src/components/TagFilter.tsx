@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Check, X, type LucideIcon } from 'lucide-react';
 import { getUserTagsByUsernameFn } from '../api/trackerApi';
 import { ITag } from '../types';
 
@@ -8,6 +9,56 @@ interface TagFilterProps {
   onIncludeChange: (tagIds: string[]) => void;
   onExcludeChange: (tagIds: string[]) => void;
   username: string; // Username to fetch tags for
+}
+
+interface TagChoicesProps {
+  title: string;
+  tags: ITag[];
+  chosen: string[];
+  /** The tags of the other list. A tag can be in one list only. */
+  blocked: string[];
+  ringClass: string;
+  icon: LucideIcon;
+  onToggle: (tagId: string) => void;
+}
+
+function TagChoices({ title, tags, chosen, blocked, ringClass, icon: Icon, onToggle }: TagChoicesProps) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-semibold text-base-content/70">{title}</span>
+        {chosen.length > 0 && (
+          <span className="text-xs text-base-content/70">{`${chosen.length} selected`}</span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {tags.map((tag) => {
+          const isChosen = chosen.includes(tag._id);
+          const isBlocked = blocked.includes(tag._id);
+          return (
+            <button
+              key={tag._id}
+              type="button"
+              aria-pressed={isChosen}
+              className={`badge cursor-pointer transition-all ${
+                isChosen ? `ring-2 ring-offset-2 ${ringClass}` : isBlocked ? 'opacity-30' : 'hover:opacity-80'
+              }`}
+              style={{
+                backgroundColor: isChosen ? tag.color : `${tag.color}20`,
+                border: `2px solid ${tag.color}`,
+                color: isChosen ? '#fff' : tag.color,
+              }}
+              onClick={() => onToggle(tag._id)}
+              disabled={isBlocked}
+            >
+              {tag.name}
+              {isChosen && <Icon className="h-3 w-3 ml-1" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export default function TagFilter({
@@ -110,125 +161,27 @@ export default function TagFilter({
         </div>
 
         <div className="space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-base-content/70">
-                Include (Show only these)
-              </span>
-              {includedTags.length > 0 && (
-                <span className="text-xs text-base-content/70">
-                  {`${includedTags.length} selected`}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tags.map((tag: ITag) => {
-                const isIncluded = includedTags.includes(tag._id);
-                const isExcluded = excludedTags.includes(tag._id);
-                return (
-                  <button
-                    key={tag._id}
-                    type="button"
-                    className={`badge cursor-pointer transition-all ${
-                      isIncluded
-                        ? 'ring-2 ring-offset-2 ring-success'
-                        : isExcluded
-                          ? 'opacity-30'
-                          : 'hover:opacity-80'
-                    }`}
-                    style={{
-                      backgroundColor: isIncluded
-                        ? tag.color
-                        : `${tag.color}20`,
-                      border: `2px solid ${tag.color}`,
-                      color: isIncluded ? '#fff' : tag.color,
-                    }}
-                    onClick={() => toggleInclude(tag._id)}
-                    disabled={isExcluded}
-                  >
-                    {tag.name}
-                    {isIncluded && (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-3 w-3 ml-1"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M5 13l4 4L19 7"
-                        />
-                      </svg>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <TagChoices
+            title="Include (Show only these)"
+            tags={tags}
+            chosen={includedTags}
+            blocked={excludedTags}
+            ringClass="ring-success"
+            icon={Check}
+            onToggle={toggleInclude}
+          />
 
           <div className="divider my-2"></div>
 
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-base-content/70">
-                Exclude (Hide these)
-              </span>
-              {excludedTags.length > 0 && (
-                <span className="text-xs text-base-content/70">
-                  {`${excludedTags.length} selected`}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tags.map((tag: ITag) => {
-                const isIncluded = includedTags.includes(tag._id);
-                const isExcluded = excludedTags.includes(tag._id);
-                return (
-                  <button
-                    key={tag._id}
-                    type="button"
-                    className={`badge cursor-pointer transition-all ${
-                      isExcluded
-                        ? 'ring-2 ring-offset-2 ring-error'
-                        : isIncluded
-                          ? 'opacity-30'
-                          : 'hover:opacity-80'
-                    }`}
-                    style={{
-                      backgroundColor: isExcluded
-                        ? tag.color
-                        : `${tag.color}20`,
-                      border: `2px solid ${tag.color}`,
-                      color: isExcluded ? '#fff' : tag.color,
-                    }}
-                    onClick={() => toggleExclude(tag._id)}
-                    disabled={isIncluded}
-                  >
-                    {tag.name}
-                    {isExcluded && (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-3 w-3 ml-1"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <TagChoices
+            title="Exclude (Hide these)"
+            tags={tags}
+            chosen={excludedTags}
+            blocked={includedTags}
+            ringClass="ring-error"
+            icon={X}
+            onToggle={toggleExclude}
+          />
         </div>
       </div>
     </div>

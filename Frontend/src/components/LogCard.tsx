@@ -404,8 +404,8 @@ function LogCard({
           ? `${episodes} episodes • ${time} minutes total`
           : `${episodes} episodes watched`,
       });
-    } else if (type === 'manga' || type === 'book') {
-      if (pages) {
+    } else if (['manga', 'book', 'vn', 'game', 'reading', 'light-novel'].includes(type)) {
+      if (pages && (type === 'manga' || type === 'book')) {
         info.push({
           label: 'Pages',
           value: pages,
@@ -416,18 +416,16 @@ function LogCard({
         });
       }
       if (chars) {
-        const readingSpeed =
-          time && chars ? Math.round((chars / time) * 60) : null;
+        const readingSpeed = time ? Math.round((chars / time) * 60) : null;
         info.push({
           label: 'Characters',
           value: formatNumber(chars),
           icon: Book,
           tooltip: readingSpeed
-            ? `${formatNumber(chars)} characters • ${time ?? ''} min • ${readingSpeed} chars/hour`
+            ? `${formatNumber(chars)} characters • ${time} min • ${readingSpeed} chars/hour`
             : `${formatNumber(chars)} characters read`,
         });
-
-        if (readingSpeed && time) {
+        if (readingSpeed) {
           info.push({
             label: 'Speed',
             value: `${readingSpeed}/hr`,
@@ -435,67 +433,12 @@ function LogCard({
             tooltip: `Reading speed: ${readingSpeed} characters per hour`,
           });
         }
-
-        if (time) {
-          const timeStr = formatDuration(time);
-          info.push({
-            label: 'Time',
-            value: timeStr,
-            icon: Timer,
-            tooltip: `${time} minutes spent reading manga`,
-          });
-        }
-      } else if (time && !chars) {
-        const timeStr = formatDuration(time);
-        info.push({
-          label: 'Time',
-          value: timeStr,
-          icon: Clock,
-          tooltip: `${time} minutes spent reading`,
-        });
       }
-    } else if (
-      type === 'vn' ||
-      type === 'game' ||
-      type === 'reading' ||
-      type === 'light-novel'
-    ) {
-      if (chars) {
-        const readingSpeed =
-          time && chars ? Math.round((chars / time) * 60) : null;
-        info.push({
-          label: 'Characters',
-          value: formatNumber(chars),
-          icon: Book,
-          tooltip: readingSpeed
-            ? `${formatNumber(chars)} characters • ${time ?? ''} min • ${readingSpeed} chars/hour`
-            : `${formatNumber(chars)} characters read`,
-        });
-
-        if (readingSpeed && time) {
-          info.push({
-            label: 'Speed',
-            value: `${readingSpeed}/hr`,
-            icon: Gauge,
-            tooltip: `Reading speed: ${readingSpeed} characters per hour`,
-          });
-        }
-
-        if (time) {
-          const timeStr = formatDuration(time);
-          info.push({
-            label: 'Time',
-            value: timeStr,
-            icon: Timer,
-            tooltip: `${time} minutes spent reading`,
-          });
-        }
-      } else if (time && !chars) {
-        const timeStr = formatDuration(time);
+      if (time) {
         info.push({
           label: 'Time',
-          value: timeStr,
-          icon: Clock,
+          value: formatDuration(time),
+          icon: chars ? Timer : Clock,
           tooltip: `${time} minutes spent reading`,
         });
       }
