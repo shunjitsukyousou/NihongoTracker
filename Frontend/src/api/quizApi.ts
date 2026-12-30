@@ -15,6 +15,8 @@ export interface QuizDeckFields {
   name: string;
   title: string;
   instructions: string;
+  /** The quiz that holds this one. It is missing on quizzes from older versions. */
+  parent?: string | null;
 }
 
 /** A deck in a list, with the number of its cards. */
@@ -81,6 +83,12 @@ export async function getQuizDeckFn(id: string) {
   return (await api.get<FullQuizDeck>(`quiz/decks/${id}`)).data;
 }
 
+/** The cards of some quizzes and of all quizzes in them, each card once. */
+export async function getQuizCardsFn(deckIds: string[]) {
+  const params = new URLSearchParams(deckIds.map((id) => ['deck', id]));
+  return (await api.get<(QuizCard & { deckId: string; instructions: string })[]>('quiz/cards', { params })).data;
+}
+
 export async function addQuizDeckFn(deck: QuizDeckInput) {
   return (await api.post<QuizDeck>('quiz/decks', deck)).data;
 }
@@ -114,6 +122,11 @@ export async function getQuizReportsFn(channel: string, limit: number) {
 /** The same key again gives the same report. */
 export async function addQuizReportFn(report: QuizReportInput, key: string) {
   return (await api.post<QuizReport>('quiz/reports', report, { headers: { 'Idempotency-Key': key } })).data;
+}
+
+/** Counts missed answers of a saved report as right, by their places. */
+export async function countAsRightFn(reportId: string, right: number[]) {
+  return (await api.patch<QuizReport>(`quiz/reports/${reportId}`, { right })).data;
 }
 
 export async function deleteQuizReportFn(id: string) {

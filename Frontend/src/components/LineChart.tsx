@@ -34,12 +34,23 @@ function LineChart({
   compact = false,
   maxLabels = compact ? 4 : 10,
   showsLabel,
+  fromZero = false,
+  wholeSteps = false,
+  valueText,
+  tickText,
 }: {
   data: ChartData<'line', (number | Point | null)[]>;
   compact?: boolean;
   maxLabels?: number;
   /** Which of the labels can be below the chart. The others show only in the box of a point. */
   showsLabel?: (index: number) => boolean;
+  fromZero?: boolean;
+  /** For a count, which has no parts. */
+  wholeSteps?: boolean;
+  /** The text of a value in the box of a point. */
+  valueText?: (value: number) => string;
+  /** The text of a value beside the chart. */
+  tickText?: (value: number) => string;
 }) {
   const lineColors = useThemeColors(1);
   const fillColors = useThemeColors(0.16);
@@ -64,6 +75,9 @@ function LineChart({
                   ...(compact && { usePointStyle: true, boxWidth: 8, boxHeight: 8 }),
                 },
               },
+              ...(valueText && {
+                tooltip: { callbacks: { label: ({ dataset, parsed }) => `${dataset.label}: ${valueText(parsed.y ?? 0)}` } },
+              }),
               zoom: {
                 pan: { enabled: !compact, mode: 'x' },
                 zoom: {
@@ -90,8 +104,9 @@ function LineChart({
                 ticks: { color: lineColors.baseContent, maxTicksLimit: maxLabels, ...(compact && { maxRotation: 0 }) },
               },
               y: {
+                beginAtZero: fromZero,
                 grid: { color: fillColors.baseContent },
-                ticks: { color: lineColors.baseContent },
+                ticks: { color: lineColors.baseContent, ...(wholeSteps && { precision: 0 }), ...(tickText && { callback: (value) => tickText(Number(value)) }) },
               },
             },
             elements: {

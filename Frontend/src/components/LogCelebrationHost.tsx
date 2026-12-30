@@ -8,8 +8,7 @@ import { useRewardRevealStore } from '../store/rewardReveal';
 /**
  * Global mount point for the post-log celebration overlay. Fed by
  * `celebrateLog` from `createLogFn`, so every log entry point (log screen,
- * quick log, playlist batches) triggers it without
- * wiring anything itself.
+ * playlist batches) triggers it without wiring anything itself.
  *
  * While a celebration is showing, the rewards wait, so the XP and
  * the level come first.

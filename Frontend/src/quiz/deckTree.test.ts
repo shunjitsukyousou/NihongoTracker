@@ -1,0 +1,60 @@
+import { expect, it } from 'vitest';
+import type { QuizDeck } from '../api/quizApi';
+import { buildDeckIndex, completed, nodesAbove, pathText, searchDecks, suggestDecks, toggleInMix, type DeckIndex } from './deckTree';
+
+const deck = (id: string, parent: string | null, cards = 1, title = id): QuizDeck => ({
+  _id: id, parent, cards, name: id, title, channel: 'ja', instructions: '', createdAt: '', updatedAt: '',
+});
+const geometry = buildDeckIndex([
+  deck('geometry', null, 0), deck('plane', 'geometry', 2),
+  deck('square', 'plane', 3), deck('square-area', 'square', 1, 'Área'),
+  deck('circle', 'plane', 4), deck('circle-area', 'circle', 1, 'Área'),
+]);
+const outline = ({ byId }: DeckIndex) => [...byId.values()].map((node) => `${pathText([...nodesAbove(node), node])} ${node.cards}`);
+const names = (nodes: { deck: QuizDeck }[]) => nodes.map((node) => node.deck.name);
+const node = (id: string) => geometry.byId.get(id)!;
+
+it('counts the cards and the quizzes of all levels below', () => {
+  expect(outline(geometry).slice(0, 3)).toEqual(['geometry 11', 'geometry › plane 11', 'geometry › plane › circle 5']);
+  expect(node('geometry').quizzes).toBe(5);
+});
+
+it('orders numbers in titles by their value', () => {
+  expect(outline(buildDeckIndex([deck('unit 10', null), deck('unit 2', null)]))).toEqual(['unit 2 1', 'unit 10 1']);
+});
+
+it('keeps a quiz without its parent, and the quizzes of a circle', () => {
+  expect(outline(buildDeckIndex([deck('a', 'gone'), deck('b', 'c'), deck('c', 'b')]))).toEqual(['a 1', 'b 2', 'b › c 1']);
+});
+
+it('finds a quiz by its words and the ones above it, the best first', () => {
+  expect(names(searchDecks(geometry, 'square area'))).toEqual(['square-area']);
+  expect(names(searchDecks(geometry, 'SQUARE'))).toEqual(['square', 'square-area']);
+  expect(names(searchDecks(geometry, 'ａｒｅａ'))).toEqual(['circle-area', 'square-area']);
+  expect(searchDecks(geometry, ' ')).toEqual([]);
+});
+
+it('completes the last name of a command', () => {
+  expect(names(suggestDecks(geometry, '!quiz '))).toEqual(['geometry']);
+  expect(names(suggestDecks(geometry, '!quiz circle + squ'))).toEqual(['square', 'square-area']);
+  expect(names(suggestDecks(geometry, '!quiz circle+c')), 'a quiz of the mix comes once').not.toContain('circle');
+  expect(suggestDecks(geometry, '!quiz square')).toEqual([]);
+  expect(suggestDecks(geometry, '!quiz squ 20')).toEqual([]);
+  expect(suggestDecks(geometry, 'squ')).toEqual([]);
+  expect(completed('！quiz circle ＋ squ', node('square'))).toBe('!quiz circle + square');
+});
+
+it('leaves out of the mix what a chosen quiz holds', () => {
+  const mix = [node('square-area'), node('circle')];
+  expect(names(toggleInMix(mix, node('square')))).toEqual(['circle', 'square']);
+  expect(names(toggleInMix(mix, node('circle')))).toEqual(['square-area']);
+});
+
+it('stays fast with thousands of quizzes', () => {
+  const many = Array.from({ length: 10_000 }, (_, n) => deck(`q${n}`, n < 10 ? null : `q${Math.floor(n / 10)}`));
+  const start = performance.now();
+  const index = buildDeckIndex(many);
+  expect(index.byId.size).toBe(10_000);
+  expect(searchDecks(index, 'q999')[0].deck.name).toBe('q999');
+  expect(performance.now() - start).toBeLessThan(1000);
+});

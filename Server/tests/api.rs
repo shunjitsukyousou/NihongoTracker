@@ -1,7 +1,7 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use chrono::{Duration, Utc};
+use chrono::{Datelike, Duration, Months, Utc};
 use crate::common::{add, app_with, call, get, new_server, send, server};
 use nihongotracker::api::router;
 use nihongotracker::catalogue::Catalogue;
@@ -106,6 +106,12 @@ async fn a_date_replaces_an_unknown_date() {
     let (status, edited) = call(&app, "PATCH", &format!("/logs/{id}"), json!({ "date": "2026-03-11T12:00:00Z" })).await;
     assert_eq!(status, 200, "{edited}");
     assert_eq!(edited["unknownDate"], false);
+
+    let ids = [add(&app, json!({ "type": "audio", "time": 20, "unknownDate": true })).await["_id"].clone()];
+    let updates = json!({ "date": "2026-03-12T12:00:00Z", "dayOnly": true });
+    assert_eq!(call(&app, "PATCH", "/logs/bulk", json!({ "ids": ids, "updates": updates })).await.0, 200);
+    let edited = get(&app, &format!("/logs/{}", ids[0].as_str().unwrap())).await;
+    assert_eq!((&edited["unknownDate"], &edited["dayOnly"]), (&json!(false), &json!(true)), "the bulk edit does the same");
 }
 
 #[tokio::test]
@@ -192,9 +198,38 @@ fn day(offset: i64) -> String {
 }
 
 #[tokio::test]
+async fn the_amount_of_a_period_stays_while_the_user_studies() {
+    let app = new_server();
+    let now = Utc::now();
+    // A week starts on Monday, and the clock of the tests is UTC.
+    let monday = now.date_naive() - Duration::days(now.weekday().num_days_from_monday().into());
+    let first = now.date_naive().with_day(1).unwrap();
+    let last = first + Months::new(2) - Duration::days(1);
+    for (timeframe, start, end, target) in [
+        ("daily", now.date_naive(), now.date_naive(), 100),
+        ("weekly", monday, monday + Duration::days(27), 400),
+        ("monthly", first, last, 200),
+    ] {
+        let body = json!({
+            "type": "time", "totalTarget": target, "startDate": start.to_string(), "targetDate": end.to_string(),
+            "displayTimeframe": timeframe,
+        });
+        assert_eq!(call(&app, "POST", "/goals/long-term", body).await.0, 201);
+    }
+    let amounts = || async {
+        let goals = get(&app, "/goals/long-term/learner").await;
+        let goals: Vec<Value> = goals["goals"].as_array().unwrap().clone();
+        goals.into_iter().map(|goal| goal["progress"]["requiredPerTimeframe"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(amounts().await, [100, 100, 100]);
+    add(&app, json!({ "type": "audio", "time": 80 })).await;
+    assert_eq!(amounts().await, [100, 100, 100], "80 of 100, not 80 of 80");
+}
+
+#[tokio::test]
 async fn follows_a_long_term_goal() {
     let app = new_server();
-    let body = json!({ "type": "time", "totalTarget": 1000, "startDate": day(-9), "targetDate": day(9), "displayTimeframe": "weekly" });
+    let body = json!({ "type": "time", "totalTarget": 1000, "startDate": day(-9), "targetDate": day(9), "displayTimeframe": "daily" });
     for (time, offset) in [(500, -20), (100, -9), (60, 0)] {
         add(&app, json!({ "type": "audio", "time": time, "date": date_text(&(Utc::now() + Duration::days(offset))) })).await;
     }
@@ -203,9 +238,9 @@ async fn follows_a_long_term_goal() {
     assert_eq!(status, 201, "{goal}");
     let progress = &goal["progress"];
     assert_eq!((&progress["totalProgress"], &progress["progressToday"]), (&json!(208), &json!(108)));
-    // Ten days are left with today, so this is the first of two weeks.
-    assert_eq!((&progress["remainingDays"], &progress["requiredPerTimeframe"]), (&json!(9), &json!(396)));
-    assert_eq!((&progress["isOnTrack"], &progress["timeframeName"]), (&json!(false), &json!("this week")));
+    // Ten days are left with today, and 900 minutes were left at the start of today.
+    assert_eq!((&progress["remainingDays"], &progress["requiredPerTimeframe"]), (&json!(9), &json!(90)));
+    assert_eq!((&progress["isOnTrack"], &progress["timeframeName"]), (&json!(false), &json!("today")));
 
     let path = format!("/goals/long-term/{}", goal["_id"].as_str().unwrap());
     let (_, edited) = call(&app, "PATCH", &path, json!({ "totalTarget": 200, "mediaType": "audio" })).await;
@@ -289,6 +324,40 @@ async fn counts_24_minutes_for_each_episode_without_a_time() {
     let stats = get(&app, "/users/learner/stats?timeRange=total").await;
     assert_eq!((&stats["totals"]["totalTimeHours"], &stats["totals"]["untrackedCount"]), (&json!(1.6), &json!(0)));
     assert_eq!(get(&app, "/goals/daily/learner").await["todayProgress"]["time"], 96);
+}
+
+#[tokio::test]
+async fn a_log_without_a_known_date_is_in_no_period() {
+    let app = new_server();
+    let hour = json!({ "type": "time", "target": 60 });
+    assert_eq!(call(&app, "POST", "/goals/daily", hour).await.0, 201);
+    let long = json!({ "type": "time", "totalTarget": 6000, "startDate": day(0), "targetDate": day(30) });
+    assert_eq!(call(&app, "POST", "/goals/long-term", long).await.0, 201);
+    let media = json!({ "contentTitleNative": "猫" });
+    let old = json!({ "type": "vn", "time": 1200, "chars": 90000, "mediaId": "v1", "mediaData": media, "unknownDate": true });
+    add(&app, old).await;
+
+    let goals = get(&app, "/goals/daily/learner").await;
+    assert_eq!((&goals["todayProgress"]["time"], &goals["weeklyProgress"]["time"]), (&json!(0), &json!(0)));
+    assert_eq!(goals["goalProgress"], json!({ (goals["goals"][0]["_id"].as_str().unwrap()): 0 }));
+    let long = get(&app, "/goals/long-term/learner").await["goals"][0]["progress"].clone();
+    assert_eq!((&long["totalProgress"], &long["progressToday"]), (&json!(0), &json!(0)));
+
+    let screen = get(&app, "/logs/stats/logscreen").await;
+    assert_eq!(["today", "thisWeek", "thisMonth", "total"].map(|period| screen[period]["minutes"].clone()), [0, 0, 0, 1200]);
+    let query = format!("aStart={}&aEnd={}&bStart={}&bEnd={}", day(0), day(0), day(-1), day(-1));
+    assert_eq!(get(&app, &format!("/insights/compare?{query}")).await["a"]["time"], 0);
+    let insights = get(&app, "/insights").await;
+    assert_eq!(insights["readingSpeed"]["overall"][11]["logs"], 0);
+
+    let hours = |range: String| {
+        let app = app.clone();
+        async move { get(&app, &format!("/users/learner/stats?{range}")).await["totals"]["totalTimeHours"].clone() }
+    };
+    for range in ["timeRange=today".to_string(), "timeRange=year".into(), format!("start={}&end={}", day(0), day(0))] {
+        assert_eq!(hours(range.clone()).await, 0, "{range}");
+    }
+    assert_eq!(hours("timeRange=total".into()).await, 20, "all time has it");
 }
 
 #[tokio::test]

@@ -6,8 +6,8 @@ export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
 
-/** A card can come from any deck of the channel, as in the quiz of the mistakes. */
-export type RunCard = QuizCard & { deckId: string };
+/** A card can come from any deck of the channel, as in a mix, so it has the instructions of its deck. */
+export type RunCard = QuizCard & { deckId: string; instructions?: string };
 
 /** A running quiz. The question on the screen is the one after the last answer. */
 export interface QuizRun {
@@ -15,7 +15,6 @@ export interface QuizRun {
   id: string;
   channel: string;
   title: string;
-  instructions: string;
   rule: AnswerRule;
   cards: RunCard[];
   answers: QuizAnswer[];
@@ -42,7 +41,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'instructions' | 'rule' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'cards'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -88,6 +87,15 @@ export function isOver(run: QuizRun): boolean {
   // A skipped question is an answer of somebody, and it ends before its time.
   return last.length === MAX_SILENT && last.every(({ tries, seconds }) => !tries && seconds >= QUESTION_MS / 1000);
 }
+
+/** The place of the last missed answer, or -1. An empty answer to the question of a stop is no typo. */
+export function lastMissed(answers: QuizAnswer[], isStopped = false): number {
+  const asked = isStopped && !answers[answers.length - 1]?.tries ? answers.slice(0, -1) : answers;
+  return asked.map(({ right }) => right).lastIndexOf(false);
+}
+
+export const withRight = (answers: QuizAnswer[], place: number) =>
+  answers.map((answer, index) => (index === place ? { ...answer, right: true } : answer));
 
 export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) => right).length;
 

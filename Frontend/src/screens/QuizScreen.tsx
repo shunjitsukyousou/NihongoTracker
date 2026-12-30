@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Hash } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type { QuizDeck } from '../api/quizApi';
@@ -6,6 +6,7 @@ import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { BTN } from '../components/ui/buttons';
 import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
+import { buildDeckIndex } from '../quiz/deckTree';
 import QuizChat from '../quiz/components/QuizChat';
 import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
@@ -58,7 +59,7 @@ export default function QuizScreen() {
       <ChannelView
         key={channel.id}
         channel={channel}
-        decks={decksQuery.data.filter((deck) => deck.channel === channel.id)}
+        allDecks={decksQuery.data}
         tab={tab}
         onOpen={(next) => open(channel.id, next)}
       />
@@ -100,14 +101,23 @@ function ChannelGroup({ title, channels, selected, onSelect }: ChannelGroupProps
 
 interface ChannelViewProps {
   channel: QuizChannel;
-  decks: QuizDeck[];
+  /** The quizzes of all channels. */
+  allDecks: QuizDeck[];
   tab: Tab;
   onOpen: (tab: Tab) => void;
 }
 
-function ChannelView({ channel, decks, tab, onOpen }: ChannelViewProps) {
+function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
+  const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
+  const index = useMemo(() => buildDeckIndex(decks), [decks]);
   /** The ID of the quiz in the form, "new", or null without a form. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** The quiz that holds the new one. */
+  const [parentId, setParentId] = useState<string>();
+  const edit = (id: string, parent?: string) => {
+    setEditing(id);
+    setParentId(parent);
+  };
   const chat = useQuizChat({ channel, decks, isOpen: tab === 'chat' && editing === null, onOpen });
   const start = (name: string) => {
     onOpen('chat');
@@ -138,17 +148,18 @@ function ChannelView({ channel, decks, tab, onOpen }: ChannelViewProps) {
       {tab === 'chat' && (
         <QuizChat
           channel={channel}
-          decks={decks}
+          index={index}
           chat={chat}
-          onAddDeck={() => setEditing('new')}
+          onAddDeck={() => edit('new')}
           onOpenReports={() => onOpen('reports')}
         />
       )}
       {tab === 'quizzes' && (
         <QuizDecks
-          decks={decks}
-          onStart={({ name }) => start(name)}
-          onEdit={(deck) => setEditing(deck?._id ?? 'new')}
+          index={index}
+          onStart={start}
+          onEdit={(deck) => edit(deck?._id ?? 'new')}
+          onAddInside={(deck) => edit('new', deck._id)}
         />
       )}
       {tab === 'reports' && <QuizReports channel={channel} />}
@@ -157,6 +168,8 @@ function ChannelView({ channel, decks, tab, onOpen }: ChannelViewProps) {
         <QuizDeckModal
           channel={channel}
           deckId={editing === 'new' ? undefined : editing}
+          parentId={parentId}
+          index={index}
           onClose={() => setEditing(null)}
         />
       )}

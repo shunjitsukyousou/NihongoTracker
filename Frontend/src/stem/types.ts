@@ -47,6 +47,12 @@ export const WRONG_CAUSES = [
 ] as const;
 export type WrongCause = (typeof WRONG_CAUSES)[number];
 
+export const PRACTICE_SOURCES = [
+  'tried',
+  'new',
+] as const;
+export type PracticeSource = (typeof PRACTICE_SOURCES)[number];
+
 export const PHOTO_KINDS = [
   'problem',
   'work',
@@ -356,6 +362,9 @@ export type StemExercise = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  wrongTries: number;
+  /** Why the wrong tries went wrong, the newest reason first. Each reason shows once. */
+  causes: Array<WrongCause>;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
   where: ExercisePlace;
@@ -373,6 +382,36 @@ export type StemExercise = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+};
+
+/** A number of a section that the user did not try yet. It has the ID that its first try gives it. */
+export type UntriedExercise = {
+  _id: string;
+  tries: 0;
+  where: ExercisePlace;
+  resourceTitle: string | null;
+  sectionName: string | null;
+  topics: Array<string>;
+  /** Null without a rating. The exercise then counts like 3. */
+  difficulty: Rating | null;
+  /** The weight of each subject. Null means even parts. */
+  shares: Record<string, number> | null;
+  unsure: boolean;
+  retired: boolean;
+  note: string;
+  /** What the problem says. Empty when the user did not write it. */
+  problem: string;
+  /** The photos, oldest first. */
+  photos: Array<StemPhoto>;
+};
+
+export type PracticeExercise = StemExercise | UntriedExercise;
+
+/** The exercises of a new practice, with the number of all that it can choose from. */
+export type PracticeList = {
+  tried: number;
+  untried: number;
+  exercises: Array<PracticeExercise>;
 };
 
 export type StemAttempt = {
@@ -399,6 +438,9 @@ export type StemExerciseDetail = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  wrongTries: number;
+  /** Why the wrong tries went wrong, the newest reason first. Each reason shows once. */
+  causes: Array<WrongCause>;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
   where: ExercisePlace;
@@ -427,6 +469,9 @@ export type AddedAttempt = {
   firstResult: AttemptResult;
   lastResult: AttemptResult;
   lastDate: string;
+  wrongTries: number;
+  /** Why the wrong tries went wrong, the newest reason first. Each reason shows once. */
+  causes: Array<WrongCause>;
   /** The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews. */
   dueOn: string | null;
   where: ExercisePlace;
@@ -843,6 +888,16 @@ export type LogsChange = {
 
 /** An answer on the review screen. Without `date`, it is now. */
 export type NewAttempt = {
+  result: AttemptResult;
+  seconds?: number | null;
+  /** Only a wrong try keeps it. */
+  cause?: WrongCause | null;
+  date?: string;
+};
+
+/** The first try of a number of a section, from a practice. */
+export type FirstAttempt = {
+  where: PlaceInput;
   result: AttemptResult;
   seconds?: number | null;
   /** Only a wrong try keeps it. */

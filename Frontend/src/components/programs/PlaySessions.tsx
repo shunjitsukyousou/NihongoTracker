@@ -1,39 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { NotebookPen, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SmallWindowButton from '../smallWindow/SmallWindowButton';
 import Button from '../ui/Button';
-import QuickLog from '../QuickLog';
-import type { IMediaDocument } from '../../types';
 import { CUSTOM_PROGRAM, discardPlaySessionFn, type IPlaySession } from '../../api/programsApi';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
+import { useOpenLog } from '../../hooks/useLogStart';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { playSessionStart } from '../../utils/logStart';
 import { titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { formatPlayTime } from '../../utils/playTime';
 import { LOG_SESSION } from '../../utils/smallWindow';
-import { sessionValues } from '../../utils/timeToLog';
 
 /** The play time that the focus tracker counted and the user did not log yet. */
 export default function PlaySessions({ sessions }: { sessions: IPlaySession[] }) {
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
-  const [logging, setLogging] = useState<IPlaySession | null>(null);
+  const openLog = useOpenLog();
 
   // The small window opens Home with the session that the user wants to log.
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const wanted = sessions.find(({ _id }) => _id === params.get(LOG_SESSION));
   useEffect(() => {
-    // The session changes while the form is open, and the form must not.
-    if (wanted) setLogging((open) => open ?? wanted);
-  }, [wanted]);
-  const closeLog = () => {
-    setLogging(null);
-    if (params.has(LOG_SESSION)) setParams({}, { replace: true });
-  };
+    // The way back must not open the form again.
+    if (wanted) openLog(playSessionStart(wanted), { replace: true });
+  }, [wanted, openLog]);
 
   const discard = useMutation({
     mutationFn: discardPlaySessionFn,
@@ -90,7 +85,7 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
               <SmallWindowButton />
             </>
           )}
-          <Button size="sm" variant="primary" onClick={() => setLogging(session)}>
+          <Button size="sm" variant="primary" onClick={() => openLog(playSessionStart(session))}>
             <NotebookPen className="size-4" />
             Log
           </Button>
@@ -107,17 +102,6 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
           </Button>
         </section>
       ))}
-      <QuickLog
-        open={logging !== null}
-        onClose={closeLog}
-        media={logging && logging.type !== CUSTOM_PROGRAM ? (logging.media as IMediaDocument) : undefined}
-        initialValues={logging ? sessionValues(logging) : undefined}
-        onLogged={async () => {
-          if (logging) await discardPlaySessionFn(logging._id).catch(() => undefined);
-          closeLog();
-          await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
-        }}
-      />
     </>
   );
 }

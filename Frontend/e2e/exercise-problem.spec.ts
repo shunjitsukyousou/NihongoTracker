@@ -81,3 +81,25 @@ test('adds a problem and photos in the log form', async ({ page, request }) => {
   expect(logs).toHaveLength(2);
   expect(logs[0].exercises).toMatchObject([{ problem: 'A box has 5 red balls.', photos: [{ kind: 'problem' }] }]);
 });
+
+test('shows the formulas of a problem and a note, also on a phone', async ({ page, request }) => {
+  const { id } = await addExercise(request);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/stem/exercises/${id}`);
+  const problem = page.getByRole('region', { name: 'Problem' });
+  await problem.getByRole('button', { name: 'Add text' }).click();
+  const dialog = page.getByRole('dialog');
+  const long = Array.from({ length: 12 }, (_, index) => `x_{${index}}^2`).join('+');
+  await dialog.getByRole('textbox', { name: 'Problem' }).fill(`Costs $5. Solve\n$\\frac{${long}}{2} = 1$ and\n$$${long} = 3$$`);
+  await expect(dialog.getByRole('group', { name: 'Preview' }).locator('.katex')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(problem.locator('.katex')).toHaveCount(2);
+  await expect(problem).toContainText('Costs $5. Solve');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await request.patch(`/api/stem/exercises/${id}`, { data: { note: 'Use $a^2$' } });
+  await page.goto('/stem/reviews');
+  await page.getByRole('button', { name: 'Start Book' }).click();
+  await expect(page.getByRole('article', { name: 'Review' }).locator('.katex')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

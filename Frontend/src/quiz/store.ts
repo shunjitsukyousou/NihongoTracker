@@ -1,16 +1,18 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { QuizReportInput } from '../api/quizApi';
+import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { newOperationId } from '../utils/operationId';
 import {
   answered,
   currentCard,
   isOver,
+  lastMissed,
   pausedRun,
   reportOf,
   resumedRun,
   rightCount,
   settled,
+  withRight,
   type Outcome,
   type QuizRun,
 } from './run';
@@ -20,7 +22,7 @@ export type QuizMessage = { id: string } & (
   | { kind: 'note'; text: string }
   | { kind: 'list' }
   | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; number: number; total: number }
-  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number }
+  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
 );
@@ -66,7 +68,8 @@ export const say = (channel: string, ...messages: NewMessage[]) =>
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
-    const { title, instructions, cards, answers } = run;
+    const { title, cards, answers } = run;
+    const { instructions = '' } = card;
     return [
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
     ];
@@ -113,6 +116,31 @@ export function setRunVisible(isVisible: boolean, now = Date.now()) {
     const run = isVisible ? resumedRun(state.run, now) : pausedRun(state.run, now);
     return run === state.run ? state : { run };
   });
+}
+
+/**
+ * Counts the last missed question as right: the one of the running quiz, or of the last report in the
+ * chat. The scores that the chat shows for this quiz change with it. Gives null when nothing is missed.
+ */
+export function countLastAsRight(channel: string): { answer: QuizAnswer; reportId: string | null } | null {
+  const { chats, run } = useQuizStore.getState();
+  const chat = chats[channel] ?? [];
+  const isRunning = run?.channel === channel;
+  const end = isRunning ? chat.length : chat.map(({ kind }) => kind).lastIndexOf('report');
+  const report = chat[end];
+  const answers = isRunning ? run.answers : report?.kind === 'report' ? report.report.answers : [];
+  const start = chat.slice(0, Math.max(0, end)).map(({ kind }) => kind).lastIndexOf('report') + 1;
+  const isStopped = !isRunning && chat.slice(start, end).some((message) => message.kind === 'result' && message.outcome === 'stopped');
+  const place = lastMissed(answers, isStopped);
+  if (place < 0) return null;
+  const corrected = withRight(answers, place);
+  const messages = chat.map((message, index): QuizMessage => {
+    if (index === end && message.kind === 'report') return { ...message, report: { ...message.report, answers: corrected } };
+    if (index < start || index > end || message.kind !== 'result' || message.done <= place) return message;
+    return { ...message, right: message.right + 1, isCorrected: message.isCorrected || message.done === place + 1 };
+  });
+  useQuizStore.setState({ chats: { ...chats, [channel]: messages }, ...(isRunning && { run: { ...run, answers: corrected } }) });
+  return { answer: answers[place], reportId: isRunning ? null : report.id };
 }
 
 export const setReportState = (channel: string, id: string, reportState: 'saving' | 'saved' | 'failed') =>

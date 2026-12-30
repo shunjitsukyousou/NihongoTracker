@@ -90,13 +90,56 @@ async fn refuses_decks_that_a_command_cannot_start() {
     for (field, value, expected) in [
         ("channel", json!("japanese"), "common.validationError"),
         ("title", json!(" "), "quiz.invalidTitle"),
-        ("cards", json!([]), "quiz.cardCount"),
+        ("cards", json!("駅"), "common.validationError"),
         ("cards", json!([{ "question": "駅", "answers": [" "] }]), "quiz.invalidCard"),
         ("cards", twice, "quiz.invalidCard"),
     ] {
         assert_eq!(code(&app, "POST", "/quiz/decks", with(field, value)).await, (400, expected.into()), "{field}");
     }
     assert_eq!(get(&app, "/quiz/decks").await, json!([]));
+}
+
+#[tokio::test]
+async fn puts_quizzes_inside_others() {
+    let app = new_server();
+    let make = |name: &str, parent: &Value, instructions: &str, questions: &[&str]| {
+        let cards: Vec<Value> = questions.iter().map(|question| json!({ "question": question, "answers": ["x"] })).collect();
+        json!({ "channel": "ja", "name": name, "title": name, "instructions": instructions, "parent": parent, "cards": cards })
+    };
+    let top = create(&app, make("geometry", &Value::Null, "Type the formula.", &[])).await;
+    let plane = create(&app, make("plane", &top["_id"], "", &["area"])).await;
+    let square = create(&app, make("square", &plane["_id"], "Type the side.", &["diagonal", "area"])).await;
+    let circle = create(&app, make("circle", &Value::Null, "", &["radius"])).await;
+    assert_eq!((&top["cards"], &square["parent"]), (&json!(0), &plane["_id"]));
+
+    let id = |deck: &Value| deck["_id"].as_str().unwrap().to_string();
+    let questions = |cards: Value| {
+        let mut found: Vec<String> = cards.as_array().unwrap().iter().map(|card| card["question"].as_str().unwrap().into()).collect();
+        found.sort();
+        found
+    };
+    let all = get(&app, &format!("/quiz/cards?deck={}", id(&top))).await;
+    let texts: Vec<_> = all.as_array().unwrap().iter().map(|card| (&card["question"], &card["deckId"], &card["instructions"])).collect();
+    assert_eq!(
+        texts,
+        [(&json!("area"), &plane["_id"], &json!("Type the formula.")), (&json!("diagonal"), &square["_id"], &json!("Type the side."))],
+        "the same card comes once, and a quiz without instructions has the ones above it"
+    );
+    let mixed = get(&app, &format!("/quiz/cards?deck={}&deck={}&deck={}", id(&square), id(&circle), id(&plane))).await;
+    assert_eq!(questions(mixed), ["area", "diagonal", "radius"], "a quiz inside another one of the mix counts once");
+    assert_eq!(code(&app, "GET", "/quiz/cards?deck=57e000000000000000000009", json!({})).await.0, 404);
+
+    let path = |deck: &Value| format!("/quiz/decks/{}", id(deck));
+    for parent in [&top, &square] {
+        let expected = (400, "quiz.parentInside".to_string());
+        assert_eq!(code(&app, "PATCH", &path(&top), json!({ "parent": parent["_id"] })).await, expected);
+    }
+    let mut other = make("other", &top["_id"], "", &[]);
+    other["channel"] = json!(MATH);
+    assert_eq!(code(&app, "POST", "/quiz/decks", other).await.0, 404, "a parent is in the same channel");
+
+    assert_eq!(call(&app, "DELETE", &path(&plane), json!({})).await.0, 204);
+    assert_eq!(get(&app, &path(&square)).await["parent"], top["_id"], "the quizzes of a deleted one move up");
 }
 
 #[tokio::test]
@@ -181,6 +224,26 @@ async fn file(app: &Router, path: &str) -> (String, Vec<u8>) {
     assert_eq!(answer.status(), 200);
     let kind = answer.headers()[header::CONTENT_TYPE].to_str().unwrap().to_string();
     (kind, answer.into_body().collect().await.unwrap().to_bytes().to_vec())
+}
+
+#[tokio::test]
+async fn counts_a_typo_as_right() {
+    let app = new_server();
+    let made = create(&app, deck("n5")).await;
+    let saved = finish(&app, report(&made, 1, &[("駅", false), ("後", false)])).await;
+    let path = format!("/quiz/reports/{}", saved["_id"].as_str().unwrap());
+    let (status, changed) = call(&app, "PATCH", &path, json!({ "right": [1] })).await;
+    assert_eq!((status, &changed["answers"][0]["right"], &changed["answers"][1]["right"]), (200, &json!(false), &json!(true)));
+    assert_eq!(changed["answers"][1]["typed"], "y", "the report keeps what the owner typed");
+    assert_eq!(get(&app, "/quiz/reports?channel=ja").await["reports"], json!([changed]));
+    let mistakes = get(&app, "/quiz/mistakes?channel=ja").await;
+    assert_eq!((mistakes.as_array().unwrap().len(), &mistakes[0]["question"]), (1, &json!("駅")));
+
+    for right in [json!([2]), json!([-1]), json!("1"), Value::Null] {
+        assert_eq!(call(&app, "PATCH", &path, json!({ "right": right })).await.0, 400, "{right}");
+    }
+    let expected = (404, "quiz.reportNotFound".to_string());
+    assert_eq!(code(&app, "PATCH", "/quiz/reports/57e000000000000000000009", json!({ "right": [0] })).await, expected);
 }
 
 #[tokio::test]

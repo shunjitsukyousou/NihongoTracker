@@ -159,6 +159,62 @@ fn ranges(tree: &Tree, section: &Section) -> BTreeMap<String, Pages> {
     ranges.filter(|(topic, _)| topics.contains(topic)).collect()
 }
 
+/// A section with numbered exercises, for the ones that the user did not try yet.
+pub struct Numbered<'a> {
+    pub resource: &'a Resource,
+    pub section: &'a Section,
+    /// The topics of the section. Without any, the ones of its chapter.
+    pub topics: Vec<&'a str>,
+    ranges: BTreeMap<String, Pages>,
+}
+
+impl<'a> Numbered<'a> {
+    /// The numbers of the exercises. Without a count, only the ranges say which numbers exist.
+    pub fn numbers(&self) -> impl Iterator<Item = i64> + '_ {
+        let count = self.section.exercise_count;
+        let last = count.or_else(|| self.ranges.values().map(|range| range.to).max()).unwrap_or(0).min(exercises::MAX_NUMBER);
+        (1..=last).filter(move |number| count.is_some() || self.ranges.values().any(|range| is_inside(range, *number)))
+    }
+
+    /// The topics of one exercise. A topic with a range has only the numbers in it. `topicsOfNumber` of
+    /// the frontend has the same rule.
+    pub fn topics_of(&self, number: i64) -> Vec<&'a str> {
+        let has_number = |topic: &&str| self.ranges.get(*topic).is_none_or(|range| is_inside(range, number));
+        let own: Vec<&str> = self.topics.iter().copied().filter(has_number).collect();
+        if own.is_empty() { self.topics.clone() } else { own }
+    }
+}
+
+fn is_inside(range: &Pages, number: i64) -> bool {
+    (range.from..=range.to).contains(&number)
+}
+
+fn numbered_section<'a>(store: &'a Store, tree: &Tree<'a>, resource: &'a Resource, section: &'a Section) -> Numbered<'a> {
+    let mut topics = tree.of_record(&section.topics);
+    if topics.is_empty() {
+        let chapter = parent_of(store, section).and_then(|id| store.sections().get(id));
+        topics = chapter.map(|chapter| tree.of_record(&chapter.topics)).unwrap_or_default();
+    }
+    Numbered { resource, section, topics, ranges: ranges(tree, section) }
+}
+
+/// The sections of all resources that the user did not drop. The active resources come first, and then
+/// the order of the book.
+pub fn numbered<'a>(store: &'a Store, tree: &Tree<'a>) -> Vec<Numbered<'a>> {
+    let mut resources: Vec<&Resource> = store.resources().values().filter(|resource| !resource.deleted && resource.status != DROPPED).collect();
+    resources.sort_by_key(|resource| (resource.status != ACTIVE, &resource.id));
+    let sections = resources.into_iter().flat_map(|resource| lowest(store, &resource.id).into_iter().map(move |section| (resource, section)));
+    sections.map(|(resource, section)| numbered_section(store, tree, resource, section)).collect()
+}
+
+/// The topics of a number in a section, for a new exercise.
+pub fn topics_of_number(store: &Store, id: &str, number: i64) -> Result<Vec<String>> {
+    let section = find_section(store, id)?;
+    let tree = Tree::new(store.topics());
+    let numbered = numbered_section(store, &tree, find(store, &section.resource_id)?, section);
+    Ok(numbered.topics_of(number).into_iter().map(String::from).collect())
+}
+
 fn section_view(store: &Store, tree: &Tree, tried: &[Tried], section: &Section) -> SectionView {
     let logs = store.logs().values().filter(|log| log.sections.contains(&section.id));
     let own: Vec<&Tried> =

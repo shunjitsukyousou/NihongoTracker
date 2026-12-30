@@ -28,6 +28,7 @@ cargo clippy --all-targets
 | `matching.rs` | The skills that the names of sections suggest, with its cases in `matching.cases.txt` |
 | `mastery.rs` | The rule for the state of a skill, with its cases in `mastery.cases.txt` |
 | `path.rs` | The targets of the user, and the next skills on the way to them |
+| `practice.rs` | The exercises of a practice, from the topics that the user chooses |
 | `topics.rs` | The topic tree |
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
@@ -200,12 +201,13 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/logs/deleted` | `GET`: the logs that this computer deleted in the last 30 days |
 | `/logs/deleted/restore` | `POST` with `ids`. The logs come back with their tries and the status of their sections |
 | `/logs/{id}` | `GET`, `PATCH`, `DELETE` |
-| `/exercises` | `GET` with `resource`, `section` (or `none`), and `topic` |
+| `/exercises` | `GET` with `resource`, `section` (or `none`), `topic`, `wrong=true` (only with a wrong try), and `cause` (or `none`). `POST` adds the first try of a number of a section without a log, with an optional `Idempotency-Key`. The exercise gets the topics of the section |
 | `/exercises/{id}` | `GET` with the attempts, `PATCH`, `DELETE` |
 | `/exercises/{id}/photos` | `POST` with the file as the body (JPEG, PNG, or WebP, at most 8 MB), `kind` (`problem` or `work`), and an optional `Idempotency-Key` |
 | `/photos/{id}` | `DELETE` |
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
+| `/practice` | `GET` with exercises of `topics` (IDs with commas between them). `count` is at most 50, and `source` is `tried` or `new`. The answer has another choice each time |
 | `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
 | `/export/logs`, `/export/tries`, `/export/resources` | `GET`, as CSV |
 | `/insights` | `GET` |

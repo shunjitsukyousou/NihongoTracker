@@ -244,8 +244,7 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
     }
   >(`logs`, logData, key ? { headers: { 'Idempotency-Key': key } } : undefined);
   // Celebrate/reveal here rather than per-caller so every log entry point
-  // (log screen, quick log, playlist batches) gets
-  // the full feedback sequence.
+  // (log screen, playlist batches) gets the full feedback sequence.
   celebrateLog(data?.celebration);
   offerFinishCard(data?.justFinished, data.type, data.mediaId, logLanguage(data));
   checkRewards();

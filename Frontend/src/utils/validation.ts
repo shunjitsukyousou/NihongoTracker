@@ -15,9 +15,12 @@ export const validateLogData = (
     readChars: number;
     readPages: number;
   },
-  touched: Record<string, boolean> = {}
+  touched: Record<string, boolean> = {},
+  /** A measured time can be longer than a day. */
+  measuredMinutes = 0
 ): ValidationResult => {
   const errors: Record<string, string> = {};
+  const maxMinutes = Math.max(1440, measuredMinutes);
 
   if (touched.type && !logData.type) {
     errors.type = 'Please select a log type';
@@ -44,7 +47,7 @@ export const validateLogData = (
     const totalMinutes = logData.hours * 60 + logData.minutes;
     if (totalMinutes <= 0) {
       errors.time = 'Please enter the movie duration (must be greater than 0)';
-    } else if (totalMinutes > 1440) {
+    } else if (totalMinutes > maxMinutes) {
       errors.time = 'Movie duration seems unreasonably high (max: 1000 minutes)';
     }
   }
@@ -57,7 +60,7 @@ export const validateLogData = (
   ) {
     if (totalMinutes <= 0) {
       errors.time = 'Please enter the time spent (must be greater than 0)';
-    } else if (totalMinutes > 1440) {
+    } else if (totalMinutes > maxMinutes) {
       errors.time = 'Time seems unreasonably high (max: 24 hours)';
     }
   }
@@ -70,12 +73,7 @@ export const validateLogData = (
     errors.time = 'Please enter the time spent (must be greater than 0)';
   }
 
-  if (
-    logData.type === 'reading' ||
-    logData.type === 'light-novel' ||
-    logData.type === 'vn' ||
-    logData.type === 'game'
-  ) {
+  if (logData.type === 'vn' || logData.type === 'game') {
     if (
       (touched.chars || touched.hours || touched.minutes) &&
       logData.readChars <= 0 &&
@@ -85,7 +83,7 @@ export const validateLogData = (
     }
   }
 
-  if (logData.type === 'manga') {
+  if (logData.type === 'manga' || logData.type === 'reading' || logData.type === 'light-novel') {
     if (
       (touched.pages || touched.chars || touched.hours || touched.minutes) &&
       logData.readPages <= 0 &&
@@ -102,79 +100,6 @@ export const validateLogData = (
 
   if (touched.pages && logData.readPages > 10000) {
     errors.pages = 'Page count seems unreasonably high (max: 10,000)';
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-};
-
-export const validateQuickLogData = (logData: {
-  type: ILog['type'] | null;
-  description: string;
-  episodes: number;
-  chars: number;
-  pages: number;
-  hours: number;
-  minutes: number;
-}): ValidationResult => {
-  const errors: Record<string, string> = {};
-
-  if (!logData.type) {
-    errors.type = 'Please select a log type';
-  }
-
-  if (!logData.description.trim()) {
-    errors.description = 'Please enter a description';
-  }
-
-  const totalMinutes = logData.hours * 60 + logData.minutes;
-  const hasActivity =
-    logData.episodes > 0 ||
-    logData.chars > 0 ||
-    logData.pages > 0 ||
-    totalMinutes > 0;
-
-  if (logData.type === 'anime' && logData.episodes <= 0) {
-    errors.episodes = 'Please enter the number of episodes watched';
-  }
-
-  if (
-    ['video', 'audio', 'anki'].includes(logData.type || '') &&
-    totalMinutes <= 0
-  ) {
-    errors.time = 'Please enter the time spent';
-  }
-
-  if (
-    logData.type === 'manga' &&
-    logData.pages <= 0 &&
-    logData.chars <= 0 &&
-    totalMinutes <= 0
-  ) {
-    errors.activity = 'Please enter pages read, characters read, or time spent';
-  }
-
-  if (
-    (logData.type === 'reading' || logData.type === 'light-novel') &&
-    logData.pages <= 0 &&
-    logData.chars <= 0 &&
-    totalMinutes <= 0
-  ) {
-    errors.activity = 'Please enter pages read, characters read, or time spent';
-  }
-
-  if (logData.type === 'vn' && logData.chars <= 0 && totalMinutes <= 0) {
-    errors.activity = 'Please enter characters read or time spent';
-  }
-
-  if (logData.type === 'game' && logData.chars <= 0 && totalMinutes <= 0) {
-    errors.activity = 'Please enter characters read or time spent';
-  }
-
-  if (logData.type && !hasActivity) {
-    errors.activity = 'Please log some progress before submitting';
   }
 
   return {

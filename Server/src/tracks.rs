@@ -32,8 +32,8 @@ pub fn new_track(pass: i64) -> Value {
 /// The language of a record that names none: the one of the oldest log in its pass. A pass without a log
 /// has the language of the pass before it.
 fn language_of_logs<'a>(pass: i64, logs: &[&'a Log]) -> Option<&'a str> {
-    let current = logs.iter().filter(|log| log.pass() >= pass).min_by_key(|log| (log.date, &log.id));
-    current.or_else(|| logs.iter().max_by_key(|log| (log.date, &log.id))).map(|log| languages::of_log(log))
+    let current = logs.iter().filter(|log| log.pass() >= pass).min_by_key(|log| log.place_in_time());
+    current.or_else(|| logs.iter().max_by_key(|log| log.place_in_time())).map(|log| languages::of_log(log))
 }
 
 /// A record with its language and with a track for each language of its logs. Logs from before the tracks
@@ -130,7 +130,7 @@ pub fn settle(status: &mut Value, logs: &[&Log]) {
     let rank = |code: &String| {
         let track = if *code == active { &*status } else { &status["tracks"][code] };
         let of_track = logs.iter().filter(|log| languages::of_log(log) == code);
-        (track["status"] == "in_progress", of_track.map(|log| log.date).max(), *code == active)
+        (track["status"] == "in_progress", of_track.map(|log| log.place_in_time()).max(), *code == active)
     };
     if let Some(best) = codes.iter().max_by_key(|code| rank(code)).cloned() {
         turn(status, &best);

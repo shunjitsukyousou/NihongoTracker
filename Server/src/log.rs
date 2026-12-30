@@ -252,6 +252,16 @@ pub fn positive(value: Option<f64>) -> Option<f64> {
 }
 
 impl Log {
+    /// The date of the activity. `date` of a log without a known one is only the moment of its save.
+    pub fn known_date(&self) -> Option<DateTime<Utc>> {
+        (!self.unknown_date).then_some(self.date)
+    }
+
+    /// Orders logs from the oldest to the newest. The ones without a known date count as the oldest.
+    pub fn place_in_time(&self) -> (Option<DateTime<Utc>>, DateTime<Utc>, &str) {
+        (self.known_date(), self.date, &self.id)
+    }
+
     pub fn pass(&self) -> i64 {
         self.later_pass.unwrap_or(1)
     }

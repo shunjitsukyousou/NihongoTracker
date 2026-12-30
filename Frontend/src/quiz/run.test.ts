@@ -5,7 +5,7 @@ import { answered, currentCard, isOver, pausedRun, pickCards, questionMs, report
 const cards = ['駅', '後', '電車', '友達', '天気', '学生'].map((question) => ({
   deckId: 'd', question, answers: ['えき'], note: '',
 }));
-const start = () => startRun({ id: 'r', channel: 'ja', title: 'N5', instructions: '', rule: 'ja', cards }, 1000);
+const start = () => startRun({ id: 'r', channel: 'ja', title: 'N5', rule: 'ja', cards }, 1000);
 
 describe('a run', () => {
   it('shows the next question at the moment of the answer', () => {
@@ -67,9 +67,9 @@ it('picks each card at most once', () => {
 it('reads commands', () => {
   expect(readCommand('えき')).toBeNull();
   expect(readCommand('!quiz')).toEqual({ kind: 'list' });
-  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', name: 'n5', count: null });
-  expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', name: 'n5', count: 20 });
-  expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', name: 'mistakes', count: null });
+  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', names: ['n5'], count: null });
+  expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', names: ['n5'], count: 20 });
+  expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', names: ['mistakes'], count: null });
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });
   expect(readCommand('!quiz n5 conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });

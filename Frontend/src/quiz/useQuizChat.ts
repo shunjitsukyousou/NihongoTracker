@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   addQuizReportFn,
-  getQuizDeckFn,
+  countAsRightFn,
+  getQuizCardsFn,
   getQuizMistakesFn,
   quizKeys,
   type QuizDeck,
@@ -17,6 +18,7 @@ import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type RunCard
 import {
   answerQuestion,
   beginRun,
+  countLastAsRight,
   endQuestion,
   say,
   setReportState,
@@ -27,6 +29,12 @@ import {
 
 /** The server takes no longer title. */
 const MAX_TITLE = 60;
+
+/** The title of a mix, such as "Square + Circle". */
+function mixTitle(decks: QuizDeck[]) {
+  const title = decks.map((deck) => deck.title).join(' + ');
+  return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 3)}...` : title;
+}
 
 const NO_MESSAGES: QuizMessage[] = [];
 
@@ -75,7 +83,10 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     async (id: string, report: QuizReportInput) => {
       setReportState(report.channel, id, 'saving');
       try {
-        await addQuizReportFn(report, id);
+        const saved = await addQuizReportFn(report, id);
+        // The same key gives the report of the first save, which does not have a later correction.
+        const right = report.answers.flatMap((answer, place) => (answer.right && !saved.answers[place]?.right ? [place] : []));
+        if (right.length) await countAsRightFn(saved._id, right);
         setReportState(report.channel, id, 'saved');
         void queryClient.invalidateQueries({ queryKey: quizKeys.results });
       } catch {
@@ -85,8 +96,8 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     [queryClient],
   );
 
-  /** Saves the report when the last action ended the quiz. */
-  const saveNewReport = useCallback(
+  /** Saves the report with this ID, when the chat has it. */
+  const saveReport = useCallback(
     (id: string | undefined) => {
       const message = useQuizStore.getState().chats[channel.id]?.find((entry) => entry.id === id);
       if (message?.kind === 'report') void save(message.id, message.report);
@@ -99,24 +110,28 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     if (!run) return undefined;
     const { id } = run;
     return useQuizStore.subscribe((state, before) => {
-      if (before.run?.id === id && state.run?.id !== id) saveNewReport(id);
+      if (before.run?.id === id && state.run?.id !== id) saveReport(id);
     });
-  }, [run, saveNewReport]);
+  }, [run, saveReport]);
 
   const note = (text: string) => say(channel.id, { kind: 'note', text });
 
-  const start = async (name: string, count: number | null) => {
+  const start = async (names: string[], count: number | null) => {
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
-    const deck = decks.find((entry) => entry.channel === channel.id && entry.name === name);
-    if (!deck && name !== MISTAKES) return note(`#${channel.name} has no quiz with the name ${name}. Type !quiz for the list.`);
+    const isMistakes = names.length === 1 && names[0] === MISTAKES;
+    const chosen = names.flatMap((name) => decks.filter((deck) => deck.channel === channel.id && deck.name === name));
+    const unknown = names.find((name) => !chosen.some((deck) => deck.name === name));
+    if (unknown && !isMistakes) {
+      if (unknown === MISTAKES) return note('The mistakes cannot be part of a mix. Type !quiz mistakes for them.');
+      return note(`#${channel.name} has no quiz with the name ${unknown}. Type !quiz for the list.`);
+    }
     setIsLoading(true);
     try {
-      let quiz = { title: `Mistakes in #${channel.name}`.slice(0, MAX_TITLE), instructions: '' };
+      const title = isMistakes ? `Mistakes in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       let cards: RunCard[];
-      if (deck) {
-        const full = await getQuizDeckFn(deck._id);
-        quiz = full;
-        cards = pickCards(full.cards, count).map((card) => ({ ...card, deckId: full._id }));
+      if (!isMistakes) {
+        cards = pickCards(await getQuizCardsFn(chosen.map(({ _id }) => _id)), count);
+        if (!cards.length) return note(`${title} has no cards yet.`);
       } else {
         // The list has the most missed cards first, so the number takes them before the mix.
         const missed = await getQuizMistakesFn(channel.id);
@@ -127,13 +142,21 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      const { title, instructions } = quiz;
-      beginRun(startRun({ id: newOperationId(), channel: channel.id, title, instructions, rule: channel.rule, cards }, Date.now()));
+      beginRun(startRun({ id: newOperationId(), channel: channel.id, title, rule: channel.rule, cards }, Date.now()));
     } catch (error) {
       note(getApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
+    return undefined;
+  };
+
+  const countAsRight = () => {
+    const corrected = countLastAsRight(channel.id);
+    if (!corrected) return note('No missed question to count as right.');
+    const { answer, reportId } = corrected;
+    note(`Counted as right: ${answer.answer}`);
+    if (reportId) saveReport(reportId);
     return undefined;
   };
 
@@ -157,8 +180,9 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     }
     say(channel.id, { kind: 'user', text });
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
-    if (command.kind === 'start') return void start(command.name, command.count);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !mistakes, or !reports.`);
+    if (command.kind === 'right') return countAsRight();
+    if (command.kind === 'start') return void start(command.names, command.count);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 

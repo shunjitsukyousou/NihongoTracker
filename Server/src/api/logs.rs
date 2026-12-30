@@ -85,6 +85,8 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     let mut logs: Vec<&Log> = store
         .logs()
         .filter(|log| types.is_empty() || types.contains(&log.kind.as_str()))
+        // A log without a known date is in no period.
+        .filter(|log| (start.is_none() && end.is_none()) || !log.unknown_date)
         .filter(|log| start.is_none_or(|start| log.date >= start) && end.is_none_or(|end| log.date <= end))
         .filter(|log| text.as_ref().is_none_or(|text| text.is_in(&log.description) || title_matches(log, text)))
         .filter(|log| title.as_ref().is_none_or(|title| title_matches(log, title)))
@@ -159,7 +161,7 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
             *episodes.entry((&log.kind, id, languages::of_log(log))).or_default() += log.episodes.unwrap_or(0.0);
         }
         let best = newest.entry((id, languages::of_log(log))).or_insert(log);
-        if (log.date, &log.id) > (best.date, &best.id) {
+        if log.place_in_time() > best.place_in_time() {
             *best = log;
         }
     }
@@ -168,7 +170,7 @@ pub async fn recent(State(app): State<App>, Path(name): Path<String>, RawQuery(q
         .filter(|log| !hidden.iter().any(|id| id.as_str() == log.media_id.as_deref()))
         .filter(|log| !passes.is_completed(log))
         .collect();
-    logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
+    logs.sort_by(|a, b| b.place_in_time().cmp(&a.place_in_time()));
     let logs = logs.into_iter().take(limit).map(|log| {
         let mut body = present(&store, log, None)?;
         body["isAdult"] = json!(body["media"]["isAdult"].as_bool().unwrap_or(false));
@@ -714,7 +716,10 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
             }
             "date" => {
                 let date = read_date(updates)?.ok_or_else(invalid)?;
-                patch.push(Box::new(move |log| log.move_to(date)));
+                patch.push(Box::new(move |log| {
+                    log.move_to(date);
+                    log.unknown_date = false;
+                }));
                 continue;
             }
             "dayOnly" => {

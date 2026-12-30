@@ -36,10 +36,10 @@ fn counts(goal: &Value, log: &Log) -> bool {
         && goal["language"].as_str().is_none_or(|language| language == languages::of_log(log))
 }
 
-/// The amounts of all logs of a period.
+/// The amounts of all logs of a period. A log without a known date is in no period.
 fn totals(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>) -> [f64; 4] {
     let mut sums = [0.0; 4];
-    for log in store.logs().filter(|log| log.date >= from && log.date < to) {
+    for log in store.logs().filter(|log| !log.unknown_date && log.date >= from && log.date < to) {
         for (sum, amount) in sums.iter_mut().zip(amounts(store, log)) {
             *sum += amount;
         }
@@ -60,11 +60,11 @@ fn finishes<'a>(store: &'a Store, goal: &'a Value) -> impl Iterator<Item = DateT
         .flat_map(|title| title.dates)
 }
 
-/// Each amount that a goal counts, with its date.
+/// Each amount that a goal counts, with its date. An amount without a known date counts for no goal.
 pub fn entries<'a>(store: &'a Store, goal: &'a Value) -> Box<dyn Iterator<Item = (DateTime<Utc>, f64)> + 'a> {
     match metric(goal) {
         Some(metric) => {
-            let logs = store.logs().filter(|log| counts(goal, log));
+            let logs = store.logs().filter(|log| !log.unknown_date && counts(goal, log));
             Box::new(logs.map(move |log| (log.date, amounts(store, log)[metric])))
         }
         None => Box::new(finishes(store, goal).map(|date| (date, 1.0))),

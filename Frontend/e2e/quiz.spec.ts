@@ -163,7 +163,7 @@ test('edits a quiz, reads a file of Kotoba, and deletes the quiz', async ({ page
   });
   await expect(form.getByRole('textbox', { name: /^Cards/ })).toHaveValue('後, あと; のち, After\n前, まえ');
   await form.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('station, 2 cards')).toBeVisible();
+  await expect(page.getByText('2 cards', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Actions for Station words' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -306,4 +306,140 @@ test('fits a phone, with the field above the bar', async ({ page, request }) => 
     const box = (await tab.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
+});
+
+test('puts quizzes inside others and mixes them', async ({ page, request }) => {
+  const add = async (title: string, parent: string | null, cards: object[]) => {
+    const data = { channel: 'ja', name: title.toLowerCase(), title, instructions: parent ? '' : 'Type the reading.', parent, cards };
+    return (await (await request.post('/api/quiz/decks', { data })).json())._id as string;
+  };
+  const words = await add('Words', null, []);
+  const travel = await add('Travel', words, [card('旅', 'たび')]);
+  await add('Trains', travel, [card('駅', 'えき'), card('電車', 'でんしゃ')]);
+  await add('Weather', null, [card('雨', 'あめ')]);
+
+  await page.goto('/quiz');
+  const list = chat(page).getByRole('listitem').first();
+  await expect(list.getByText('3 cards in 2 quizzes')).toBeVisible();
+  await list.getByRole('checkbox', { name: 'Mix Weather' }).check();
+  await list.getByRole('button', { name: 'Open Words' }).click();
+  await list.getByRole('button', { name: 'Open Travel' }).click();
+  await expect(list.getByRole('navigation', { name: 'Place' })).toContainText('AllWordsTravel');
+  await list.getByRole('checkbox', { name: 'Mix Trains' }).check();
+  await list.getByRole('button', { name: 'Start mix' }).click();
+  await expect(chat(page).getByText('!quiz weather+trains')).toBeVisible();
+  await expect(chat(page).getByText('Weather + Trains')).toBeVisible();
+  await expect(chat(page).getByText('1 of 3')).toBeVisible();
+  await send(page, 'stop');
+
+  // The field completes the names.
+  await field(page).fill('!quiz trains+trav');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await field(page).press('Tab');
+  await expect(field(page)).toHaveValue('!quiz trains+travel');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await field(page).press('Enter');
+  await expect(lastNumber(page, 3), 'a quiz has the cards of the ones in it, once').toContainText('1 of 3');
+  await send(page, 'stop');
+
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Mix Words' }).check();
+  await page.getByRole('button', { name: 'Open Words' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Mix Travel' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Mix Travel' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Actions for Travel' }).click();
+  await page.getByRole('menuitem', { name: 'Add a quiz inside' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  await expect(form.getByText('Words › Travel')).toBeVisible();
+  await form.getByRole('button', { name: 'Choose another place' }).click();
+  await form.getByLabel('Inside').fill('trav');
+  await form.getByLabel('Inside').press('Enter');
+  await expect(form.getByText('Words › Travel')).toBeVisible();
+  await form.getByLabel('Name').fill('hotel');
+  await form.getByLabel('Title').fill('Hotel');
+  await form.getByRole('textbox', { name: /^Cards/ }).fill('宿, やど');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('4 cards in 2 quizzes')).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for Travel' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Mix Hotel' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Mix Trains' })).toBeVisible();
+});
+
+test('shows thousands of quizzes in pages, and finds one', async ({ page }) => {
+  const decks = Array.from({ length: 3000 }, (_, index) => ({
+    _id: String(index).padStart(24, '0'), channel: 'ja', name: `word-${index}`, title: `Word ${index}`, instructions: '', cards: 3,
+    parent: index < 20 ? null : String(index % 20).padStart(24, '0'), createdAt: '', updatedAt: '',
+  }));
+  await page.route('**/api/quiz/decks', (route) => route.fulfill({ json: decks }));
+  await page.goto('/quiz?tab=quizzes');
+  await expect(page.getByRole('checkbox')).toHaveCount(20);
+  await page.getByRole('button', { name: 'Open Word 7', exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(25);
+  await expect(page.getByText('1 to 25 of 149')).toBeVisible();
+  await page.getByRole('button', { name: 'Next quizzes' }).click();
+  await expect(page.getByText('26 to 50 of 149')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search the quizzes' }).fill('word-2987');
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByText('Word 7, 3 cards')).toBeVisible();
+});
+
+test('shows formulas, and takes them from a keyboard', async ({ page }) => {
+  const subjects = await (await page.request.get('/api/stem/topics')).json();
+  expect(JSON.stringify(subjects)).toContain('Math');
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
+  await form.getByLabel('Name').fill('triangle');
+  await form.getByLabel('Title').fill('Triangle');
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await cards.fill('Area for the side $a$, $\\frac{\\sqrt{3}}{4}a^2$, From $f(a, b)$');
+  await cards.press('End');
+  const preview = form.getByRole('group', { name: 'Preview' });
+  await expect(preview.locator('.katex')).toHaveCount(3);
+  await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  const input = page.getByRole('textbox', { name: 'Message #math' });
+  await input.fill('!quiz triangle');
+  await input.press('Enter');
+  await expect(chat(page).locator('.katex')).toHaveCount(1);
+  await input.fill('sqrt(3)/4 a^2');
+  await input.press('Enter');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+  await expect(chat(page).locator('.katex')).toHaveCount(3);
+  expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(({ family, status }) => family.includes('KaTeX') && status === 'loaded')))).toBe(true);
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.locator('.katex')).toHaveCount(3);
+});
+
+test('counts a typo as right, also after the end of the quiz', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(page.getByText('Only a typo? Type !right')).toBeVisible();
+  await send(page, '!right');
+  await expect(chat(page).getByText('Counted as right', { exact: true })).toBeVisible();
+  await expect(chat(page).getByText('1 of 1', { exact: true })).toBeVisible();
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await send(page, '!r');
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+  const answers = async () => (await (await request.get('/api/quiz/reports?channel=ja')).json()).reports[0].answers;
+  await expect.poll(async () => (await answers()).map(({ right }: { right: boolean }) => right)).toEqual([true, true]);
+  await send(page, '!right');
+  await expect(chat(page).getByText('No missed question to count as right.')).toBeVisible();
+
+  await send(page, '!quiz station');
+  await send(page, 'stop');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByRole('button', { name: 'Count as right' }).click();
+  await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
 });

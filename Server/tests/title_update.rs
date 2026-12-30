@@ -20,7 +20,7 @@ async fn shows_the_differences_and_saves_them() {
     let (sources, config) = Sources::start().await;
     let state = app_with(Store::in_memory().unwrap(), config, Catalogue::in_memory());
     let app = router(state.clone(), None);
-    let log = add(&app, json!({ "type": "anime", "episodes": 4, "mediaId": "1" })).await;
+    add(&app, json!({ "type": "anime", "episodes": 4, "mediaId": "1" })).await;
     let set_old = |episodes: i64| {
         let mut store = state.store();
         let mut title = store.title("1", "anime").unwrap().clone();
@@ -30,7 +30,7 @@ async fn shows_the_differences_and_saves_them() {
     set_old(12);
     call(&app, "PUT", "/media/anime/1/nicknames", json!({ "nicknames": ["neko"] })).await;
     let status = async || get(&app, "/media/anime/1?username=learner").await["mediaStatus"].clone();
-    call(&app, "PATCH", &format!("/logs/{}", log["_id"].as_str().unwrap()), json!({ "episodes": 4 })).await;
+    call(&app, "POST", "/users/media/status", json!({ "type": "anime", "mediaId": "1", "status": "in_progress" })).await;
     assert_eq!(status().await, "in_progress");
     sources.all();
 

@@ -1,0 +1,209 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
+import Button from '../../components/ui/Button';
+import { plural } from '../../utils/plural';
+import { cardCount, isWithin, nodesAbove, pathText, searchDecks, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
+
+interface DeckBrowserProps {
+  index: DeckIndex;
+  /** The quizzes on one page. */
+  pageSize: number;
+  /** Starts one quiz, or a mix such as "square+circle". */
+  onStart: (names: string) => void;
+  /** The menu of a quiz. */
+  renderMenu?: (node: DeckNode) => ReactNode;
+}
+
+/**
+ * The quizzes of a channel, one level at a time, because there can be thousands. The search finds
+ * them on all levels. The mix stays while the owner opens other levels.
+ */
+export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: DeckBrowserProps) {
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const [mixIds, setMixIds] = useState<string[]>([]);
+
+  // A quiz can be deleted or moved while the list is open.
+  const place = placeId ? index.byId.get(placeId) : undefined;
+  const mix = mixIds.flatMap((id) => index.byId.get(id) ?? []);
+  const isSearch = Boolean(query.trim());
+  const nodes = useMemo(
+    () => (isSearch ? searchDecks(index, query) : (place?.children ?? index.tops)),
+    [index, isSearch, query, place],
+  );
+  const lastPage = Math.max(0, Math.ceil(nodes.length / pageSize) - 1);
+  const first = Math.min(page, lastPage) * pageSize;
+  const shown = nodes.slice(first, first + pageSize);
+
+  const open = (node: DeckNode | null) => {
+    setPlaceId(node?.deck._id ?? null);
+    setQuery('');
+    setPage(0);
+  };
+  const toggle = (node: DeckNode) => setMixIds(toggleInMix(mix, node).map(({ deck }) => deck._id));
+  const startButton = ({ deck }: DeckNode) => (
+    <Button size="sm" shape="square" aria-label={`Start ${deck.title}`} title={`!quiz ${deck.name}`} onClick={() => onStart(deck.name)}>
+      <Play className="h-4 w-4" />
+    </Button>
+  );
+
+  return (
+    <div>
+      {index.byId.size > pageSize && (
+        <label className="input input-sm mb-2 w-full focus-within:input-primary">
+          <Search className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search the quizzes"
+            placeholder={`Search ${index.byId.size.toLocaleString()} quizzes`}
+            autoComplete="off"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+      )}
+      {place && !isSearch && (
+        <div className="flex items-center gap-2 border-b border-base-content/10 pb-2">
+          <nav aria-label="Place" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-sm">
+            <button type="button" className="link link-hover" onClick={() => open(null)}>
+              All
+            </button>
+            {nodesAbove(place).map((node) => (
+              <span key={node.deck._id} className="flex min-w-0 items-center gap-1">
+                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <button type="button" className="link link-hover text-left break-words" onClick={() => open(node)}>
+                  {node.deck.title}
+                </button>
+              </span>
+            ))}
+            <span className="flex min-w-0 items-center gap-1 font-semibold" aria-current="page">
+              <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {place.deck.title}
+            </span>
+          </nav>
+          <span className="shrink-0 text-xs text-base-content/70">{cardCount(place.cards)}</span>
+          {startButton(place)}
+          {renderMenu?.(place)}
+        </div>
+      )}
+      {!shown.length && (
+        <p className="py-6 text-center text-base-content/70">{isSearch ? 'No quiz with these words.' : 'No quizzes in this one.'}</p>
+      )}
+      <ul className="divide-y divide-base-content/10">
+        {shown.map((node) => {
+          const { deck, children, cards, quizzes } = node;
+          const isOwn = mix.some((other) => other.deck._id === deck._id);
+          const isCovered = !isOwn && mix.some((other) => isWithin(node, other.deck._id));
+          const path = isSearch ? pathText(nodesAbove(node)) : '';
+          const count = quizzes ? `${cardCount(cards)} in ${quizzes.toLocaleString()} ${plural(quizzes, 'quiz', 'quizzes')}` : cardCount(cards);
+          const text = (
+            <span className="min-w-0 flex-1">
+              <span className="block break-words">{deck.title}</span>
+              <span className="block text-xs break-words text-base-content/70">
+                {path && `${path}, `}
+                {count}
+              </span>
+            </span>
+          );
+          return (
+            <li key={deck._id} className="flex min-h-12 items-center gap-3 py-1">
+              {index.byId.size > 1 && (
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-primary checkbox-sm shrink-0"
+                  aria-label={`Mix ${deck.title}`}
+                  checked={isOwn || isCovered}
+                  disabled={isCovered}
+                  onChange={() => toggle(node)}
+                />
+              )}
+              {children.length ? (
+                <button
+                  type="button"
+                  aria-label={`Open ${deck.title}`}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-field py-0.5 text-left hover:bg-base-content/5"
+                  onClick={() => open(node)}
+                >
+                  {text}
+                  <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+                </button>
+              ) : (
+                text
+              )}
+              {startButton(node)}
+              {renderMenu?.(node)}
+            </li>
+          );
+        })}
+      </ul>
+      {nodes.length > pageSize && (
+        <div className="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+          <span className="text-sm text-base-content/70" role="status">
+            {(first + 1).toLocaleString()} to {(first + shown.length).toLocaleString()} of {nodes.length.toLocaleString()}
+          </span>
+          <div className="join">
+            <button
+              type="button"
+              className="join-item btn btn-sm"
+              aria-label="Previous quizzes"
+              disabled={!first}
+              onClick={() => setPage(first / pageSize - 1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              className="join-item btn btn-sm"
+              aria-label="Next quizzes"
+              disabled={first + pageSize >= nodes.length}
+              onClick={() => setPage(first / pageSize + 1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+      {mix.length > 0 && (
+        <section aria-label="Mix" className="sticky bottom-2 z-10 mt-2 rounded-box border border-primary bg-base-200 p-3">
+          <ul className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
+            {mix.map((node) => (
+              <li key={node.deck._id}>
+                <button
+                  type="button"
+                  className="badge h-auto min-h-6 cursor-pointer gap-1 badge-soft badge-primary"
+                  aria-label={`Take ${node.deck.title} out of the mix`}
+                  title={pathText([...nodesAbove(node), node])}
+                  onClick={() => toggle(node)}
+                >
+                  {node.deck.name}
+                  <X className="h-3 w-3 shrink-0" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setMixIds([]);
+                onStart(mix.map(({ deck }) => deck.name).join('+'));
+              }}
+            >
+              <Play className="h-4 w-4" />
+              Start mix
+            </Button>
+            <Button size="sm" appearance="ghost" onClick={() => setMixIds([])}>
+              Clear
+            </Button>
+            <span className="text-sm text-base-content/70">{cardCount(mix.reduce((sum, { cards }) => sum + cards, 0))}</span>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

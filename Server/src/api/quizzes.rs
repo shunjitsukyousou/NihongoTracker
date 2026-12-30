@@ -24,6 +24,13 @@ pub async fn deck(State(app): State<App>, Path(id): Path<String>) -> Result<Json
     Ok(Json(deck))
 }
 
+/// The cards of one quiz: `?deck=<id>`, once for each deck of a mix.
+pub async fn cards(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let decks: Vec<&str> = params.all("deck").collect();
+    Ok(Json(quizzes::cards(&app.store(), &decks)?))
+}
+
 /// Goes to the file of a card. Each page finds it by the deck and the name, so a report needs no address.
 pub async fn file(State(app): State<App>, Path((id, name)): Path<(String, String)>) -> Result<Redirect> {
     Ok(Redirect::temporary(&quiz_files::address(&app.store(), &app.uploads, &id, &name)?))
@@ -66,6 +73,10 @@ pub async fn add_report(State(app): State<App>, headers: HeaderMap, Body(body): 
         return Err(ApiError::invalid("Invalid idempotency key"));
     }
     Ok((StatusCode::CREATED, Json(quizzes::add_report(&mut app.store(), key, &body)?)))
+}
+
+pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(quizzes::correct_report(&mut app.store(), &id, &body)?))
 }
 
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {

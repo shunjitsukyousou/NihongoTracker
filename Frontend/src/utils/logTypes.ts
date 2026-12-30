@@ -10,7 +10,7 @@ export function typeOptions<T extends LogType>(
   return types.map((value) => ({ value, label: MEDIA_TYPE_LABELS[value] }));
 }
 
-/** The log types offered by the create and quick log forms, in display order. */
+/** The log types offered by the log form, in display order. */
 export const LOG_TYPE_OPTIONS = typeOptions([
   'anime',
   'manga',

@@ -12,10 +12,14 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | --- | --- |
 | Channels | One for each language and one for each STEM subject, not one for each deck |
 | Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, with all its cards. A number after it asks fewer questions |
+| Small quizzes | The owner learns one concept or formula at a time. So a quiz can hold other quizzes, on any number of levels, and asks its own cards and all of theirs. `!quiz a+b` mixes quizzes. The mistakes stay with the quiz of each card |
+| Thousands of quizzes | A list shows one level and one page at a time, with a search on all levels. The field of the chat completes the names after `!quiz` |
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
 | Stop | A stop counts the question on the screen as missed, so a report always has at least one question |
 | Files | The owner chooses the columns of a CSV or TSV file for the question, the answers, and the note. The app suggests them from their names. A row without a question or an answer is left out, and the form says how many |
+| Formulas | LaTeX in the question, the answers, and the note, as `$\frac{a}{b}$`. The owner types an answer without LaTeX, as `a/b`. The app compares the writing and not the value, because a card can ask for one of two equal forms |
 | Images and audio | A card names its files in the question or the note: `[image:eki.jpg]` or `[sound:eki.mp3]`. The audio of a question plays by itself. Images sync. Audio stays on the computer where the owner adds it, because the sync repository never deletes a file. The backups leave it out too, because each one would have a copy |
+| Typos | `!right` (or `!r`) counts the last missed question as right, also after the end of the quiz. The tab Reports has a button for it on each missed answer. The report keeps what the owner typed |
 | Pace | No pause. The next question comes at the same moment as the answer |
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
 | Mistakes | A list of the most missed cards for each channel. A card leaves it after three right answers in a row |
@@ -24,6 +28,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
+| Question generators | Later. A generator makes a new problem each time, for example with other numbers. A command then makes the problem again, so the owner can try the same kind once more. The name of the command is open |
 | Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
 
 Defaults that were not discussed: 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
@@ -44,5 +49,6 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 5. **Achievements:** a small engine on the server, with the quiz achievements. `Server/src/achievements.rs` has the ones of the logs, and both can share their page.
 6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
 7. **Built-in decks:** when there is a list with a clear license.
+8. **Question generators:** cards that make their problem, and a command that makes the last problem again.
 
-"Formula cards" in [later.md](later.md) can become STEM decks. Formulas in questions wait for "Proper formulas".
+"Formula cards" in [later.md](later.md) can become STEM decks.

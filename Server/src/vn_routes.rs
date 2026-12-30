@@ -174,7 +174,7 @@ pub fn list(store: &Store, media_id: &str, characters: Value) -> Value {
     let newest = store
         .logs()
         .filter(|log| log.kind == "vn" && log.media_id.as_deref() == Some(media_id) && log.vn_route.is_some())
-        .max_by(|a, b| (a.date, a.created_at).cmp(&(b.date, b.created_at)));
+        .max_by_key(|log| (log.known_date(), log.date, log.created_at));
     let last = newest.and_then(|log| log.vn_route.clone()).filter(|id| store.document(Kind::VnRoute, id).is_some());
     json!({
         "characters": characters,

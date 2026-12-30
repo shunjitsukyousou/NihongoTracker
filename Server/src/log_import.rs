@@ -8,13 +8,14 @@ use sha2::{Digest, Sha256};
 
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
-use crate::languages;
 use crate::log::{date_text, is_id, new_id, Log, DIFFICULTY_PENDING, LOG_TYPES};
+use crate::reading_titles::READING;
 use crate::sources::jiten;
 use crate::status::LISTED;
 use crate::store::{Change, Kind, Store};
-use crate::user::owner_id;
+use crate::user::{day_rule, owner_id};
 use crate::xp::{self, Amounts};
+use crate::{languages, log_export, own_titles};
 
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 /// The name of the format in the requests of the old server. It is the only one.
@@ -112,6 +113,43 @@ fn cell<'a>(row: &'a HashMap<String, String>, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
 }
 
+/// Reads one row. `None` means that the app does not have its type.
+fn read_row(row: &HashMap<String, String>, rule: &DayRule) -> Option<Row> {
+    let kind = cell(row, "type").to_lowercase();
+    if !LOG_TYPES.contains(&kind.as_str()) {
+        return None;
+    }
+    let mut media_id = Some(cell(row, "mediaId").to_string()).filter(|id| !id.is_empty());
+    if kind == "vn" {
+        media_id = media_id.map(|id| {
+            let id = id.strip_prefix(['v', 'V']).unwrap_or(&id);
+            // Only an ID of VNDB starts with v.
+            if own_titles::is_own(id) { id.into() } else { format!("v{id}") }
+        });
+    }
+    let tags = cell(row, "tags").split(';').map(str::trim).filter(|tag| !tag.is_empty()).map(String::from).collect();
+    Some(Row {
+        date: read_date(cell(row, "date"), rule),
+        description: cell(row, "description").into(),
+        media_id,
+        time: minutes(cell(row, "time")),
+        chars: rounded(cell(row, "characters")),
+        episodes: rounded(cell(row, "episodes")),
+        pages: rounded(cell(row, "pages")),
+        volume: rounded(cell(row, "volume")),
+        language: languages::parse(cell(row, "language")),
+        tags,
+        media_title: Some(cell(row, "mediaTitle").trim().to_string()).filter(|title| !title.is_empty()),
+        unknown_date: yes(cell(row, "unknownDate")),
+        vn_route: Some(cell(row, "vnRoute").trim().to_string()).filter(|id| is_id(id)),
+        started_at: read_date(cell(row, "startedAt"), rule),
+        ended_at: read_date(cell(row, "endedAt"), rule),
+        // Only the time of a full date can be real.
+        day_only: yes(cell(row, "dayOnly")) || read_day(cell(row, "date")).is_some(),
+        kind,
+    })
+}
+
 /// The logs of a file, and the number of rows with a type that this app does not have.
 #[derive(Debug)]
 pub struct File {
@@ -128,38 +166,7 @@ fn own_csv(text: &str, rule: &DayRule) -> Result<File> {
     if rows.iter().any(|row| cell(row, "date").is_empty() || cell(row, "type").is_empty()) {
         return Err(fail("import.rowMissingFields", "Each row must have at least a \"date\" and \"type\" field"));
     }
-    let found = rows.iter().filter_map(|row| {
-        let kind = cell(row, "type").to_lowercase();
-        if !LOG_TYPES.contains(&kind.as_str()) {
-            return None;
-        }
-        let mut media_id = Some(cell(row, "mediaId").to_string()).filter(|id| !id.is_empty());
-        if kind == "vn" {
-            media_id = media_id.map(|id| format!("v{}", id.strip_prefix(['v', 'V']).unwrap_or(&id)));
-        }
-        let tags = cell(row, "tags").split(';').map(str::trim).filter(|tag| !tag.is_empty()).map(String::from).collect();
-        Some(Row {
-            date: read_date(cell(row, "date"), rule),
-            description: cell(row, "description").into(),
-            media_id,
-            time: minutes(cell(row, "time")),
-            chars: rounded(cell(row, "characters")),
-            episodes: rounded(cell(row, "episodes")),
-            pages: rounded(cell(row, "pages")),
-            volume: rounded(cell(row, "volume")),
-            language: languages::parse(cell(row, "language")),
-            tags,
-            media_title: Some(cell(row, "mediaTitle").trim().to_string()).filter(|title| !title.is_empty()),
-            unknown_date: yes(cell(row, "unknownDate")),
-            vn_route: Some(cell(row, "vnRoute").trim().to_string()).filter(|id| is_id(id)),
-            started_at: read_date(cell(row, "startedAt"), rule),
-            ended_at: read_date(cell(row, "endedAt"), rule),
-            // Only the time of a full date can be real.
-            day_only: yes(cell(row, "dayOnly")) || read_day(cell(row, "date")).is_some(),
-            kind,
-        })
-    });
-    let found: Vec<Row> = found.collect();
+    let found: Vec<Row> = rows.iter().filter_map(|row| read_row(row, rule)).collect();
     Ok(File { unknown: rows.len() - found.len(), rows: found })
 }
 
@@ -205,24 +212,51 @@ pub struct Built {
     pub untitled: usize,
 }
 
-/// Turns rows into new logs with XP, tags, and title statuses. Rows that an earlier import added
-/// are skipped. Rows without a valid date or amount fail. `titles` holds the titles that the store
+/// The number of saved logs that each row of an export of this app stands for, by the key of the row.
+fn saved_rows(store: &Store) -> HashMap<String, usize> {
+    let rule = day_rule(store);
+    let mut saved = HashMap::new();
+    for row in log_export::cells(store).filter_map(|cells| read_row(&cells, &rule)) {
+        *saved.entry(row_key(&row, 0)).or_default() += 1;
+    }
+    saved
+}
+
+/// The titles that the owner added in another copy of the app.
+fn missing_own_titles(store: &Store, rows: &[Row]) -> Vec<Value> {
+    let mut found: BTreeMap<&str, Value> = BTreeMap::new();
+    for row in rows {
+        let Some(id) = row.media_id.as_deref().filter(|id| store.title(id, &row.kind).is_none()) else { continue };
+        let language = row.language.as_deref().unwrap_or(languages::JAPANESE);
+        if let Some(title) = own_titles::from_import(&row.kind, id, row.media_title.as_deref(), language) {
+            found.entry(id).or_insert(title);
+        }
+    }
+    found.into_values().collect()
+}
+
+/// Turns rows into new logs with XP, tags, and title statuses. Rows that an earlier import added, and
+/// rows of logs that the app has, are skipped. Rows without a valid date or amount fail. `titles` holds the titles that the store
 /// did not have, from the sources.
 pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
     let now = Utc::now();
     let existing: HashSet<&str> = store.logs().filter_map(|log| log.client_operation_id.as_deref()).collect();
+    let saved = saved_rows(store);
     let mut tag_ids: HashMap<String, String> =
         store.documents(Kind::Tag).filter_map(|tag| Some((tag["name"].as_str()?.to_string(), tag["_id"].as_str()?.to_string()))).collect();
+    let titles: Vec<Value> = titles.iter().cloned().chain(missing_own_titles(store, &rows)).collect();
     let mut changes = Vec::new();
     let mut logs = Vec::new();
     let (mut skipped, mut failed) = (0, 0);
     let mut copies: HashMap<String, usize> = HashMap::new();
     for row in rows {
         let first = row_key(&row, 0);
+        // Equal logs are equal rows, so the app has as many of these rows as it has of these logs.
+        let known = saved.get(&first).copied().unwrap_or(0);
         let copy = copies.entry(first).or_default();
         let key = row_key(&row, *copy);
         *copy += 1;
-        if existing.contains(key.as_str()) {
+        if *copy <= known || existing.contains(key.as_str()) {
             skipped += 1;
             continue;
         }
@@ -243,12 +277,15 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             });
             tags.push(id.clone());
         }
+        let is_reading = row.kind == READING;
+        let is_own = row.media_id.as_deref().is_some_and(own_titles::is_own);
         let mut log = Log {
             id: new_id(),
             user: owner_id(store),
             kind: row.kind,
             media_id: row.media_id,
-            media_title: row.media_title,
+            // Only a log of free reading keeps the name beside its own title.
+            media_title: row.media_title.filter(|_| is_reading || !is_own),
             client_operation_id: Some(key),
             description: row.description,
             unknown_date: row.unknown_date,

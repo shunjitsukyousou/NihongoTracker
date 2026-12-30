@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
-import { answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
+import { answerFirstFn, answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import { KeyLine } from '../../components/ui/KeyCaps';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -10,9 +11,10 @@ import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
 import { useStemChange, useStemTopics } from '../queries';
 import {
-  answered, changed, explained, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
+  answered, changed, conceptTopics, explained, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
 } from '../reviewSession';
-import { forgetReviewRun, saveReviewRun } from '../savedReviewRun';
+import { isTried } from '../runExercise';
+import { forgetReviewRun, saveReviewRun, type RunKind } from '../savedReviewRun';
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
 import { WRONG_CAUSES, type AttemptResult, type StemExercise, type WrongCause } from '../types';
 import { useDueReviews } from '../useDueReviews';
@@ -22,12 +24,18 @@ import ExerciseTextModal from './ExerciseTextModal';
 import NextReviews from './NextReviews';
 import TopicChips from './TopicChips';
 import WatchTime from './WatchTime';
+import WeakNeeds from './WeakNeeds';
 
 const LONG_SECONDS = 30 * 60;
 const MAX_SECONDS = 24 * 60 * 60;
 
 /** Shows the exercises one after another until all of them have an answer. */
-export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState; day: string; onEnd: () => void }) {
+export default function ReviewRun({ kind, start, day, onEnd }: {
+  kind: RunKind;
+  start: ReviewRunState;
+  day: string;
+  onEnd: () => void;
+}) {
   const [session, setSession] = useState(start.session);
   const [watch, setClock] = useState(start.watch);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -39,10 +47,10 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
 
   // A reload keeps an open session. Another page of the app ends it.
   useEffect(() => {
-    if (session.queue.length) saveReviewRun(day, { session, watch });
-    else forgetReviewRun();
-  }, [day, session, watch]);
-  useEffect(() => forgetReviewRun, []);
+    if (session.queue.length) saveReviewRun(kind, day, { session, watch });
+    else forgetReviewRun(kind);
+  }, [kind, day, session, watch]);
+  useEffect(() => () => forgetReviewRun(kind), [kind]);
 
   const next = (update: (current: ReviewSession) => ReviewSession) => {
     setSession(update);
@@ -51,7 +59,8 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
   const save = useStemChange(
     async (answer: Omit<Answer, 'attemptId' | 'xp'>): Promise<Answer> => {
       const { exercise: of, result, seconds: time, date } = answer;
-      const saved = await answerReviewFn(of._id, { result, seconds: time, date });
+      const attempt = { result, seconds: time, date };
+      const saved = await (isTried(of) ? answerReviewFn(of._id, attempt) : answerFirstFn(of.where, attempt));
       return { ...answer, ...saved };
     },
     { onSuccess: (answer) => next((current) => answered(current, answer)) },
@@ -115,18 +124,20 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
     <section aria-label="The last answer" className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="text-sm">Why did you get {exerciseName(last.exercise.where)} wrong?</p>
       <CausePicker label="Why it went wrong" value={last.cause ?? null} disabled={isBusy} onChange={press.explain} />
+      {last.cause === 'concept' && exercise && <WeakNeeds topics={last.exercise.topics} />}
     </section>
   );
 
   if (!exercise) {
     return (
-      <ReviewEnd answers={session.answers} isBusy={isBusy} onUndo={press.undo} onEnd={onEnd}>
+      <ReviewEnd kind={kind} answers={session.answers} isBusy={isBusy} onUndo={press.undo} onEnd={onEnd}>
         {why}
       </ReviewEnd>
     );
   }
 
-  const { where, tries, lastResult, lastDate, note } = exercise;
+  const { where, note } = exercise;
+  const tried = isTried(exercise) ? exercise : null;
   const done = session.answers.length;
   const update = (change: Partial<StemExercise>) => setSession((current) => changed(current, exercise._id, change));
   const answers = (
@@ -156,7 +167,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
         </Button>
       </div>
       {why}
-      <article className="surface space-y-5 p-4 sm:p-6" aria-label="Review">
+      <article className="surface space-y-5 p-4 sm:p-6" aria-label={kind === 'practice' ? 'Practice' : 'Review'}>
         <header className="space-y-1">
           {exercise.resourceTitle && <p className="text-lg break-words">{exercise.resourceTitle}</p>}
           {exercise.sectionName && <p className="break-words text-base-content/80">{exercise.sectionName}</p>}
@@ -164,16 +175,23 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
         </header>
         <TopicChips tree={tree} topics={exercise.topics} />
         <p className="text-sm text-base-content/80">
-          Tried {tries} {plural(tries, 'time', 'times')} · last: {lastResult}, {formatDateOnly(lastDate)}
+          {tried
+            ? `Tried ${tried.tries} ${plural(tried.tries, 'time', 'times')} · last: ${tried.lastResult}, ${formatDateOnly(tried.lastDate)}`
+            : 'Not tried yet'}
         </p>
-        <ExercisePhotos exercise={exercise} kind="problem" title="Problem" onChanged={update} />
-        <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-line">{note || 'No note'}</p>
-          <Button size="sm" appearance="ghost" onClick={() => setNoteOpen(true)}>
-            <Pencil className="h-4 w-4" />
-            {note ? 'Edit note' : 'Add note'}
-          </Button>
-        </div>
+        {/* An exercise exists after its first try, so only then it can get a note or a photo. */}
+        {tried && (
+          <>
+            <ExercisePhotos exercise={tried} kind="problem" title="Problem" onChanged={update} />
+            <div className="flex items-start gap-2">
+              <p className="min-w-0 flex-1 text-sm overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={note || 'No note'} /></p>
+              <Button size="sm" appearance="ghost" onClick={() => setNoteOpen(true)}>
+                <Pencil className="h-4 w-4" />
+                {note ? 'Edit note' : 'Add note'}
+              </Button>
+            </div>
+          </>
+        )}
         <div className="flex flex-col items-center gap-3">
           <WatchTime
             // The fields of one exercise must not stay for the next one.
@@ -197,15 +215,17 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
             <SkipForward className="h-4 w-4" />
             Skip
           </Button>
-          <Button size="sm" appearance="ghost" disabled={isBusy} onClick={() => retire.mutate(exercise)}>
-            Retire
-          </Button>
+          {tried && (
+            <Button size="sm" appearance="ghost" disabled={isBusy} onClick={() => retire.mutate(tried)}>
+              Retire
+            </Button>
+          )}
         </div>
       </article>
       <KeyLine keys={keys} />
-      {noteOpen && (
+      {noteOpen && tried && (
         <ExerciseTextModal
-          exercise={exercise}
+          exercise={tried}
           field="note"
           onClose={() => setNoteOpen(false)}
           onSaved={(text) => {
@@ -218,7 +238,8 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
   );
 }
 
-function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
+function ReviewEnd({ kind, answers, isBusy, onUndo, onEnd, children }: {
+  kind: RunKind;
   answers: Answer[];
   isBusy: boolean;
   onUndo: () => void;
@@ -235,7 +256,7 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
   }, [answers.length]);
   return (
     <div className="surface mx-auto flex max-w-2xl flex-col items-center gap-3 px-4 py-10 text-center">
-      <h1 className="text-2xl font-bold">Reviews done</h1>
+      <h1 className="text-2xl font-bold">{kind === 'practice' ? 'Practice done' : 'Reviews done'}</h1>
       {answers.length > 0 && (
         <p>
           {right} right, {answers.length - right} wrong, {secondsText(time)}
@@ -243,6 +264,7 @@ function ReviewEnd({ answers, isBusy, onUndo, onEnd, children }: {
       )}
       {xp > 0 && <p className="font-semibold tabular-nums">+{xpText(xp)}</p>}
       {children}
+      <WeakNeeds canOpen topics={conceptTopics(answers)} />
       <NextReviews next={query.data?.next ?? null} today={today} />
       <div className="flex gap-2">
         {answers.length > 0 && (
