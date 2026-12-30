@@ -161,6 +161,19 @@ const createInitialLogState = (
   youtubeChannelInfo: null,
 });
 
+/** The fields that come from the chosen title, and not from the owner. */
+const TITLE_FIELDS = [
+  'mediaId', 'titleNative', 'titleRomaji', 'titleEnglish', 'mediaDescription', 'episodes', 'duration', 'synonyms',
+  'isAdult', 'isAdultImage', 'logVolume', 'chapters', 'volumes', 'pageCount', 'authors', 'publishedDate', 'img', 'cover',
+  'runtime', 'youtubeChannelInfo',
+] as const;
+
+/** Forgets the chosen title. The name and the amounts stay. */
+const withoutTitle = (data: logDataType): logDataType => {
+  const blank = createInitialLogState(data.type);
+  return { ...data, ...Object.fromEntries(TITLE_FIELDS.map((field) => [field, blank[field]])) };
+};
+
 // Date, privacy, and tags are shared form settings. They apply to every
 // queued video at submit time.
 interface QueuedVideo {
@@ -1306,7 +1319,11 @@ function LogScreen() {
                                 return;
                               }
                               handleFieldChange('mediaName', value);
-                              if (!reading.isReading) return;
+                              if (!reading.isReading) {
+                                // Another name is another title, so the log must not go to the chosen one.
+                                setLogData((prev) => (prev.mediaId ? withoutTitle(prev) : prev));
+                                return;
+                              }
                               reading.rename(value);
                               handleInputChange('mediaId', '');
                               if (!value.trim() || isLink(value)) handleInputChange('img', undefined);

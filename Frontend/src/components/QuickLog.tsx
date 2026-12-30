@@ -517,11 +517,34 @@ function QuickLog({
     }
   }
 
+  /** Forgets the chosen title. The name and the amounts stay. */
+  function forgetTitle() {
+    setContentId(undefined);
+    setCoverImage(undefined);
+    setIsAdultMedia(false);
+    setIsAdultImageMedia(false);
+    setSeriesVolumes(undefined);
+    setLoggedVolume(undefined);
+    setDefaultDuration(logType === 'anime' ? 24 : 0);
+  }
+
+  function handleTypeChange(type: ILog['type']) {
+    if (type === logType) return;
+    // An ID belongs to one type.
+    if (contentId) forgetTitle();
+    reading.reset();
+    setLogType(type);
+  }
+
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
     e.preventDefault();
     const name = e.target.value;
     setLogDescription(name);
-    if (!reading.isReading) return;
+    if (!reading.isReading) {
+      // Another name is another title, so the log must not go to the chosen one.
+      if (contentId) forgetTitle();
+      return;
+    }
     reading.rename(name);
     setContentId(undefined);
     if (!name.trim() || isLink(name)) setCoverImage(undefined);
@@ -712,7 +735,7 @@ function QuickLog({
                       <DropdownSelect
                         className="select w-full"
                         onChange={(e) =>
-                          setLogType(e.target.value as ILog['type'])
+                          handleTypeChange(e.target.value as ILog['type'])
                         }
                         value={logType ?? ''}
                       >
