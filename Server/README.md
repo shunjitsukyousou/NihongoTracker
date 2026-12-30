@@ -281,6 +281,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - All cosmetics and tools are free, and the interface has no tiers. There are no name effects, themes, or profile themes. The avatar frames are petals, starlight, fireflies, and constellations, and another saved frame reads as none.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
 - There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
+- The peak hour of Wrapped comes from `Moments::hours`, so a log of a chosen day has none, and a session counts in each of its hours.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
 - The notifications have no changelog entry.
