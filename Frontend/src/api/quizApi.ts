@@ -15,6 +15,8 @@ export interface QuizDeckFields {
   name: string;
   title: string;
   instructions: string;
+  /** The quiz that holds this one. It is missing on quizzes from older versions. */
+  parent?: string | null;
 }
 
 /** A deck in a list, with the number of its cards. */
@@ -79,6 +81,12 @@ export async function getQuizDecksFn() {
 
 export async function getQuizDeckFn(id: string) {
   return (await api.get<FullQuizDeck>(`quiz/decks/${id}`)).data;
+}
+
+/** The cards of some quizzes and of all quizzes in them, each card once. */
+export async function getQuizCardsFn(deckIds: string[]) {
+  const params = new URLSearchParams(deckIds.map((id) => ['deck', id]));
+  return (await api.get<(QuizCard & { deckId: string; instructions: string })[]>('quiz/cards', { params })).data;
 }
 
 export async function addQuizDeckFn(deck: QuizDeckInput) {

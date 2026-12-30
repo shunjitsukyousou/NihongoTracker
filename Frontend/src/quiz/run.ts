@@ -6,8 +6,8 @@ export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
 
-/** A card can come from any deck of the channel, as in the quiz of the mistakes. */
-export type RunCard = QuizCard & { deckId: string };
+/** A card can come from any deck of the channel, as in a mix, so it has the instructions of its deck. */
+export type RunCard = QuizCard & { deckId: string; instructions?: string };
 
 /** A running quiz. The question on the screen is the one after the last answer. */
 export interface QuizRun {
@@ -15,7 +15,6 @@ export interface QuizRun {
   id: string;
   channel: string;
   title: string;
-  instructions: string;
   rule: AnswerRule;
   cards: RunCard[];
   answers: QuizAnswer[];
@@ -42,7 +41,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'instructions' | 'rule' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'cards'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 

@@ -142,13 +142,14 @@
     "tooManyEntries": "A list can have at most {{max}} titles"
   },
   "quiz": {
-    "cardCount": "Add 1 to {{max}} cards",
+    "cardCount": "A quiz can have at most {{max}} cards",
     "deckNotFound": "Quiz not found",
     "fileNotFound": "This computer does not have the file",
     "invalidCard": "Card {{number}} is not valid. Each card needs a question and an answer.",
     "invalidName": "Use one word with at most {{max}} letters. It cannot be only a number or a word of a command.",
     "invalidTitle": "Enter a title with at most {{max}} letters",
     "nameExists": "This channel already has a quiz with this name",
+    "parentInside": "A quiz cannot go inside itself or a quiz that it holds",
     "reportNotFound": "Report not found",
     "tooMany": "You can have up to {{max}} quizzes"
   },

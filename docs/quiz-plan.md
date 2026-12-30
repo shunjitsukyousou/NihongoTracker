@@ -12,6 +12,8 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | --- | --- |
 | Channels | One for each language and one for each STEM subject, not one for each deck |
 | Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, with all its cards. A number after it asks fewer questions |
+| Small quizzes | The owner learns one concept or formula at a time. So a quiz can hold other quizzes, on any number of levels, and asks its own cards and all of theirs. `!quiz a+b` mixes quizzes. The mistakes stay with the quiz of each card |
+| Thousands of quizzes | A list shows one level and one page at a time, with a search on all levels. The field of the chat completes the names after `!quiz` |
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
 | Stop | A stop counts the question on the screen as missed, so a report always has at least one question |
 | Files | The owner chooses the columns of a CSV or TSV file for the question, the answers, and the note. The app suggests them from their names. A row without a question or an answer is left out, and the form says how many |

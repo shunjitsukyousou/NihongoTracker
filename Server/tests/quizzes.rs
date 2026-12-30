@@ -90,13 +90,56 @@ async fn refuses_decks_that_a_command_cannot_start() {
     for (field, value, expected) in [
         ("channel", json!("japanese"), "common.validationError"),
         ("title", json!(" "), "quiz.invalidTitle"),
-        ("cards", json!([]), "quiz.cardCount"),
+        ("cards", json!("駅"), "common.validationError"),
         ("cards", json!([{ "question": "駅", "answers": [" "] }]), "quiz.invalidCard"),
         ("cards", twice, "quiz.invalidCard"),
     ] {
         assert_eq!(code(&app, "POST", "/quiz/decks", with(field, value)).await, (400, expected.into()), "{field}");
     }
     assert_eq!(get(&app, "/quiz/decks").await, json!([]));
+}
+
+#[tokio::test]
+async fn puts_quizzes_inside_others() {
+    let app = new_server();
+    let make = |name: &str, parent: &Value, instructions: &str, questions: &[&str]| {
+        let cards: Vec<Value> = questions.iter().map(|question| json!({ "question": question, "answers": ["x"] })).collect();
+        json!({ "channel": "ja", "name": name, "title": name, "instructions": instructions, "parent": parent, "cards": cards })
+    };
+    let top = create(&app, make("geometry", &Value::Null, "Type the formula.", &[])).await;
+    let plane = create(&app, make("plane", &top["_id"], "", &["area"])).await;
+    let square = create(&app, make("square", &plane["_id"], "Type the side.", &["diagonal", "area"])).await;
+    let circle = create(&app, make("circle", &Value::Null, "", &["radius"])).await;
+    assert_eq!((&top["cards"], &square["parent"]), (&json!(0), &plane["_id"]));
+
+    let id = |deck: &Value| deck["_id"].as_str().unwrap().to_string();
+    let questions = |cards: Value| {
+        let mut found: Vec<String> = cards.as_array().unwrap().iter().map(|card| card["question"].as_str().unwrap().into()).collect();
+        found.sort();
+        found
+    };
+    let all = get(&app, &format!("/quiz/cards?deck={}", id(&top))).await;
+    let texts: Vec<_> = all.as_array().unwrap().iter().map(|card| (&card["question"], &card["deckId"], &card["instructions"])).collect();
+    assert_eq!(
+        texts,
+        [(&json!("area"), &plane["_id"], &json!("Type the formula.")), (&json!("diagonal"), &square["_id"], &json!("Type the side."))],
+        "the same card comes once, and a quiz without instructions has the ones above it"
+    );
+    let mixed = get(&app, &format!("/quiz/cards?deck={}&deck={}&deck={}", id(&square), id(&circle), id(&plane))).await;
+    assert_eq!(questions(mixed), ["area", "diagonal", "radius"], "a quiz inside another one of the mix counts once");
+    assert_eq!(code(&app, "GET", "/quiz/cards?deck=57e000000000000000000009", json!({})).await.0, 404);
+
+    let path = |deck: &Value| format!("/quiz/decks/{}", id(deck));
+    for parent in [&top, &square] {
+        let expected = (400, "quiz.parentInside".to_string());
+        assert_eq!(code(&app, "PATCH", &path(&top), json!({ "parent": parent["_id"] })).await, expected);
+    }
+    let mut other = make("other", &top["_id"], "", &[]);
+    other["channel"] = json!(MATH);
+    assert_eq!(code(&app, "POST", "/quiz/decks", other).await.0, 404, "a parent is in the same channel");
+
+    assert_eq!(call(&app, "DELETE", &path(&plane), json!({})).await.0, 204);
+    assert_eq!(get(&app, &path(&square)).await["parent"], top["_id"], "the quizzes of a deleted one move up");
 }
 
 #[tokio::test]

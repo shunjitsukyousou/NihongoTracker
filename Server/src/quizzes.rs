@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::error::{ApiError, Result};
 use crate::languages;
@@ -11,7 +11,8 @@ use crate::quiz_files;
 use crate::log::{date_text, is_id, new_id, parse_date};
 use crate::store::{Change, Kind, Store};
 
-const MAX_DECKS: usize = 200;
+/// The owner makes a small quiz for each concept, so there can be many.
+const MAX_DECKS: usize = 10_000;
 const MAX_CARDS: usize = 10_000;
 const MAX_ANSWERS: usize = 30;
 const MAX_NAME: usize = 25;
@@ -66,10 +67,15 @@ fn read_card(card: &Value) -> Option<Value> {
 }
 
 /// Reads the cards. The mistakes find a card by its question, so a question can come only once.
+/// A quiz that only holds other quizzes has no cards.
 fn read_cards(value: &Value) -> Result<Vec<Value>> {
-    let cards = value.as_array().map(Vec::as_slice).unwrap_or_default();
-    if cards.is_empty() || cards.len() > MAX_CARDS {
-        let message = format!("A quiz needs 1 to {MAX_CARDS} cards");
+    let cards = match value {
+        Value::Null => &[],
+        Value::Array(cards) => cards.as_slice(),
+        _ => return Err(ApiError::invalid("Validation Error: cards")),
+    };
+    if cards.len() > MAX_CARDS {
+        let message = format!("A quiz can have at most {MAX_CARDS} cards");
         return Err(ApiError::new("quiz.cardCount", 400, message).params(json!({ "max": MAX_CARDS })));
     }
     let mut questions = HashSet::new();
@@ -85,12 +91,10 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
 
 /// The deck without its cards and images, which can be thousands.
 fn summary(deck: &Value) -> Value {
-    let mut view = deck.clone();
-    view["cards"] = json!(deck["cards"].as_array().map_or(0, Vec::len));
-    if let Some(view) = view.as_object_mut() {
-        view.remove("images");
-    }
-    view
+    let fields = deck.as_object().into_iter().flatten().filter(|(field, _)| !matches!(field.as_str(), "cards" | "images"));
+    let mut view: Map<String, Value> = fields.map(|(field, value)| (field.clone(), value.clone())).collect();
+    view.insert("cards".into(), json!(deck["cards"].as_array().map_or(0, Vec::len)));
+    Value::Object(view)
 }
 
 pub fn decks(store: &Store) -> Value {
@@ -101,6 +105,82 @@ pub fn decks(store: &Store) -> Value {
 
 pub fn deck(store: &Store, id: &str) -> Result<Value> {
     store.document(Kind::QuizDeck, id).cloned().ok_or_else(deck_not_found)
+}
+
+/// The deck and all decks below it, each one once. The sync can join two changes into a circle, so
+/// this never goes to a deck again.
+fn family<'a>(store: &'a Store, id: &str) -> Vec<&'a Value> {
+    let Some(first) = store.document(Kind::QuizDeck, id) else { return Vec::new() };
+    let mut children: HashMap<&str, Vec<&Value>> = HashMap::new();
+    for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == first["channel"]) {
+        if let Some(parent) = deck["parent"].as_str() {
+            children.entry(parent).or_default().push(deck);
+        }
+    }
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    let mut waiting = vec![first];
+    while let Some(deck) = waiting.pop() {
+        let id = deck["_id"].as_str().unwrap_or_default();
+        if seen.insert(id) {
+            found.push(deck);
+            waiting.extend(children.get(id).into_iter().flatten());
+        }
+    }
+    found
+}
+
+/// The instructions of a deck, or the ones of the nearest deck above it that has some.
+fn instructions<'a>(store: &'a Store, deck: &'a Value) -> &'a str {
+    let mut seen = HashSet::new();
+    let mut next = Some(deck);
+    while let Some(place) = next.filter(|place| place["channel"] == deck["channel"] && seen.insert(place["_id"].as_str())) {
+        if let Some(text) = place["instructions"].as_str().filter(|text| !text.is_empty()) {
+            return text;
+        }
+        next = place["parent"].as_str().and_then(|parent| store.document(Kind::QuizDeck, parent));
+    }
+    ""
+}
+
+/// The cards of some decks and of all decks below them, for one mixed quiz. Each deck counts once. A
+/// card with the same question and the same answers in two decks also comes once.
+pub fn cards(store: &Store, ids: &[&str]) -> Result<Value> {
+    let mut decks = HashSet::new();
+    let mut known = HashSet::new();
+    let mut found = Vec::new();
+    for id in ids {
+        deck(store, id)?;
+        for deck in family(store, id).into_iter().filter(|deck| decks.insert(deck["_id"].as_str())) {
+            let text = instructions(store, deck);
+            for card in deck["cards"].as_array().into_iter().flatten() {
+                if known.insert((card["question"].as_str(), card["answers"].to_string())) {
+                    let mut card = card.clone();
+                    card["deckId"] = deck["_id"].clone();
+                    card["instructions"] = json!(text);
+                    found.push(card);
+                }
+            }
+        }
+    }
+    Ok(json!(found))
+}
+
+/// Reads the deck that holds this one. Null puts the deck at the top of its channel.
+fn read_parent(store: &Store, deck: &Value, value: &Value) -> Result<Value> {
+    if value.is_null() {
+        return Ok(Value::Null);
+    }
+    let id = value.as_str().ok_or_else(|| ApiError::invalid("Validation Error: parent"))?;
+    let parent = self::deck(store, id)?;
+    if parent["channel"] != deck["channel"] {
+        return Err(deck_not_found());
+    }
+    let own = deck["_id"].as_str().unwrap_or_default();
+    if family(store, own).iter().any(|below| below["_id"] == id) {
+        return Err(ApiError::new("quiz.parentInside", 400, "A quiz cannot go inside itself"));
+    }
+    Ok(json!(id))
 }
 
 /// Applies the fields of a request to a deck, checks them, and saves the deck.
@@ -123,6 +203,9 @@ fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> 
     }
     if is_new || body.get("cards").is_some() {
         deck["cards"] = json!(read_cards(&body["cards"])?);
+    }
+    if is_new || body.get("parent").is_some() {
+        deck["parent"] = read_parent(store, &deck, &body["parent"])?;
     }
     if body.get("images").is_some() {
         deck["images"] = quiz_files::read_images(&body["images"])?;
@@ -151,10 +234,17 @@ pub fn update_deck(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     save_deck(store, deck, body)
 }
 
-/// Deletes a deck. Its reports stay.
+/// Deletes a deck. Its reports stay, and the decks in it move to the deck above it.
 pub fn delete_deck(store: &mut Store, id: &str) -> Result<()> {
-    deck(store, id)?;
-    store.apply(vec![Change::Delete(Kind::QuizDeck, id.into())])
+    let parent = deck(store, id)?["parent"].clone();
+    let mut changes = vec![Change::Delete(Kind::QuizDeck, id.into())];
+    for child in store.documents(Kind::QuizDeck).filter(|deck| deck["parent"] == id) {
+        let mut child = child.clone();
+        child["parent"] = if parent == child["_id"] { Value::Null } else { parent.clone() };
+        child["updatedAt"] = json!(date_text(&Utc::now()));
+        changes.push(Change::Put(Kind::QuizDeck, child["_id"].as_str().unwrap_or_default().into(), child));
+    }
+    store.apply(changes)
 }
 
 /// One answered question of a report.

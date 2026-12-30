@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { deleteQuizDeckFn, type QuizDeck } from '../../api/quizApi';
 import ActionMenu from '../../components/ui/ActionMenu';
@@ -7,24 +7,31 @@ import Button from '../../components/ui/Button';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { plural } from '../../utils/plural';
+import type { DeckIndex, DeckNode } from '../deckTree';
+import DeckBrowser from './DeckBrowser';
+
+const PAGE = 25;
 
 interface QuizDecksProps {
-  decks: QuizDeck[];
-  onStart: (deck: QuizDeck) => void;
+  index: DeckIndex;
+  /** Starts one quiz, or a mix such as "square+circle". */
+  onStart: (names: string) => void;
   /** Null adds a new quiz. */
   onEdit: (deck: QuizDeck | null) => void;
+  onAddInside: (deck: QuizDeck) => void;
 }
 
 /** The quizzes of a channel, to add, edit, and delete them. */
-export default function QuizDecks({ decks, onStart, onEdit }: QuizDecksProps) {
+export default function QuizDecks({ index, onStart, onEdit, onAddInside }: QuizDecksProps) {
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: deleteQuizDeckFn,
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['quiz'] }),
   });
-  const confirmRemove = async (deck: QuizDeck) => {
-    const message = `Delete ${deck.title} and its ${deck.cards} ${plural(deck.cards, 'card', 'cards')}? Its reports stay.`;
+  const confirmRemove = async ({ deck, children }: DeckNode) => {
+    const inside = children.length ? ' The quizzes in it stay and move up.' : '';
+    const message = `Delete ${deck.title} and its ${deck.cards} ${plural(deck.cards, 'card', 'cards')}? Its reports stay.${inside}`;
     if (await confirmDialog(message, { destructive: true, confirmLabel: 'Delete' })) remove.mutate(deck._id);
   };
 
@@ -37,30 +44,26 @@ export default function QuizDecks({ decks, onStart, onEdit }: QuizDecksProps) {
           Add a quiz
         </Button>
       </div>
-      {!decks.length && <p className="py-8 text-center text-base-content/70">No quizzes yet.</p>}
-      <ul className="divide-y divide-base-content/10">
-        {decks.map((deck) => (
-          <li key={deck._id} className="flex items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{deck.title}</p>
-              <p className="truncate text-sm text-base-content/70">
-                {deck.name}, {deck.cards} {plural(deck.cards, 'card', 'cards')}
-              </p>
-            </div>
-            <Button size="sm" onClick={() => onStart(deck)}>
-              <Play className="h-4 w-4" />
-              Start
-            </Button>
-            <ActionMenu
-              label={`Actions for ${deck.title}`}
-              actions={[
-                { label: 'Edit', icon: Pencil, onSelect: () => onEdit(deck) },
-                { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove(deck) },
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
+      {!index.tops.length && <p className="py-8 text-center text-base-content/70">No quizzes yet.</p>}
+      {index.tops.length > 0 && (
+        <div className="mt-3">
+          <DeckBrowser
+            index={index}
+            pageSize={PAGE}
+            onStart={onStart}
+            renderMenu={(node) => (
+              <ActionMenu
+                label={`Actions for ${node.deck.title}`}
+                actions={[
+                  { label: 'Add a quiz inside', icon: ListPlus, onSelect: () => onAddInside(node.deck) },
+                  { label: 'Edit', icon: Pencil, onSelect: () => onEdit(node.deck) },
+                  { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove(node) },
+                ]}
+              />
+            )}
+          />
+        </div>
+      )}
     </section>
   );
 }

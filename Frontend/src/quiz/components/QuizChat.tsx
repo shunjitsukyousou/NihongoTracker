@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SendHorizontal } from 'lucide-react';
-import type { QuizDeck } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import type { QuizChannel } from '../channels';
 import { fileUrl, splitFiles } from '../cardFiles';
 import { QUESTION_MS, questionMs, type QuizRun } from '../run';
 import type { QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
+import { completed, suggestDecks, type DeckIndex } from '../deckTree';
+import { useSuggestions } from '../useSuggestions';
+import DeckSuggestions from './DeckSuggestions';
 import QuizMessageRow from './QuizMessageRow';
 
 /** The time that is left for the question. */
@@ -58,13 +60,13 @@ function hintOf(run: QuizRun | null) {
 
 interface QuizChatProps {
   channel: QuizChannel;
-  decks: QuizDeck[];
+  index: DeckIndex;
   chat: ReturnType<typeof useQuizChat>;
   onAddDeck: () => void;
   onOpenReports: () => void;
 }
 
-export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReports }: QuizChatProps) {
+export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports }: QuizChatProps) {
   const { messages, run, isLoading, send, retry } = chat;
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,11 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
   const isWrong = Boolean(run?.tries);
   const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
   useNextFiles(run);
+  const suggestions = useMemo(() => (run ? [] : suggestDecks(index, text)), [run, index, text]);
+  const list = useSuggestions(suggestions, (node) => {
+    setText(completed(text, node));
+    inputRef.current?.focus();
+  });
 
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -104,7 +111,7 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
               key={message.id}
               message={message}
               channel={channel}
-              decks={decks}
+              index={index}
               onSend={sendText}
               onAddDeck={onAddDeck}
               onOpenReports={onOpenReports}
@@ -116,12 +123,16 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
       </div>
       <p className="sr-only" aria-live="polite" aria-atomic="true">{resultText(messages)}</p>
       <TimeBar run={run} />
-      <form onSubmit={submit} className="flex gap-2 px-4 pt-3">
+      <form onSubmit={submit} className="relative flex gap-2 px-4 pt-3">
+        <DeckSuggestions id="quiz-suggestions" list={list} className="absolute inset-x-4 bottom-full z-10 mb-2" />
         <input
           ref={inputRef}
           className="input min-w-0 flex-1 focus:input-primary"
           aria-label={`Message #${channel.name}`}
           aria-describedby="quiz-hint"
+          aria-autocomplete="list"
+          aria-controls="quiz-suggestions"
+          aria-activedescendant={list.active >= 0 ? `quiz-suggestions-${list.active}` : undefined}
           placeholder={`Message #${channel.name}`}
           autoComplete="off"
           maxLength={600}
@@ -129,8 +140,12 @@ export default function QuizChat({ channel, decks, chat, onAddDeck, onOpenReport
           autoCorrect="off"
           spellCheck={false}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            list.reset();
+          }}
           onKeyDown={(event) => {
+            if (list.onKeyDown(event)) return;
             // This Enter only confirms the text of a Japanese or Chinese input method.
             if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
           }}

@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
 import { MessageCircleQuestionMark, Plus, RotateCw } from 'lucide-react';
-import type { QuizDeck, QuizReportInput } from '../../api/quizApi';
+import type { QuizReportInput } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import UserAvatar from '../../components/UserAvatar';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { useUserDataStore } from '../../store/userData';
 import { textLang } from '../../utils/mediaTitle';
-import { plural } from '../../utils/plural';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import type { QuizMessage } from '../store';
 import CardContent from './CardContent';
+import type { DeckIndex } from '../deckTree';
+import DeckBrowser from './DeckBrowser';
+
+/** A short page, so the list fits on the screen. */
+const LIST_PAGE = 8;
 
 const TONE = {
   neutral: 'border-primary',
@@ -48,7 +52,7 @@ interface QuizMessageRowProps {
   message: QuizMessage;
   channel: QuizChannel;
   /** The quizzes of the channel. */
-  decks: QuizDeck[];
+  index: DeckIndex;
   onSend: (text: string) => void;
   onAddDeck: () => void;
   onOpenReports: () => void;
@@ -81,7 +85,7 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
   );
 }
 
-function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
+function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
   const lang = (text: string) => textLang(text, channel.rule === 'stem' ? null : channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
@@ -89,29 +93,14 @@ function Content({ message, channel, decks, onSend, onAddDeck, onOpenReports, on
   if (message.kind === 'note') return <p className="break-words">{message.text}</p>;
   if (message.kind === 'list') {
     return (
-      <Embed title={decks.length ? `Quizzes in #${channel.name}` : `No quizzes in #${channel.name} yet`}>
-        {decks.length ? (
-          <>
-            <ul className="mt-2 space-y-2">
-              {decks.map((deck) => (
-                <li key={deck._id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Button size="sm" className="font-mono" onClick={() => onSend(`!quiz ${deck.name}`)}>
-                    !quiz {deck.name}
-                  </Button>
-                  <span className="min-w-0">
-                    {deck.title}
-                    <span className="text-sm text-base-content/70">
-                      {' '}
-                      ({deck.cards} {plural(deck.cards, 'card', 'cards')})
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+      <Embed title={index.tops.length ? `Quizzes in #${channel.name}` : `No quizzes in #${channel.name} yet`}>
+        {index.tops.length ? (
+          <div className="mt-2">
+            <DeckBrowser index={index} pageSize={LIST_PAGE} onStart={(names) => onSend(`!quiz ${names}`)} />
             <p className="mt-3 text-sm text-base-content/70">
-              For fewer questions, add a number: <code>!quiz {decks[0].name} 20</code>
+              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions: <code>!quiz {index.tops[0].deck.name} 20</code>
             </p>
-          </>
+          </div>
         ) : (
           <Button size="sm" variant="primary" className="mt-3" onClick={onAddDeck}>
             <Plus className="h-4 w-4" />

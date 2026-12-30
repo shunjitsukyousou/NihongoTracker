@@ -66,7 +66,8 @@ export const say = (channel: string, ...messages: NewMessage[]) =>
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
-    const { title, instructions, cards, answers } = run;
+    const { title, cards, answers } = run;
+    const { instructions = '' } = card;
     return [
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
     ];
