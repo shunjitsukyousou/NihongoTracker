@@ -2,12 +2,12 @@
 //! of their own, because the database keeps only logged titles. The file is only a cache: the app
 //! reads lost titles again from their sources, so an error in here must not stop a change.
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
+use crate::cache_file;
 use crate::store::media_type;
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS titles (
@@ -24,8 +24,7 @@ pub struct Cache {
 }
 
 fn read(path: &Path) -> rusqlite::Result<(Connection, Vec<String>)> {
-    let db = Connection::open(path)?;
-    db.execute_batch(SCHEMA)?;
+    let db = cache_file::connect(path, SCHEMA)?;
     let mut rows = db.prepare("SELECT body FROM titles")?;
     let bodies = rows.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
     drop(rows);
@@ -38,15 +37,7 @@ impl Cache {
     }
 
     pub fn open(path: &Path) -> Self {
-        if let Some(folder) = path.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        let opened = read(path).or_else(|error| {
-            crate::problems::report(format!("The title cache is damaged, so it starts empty: {error}"));
-            let _ = fs::remove_file(path);
-            read(path)
-        });
-        let (db, bodies) = match opened {
+        let (db, bodies) = match cache_file::read_or_replace(path, "title cache", read) {
             Ok((db, bodies)) => (Some(db), bodies),
             Err(_) => (None, Vec::new()),
         };

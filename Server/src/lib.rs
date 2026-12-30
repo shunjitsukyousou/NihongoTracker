@@ -9,6 +9,7 @@ pub mod api;
 pub mod attention;
 pub mod browse;
 pub mod cache;
+pub mod cache_file;
 pub mod catalogue;
 pub mod challenges;
 pub mod chinese;

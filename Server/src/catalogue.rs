@@ -2,7 +2,6 @@
 //! file of their own, because the database keeps only logged titles. You can delete the file: the
 //! app fills it again in the background.
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -12,6 +11,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::cache_file;
 use crate::languages;
 use crate::sources::{anilist, jiten, Failure, Sources};
 use crate::store::media_type;
@@ -195,19 +195,9 @@ impl Catalogue {
     }
 
     pub fn open(path: &Path) -> Self {
-        if let Some(folder) = path.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        let opened = read(path).or_else(|error| {
-            crate::problems::report(format!("The catalogue is damaged, so it starts empty: {error}"));
-            for end in ["", "-wal", "-shm"] {
-                let mut file = path.as_os_str().to_owned();
-                file.push(end);
-                let _ = fs::remove_file(file);
-            }
-            read(path)
-        });
-        let Ok((db, bodies, refreshed)) = opened else { return Self::in_memory() };
+        let Ok((db, bodies, refreshed)) = cache_file::read_or_replace(path, "catalogue", read) else {
+            return Self::in_memory();
+        };
         let entries = bodies.iter().filter_map(|body| serde_json::from_str::<Entry>(body).ok());
         let titles = entries.map(|entry| (entry.key(), Arc::new(entry))).collect();
         Self {

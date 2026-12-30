@@ -1,13 +1,13 @@
 //! Keeps what Jiten, AniList, and VNDB say about the titles with a log or a status, so their pages open
 //! at once and without internet. The file is only a cache, and the backups and the sync skip it.
 use std::collections::{BTreeSet, HashSet};
-use std::fs;
 use std::path::Path;
 
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 
+use crate::cache_file;
 use crate::covers;
 use crate::library::Ref;
 use crate::log::{date_text, parse_date};
@@ -55,30 +55,18 @@ pub struct KeptAnswers {
     reading: HashSet<Ref>,
 }
 
-fn connect(path: &Path) -> rusqlite::Result<Connection> {
-    let db = Connection::open(path)?;
-    db.execute_batch(SCHEMA)?;
-    Ok(db)
-}
-
 fn report<T>(result: rusqlite::Result<T>) -> Option<T> {
     result.map_err(|error| crate::problems::report(format!("The cache of title details failed: {error}"))).ok()
 }
 
 impl KeptAnswers {
     pub fn in_memory() -> Self {
-        let db = connect(Path::new(":memory:")).expect("SQLite can open a database in memory");
+        let db = cache_file::in_memory(SCHEMA);
         Self { db, reading: HashSet::new() }
     }
 
     pub fn open(path: &Path) -> Self {
-        if let Some(folder) = path.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        let opened = connect(path).or_else(|_| {
-            let _ = fs::remove_file(path);
-            connect(path)
-        });
+        let opened = cache_file::read_or_replace(path, "cache of title details", |path| cache_file::connect(path, SCHEMA));
         report(opened).map_or_else(Self::in_memory, |db| Self { db, reading: HashSet::new() })
     }
 
