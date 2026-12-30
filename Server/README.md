@@ -154,6 +154,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `POST /api/quiz/images` saves an image, and the deck keeps the addresses in `images`. The images sync after all records, so hundreds of them never hold back a log. The next sync sends the ones that are left.
   - `PUT /api/quiz/decks/{id}/files/{name}` saves audio on this computer only. Neither the sync nor the backups have it. `missingAudio` of a deck names the files that this computer does not have.
   - `POST /api/quiz/reports` takes an `Idempotency-Key`, so a repeated save gives the same report.
+  - `PATCH /api/quiz/reports/{id}` with `right` counts the answers at these places as right, for a typo. It is the only change that a report can have.
   - `GET /api/quiz/mistakes` counts the missed cards from all reports of a channel each time. A card leaves the list after three right answers in a row, or when its deck no longer has its question.
 - `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
   - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".

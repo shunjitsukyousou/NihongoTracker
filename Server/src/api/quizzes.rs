@@ -75,6 +75,10 @@ pub async fn add_report(State(app): State<App>, headers: HeaderMap, Body(body): 
     Ok((StatusCode::CREATED, Json(quizzes::add_report(&mut app.store(), key, &body)?)))
 }
 
+pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    Ok(Json(quizzes::correct_report(&mut app.store(), &id, &body)?))
+}
+
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     quizzes::delete_report(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)

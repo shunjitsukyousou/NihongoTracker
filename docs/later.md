@@ -35,6 +35,7 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
+- [ ] Step 8: question generators, and a command that makes the last problem again with new values (asked for on 2026-12-29)
 
 ## After phase 5
 

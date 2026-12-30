@@ -92,7 +92,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
   }
-  if (message.kind === 'note') return <p className="break-words">{message.text}</p>;
+  if (message.kind === 'note') return <p className="break-words"><MathText text={message.text} /></p>;
   if (message.kind === 'list') {
     return (
       <Embed title={index.tops.length ? `Quizzes in #${channel.name}` : `No quizzes in #${channel.name} yet`}>
@@ -135,7 +135,10 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   }
   if (message.kind === 'result') {
     return (
-      <Embed tone={message.outcome === 'right' ? 'success' : 'error'} title={RESULT_TITLE[message.outcome]}>
+      <Embed
+        tone={message.outcome === 'right' || message.isCorrected ? 'success' : 'error'}
+        title={message.isCorrected ? 'Counted as right' : RESULT_TITLE[message.outcome]}
+      >
         <Fields
           fields={[
             ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined}><MathText text={message.answer} /></span>],

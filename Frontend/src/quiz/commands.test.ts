@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { readCommand } from './commands';
 
+it('reads the correction of a typo', () => {
+  for (const typed of ['!right', '!R', '！ｒｉｇｈｔ ']) expect(readCommand(typed)).toEqual({ kind: 'right' });
+  expect(readCommand('right')).toBeNull();
+});
+
 it('reads a mix of quizzes', () => {
   const mix = { kind: 'start', names: ['square', 'circle'], count: null };
   expect(readCommand('!quiz square+circle')).toEqual(mix);

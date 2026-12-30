@@ -414,3 +414,32 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await expect(page.locator('.katex')).toHaveCount(3);
 });
+
+test('counts a typo as right, also after the end of the quiz', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(page.getByText('Only a typo? Type !right')).toBeVisible();
+  await send(page, '!right');
+  await expect(chat(page).getByText('Counted as right', { exact: true })).toBeVisible();
+  await expect(chat(page).getByText('1 of 1', { exact: true })).toBeVisible();
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await send(page, '!r');
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+  const answers = async () => (await (await request.get('/api/quiz/reports?channel=ja')).json()).reports[0].answers;
+  await expect.poll(async () => (await answers()).map(({ right }: { right: boolean }) => right)).toEqual([true, true]);
+  await send(page, '!right');
+  await expect(chat(page).getByText('No missed question to count as right.')).toBeVisible();
+
+  await send(page, '!quiz station');
+  await send(page, 'stop');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByRole('button', { name: 'Count as right' }).click();
+  await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
+});

@@ -301,6 +301,20 @@ pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
 }
 
+/// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.
+pub fn correct_report(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
+    let not_found = || ApiError::new("quiz.reportNotFound", 404, "Report not found");
+    let mut report = store.document(Kind::QuizReport, id).cloned().ok_or_else(not_found)?;
+    let invalid = || ApiError::invalid("Validation Error: right");
+    for place in body["right"].as_array().ok_or_else(invalid)? {
+        let place = place.as_u64().and_then(|place| usize::try_from(place).ok()).ok_or_else(invalid)?;
+        let answer = report["answers"].get_mut(place).ok_or_else(invalid)?;
+        answer["right"] = json!(true);
+    }
+    store.apply(vec![Change::Put(Kind::QuizReport, id.into(), report.clone())])?;
+    Ok(report)
+}
+
 pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
     if store.document(Kind::QuizReport, id).is_none() {
         return Err(ApiError::new("quiz.reportNotFound", 404, "Report not found"));
