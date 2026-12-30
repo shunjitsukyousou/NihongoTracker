@@ -16,17 +16,19 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
+    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, PracticeList, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, ClockOf, DayOf, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, path, problems, resources, skills, topics, wrapped};
+use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
+/// The exercises of a practice.
+const PRACTICE: usize = 10;
 
 /// Saves the file of a picture and returns its address.
 type SavePicture = Arc<dyn Fn(&[u8]) -> Result<String> + Send + Sync>;
@@ -427,9 +429,29 @@ async fn exercise_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> J
         resource: params.one("resource"),
         section: params.one("section"),
         topic: params.one("topic"),
+        wrong: params.one("wrong") == Some("true"),
+        cause: params.one("cause"),
     };
     let (store, schedule) = stem.with_schedule();
     Json(exercises::list(&store, &schedule, &filter))
+}
+
+async fn add_exercise(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created<AddedAttempt> {
+    let (mut store, schedule) = stem.with_schedule();
+    let (id, attempt_id) = exercises::add_first(&mut store, &body, operation(&headers)?)?;
+    Ok((StatusCode::CREATED, Json(AddedAttempt { exercise: exercises::read_one(&store, &schedule, &id)?, attempt_id })))
+}
+
+/// The answer is another choice each time.
+async fn practice_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Answer<PracticeList> {
+    let params = Params::new(query);
+    let wanted = practice::Wanted {
+        topics: params.one("topics").into_iter().flat_map(|ids| ids.split(',')).collect(),
+        count: params.count("count", PRACTICE),
+        source: params.one("source"),
+    };
+    let (store, schedule) = stem.with_schedule();
+    Ok(Json(practice::list(&store, &schedule, &wanted)?))
 }
 
 async fn exercise(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<ExerciseDetail> {
@@ -616,13 +638,14 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/logs/deleted", get(deleted_logs))
         .route("/logs/deleted/restore", post(restore_logs))
         .route("/logs/{id}", get(log).patch(change_log).delete(delete_log))
-        .route("/exercises", get(exercise_list))
+        .route("/exercises", get(exercise_list).post(add_exercise))
         .route("/exercises/{id}", get(exercise).patch(change_exercise).delete(delete_exercise))
         .route("/exercises/{id}/attempts", post(add_attempt))
         .route("/exercises/{id}/photos", post(add_photo).layer(DefaultBodyLimit::max(problems::MAX_BYTES)))
         .route("/photos/{id}", delete(delete_photo))
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
         .route("/reviews", get(review_list))
+        .route("/practice", get(practice_list))
         .route("/stats", get(statistics))
         .route("/stats/hours", get(hours))
         .route("/export/logs", get(log_file))

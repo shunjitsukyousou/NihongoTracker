@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: steps 1, 2, and 3 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open, and step 4 waits until the owner has studied with the first three for two or three weeks. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
+Status: steps 1 to 4 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open. The owner chose to build step 4 before the weeks of study with the first three. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -102,7 +102,7 @@ One new part comes first, with at most three rows in each list:
 1. **Fix first:** skills that are learning or fading, and that the path needs.
 2. **Ready:** skills that are not started, with all needs solid.
 
-Skills that open the most other skills of the path come first. Each row names the section that teaches the skill, and has a button for the timer. A ready skill also has "I know this". The button for practice comes with step 4.
+Skills that open the most other skills of the path come first. Each row names the section that teaches the skill, and has a button for the timer. A ready skill also has "I know this". A skill to fix has a button for practice.
 
 ### On the page of a skill
 
@@ -115,6 +115,15 @@ Skills that open the most other skills of the path come first. Each row names th
 ### After a mistake
 
 When the owner gives a wrong answer the cause "concept", the review and the log show the needs of that skill that are not solid. This is only a suggestion, because the app cannot know the real cause.
+
+### Practice and the mistake notebook
+
+- **Practice** (`/stem/practice`) is a run of 5, 10, or 20 exercises from the chosen skills, also when none is due. A field stands for all its skills.
+- It has exercises with a try, numbers of the book without one, or a mix with half of each. The skills take turns. The choice of the tried ones is random, and the ones of today come last. The new ones are the first ones of the section.
+- A new number needs a section with the skill and with a number of exercises, or with a range for the skill. Dropped resources and retired exercises give nothing.
+- The first answer to a new number makes the exercise, without a log. It counts for the state, the XP, and the statistics as each other first try does. A wrong one starts its reviews.
+- An answer in a practice counts as a review, so it moves the due day.
+- **Mistakes** (`/stem/mistakes`) has all exercises with a wrong try, by skill, with a filter for the reason. A repaired mistake stays there, below the open ones.
 
 ## 4. Less typing
 
@@ -163,12 +172,12 @@ Each step is one pull request that is useful without the next ones.
 1. **The map of Math (built).** The skills, the links, the page of a skill with Needs and Opens, the edit of links, and "I know this" with the page for each field.
 2. **States and the next step (built).** The rule with its tests, the reasons, targets, and the new part of the STEM home.
 3. **Less typing (built).** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
-4. **Practice and mistakes.** Practice by skill, the needs after a mistake, and the mistake notebook.
+4. **Practice and mistakes (built).** Practice by skill, the needs after a mistake, and the mistake notebook.
 5. **The picture.** The map of a field as a drawing with the links, colored by state.
 6. **Quizzes.** Skills on decks and cards, and their answers as practice.
 7. **The other subjects.** One map in each pull request: Physics, Chemistry, and Biology.
 
-**Stop and look after step 3.** The owner studies with it for two or three weeks before step 4. This shows if the skills have the right size and if the states are believable. Correct the rule and the map of Math before the other subjects get one.
+**Stop and look before step 7.** The owner studies with the first steps for two or three weeks. This shows if the skills have the right size and if the states are believable. Correct the rule and the map of Math before the other subjects get one.
 
 ## 7. Work in the code
 
@@ -178,7 +187,8 @@ Each step is one pull request that is useful without the next ones.
 - `Stem/maps/`: one file with the skills of each subject. The one of Math is built.
 - `Stem/src/store.rs`: the kinds for the links, the known marks, and the targets (built).
 - `Stem/src/matching.rs`: the matching, with the names in `Stem/maps/math.names.txt` and the headings of real books in `matching.cases.txt` (built).
-- `Stem/src/exercises.rs`: the optional difficulty (built).
+- `Stem/src/exercises.rs`: the optional difficulty, the filters for mistakes, and the first try of a practice (built).
+- `Stem/src/practice.rs`: the choice of the exercises of a practice (built).
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
 - `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching has a page that opens from the resource (built).
 - Tests of the rule: `Stem/src/mastery.cases.txt` (built).
@@ -198,7 +208,7 @@ The plan assumes the proposal of each question.
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| 1 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review |
+| 1 | Does practice move the due day of an exercise in the reviews? | Yes. A later try in a log already counts as a review. Built in this way, and not confirmed by the owner yet |
 | 2 | Can a quiz make a skill solid? | No, it only counts as practice |
 | 3 | "What to do now", one card on Home, was declined on 2026-12-22. Is a list of next skills on the STEM home fine? | Decided on 2026-12-28: yes, on the STEM home only |
 | 4 | Does a solid skill give XP? | No. XP stays for exercises |

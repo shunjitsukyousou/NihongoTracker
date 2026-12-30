@@ -19,6 +19,8 @@ pub const GOAL_PERIODS: [&str; 3] = ["daily", "weekly", "dated"];
 /// What a photo of an exercise shows. A review shows only the problem, because the work has the answer.
 pub const PHOTO_KINDS: [&str; 2] = ["problem", "work"];
 pub const WRONG_CAUSES: [&str; 3] = ["concept", "calculation", "misread"];
+/// The exercises that a practice can have: the ones with a try, or the ones without.
+pub const PRACTICE_SOURCES: [&str; 2] = ["tried", "new"];
 pub const SECTION_STATUSES: [&str; 3] = ["not-started", "in-progress", "done"];
 
 fn number<S: Serializer>(value: &f64, out: S) -> Result<S::Ok, S::Error> {
@@ -344,8 +346,41 @@ pub struct ExerciseView {
     pub first_result: Outcome,
     pub last_result: Outcome,
     pub last_date: String,
+    pub wrong_tries: usize,
+    /// Why the wrong tries went wrong, the newest reason first. Each reason shows once.
+    #[cfg_attr(test, ts(type = "Array<WrongCause>"))]
+    pub causes: Vec<String>,
     /// The day of the next review, such as `2026-12-31`. Null when the exercise is not in the reviews.
     pub due_on: Option<String>,
+}
+
+/// A number of a section that the user did not try yet. It has the ID that its first try gives it.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct UntriedExercise {
+    #[serde(rename = "_id")]
+    pub id: String,
+    #[serde(flatten)]
+    pub fields: ExerciseFields,
+    #[cfg_attr(test, ts(type = "0"))]
+    pub tries: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+#[cfg_attr(test, derive(TS))]
+pub enum PracticeExercise {
+    Tried(Box<ExerciseView>),
+    Untried(Box<UntriedExercise>),
+}
+
+/// The exercises of a new practice, with the number of all that it can choose from.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct PracticeList {
+    pub tried: usize,
+    pub untried: usize,
+    pub exercises: Vec<PracticeExercise>,
 }
 
 /// An exercise with its attempts, oldest first.

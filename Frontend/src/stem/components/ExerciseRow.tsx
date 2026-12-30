@@ -16,6 +16,7 @@ import PhotoList from './PhotoList';
 import SubjectRatio from './SubjectRatio';
 import TopicChips from './TopicChips';
 import TopicPicker from './TopicPicker';
+import WeakNeeds from './WeakNeeds';
 
 interface ExerciseRowProps {
   view: RowView;
@@ -167,6 +168,7 @@ export default function ExerciseRow({
           onChange={(cause) => change({ cause })}
         />
       )}
+      {row.result === 'wrong' && row.cause === 'concept' && <WeakNeeds topics={topics} />}
       {hints.length > 0 && <p className="text-xs text-base-content/70">{hints.join(' ')}</p>}
       {!open && hasOwnTopics && <TopicChips tree={tree} topics={topics} />}
       {!open && view.note && <p className="truncate text-xs text-base-content/70">{view.note}</p>}
