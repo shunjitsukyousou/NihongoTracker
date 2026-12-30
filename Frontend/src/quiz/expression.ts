@@ -44,6 +44,8 @@ export function readExpression(text: string): Expression | null {
   /** Whether the next token starts a factor without a sign before it, as the x in 2x. */
   const startsFactor = () => {
     const token = tokens[at];
+    // Two numbers beside each other are no product, so "1 1/2" is not a half.
+    if (/^[\d.]/.test(token ?? '') && /^[\d.]/.test(tokens[at - 1] ?? '')) return false;
     return token !== undefined && (/^[\da-z(.]/i.test(token) || (token === '|' && !bars));
   };
 
@@ -201,6 +203,12 @@ export function isExpanded(expression: Expression): boolean {
   if (kind === '*' && (left.kind === '+' || right.kind === '+')) return false;
   if (kind === '^' && left.kind === '+') return false;
   return isExpanded(left) && isExpanded(right);
+}
+
+/** The number of terms of a sum: 3 for x^2+5x+6. */
+export function termCount(expression: Expression): number {
+  if (expression.kind === 'negative') return termCount(expression.of);
+  return expression.kind === '+' ? termCount(expression.left) + termCount(expression.right) : 1;
 }
 
 /** The number of factors with a variable: 3 for 2x(x+1)^2 minus the number 2. A sum is one factor. */

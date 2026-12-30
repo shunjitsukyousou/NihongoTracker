@@ -19,6 +19,8 @@ export interface QuizCard {
   seconds?: number;
   /** A problem that a quiz of the app made. It comes back with other numbers. */
   generated?: boolean;
+  /** The server gives it to cards of a deck with the same question. An answer sends it back. */
+  variant?: string;
 }
 
 export interface QuizDeckFields {
@@ -65,6 +67,8 @@ export interface QuizAnswer {
   tries: number;
   seconds: number;
   generated?: boolean;
+  /** The one of its card. */
+  variant?: string;
 }
 
 /** Without a kind, a report is of a practice. A test and a conquest name their quizzes. */

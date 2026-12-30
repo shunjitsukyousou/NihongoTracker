@@ -43,7 +43,9 @@ import ComputerSettings from '../components/settings/ComputerSettings';
 import ExportSection from '../components/settings/ExportSection';
 import SyncSection from '../components/settings/SyncSection';
 import { PercentCrop } from 'react-image-crop';
+import { useDelayedSave } from '../hooks/useDelayedSave';
 import { canvasPreview } from '../utils/canvasPreview';
+import { croppedFile } from '../utils/croppedFile';
 import ImageCropDialog, {
   ImageCropResult,
 } from '../components/ImageCropDialog';
@@ -529,37 +531,13 @@ function SettingsScreen() {
       },
     });
 
-  // Debounced function to update preferences automatically
-  const debouncedUpdatePreferences = useCallback(
-    (prefType: string, value: string | boolean | number) => {
+  const savePreference = useCallback(
+    (name: string, value: string | boolean | number) => {
       const formData = new FormData();
-
-      if (prefType === 'timezone') {
-        formData.append('timezone', value as string);
-      } else if (prefType === 'weekStartsOn') {
-        formData.append('weekStartsOn', value.toString());
-      } else if (prefType === 'dayStartHour') {
-        formData.append('dayStartHour', value.toString());
-      } else if (prefType === 'blurAdultContent') {
-        formData.append('blurAdultContent', value.toString());
-      } else if (prefType === 'hideAdultFromSearch') {
-        formData.append('hideAdultFromSearch', value.toString());
-      }
-
+      formData.append(name, value.toString());
       updatePreferences(formData);
     },
     [updatePreferences],
-  );
-
-  // Use refs to track timeouts for debouncing
-  const timezoneTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const weekStartsOnTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dayStartHourTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const blurAdultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-  const hideAdultFromSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
   );
 
   // Initialize state from user data once
@@ -576,46 +554,6 @@ function SettingsScreen() {
   }, [user, isInitialized, detectedTimezone]);
 
   useEffect(() => {
-    if (
-      isInitialized &&
-      (user?.settings?.weekStartsOn ?? 1) !== weekStartsOn
-    ) {
-      if (weekStartsOnTimeoutRef.current) {
-        clearTimeout(weekStartsOnTimeoutRef.current);
-      }
-      weekStartsOnTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('weekStartsOn', weekStartsOn);
-      }, 500);
-    }
-
-    return () => {
-      if (weekStartsOnTimeoutRef.current) {
-        clearTimeout(weekStartsOnTimeoutRef.current);
-      }
-    };
-  }, [weekStartsOn, user?.settings?.weekStartsOn, debouncedUpdatePreferences, isInitialized]);
-
-  useEffect(() => {
-    if (
-      isInitialized &&
-      (user?.settings?.dayStartHour ?? 0) !== dayStartHour
-    ) {
-      if (dayStartHourTimeoutRef.current) {
-        clearTimeout(dayStartHourTimeoutRef.current);
-      }
-      dayStartHourTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('dayStartHour', dayStartHour);
-      }, 500);
-    }
-
-    return () => {
-      if (dayStartHourTimeoutRef.current) {
-        clearTimeout(dayStartHourTimeoutRef.current);
-      }
-    };
-  }, [dayStartHour, user?.settings?.dayStartHour, debouncedUpdatePreferences, isInitialized]);
-
-  useEffect(() => {
     // Avoid wiping editor state when user is temporarily null (e.g. auth state transitions)
     if (user?.about !== undefined) {
       aboutRef.current = user.about;
@@ -623,80 +561,18 @@ function SettingsScreen() {
     // AboutEditor will sync automatically via useEffect watching aboutRef.current
   }, [user?.about]);
 
-  // Auto-save preferences when they change (only after initialization)
-  useEffect(() => {
-    if (
-      isInitialized &&
-      user?.settings?.timezone !== timezone &&
-      timezone !== (user?.settings?.timezone || detectedTimezone)
-    ) {
-      if (timezoneTimeoutRef.current) {
-        clearTimeout(timezoneTimeoutRef.current);
-      }
-      timezoneTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('timezone', timezone);
-      }, 500);
-    }
-
-    return () => {
-      if (timezoneTimeoutRef.current) {
-        clearTimeout(timezoneTimeoutRef.current);
-      }
-    };
-  }, [
-    timezone,
-    user?.settings?.timezone,
-    debouncedUpdatePreferences,
-    isInitialized,
-    detectedTimezone,
-  ]);
-
-  useEffect(() => {
-    if (isInitialized && user?.settings?.blurAdultContent !== blurAdult) {
-      if (blurAdultTimeoutRef.current) {
-        clearTimeout(blurAdultTimeoutRef.current);
-      }
-      blurAdultTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('blurAdultContent', blurAdult);
-      }, 500);
-    }
-
-    return () => {
-      if (blurAdultTimeoutRef.current) {
-        clearTimeout(blurAdultTimeoutRef.current);
-      }
-    };
-  }, [
-    blurAdult,
-    user?.settings?.blurAdultContent,
-    debouncedUpdatePreferences,
-    isInitialized,
-  ]);
-
-  useEffect(() => {
-    if (
-      isInitialized &&
-      user?.settings?.hideAdultFromSearch !== hideAdultFromSearch
-    ) {
-      if (hideAdultFromSearchTimeoutRef.current) {
-        clearTimeout(hideAdultFromSearchTimeoutRef.current);
-      }
-      hideAdultFromSearchTimeoutRef.current = setTimeout(() => {
-        debouncedUpdatePreferences('hideAdultFromSearch', hideAdultFromSearch);
-      }, 500);
-    }
-
-    return () => {
-      if (hideAdultFromSearchTimeoutRef.current) {
-        clearTimeout(hideAdultFromSearchTimeoutRef.current);
-      }
-    };
-  }, [
-    hideAdultFromSearch,
-    user?.settings?.hideAdultFromSearch,
-    debouncedUpdatePreferences,
-    isInitialized,
-  ]);
+  // Save the preferences when they change, only after the initialization.
+  const settings = user?.settings;
+  const saveTimezone = useCallback((value: string) => savePreference('timezone', value), [savePreference]);
+  const saveWeekStart = useCallback((value: number) => savePreference('weekStartsOn', value), [savePreference]);
+  const saveDayStart = useCallback((value: number) => savePreference('dayStartHour', value), [savePreference]);
+  const saveBlurAdult = useCallback((value: boolean) => savePreference('blurAdultContent', value), [savePreference]);
+  const saveHideAdult = useCallback((value: boolean) => savePreference('hideAdultFromSearch', value), [savePreference]);
+  useDelayedSave(timezone, isInitialized && timezone !== (settings?.timezone || detectedTimezone), saveTimezone);
+  useDelayedSave(weekStartsOn, isInitialized && weekStartsOn !== (settings?.weekStartsOn ?? 1), saveWeekStart);
+  useDelayedSave(dayStartHour, isInitialized && dayStartHour !== (settings?.dayStartHour ?? 0), saveDayStart);
+  useDelayedSave(blurAdult, isInitialized && settings?.blurAdultContent !== blurAdult, saveBlurAdult);
+  useDelayedSave(hideAdultFromSearch, isInitialized && settings?.hideAdultFromSearch !== hideAdultFromSearch, saveHideAdult);
 
   const { mutate: importFileLogs, isPending: isImportPending } = useMutation({
     mutationFn: importLogFileFn,
@@ -994,29 +870,16 @@ function SettingsScreen() {
       await canvasPreview(image, avatarPreviewCanvasRef.current, crop);
       avatarPreviewCanvasRef.current.classList.remove('hidden');
 
-      avatarPreviewCanvasRef.current.toBlob(
-        (blob) => {
-          if (blob) {
-            const sourceName = avatarOriginalFileName || avatarFileName;
-            const baseName = sourceName
-              ? sourceName.replace(/\.[^/.]+$/, '')
-              : 'avatar';
-            const croppedFile = new File([blob], `${baseName}-cropped.jpg`, {
-              type: 'image/jpeg',
-            });
-            setCroppedAvatarFile(croppedFile);
-            setAvatarMimeType(croppedFile.type);
-            setAvatarFileName(croppedFile.name);
-            if (avatarInputRef.current) {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(croppedFile);
-              avatarInputRef.current.files = dataTransfer.files;
-            }
-          }
-        },
-        'image/jpeg',
-        0.9,
-      );
+      const file = await croppedFile(avatarPreviewCanvasRef.current, avatarOriginalFileName || avatarFileName || 'avatar');
+      if (!file) return;
+      setCroppedAvatarFile(file);
+      setAvatarMimeType(file.type);
+      setAvatarFileName(file.name);
+      if (avatarInputRef.current) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        avatarInputRef.current.files = dataTransfer.files;
+      }
     },
     [avatarFileName, avatarMimeType, avatarOriginalFileName],
   );
@@ -1057,29 +920,16 @@ function SettingsScreen() {
       await canvasPreview(image, bannerPreviewCanvasRef.current, crop);
       bannerPreviewCanvasRef.current.classList.remove('hidden');
 
-      bannerPreviewCanvasRef.current.toBlob(
-        (blob) => {
-          if (blob) {
-            const sourceName = bannerOriginalFileName || bannerFileName;
-            const baseName = sourceName
-              ? sourceName.replace(/\.[^/.]+$/, '')
-              : 'banner';
-            const croppedFile = new File([blob], `${baseName}-cropped.jpg`, {
-              type: 'image/jpeg',
-            });
-            setCroppedBannerFile(croppedFile);
-            setBannerMimeType(croppedFile.type);
-            setBannerFileName(croppedFile.name);
-            if (bannerInputRef.current) {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(croppedFile);
-              bannerInputRef.current.files = dataTransfer.files;
-            }
-          }
-        },
-        'image/jpeg',
-        0.9,
-      );
+      const file = await croppedFile(bannerPreviewCanvasRef.current, bannerOriginalFileName || bannerFileName || 'banner');
+      if (!file) return;
+      setCroppedBannerFile(file);
+      setBannerMimeType(file.type);
+      setBannerFileName(file.name);
+      if (bannerInputRef.current) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        bannerInputRef.current.files = dataTransfer.files;
+      }
     },
     [bannerFileName, bannerMimeType, bannerOriginalFileName],
   );

@@ -140,6 +140,7 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
     tries: run.tries,
     seconds: Math.round(questionMs(run, now) / 100) / 10,
     ...(card.generated && { generated: true }),
+    ...(card.variant && { variant: card.variant }),
   };
   return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
 }

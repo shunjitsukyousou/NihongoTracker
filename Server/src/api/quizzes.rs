@@ -21,7 +21,7 @@ pub async fn decks(State(app): State<App>) -> Json<Value> {
 }
 
 pub async fn deck(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    let mut deck = quizzes::deck(&app.store(), &id)?;
+    let mut deck = quizzes::with_variants(quizzes::deck(&app.store(), &id)?);
     deck["missingAudio"] = json!(quiz_files::missing_audio(&app.uploads, &deck));
     Ok(Json(deck))
 }

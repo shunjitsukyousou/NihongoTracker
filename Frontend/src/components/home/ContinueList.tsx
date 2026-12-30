@@ -236,7 +236,7 @@ function TitleCard({
   /** Another card has the same title in another language. */
   hasLanguages: boolean;
   onLog: (media: IMediaDocument, language: string) => void;
-  onStart: (media: IMediaDocument) => void;
+  onStart: (media: IMediaDocument, language: string) => void;
   onHide: (mediaId: string) => void;
   onRepeated: () => void;
 }) {
@@ -269,8 +269,8 @@ function TitleCard({
       <button
         type="button"
         className="btn btn-ghost btn-sm btn-square md:hidden"
-        aria-label={`Start a session for ${title}`}
-        onClick={() => onStart(media)}
+        aria-label={`Start a session for ${name}`}
+        onClick={() => onStart(media, language)}
       >
         <Timer className="h-4 w-4" aria-hidden="true" />
       </button>

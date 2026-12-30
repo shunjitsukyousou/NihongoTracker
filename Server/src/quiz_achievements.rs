@@ -9,7 +9,7 @@ use crate::day::DayRule;
 use crate::languages;
 use crate::log::parse_date;
 use crate::quiz_conquest::{is_first_try, progress};
-use crate::quizzes::{is_passed, score, LEARNED};
+use crate::quizzes::{card_key, is_passed, score, CardKey, LEARNED};
 use crate::store::{Kind, Store};
 
 /// A quiz or a test with fewer questions is too easy for an achievement about its score.
@@ -111,13 +111,13 @@ impl<'a> QuizPast<'a> {
 
     fn learned_cards(&self) -> Vec<(DateTime<Utc>, f64)> {
         // The right answers in a row since the last miss. A card without a miss is not here.
-        let mut missed: HashMap<(Option<&str>, Option<&str>), usize> = HashMap::new();
+        let mut missed: HashMap<CardKey, usize> = HashMap::new();
         let mut learned = 0;
         self.each(|report, _| {
             for answer in answers(report) {
                 // A quiz that makes its problems is one card, as in the list of mistakes.
-                let question = answer["question"].as_str().filter(|_| answer["generated"] != true);
-                let card = (answer["deckId"].as_str(), question);
+                let card = card_key(answer);
+                let card = if answer["generated"] == true { (card.0, None, None) } else { card };
                 if !is_right(answer) {
                     missed.insert(card, 0);
                 } else if let Some(right) = missed.get_mut(&card) {

@@ -43,6 +43,7 @@ export function sessionLogValues(session: ImmersionSession, minutes = sessionMin
   return {
     hours: Math.floor(minutes / 60),
     minutes: minutes % 60,
+    language: session.language,
     startedAt: momentText(session.startedAt),
     endedAt: momentText(endOfSession(session, minutes)),
   };

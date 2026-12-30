@@ -6,15 +6,8 @@ use std::collections::{BTreeSet, HashSet};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::quizzes::{cards, reports_of};
+use crate::quizzes::{card_key, cards, reports_of, CardKey};
 use crate::store::{Kind, Store};
-
-/// The deck and the question of a card.
-type Card<'a> = (Option<&'a str>, Option<&'a str>);
-
-fn card(value: &Value) -> Card<'_> {
-    (value["deckId"].as_str(), value["question"].as_str())
-}
 
 pub fn is_first_try(answer: &Value) -> bool {
     answer["right"] == true && answer["tries"] == 1
@@ -28,11 +21,11 @@ pub fn progress(report: &Value) -> (u64, u64) {
 
 /// What is right at the first try in the newest round of `reports`, which are the ones of the same decks.
 /// A quiz of the app makes new problems, so it counts as one card, by its ID.
-fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<Card<'a>>, BTreeSet<&'a str>) {
+fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<CardKey<'a>>, BTreeSet<&'a str>) {
     let own = reports.iter().filter(|report| report["round"] == reports[0]["round"]);
     let answers = own.flat_map(|report| report["answers"].as_array().into_iter().flatten()).filter(|answer| is_first_try(answer));
     let (generated, saved): (Vec<&Value>, Vec<&Value>) = answers.partition(|answer| answer["generated"] == true);
-    (saved.into_iter().map(card).collect(), generated.into_iter().filter_map(|answer| answer["deckId"].as_str()).collect())
+    (saved.into_iter().map(card_key).collect(), generated.into_iter().filter_map(|answer| answer["deckId"].as_str()).collect())
 }
 
 /// The state of a round. Only the page knows the quizzes of the app, so it adds them to the numbers.
@@ -50,7 +43,7 @@ fn state<'a>(store: &Store, ids: &[&str], reports: &[&'a Value]) -> Result<State
     };
     let total = open.len();
     let (done, generators) = conquered(reports);
-    open.retain(|value| !done.contains(&card(value)));
+    open.retain(|value| !done.contains(&card_key(value)));
     Ok(State { total, open, generators })
 }
 

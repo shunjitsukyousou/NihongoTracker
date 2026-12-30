@@ -13,9 +13,10 @@ use crate::log::{date_text, new_id, positive, Log};
 use crate::media::card;
 use crate::sources::vndb;
 use crate::stats::minutes;
-use crate::status::key;
+use crate::status::{finished_track, key};
 use crate::store::{Change, Kind, Store};
 use crate::taste::ANILIST_TYPES;
+use crate::tracks;
 
 /// The relations that stay in a series. The owner wants the anime and the manga of one story as one series.
 /// Without `source` and `adaptation`, they are two.
@@ -229,7 +230,7 @@ pub fn report(store: &Store, start: &str, mut titles: Vec<Title>, choices: &Choi
             let status = store.document(Kind::MediaStatus, &key(&kind, &id)).unwrap_or(&Value::Null);
             let mut row = title.card.clone();
             row["released"] = json!(title.released);
-            row["isCompleted"] = json!(status["completed"] == true);
+            row["isCompleted"] = json!(finished_track(store, status).is_some());
             row["mediaStatus"] = status["status"].clone();
             let sum = &sums[&(kind, id)];
             row["total"] = sum.report();
@@ -325,12 +326,14 @@ pub fn to_start(store: &Store, mut titles: Vec<Title>, choices: &Choices, today:
     let open = titles.into_iter().filter(|title| !choices.is_removed(&title.place)).filter_map(|mut title| {
         own_type(store, &mut title.card);
         let key = key(title.card["type"].as_str()?, title.card["contentId"].as_str()?);
-        let status = store.document(Kind::MediaStatus, &key).map_or(&Value::Null, |status| &status["status"]);
-        if !status.is_null() && status != "planning" && status != "paused" {
+        let saved = store.document(Kind::MediaStatus, &key).unwrap_or(&Value::Null);
+        // The owner can finish a title in one language and plan it in another one.
+        let is_open = |track: &Value| ["planning", "paused"].iter().any(|open| track["status"] == *open);
+        if !tracks::each(saved).iter().all(|track| track["status"].is_null() || is_open(track)) {
             return None;
         }
         covers::apply_to_card(store, &mut title.card);
-        title.card["mediaStatus"] = status.clone();
+        title.card["mediaStatus"] = saved["status"].clone();
         title.card["isOut"] = json!(title.released.as_deref().is_some_and(|released| is_out(released, today)));
         title.card["released"] = json!(title.released);
         Some(title.card)

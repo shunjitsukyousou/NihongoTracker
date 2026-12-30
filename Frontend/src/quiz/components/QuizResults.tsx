@@ -236,7 +236,7 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
       )}
       <ul className="divide-y divide-base-content/10">
         {mistakes.map((card) => (
-          <li key={`${card.deckId} ${card.question}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+          <li key={`${card.deckId} ${card.question} ${card.variant ?? ''}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
             <span className="min-w-24 text-xl break-words">
               <CardContent isSmall text={card.question} deckId={card.deckId} lang={quizLang(card.question, channel.rule)} />
             </span>

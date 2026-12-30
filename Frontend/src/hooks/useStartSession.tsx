@@ -44,36 +44,38 @@ export function useStartSession() {
   const active = useSessionTimerStore((store) => store.state);
   const [pending, setPending] = useState<{
     media: IMediaDocument;
-    onStarted?: () => void;
+    language?: string;
   } | null>(null);
 
   const openSession = useCallback(() => navigate('/session'), [navigate]);
 
   const begin = useCallback(
-    (media: IMediaDocument, onStarted?: () => void) => {
+    (media: IMediaDocument, language?: string) => {
       if (!user) return;
       startSessionTimer({
         userId: user._id,
         title: media.title.contentTitleNative,
         media: toSessionMedia(media),
+        language,
       });
       setPending(null);
-      onStarted?.();
       openSession();
     },
     [user, openSession]
   );
 
   const start = useCallback(
-    (media: IMediaDocument, onStarted?: () => void) => {
-      const current = isProblemTimer(active) ? null : active?.media;
-      if (current?.contentId === media.contentId && current.type === media.type) {
-        onStarted?.();
+    (media: IMediaDocument, language?: string) => {
+      const session = isProblemTimer(active) ? null : active;
+      const isTitle = session?.media.contentId === media.contentId && session.media.type === media.type;
+      // The same title in another language is another session.
+      const isLanguage = !language || !session?.language || session.language === language;
+      if (isTitle && isLanguage) {
         openSession();
       } else if (active) {
-        setPending({ media, onStarted });
+        setPending({ media, language });
       } else {
-        begin(media, onStarted);
+        begin(media, language);
       }
     },
     [active, begin, openSession]
@@ -83,8 +85,7 @@ export function useStartSession() {
     <ReplaceSessionModal
       open={pending !== null}
       onClose={() => setPending(null)}
-      onOpened={pending?.onStarted}
-      onReplace={() => pending && begin(pending.media, pending.onStarted)}
+      onReplace={() => pending && begin(pending.media, pending.language)}
     />
   );
 
