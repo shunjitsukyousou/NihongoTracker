@@ -97,7 +97,7 @@ it('reads commands', () => {
   expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', names: ['n5'], count: 20, mode: 'practice' });
   expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', names: ['mistakes'], count: null, mode: 'practice' });
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });
-  expect(readCommand('!quiz n5 conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
+  expect(readCommand('!quiz n5 inferno')).toEqual({ kind: 'unknown', text: 'inferno' });
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });
   expect(readCommand('!help')).toEqual({ kind: 'unknown', text: '!help' });
   expect([readOrder('S'), readOrder('stop'), readOrder('sa')]).toEqual(['skip', 'stop', null]);

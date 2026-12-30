@@ -383,3 +383,88 @@ async fn keeps_the_scores_of_the_tests_and_the_wait_for_the_next_one() {
         bad[field] = old;
     }
 }
+
+/// The report of one quiz of a conquest: the questions with their tries, all right at the end.
+async fn conquer(app: &Router, decks: &[&Value], round: &str, before: u64, minute: usize, tries: &[(&Value, &str, u64)]) -> Value {
+    let mut body = report(decks[0], minute, &[]);
+    let answer = |(deck, question, tries): &(&Value, &str, u64)| {
+        json!({ "deckId": deck["_id"], "question": question, "answer": "x", "note": "", "typed": "x", "right": true, "tries": tries, "seconds": 2 })
+    };
+    body["answers"] = tries.iter().map(answer).collect();
+    body["kind"] = json!("conquest");
+    body["decks"] = decks.iter().map(|deck| deck["_id"].clone()).collect();
+    body["total"] = json!(2 * decks.len());
+    body["round"] = json!(round);
+    body["conquered"] = json!(before);
+    finish(app, body).await
+}
+
+#[tokio::test]
+async fn leaves_the_first_right_answers_out_of_a_conquest() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let mut other = deck("trains");
+    other["cards"] = json!([{ "question": "後", "answers": ["うしろ"] }, { "question": "前", "answers": ["まえ"] }]);
+    let trains = create(&app, other).await;
+    let path = format!("/quiz/conquest?deck={}", words["_id"].as_str().unwrap());
+    let mix = format!("{path}&deck={}", trains["_id"].as_str().unwrap());
+    let open = |state: &Value| state["cards"].as_array().unwrap().iter().map(|card| card["question"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+
+    let state = get(&app, &path).await;
+    assert_eq!((&state["round"], &state["total"], &state["conquered"]), (&Value::Null, &json!(2), &json!(0)));
+    // A practice and the conquest of a mix are no part of the conquest of one quiz.
+    finish(&app, report(&words, 0, &[("駅", true)])).await;
+    conquer(&app, &[&trains, &words], "mix", 0, 1, &[(&trains, "後", 1)]).await;
+    conquer(&app, &[&words], "one", 0, 2, &[(&words, "駅", 1), (&words, "後", 2)]).await;
+    let state = get(&app, &path).await;
+    assert_eq!((&state["round"], &state["conquered"], open(&state)), (&json!("one"), &json!(1), vec!["後".to_string()]));
+    let state = get(&app, &mix).await;
+    assert_eq!((&state["round"], &state["conquered"]), (&json!("mix"), &json!(1)), "the same question of the other quiz stays: {state}");
+
+    conquer(&app, &[&words], "one", 1, 3, &[(&words, "後", 1)]).await;
+    assert!(open(&get(&app, &path).await).is_empty());
+    let list = get(&app, "/quiz/conquests?channel=ja").await;
+    assert_eq!((&list[0]["names"], &list[0]["conquered"], &list[0]["total"]), (&json!(["words"]), &json!(2), &json!(2)));
+    assert_eq!(list.as_array().unwrap().len(), 2);
+
+    // A new card is open at once, and a restart opens all of them.
+    let mut more = deck("words");
+    more["cards"].as_array_mut().unwrap().push(json!({ "question": "道", "answers": ["みち"] }));
+    call(&app, "PATCH", &format!("/quiz/decks/{}", words["_id"].as_str().unwrap()), more).await;
+    assert_eq!(open(&get(&app, &path).await), ["道"]);
+    let again = get(&app, &format!("{path}&restart=true")).await;
+    assert_eq!((&again["round"], open(&again).len()), (&Value::Null, 3));
+    conquer(&app, &[&words], "two", 0, 4, &[(&words, "道", 1)]).await;
+    assert_eq!(get(&app, &path).await["conquered"], json!(1), "only the newest round counts");
+
+    assert_eq!(code(&app, "GET", "/quiz/conquest", Value::Null).await.0, 400);
+    call(&app, "DELETE", &format!("/quiz/decks/{}", trains["_id"].as_str().unwrap()), json!({})).await;
+    assert_eq!(get(&app, "/quiz/conquests?channel=ja").await.as_array().unwrap().len(), 1, "a quiz of the mix is gone");
+}
+
+#[tokio::test]
+async fn adds_the_numbers_of_each_day_and_each_quiz() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let gone = create(&app, deck("gone")).await;
+    finish(&app, report(&words, 0, &[("駅", true), ("後", false), ("駅", true)])).await;
+    let mut early = report(&gone, 1, &[("駅", true)]);
+    early["startedAt"] = json!("2026-12-24T10:00:00Z");
+    early["endedAt"] = json!("2026-12-24T10:01:00Z");
+    finish(&app, early).await;
+    call(&app, "DELETE", &format!("/quiz/decks/{}", gone["_id"].as_str().unwrap()), json!({})).await;
+
+    let stats = get(&app, "/quiz/stats?channel=ja").await;
+    assert_eq!(stats["days"], json!([
+        { "day": "2026-12-24", "quizzes": 1, "answers": 1, "right": 1, "firstTry": 1, "seconds": 3.0 },
+        { "day": "2026-12-26", "quizzes": 1, "answers": 3, "right": 2, "firstTry": 2, "seconds": 8.0 },
+    ]));
+    assert_eq!(stats["decks"], json!([
+        { "id": words["_id"], "title": "Station words", "answers": 3, "right": 2, "seconds": 8.0 },
+        { "id": null, "title": null, "answers": 1, "right": 1, "seconds": 3.0 },
+    ]));
+    let stats = get(&app, "/quiz/stats?channel=ja&from=2026-12-25&to=2026-12-31").await;
+    assert_eq!((stats["days"].as_array().unwrap().len(), stats["decks"].as_array().unwrap().len()), (1, 1));
+    assert_eq!(get(&app, "/quiz/stats?channel=zh").await, json!({ "days": [], "decks": [] }));
+    assert_eq!(code(&app, "GET", "/quiz/stats?channel=ja&from=soon", Value::Null).await.0, 400);
+}

@@ -12,6 +12,16 @@ export const PASS_MARK = 80;
 /** A card can come from any deck of the channel, as in a mix, so it has the instructions of its deck. */
 export type RunCard = QuizCard & { deckId: string; instructions?: string };
 
+/** The state of a conquest before a run. */
+export interface ConquestRound {
+  /** The ID that the reports of this round share. */
+  round: string;
+  /** The cards that were right at the first try. */
+  conquered: number;
+  /** All cards of the quizzes. */
+  total: number;
+}
+
 /** A running quiz. The question on the screen is the one after the last answer. */
 export interface QuizRun {
   /** The key of its report. */
@@ -21,8 +31,9 @@ export interface QuizRun {
   rule: AnswerRule;
   /** Missing in a practice. */
   mode?: QuizMode;
-  /** The IDs of the chosen quizzes, which name a test. */
+  /** The IDs of the chosen quizzes, which name a test and a conquest. */
   decks?: string[];
+  conquest?: ConquestRound;
   cards: RunCard[];
   answers: QuizAnswer[];
   startedAt: number;
@@ -49,7 +60,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -118,7 +129,8 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   startedAt: new Date(run.startedAt).toISOString(),
   endedAt: new Date(Math.max(now, run.startedAt)).toISOString(),
   answers: run.answers,
-  ...(run.mode === 'test' ? { kind: run.mode, decks: run.decks, total: run.cards.length } : {}),
+  ...(run.mode === 'test' && { kind: run.mode, decks: run.decks, total: run.cards.length }),
+  ...(run.mode === 'conquest' && { kind: run.mode, decks: run.decks, ...run.conquest }),
 });
 
 /** The score of a report. Only a test has a pass mark, and it counts the questions after a stop as missed. */
@@ -132,4 +144,11 @@ export function scoreOf({ answers, kind, total }: QuizReportInput) {
     percent: Math.round((right / asked) * 100),
     ...(isTest ? { isPassed: right * 100 >= asked * PASS_MARK } : {}),
   };
+}
+
+/** The cards of a conquest that are done after this report, or null for another kind of quiz. */
+export function conquestOf({ kind, answers, conquered = 0, total = 0 }: QuizReportInput) {
+  if (kind !== 'conquest') return null;
+  const done = conquered + answers.filter(({ right, tries }) => right && tries === 1).length;
+  return { done, total, isOver: done >= total };
 }

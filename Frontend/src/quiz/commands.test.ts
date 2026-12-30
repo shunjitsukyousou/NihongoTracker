@@ -21,3 +21,11 @@ it('reads a test, with an optional number of questions', () => {
   expect(readCommand('！quiz square　ＴＥＳＴ 20')).toEqual({ ...test, count: 20 });
   expect(readCommand('!quiz square 20 test')).toEqual({ ...test, count: 20 });
 });
+
+it('reads a conquest, which can start again', () => {
+  const conquest = { kind: 'start', names: ['square'], count: null, mode: 'conquest' };
+  expect(readCommand('!quiz square conquest')).toEqual(conquest);
+  expect(readCommand('!quiz square conquest restart 10')).toEqual({ ...conquest, count: 10, isRestart: true });
+  expect(readCommand('!quiz square restart')).toEqual({ kind: 'unknown', text: 'restart' });
+  expect(readCommand('!quiz square test conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
+});

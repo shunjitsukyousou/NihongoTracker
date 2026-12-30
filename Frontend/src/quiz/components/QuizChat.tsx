@@ -61,6 +61,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.since === null) return 'The quiz is paused.';
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }

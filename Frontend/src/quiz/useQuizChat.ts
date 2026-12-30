@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   addQuizReportFn,
   countAsRightFn,
+  getConquestFn,
   getQuizCardsFn,
   getQuizMistakesFn,
   getQuizTestsFn,
@@ -16,7 +17,7 @@ import { newOperationId } from '../utils/operationId';
 import { isRight } from './answers';
 import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
-import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type RunCard } from './run';
+import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
   answerQuestion,
   beginRun,
@@ -121,7 +122,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
 
   const note = (text: string) => say(channel.id, { kind: 'note', text });
 
-  const start = async ({ names, count, mode }: StartCommand) => {
+  const start = async ({ names, count, mode, isRestart }: StartCommand) => {
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
     const isMistakes = names.length === 1 && names[0] === MISTAKES;
     const chosen = names.flatMap((name) => decks.filter((deck) => deck.channel === channel.id && deck.name === name));
@@ -135,14 +136,24 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     try {
       const ids = chosen.map(({ _id }) => _id);
       const title = isMistakes ? `Mistakes in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
+      const id = newOperationId();
       let cards: RunCard[];
+      let round: ConquestRound | undefined;
       if (mode === 'test') {
         const test = (await getQuizTestsFn(channel.id)).find(({ decks: tested }) => isSameSet(tested, ids));
         if (test?.nextAt) {
           return note(`The next test of ${title} can start on ${formatDateTime(test.nextAt)}. Until then, practice with !quiz ${names.join('+')}.`);
         }
       }
-      if (!isMistakes) {
+      if (mode === 'conquest') {
+        const { cards: open, ...state } = await getConquestFn(ids, isRestart);
+        if (!state.total) return note(`${title} has no cards yet.`);
+        if (!open.length) {
+          return note(`You got every card of ${title} right at the first try. Type !quiz ${names.join('+')} conquest restart to start again.`);
+        }
+        cards = pickCards(open, count);
+        round = { ...state, round: state.round ?? id };
+      } else if (!isMistakes) {
         cards = pickCards(await getQuizCardsFn(ids), count);
         if (!cards.length) return note(`${title} has no cards yet.`);
       } else {
@@ -155,7 +166,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      beginRun(startRun({ id: newOperationId(), channel: channel.id, title, rule: channel.rule, mode, decks: ids, cards }, Date.now()));
+      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards }, Date.now()));
     } catch (error) {
       note(getApiErrorMessage(error));
     } finally {

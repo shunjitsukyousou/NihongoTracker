@@ -211,6 +211,7 @@ const GROUPS: &[(&str, Measure, &[Item])] = &[
         ("tests_1", 1.0, Common), ("tests_10", 10.0, Uncommon), ("tests_50", 50.0, Epic),
     ]),
     ("quiz", Quiz(QuizMeasure::FullMarks), &[("test_full_marks", 1.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::Conquests), &[("conquest_1", 1.0, Uncommon), ("conquest_10", 10.0, Epic)]),
     ("quiz", Quiz(QuizMeasure::LearnedCards), &[("quiz_learned_10", 10.0, Uncommon), ("quiz_learned_100", 100.0, Rare)]),
     ("quiz", Quiz(QuizMeasure::DaysInRow), &[("quiz_days_7", 7.0, Uncommon), ("quiz_days_30", 30.0, Rare)]),
     ("quiz", Quiz(QuizMeasure::BothSides), &[("quiz_both_sides", 1.0, Uncommon)]),

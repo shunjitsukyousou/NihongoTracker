@@ -10,12 +10,12 @@ import { hasMath, plainMath } from '../../utils/mathText';
 import { textLang } from '../../utils/mediaTitle';
 import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { PASS_MARK, scoreOf, totalSeconds } from '../run';
+import { conquestOf, PASS_MARK, scoreOf, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import type { QuizMessage } from '../store';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
-import type { DeckIndex } from '../deckTree';
+import { cardCount, type DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
 
 /** A short page, so the list fits on the screen. */
@@ -103,7 +103,8 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           <div className="mt-2">
             <DeckBrowser index={index} pageSize={LIST_PAGE} onStart={(names) => onSend(`!quiz ${names}`)} />
             <p className="mt-3 text-sm text-base-content/70">
-              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions, or test for a test:{' '}
+              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions, <code>test</code> for a
+              test, or <code>conquest</code> to leave out the cards that you got right at the first try:{' '}
               <code>!quiz {index.tops[0].deck.name} test 20</code>
             </p>
           </div>
@@ -159,17 +160,20 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   const { answers } = report;
   const { right, total, percent, isPassed } = scoreOf(report);
   const isTest = isPassed !== undefined;
+  const conquest = conquestOf(report);
+  const names = conquest ? report.decks!.flatMap((id) => index.byId.get(id)?.deck.name ?? []) : [];
   const seconds = totalSeconds(answers);
   return (
     <>
       <Embed
-        tone={!isTest ? 'warning' : isPassed ? 'success' : 'error'}
-        title={isTest ? `Test ${isPassed ? 'passed' : 'not passed'}: ${report.title}` : `Report: ${report.title}`}
+        tone={isPassed || conquest?.isOver ? 'success' : isTest ? 'error' : 'warning'}
+        title={`${headingOf(isPassed, conquest?.isOver)}: ${report.title}`}
       >
         <Fields
           fields={[
             ['Right', `${right} of ${total} (${percent}%)`],
             ...(isTest ? ([['Needed', `${PASS_MARK}%`]] as [string, ReactNode][]) : []),
+            ...(conquest ? ([['Conquered', `${conquest.done} of ${cardCount(conquest.total)}`]] as [string, ReactNode][]) : []),
             ['Time', formatSessionTime(Math.round(seconds))],
             ['Per question', `${(seconds / answers.length).toFixed(1)} s`],
           ]}
@@ -198,6 +202,11 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
               All scores
             </Button>
           )}
+          {conquest && !conquest.isOver && names.length === report.decks!.length && (
+            <Button size="sm" onClick={() => onSend(`!quiz ${names.join('+')} conquest`)}>
+              Continue the conquest
+            </Button>
+          )}
           {right < answers.length && <MissedToAnki channel={channel} report={report} />}
         </div>
       )}
@@ -212,6 +221,12 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
       )}
     </>
   );
+}
+
+function headingOf(isPassed?: boolean, isConquered?: boolean) {
+  if (isPassed !== undefined) return isPassed ? 'Test passed' : 'Test not passed';
+  if (isConquered !== undefined) return isConquered ? 'Conquered' : 'Conquest';
+  return 'Report';
 }
 
 function MissedToAnki({ channel, report }: { channel: QuizChannel; report: QuizReportInput }) {

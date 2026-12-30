@@ -5,13 +5,13 @@ use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_files, quizzes, user};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -90,6 +90,30 @@ pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Re
 pub async fn tests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     Ok(Json(quizzes::tests(&app.store(), channel(&params)?, Utc::now())))
+}
+
+/// The open cards of a conquest: `?deck=<id>`, once for each deck of a mix. `restart=true` opens all cards.
+pub async fn conquest(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let decks: Vec<&str> = params.all("deck").collect();
+    Ok(Json(quiz_conquest::conquest(&app.store(), &decks, params.one("restart") == Some("true"))?))
+}
+
+pub async fn conquests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quiz_conquest::conquests(&app.store(), channel(&params)?)))
+}
+
+/// The numbers of a channel: `from` and `to` are the first and the last day, and both are optional.
+pub async fn stats(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let day = |name: &str| {
+        let day = params.one(name).map(|day| day.parse::<NaiveDate>()).transpose();
+        day.map_err(|_| ApiError::invalid(format!("Validation Error: {name}")))
+    };
+    let (from, to) = (day("from")?, day("to")?);
+    let store = app.store();
+    Ok(Json(quiz_stats::stats(&store, channel(&params)?, user::day_rule(&store), from, to)))
 }
 
 /// The time of the quizzes that no log has yet.

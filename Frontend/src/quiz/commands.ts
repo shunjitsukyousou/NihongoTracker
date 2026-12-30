@@ -1,4 +1,5 @@
-export type QuizMode = 'practice' | 'test';
+/** A conquest leaves out the cards that were right at the first try. */
+export type QuizMode = 'practice' | 'test' | 'conquest';
 
 export interface StartCommand {
   kind: 'start';
@@ -7,6 +8,8 @@ export interface StartCommand {
   /** Null for all cards, which is the default. */
   count: number | null;
   mode: QuizMode;
+  /** Opens all cards of a conquest again. */
+  isRestart?: boolean;
 }
 
 export type Command =
@@ -32,13 +35,15 @@ export function readCommand(message: string): Command | null {
   if (!names.length) return { kind: 'list' };
   let count: number | null = null;
   let mode: QuizMode = 'practice';
+  let isRestart = false;
   for (const option of options) {
     if (option === 'all') count = null;
-    else if (option === 'test') mode = option;
+    else if ((option === 'test' || option === 'conquest') && mode === 'practice') mode = option;
+    else if (option === 'restart' && mode === 'conquest') isRestart = true;
     else if (/^\d+$/.test(option) && Number(option) > 0) count = Number(option);
     else return { kind: 'unknown', text: option };
   }
-  return { kind: 'start', names, count, mode };
+  return { kind: 'start', names, count, mode, ...(isRestart && { isRestart }) };
 }
 
 /** Words that a running quiz reads as an order and not as an answer. */

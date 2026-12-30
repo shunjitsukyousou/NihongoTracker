@@ -24,7 +24,7 @@ import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { scoreOf, totalSeconds } from '../run';
+import { conquestOf, scoreOf, totalSeconds } from '../run';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
@@ -131,6 +131,7 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
       {!reports.length && <p className="py-8 text-center text-base-content/70">No reports yet.</p>}
       {reports.map((report, index) => {
         const { right, total: asked, percent, isPassed } = scoreOf(report);
+        const conquest = conquestOf(report);
         const missed = report.answers.filter((answer) => !answer.right);
         return (
           <details key={report._id} open={index === 0} className="border-b border-base-content/10">
@@ -141,6 +142,11 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
                   {isPassed !== undefined && (
                     <span className={isPassed ? 'badge badge-success badge-sm ml-2' : 'badge badge-error badge-sm ml-2'}>
                       {isPassed ? 'Test passed' : 'Test not passed'}
+                    </span>
+                  )}
+                  {conquest && (
+                    <span className={conquest.isOver ? 'badge badge-success badge-sm ml-2' : 'badge badge-sm ml-2'}>
+                      {conquest.isOver ? 'Conquered' : `Conquest, ${conquest.done} of ${conquest.total}`}
                     </span>
                   )}
                 </span>

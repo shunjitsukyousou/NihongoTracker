@@ -136,6 +136,8 @@ const ACHIEVEMENT_ICON_BY_KEY: Record<string, string> = {
   'tests_10': 'laurels',
   'tests_50': 'podium-winner',
   'test_full_marks': 'star-flag',
+  'conquest_1': 'conqueror',
+  'conquest_10': 'castle',
   'quiz_learned_10': 'light-bulb',
   'quiz_learned_100': 'puzzle',
   'quiz_days_7': 'chess-pawn',

@@ -256,3 +256,23 @@ async fn unlocks_from_the_quizzes_of_all_channels() {
         assert_eq!(day_of(&app, key).await.as_deref(), Some("2026-03-07"), "{key}");
     }
 }
+
+#[tokio::test]
+async fn counts_each_finished_conquest_once() {
+    let app = new_server();
+    let conquest = async |minute: u32, round: &str, before: usize, first_tries: usize, total: usize| {
+        let answers: Vec<Value> = (0..first_tries)
+            .map(|index| json!({ "deckId": MATH, "question": format!("{index}"), "answer": "x", "note": "", "typed": "x", "right": true, "tries": 1, "seconds": 5 }))
+            .collect();
+        let body = json!({ "channel": "ja", "title": "Words", "answers": answers, "kind": "conquest", "decks": [MATH],
+            "round": round, "conquered": before, "total": total,
+            "startedAt": format!("2026-03-01T12:{minute:02}:00Z"), "endedAt": format!("2026-03-01T12:{minute:02}:30Z") });
+        assert_eq!(call(&app, "POST", "/quiz/reports", body).await.0, 201);
+        achievement(&app, "conquest_10").await["progress"].as_f64().unwrap()
+    };
+    assert_eq!(conquest(1, "a", 0, 10, 10).await, 0.0, "too few cards");
+    assert_eq!(conquest(2, "b", 0, 15, 20).await, 0.0);
+    assert_eq!(conquest(3, "b", 15, 5, 20).await, 1.0);
+    assert_eq!(conquest(4, "b", 20, 2, 22).await, 1.0, "new cards of the same round");
+    assert_eq!(conquest(5, "c", 0, 22, 22).await, 2.0);
+}

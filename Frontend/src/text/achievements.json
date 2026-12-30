@@ -565,6 +565,14 @@
     "name": "満点",
     "description": "Get 100% in a test with at least 20 questions."
   },
+  "conquest_1": {
+    "name": "Conqueror",
+    "description": "Get every card of a conquest right at the first try, with at least 20 cards."
+  },
+  "conquest_10": {
+    "name": "天下統一",
+    "description": "Finish 10 conquests with at least 20 cards."
+  },
   "quiz_learned_10": {
     "name": "Second Chance",
     "description": "Learn 10 cards that you missed, with three right answers in a row for each."

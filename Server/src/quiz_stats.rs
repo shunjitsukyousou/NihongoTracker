@@ -1,0 +1,69 @@
+//! The statistics of the quizzes of a channel, for each day and for each quiz.
+use std::collections::{BTreeMap, HashMap};
+
+use chrono::NaiveDate;
+use serde_json::{json, Value};
+
+use crate::day::DayRule;
+use crate::log::parse_date;
+use crate::quiz_conquest::is_first_try;
+use crate::quizzes::reports_of;
+use crate::store::{Kind, Store};
+
+#[derive(Default)]
+struct Totals {
+    quizzes: u64,
+    answers: u64,
+    right: u64,
+    first_try: u64,
+    seconds: f64,
+}
+
+impl Totals {
+    fn add(&mut self, answer: &Value) {
+        self.answers += 1;
+        self.right += u64::from(answer["right"] == true);
+        self.first_try += u64::from(is_first_try(answer));
+        self.seconds += answer["seconds"].as_f64().unwrap_or(0.0);
+    }
+
+    fn view(&self) -> Value {
+        json!({
+            "quizzes": self.quizzes, "answers": self.answers, "right": self.right, "firstTry": self.first_try,
+            "seconds": self.seconds.round(),
+        })
+    }
+}
+
+/// The numbers of the days from `from` to `to`. The answers of deleted quizzes are together, without a title.
+pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Value {
+    let mut days: BTreeMap<NaiveDate, Totals> = BTreeMap::new();
+    let mut decks: HashMap<Option<&str>, Totals> = HashMap::new();
+    for report in reports_of(store, channel) {
+        let Some(day) = report["endedAt"].as_str().and_then(parse_date).map(|ended| rule.day_of(ended)) else { continue };
+        if from.is_some_and(|from| day < from) || to.is_some_and(|to| day > to) {
+            continue;
+        }
+        let totals = days.entry(day).or_default();
+        totals.quizzes += 1;
+        for answer in report["answers"].as_array().into_iter().flatten() {
+            totals.add(answer);
+            let deck = answer["deckId"].as_str().filter(|id| store.document(Kind::QuizDeck, id).is_some());
+            decks.entry(deck).or_default().add(answer);
+        }
+    }
+    let days = days.iter().map(|(day, totals)| {
+        let mut view = totals.view();
+        view["day"] = json!(day.to_string());
+        view
+    });
+    let mut decks: Vec<(Option<&str>, Totals)> = decks.into_iter().collect();
+    decks.sort_by_key(|(id, totals)| (id.is_none(), std::cmp::Reverse(totals.answers), *id));
+    let decks = decks.iter().map(|(id, totals)| {
+        json!({
+            "id": id, "title": id.and_then(|id| store.document(Kind::QuizDeck, id)).map(|deck| &deck["title"]),
+            "answers": totals.answers, "right": totals.right, "seconds": totals.seconds.round(),
+        })
+    });
+    json!({ "days": days.collect::<Vec<_>>(), "decks": decks.collect::<Vec<_>>() })
+}

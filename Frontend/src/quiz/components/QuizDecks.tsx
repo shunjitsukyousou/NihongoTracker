@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { GraduationCap, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Flag, GraduationCap, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { deleteQuizDeckFn, type QuizDeck } from '../../api/quizApi';
 import ActionMenu from '../../components/ui/ActionMenu';
@@ -56,6 +56,7 @@ export default function QuizDecks({ index, onStart, onEdit, onAddInside }: QuizD
                 label={`Actions for ${node.deck.title}`}
                 actions={[
                   { label: 'Start a test', icon: GraduationCap, onSelect: () => onStart(`${node.deck.name} test`) },
+                  { label: 'Conquest', icon: Flag, onSelect: () => onStart(`${node.deck.name} conquest`) },
                   { label: 'Add a quiz inside', icon: ListPlus, onSelect: () => onAddInside(node.deck) },
                   { label: 'Edit', icon: Pencil, onSelect: () => onEdit(node.deck) },
                   { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove(node) },

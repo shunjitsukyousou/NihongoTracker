@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::day::DayRule;
 use crate::languages;
 use crate::log::parse_date;
+use crate::quiz_conquest::{is_first_try, progress};
 use crate::quizzes::{is_passed, score, LEARNED};
 use crate::store::{Kind, Store};
 
@@ -15,6 +16,8 @@ use crate::store::{Kind, Store};
 const MIN_QUESTIONS: usize = 10;
 /// The questions of a test with full marks.
 const FULL_MARKS: usize = 20;
+/// The cards of a conquest.
+const MIN_CONQUEST: u64 = 20;
 const FAST_SECONDS: f64 = 3.0;
 
 #[derive(Clone, Copy)]
@@ -37,6 +40,8 @@ pub enum QuizMeasure {
     BothSides,
     /// The failed tests before the first pass of the same test.
     FailsBeforePass,
+    /// The rounds of a conquest with all cards.
+    Conquests,
 }
 use QuizMeasure::*;
 
@@ -52,10 +57,6 @@ fn answers(report: &Value) -> impl Iterator<Item = &Value> {
 
 fn is_right(answer: &Value) -> bool {
     answer["right"] == true
-}
-
-fn is_first_try(answer: &Value) -> bool {
-    is_right(answer) && answer["tries"] == 1
 }
 
 impl<'a> QuizPast<'a> {
@@ -80,6 +81,7 @@ impl<'a> QuizPast<'a> {
             DaysInRow => self.days_in_row(),
             BothSides => self.both_sides(),
             FailsBeforePass => self.fails_before_pass(),
+            Conquests => self.conquests(),
         }
     }
 
@@ -164,6 +166,18 @@ impl<'a> QuizPast<'a> {
                 *test += 1;
                 0
             }
+        })
+    }
+
+    fn conquests(&self) -> Vec<(DateTime<Utc>, f64)> {
+        // New cards can open a finished round again, and it counts once.
+        let mut rounds: HashSet<Option<&str>> = HashSet::new();
+        self.each(|report, _| {
+            let (conquered, total) = progress(report);
+            if report["kind"] == "conquest" && total >= MIN_CONQUEST && conquered >= total {
+                rounds.insert(report["round"].as_str());
+            }
+            rounds.len()
         })
     }
 }

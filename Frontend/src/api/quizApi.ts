@@ -1,4 +1,5 @@
 import { checkRewards } from '../utils/checkRewards';
+import type { DayRange } from '../utils/period';
 import api from './axiosConfig';
 
 /** Keep the fields equal to Server/src/quizzes.rs. */
@@ -50,17 +51,21 @@ export interface QuizAnswer {
   seconds: number;
 }
 
-/** Without a kind, a report is of a practice. A test names its quizzes and the number of its questions. */
+/** Without a kind, a report is of a practice. A test and a conquest name their quizzes. */
 export interface QuizReportInput {
   channel: string;
   title: string;
   startedAt: string;
   endedAt: string;
   answers: QuizAnswer[];
-  kind?: 'practice' | 'test';
+  kind?: 'practice' | 'test' | 'conquest';
   decks?: string[];
-  /** The questions of a test, also the ones after a stop. */
+  /** The questions of a test, also the ones after a stop, or all cards of the quizzes of a conquest. */
   total?: number;
+  /** The ID that the reports of one round of a conquest share. */
+  round?: string;
+  /** The cards that this round had before the quiz. */
+  conquered?: number;
 }
 
 export type QuizReport = QuizReportInput & { _id: string };
@@ -108,6 +113,49 @@ export interface QuizTest {
   scores: QuizScore[];
 }
 
+type DeckCard = QuizCard & { deckId: string; instructions: string };
+
+/** The open cards of a conquest. `round` is null before its first report. */
+export interface QuizConquest {
+  round: string | null;
+  total: number;
+  conquered: number;
+  cards: DeckCard[];
+}
+
+/** The newest round of a conquest. */
+export interface ConquestState {
+  decks: string[];
+  names: string[];
+  title: string;
+  total: number;
+  conquered: number;
+  lastAt: string;
+}
+
+export interface QuizTotals {
+  answers: number;
+  right: number;
+  seconds: number;
+}
+
+export interface QuizDay extends QuizTotals {
+  /** YYYY-MM-DD */
+  day: string;
+  quizzes: number;
+  firstTry: number;
+}
+
+/** A null ID joins the answers of deleted quizzes. */
+export type DeckTotals = QuizTotals & { id: string | null; title: string | null };
+
+export interface QuizStatsAnswer {
+  /** The days with a quiz, the oldest first. */
+  days: QuizDay[];
+  /** The quiz with the most answers first. */
+  decks: DeckTotals[];
+}
+
 export const quizKeys = {
   decks: ['quiz', 'decks'],
   deck: (id: string) => ['quiz', 'deck', id],
@@ -116,6 +164,8 @@ export const quizKeys = {
   reports: (channel: string, limit: number) => ['quiz', 'results', 'reports', channel, limit],
   mistakes: (channel: string) => ['quiz', 'results', 'mistakes', channel],
   time: ['quiz', 'results', 'time'],
+  conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
+  stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
 } as const;
 
@@ -130,7 +180,7 @@ export async function getQuizDeckFn(id: string) {
 /** The cards of some quizzes and of all quizzes in them, each card once. */
 export async function getQuizCardsFn(deckIds: string[]) {
   const params = new URLSearchParams(deckIds.map((id) => ['deck', id]));
-  return (await api.get<(QuizCard & { deckId: string; instructions: string })[]>('quiz/cards', { params })).data;
+  return (await api.get<DeckCard[]>('quiz/cards', { params })).data;
 }
 
 export async function addQuizDeckFn(deck: QuizDeckInput) {
@@ -183,6 +233,21 @@ export async function deleteQuizReportFn(id: string) {
 
 export async function getQuizTestsFn(channel: string) {
   return (await api.get<QuizTest[]>('quiz/tests', { params: { channel } })).data;
+}
+
+/** The cards that are open in the conquest of some quizzes. A restart opens all of them. */
+export async function getConquestFn(deckIds: string[], isRestart = false) {
+  const params = new URLSearchParams(deckIds.map((id) => ['deck', id]));
+  if (isRestart) params.set('restart', 'true');
+  return (await api.get<QuizConquest>('quiz/conquest', { params })).data;
+}
+
+export async function getConquestsFn(channel: string) {
+  return (await api.get<ConquestState[]>('quiz/conquests', { params: { channel } })).data;
+}
+
+export async function getQuizStatsFn(channel: string, range: DayRange) {
+  return (await api.get<QuizStatsAnswer>('quiz/stats', { params: { channel, ...range } })).data;
 }
 
 /** The time of the quizzes without a log, by day and channel. */

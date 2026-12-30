@@ -21,8 +21,10 @@ const MAX_TITLE: usize = 60;
 const MAX_TEXT: usize = 600;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
+/// A mix can have more cards than one quiz.
+const MAX_TOTAL: usize = 1_000_000;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
-const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
+const RESERVED: [&str; 6] = ["mistakes", "all", "test", "conquest", "restart", "inferno"];
 /// Less time than this gives no log, because the shortest log has a minute.
 const MIN_LOG_SECONDS: f64 = 30.0;
 /// The part of the questions that a test needs, in percent. `Frontend/src/quiz/run.ts` has the same one.
@@ -266,17 +268,23 @@ fn read_answer(answer: &Value) -> Option<Value> {
     }))
 }
 
-/// What a test keeps beside its answers: its decks, which name it, and the number of its questions. The
-/// questions after a stop count as missed, so the answers alone do not give the score.
+/// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
+/// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
+/// decks, the ones that its round had before, and the ID of the round.
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
     }
-    let kind = body["kind"].as_str().filter(|kind| *kind == "test")?;
+    let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
     let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
     let decks = decks.filter(|decks| !decks.is_empty())?;
-    let total = body["total"].as_u64().and_then(|total| usize::try_from(total).ok()).filter(|total| (answers..=MAX_CARDS).contains(total))?;
-    Some(json!({ "kind": kind, "decks": decks, "total": total }))
+    let total = body["total"].as_u64().and_then(|total| usize::try_from(total).ok()).filter(|total| (answers..=MAX_TOTAL).contains(total))?;
+    let mut view = json!({ "kind": kind, "decks": decks, "total": total });
+    if kind == "conquest" {
+        view["round"] = json!(read_text(&body["round"], MAX_TITLE).filter(|round| !round.is_empty())?);
+        view["conquered"] = json!(body["conquered"].as_u64().filter(|before| *before as usize + answers <= total)?);
+    }
+    Some(view)
 }
 
 fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
@@ -314,7 +322,7 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
 }
 
 /// The reports of a channel, the newest first.
-fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
+pub fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     let mut reports: Vec<&Value> = store.documents(Kind::QuizReport).filter(|report| report["channel"] == channel).collect();
     reports.sort_by_key(|report| std::cmp::Reverse((report["endedAt"].as_str(), report["_id"].as_str())));
     reports
@@ -338,6 +346,12 @@ pub fn is_passed((right, total): (usize, usize)) -> bool {
     right * 100 >= total * PASS_MARK
 }
 
+/// The words that start these decks in a command, or none when a deck is gone.
+pub fn deck_names<'a>(store: &'a Store, ids: &[&str]) -> Vec<&'a Value> {
+    let names: Option<Vec<&Value>> = ids.iter().map(|id| Some(&store.document(Kind::QuizDeck, id)?["name"])).collect();
+    names.unwrap_or_default()
+}
+
 /// The tests of a channel with all scores, the newest first. A test belongs to its decks, so a mix has
 /// a test of its own. `names` starts it again, and is empty when a deck is gone.
 pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
@@ -350,15 +364,13 @@ pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
     }
     let view = |(ids, reports): (&Value, Vec<&Value>)| {
         let ids: Vec<&str> = ids.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        let decks: Option<Vec<&Value>> = ids.iter().map(|id| store.document(Kind::QuizDeck, id)).collect();
-        let names: Vec<&Value> = decks.into_iter().flatten().map(|deck| &deck["name"]).collect();
         let next = read_moment(&reports[0]["startedAt"]).map(|started| started + TEST_WAIT).filter(|next| *next > now);
         let scores = reports.iter().map(|report| {
             let (right, total) = score(report);
             json!({ "report": report["_id"], "endedAt": report["endedAt"], "right": right, "total": total, "isPassed": is_passed((right, total)) })
         });
         let scores: Vec<Value> = scores.collect();
-        json!({ "decks": ids, "names": names, "title": reports[0]["title"], "nextAt": next.map(|next| date_text(&next)), "scores": scores })
+        json!({ "decks": ids, "names": deck_names(store, &ids), "title": reports[0]["title"], "nextAt": next.map(|next| date_text(&next)), "scores": scores })
     };
     tests.into_iter().map(view).collect()
 }

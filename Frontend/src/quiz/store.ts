@@ -64,12 +64,14 @@ const withMessages = ({ chats }: QuizState, channel: string, messages: NewMessag
 export const say = (channel: string, ...messages: NewMessage[]) =>
   useQuizStore.setState((state) => ({ chats: withMessages(state, channel, messages) }));
 
+const PREFIX = { practice: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
+
 /** The question on the screen, or the report when the quiz is over. */
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
     const { cards, answers } = run;
-    const title = run.mode === 'test' ? `Test: ${run.title}` : run.title;
+    const title = `${PREFIX[run.mode ?? 'practice']}${run.title}`;
     const { instructions = '' } = card;
     return [
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },

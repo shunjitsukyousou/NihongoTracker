@@ -616,3 +616,31 @@ test('gives one try in a test, and keeps its scores', async ({ page, request }) 
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await expect(page.getByText('Test passed')).toBeVisible();
 });
+
+test('leaves the first right answers out of a conquest, and shows the numbers', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station conquest');
+  await expect(chat(page).getByText('Conquest: Station words')).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await send(page, 'eki');
+  await expect(lastNumber(page, 2)).toContainText('2 of 2');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('1 of 2 cards')).toBeVisible();
+  await chat(page).getByRole('button', { name: 'Continue the conquest' }).click();
+  await expect(lastNumber(page, 1)).toContainText('1 of 1');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Conquered: Station words')).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toHaveCount(2);
+  await send(page, '!quiz station conquest');
+  await expect(chat(page).getByText('You got every card of Station words right at the first try.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Conquest of Station words' })).toHaveAttribute('value', '2');
+  await expect(page.getByRole('list', { name: 'By quiz' })).toContainText('3 questions');
+  await page.getByRole('button', { name: /^Right/ }).click();
+  await expect(page.getByRole('img', { name: 'Right by day' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+});
