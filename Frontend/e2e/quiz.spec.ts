@@ -505,6 +505,18 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
 
+  // A physics answer takes another unit of the same kind.
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'physics' }).click();
+  const physics = page.getByRole('textbox', { name: 'Message #physics' });
+  await physics.fill('!quiz speed-units 1');
+  await physics.press('Enter');
+  await expect(chat(page).getByText(/^输入数值，单位为 m\/s。/)).toBeVisible();
+  const speed = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  await physics.fill(`${/^[\d.]+/.exec(speed ?? '')![0]} km/h`);
+  await physics.press('Enter');
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+
   // The quizzes of the app are a list to open, without a menu to change them.
   await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('button', { name: 'Open 代数' }).click();

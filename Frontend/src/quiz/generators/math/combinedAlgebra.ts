@@ -1,6 +1,5 @@
-import { group, INTERVAL, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
+import { facts, group, INTERVAL, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
 import { above, bracketed, closed, fr, INF, interval, open, poly, root, signed, sum, type Dice, type Fraction } from '../tools';
-import { facts } from './combinedGeometry';
 import { awayFrom, power, quotient, times, z, type Pair } from './complex';
 
 /** Problems with more than one step. Each quiz has one combination, and its note has the steps. */

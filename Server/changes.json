@@ -4,6 +4,7 @@
     "changes": [
       "The Math channel has 618 quizzes that make new problems each time, one for each formula or concept, such as !quiz log-sum. They are in Chinese. Start a whole topic, or mix some of them.",
       "Each topic of Math ends with problems of several steps, such as !quiz conics-combined. After a miss, the rule shows the steps.",
+      "The Physics channel has 360 quizzes that make their problems, such as !quiz safe-distance. Type a number alone or with its unit: 54 km/h is the same as 15 m/s.",
       "Type math in your own way: x<2 or x>5 is the same as (-inf,2)U(5,inf), and 3+2x the same as 2x+3.",
       "Type !again (or !a) for one more question of the last kind."
     ]
