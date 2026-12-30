@@ -1177,7 +1177,7 @@ function LogForm({ start }: { start?: LogStart }) {
     'manga',
     'book',
   ].includes(logData.type ?? '');
-  const showPagesInMain = logData.type === 'manga' || logData.type === 'book';
+  const showPagesInMain = ['manga', 'light-novel', 'book'].includes(logData.type ?? '');
 
   const autoCalculatedTime = (() => {
     // A measured time is the real one.

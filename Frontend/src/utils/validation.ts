@@ -73,12 +73,7 @@ export const validateLogData = (
     errors.time = 'Please enter the time spent (must be greater than 0)';
   }
 
-  if (
-    logData.type === 'reading' ||
-    logData.type === 'light-novel' ||
-    logData.type === 'vn' ||
-    logData.type === 'game'
-  ) {
+  if (logData.type === 'vn' || logData.type === 'game') {
     if (
       (touched.chars || touched.hours || touched.minutes) &&
       logData.readChars <= 0 &&
@@ -88,7 +83,7 @@ export const validateLogData = (
     }
   }
 
-  if (logData.type === 'manga') {
+  if (logData.type === 'manga' || logData.type === 'reading' || logData.type === 'light-novel') {
     if (
       (touched.pages || touched.chars || touched.hours || touched.minutes) &&
       logData.readPages <= 0 &&
