@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Play, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
+  countAsRightFn,
   deleteQuizReportFn,
   getQuizMistakesFn,
   getQuizReportsFn,
@@ -11,6 +12,7 @@ import {
   type QuizReport,
 } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
+import MathText from '../../components/ui/MathText';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -28,7 +30,14 @@ const PLACE = 'min-h-0 flex-1 overflow-y-auto p-4';
 
 const languageOf = ({ rule }: QuizChannel) => (rule === 'stem' ? null : rule);
 
-function AnswerRow({ answer, language }: { answer: QuizAnswer; language: string | null }) {
+interface AnswerRowProps {
+  answer: QuizAnswer;
+  language: string | null;
+  onCountAsRight: () => void;
+  isSaving: boolean;
+}
+
+function AnswerRow({ answer, language, onCountAsRight, isSaving }: AnswerRowProps) {
   const missed = answer.typed ? `You typed ${answer.typed}` : 'No answer';
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
@@ -36,7 +45,7 @@ function AnswerRow({ answer, language }: { answer: QuizAnswer; language: string 
         <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={textLang(answer.question, language)} />
       </span>
       <span className="min-w-32 flex-1">
-        {answer.answer}
+        <MathText text={answer.answer} />
         {answer.note && (
           <span className="block text-sm text-base-content/70">
             <CardContent isSmall text={answer.note} deckId={answer.deckId} />
@@ -45,6 +54,11 @@ function AnswerRow({ answer, language }: { answer: QuizAnswer; language: string 
       </span>
       <span className={answer.right ? 'text-success' : 'text-error'}>{answer.right ? 'Right' : missed}</span>
       <span className="text-sm tabular-nums text-base-content/70">{answer.seconds.toFixed(1)} s</span>
+      {!answer.right && (
+        <Button size="sm" appearance="ghost" disabled={isSaving} onClick={onCountAsRight}>
+          Count as right
+        </Button>
+      )}
     </li>
   );
 }
@@ -60,6 +74,11 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
   });
   const remove = useMutation({
     mutationFn: deleteQuizReportFn,
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: quizKeys.results }),
+  });
+  const correct = useMutation({
+    mutationFn: ({ id, place }: { id: string; place: number }) => countAsRightFn(id, [place]),
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: quizKeys.results }),
   });
@@ -91,7 +110,13 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
             </summary>
             <ul className="divide-y divide-base-content/10 pl-4">
               {report.answers.map((answer, place) => (
-                <AnswerRow key={place} answer={answer} language={languageOf(channel)} />
+                <AnswerRow
+                  key={place}
+                  answer={answer}
+                  language={languageOf(channel)}
+                  isSaving={correct.isPending}
+                  onCountAsRight={() => correct.mutate({ id: report._id, place })}
+                />
               ))}
             </ul>
             <Button size="sm" appearance="ghost" className="my-2" onClick={() => void confirmRemove(report)}>
@@ -143,7 +168,7 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
               <CardContent isSmall text={card.question} deckId={card.deckId} lang={textLang(card.question, languageOf(channel))} />
             </span>
             <span className="min-w-32 flex-1">
-              {card.answers.join(', ')}
+              <MathText text={card.answers.join(', ')} />
               <span className="block text-sm text-base-content/70">
                 {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} /> · </>}
                 {card.deckTitle}

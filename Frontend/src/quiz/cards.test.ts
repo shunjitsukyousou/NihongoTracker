@@ -95,3 +95,15 @@ it('gives the same cards back after an edit without a change', () => {
   ];
   expect(readCards(cardsText(cards)).cards).toEqual(cards);
 });
+
+it('keeps the commas and semicolons of a formula', () => {
+  const { cards, badLine } = readCards('Distance of $(a, b)$?, $\\sqrt{a^2 + b^2}$; $f(a, b)$, Uses $a\\;b$\nPrice $5, 2');
+  expect(badLine).toBeUndefined();
+  expect(cards).toEqual([
+    { question: 'Distance of $(a, b)$?', answers: ['$\\sqrt{a^2 + b^2}$', '$f(a, b)$'], note: 'Uses $a\\;b$' },
+    { question: 'Price $5', answers: ['2'], note: '' },
+  ]);
+  expect(readCards(cardsText(cards)).cards).toEqual(cards);
+  const single = [{ question: 'x', answers: ['$(1, 2)$'], note: '' }, { question: 'y', answers: ['$a\\;b, c$'], note: '' }];
+  expect(readCards(cardsText(single)).cards).toEqual(single);
+});

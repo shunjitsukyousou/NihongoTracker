@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Archive, ArrowLeft, MoveRight, Pencil, RotateCcw, Trash2 } from 'lucide-react';
@@ -126,7 +127,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
         </p>
         <TopicChips tree={tree} topics={exercise.topics} />
         {exercise.note && (
-          <p className="text-sm break-words whitespace-pre-line">{exercise.note}</p>
+          <p className="text-sm overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={exercise.note} /></p>
         )}
       </header>
 

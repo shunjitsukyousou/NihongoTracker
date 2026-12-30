@@ -36,6 +36,7 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
+- [ ] Step 8: question generators, and a command that makes the last problem again with new values (asked for on 2026-12-29)
 
 ## After phase 5
 
@@ -100,16 +101,14 @@ The photos of the STEM exercises made the storage for pictures of the owner. The
 
 ### Step 9: STEM exercises and exams
 
-The skill map comes first (2026-12-26). It says what the owner knows, what a skill needs, and what comes next. [stem-skills-plan.md](stem-skills-plan.md) has the plan, and its steps 1 to 4 are built (2026-12-28): the map of Math, the states, the targets, the next skills, less typing, practice by skill, and the mistake notebook. "Knowledge map" below is a step of that plan. Of the other ideas, formulas come first, because problems, notes, and cards all show them.
+The skill map comes first (2026-12-26). It says what the owner knows, what a skill needs, and what comes next. [stem-skills-plan.md](stem-skills-plan.md) has the plan, and its steps 1 to 4 are built (2026-12-28): the map of Math, the states, the targets, the next skills, less typing, practice by skill, and the mistake notebook. "Knowledge map" below is a step of that plan.
 
 - [ ] **Skill map:** study with the built steps for two or three weeks before the maps of the other subjects. The other subjects need a map too, with names in English, Chinese, and Portuguese.
   - An exercise from before the matching keeps its old topics, such as only the field, so it does not count for the skill of its section.
   - The owner must decide the other open questions of the plan.
-- [ ] **Proper formulas:** write math in LaTeX in a problem or a note, and see it as a formula. No library for math is in the app. The descriptions of language logs show Markdown, but STEM notes are plain text. The fonts of the library must be in the app, because it also works without the internet.
-- [ ] **Notes on a topic:** a summary by the owner on each STEM topic, which a review can open. Today resources, topics, and sections have no notes, only logs and exercises do. The review screen shows the topics of the exercise, so the note can open there. When a topic is merged into another one, both notes must stay. "Proper formulas" would help here.
-  - Goes well with "Proper formulas".
-- [ ] **Formula cards:** short cards with a question and an answer, for formulas and definitions, in the same reviews as the exercises. Today only exercises come back, and only after a wrong try or a mark as unsure. A new card must come back from its first day. An exercise has no question and no answer, so a card needs both, with its topics. The schedule already needs only the day and the result of each try, so it can stay the same. A card is not an exercise of a book, so decide if it counts in the accuracy, the number of exercises, and the XP. Build "Proper formulas" first, because most cards need a formula.
-  - Needs "Proper formulas" first. The owner must decide if a card counts in the accuracy, the number of exercises, and the XP.
+- [ ] **Notes on a topic:** a summary by the owner on each STEM topic, which a review can open. Today resources, topics, and sections have no notes, only logs and exercises do. The review screen shows the topics of the exercise, so the note can open there. When a topic is merged into another one, both notes must stay. A note can have formulas (`MathText`).
+- [ ] **Formula cards:** short cards with a question and an answer, for formulas and definitions, in the same reviews as the exercises. Today only exercises come back, and only after a wrong try or a mark as unsure. A new card must come back from its first day. An exercise has no question and no answer, so a card needs both, with its topics. The schedule already needs only the day and the result of each try, so it can stay the same. A card is not an exercise of a book, so decide if it counts in the accuracy, the number of exercises, and the XP. A quiz can already have formulas in its cards (2026-12-29), so decide first if the reviews need cards too.
+  - The owner must decide if a card counts in the accuracy, the number of exercises, and the XP.
 - [ ] **Slowest exercises:** show where the time goes, by exercise, section, and topic, beside the part of right answers, as a help for timed exams. Today a try can keep its seconds, and the statistics show only exercises per hour and the time of wrong tries by cause. A try without a time must not count as a fast one.
 - [ ] **Knowledge map:** the STEM topics as blocks inside their fields and subjects, where the size is the time and the color is the part of right answers. Today the statistics show the same numbers in a table, and no chart library here draws such a map. A log on two topics gives its full time to both, so the map must split the time, or the blocks do not add up. A topic with few tries needs a neutral color.
   - Step 5 of the plan of the skill map.

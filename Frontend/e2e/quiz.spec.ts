@@ -384,3 +384,62 @@ test('shows thousands of quizzes in pages, and finds one', async ({ page }) => {
   await expect(page.getByRole('checkbox')).toHaveCount(1);
   await expect(page.getByText('Word 7, 3 cards')).toBeVisible();
 });
+
+test('shows formulas, and takes them from a keyboard', async ({ page }) => {
+  const subjects = await (await page.request.get('/api/stem/topics')).json();
+  expect(JSON.stringify(subjects)).toContain('Math');
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
+  await form.getByLabel('Name').fill('triangle');
+  await form.getByLabel('Title').fill('Triangle');
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await cards.fill('Area for the side $a$, $\\frac{\\sqrt{3}}{4}a^2$, From $f(a, b)$');
+  await cards.press('End');
+  const preview = form.getByRole('group', { name: 'Preview' });
+  await expect(preview.locator('.katex')).toHaveCount(3);
+  await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  const input = page.getByRole('textbox', { name: 'Message #math' });
+  await input.fill('!quiz triangle');
+  await input.press('Enter');
+  await expect(chat(page).locator('.katex')).toHaveCount(1);
+  await input.fill('sqrt(3)/4 a^2');
+  await input.press('Enter');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+  await expect(chat(page).locator('.katex')).toHaveCount(3);
+  expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(({ family, status }) => family.includes('KaTeX') && status === 'loaded')))).toBe(true);
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.locator('.katex')).toHaveCount(3);
+});
+
+test('counts a typo as right, also after the end of the quiz', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(page.getByText('Only a typo? Type !right')).toBeVisible();
+  await send(page, '!right');
+  await expect(chat(page).getByText('Counted as right', { exact: true })).toBeVisible();
+  await expect(chat(page).getByText('1 of 1', { exact: true })).toBeVisible();
+  await send(page, 'えぎ');
+  await send(page, 's');
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await send(page, '!r');
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+  const answers = async () => (await (await request.get('/api/quiz/reports?channel=ja')).json()).reports[0].answers;
+  await expect.poll(async () => (await answers()).map(({ right }: { right: boolean }) => right)).toEqual([true, true]);
+  await send(page, '!right');
+  await expect(chat(page).getByText('No missed question to count as right.')).toBeVisible();
+
+  await send(page, '!quiz station');
+  await send(page, 'stop');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByRole('button', { name: 'Count as right' }).click();
+  await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
+});

@@ -1,3 +1,5 @@
+import { comparableMath, hasMath } from '../utils/mathText';
+
 /** How the answers of a channel are compared. The value is the code of a language, or "stem". */
 export type AnswerRule = string;
 
@@ -120,7 +122,10 @@ function valueOf(text: string): number | null {
 const SYMBOL_LENGTH = 3;
 
 function stem(typed: string, answer: string) {
-  const [a, b] = [formula(typed), formula(answer)];
+  // The owner types a formula without LaTeX, as sqrt(3)/2.
+  const isMath = hasMath(answer) || hasMath(typed);
+  const read = (text: string) => (isMath ? comparableMath(formula(comparableMath(text))) : formula(text));
+  const [a, b] = [read(typed), read(answer)];
   const [left, right] = [valueOf(a), valueOf(b)];
   if (left !== null && right !== null) return Math.abs(left - right) <= Math.abs(right) * 1e-9;
   return b.length <= SYMBOL_LENGTH ? a === b : a.toLowerCase() === b.toLowerCase();

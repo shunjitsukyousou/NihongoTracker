@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, CircleHelp, Pencil, Trash2 } from 'lucide-react';
 import { deleteStemLogFn } from '../../api/stemApi';
@@ -79,7 +80,7 @@ export default function StemLogCard({ log, tree }: { log: StemLog; tree: TopicTr
       {numbers.length > 0 && (
         <p className="text-sm text-base-content/80 tabular-nums">{numbers.join(' · ')}</p>
       )}
-      {log.note && <p className="text-sm break-words whitespace-pre-line">{log.note}</p>}
+      {log.note && <p className="text-sm overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={log.note} /></p>}
       {exercises.length > 0 && (
         <>
           <button
@@ -135,7 +136,7 @@ function LogRow({ row, showSection }: { row: StemLogRow; showSection: boolean })
         )}
         <span className="ml-auto text-right text-xs text-base-content/70">{facts.join(' · ')}</span>
       </div>
-      {row.note && <p className="pl-6 text-xs break-words text-base-content/70">{row.note}</p>}
+      {row.note && <p className="pl-6 text-xs break-words text-base-content/70"><MathText text={row.note} /></p>}
     </li>
   );
 }

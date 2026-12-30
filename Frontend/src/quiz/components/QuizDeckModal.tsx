@@ -34,6 +34,7 @@ import {
 import type { DeckIndex } from '../deckTree';
 import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import CardPreview from './CardPreview';
 import DeckPicker from './DeckPicker';
 import { shrinkPhoto } from '../../utils/photos';
 
@@ -72,6 +73,8 @@ const IMAGE_PIXELS = 800_000;
 const MAX_IMAGES = 1000;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
+const lineAt = (text: string, at: number) => text.slice(text.lastIndexOf('\n', at - 1) + 1).split('\n', 1)[0];
+
 /** The first names of a list, because thousands can be missing. */
 const someNames = (names: string[]) =>
   names.length > 3 ? `${names.slice(0, 3).join(', ')}, and ${names.length - 3} more` : names.join(', ');
@@ -89,6 +92,8 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     parent: (deck ? deck.parent : parentId) ?? null,
   }));
   const [draft, setDraft] = useState(first);
+  /** The line of the cards with the caret. Only its formulas show, because a quiz can have thousands of cards. */
+  const [line, setLine] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   /** The last file, until the owner edits its cards by hand. */
   const [source, setSource] = useState<{ table: CardTable; choice: TableChoice } | null>(null);
@@ -286,7 +291,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         <Field
           label="Cards"
           error={errors.cards}
-          hint="One card on each line: question, answers, note. Put ; between answers. A quiz that only holds others needs none."
+          hint={'One card on each line: question, answers, note. Put ; between answers. Write a formula in LaTeX: $\\frac{a}{b}$. A quiz that only holds others needs no cards.'}
         >
           {(id) => (
             <textarea
@@ -300,9 +305,11 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
                 setSource(null);
                 change({ cards: event.target.value });
               }}
+              onSelect={({ currentTarget: { value, selectionStart } }) => setLine(lineAt(value, selectionStart))}
             />
           )}
         </Field>
+        <CardPreview line={line} />
         <input
           ref={fileRef}
           type="file"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   addQuizReportFn,
+  countAsRightFn,
   getQuizCardsFn,
   getQuizMistakesFn,
   quizKeys,
@@ -17,6 +18,7 @@ import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type RunCard
 import {
   answerQuestion,
   beginRun,
+  countLastAsRight,
   endQuestion,
   say,
   setReportState,
@@ -81,7 +83,10 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     async (id: string, report: QuizReportInput) => {
       setReportState(report.channel, id, 'saving');
       try {
-        await addQuizReportFn(report, id);
+        const saved = await addQuizReportFn(report, id);
+        // The same key gives the report of the first save, which does not have a later correction.
+        const right = report.answers.flatMap((answer, place) => (answer.right && !saved.answers[place]?.right ? [place] : []));
+        if (right.length) await countAsRightFn(saved._id, right);
         setReportState(report.channel, id, 'saved');
         void queryClient.invalidateQueries({ queryKey: quizKeys.results });
       } catch {
@@ -91,8 +96,8 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     [queryClient],
   );
 
-  /** Saves the report when the last action ended the quiz. */
-  const saveNewReport = useCallback(
+  /** Saves the report with this ID, when the chat has it. */
+  const saveReport = useCallback(
     (id: string | undefined) => {
       const message = useQuizStore.getState().chats[channel.id]?.find((entry) => entry.id === id);
       if (message?.kind === 'report') void save(message.id, message.report);
@@ -105,9 +110,9 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     if (!run) return undefined;
     const { id } = run;
     return useQuizStore.subscribe((state, before) => {
-      if (before.run?.id === id && state.run?.id !== id) saveNewReport(id);
+      if (before.run?.id === id && state.run?.id !== id) saveReport(id);
     });
-  }, [run, saveNewReport]);
+  }, [run, saveReport]);
 
   const note = (text: string) => say(channel.id, { kind: 'note', text });
 
@@ -146,6 +151,15 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     return undefined;
   };
 
+  const countAsRight = () => {
+    const corrected = countLastAsRight(channel.id);
+    if (!corrected) return note('No missed question to count as right.');
+    const { answer, reportId } = corrected;
+    note(`Counted as right: ${answer.answer}`);
+    if (reportId) saveReport(reportId);
+    return undefined;
+  };
+
   const send = (input: string) => {
     const text = input.trim();
     if (!text) return;
@@ -166,8 +180,9 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     }
     say(channel.id, { kind: 'user', text });
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
+    if (command.kind === 'right') return countAsRight();
     if (command.kind === 'start') return void start(command.names, command.count);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 

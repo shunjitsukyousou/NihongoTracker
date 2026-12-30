@@ -124,6 +124,11 @@ export async function addQuizReportFn(report: QuizReportInput, key: string) {
   return (await api.post<QuizReport>('quiz/reports', report, { headers: { 'Idempotency-Key': key } })).data;
 }
 
+/** Counts missed answers of a saved report as right, by their places. */
+export async function countAsRightFn(reportId: string, right: number[]) {
+  return (await api.patch<QuizReport>(`quiz/reports/${reportId}`, { right })).data;
+}
+
 export async function deleteQuizReportFn(id: string) {
   await api.delete(`quiz/reports/${id}`);
 }

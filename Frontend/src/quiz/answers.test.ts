@@ -65,6 +65,11 @@ describe('STEM answers', () => {
     ['x^2', 'x²'],
     ['2 pi', '2π'],
     ['power rule', 'Power rule'],
+    ['sqrt(3)/2', '$\\frac{\\sqrt{3}}{2}$'],
+    ['0.5', '$\\frac{1}{2}$'],
+    ['a² + b²', '$a^2 + b^2$'],
+    ['\\frac{1}{2}', '$\\frac{1}{2}$'],
+    ['$x^2$', 'x²'],
   ])('takes %s for %s', (typed, answer) => {
     expect(isRight(typed, [answer], 'stem')).toBe(true);
   });
@@ -76,6 +81,8 @@ describe('STEM answers', () => {
     ['1/0', '1'],
     ['CO', 'Co'],
     ['pa', 'Pa'],
+    ['a+b/2', '$\\frac{a+b}{2}$'],
+    ['V', '$v$'],
   ])('does not take %s for %s', (typed, answer) => {
     expect(isRight(typed, [answer], 'stem')).toBe(false);
   });

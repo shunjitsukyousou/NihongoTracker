@@ -227,6 +227,26 @@ async fn file(app: &Router, path: &str) -> (String, Vec<u8>) {
 }
 
 #[tokio::test]
+async fn counts_a_typo_as_right() {
+    let app = new_server();
+    let made = create(&app, deck("n5")).await;
+    let saved = finish(&app, report(&made, 1, &[("駅", false), ("後", false)])).await;
+    let path = format!("/quiz/reports/{}", saved["_id"].as_str().unwrap());
+    let (status, changed) = call(&app, "PATCH", &path, json!({ "right": [1] })).await;
+    assert_eq!((status, &changed["answers"][0]["right"], &changed["answers"][1]["right"]), (200, &json!(false), &json!(true)));
+    assert_eq!(changed["answers"][1]["typed"], "y", "the report keeps what the owner typed");
+    assert_eq!(get(&app, "/quiz/reports?channel=ja").await["reports"], json!([changed]));
+    let mistakes = get(&app, "/quiz/mistakes?channel=ja").await;
+    assert_eq!((mistakes.as_array().unwrap().len(), &mistakes[0]["question"]), (1, &json!("駅")));
+
+    for right in [json!([2]), json!([-1]), json!("1"), Value::Null] {
+        assert_eq!(call(&app, "PATCH", &path, json!({ "right": right })).await.0, 400, "{right}");
+    }
+    let expected = (404, "quiz.reportNotFound".to_string());
+    assert_eq!(code(&app, "PATCH", "/quiz/reports/57e000000000000000000009", json!({ "right": [0] })).await, expected);
+}
+
+#[tokio::test]
 async fn keeps_the_images_and_the_audio_of_cards() {
     let app = new_server();
     let mut png = std::io::Cursor::new(Vec::new());

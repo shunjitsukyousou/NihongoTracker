@@ -88,6 +88,15 @@ export function isOver(run: QuizRun): boolean {
   return last.length === MAX_SILENT && last.every(({ tries, seconds }) => !tries && seconds >= QUESTION_MS / 1000);
 }
 
+/** The place of the last missed answer, or -1. An empty answer to the question of a stop is no typo. */
+export function lastMissed(answers: QuizAnswer[], isStopped = false): number {
+  const asked = isStopped && !answers[answers.length - 1]?.tries ? answers.slice(0, -1) : answers;
+  return asked.map(({ right }) => right).lastIndexOf(false);
+}
+
+export const withRight = (answers: QuizAnswer[], place: number) =>
+  answers.map((answer, index) => (index === place ? { ...answer, right: true } : answer));
+
 export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) => right).length;
 
 export const totalSeconds = (answers: QuizAnswer[]) => answers.reduce((sum, { seconds }) => sum + seconds, 0);

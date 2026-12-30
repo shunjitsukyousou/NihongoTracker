@@ -1,4 +1,5 @@
 import type { QuizCard } from '../api/quizApi';
+import { mathEndAt, splitOutsideMath } from '../utils/mathText';
 import { markOf, splitFiles, withMarks, type FileKind } from './cardFiles';
 
 export interface ReadCards {
@@ -35,8 +36,11 @@ interface Row {
   quoted: boolean[];
 }
 
-/** Splits a text into rows and cells. A cell in quotes can have separators and line breaks. */
-function readRows(text: string, separator: string): Row[] {
+/**
+ * Splits a text into rows and cells. A cell in quotes can have separators and line breaks. With
+ * `keepsMath`, a formula can also have them, because the owner types cards without quotes.
+ */
+function readRows(text: string, separator: string, keepsMath = false): Row[] {
   const rows: Row[] = [];
   let line = 1;
   let row = { line, cells: [''], quoted: [false] };
@@ -44,6 +48,14 @@ function readRows(text: string, separator: string): Row[] {
   for (let at = 0; at < text.length; at += 1) {
     const letter = text[at];
     const last = row.cells.length - 1;
+    const mathEnd = keepsMath && !isQuoted ? mathEndAt(text, at) : null;
+    if (mathEnd !== null) {
+      const formula = text.slice(at, mathEnd);
+      row.cells[last] += formula;
+      line += formula.split('\n').length - 1;
+      at = mathEnd - 1;
+      continue;
+    }
     if (letter === '\n') line += 1;
     if (isQuoted) {
       if (letter !== '"') row.cells[last] += letter;
@@ -113,7 +125,7 @@ function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const question = [text, ...new Set(files.filter((mark) => !text.includes(mark)))].filter(Boolean).join(' ');
   // An answer is typed, so it has no files.
   const given = splitFiles(withMarks(cell(columns.answers))).text;
-  const answers = clean(given.split(quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
+  const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
   return question && answers.length ? { question, answers, note: withMarks(cell(columns.note)) } : null;
 }
 
@@ -209,7 +221,7 @@ export function readCards(input: string): ReadCards {
     const deck = readJson(text);
     if (deck) return deck;
   }
-  const rows = readRows(text, text.includes('\t') ? '\t' : ',');
+  const rows = readRows(text, text.includes('\t') ? '\t' : ',', true);
   if (/^questions?$/i.test(rows[0]?.cells[0].trim() ?? '')) rows.shift();
   const cards: QuizCard[] = [];
   for (const row of rows) {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
 import { fileUrl, splitFiles } from '../cardFiles';
 import { QUESTION_MS, questionMs, type QuizRun } from '../run';
@@ -50,12 +51,16 @@ const FIRST: QuizMessage = { id: 'list', kind: 'list' };
 function resultText(messages: QuizMessage[]) {
   const result = [...messages].reverse().find(({ kind }) => kind === 'result');
   if (result?.kind !== 'result') return '';
-  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${result.answer}. ${result.right} of ${result.done}`;
+  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${plainMath(result.answer)}. ${result.right} of ${result.done}`;
 }
 
-function hintOf(run: QuizRun | null) {
-  if (!run) return 'Type !quiz for the list of quizzes.';
-  return run.tries ? 'Not that one. Try again, or type s to skip.' : 'Type s to skip, or stop to end the quiz.';
+function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
+  const last = messages[messages.length - 1];
+  const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
+  const answer = answers[answers.length - 1];
+  if (run?.tries) return 'Not that one. Try again, or type s to skip.';
+  if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }
 
 interface QuizChatProps {
@@ -155,7 +160,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
         </Button>
       </form>
       <p id="quiz-hint" className={`px-4 pt-1 pb-3 text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
-        {hintOf(run)}
+        {hintOf(run, messages)}
       </p>
     </>
   );
