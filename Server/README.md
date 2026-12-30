@@ -252,6 +252,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
 - A texthooker session can keep a language for its logs.
 - A `language` parameter limits statistics, levels, streaks, the dashboard, Insights, Wrapped, the immersion list numbers, and the log list to one language. No value or `all` counts all languages. These requests read the store through `api::Scoped`, which filters `Store::logs` and gives no write access. `/users/me` always counts all languages.
+- The `requiredPerTimeframe` of a long-term goal comes from what was left at the start of the day, week, or month, so it stays the same while the owner studies.
 - Daily and long-term goals can have a `language`. Null counts all languages.
 - A goal with the type `titles` counts finished titles (`finishes` in `goals.rs`), not the amounts of logs. A finished repeat counts again, and a title belongs to each language of its logs, both as in Wrapped and in `years.rs`. A finish without a known date counts for no goal. Its media type can only be one that has an end, so not `video`, `audio`, `reading`, or `anki`. A long-term goal keeps a `requiredPerTimeframe` below 1 for titles, and it is behind only when the next title is late.
 - Pages without characters use the same characters per page in all languages.

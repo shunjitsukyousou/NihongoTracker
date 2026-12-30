@@ -1,5 +1,5 @@
 //! Goals with a target date. Both dates are whole days of the user.
-use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
@@ -39,13 +39,22 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     let wanted = goal["totalTarget"].as_f64().unwrap_or(0.0);
     let remaining = (wanted - total).max(0.0);
     let days = (target - today).num_days().max(0);
-    // The target day also counts, and a started week or month is a full one.
-    let periods = |length: i64| (days + length) / length;
+    // The amount of a period comes from what was left at its start, so it does not get smaller while
+    // the user studies. The target day also counts, and a started week or month is a full one.
+    let left_before = |done: f64| (wanted - (total - done)).max(0.0);
+    let first_day = |period: NaiveDate| period.max(start.min(today));
     let (required, name) = match goal["displayTimeframe"].as_str() {
         _ if target < today => (0.0, ""),
-        Some("weekly") => (remaining / periods(7) as f64, "this week"),
-        Some("monthly") => (remaining / periods(30) as f64, "this month"),
-        _ => (remaining / periods(1) as f64, "today"),
+        Some("weekly") => {
+            let weeks = ((target - first_day(week)).num_days() + 7) / 7;
+            (left_before(in_week) / weeks as f64, "this week")
+        }
+        Some("monthly") => {
+            let first = first_day(today.with_day(1).unwrap_or(today));
+            let months = (1..).find(|months| first + Months::new(*months) > target).unwrap_or(1);
+            (left_before(in_month) / f64::from(months), "this month")
+        }
+        _ => (left_before(in_day) / (days + 1) as f64, "today"),
     };
     // Less than one title stays a part of one. A rounded one would ask for a title each day.
     let required = if is_titles && required < 1.0 { required } else { required.ceil() };

@@ -1,7 +1,7 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::Router;
-use chrono::{Duration, Utc};
+use chrono::{Datelike, Duration, Months, Utc};
 use crate::common::{add, app_with, call, get, new_server, send, server};
 use nihongotracker::api::router;
 use nihongotracker::catalogue::Catalogue;
@@ -192,9 +192,38 @@ fn day(offset: i64) -> String {
 }
 
 #[tokio::test]
+async fn the_amount_of_a_period_stays_while_the_user_studies() {
+    let app = new_server();
+    let now = Utc::now();
+    // A week starts on Monday, and the clock of the tests is UTC.
+    let monday = now.date_naive() - Duration::days(now.weekday().num_days_from_monday().into());
+    let first = now.date_naive().with_day(1).unwrap();
+    let last = first + Months::new(2) - Duration::days(1);
+    for (timeframe, start, end, target) in [
+        ("daily", now.date_naive(), now.date_naive(), 100),
+        ("weekly", monday, monday + Duration::days(27), 400),
+        ("monthly", first, last, 200),
+    ] {
+        let body = json!({
+            "type": "time", "totalTarget": target, "startDate": start.to_string(), "targetDate": end.to_string(),
+            "displayTimeframe": timeframe,
+        });
+        assert_eq!(call(&app, "POST", "/goals/long-term", body).await.0, 201);
+    }
+    let amounts = || async {
+        let goals = get(&app, "/goals/long-term/learner").await;
+        let goals: Vec<Value> = goals["goals"].as_array().unwrap().clone();
+        goals.into_iter().map(|goal| goal["progress"]["requiredPerTimeframe"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(amounts().await, [100, 100, 100]);
+    add(&app, json!({ "type": "audio", "time": 80 })).await;
+    assert_eq!(amounts().await, [100, 100, 100], "80 of 100, not 80 of 80");
+}
+
+#[tokio::test]
 async fn follows_a_long_term_goal() {
     let app = new_server();
-    let body = json!({ "type": "time", "totalTarget": 1000, "startDate": day(-9), "targetDate": day(9), "displayTimeframe": "weekly" });
+    let body = json!({ "type": "time", "totalTarget": 1000, "startDate": day(-9), "targetDate": day(9), "displayTimeframe": "daily" });
     for (time, offset) in [(500, -20), (100, -9), (60, 0)] {
         add(&app, json!({ "type": "audio", "time": time, "date": date_text(&(Utc::now() + Duration::days(offset))) })).await;
     }
@@ -203,9 +232,9 @@ async fn follows_a_long_term_goal() {
     assert_eq!(status, 201, "{goal}");
     let progress = &goal["progress"];
     assert_eq!((&progress["totalProgress"], &progress["progressToday"]), (&json!(208), &json!(108)));
-    // Ten days are left with today, so this is the first of two weeks.
-    assert_eq!((&progress["remainingDays"], &progress["requiredPerTimeframe"]), (&json!(9), &json!(396)));
-    assert_eq!((&progress["isOnTrack"], &progress["timeframeName"]), (&json!(false), &json!("this week")));
+    // Ten days are left with today, and 900 minutes were left at the start of today.
+    assert_eq!((&progress["remainingDays"], &progress["requiredPerTimeframe"]), (&json!(9), &json!(90)));
+    assert_eq!((&progress["isOnTrack"], &progress["timeframeName"]), (&json!(false), &json!("today")));
 
     let path = format!("/goals/long-term/{}", goal["_id"].as_str().unwrap());
     let (_, edited) = call(&app, "PATCH", &path, json!({ "totalTarget": 200, "mediaType": "audio" })).await;
