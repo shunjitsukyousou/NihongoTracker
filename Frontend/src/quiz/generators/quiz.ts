@@ -37,6 +37,9 @@ export interface Group {
 
 export const group = (name: string, title: string, parts: Group['parts']): Group => ({ name, title, parts });
 
+/** A topic with more groups at its end, as the problems that combine its concepts. */
+export const withMore = (topic: Group, ...more: Group[]): Group => ({ ...topic, parts: [...topic.parts, ...more] });
+
 export const quiz = (
   name: string, title: string, ask: string, kind: AnswerKind, make: Generator['make'], seconds = 30,
 ): Generator => ({ name, title, ask, kind, seconds, make });

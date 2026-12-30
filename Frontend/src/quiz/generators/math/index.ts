@@ -1,4 +1,4 @@
-import type { Group } from '../quiz';
+import { withMore, type Group } from '../quiz';
 import { algebra } from './algebra';
 import { combinedComplex, combinedFunctions, combinedLogarithms, combinedProbability, combinedSequences } from './combinedAlgebra';
 import { combinedConics, combinedLines, combinedTrigonometry, combinedVectors, trigFacts } from './combinedGeometry';
@@ -12,9 +12,6 @@ import { sequences } from './sequences';
 import { sets } from './sets';
 import { trigonometry } from './trigonometry';
 import { vectors } from './vectors';
-
-/** A topic with the problems that combine its concepts, at its end. */
-const withMore = (topic: Group, ...more: Group[]): Group => ({ ...topic, parts: [...topic.parts, ...more] });
 
 export const math: Group[] = [
   algebra,

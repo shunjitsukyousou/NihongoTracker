@@ -37,10 +37,6 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
 - [ ] Step 8: question generators (asked for on 2026-12-29). Math and Physics are done, with `!again`. The next batches are in [quiz-plan.md](quiz-plan.md):
-  - [ ] Physics with a picture. A quiz cannot draw one yet. These questions of `pack-csca` need it:
-    - Graphs to read: $x$–$t$ (speed, path, displacement, average velocity), $v$–$t$ (change of the kinetic energy), $F$–$t$ (speed and energy after two forces), and a gas from $a$ to $b$ to $c$.
-    - Waves and oscillation: the period, the path of a point, and the direction of a point from the wave, and points of the $x$–$t$ graph of an oscillation.
-    - Drawings: the denser of two places in field lines, the source of field lines, the right velocity on a curved path, and the force in a bend.
   - [ ] Math that `pack-csca` does not have: calculus, matrices, number theory, and the other fields of the skill map.
   - [ ] The generated quizzes with your own answers: forms of an answer that the app refuses and that are right, and quizzes with too little or too much time.
 
