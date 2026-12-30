@@ -1,5 +1,6 @@
 import type { QuizCard } from '../api/quizApi';
 import { comparableMath, hasMath } from '../utils/mathText';
+import { withoutBold } from './cardText';
 import { passes, withoutName } from './checks';
 
 /** How the answers of a channel are compared. The value is the code of a language, or "stem". */
@@ -143,8 +144,39 @@ function isEqual(typed: string, answer: string, rule: AnswerRule) {
 export const isRight = (typed: string, answers: string[], rule: AnswerRule) =>
   answers.some((answer) => isEqual(typed, answer, rule));
 
+export const letterOf = (place: number) => String.fromCharCode(65 + place);
+
+/**
+ * The place of the choice that the owner typed, or null. The text of a choice comes before its
+ * letter and its number, because a choice can be a number itself.
+ */
+export function chosenOption(typed: string, options: string[], rule: AnswerRule): number | null {
+  const texts = options.map(withoutBold);
+  const find = (isChosen: (text: string, place: number) => boolean) => {
+    const place = texts.findIndex(isChosen);
+    return place < 0 ? null : place;
+  };
+  const word = plain(typed);
+  const sign = word.replace(/[.)]$/, '');
+  return (
+    find((text) => plain(text) === word) ??
+    find((_, place) => sign === letterOf(place).toLowerCase() || sign === `${place + 1}`) ??
+    find((text) => isEqual(typed, text, rule))
+  );
+}
+
+/** A choice with its letter, because a note names the choices by their letters. */
+export function withLetter(text: string, options: string[] | undefined): string {
+  const place = options?.indexOf(text) ?? -1;
+  return place < 0 ? text : `${letterOf(place)}. ${text}`;
+}
+
 /** Whether an answer to a card is right. A generated problem can take each equal form. */
-export function isCardRight(typed: string, { answers, check, generated }: QuizCard, rule: AnswerRule) {
+export function isCardRight(typed: string, { answers, options, check, generated }: QuizCard, rule: AnswerRule) {
+  if (options) {
+    const place = chosenOption(typed, options, rule);
+    return place !== null && answers.includes(options[place]);
+  }
   if (check) return answers.some((answer) => passes(check, typed, answer));
   if (isRight(typed, answers, rule)) return true;
   // The names of points and the words of a generated quiz have the same meaning in small letters.

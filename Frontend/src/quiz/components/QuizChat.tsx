@@ -3,13 +3,16 @@ import { Play, SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
+import { withoutBold } from '../cardText';
 import { fileUrl, splitFiles } from '../cardFiles';
-import { limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
+import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
 import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
 import { useSuggestions } from '../useSuggestions';
+import { quizLang } from '../language';
 import DeckSuggestions from './DeckSuggestions';
+import PassagePanel from './PassagePanel';
 import QuizMessageRow from './QuizMessageRow';
 
 /** The time that is left for the question. */
@@ -52,7 +55,7 @@ const FIRST: QuizMessage = { id: 'list', kind: 'list' };
 function resultText(messages: QuizMessage[]) {
   const result = [...messages].reverse().find(({ kind }) => kind === 'result');
   if (result?.kind !== 'result') return '';
-  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${plainMath(result.answer)}. ${result.right} of ${result.done}`;
+  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${plainMath(withoutBold(result.answer))}. ${result.right} of ${result.done}`;
 }
 
 function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
@@ -60,6 +63,9 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
   if (run?.since === null) return 'The quiz is paused.';
+  if (run && currentCard(run)?.options) {
+    return run.typed ? 'That is no choice. Type its letter, or s to skip.' : 'Type the letter of a choice, s to skip, or stop to end the quiz.';
+  }
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   // A test and a conquest ask no more than their own questions.
   const canAskMore = !run?.mode || run.mode === 'practice';
@@ -87,7 +93,9 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
   const shown = messages.length ? messages : [FIRST];
   // A break pauses the quiz while the chat still shows.
   const isPaused = run !== null && run.since === null;
-  const isWrong = Boolean(run?.tries);
+  const card = run ? currentCard(run) : undefined;
+  const isWrong = Boolean(run?.tries) || Boolean(card?.options && run?.typed);
+  const passage = card?.passage;
   const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
   useNextFiles(run);
   const suggestions = useMemo(() => (run ? [] : suggestDecks(index, text)), [run, index, text]);
@@ -98,7 +106,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
 
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages, channel.id]);
+  }, [messages, channel.id, passage]);
 
   // On a touch screen, the focus would open the keyboard over the list.
   useEffect(() => {
@@ -119,23 +127,26 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
 
   return (
     <>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
-        <ul aria-label="Messages">
-          {shown.map((message) => (
-            <QuizMessageRow
-              key={message.id}
-              message={message}
-              channel={channel}
-              index={index}
-              onSend={sendText}
-              onAddDeck={onAddDeck}
-              onOpenReports={onOpenReports}
-              onOpenStats={onOpenStats}
-              onRetry={(id, report) => void retry(id, report)}
-              isAsked={message.id === asked}
-            />
-          ))}
-        </ul>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
+        {passage && <PassagePanel key={passage} text={passage} lang={quizLang(passage, channel.rule)} />}
+        <div ref={listRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-2">
+          <ul aria-label="Messages">
+            {shown.map((message) => (
+              <QuizMessageRow
+                key={message.id}
+                message={message}
+                channel={channel}
+                index={index}
+                onSend={sendText}
+                onAddDeck={onAddDeck}
+                onOpenReports={onOpenReports}
+                onOpenStats={onOpenStats}
+                onRetry={(id, report) => void retry(id, report)}
+                isAsked={message.id === asked}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
       <p className="sr-only" aria-live="polite" aria-atomic="true">{resultText(messages)}</p>
       <TimeBar run={run} />

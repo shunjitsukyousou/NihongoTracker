@@ -23,7 +23,7 @@ export type QuizMessage = { id: string } & (
   | { kind: 'user'; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'list' }
-  | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; number: number; total: number }
+  | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
   | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
@@ -76,7 +76,7 @@ function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage
     const title = `${PREFIX[run.mode ?? 'practice']}${run.title}`;
     const { instructions = '' } = card;
     return [
-      { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
+      { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, options: card.options, passage: card.passage, number: answers.length + 1, total: cards.length },
     ];
   }
   return [{ kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' }];
@@ -103,8 +103,7 @@ export function answerQuestion(text: string, now = Date.now()) {
     if (!state.run) return state;
     const typed: NewMessage = { kind: 'user', text };
     const { run, isRight } = answered(state.run, text, now);
-    if (isRight) return finishQuestion(state, run, 'right', now, [typed]);
-    if (run.answers.length > state.run.answers.length) return finishQuestion(state, run, 'wrong', now, [typed]);
+    if (run.answers.length > state.run.answers.length) return finishQuestion(state, run, isRight ? 'right' : 'wrong', now, [typed]);
     return { run, chats: withMessages(state, run.channel, [typed]) };
   });
 }

@@ -13,7 +13,6 @@ import {
   type QuizReport,
 } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
-import MathText from '../../components/ui/MathText';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -30,6 +29,7 @@ import { conquestOf, scoreOf, totalSeconds } from '../run';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
+import CardText from './CardText';
 import QuizTimes from './QuizTimes';
 
 const PAGE = 20;
@@ -56,17 +56,17 @@ interface AnswerRowProps {
 }
 
 function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAdding }: AnswerRowProps) {
-  const missed = answer.typed ? `You typed ${answer.typed}` : 'No answer';
+  const missed = answer.typed ? <>You typed <CardText text={answer.typed} /></> : 'No answer';
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
       <span className="min-w-24 text-xl break-words">
         <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={quizLang(answer.question, rule)} />
       </span>
       <span className="min-w-32 flex-1">
-        <MathText text={answer.answer} />
+        <CardText text={answer.answer} />
         {answer.note && (
           <span className="block text-sm text-base-content/70">
-            <CardContent isSmall text={answer.note} deckId={answer.deckId} lang={quizLang(answer.note, rule)} />
+            <CardContent isSmall text={answer.note} deckId={answer.deckId} lang={quizLang(answer.note, rule)} className="whitespace-pre-line" />
           </span>
         )}
       </span>
@@ -241,9 +241,9 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
               <CardContent isSmall text={card.question} deckId={card.deckId} lang={quizLang(card.question, channel.rule)} />
             </span>
             <span className="min-w-32 flex-1">
-              <MathText text={card.answers.join(', ')} />
+              <CardText text={card.answers.join(', ')} />
               <span className="block text-sm text-base-content/70">
-                {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} lang={quizLang(card.note, channel.rule)} /> · </>}
+                {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} lang={quizLang(card.note, channel.rule)} className="whitespace-pre-line" /> · </>}
                 <span lang={quizLang(card.deckTitle ?? '', channel.rule)}>{card.deckTitle}</span>
               </span>
             </span>

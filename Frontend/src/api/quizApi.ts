@@ -9,6 +9,10 @@ export interface QuizCard {
   /** Each of them is right. The first one is shown. */
   answers: string[];
   note: string;
+  /** The choices in their order. The answers are among them. Without choices, the owner types the answer. */
+  options?: string[];
+  /** The text that some questions share. In a deck, it is the name of a text in `passages`. */
+  passage?: string;
   /** How an answer to a generated problem is compared. The cards of a deck have none. */
   check?: Check;
   /** The time for the question, when it is not the one of all cards. */
@@ -42,11 +46,13 @@ export type FullQuizDeck = Omit<QuizDeck, 'cards'> & {
   cards: QuizCard[];
   /** The addresses of the images by the names that the cards use. */
   images?: Record<string, string>;
+  /** The texts that cards share, by the names that the cards use. */
+  passages?: Record<string, string>;
   /** The audio files that the cards name and this computer does not have. */
   missingAudio: string[];
 };
 
-export type QuizDeckInput = QuizDeckFields & { cards: QuizCard[]; images: Record<string, string> };
+export type QuizDeckInput = QuizDeckFields & { cards: QuizCard[]; images: Record<string, string>; passages: Record<string, string> };
 
 export interface QuizAnswer {
   deckId: string;

@@ -2,6 +2,8 @@ import type { AddedToAnki, AnkiTable, FullQuizDeck, QuizAnswer, QuizCard } from 
 import { splitMath } from '../utils/mathText';
 import { plural } from '../utils/plural';
 import { withMarks } from './cardFiles';
+import { withLetter } from './answers';
+import { withoutBold } from './cardText';
 import type { CardTable } from './cards';
 
 /** A card with the quiz that has its files. */
@@ -14,12 +16,13 @@ const PARTS = { text: ['', ''], inline: ['\\(', '\\)'], block: ['\\[', '\\]'] } 
 
 /** Writes the formulas with the marks that Anki knows. */
 const ankiMath = (text: string) =>
-  splitMath(text).map(({ kind, text: part }) => `${PARTS[kind][0]}${part}${PARTS[kind][1]}`).join('');
+  splitMath(withoutBold(text)).map(({ kind, text: part }) => `${PARTS[kind][0]}${part}${PARTS[kind][1]}`).join('');
 
-export const toAnki = ({ deckId, question, answers, note }: AnkiCard): AnkiCard => ({
+/** A note of Anki has no place for the shared text and the choices, so they go to the question. */
+export const toAnki = ({ deckId, question, answers, note, options, passage }: AnkiCard): AnkiCard => ({
   deckId,
-  question: ankiMath(question),
-  answers: answers.map(ankiMath),
+  question: ankiMath([passage, question, ...(options ?? []).map((option) => withLetter(option, options))].filter(Boolean).join('\n')),
+  answers: answers.map((answer) => ankiMath(withLetter(answer, options))),
   note: ankiMath(note),
 });
 
@@ -29,7 +32,7 @@ export const toAnki = ({ deckId, question, answers, note }: AnkiCard): AnkiCard 
  */
 export async function cardsOfAnswers(
   answers: QuizAnswer[],
-  getDeck: (id: string) => Promise<Pick<FullQuizDeck, 'cards'>>,
+  getDeck: (id: string) => Promise<Pick<FullQuizDeck, 'cards' | 'passages'>>,
 ): Promise<AnkiCard[]> {
   const cards = new Map<string, AnkiCard>();
   for (const deckId of new Set(answers.map((answer) => answer.deckId))) {
@@ -37,8 +40,13 @@ export async function cardsOfAnswers(
     const deck = await getDeck(deckId).catch(() => null);
     const saved = new Map(deck?.cards.map((card) => [card.question, card]));
     for (const { question, answer, note } of answers.filter((other) => other.deckId === deckId)) {
-      const card = saved.get(question) ?? { question, answers: [answer], note };
-      cards.set(`${deckId} ${question}`, { deckId, question, answers: card.answers, note: card.note });
+      const card: QuizCard = saved.get(question) ?? { question, answers: [answer], note };
+      const passage = card.passage && deck?.passages?.[card.passage];
+      cards.set(`${deckId} ${question}`, {
+        deckId, question, answers: card.answers, note: card.note,
+        ...(card.options && { options: card.options }),
+        ...(passage && { passage }),
+      });
     }
   }
   return [...cards.values()];

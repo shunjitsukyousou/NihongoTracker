@@ -151,6 +151,7 @@
     "invalidTitle": "Enter a title with at most {{max}} letters",
     "nameExists": "This channel already has a quiz with this name",
     "noAnkiTarget": "Choose a deck of Anki first",
+    "noPassage": "Card {{number}} names a text that the quiz does not have",
     "parentInside": "A quiz cannot go inside itself or a quiz that it holds",
     "reportNotFound": "Report not found",
     "tooMany": "You can have up to {{max}} quizzes"

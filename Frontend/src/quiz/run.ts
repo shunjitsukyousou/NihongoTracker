@@ -1,5 +1,5 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
-import { isCardRight, type AnswerRule } from './answers';
+import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
 import type { QuizMode } from './commands';
 import { makeProblem, makeProblems, withTitles } from './generators';
 
@@ -49,17 +49,29 @@ export interface QuizRun {
   typed: string;
 }
 
-/** Only a test ends a question with a wrong answer. */
+/** Only a test or a card with choices ends a question with a wrong answer. */
 export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped' | 'stopped';
 
-/** `cards` in a random order, at most `count` of them. */
+/** The cards with the same text are one group, in their order. Each other card is alone. */
+function byPassage<T>(cards: T[]): T[][] {
+  const groups = new Map<unknown, T[]>();
+  for (const card of cards) {
+    const key = (card as { passage?: string }).passage ?? card;
+    const group = groups.get(key);
+    if (group) group.push(card);
+    else groups.set(key, [card]);
+  }
+  return [...groups.values()];
+}
+
+/** `cards` in a random order, at most `count` of them. The ones that share a text come one after another. */
 export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
-  const mixed = [...cards];
+  const mixed = byPassage(cards);
   for (let last = mixed.length - 1; last > 0; last -= 1) {
     const other = Math.floor(random() * (last + 1));
     [mixed[last], mixed[other]] = [mixed[other], mixed[last]];
   }
-  return mixed.slice(0, count ?? mixed.length);
+  return mixed.flat().slice(0, count ?? cards.length);
 }
 
 /** The problems of a run of generators without a number. Each quiz has at least one. */
@@ -121,9 +133,9 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   const answer: QuizAnswer = {
     deckId: card.deckId,
     question: card.question,
-    answer: card.answers[0],
+    answer: withLetter(card.answers[0], card.options),
     note: card.note,
-    typed: run.typed,
+    typed: withLetter(run.typed, card.options),
     right: outcome === 'right',
     tries: run.tries,
     seconds: Math.round(questionMs(run, now) / 100) / 10,
@@ -132,13 +144,19 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
 }
 
-/** Reads one answer. A wrong one leaves the question on the screen until its time ends, but a test gives one try. */
+/**
+ * Reads one answer. A wrong one leaves the question on the screen until its time ends. A test gives one
+ * try, and so does a card with choices, because the owner could try all of them.
+ */
 export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
   const card = currentCard(run);
   if (!card) return { run, isRight: false };
-  const tried = { ...run, typed, tries: run.tries + 1 };
+  const place = card.options ? chosenOption(typed, card.options, run.rule) : null;
+  // A text that is no choice is not a try, or it would keep the card in a conquest.
+  if (card.options && place === null) return { run: { ...run, typed }, isRight: false };
+  const tried = { ...run, typed: place === null ? typed : card.options![place], tries: run.tries + 1 };
   if (!isCardRight(typed, card, run.rule)) {
-    return { run: run.mode === 'test' ? settled(tried, 'wrong', now) : tried, isRight: false };
+    return { run: card.options || run.mode === 'test' ? settled(tried, 'wrong', now) : tried, isRight: false };
   }
   return { run: settled(tried, 'right', now), isRight: true };
 }

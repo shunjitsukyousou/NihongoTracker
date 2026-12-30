@@ -170,8 +170,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
         // The list has the most missed cards first, so the number takes them before the mix.
         const missed = readMistakes(await getQuizMistakesFn(channel.id));
         cards = withTitles(pickCards(missed.slice(0, count ?? missed.length), null).map(
-          ({ question, answers, note: text, deckId, generated }) =>
-            (generated && makeProblem(deckId)) || { question, answers, note: text, deckId },
+          ({ question, answers, note: text, options, seconds, passage, deckId, generated }) =>
+            (generated && makeProblem(deckId)) || { question, answers, note: text, options, seconds, passage, deckId },
         ));
         if (!cards.length) return note(`No mistakes in #${channel.name}.`);
       }

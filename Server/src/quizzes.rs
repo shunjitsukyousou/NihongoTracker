@@ -19,6 +19,16 @@ const MAX_ANSWERS: usize = 30;
 const MAX_NAME: usize = 25;
 const MAX_TITLE: usize = 60;
 const MAX_TEXT: usize = 600;
+/// A note can explain each choice.
+const MAX_NOTE: usize = 2000;
+/// The page gives each choice a letter from A to I.
+const MAX_OPTIONS: usize = 9;
+/// A report writes the letter of a choice before its text, as "A. ".
+const MAX_CHOICE: usize = MAX_TEXT + 3;
+const MIN_CARD_SECONDS: u64 = 5;
+/// A text that some questions share, such as the text of a reading exam.
+const MAX_PASSAGE: usize = 5000;
+const MAX_PASSAGES: usize = 1000;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
 /// A mix can have more cards than one quiz.
@@ -65,6 +75,17 @@ fn read_name(value: &Value) -> Result<String> {
     Ok(name)
 }
 
+/// Reads the choices of a card in their order. Each answer must be one of them.
+fn read_options(value: &Value, answers: &[String]) -> Option<Vec<String>> {
+    let read = |option| read_text(option, MAX_TEXT).filter(|text| !text.is_empty());
+    let options: Vec<String> = value.as_array()?.iter().map(read).collect::<Option<_>>()?;
+    let unique: HashSet<&String> = options.iter().collect();
+    let is_valid = (2..=MAX_OPTIONS).contains(&options.len())
+        && unique.len() == options.len()
+        && answers.iter().all(|answer| unique.contains(answer));
+    is_valid.then_some(options)
+}
+
 fn read_card(card: &Value) -> Option<Value> {
     let question = read_text(&card["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let answers: Option<Vec<String>> = card["answers"].as_array()?.iter().map(|answer| read_text(answer, MAX_TEXT)).collect();
@@ -72,7 +93,18 @@ fn read_card(card: &Value) -> Option<Value> {
     if answers.is_empty() || answers.len() > MAX_ANSWERS {
         return None;
     }
-    Some(json!({ "question": question, "answers": answers, "note": read_text(&card["note"], MAX_TEXT)? }))
+    let mut read = json!({ "question": question, "answers": answers, "note": read_text(&card["note"], MAX_NOTE)? });
+    if !card["options"].is_null() {
+        read["options"] = json!(read_options(&card["options"], &answers)?);
+    }
+    if !card["seconds"].is_null() {
+        let seconds = card["seconds"].as_u64().filter(|seconds| (MIN_CARD_SECONDS..=MAX_SECONDS as u64).contains(seconds))?;
+        read["seconds"] = json!(seconds);
+    }
+    if !card["passage"].is_null() {
+        read["passage"] = json!(read_text(&card["passage"], MAX_TITLE).filter(|name| !name.is_empty())?);
+    }
+    Some(read)
 }
 
 /// Reads the cards. The mistakes find a card by its question, so a question can come only once.
@@ -98,9 +130,35 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
     cards.iter().enumerate().map(read).collect()
 }
 
-/// The deck without its cards and images, which can be thousands.
+/// Reads the texts that cards share, by their names. A card has only the name of its text.
+fn read_passages(value: &Value) -> Result<Value> {
+    let invalid = || ApiError::invalid("Validation Error: passages");
+    let passages = value.as_object().filter(|passages| passages.len() <= MAX_PASSAGES).ok_or_else(invalid)?;
+    let read = |(name, text): (&String, &Value)| {
+        let text = read_text(text, MAX_PASSAGE).filter(|text| !text.is_empty())?;
+        (!name.is_empty() && name.chars().count() <= MAX_TITLE).then(|| (name.clone(), json!(text)))
+    };
+    passages.iter().map(read).collect::<Option<Map<String, Value>>>().map(Value::Object).ok_or_else(invalid)
+}
+
+/// The number of the first card whose text the deck does not have.
+fn card_without_passage(deck: &Value) -> Option<usize> {
+    let has_text = |card: &Value| card["passage"].as_str().is_none_or(|name| deck["passages"][name].is_string());
+    deck["cards"].as_array()?.iter().position(|card| !has_text(card)).map(|index| index + 1)
+}
+
+/// A card for a quiz. It has its shared text and not the name of it.
+fn with_passage(deck: &Value, card: &Value) -> Value {
+    let mut card = card.clone();
+    if let Some(name) = card["passage"].as_str() {
+        card["passage"] = deck["passages"][name].clone();
+    }
+    card
+}
+
+/// The deck without its cards, images, and shared texts, which can be thousands.
 fn summary(deck: &Value) -> Value {
-    let fields = deck.as_object().into_iter().flatten().filter(|(field, _)| !matches!(field.as_str(), "cards" | "images"));
+    let fields = deck.as_object().into_iter().flatten().filter(|(field, _)| !matches!(field.as_str(), "cards" | "images" | "passages"));
     let mut view: Map<String, Value> = fields.map(|(field, value)| (field.clone(), value.clone())).collect();
     view.insert("cards".into(), json!(deck["cards"].as_array().map_or(0, Vec::len)));
     Value::Object(view)
@@ -164,7 +222,7 @@ pub fn cards(store: &Store, ids: &[&str]) -> Result<Value> {
             let text = instructions(store, deck);
             for card in deck["cards"].as_array().into_iter().flatten() {
                 if known.insert((card["question"].as_str(), card["answers"].to_string())) {
-                    let mut card = card.clone();
+                    let mut card = with_passage(deck, card);
                     card["deckId"] = deck["_id"].clone();
                     card["instructions"] = json!(text);
                     found.push(card);
@@ -212,6 +270,13 @@ fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> 
     }
     if is_new || body.get("cards").is_some() {
         deck["cards"] = json!(read_cards(&body["cards"])?);
+    }
+    if body.get("passages").is_some() {
+        deck["passages"] = read_passages(&body["passages"])?;
+    }
+    if let Some(number) = card_without_passage(&deck) {
+        let message = format!("Card {number} names a text that the quiz does not have");
+        return Err(ApiError::new("quiz.noPassage", 400, message).params(json!({ "number": number })));
     }
     if is_new || body.get("parent").is_some() {
         deck["parent"] = read_parent(store, &deck, &body["parent"])?;
@@ -262,8 +327,8 @@ fn read_answer(answer: &Value) -> Option<Value> {
     let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
     let mut saved = json!({
-        "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_TEXT)?,
-        "note": read_text(&answer["note"], MAX_TEXT)?, "typed": read_text(&answer["typed"], MAX_TEXT)?,
+        "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_CHOICE)?,
+        "note": read_text(&answer["note"], MAX_NOTE)?, "typed": read_text(&answer["typed"], MAX_CHOICE)?,
         "right": answer["right"].as_bool()?, "tries": answer["tries"].as_u64()?, "seconds": seconds,
     });
     if answer["generated"] == true {
@@ -479,7 +544,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
         for card in deck["cards"].as_array().into_iter().flatten() {
             let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
             let Some(score) = score.filter(|score| is_open(score)) else { continue };
-            let mut mistake = card.clone();
+            let mut mistake = with_passage(deck, card);
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();
             mistake["missed"] = json!(score.missed);

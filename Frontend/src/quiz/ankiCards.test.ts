@@ -49,3 +49,10 @@ it('makes the cards of a deck', () => {
     skipped: 1,
   });
 });
+
+it('puts the shared text and the choices in the question', async () => {
+  const answer = { deckId: 'd', question: '(41)', answer: 'B. **y**', note: '', typed: '', right: false, tries: 0, seconds: 1 };
+  const deck = { cards: [{ question: '(41)', answers: ['**y**'], note: '', options: ['x', '**y**'], passage: 't' }], passages: { t: 'Long **text**' } };
+  const [card] = await cardsOfAnswers([answer], async () => deck);
+  expect(toAnki(card)).toEqual({ deckId: 'd', question: 'Long text\n(41)\nA. x\nB. y', answers: ['B. y'], note: '' });
+});

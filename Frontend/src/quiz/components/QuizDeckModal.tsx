@@ -99,6 +99,8 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
   /** The line of the cards with the caret. Only its formulas show, because a quiz can have thousands of cards. */
   const [line, setLine] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  /** The texts that the cards share. Only a JSON file changes them. */
+  const [passages, setPassages] = useState(deck?.passages);
   /** The last file, until the owner edits its cards by hand. */
   const [source, setSource] = useState<{ table: CardTable; choice: TableChoice; isAnki?: boolean } | null>(null);
   const [showsAnki, setShowsAnki] = useState(false);
@@ -190,7 +192,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
       unused: [...added.keys()].filter((name) => !names.has(name)),
     };
   }, [cardsLater, added, savedFiles]);
-  const isDirty = added.size > 0 || (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
+  const isDirty = added.size > 0 || passages !== deck?.passages || (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
   const change = (fields: Partial<typeof first>) => {
     // The notes of Anki can take some seconds, and the owner can type in this time.
     setDraft((current) => ({ ...current, ...fields }));
@@ -216,8 +218,9 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     const text = await file.text();
     const read = readCardFile(text);
     if ('table' in read) return chooseColumns(read.table, guessColumns(read.table));
-    const { cards, title, instructions } = read.deck;
+    const { cards, title, instructions, passages: texts } = read.deck;
     setSource(null);
+    if (texts) setPassages({ ...passages, ...texts });
     change({
       cards: cardsText(cards),
       title: draft.title || (title ?? '').slice(0, 60),
@@ -240,12 +243,15 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     event.preventDefault();
     if (save.isPending) return;
     const { cards, badLine } = readCards(draft.cards);
+    const noText = cards.find(({ passage }) => passage && !passages?.[passage])?.passage;
     const found: Errors = {
       name: draft.name.trim() ? undefined : 'Enter a name.',
       title: draft.title.trim() ? undefined : 'Enter a title.',
       cards: badLine
-        ? `Line ${badLine} needs a question and an answer.`
-        : undefined,
+        ? `Line ${badLine} needs a question and an answer. With choices, the answer must be one of them.`
+        : noText
+          ? `This quiz has no text with the name ${noText}.`
+          : undefined,
       files: filesOf(cards).filter(({ kind }) => kind === 'image').length > MAX_IMAGES
         ? `A quiz can have at most ${MAX_IMAGES} images.`
         : undefined,
@@ -254,7 +260,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     if (Object.values(found).some(Boolean)) return;
     // The place can be gone since the form opened.
     const parent = draft.parent && index.byId.has(draft.parent) ? draft.parent : null;
-    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards });
+    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards, passages: passages ?? {} });
   };
 
   return (
@@ -325,7 +331,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         <Field
           label="Cards"
           error={errors.cards}
-          hint={'One card on each line: question, answers, note. Put ; between answers. Write a formula in LaTeX: $\\frac{a}{b}$. A quiz that only holds others needs no cards.'}
+          hint={'One card on each line: question, answers, note, choices, seconds. Put ; between answers and | between choices. Write a formula in LaTeX: $\\frac{a}{b}$. A quiz that only holds others needs no cards.'}
         >
           {(id) => (
             <textarea
@@ -376,6 +382,11 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         {showsAnki && <AnkiNotes onRead={(table) => chooseColumns(table, { ...guessColumns(table), hasNames: true }, true)} />}
         {source && <ColumnChoice {...source} onChange={(choice) => chooseColumns(source.table, choice, source.isAnki)} />}
         <div className="mt-3 space-y-1 text-sm break-words" role="status">
+          {passages && (
+            <p className="text-base-content/70">
+              The cards share {Object.keys(passages).length} {plural(Object.keys(passages).length, 'text', 'texts')}. The last column has the name of the text.
+            </p>
+          )}
           {files.missing.length > 0 && (
             <p className={isFromAnki ? 'text-base-content/70' : 'text-warning'}>
               {isFromAnki
