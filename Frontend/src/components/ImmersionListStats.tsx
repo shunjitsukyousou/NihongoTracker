@@ -721,8 +721,8 @@ function TitlesCard({
     scope === 'all' ? titles : titles.filter((item) => item.status === scope);
   const scopeLabel: Record<TitleScope, string> = {
     all: 'All',
-    planning: 'Planning',
-    in_progress: 'In Progress',
+    planning: STATUS_LABELS.planning,
+    in_progress: STATUS_LABELS.in_progress,
   };
 
   return (

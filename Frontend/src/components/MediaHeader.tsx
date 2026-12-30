@@ -13,17 +13,9 @@ import { AxiosError } from 'axios';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
   Play,
-  Book,
-  Clapperboard,
-  CircleCheck,
   Circle,
-  Gamepad2,
   ChevronDown,
-  Clock,
-  Ban,
-  Star,
   Trash2,
-  TriangleAlert,
   Timer,
 } from 'lucide-react';
 import { useStartSession } from '../hooks/useStartSession';
@@ -39,61 +31,18 @@ import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { repeatingLabel, withStatusAnswer, withTrack } from '../utils/repeats';
 import TitleAbout from './title/TitleAbout';
 import TitleMenu from './title/TitleMenu';
 import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
 import { dropdownKeys } from '../utils/menuKeys';
-import ModalBackdrop from './ui/ModalBackdrop';
+import { MEDIA_STATUS_CONFIG, MEDIA_STATUS_ENTRIES } from '../constants/mediaStatusConfig';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import type { MediaStatus } from '../utils/immersionList';
+import RemoveFromListDialog from './RemoveFromListDialog';
 import TrackSwitch from './title/TrackSwitch';
-
-const getMediaTypeIcon = (type: string) => {
-  switch (type.toLowerCase()) {
-    case 'anime':
-      return <Play className="text-lg" />;
-    case 'manga':
-    case 'light-novel':
-    case 'reading':
-      return <Book className="text-lg" />;
-    case 'movie':
-    case 'video':
-      return <Clapperboard className="text-lg" />;
-    case 'vn':
-      return <Gamepad2 className="text-lg" />;
-    case 'game':
-      return <Gamepad2 className="text-lg" />;
-    default:
-      return <Play className="text-lg" />;
-  }
-};
-
-type MediaStatusValue =
-  | 'completed'
-  | 'dropped'
-  | 'paused'
-  | 'planning'
-  | 'in_progress';
-
-const STATUS_CONFIG: Record<
-  MediaStatusValue,
-  { label: string; badgeClass: string; icon: React.FC<{ className?: string }> }
-> = {
-  completed: {
-    label: 'Completed',
-    badgeClass: 'btn-success',
-    icon: CircleCheck,
-  },
-  dropped: { label: 'Dropped', badgeClass: 'btn-error', icon: Ban },
-  paused: { label: 'Paused', badgeClass: 'btn-warning', icon: Clock },
-  planning: { label: 'Planning', badgeClass: 'btn-info', icon: Star },
-  in_progress: {
-    label: 'In progress',
-    badgeClass: 'btn-primary',
-    icon: Play,
-  },
-};
 
 export default function MediaHeader() {
   const { mediaType, mediaId, username } = useParams<{
@@ -113,11 +62,10 @@ export default function MediaHeader() {
   const openLog = useOpenLog();
   const sessionStarter = useStartSession();
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
-  const [removeWithLogs, setRemoveWithLogs] = useState(false);
   const [completionStatus, setCompletionStatus] = useState({
     isCompleted: false,
     completedAt: null as string | null,
-    status: null as MediaStatusValue | null,
+    status: null as MediaStatus | null,
   });
 
   // Reset scroll when navigating to a new media
@@ -183,7 +131,7 @@ export default function MediaHeader() {
       isCompleted: media?.isCompleted ?? false,
       completedAt: completedAtString,
       status:
-        (media?.mediaStatus as MediaStatusValue | null | undefined) ??
+        (media?.mediaStatus as MediaStatus | null | undefined) ??
         (media?.isCompleted ? 'completed' : null),
     });
   }, [media?.isCompleted, media?.completedAt, media?.mediaStatus]);
@@ -202,7 +150,7 @@ export default function MediaHeader() {
 
   const { mutate: setMediaStatus, isPending: isUpdatingCompletion } =
     useMutation({
-      mutationFn: (status: MediaStatusValue) => {
+      mutationFn: (status: MediaStatus) => {
         if (!media?.contentId || !media?.type) {
           throw new Error('Missing media information');
         }
@@ -241,18 +189,11 @@ export default function MediaHeader() {
         invalidateProgressQueries(queryClient);
         toast.success(
           data.status
-            ? `Marked as ${STATUS_CONFIG[data.status].label.toLowerCase()}.`
+            ? `Marked as ${MEDIA_STATUS_CONFIG[data.status].label.toLowerCase()}.`
             : 'Status cleared.'
         );
       },
-      onError: (error) => {
-        const message =
-          (error as { response?: { data?: { message?: string } } })?.response
-            ?.data?.message ||
-          (error as Error)?.message ||
-          `The status couldn't be updated.`;
-        toast.error(message);
-      },
+      onError: (error) => toast.error(getApiErrorMessage(error, "The status couldn't be updated.")),
     });
 
   // Only fetched once the removal modal is opened: it tells the user how many
@@ -267,14 +208,14 @@ export default function MediaHeader() {
 
   const { mutate: removeFromList, isPending: isRemovingFromList } = useMutation(
     {
-      mutationFn: () => {
+      mutationFn: (deleteLogs: boolean) => {
         if (!media?.contentId || !media?.type) {
           throw new Error('Missing media information');
         }
         return removeMediaFromImmersionListFn({
           mediaId: media.contentId,
           type: media.type,
-          deleteLogs: removeWithLogs,
+          deleteLogs,
         });
       },
       onSuccess: (data) => {
@@ -328,23 +269,12 @@ export default function MediaHeader() {
             : 'Removed from your list. Your logs were kept.'
         );
         setRemoveModalOpen(false);
-        setRemoveWithLogs(false);
       },
-      onError: (error) => {
-        const message =
-          (error as { response?: { data?: { message?: string } } })?.response
-            ?.data?.message ||
-          (error as Error)?.message ||
-          `The media couldn't be removed from your list.`;
-        toast.error(message);
-      },
+      onError: (error) => toast.error(getApiErrorMessage(error, "The media couldn't be removed from your list.")),
     }
   );
 
-  const askToRemove = () => {
-    setRemoveWithLogs(false);
-    setRemoveModalOpen(true);
-  };
+  const askToRemove = () => setRemoveModalOpen(true);
 
   if (mediaError) {
     if (mediaError instanceof AxiosError) {
@@ -458,114 +388,21 @@ export default function MediaHeader() {
     (media?.type === 'vn' ? bannerSource?.isAdultImage : bannerSource?.isAdult) &&
     user?.settings?.blurAdultContent;
 
+  const TypeIcon = media ? mediaTypeConfig(media.type).icon : Play;
+
   return (
     <div className="flex flex-col justify-center bg-base-200 text-base-content">
       {sessionStarter.dialog}
       {removeModalOpen && media && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box border border-error/20">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-full bg-error/10 text-error shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="font-bold text-lg">Remove from your list?</h3>
-                <p className="text-sm text-base-content/70 mt-1 break-words" lang={titleLang(media)}>
-                  {media.title.contentTitleNative}
-                </p>
-              </div>
-            </div>
-
-            <div className="py-4 space-y-3">
-              {isLoadingRemovalStats ? (
-                <div className="flex items-center gap-2 text-sm text-base-content/70">
-                  <Spinner size="xs" />
-                  Checking your logs for this media...
-                </div>
-              ) : removalStats && removalStats.total.logs > 0 ? (
-                <>
-                  <label className="label cursor-pointer justify-start gap-3 py-0">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-error checkbox-sm"
-                      checked={removeWithLogs}
-                      onChange={(e) => setRemoveWithLogs(e.target.checked)}
-                      disabled={isRemovingFromList}
-                    />
-                    <span className="text-sm">
-                      Also delete my {removalStats.total.logs} log
-                      {removalStats.total.logs === 1 ? '' : 's'} for this media
-                    </span>
-                  </label>
-
-                  {removeWithLogs ? (
-                    <div role="alert" className="alert alert-warning">
-                      <TriangleAlert className="h-5 w-5 shrink-0" />
-                      <span className="text-sm">
-                        This deletes{' '}
-                        <span className="font-semibold">
-                          {removalStats.total.logs} log
-                          {removalStats.total.logs === 1 ? '' : 's'}
-                        </span>
-                        {removalStats.total.xp
-                          ? ` and ${Math.round(
-                              removalStats.total.xp
-                            ).toLocaleString()} XP`
-                          : ''}
-                        . Your level and streaks will be recalculated. You can
-                        restore the logs from "Deleted logs" in the settings for
-                        30 days.
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-base-content/70">
-                      Your logs and XP are kept; the media just stops showing
-                      in your list. Logging it again brings it back.
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="text-sm text-base-content/70">
-                  This entry has no logs, only its status will be removed.
-                </p>
-              )}
-            </div>
-
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  setRemoveModalOpen(false);
-                  setRemoveWithLogs(false);
-                }}
-                disabled={isRemovingFromList}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-error gap-2"
-                onClick={() => removeFromList()}
-                disabled={isRemovingFromList}
-              >
-                {isRemovingFromList ? (
-                  <Spinner size="xs" />
-                ) : (
-                  <Trash2 className="w-4 h-4" />
-                )}
-                Remove
-              </button>
-            </div>
-          </div>
-          <ModalBackdrop
-            onClose={() => {
-              setRemoveModalOpen(false);
-              setRemoveWithLogs(false);
-            }}
-            disabled={isRemovingFromList}
-          />
-        </dialog>
+        <RemoveFromListDialog
+          media={media}
+          logCount={removalStats?.total.logs ?? 0}
+          xp={removalStats?.total.xp ?? 0}
+          isCounting={isLoadingRemovalStats}
+          isRemoving={isRemovingFromList}
+          onRemove={removeFromList}
+          onClose={() => setRemoveModalOpen(false)}
+        />
       )}
       <div
         className={`h-48 sm:h-64 md:h-96 w-full bg-cover bg-center bg-no-repeat ${
@@ -605,7 +442,7 @@ export default function MediaHeader() {
                 ) : (
                   <div className="w-full aspect-[2/3] rounded-lg shadow-sm border-2 border-white/20 bg-base-200 flex items-center justify-center">
                     <div className="text-4xl text-base-content/70">
-                      {getMediaTypeIcon(media?.type || '')}
+                      <TypeIcon />
                     </div>
                   </div>
                 )}
@@ -668,8 +505,7 @@ export default function MediaHeader() {
                             tabIndex={0}
                             className={`btn gap-2 w-full justify-between ${
                               completionStatus.status
-                                ? STATUS_CONFIG[completionStatus.status]
-                                    .badgeClass
+                                ? MEDIA_STATUS_CONFIG[completionStatus.status].buttonClass
                                 : 'btn-outline'
                             } ${
                               completionStatus.completedAt ? 'cursor-help' : ''
@@ -682,7 +518,7 @@ export default function MediaHeader() {
                               ) : completionStatus.status ? (
                                 (() => {
                                   const StatusIcon =
-                                    STATUS_CONFIG[completionStatus.status].icon;
+                                    MEDIA_STATUS_CONFIG[completionStatus.status].icon;
                                   return <StatusIcon className="w-4 h-4" />;
                                 })()
                               ) : (
@@ -690,7 +526,7 @@ export default function MediaHeader() {
                               )}
                               <span>
                                 {completionStatus.status
-                                  ? (repeatingLabel(media) ?? STATUS_CONFIG[completionStatus.status].label)
+                                  ? (repeatingLabel(media) ?? MEDIA_STATUS_CONFIG[completionStatus.status].label)
                                   : 'Set status'}
                               </span>
                             </span>
@@ -700,12 +536,7 @@ export default function MediaHeader() {
                             tabIndex={0}
                             className="dropdown-content z-20 menu p-1 surface-raised w-full text-sm"
                           >
-                            {(
-                              Object.entries(STATUS_CONFIG) as [
-                                MediaStatusValue,
-                                (typeof STATUS_CONFIG)[MediaStatusValue],
-                              ][]
-                            ).map(([key, cfg]) => (
+                            {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
                               <li key={key}>
                                 <button
                                   type="button"

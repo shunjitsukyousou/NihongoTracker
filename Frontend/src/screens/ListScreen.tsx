@@ -5,9 +5,8 @@ import {
   updateMediaCompletionStatusFn,
   removeMediaFromImmersionListFn,
 } from '../api/trackerApi';
-import React, { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition } from 'react';
 import { toast } from 'react-toastify';
-import { AxiosError } from 'axios';
 
 import { IMediaDocument, IImmersionList } from '../types';
 import { useUserDataStore } from '../store/userData';
@@ -21,17 +20,8 @@ import {
   Layers,
   TrendingUp,
   Bookmark,
-  Play,
-  Book,
-  Gamepad,
-  Video,
-  TriangleAlert,
-  Clapperboard,
-  MonitorPlay,
   CircleCheck,
   Circle,
-  Clock,
-  Ban,
   Snowflake,
   Star,
   Plus,
@@ -55,8 +45,8 @@ import Spinner from '../components/ui/Spinner';
 import ProgressBar from '../components/ProgressBar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleMatches } from '../hooks/useTitleMatches';
-import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
-import { EPISODE_TYPES, getLogTypeLabel } from '../utils/logTypes';
+import { getMediaTypeColor } from '../constants/mediaColors';
+import { EPISODE_TYPES } from '../utils/logTypes';
 import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import {
@@ -65,6 +55,7 @@ import {
   getMediaStatus,
   mediaSelectionKey,
   parseStatusFilters,
+  type MediaStatus,
   type StatusFilter,
 } from '../utils/immersionList';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
@@ -85,7 +76,9 @@ import { plural } from '../utils/plural';
 import { repeatCountText, statusText } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { dropdownKeys } from '../utils/menuKeys';
-import ModalBackdrop from '../components/ui/ModalBackdrop';
+import { MEDIA_STATUS_CONFIG, MEDIA_STATUS_ENTRIES } from '../constants/mediaStatusConfig';
+import RemoveFromListDialog from '../components/RemoveFromListDialog';
+import { getApiErrorMessage } from '../utils/apiError';
 
 type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent' | 'score';
@@ -100,67 +93,13 @@ interface MediaSelectionProps {
 type MediaStatusPayload = {
   mediaId: string;
   type: IMediaDocument['type'];
-  status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress';
+  status: MediaStatus;
 };
 
-const STATUS_CONFIG: Record<
-  'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
-  {
-    label: string;
-    badgeClass: string;
-    buttonClass: string;
-    icon: React.FC<{ className?: string }>;
-  }
-> = {
-  completed: {
-    label: 'Completed',
-    badgeClass: 'badge-success',
-    buttonClass: 'btn-success',
-    icon: CircleCheck,
-  },
-  dropped: {
-    label: 'Dropped',
-    badgeClass: 'badge-error',
-    buttonClass: 'btn-error',
-    icon: Ban,
-  },
-  paused: {
-    label: 'Paused',
-    badgeClass: 'badge-warning',
-    buttonClass: 'btn-warning',
-    icon: Clock,
-  },
-  planning: {
-    label: 'Planning',
-    badgeClass: 'badge-info',
-    buttonClass: 'btn-info',
-    icon: Star,
-  },
-  in_progress: {
-    label: 'In Progress',
-    badgeClass: 'badge-primary',
-    buttonClass: 'btn-primary',
-    icon: Play,
-  },
-};
-
-const MEDIA_TYPE_ICONS: Record<string, typeof Play> = {
-  anime: Play,
-  manga: Book,
-  'light-novel': Book,
-  vn: Gamepad,
-  game: Gamepad,
-  video: Video,
-  movie: Clapperboard,
-  'tv show': MonitorPlay,
-  book: Book,
-  reading: Book,
-};
+/** The names of the filters are always media types. */
+const typeConfigOf = (type: string) => mediaTypeConfig(type as IMediaDocument['type']);
 
 function ListScreen() {
-  const mediaTypeLabel = (type: string) => {
-    return getLogTypeLabel(type) ?? type;
-  };
   const { username } = useParams<{ username: string }>();
   const { user } = useUserDataStore();
   const [searchParams] = useSearchParams();
@@ -210,12 +149,12 @@ function ListScreen() {
     parseStatusFilters(initialProgress),
   );
   const SelectedTypeIcon = selectedTypes.length === 1
-    ? MEDIA_TYPE_ICONS[selectedTypes[0]] ?? Filter
+    ? typeConfigOf(selectedTypes[0]).icon
     : Filter;
   const SelectedStatusIcon = selectedStatuses.length === 1
     ? selectedStatuses[0] === 'unset'
       ? Circle
-      : STATUS_CONFIG[selectedStatuses[0]].icon
+      : MEDIA_STATUS_CONFIG[selectedStatuses[0]].icon
     : CircleCheck;
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
@@ -232,7 +171,6 @@ function ListScreen() {
   const [mediaToRemove, setMediaToRemove] = useState<IMediaDocument | null>(
     null,
   );
-  const [removeWithLogs, setRemoveWithLogs] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -371,35 +309,21 @@ function ListScreen() {
           : 'Removed from your list. Your logs were kept.',
       );
       setMediaToRemove(null);
-      setRemoveWithLogs(false);
     },
-    onError: (mutationError) => {
-      toast.error(
-        mutationError instanceof AxiosError
-          ? (mutationError.response?.data?.message ??
-              'Failed to remove media from your list')
-          : 'Failed to remove media from your list',
-      );
-    },
+    onError: (error) => toast.error(getApiErrorMessage(error, 'Failed to remove media from your list')),
   });
 
   const handleRemoveMedia = (media: IMediaDocument) => {
     if (batchBusy) return;
-    setRemoveWithLogs(false);
     setMediaToRemove(media);
   };
 
-  const closeRemoveModal = () => {
-    setMediaToRemove(null);
-    setRemoveWithLogs(false);
-  };
-
-  const confirmRemoveMedia = () => {
+  const confirmRemoveMedia = (deleteLogs: boolean) => {
     if (!mediaToRemove) return;
     removeMediaMutation.mutate({
       mediaId: mediaToRemove.contentId,
       type: mediaToRemove.type,
-      deleteLogs: removeWithLogs,
+      deleteLogs,
     });
   };
 
@@ -658,92 +582,14 @@ function ListScreen() {
     <>
 
       {mediaToRemove && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box border border-error/20">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-full bg-error/10 text-error shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="font-bold text-lg">Remove from your list?</h3>
-                <p className="text-sm text-base-content/70 mt-1 break-words" lang={titleLang(mediaToRemove)}>
-                  {mediaToRemove.title.contentTitleNative}
-                </p>
-              </div>
-            </div>
-
-            <div className="py-4 space-y-3">
-              {mediaToRemove.logCount ? (
-                <>
-                  <label className="label cursor-pointer justify-start gap-3 py-0">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-error checkbox-sm"
-                      checked={removeWithLogs}
-                      onChange={(e) => setRemoveWithLogs(e.target.checked)}
-                      disabled={removeMediaMutation.isPending}
-                    />
-                    <span className="text-sm">
-                      Also delete my {mediaToRemove.logCount} log
-                      {mediaToRemove.logCount === 1 ? '' : 's'} for this media
-                    </span>
-                  </label>
-
-                  {removeWithLogs ? (
-                    <div role="alert" className="alert alert-warning">
-                      <TriangleAlert className="h-5 w-5 shrink-0" />
-                      <span className="text-sm">
-                        This deletes{' '}
-                        <span className="font-semibold">
-                          {mediaToRemove.logCount} log
-                          {mediaToRemove.logCount === 1 ? '' : 's'}
-                        </span>
-                        {mediaToRemove.totalXp
-                          ? ` and ${Math.round(mediaToRemove.totalXp).toLocaleString()} XP`
-                          : ''}
-                        . Your level and streaks will be recalculated. You can
-                        restore the logs from "Deleted logs" in the settings for
-                        30 days.
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-base-content/70">
-                      Your logs and XP are kept; the media just stops showing in
-                      your list. Logging it again brings it back.
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="text-sm text-base-content/70">
-                  This entry has no logs, only its status will be removed.
-                </p>
-              )}
-            </div>
-
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={closeRemoveModal}
-                disabled={removeMediaMutation.isPending}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-error gap-2"
-                onClick={confirmRemoveMedia}
-                disabled={removeMediaMutation.isPending}
-              >
-                {removeMediaMutation.isPending ? (
-                  <Spinner size="xs" />
-                ) : (
-                  <Trash2 className="w-4 h-4" />
-                )}
-                Remove
-              </button>
-            </div>
-          </div>
-          <ModalBackdrop onClose={closeRemoveModal} disabled={removeMediaMutation.isPending} />
-        </dialog>
+        <RemoveFromListDialog
+          media={mediaToRemove}
+          logCount={mediaToRemove.logCount ?? 0}
+          xp={mediaToRemove.totalXp ?? 0}
+          isRemoving={removeMediaMutation.isPending}
+          onRemove={confirmRemoveMedia}
+          onClose={() => setMediaToRemove(null)}
+        />
       )}
 
       <UpNextModal open={upNextOpen} onClose={() => setUpNextOpen(false)} />
@@ -786,14 +632,14 @@ function ListScreen() {
                             : selectedTypes.length === MEDIA_TYPES.length
                               ? 'All Types'
                               : selectedTypes.length === 1
-                                ? mediaTypeLabel(selectedTypes[0])
+                                ? typeConfigOf(selectedTypes[0]).label
                                 : `${selectedTypes.length} Types`}
                         </>
                       }
                       value={selectedTypes}
                       onChange={setSelectedTypes}
                       options={MEDIA_TYPES.map((type) => {
-                        const TypeIcon = MEDIA_TYPE_ICONS[type] ?? Bookmark;
+                        const { label, icon: TypeIcon, color } = typeConfigOf(type);
                         return {
                           value: type,
                           checkboxColor: getMediaTypeColor(type),
@@ -801,9 +647,9 @@ function ListScreen() {
                             <span className="flex items-center gap-3">
                               <TypeIcon
                                 aria-hidden="true"
-                                className={`w-4 h-4 shrink-0 ${MEDIA_TYPE_CLASSES[type].color}`}
+                                className={`w-4 h-4 shrink-0 ${color}`}
                               />
-                              {mediaTypeLabel(type)}
+                              {label}
                             </span>
                           ),
                         };
@@ -815,7 +661,7 @@ function ListScreen() {
                       label={
                         <>
                           <SelectedStatusIcon className="w-4 h-4 shrink-0" />
-                          {`Status: ${selectedStatuses.length === 0 ? 'No statuses' : selectedStatuses.length === STATUS_FILTERS.length ? 'All' : selectedStatuses.length === 1 ? selectedStatuses[0] === 'unset' ? 'No status' : STATUS_CONFIG[selectedStatuses[0]] .label : `${selectedStatuses.length} statuses`}`}
+                          {`Status: ${selectedStatuses.length === 0 ? 'No statuses' : selectedStatuses.length === STATUS_FILTERS.length ? 'All' : selectedStatuses.length === 1 ? selectedStatuses[0] === 'unset' ? 'No status' : MEDIA_STATUS_CONFIG[selectedStatuses[0]].label : `${selectedStatuses.length} statuses`}`}
                         </>
                       }
                       value={selectedStatuses}
@@ -825,7 +671,7 @@ function ListScreen() {
                       options={STATUS_FILTERS.map((value) => {
                         const StatusIcon = value === 'unset'
                           ? Circle
-                          : STATUS_CONFIG[value].icon;
+                          : MEDIA_STATUS_CONFIG[value].icon;
                         return {
                           value,
                           label: (
@@ -833,7 +679,7 @@ function ListScreen() {
                               <StatusIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
                               {value === 'unset'
                                 ? 'No status'
-                                : STATUS_CONFIG[value].label}
+                                : MEDIA_STATUS_CONFIG[value].label}
                             </span>
                           ),
                         };
@@ -1024,12 +870,7 @@ function ListScreen() {
                     username={username!}
                     selectedMedia={selectedMedia}
                     hiddenCount={selectedMedia.length - visibleSelectedCount}
-                    statusOptions={Object.entries(STATUS_CONFIG).map(
-                      ([value, config]) => ({
-                        value: value as MediaStatusPayload['status'],
-                        label: config.label,
-                      }),
-                    )}
+                    statusOptions={MEDIA_STATUS_ENTRIES.map(([value, { label }]) => ({ value, label }))}
                     onComplete={(keys) =>
                       setSelectedKeys(
                         (previous) =>
@@ -1225,7 +1066,7 @@ function MediaGroup({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const config = mediaTypeConfig(type as IMediaDocument['type']);
+  const config = typeConfigOf(type);
   const TypeIcon = config.icon;
 
   return (
@@ -1295,9 +1136,6 @@ function MediaCard({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const mediaTypeLabel = (type: string) => {
-    return getLogTypeLabel(type) ?? type;
-  };
   const { user } = useUserDataStore();
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
@@ -1313,83 +1151,20 @@ function MediaCard({
   const toggleKey = `${media.type}:${media.contentId}`;
   const isToggling = batchBusy || pendingToggleId === toggleKey;
 
-  const typeConfig = {
-    anime: {
-      icon: Play,
-      color: 'text-[#26b2f2]',
-      bg: 'bg-[#26b2f2]/10',
-      border: 'border-[#26b2f2]/30',
-    },
-    manga: {
-      icon: Book,
-      color: 'text-[#ee4466]',
-      bg: 'bg-[#ee4466]/10',
-      border: 'border-[#ee4466]/30',
-    },
-    'light-novel': {
-      icon: Book,
-      color: 'text-[#b34ce6]',
-      bg: 'bg-[#b34ce6]/10',
-      border: 'border-[#b34ce6]/30',
-    },
-    vn: {
-      icon: Gamepad,
-      color: 'text-[#3a70e4]',
-      bg: 'bg-[#3a70e4]/10',
-      border: 'border-[#3a70e4]/30',
-    },
-    game: {
-      icon: Gamepad,
-      color: 'text-[#59c94e]',
-      bg: 'bg-[#59c94e]/10',
-      border: 'border-[#59c94e]/30',
-    },
-    video: {
-      icon: Video,
-      color: 'text-[#2cc9a4]',
-      bg: 'bg-[#2cc9a4]/10',
-      border: 'border-[#2cc9a4]/30',
-    },
-    movie: {
-      icon: Clapperboard,
-      color: 'text-[#f77118]',
-      bg: 'bg-[#f77118]/10',
-      border: 'border-[#f77118]/30',
-    },
-    'tv show': {
-      icon: MonitorPlay,
-      color: 'text-[#f8b420]',
-      bg: 'bg-[#f8b420]/10',
-      border: 'border-[#f8b420]/30',
-    },
-    book: {
-      icon: Book,
-      color: 'text-[#7c6cf0]',
-      bg: 'bg-[#7c6cf0]/10',
-      border: 'border-[#7c6cf0]/30',
-    },
-    reading: {
-      icon: Book,
-      color: 'text-[#ec4899]',
-      bg: 'bg-[#ec4899]/10',
-      border: 'border-[#ec4899]/30',
-    },
-  };
-
-  const config = typeConfig[media.type as keyof typeof typeConfig];
+  const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
   const hasStatus = media.type !== 'video';
   const currentStatus = hasStatus
     ? (media.mediaStatus ?? (media.isCompleted ? 'completed' : null))
     : null;
-  const statusCfg = currentStatus ? STATUS_CONFIG[currentStatus] : null;
+  const statusCfg = currentStatus ? MEDIA_STATUS_CONFIG[currentStatus] : null;
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
 
   // `isolate` keeps the z-40 card controls below the z-40 app header.
   return (
     <div
-      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg'} ${config.border} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
+      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg'} ${config.borderColor} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
     >
       {selectionMode && (
@@ -1442,7 +1217,7 @@ function MediaCard({
           <button
             type="button"
             tabIndex={0}
-            className={`btn btn-xs btn-circle ${statusCfg ? statusCfg.badgeClass.replace('badge-', 'btn-') : 'btn-ghost bg-base-100/80 border-base-300'}`}
+            className={`btn btn-xs btn-circle ${statusCfg ? statusCfg.buttonClass : 'btn-ghost bg-base-100/80 border-base-300'}`}
             disabled={isToggling}
             aria-label="Set status"
           >
@@ -1458,12 +1233,7 @@ function MediaCard({
             tabIndex={0}
             className="dropdown-content z-50 menu p-1 surface-raised w-36 text-sm"
           >
-            {(
-              Object.entries(STATUS_CONFIG) as [
-                keyof typeof STATUS_CONFIG,
-                (typeof STATUS_CONFIG)[keyof typeof STATUS_CONFIG],
-              ][]
-            ).map(([key, cfg]) => (
+            {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
               <li key={key}>
                 <button
                   className={`gap-2 ${currentStatus === key ? 'active' : ''}`}
@@ -1500,7 +1270,7 @@ function MediaCard({
           />
         ) : (
           <div
-            className={`w-full h-full ${config.bg} flex items-center justify-center`}
+            className={`w-full h-full ${config.bgColor} flex items-center justify-center`}
           >
             <TypeIcon className={`w-12 h-12 ${config.color} opacity-50`} />
           </div>
@@ -1569,10 +1339,10 @@ function MediaCard({
 
         <div className="pt-2 mt-auto flex items-center justify-between gap-2">
           <span
-            className={`badge ${config.bg} ${config.color} badge-ghost badge-xs border-0`}
+            className={`badge ${config.bgColor} ${config.color} badge-ghost badge-xs border-0`}
           >
             <TypeIcon className="w-3 h-3 mr-1" />
-            {mediaTypeLabel(media.type)}
+            {config.label}
           </span>
           <ScoreBadge media={media} />
         </div>
@@ -1601,9 +1371,6 @@ function MediaListItem({
   onLogMedia: (media: IMediaDocument) => void;
   onRemoveMedia: (media: IMediaDocument) => void;
 }) {
-  const mediaTypeLabel = (type: string) => {
-    return getLogTypeLabel(type) ?? type;
-  };
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const toggleKey = `${media.type}:${media.contentId}`;
@@ -1677,47 +1444,14 @@ function MediaListItem({
     navigate(`/${media.type}/${media.contentId}/${username}`);
   };
 
-  const typeConfig = {
-    anime: { icon: Play, color: 'text-[#26b2f2]', bg: 'bg-[#26b2f2]/10' },
-    manga: { icon: Book, color: 'text-[#ee4466]', bg: 'bg-[#ee4466]/10' },
-    'light-novel': {
-      icon: Book,
-      color: 'text-[#b34ce6]',
-      bg: 'bg-[#b34ce6]/10',
-    },
-    vn: { icon: Gamepad, color: 'text-[#3a70e4]', bg: 'bg-[#3a70e4]/10' },
-    game: { icon: Gamepad, color: 'text-[#59c94e]', bg: 'bg-[#59c94e]/10' },
-    video: { icon: Video, color: 'text-[#2cc9a4]', bg: 'bg-[#2cc9a4]/10' },
-    movie: {
-      icon: Clapperboard,
-      color: 'text-[#f77118]',
-      bg: 'bg-[#f77118]/10',
-    },
-    'tv show': {
-      icon: MonitorPlay,
-      color: 'text-[#f8b420]',
-      bg: 'bg-[#f8b420]/10',
-    },
-    book: {
-      icon: Book,
-      color: 'text-[#7c6cf0]',
-      bg: 'bg-[#7c6cf0]/10',
-    },
-    reading: {
-      icon: Book,
-      color: 'text-[#ec4899]',
-      bg: 'bg-[#ec4899]/10',
-    },
-  };
-
-  const config = typeConfig[media.type as keyof typeof typeConfig];
+  const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
   const hasStatus = media.type !== 'video';
   const currentStatus = hasStatus
     ? (media.mediaStatus ?? (media.isCompleted ? 'completed' : null))
     : null;
-  const statusCfg = currentStatus ? STATUS_CONFIG[currentStatus] : null;
+  const statusCfg = currentStatus ? MEDIA_STATUS_CONFIG[currentStatus] : null;
 
   return (
     <div
@@ -1752,7 +1486,7 @@ function MediaListItem({
                 />
               ) : (
                 <div
-                  className={`flex h-full w-full items-center justify-center ${config.bg}`}
+                  className={`flex h-full w-full items-center justify-center ${config.bgColor}`}
                 >
                   <TypeIcon className={`h-6 w-6 ${config.color} opacity-50`} />
                 </div>
@@ -1781,10 +1515,10 @@ function MediaListItem({
 
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`badge badge-sm gap-1 border-0 ${config.bg} ${config.color}`}
+                  className={`badge badge-sm gap-1 border-0 ${config.bgColor} ${config.color}`}
                 >
                   <TypeIcon className="h-3 w-3" />
-                  {mediaTypeLabel(media.type)}
+                  {config.label}
                 </span>
                 <ScoreBadge media={media} />
                 {media.episodes && !media.totalEpisodes ? (
@@ -1875,7 +1609,7 @@ function MediaListItem({
                       Set status
                     </span>
                   </option>
-                  {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                  {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
                     <option key={key} value={key}>
                       <span className="flex items-center gap-2">
                         {isToggling && currentStatus === key ? (
