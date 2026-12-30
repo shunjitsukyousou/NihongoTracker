@@ -193,7 +193,7 @@ function LogCard({
   const deleteModalRef = useRef<HTMLDialogElement>(null);
   const [isMoving, setIsMoving] = useState(false);
   // These types have no title on purpose.
-  const canMove = type !== 'audio' && type !== 'anki' && type !== 'other';
+  const canMove = type !== 'audio' && type !== 'anki' && type !== 'quiz' && type !== 'other';
   const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
   const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
@@ -501,7 +501,7 @@ function LogCard({
         });
       }
     } else if (
-      ['video', 'audio', 'movie', 'anki', 'other'].includes(type) &&
+      ['video', 'audio', 'movie', 'anki', 'quiz', 'other'].includes(type) &&
       time
     ) {
       const timeStr = formatDuration(time);
@@ -512,7 +512,9 @@ function LogCard({
         tooltip:
           type === 'anki'
             ? `${time} minutes of reviews`
-            : `${time} minutes of ${typeLabel.toLowerCase()} content`,
+            : type === 'quiz'
+              ? `${time} minutes of quizzes`
+              : `${time} minutes of ${typeLabel.toLowerCase()} content`,
       });
     }
 
@@ -819,7 +821,7 @@ function LogCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
               {languageBadge}
-              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'other' && (
+              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'quiz' && log.type !== 'other' && (
                 <span className="badge badge-ghost badge-sm capitalize">{repeatWords(log.type).name}</span>
               )}
               <div

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { SendHorizontal } from 'lucide-react';
+import { Play, SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
 import { fileUrl, splitFiles } from '../cardFiles';
 import { limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
-import type { QuizMessage } from '../store';
+import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
 import { useSuggestions } from '../useSuggestions';
@@ -59,9 +59,14 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const last = messages[messages.length - 1];
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
+  if (run?.since === null) return 'The quiz is paused.';
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
-  if (answer && !answer.right && answer.generated) return 'Type !again for one more problem of this kind, or !right after a typo.';
+  // A test and a conquest ask no more than their own questions.
+  const canAskMore = !run?.mode || run.mode === 'practice';
+  if (answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
+  if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }
 
@@ -71,14 +76,17 @@ interface QuizChatProps {
   chat: ReturnType<typeof useQuizChat>;
   onAddDeck: () => void;
   onOpenReports: () => void;
+  onOpenStats: () => void;
 }
 
-export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports }: QuizChatProps) {
+export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
   const { messages, run, isLoading, send, retry } = chat;
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shown = messages.length ? messages : [FIRST];
+  // A break pauses the quiz while the chat still shows.
+  const isPaused = run !== null && run.since === null;
   const isWrong = Boolean(run?.tries);
   const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
   useNextFiles(run);
@@ -122,6 +130,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
               onSend={sendText}
               onAddDeck={onAddDeck}
               onOpenReports={onOpenReports}
+              onOpenStats={onOpenStats}
               onRetry={(id, report) => void retry(id, report)}
               isAsked={message.id === asked}
             />
@@ -161,9 +170,17 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
           <SendHorizontal className="h-5 w-5" />
         </Button>
       </form>
-      <p id="quiz-hint" className={`px-4 pt-1 pb-3 text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
-        {hintOf(run, messages)}
-      </p>
+      <div className="flex items-center gap-3 px-4 pt-1 pb-3">
+        <p id="quiz-hint" className={`text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
+          {hintOf(run, messages)}
+        </p>
+        {isPaused && (
+          <Button size="sm" onClick={() => setRunVisible(true)}>
+            <Play className="h-4 w-4" />
+            Continue
+          </Button>
+        )}
+      </div>
     </>
   );
 }

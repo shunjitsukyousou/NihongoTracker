@@ -496,5 +496,107 @@
   "reading_listening_days_7": {
     "name": "Two Sides of Japanese",
     "description": "Log reading and listening on the same day on 7 different days."
+  },
+  "quizzes_1": {
+    "name": "Pop Quiz",
+    "description": "Finish your first quiz."
+  },
+  "quizzes_25": {
+    "name": "Quiz Night",
+    "description": "Finish 25 quizzes."
+  },
+  "quizzes_100": {
+    "name": "Quizmaster",
+    "description": "Finish 100 quizzes."
+  },
+  "quizzes_500": {
+    "name": "Question Everything",
+    "description": "Finish 500 quizzes."
+  },
+  "quiz_right_100": {
+    "name": "Correct!",
+    "description": "Give 100 right answers in quizzes."
+  },
+  "quiz_right_1000": {
+    "name": "Answer Machine",
+    "description": "Give 1,000 right answers in quizzes."
+  },
+  "quiz_right_5000": {
+    "name": "Walking Encyclopedia",
+    "description": "Give 5,000 right answers in quizzes."
+  },
+  "quiz_right_20000": {
+    "name": "博識",
+    "description": "Give 20,000 right answers in quizzes."
+  },
+  "quiz_row_50": {
+    "name": "On a Roll",
+    "description": "Give 50 right answers in a row in quizzes."
+  },
+  "quiz_row_200": {
+    "name": "Untouchable",
+    "description": "Give 200 right answers in a row in quizzes."
+  },
+  "quiz_fast_20": {
+    "name": "Lightning Round",
+    "description": "Give 20 right answers in a row at the first try, each in less than 3 seconds."
+  },
+  "quiz_perfect_1": {
+    "name": "Flawless",
+    "description": "Answer all questions of a quiz right at the first try, with at least 10 questions."
+  },
+  "quiz_perfect_25": {
+    "name": "Perfectionist",
+    "description": "Finish 25 flawless quizzes with at least 10 questions."
+  },
+  "tests_1": {
+    "name": "Passed",
+    "description": "Pass a test with at least 10 questions."
+  },
+  "tests_10": {
+    "name": "Honor Roll",
+    "description": "Pass 10 tests with at least 10 questions."
+  },
+  "tests_50": {
+    "name": "首席",
+    "description": "Pass 50 tests with at least 10 questions."
+  },
+  "test_full_marks": {
+    "name": "満点",
+    "description": "Get 100% in a test with at least 20 questions."
+  },
+  "conquest_1": {
+    "name": "Conqueror",
+    "description": "Get every card of a conquest right at the first try, with at least 20 cards."
+  },
+  "conquest_10": {
+    "name": "天下統一",
+    "description": "Finish 10 conquests with at least 20 cards."
+  },
+  "quiz_learned_10": {
+    "name": "Second Chance",
+    "description": "Learn 10 cards that you missed, with three right answers in a row for each."
+  },
+  "quiz_learned_100": {
+    "name": "Learned the Hard Way",
+    "description": "Learn 100 cards that you missed, with three right answers in a row for each."
+  },
+  "quiz_days_7": {
+    "name": "Daily Quiz",
+    "description": "Take a quiz every day for a week."
+  },
+  "quiz_days_30": {
+    "name": "Class Is in Session",
+    "description": "Take a quiz every day for 30 days."
+  },
+  "quiz_both_sides": {
+    "name": "Both Hemispheres",
+    "description": "Take a quiz of a language and one of a STEM subject on the same day."
+  },
+  "secret_third_try": {
+    "description": "Nobody asks how many tries it took.",
+    "fullDescription": "Pass a test after you failed it at least twice.",
+    "hint": "Falling down is not the end...",
+    "name": "七転び八起き"
   }
 }

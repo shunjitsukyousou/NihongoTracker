@@ -104,6 +104,7 @@ const achievementCategoryOptions: Array<{
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
   { value: 'milestone', label: 'Milestone' },
+  { value: 'quiz', label: 'Quizzes' },
   { value: 'secret', label: 'Secret' },
 ];
 
@@ -120,6 +121,7 @@ const FILTER_TYPES = typeOptions([
   'book',
   'audio',
   'anki',
+  'quiz',
 ]);
 
 function ProfileScreen() {
@@ -147,6 +149,7 @@ function ProfileScreen() {
     | 'book'
     | 'audio'
     | 'anki'
+    | 'quiz'
   >('all');
   const [achievementCategory, setAchievementCategory] = useState<
     'all' | AchievementCategory
@@ -311,7 +314,8 @@ function ProfileScreen() {
     | 'tv show'
     | 'book'
     | 'audio'
-    | 'anki' => {
+    | 'anki'
+    | 'quiz' => {
     return [
       'anime',
       'manga',
@@ -325,6 +329,7 @@ function ProfileScreen() {
       'book',
       'audio',
       'anki',
+      'quiz',
     ].includes(value);
   };
 

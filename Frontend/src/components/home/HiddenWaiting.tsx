@@ -9,12 +9,12 @@ import Button from '../ui/Button';
 export default function HiddenWaiting({ onShow }: { onShow: () => void }) {
   const scope = useStudyScope();
   const reviews = useDueReviews().count;
-  const { sessions, decks } = useUnloggedTime();
+  const { sessions, decks, quizzes } = useUnloggedTime();
   const games = useDetectedGames().length;
-  const times = sessions.length + decks.length;
+  const times = sessions.length + decks.length + quizzes.length;
   const parts = [
     scope !== 'languages' && reviews > 0 && `${reviews} ${plural(reviews, 'review', 'reviews')} due`,
-    scope !== 'stem' && times > 0 && `${times} not logged`,
+    times > 0 && `${times} not logged`,
     scope !== 'stem' && games > 0 && `${games} new ${plural(games, 'game', 'games')}`,
   ].filter(Boolean);
   if (!parts.length) return null;

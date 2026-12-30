@@ -10,9 +10,11 @@ use crate::error::{ApiError, Result};
 
 /// The reviews of flashcards. They are study, but they are not reading or listening.
 pub const ANKI: &str = "anki";
-pub const LOG_TYPES: [&str; 13] = [
+/// The time of quizzes (`quizzes.rs`). It counts as the one of flashcards.
+pub const QUIZ: &str = "quiz";
+pub const LOG_TYPES: [&str; 14] = [
     "light-novel", "reading", "anime", "vn", "video", "manga", "audio", "movie", "tv show", "other",
-    "game", "book", ANKI,
+    "game", "book", ANKI, QUIZ,
 ];
 pub const READING_TYPES: [&str; 6] = ["light-novel", "reading", "manga", "vn", "game", "book"];
 pub const LISTENING_TYPES: [&str; 5] = ["anime", "video", "movie", "tv show", "audio"];
@@ -326,7 +328,7 @@ impl Log {
         }
         let (time, chars, pages) = (positive(self.time), positive(self.chars), positive(self.pages));
         let missing = match kind {
-            "video" | "movie" | "audio" | ANKI | "other" => self.time.is_none().then_some("time"),
+            "video" | "movie" | "audio" | ANKI | QUIZ | "other" => self.time.is_none().then_some("time"),
             "vn" | "game" => (time.is_none() && chars.is_none()).then_some("time"),
             "reading" | "light-novel" | "manga" | "book" => {
                 (time.is_none() && chars.is_none() && pages.is_none()).then_some("pages")

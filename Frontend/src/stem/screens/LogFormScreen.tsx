@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
@@ -14,11 +14,13 @@ import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import { useTakeMeasuredTime } from '../../hooks/useLogStart';
 import { useTimezone } from '../../hooks/useTimezone';
 import { stopSessionTimer } from '../../store/sessionTimer';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
+import { readLogStart, type LogStart } from '../../utils/logStart';
 import { momentOfLog, momentOfMove } from '../../utils/logTimes';
 import { plural } from '../../utils/plural';
 import { getDayKeyInTimezone } from '../../utils/timezone';
@@ -53,16 +55,20 @@ import { celebrateStem } from '../celebrate';
 import { formOfTimer, timesOfTimer, type ProblemTimer } from '../problemTimer';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
+import type { TopicTree } from '../topicTree';
 import type { StemLog } from '../types';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
 
 /** A new STEM log, or a saved one. `resource`, `section`, and `topic` in the address start a new one.
- * A paused problem timer fills a new one, and it stays until the log is saved. */
+ * A paused problem timer fills a new one, and it stays until the log is saved. The time of quizzes comes
+ * with the history entry. */
 export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer | null }) {
   const { id } = useParams();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const measured = id || timer ? undefined : readLogStart(location.state);
   const { timezone } = useTimezone();
   const resources = useStemResources();
   const topics = useStemTopics();
@@ -107,9 +113,10 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
       start = withResource(emptyForm(getDayKeyInTimezone(new Date(), timezone)), resource);
       if (resource && section) start.sections = [section];
       if (topic && topics.tree.get(topic)) start.topics = [topic];
+      if (measured) start = withMeasured(start, measured, topics.tree);
     }
     content = (
-      <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} timer={timer} formOf={formOf} />
+      <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} timer={timer} formOf={formOf} measured={measured} />
     );
   }
   return (
@@ -125,17 +132,32 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
   );
 }
 
+/** Fills a new form with the time that something else measured. */
+function withMeasured(form: LogForm, { values = {} }: LogStart, tree: TopicTree): LogForm {
+  return {
+    ...form,
+    hours: String(values.hours || ''),
+    minutes: String(values.minutes || ''),
+    date: values.day ?? form.date,
+    topics: values.topic && tree.get(values.topic) ? [values.topic] : form.topics,
+    note: values.description ? `Quiz: ${values.description}` : form.note,
+  };
+}
+
 function LogFormFields({
   start: firstStart,
   log: savedLog,
   timer,
   formOf,
+  measured,
 }: {
   start: LogForm;
   log: StemLog | null;
   /** The problem timer of this form. A save ends it. */
   timer: ProblemTimer | null;
   formOf: (timer: ProblemTimer) => LogForm;
+  /** The measured time of a new log. A save takes it off its list. */
+  measured?: LogStart;
 }) {
   const navigate = useNavigate();
   const zone = useTimezone();
@@ -157,7 +179,8 @@ function LogFormFields({
     }
   }
   const [dialog, setDialog] = useState<'sections' | 'resource' | null>(null);
-  const [operationId] = useState(newOperationId);
+  const [operationId] = useState(() => measured?.saveKey ?? newOperationId());
+  const takeMeasuredTime = useTakeMeasuredTime();
   const formRef = useRef<HTMLFormElement>(null);
   const savedRef = useRef(false);
   const dirty = JSON.stringify(ownForm) !== JSON.stringify(start);
@@ -206,7 +229,7 @@ function LogFormFields({
         const moment = form.date === start.date ? undefined : momentOfMove(day, zone.timezone);
         return addPhotos(await updateStemLogFn(log._id, changedParts(log, logOfForm(form, views, data, moment))));
       }
-      const moment = momentOfLog(day, zone, timer ? timesOfTimer(timer, Date.now()) : {});
+      const moment = momentOfLog(day, zone, timer ? timesOfTimer(timer, Date.now()) : (measured?.values ?? {}));
       const fields = logOfForm(form, views, data, moment);
       // The levels before the log tell which ones went up.
       levelsRef.current = await getLevelsFn().catch(() => null);
@@ -216,6 +239,7 @@ function LogFormFields({
       showsError: true,
       onSuccess: (saved) => {
         savedRef.current = true;
+        if (measured?.measuredBy) void takeMeasuredTime(measured.measuredBy);
         toast.success(log ? 'Log saved' : 'STEM log added');
         if (!log) void celebrateStem(saved.xp, levelsRef.current, tree);
         if (isTimed) {

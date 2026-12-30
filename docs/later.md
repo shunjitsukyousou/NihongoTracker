@@ -23,19 +23,16 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] Practice and mistakes of STEM with your own data (2026-12-28): a practice of a few skills with new numbers of your books, and if a mix has the right exercises. The needs that show after a mistake with the reason Concept, in a review and in the log form. The page Mistakes with many exercises, also on a phone.
 - [ ] The page What's new on Windows (2026-12-24): it opens by itself at the first start after an update, also when the app started with Windows without a window, and not at the second one.
 - [ ] Step 8 of the ideas on Windows and on a phone (2026-12-26): the order of the routes of a VN, moved with a finger too, and the route map with your own links. "Find my games" with your real folder: the program that it chose for each game, and the titles that it found. The space of large games on the Programs page, a drive that is not connected, and "Open folder". Launch with chibipop: closed, already open, and with a wrong path. The copy of the saves after a real game closed, a restore, the suggested folders, and the copies on another drive. The screenshot key in a real game: in a window, without borders, in full screen, on a screen with a scale, and with a game that runs as administrator. A saved line on a second computer. The lookups that chibipop sends from a real game, and their number on the page of the title.
-- [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, an export of Anki with many images and sounds, the images on a second computer after a real sync, the audio on a phone a STEM quiz, and the page on a real phone with its keyboard open.
+- [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, an export of Anki with many images and sounds, the images on a second computer after a real sync, the audio on a phone, a STEM quiz, and the page on a real phone with its keyboard open.
+- [ ] Steps 2 to 6 of the quizzes (2026-12-30): missed cards with images and audio in the real Anki, and a quiz from a real Anki deck with thousands of notes. The time of a quiz of a language and of STEM on Home, also after the sync. A break that starts during a quiz on Windows. A test and a conquest that start on one computer and go on on the other one, also with the quizzes that make their problems.
 - [ ] Step 11 of the ideas with your own data (2026-12-27): the genres of all your visual novels in the tab Genres of the statistics, some minutes after the update, and in Wrapped. The tab Makers: the people that AniList and VNDB write differently must show once, and AniList was not tried with real titles. The voices on the Characters pages of a visual novel and an anime, with links in both directions: the voice actors of AniList were not tried with real titles, and the ones of all your anime need some minutes after the update. The new Characters page of an anime, a manga, and a light novel, because AniList was not tried there either, and the pinned characters on the profile of the second computer. The series of your titles: the relations of AniList were not tried with real titles, and a title that you added or removed must be the same on the second computer. A list that fills itself with a limit of the length: the lengths of Jiten for all your visual novels and books, which were not tried with real titles.
 
 ## Quizzes
 
-Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details of each step.
+Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the decisions and the details of each step.
 
-- [ ] Step 2: add missed cards to Anki, and make a quiz from an Anki deck
-- [ ] Step 3: the log type `quiz`, STEM logs for STEM quizzes, and the time that waits on Home
-- [ ] Step 4: test quizzes, with a wait before the next try
-- [ ] Step 5: quiz achievements
-- [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
-- [ ] Step 7: built-in decks, when there is a word list with a clear license
+- [ ] The last part of step 6: `inferno`, with less time after each miss
+- [ ] Step 7: built-in decks. The owner will provide the data (2026-12-29)
 - [ ] Step 8: question generators (asked for on 2026-12-29). Math and Physics are done, with `!again`. The next batches are in [quiz-plan.md](quiz-plan.md):
   - [ ] Math that `pack-csca` does not have: calculus, matrices, number theory, and the other fields of the skill map.
   - [ ] The generated quizzes with your own answers: forms of an answer that the app refuses and that are right, and quizzes with too little or too much time.

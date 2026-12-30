@@ -1,6 +1,6 @@
 # Plan: quizzes
 
-Status: step 1 is built (2026-12-26), and step 8 for Math (2026-12-29). The other steps are open.
+Status: steps 1 to 6 are built, without Inferno (2026-12-30), and step 8 for Math and Physics. Step 7 waits for the data of the owner.
 
 ## Goal
 
@@ -24,14 +24,21 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
 | Mistakes | A list of the most missed cards for each channel. A card leaves it after three right answers in a row |
 | Anki | The owner adds missed cards to Anki, one or all, from the report and from the list |
-| Kinds of quiz | Practice and test. A test gives one try for each question, and it can be taken again after a day |
+| Kinds of quiz | Practice, test, and conquest. A test gives one try for each question, and it can be taken again after a day |
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
-| Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
+| Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart` |
 | Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. `!again` asks one more of the last kind |
-| Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
+| Built-in decks | The owner will provide the data later (2026-12-29). The code of Kotoba has the MIT license, but its lists come from many sources |
 
-Defaults that were not discussed: 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
+Defaults that were not discussed:
+
+- 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
+- A test passes with 80%. The questions after a stop count as missed. The next try is possible 24 hours after the start of the last one. A mix has a test of its own, and the mistakes have none.
+- A card leaves a conquest only when the first answer is right. A new card of the quiz is open at once.
+- Anki has a card already when a note of the same type has exactly the same question.
+- The time of the quizzes waits on Home for each day and each channel, from 30 seconds on.
+- The names, the goals, and the points of the 25 quiz achievements. The ones about a score need at least 10 questions, and a conquest needs 20 cards.
 
 ## Data
 
@@ -43,12 +50,12 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 ## Build order
 
 1. **Built:** decks with an import, the commands, practice, reports, and mistakes.
-2. **Anki:** add missed cards to Anki. The app only reads from Anki today. The owner chooses a deck and a note type once for each channel. A card that Anki has already is left out.
-3. **Time:** the log type `quiz` for languages, a STEM log for a STEM quiz, and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
-4. **Tests:** `!quiz <name> test`, with a pass mark, the wait of a day, and the history of the scores.
-5. **Achievements:** a small engine on the server, with the quiz achievements. `Server/src/achievements.rs` has the ones of the logs, and both can share their page.
-6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
-7. **Built-in decks:** when there is a list with a clear license.
+2. **Built, Anki:** add missed cards to Anki. The owner chooses a deck and a note type once for each channel. A card that Anki has already is left out.
+3. **Built, time:** the log type `quiz` for languages, a STEM log for a STEM quiz, and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
+4. **Built, tests:** `!quiz <name> test`, with a pass mark, the wait of a day, and the history of the scores.
+5. **Built, achievements:** the quiz achievements, on the same page as the others. `Server/src/quiz_achievements.rs` counts the reports, and `Server/src/achievements.rs` has all achievements.
+6. **Conquest and more:** built are the conquest, with a session for each quiz and each mix, and the quiz statistics. Inferno (less time after each miss) is not built.
+7. **Built-in decks:** when the owner provides the data.
 8. **Question generators:** built for Math and Physics. See below for the next batches.
 
 ## Question generators
@@ -75,7 +82,8 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - A question with four statements became one statement with yes or no, so a mistake shows the fact that the owner does not know.
 - A picture is a mark in the question, such as `[figure:plot t/s x/m 0,0;3,12]`, and `figures.ts` draws it. So the reports, the mistakes, and the sync keep it as a text. `drawFigure` gives null for a mark that it cannot draw. Never change what an old mark means.
 - A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
-- The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it.
+- The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it. A conquest counts it as one card too, and asks each open one once. Anki does not get its problems.
+- A test and a conquest have no `!again`, because each question counts.
 - A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
 - `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 
