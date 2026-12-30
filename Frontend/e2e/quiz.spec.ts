@@ -397,7 +397,9 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   const cards = form.getByRole('textbox', { name: /^Cards/ });
   await cards.fill('Area for the side $a$, $\\frac{\\sqrt{3}}{4}a^2$, From $f(a, b)$');
   await cards.press('End');
-  await expect(form.getByRole('group', { name: 'Preview' }).locator('.katex')).toHaveCount(3);
+  const preview = form.getByRole('group', { name: 'Preview' });
+  await expect(preview.locator('.katex')).toHaveCount(3);
+  await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
   const input = page.getByRole('textbox', { name: 'Message #math' });

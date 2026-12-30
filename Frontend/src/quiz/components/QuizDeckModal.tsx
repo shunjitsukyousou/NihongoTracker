@@ -14,7 +14,6 @@ import {
 import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
-import { MathPreview } from '../../components/ui/MathText';
 import Modal from '../../components/ui/Modal';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
@@ -35,6 +34,7 @@ import {
 import type { DeckIndex } from '../deckTree';
 import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import CardPreview from './CardPreview';
 import DeckPicker from './DeckPicker';
 import { shrinkPhoto } from '../../utils/photos';
 
@@ -309,7 +309,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
             />
           )}
         </Field>
-        <MathPreview text={line} />
+        <CardPreview line={line} />
         <input
           ref={fileRef}
           type="file"
