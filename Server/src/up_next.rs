@@ -7,7 +7,7 @@ use crate::log::{date_text, parse_date};
 use crate::media::card;
 use crate::status::{self, key, Passes};
 use crate::store::{Kind, Store};
-use crate::{settings, user};
+use crate::{languages, settings, tracks, user};
 
 /// Home does not suggest a title after an older finish.
 const SUGGEST_DAYS: i64 = 14;
@@ -63,22 +63,24 @@ pub fn save(store: &mut Store, body: &Value) -> Result<Vec<Value>> {
 }
 
 /// The newest finished title, while the owner did not start another one after it.
-fn finished(store: &Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, &Value)> {
-    let statuses = || store.documents(Kind::MediaStatus);
-    let done = statuses().filter(|status| status["completed"] == true);
+fn finished(store: &Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, Value)> {
+    // Each language of a title counts, because the owner can finish one while another one is open.
+    let tracks = || store.documents(Kind::MediaStatus).flat_map(tracks::each);
+    let done = tracks().filter(|status| status["completed"] == true);
     let (date, title) = done.filter_map(|status| Some((moment(&status["completedAt"])?, status))).max_by_key(|(date, _)| *date)?;
     if date < now - Duration::days(SUGGEST_DAYS) {
         return None;
     }
     let passes = Passes::read(store);
-    let has_started = |status: &&Value| {
+    let has_started = |status: &Value| {
         let chosen = ["keptAt", "startedAt"].iter().filter_map(|field| moment(&status[*field])).any(|start| start >= date);
         let is_own = |log: &&crate::log::Log| {
             status["type"] == log.kind.as_str() && status["mediaId"].as_str() == log.media_id.as_deref() && passes.has_current(log)
+                && tracks::language(status).is_none_or(|code| languages::of_log(log) == code)
         };
         chosen || store.logs().filter(is_own).filter_map(|log| log.known_date()).min().is_some_and(|first| first > date)
     };
-    let is_other_started = statuses().filter(|status| status["status"] == "in_progress").any(|status| has_started(&status));
+    let is_other_started = tracks().filter(|status| status["status"] == "in_progress").any(|status| has_started(&status));
     (!is_other_started).then_some((date, title))
 }
 
@@ -86,7 +88,7 @@ fn finished(store: &Store, now: DateTime<Utc>) -> Option<(DateTime<Utc>, &Value)
 pub fn report(store: &Store, now: DateTime<Utc>) -> Value {
     let skipped = moment(&user::owner(store)["settings"]["upNextSkippedAt"]);
     let finished = finished(store, now).filter(|(date, _)| skipped.is_none_or(|skipped| *date > skipped));
-    json!({ "titles": titles(store), "finished": finished.and_then(|(_, status)| card_of(store, status)) })
+    json!({ "titles": titles(store), "finished": finished.and_then(|(_, status)| card_of(store, &status)) })
 }
 
 /// Home stops to suggest a title after the newest finished one.
