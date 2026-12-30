@@ -130,13 +130,13 @@ export const vectors = group('vectors', '平面向量', [
         [`${arrow(p, q)}+${arrow(q, r)}`, p + r], [`${arrow(p, q)}-${arrow(p, r)}`, r + q], [`${arrow(p, q)}+${arrow(q, r)}+${arrow(r, x)}`, p + x],
         [`${arrow(p, q)}+${arrow(q, r)}+${arrow(r, p)}`, '0'], [`${arrow(p, q)}-${arrow(r, q)}`, p + r], [`-${arrow(p, q)}+${arrow(p, r)}`, q + r],
       ]);
-      return { q: `$${text}$`, a: [result.toLowerCase()], note: '$\\overrightarrow{AB}+\\overrightarrow{BC}=\\overrightarrow{AC}$，$\\overrightarrow{AB}-\\overrightarrow{AC}=\\overrightarrow{CB}$' };
+      return { q: `$${text}$`, a: [result], note: '$\\overrightarrow{AB}+\\overrightarrow{BC}=\\overrightarrow{AC}$，$\\overrightarrow{AB}-\\overrightarrow{AC}=\\overrightarrow{CB}$' };
     }, 16),
     quiz('vector-parallelogram', '平行四边形 ABCD 中', '输入两个字母，例如 AC。', 'word', (d) => {
       const [text, ...results] = d.pick([
-        ['\\overrightarrow{AB}+\\overrightarrow{AD}', 'ac'], ['\\overrightarrow{AB}-\\overrightarrow{AD}', 'db'], ['\\overrightarrow{AD}-\\overrightarrow{AB}', 'bd'],
-        ['\\overrightarrow{BA}+\\overrightarrow{BC}', 'bd'], ['\\overrightarrow{CB}+\\overrightarrow{CD}', 'ca'], ['\\overrightarrow{AC}-\\overrightarrow{AB}', 'bc', 'ad'],
-        ['\\overrightarrow{AC}-\\overrightarrow{AD}', 'dc', 'ab'], ['\\overrightarrow{DA}+\\overrightarrow{DC}', 'db'], ['\\overrightarrow{BA}-\\overrightarrow{BC}', 'ca'],
+        ['\\overrightarrow{AB}+\\overrightarrow{AD}', 'AC'], ['\\overrightarrow{AB}-\\overrightarrow{AD}', 'DB'], ['\\overrightarrow{AD}-\\overrightarrow{AB}', 'BD'],
+        ['\\overrightarrow{BA}+\\overrightarrow{BC}', 'BD'], ['\\overrightarrow{CB}+\\overrightarrow{CD}', 'CA'], ['\\overrightarrow{AC}-\\overrightarrow{AB}', 'BC', 'AD'],
+        ['\\overrightarrow{AC}-\\overrightarrow{AD}', 'DC', 'AB'], ['\\overrightarrow{DA}+\\overrightarrow{DC}', 'DB'], ['\\overrightarrow{BA}-\\overrightarrow{BC}', 'CA'],
       ]);
       return { q: `$${text}$`, a: results, note: '和为同一起点的对角线，差为另一条对角线' };
     }, 20),

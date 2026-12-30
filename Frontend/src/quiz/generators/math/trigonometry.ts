@@ -40,21 +40,21 @@ const FIRST = [0, 30, 45, 60, 90];
 const LATER = ALL.filter((angle) => angle > 90);
 
 /** Signs of sin, cos, and tan in a quadrant. */
-const signOf = (name: Name, quadrant: number) => {
+export const signOf = (name: Name, quadrant: number) => {
   if (name === 'sin') return quadrant <= 2 ? 1 : -1;
   if (name === 'cos') return quadrant === 1 || quadrant === 4 ? 1 : -1;
   return quadrant % 2 ? 1 : -1;
 };
 
 /** An angle in a quadrant with a sine and a cosine that are fractions. */
-function anyAngle(d: Dice, quadrants = [1, 2, 3, 4]) {
+export function anyAngle(d: Dice, quadrants = [1, 2, 3, 4]) {
   const [m, n, r] = d.pick(TRIPLES);
   const [s, c] = d.is() ? [m, n] : [n, m];
   const quadrant = d.pick(quadrants);
   return { quadrant, r, s: s * signOf('sin', quadrant), c: c * signOf('cos', quadrant) };
 }
 const IN = ['', '一', '二', '三', '四'];
-const inQuadrant = (quadrant: number) => `$\\alpha$ 是第${IN[quadrant]}象限角`;
+export const inQuadrant = (quadrant: number) => `$\\alpha$ 是第${IN[quadrant]}象限角`;
 
 /** One rule such as sin(180° - a) = sin a, with an answer in sin, cos, or tan of the letter. */
 const reduction = (name: string, title: string, turn: string, results: [Name, string][], note: string) =>

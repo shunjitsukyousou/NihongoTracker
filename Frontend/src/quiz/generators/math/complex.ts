@@ -2,19 +2,19 @@ import { group, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
 import { fr, isSquare, piTimes, poly, root, signed, sum, surd, type Dice, type Real } from '../tools';
 
 const COMPLEX = '写成 a+bi 的形式。';
-type Pair = [number, number];
+export type Pair = [number, number];
 export const complexText = (re: Real, im: Real) => sum([re, ''], [im, 'i']);
-const z = ([re, im]: Pair) => complexText(re, im);
-const times = ([a, b]: Pair, [c, e]: Pair): Pair => [a * c - b * e, a * e + b * c];
+export const z = ([re, im]: Pair) => complexText(re, im);
+export const times = ([a, b]: Pair, [c, e]: Pair): Pair => [a * c - b * e, a * e + b * c];
 const any = (d: Dice, size = 6): Pair => [d.other(-size, size), d.other(-size, size)];
-const power = (base: Pair, n: number) => Array.from({ length: n }).reduce<Pair>((result) => times(result, base), [1, 0]);
-const quotient = (top: Pair, below: Pair) => {
+export const power = (base: Pair, n: number) => Array.from({ length: n }).reduce<Pair>((result) => times(result, base), [1, 0]);
+export const quotient = (top: Pair, below: Pair) => {
   const square = below[0] ** 2 + below[1] ** 2;
   const [re, im] = times(top, [below[0], -below[1]]);
   return complexText(fr(re, square), fr(im, square));
 };
 /** |z - a - bi| for a point. */
-const awayFrom = (re: number, im: number) => `|z${re ? signed(-re) : ''}${im ? signed(-im) : ''}i|`.replace(/([+-])1i/, '$1i');
+export const awayFrom = (re: number, im: number) => `|z${re ? signed(-re) : ''}${im ? signed(-im) : ''}i|`.replace(/([+-])1i/, '$1i');
 
 /** The root of a number plus a whole number. */
 const rootPlus = (square: number, more: number) => (isSquare(square) ? Math.sqrt(square) + more : `${root(square)}${signed(more)}`);

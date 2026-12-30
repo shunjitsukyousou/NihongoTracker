@@ -100,3 +100,11 @@ it('takes the name of the unknown only for a generated problem', () => {
   expect(isCardRight('x = 8', { ...card, generated: true }, 'stem')).toBe(false);
   expect(isCardRight('x = 7', card, 'stem')).toBe(false);
 });
+
+it('takes capital and small letters for the names of points in a generated problem', () => {
+  const card = { question: '', answers: ['AC'], note: '', generated: true };
+  expect(isCardRight('AC', card, 'stem')).toBe(true);
+  expect(isCardRight('ac', card, 'stem')).toBe(true);
+  expect(isCardRight('CA', card, 'stem')).toBe(false);
+  expect(isCardRight('ac', { ...card, generated: undefined }, 'stem')).toBe(false);
+});
