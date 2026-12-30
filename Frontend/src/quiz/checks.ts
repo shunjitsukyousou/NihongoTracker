@@ -22,7 +22,10 @@ const readable = (text: string) =>
       .normalize('NFKC')
       .replace(/[−–]/g, '-')
       .replace(/[×·⋅]/g, '*')
-      .replace(/÷/g, '/'),
+      .replace(/÷/g, '/')
+      .replace(/、/g, ',')
+      .replace(/或者?/g, ' or ')
+      .replace(/[且和]/g, ' and '),
     true,
   )
     .replace(/\+\s*\/?\s*-(?=\s*[\da-z(])/gi, (sign) => (/\s/.test(sign) && !sign.includes('/') ? sign : '±'))
@@ -116,7 +119,7 @@ function inside(text: string) {
   return inner;
 }
 
-const NOTHING = /^(?:none|no solutions?|empty|empty set|varnothing|emptyset|∅|\{\s*\})$/i;
+const NOTHING = /^(?:none|no solutions?|empty|empty set|varnothing|emptyset|∅|无|无解|空集|没有|\{\s*\})$/i;
 
 function tupleOf(text: string): Expression[] | null {
   const inner = inside(text);
@@ -211,7 +214,7 @@ export function readSet(input: string): RealSet | null {
   const builder = /^\{\s*[a-z]\s*(?:\||:)(.*)\}$/is.exec(input.trim());
   const text = (builder ? builder[1] : input).trim();
   if (NOTHING.test(text)) return { has: () => false, ends: [] };
-  if (/^(?:r|ℝ|all|all reals|all real numbers|reals)$/i.test(text)) return { has: () => true, ends: [] };
+  if (/^(?:r|ℝ|all|all reals|all real numbers|reals|实数|实数集|全体实数)$/i.test(text)) return { has: () => true, ends: [] };
   const sets = text.split(/\s*(?:∪|\bor\b|\bcup\b|(?<=[\])[])\s*(?:cup|u)\s*(?=[[(\]]))\s*/i).map((part) => {
     const interval = intervalOf(part);
     if (interval) return interval;

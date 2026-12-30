@@ -55,6 +55,14 @@ export const readMistakes = (mistakes: QuizMistake[]) =>
     return deckTitle === undefined ? [] : [{ ...mistake, deckTitle }];
   });
 
+/** For a mix: it shows the title of the whole mix, and a formula alone does not say what to find. */
+export function withTitles<Card extends { deckId: string; instructions?: string }>(cards: Card[]): Card[] {
+  return cards.map((card) => {
+    const title = byId.get(card.deckId)?.title;
+    return title ? { ...card, instructions: `${title}：${card.instructions}` } : card;
+  });
+}
+
 export type GeneratedCard = QuizCard & { deckId: string; instructions: string; seconds: number };
 
 /** Makes a new problem of a quiz, or gives null for an ID that is no generator. */

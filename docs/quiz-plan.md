@@ -53,7 +53,9 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 
 ## Question generators
 
-They come from the 148 generators of `pack-csca` (72 for Math, 76 for Physics). Those have four choices, Chinese texts, and many kinds of problem in one generator. Here the owner types the answer, the texts are in English, and each kind of problem is a quiz.
+They come from the 148 generators of `pack-csca` (72 for Math, 76 for Physics). Those have four choices and many kinds of problem in one generator. Here the owner types the answer, and each kind of problem is a quiz.
+
+All their texts are in Chinese, as in `pack-csca`, because the owner decided it (2026-12-30): titles, instructions, questions, and rules. The names for the commands stay in English. Use the terms of Chinese school books, and take an answer in Chinese or in Latin letters (`是` or `y`).
 
 | Batch | What | State |
 | --- | --- | --- |
@@ -63,6 +65,7 @@ They come from the 148 generators of `pack-csca` (72 for Math, 76 for Physics). 
 
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
 - The name gives the ID, and the reports have the ID. So never change a name.
+- A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
 - `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. `expression.ts` reads the formula.
 - A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
 - The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it.

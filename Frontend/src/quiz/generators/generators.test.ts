@@ -68,6 +68,17 @@ describe('the quizzes of the app', () => {
     expect(GENERATED_DECKS.filter(({ title }) => title.length > 60)).toEqual([]);
   });
 
+  it('have Chinese texts, and only names of functions in Latin letters', () => {
+    const allowed = /^(?:sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|tb|AC|ABCD)$/;
+    const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
+    const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
+      const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [question, note]) : [];
+      return [title, instructions, ...made];
+    });
+    expect([...new Set(texts.flatMap(words))]).toEqual([]);
+    expect(texts.filter((text) => /\\text\{[^}]*[a-z]/.test(text))).toEqual([]);
+  });
+
   it('keep their IDs, because the reports have them', () => {
     expect(idOf('57e000000000010000000000', 'log-sum')).toBe('3d5e0f81d652bf1c2854688b');
   });
@@ -128,11 +139,11 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
     if (ASKS_MORE.includes(name)) return;
     for (const { question, answers } of problems(id)) {
       const text = `${question} is ${answers[0]}`;
-      const about = /^The (domain|range) of (\$[^$]+\$)$/.exec(question);
+      const about = /^函数 \$y=([^$]+)\$ 的(定义域|值域)$/.exec(question);
       if (about) {
-        const [rule, set] = [readExpression(keyboardForm(about[2], true)), readSet(keyboardForm(answers[0], true))];
+        const [rule, set] = [readExpression(keyboardForm(`$${about[1]}$`, true)), readSet(keyboardForm(answers[0], true))];
         if (!rule || !set) continue;
-        if (about[1] === 'domain') for (const x of GRID) expect(Number.isFinite(at(rule, x)), `${text}, x = ${x}`).toBe(set.has(x));
+        if (about[2] === '定义域') for (const x of GRID) expect(Number.isFinite(at(rule, x)), `${text}, x = ${x}`).toBe(set.has(x));
         else {
           const values = [...GRID, -2000, 2000].map((x) => at(rule, x)).filter(Number.isFinite);
           expect(values.every((value) => set.has(value) || set.ends.some((end) => Math.abs(end - value) < 1e-7)), text).toBe(true);

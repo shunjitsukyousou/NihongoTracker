@@ -14,7 +14,7 @@ import { isCardRight } from './answers';
 import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
-import { makeProblem, readMistakes } from './generators';
+import { makeProblem, readMistakes, withTitles } from './generators';
 import { currentCard, limitMs, pickCards, pickQuestions, questionMs, startRun, type RunCard } from './run';
 import {
   answerQuestion,
@@ -141,10 +141,10 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
       } else {
         // The list has the most missed cards first, so the number takes them before the mix.
         const missed = readMistakes(await getQuizMistakesFn(channel.id));
-        cards = pickCards(missed.slice(0, count ?? missed.length), null).map(
+        cards = withTitles(pickCards(missed.slice(0, count ?? missed.length), null).map(
           ({ question, answers, note: text, deckId, generated }) =>
             (generated && makeProblem(deckId)) || { question, answers, note: text, deckId },
-        );
+        ));
         if (!cards.length) return note(`No mistakes in #${channel.name}.`);
       }
       // Another press can start a quiz while the cards load.

@@ -7,10 +7,10 @@ import UserAvatar from '../../components/UserAvatar';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { useUserDataStore } from '../../store/userData';
 import { hasMath, plainMath } from '../../utils/mathText';
-import { textLang } from '../../utils/mediaTitle';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
+import { quizLang } from '../language';
 import type { QuizMessage } from '../store';
 import CardContent from './CardContent';
 import type { DeckIndex } from '../deckTree';
@@ -26,10 +26,10 @@ const TONE = {
   warning: 'border-warning',
 } as const;
 
-function Embed({ tone = 'neutral', title, children }: { tone?: keyof typeof TONE; title: string; children?: ReactNode }) {
+function Embed({ tone = 'neutral', title, lang, children }: { tone?: keyof typeof TONE; title: string; lang?: string; children?: ReactNode }) {
   return (
     <div className={`mt-1 max-w-xl border-l-4 bg-base-200 px-4 py-3 break-words ${TONE[tone]}`}>
-      <p className="font-semibold">{title}</p>
+      <p className="font-semibold" lang={lang}>{title}</p>
       {children}
     </div>
   );
@@ -88,7 +88,7 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
 }
 
 function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
-  const lang = (text: string) => textLang(text, channel.rule === 'stem' ? null : channel.rule);
+  const lang = (text: string) => quizLang(text, channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
   }
@@ -117,9 +117,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
     const { length } = plainMath(splitFiles(message.question).text);
     const size = length <= 12 ? 'text-5xl' : length <= 40 ? 'text-2xl' : 'text-lg';
     return (
-      <Embed title={message.title}>
+      <Embed title={message.title} lang={lang(message.title)}>
         <p className="text-sm text-base-content/70">
-          {message.instructions} {message.number} of {message.total}
+          <span lang={lang(message.instructions)}>{message.instructions}</span> {message.number} of {message.total}
         </p>
         <div className="py-3">
           <CardContent
@@ -141,9 +141,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
       >
         <Fields
           fields={[
-            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined}><MathText text={message.answer} /></span>],
+            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined} lang={lang(message.answer)}><MathText text={message.answer} /></span>],
             ...(message.note
-              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} />] as [string, ReactNode]]
+              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} />] as [string, ReactNode]]
               : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
@@ -157,7 +157,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   const seconds = totalSeconds(answers);
   return (
     <>
-      <Embed tone="warning" title={`Report: ${report.title}`}>
+      <Embed tone="warning" title={`Report: ${report.title}`} lang={lang(report.title)}>
         <Fields
           fields={[
             ['Right', `${right} of ${answers.length} (${Math.round((right / answers.length) * 100)}%)`],

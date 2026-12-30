@@ -47,6 +47,15 @@ const RIGHT: [Check, string, string][] = [
   ['set', 'R', '$\\mathbb{R}$'],
   ['set', '{x|x>1}', '$(1,+\\infty)$'],
   ['set', 'no solution', '$\\varnothing$'],
+  ['set', '无解', '$\\varnothing$'],
+  ['set', '全体实数', '$\\mathbb{R}$'],
+  ['set', 'x＜2 或 x＞5', '$(-\\infty,2)\\cup(5,+\\infty)$'],
+  ['set', 'x≥1且x≠2', '$[1,2)\\cup(2,+\\infty)$'],
+  ['set', '（－∞，2）∪（5，＋∞）', '$(-\\infty,2)\\cup(5,+\\infty)$'],
+  ['list', '2、5', '$2,\\,5$'],
+  ['list', 'x=2或x=5', '$2,\\,5$'],
+  ['list', '无', '$\\varnothing$'],
+  ['tuple', '（2，3）', '$(2,3)$'],
 ];
 
 const WRONG: [Check, string, string][] = [

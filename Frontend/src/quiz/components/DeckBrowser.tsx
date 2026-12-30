@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { isWithin, mixText, nodesAbove, pathText, searchDecks, sizeText, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
+import { deckLang } from '../language';
 
 interface DeckBrowserProps {
   index: DeckIndex;
@@ -74,12 +75,12 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
             {nodesAbove(place).map((node) => (
               <span key={node.deck._id} className="flex min-w-0 items-center gap-1">
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <button type="button" className="link link-hover text-left break-words" onClick={() => open(node)}>
+                <button type="button" className="link link-hover text-left break-words" lang={deckLang(node.deck)} onClick={() => open(node)}>
                   {node.deck.title}
                 </button>
               </span>
             ))}
-            <span className="flex min-w-0 items-center gap-1 font-semibold" aria-current="page">
+            <span className="flex min-w-0 items-center gap-1 font-semibold" aria-current="page" lang={deckLang(place.deck)}>
               <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               {place.deck.title}
             </span>
@@ -100,7 +101,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
           const path = isSearch ? pathText(nodesAbove(node)) : '';
           const text = (
             <span className="min-w-0 flex-1">
-              <span className="block break-words">{deck.title}</span>
+              <span className="block break-words" lang={deckLang(deck)}>{deck.title}</span>
               <span className="block text-xs break-words text-base-content/70">
                 {path && `${path}, `}
                 {sizeText(node)}

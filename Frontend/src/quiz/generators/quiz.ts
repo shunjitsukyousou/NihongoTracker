@@ -41,10 +41,10 @@ export const quiz = (
   name: string, title: string, ask: string, kind: AnswerKind, make: Generator['make'], seconds = 30,
 ): Generator => ({ name, title, ask, kind, seconds, make });
 
-export const YES_NO = 'Type yes or no.';
+export const YES_NO = '输入“是”或“否”（也可输入 y / n）。';
 /** The answers for a question with yes or no. */
-export const yes = (isYes: boolean) => (isYes ? ['yes', 'y', 'true'] : ['no', 'n', 'false']);
-export const NUMBER = 'Type the number.';
-export const VALUE = 'Type the exact value.';
-export const INTERVAL = 'Type an interval or an inequality.';
-export const POINT = 'Type the point.';
+export const yes = (isYes: boolean) => (isYes ? ['是', '对', 'yes', 'y'] : ['否', '不是', '错', 'no', 'n']);
+export const NUMBER = '输入数值。';
+export const VALUE = '输入精确值。';
+export const INTERVAL = '输入区间或不等式。';
+export const POINT = '输入点的坐标。';

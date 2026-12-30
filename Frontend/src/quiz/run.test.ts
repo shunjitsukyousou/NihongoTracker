@@ -86,8 +86,16 @@ describe('a run of generated problems', () => {
   it('asks each quiz, and at least ten problems without a number', () => {
     expect(pickQuestions([], [first, second], null).map(({ deckId }) => deckId).sort()).toEqual([...Array(5).fill(first), ...Array(5).fill(second)].sort());
     expect(pickQuestions([], [first, second], 3)).toHaveLength(3);
+    for (let run = 0; run < 20; run += 1) expect(new Set(pickQuestions([], [first, second], 2).map(({ deckId }) => deckId)).size).toBe(2);
     expect(pickQuestions(cards, [first], null)).toHaveLength(cards.length + 10);
     expect(pickQuestions(cards, [], null)).toHaveLength(cards.length);
+  });
+
+  it('says in a mix what each problem asks for', () => {
+    const { title, instructions } = GENERATED_DECKS.find(({ _id }) => _id === first)!;
+    const ofFirst = (run: ReturnType<typeof pickQuestions>) => run.find(({ deckId }) => deckId === first)!.instructions;
+    expect(ofFirst(pickQuestions([], [first], null))).toBe(instructions);
+    expect(ofFirst(pickQuestions([], [first, second], null))).toBe(`${title}：${instructions}`);
   });
 
   it('gives a problem its own time', () => {

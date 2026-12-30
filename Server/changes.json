@@ -2,7 +2,7 @@
   {
     "version": "1.1.4",
     "changes": [
-      "The Math channel has 551 quizzes that make new problems each time, one for each formula or concept, such as !quiz log-sum. Start a whole topic, or mix some of them.",
+      "The Math channel has 551 quizzes that make new problems each time, one for each formula or concept, such as !quiz log-sum. They are in Chinese. Start a whole topic, or mix some of them.",
       "Type math in your own way: x<2 or x>5 is the same as (-inf,2)U(5,inf), and 3+2x the same as 2x+3.",
       "Type !again (or !a) for one more question of the last kind."
     ]
