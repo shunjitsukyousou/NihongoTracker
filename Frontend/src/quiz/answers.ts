@@ -1,7 +1,7 @@
 import type { QuizCard } from '../api/quizApi';
-import { comparableMath, hasMath } from '../utils/mathText';
+import { comparableMath, hasMath, keyboardForm } from '../utils/mathText';
 import { withoutBold } from './cardText';
-import { passes, withoutName } from './checks';
+import { passes, raised, timesTen, withoutName } from './checks';
 
 /** How the answers of a channel are compared. The value is the code of a language, or "stem". */
 export type AnswerRule = string;
@@ -97,14 +97,11 @@ function chinese(typed: string, answer: string) {
   return pinyin(typed) === pinyin(answer);
 }
 
-const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-
 /** One form for the signs that a keyboard does not have. */
 const formula = (text: string) =>
-  text
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (digits) => `^${[...digits].map((digit) => POWERS.indexOf(digit)).join('')}`)
-    .normalize('NFKC')
+  timesTen(raised(text).normalize('NFKC'))
     .replace(/\s+/g, '')
+    .replace(/(?<=\d)度/g, '°')
     .replace(/[−–]/g, '-')
     .replace(/[×·⋅]/g, '*')
     .replace(/÷/g, '/')
@@ -113,8 +110,20 @@ const formula = (text: string) =>
 const NUMBER = String.raw`(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?`;
 const FRACTION = new RegExp(`^([-+]?${NUMBER})(?:/(${NUMBER}))?$`, 'i');
 
-/** The value of a number or a fraction, or null for other text. */
+/** The value of "1 1/2", which is no fraction of 11. NaN means that it is not written as one number. */
+function mixedValue(text: string): number | null {
+  const [, sign, whole, ...rest] = /^([-+]?)\s*(\d+)(?:\s+(\d+)\/(\d+)|\s*\((\d+)\)\/\((\d+)\))$/.exec(keyboardForm(text.normalize('NFKC')).trim()) ?? [];
+  if (!whole) return null;
+  const [top, bottom] = rest.filter(Boolean).map(Number);
+  return top < bottom ? (Number(whole) + top / bottom) * (sign === '-' ? -1 : 1) : NaN;
+}
+
+/** The value of a number, a fraction, or a percentage, or null for other text. */
 function valueOf(text: string): number | null {
+  if (text.endsWith('%')) {
+    const percent = valueOf(text.slice(0, -1));
+    return percent === null ? null : percent / 100;
+  }
   const parts = FRACTION.exec(text.replace(/^([-+]?\d{1,3})((?:,\d{3})+)(?=\.|$)/, (all) => all.replace(/,/g, '')));
   if (!parts) return null;
   const value = Number(parts[1]) / Number(parts[2] ?? 1);
@@ -129,7 +138,7 @@ function stem(typed: string, answer: string) {
   const isMath = hasMath(answer) || hasMath(typed);
   const read = (text: string) => (isMath ? comparableMath(formula(comparableMath(text))) : formula(text));
   const [a, b] = [read(typed), read(answer)];
-  const [left, right] = [valueOf(a), valueOf(b)];
+  const [left, right] = [mixedValue(typed) ?? valueOf(a), mixedValue(answer) ?? valueOf(b)];
   if (left !== null && right !== null) return Math.abs(left - right) <= Math.abs(right) * 1e-9;
   return b.length <= SYMBOL_LENGTH ? a === b : a.toLowerCase() === b.toLowerCase();
 }

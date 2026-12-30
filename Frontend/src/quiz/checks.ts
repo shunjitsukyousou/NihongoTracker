@@ -1,6 +1,6 @@
 import { keyboardForm } from '../utils/mathText';
 import { readUnit, splitUnit } from './units';
-import { factorCount, isExpanded, readExpression, valueOf, variablesOf, type Expression, type Values } from './expression';
+import { factorCount, isExpanded, readExpression, termCount, valueOf, variablesOf, type Expression, type Values } from './expression';
 
 /**
  * How the answer to a generated problem is compared. A card of a deck has none, because its owner
@@ -22,15 +22,38 @@ export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set'
 
 const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
+/** Writes small raised digits with ^. Their minus becomes a normal one in NFKC, so do this before it. */
+export const raised = (text: string) =>
+  text.replace(/([⁺⁻]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, sign: string, digits: string) =>
+    `^${sign === '⁻' ? '-' : ''}${[...digits].map((digit) => POWERS.indexOf(digit)).join('')}`);
+
+/** The letter x as a multiplication sign, which only a power of ten shows. */
+export const timesTen = (text: string) => text.replace(/(?<=\d)\s*x\s*(?=10\s*\^)/gi, '*');
+
+/** Takes the commas out of "40,000". A list can have the same text, so use it only for one number. */
+const withoutGroups = (text: string) => text.replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, (digits) => digits.replace(/,/g, ''));
+
+/** "1 1/2" is one and a half, and not a product. */
+const withMixed = (text: string) =>
+  text.replace(/(?<![\d.^/*_])(\d+)\s+(\d+)\/(\d+)(?![\d.])/g, (all, whole, top, bottom) => (Number(top) < Number(bottom) ? `(${whole}+${top}/${bottom})` : all));
+
+/** The words of an input method for a sign. The longer ones come first. */
+const WORDS: [RegExp, string][] = [
+  [/大于(?:或)?等于|不小于/g, '>='], [/小于(?:或)?等于|不大于/g, '<='], [/不等于/g, '!='],
+  [/大于/g, '>'], [/小于/g, '<'], [/等于/g, '='], [/根号/g, 'sqrt'], [/(?<=\d)\s*度/g, '°'],
+];
+
 /** One form of the signs that a keyboard, LaTeX, and an input method have. */
 const readable = (text: string) =>
   keyboardForm(
-    text
-      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (digits) => `^${[...digits].map((digit) => POWERS.indexOf(digit)).join('')}`)
-      .normalize('NFKC')
+    WORDS.reduce((all, [word, sign]) => all.replace(word, sign), withMixed(timesTen(raised(text).normalize('NFKC'))))
       .replace(/[−–]/g, '-')
       .replace(/[×·⋅]/g, '*')
       .replace(/÷/g, '/')
+      .replace(/∛/g, 'cbrt')
+      .replace(/(\d+(?:\.\d+)?)\s*%/g, '($1/100)')
+      // The base of a logarithm without its _, as in log2(x).
+      .replace(/(?<![a-z])log(\d+)(?:\s*(?=\()|\s+(?=[\da-z]))/gi, 'log_$1 ')
       .replace(/、/g, ',')
       .replace(/或者?/g, ' or ')
       .replace(/[且和]/g, ' and '),
@@ -129,9 +152,21 @@ function inside(text: string) {
 
 const NOTHING = /^(?:none|no solutions?|empty|empty set|varnothing|emptyset|∅|无|无解|空集|没有|\{\s*\})$/i;
 
+/** The letters of a point in their order, so "y=2, x=1" is (1,2). */
+const COORDINATES = /^\s*(x|y|z|rho|theta)\s*=/i;
+
 function tupleOf(text: string): Expression[] | null {
-  const inner = inside(text);
-  const values = parts(inner !== null && parts(inner).length > 1 ? inner : text).map((part) => readExpression(withoutName(part)));
+  const read = (part: string) => {
+    const inner = inside(part);
+    return inner !== null && parts(inner).length > 1 ? parts(inner) : null;
+  };
+  // A point can have its name, as D(1,-2).
+  const pieces = read(text) ?? read(text.replace(/^[\p{Script=Han}:\s]*(?:[a-z]{1,2}\d?'?)?\s*=?\s*(?=\()/iu, '')) ?? parts(text);
+  const names = pieces.map((piece) => COORDINATES.exec(piece)?.[1].toLowerCase());
+  const areNamed = pieces.length > 1 && !names.includes(undefined) && new Set(names).size === names.length;
+  const places = pieces.map((_, place) => place);
+  if (areNamed) places.sort((a, b) => names[a]!.localeCompare(names[b]!));
+  const values = places.map((place) => readExpression(withoutName(pieces[place])));
   return values.every((value) => value !== null) ? values : null;
 }
 
@@ -217,6 +252,13 @@ function inequalityOf(text: string): RealSet | null {
   };
 }
 
+/** All numbers where one of the sets can change, and one between each two of them. */
+function placesOf(...sets: RealSet[]) {
+  const ends = [...new Set([...sets.flatMap((set) => set.ends), 0])].sort((x, y) => x - y);
+  const places = ends.flatMap((end, place) => [end, place + 1 < ends.length ? (end + ends[place + 1]) / 2 : end + 1]);
+  return [ends[0] - 1, ...places];
+}
+
 /** Reads an interval, an inequality, or some of them with "or". */
 export function readSet(input: string): RealSet | null {
   const builder = /^\{\s*[a-z]\s*(?:\||:)(.*)\}$/is.exec(input.trim());
@@ -230,7 +272,10 @@ export function readSet(input: string): RealSet | null {
       const both = piece.includes('±') ? [piece.replace('±', ''), piece.replace('±', '-')] : [piece];
       return both.map(inequalityOf);
     });
-    return all.every((set) => set !== null) ? joined(all, true) : null;
+    if (!all.every((set) => set !== null)) return null;
+    const both = joined(all, true);
+    // Nobody means the empty set with "x<-2, x>3". The word "and" says so.
+    return !/\band\b/i.test(part) && placesOf(both).every((value) => !both.has(value)) ? joined(all, false) : both;
   });
   return sets.every((set) => set !== null) ? joined(sets, false) : null;
 }
@@ -238,9 +283,7 @@ export function readSet(input: string): RealSet | null {
 function isSameSet(typed: string, answer: string) {
   const [a, b] = [readSet(typed), readSet(answer)];
   if (!a || !b) return false;
-  const ends = [...new Set([...a.ends, ...b.ends, 0])].sort((x, y) => x - y);
-  const places = ends.flatMap((end, place) => [end, place + 1 < ends.length ? (end + ends[place + 1]) / 2 : end + 1]);
-  return [ends[0] - 1, ...places].every((value) => a.has(value) === b.has(value));
+  return placesOf(a, b).every((value) => a.has(value) === b.has(value));
 }
 
 /** One of the answers, with the name before it. Chinese words such as "圆心" are no name. */
@@ -302,7 +345,7 @@ function isSameCondition(typed: string, answer: string) {
 /** Writes the vector OA as A-O, so that AO, OB+BA, and each other form have their right value. */
 const fromPoints = (text: string) =>
   text
-    .replace(/overrightarrow|vec/gi, '')
+    .replace(/overrightarrow|vec|向量/gi, '')
     .replace(/(?<![a-z])([a-z])([a-z])(?![a-z])/gi, (_, from: string, to: string) => `(${to.toUpperCase()}-${from.toUpperCase()})`);
 
 /** The unit of an answer, which is in \\mathrm. An angle has only its mark. */
@@ -324,21 +367,32 @@ function roundingOf(text: string) {
   return 0.5 * 10 ** (Number(power ?? 0) - decimals.length);
 }
 
+/** Writes a power of ten as e, as 3e-5 for "3x10^-5" and "3×10⁻⁵". */
+const withPower = (text: string) =>
+  timesTen(text).replace(/(?<=\d)\s*[*×·⋅]\s*10\s*\^\s*(?:\(\s*([-+]?\d+)\s*\)|([-+]?\d+))/g, (_, inBrackets?: string, plain?: string) => `e${inBrackets ?? plain}`);
+
+const quantityText = (typed: string) => raised(typed).normalize('NFKC').replace(/[−–]/g, '-');
+
 function isSameQuantity(typed: string, answer: string) {
   const unit = unitOf(answer);
   const wanted = numberOf(`$${answer.replace(/\$/g, '').replace(/(?:\\,)?\\mathrm\{.*\}$|\^\\circ$/, '')}$`);
-  const plain = typed.normalize('NFKC').replace(/[−–]/g, '-').replace(/^.*[=≈约]/, '').replace(/[个倍]\s*$/, '');
-  const given = splitUnit(plain);
+  const plain = withPower(withoutGroups(quantityText(typed))).replace(/^.*[=≈约]/, '').replace(/[个倍]\s*$/, '');
+  const percent = /^(.*)%\s*$/.exec(plain)?.[1];
+  const given = percent === undefined ? splitUnit(plain) : { number: percent, unit: null };
+  if (percent !== undefined && unit) return false;
   if (given.unit && given.unit[0] !== unit?.[0]) return false;
-  const size = given.unit && unit ? given.unit[1] / unit[1] : 1;
+  const size = percent !== undefined ? 0.01 : given.unit && unit ? given.unit[1] / unit[1] : 1;
   const value = numberOf(given.number) * size;
   return isClose(value, wanted) || Math.abs(value - wanted) <= roundingOf(given.number) * size * (1 + EPSILON);
 }
 
 /** Some quantities in the order that the question gives. */
 function hasSameQuantities(typed: string, answer: string) {
-  const [given, wanted] = [typed.normalize('NFKC').replace(/[、和;]/g, ','), answer.replace(/\$/g, '').replace(/\\,/g, '')].map((text) => text.split(',').filter((part) => part.trim()));
-  return given.length === wanted.length && wanted.every((part, place) => isSameQuantity(given[place], part));
+  const text = quantityText(typed).replace(/[、和;]/g, ',');
+  const wanted = answer.replace(/\$/g, '').replace(/\\,/g, '').split(',').filter((part) => part.trim());
+  // Only spaces can also be between the quantities, as in "17 m 5 m".
+  const ways = [text.split(','), withoutGroups(text).split(','), text.split(/\s+(?=[-+.\d])/)].map((way) => way.filter((part) => part.trim()));
+  return ways.some((given) => given.length === wanted.length && wanted.every((part, place) => isSameQuantity(given[place], part)));
 }
 
 function isSameRatio(typed: string, answer: string) {
@@ -388,8 +442,9 @@ export function passes(check: Check, typed: string, answer: string): boolean {
   if (check === 'quantity') return isSameQuantity(typed, answer);
   if (check === 'ratio') return isSameRatio(typed, answer);
   const [a, b] = [readable(typed), readable(answer)];
-  if (check === 'value') return isSameValue(a, b);
-  if (check === 'expanded') return hasForm(a, b, isExpanded);
+  if (check === 'value') return isSameValue(withoutGroups(a), b);
+  // More terms than the answer has are terms that can still be added.
+  if (check === 'expanded') return hasForm(a, b, (left, right) => isExpanded(left) && termCount(left) <= termCount(right));
   if (check === 'factored') return hasForm(a, b, (left, right) => factorCount(left) >= factorCount(right));
   if (check === 'list') return isSameList(a, b);
   if (check === 'set') return isSameSet(a, b);

@@ -14,12 +14,25 @@ const UNITS: Record<string, Unit> = {
   Hz: ['frequency', 1], kHz: ['frequency', 1000], '°': ['angle', 1], '°C': ['celsius', 1],
   C: ['charge', 1], 'μC': ['charge', 1e-6], 'nC': ['charge', 1e-9], 'A*s': ['charge', 1], A: ['current', 1], mA: ['current', 0.001],
   V: ['voltage', 1], kV: ['voltage', 1000], 'Ω': ['resistance', 1], 'kΩ': ['resistance', 1000],
-  'N/C': ['field', 1], 'V/m': ['field', 1], T: ['magnetic field', 1], mT: ['magnetic field', 0.001], Wb: ['flux', 1], 'T*m^2': ['flux', 1], 'Wb/s': ['voltage', 1],
+  'N/C': ['field', 1], 'kN/C': ['field', 1000], 'kV/m': ['field', 1000], 'V/m': ['field', 1], T: ['magnetic field', 1], mT: ['magnetic field', 0.001], Wb: ['flux', 1], 'T*m^2': ['flux', 1], 'Wb/s': ['voltage', 1],
   'm^2': ['area', 1], 'cm^2': ['area', 1e-4],
 };
 
+/** The Chinese names. A longer name comes before the shorter one in it. */
+const CHINESE: [RegExp, string][] = [
+  [/每|／/g, '/'], [/二次方秒|平方秒/g, 's^2'],
+  [/平方米/g, 'm^2'], [/平方厘米/g, 'cm^2'], [/立方米/g, 'm^3'], [/千米|公里/g, 'km'], [/厘米/g, 'cm'], [/毫米/g, 'mm'], [/纳米/g, 'nm'], [/米/g, 'm'],
+  [/毫秒/g, 'ms'], [/秒/g, 's'], [/分钟?/g, 'min'], [/小?时/g, 'h'], [/千克|公斤/g, 'kg'], [/克/g, 'g'], [/吨/g, 't'], [/弧度/g, 'rad'],
+  [/千牛/g, 'kN'], [/牛顿?/g, 'N'], [/千焦/g, 'kJ'], [/焦耳?/g, 'J'], [/千瓦/g, 'kW'], [/瓦特?/g, 'W'], [/千帕/g, 'kPa'], [/帕/g, 'Pa'],
+  [/毫升/g, 'mL'], [/升/g, 'L'], [/千赫兹?/g, 'kHz'], [/赫兹?/g, 'Hz'], [/微库仑?/g, 'μC'], [/库仑?/g, 'C'], [/毫安培?/g, 'mA'], [/安培?/g, 'A'],
+  [/千伏/g, 'kV'], [/伏特?/g, 'V'], [/千欧姆?/g, 'kΩ'], [/韦伯?/g, 'Wb'], [/毫特/g, 'mT'], [/特斯拉|特/g, 'T'], [/开尔文/g, 'K'],
+];
+
 const SPELLINGS: [RegExp, string][] = [
-  [/\s+/g, ''], [/\^\((\d)\)/g, '^$1'], [/omega$/i, 'Ω'], [/^mu(?=C$)/, 'μ'], [/ohms?$|欧姆?$|Ω/i, 'Ω'], [/度$/, '°'], [/℃|摄氏°/g, '°C'], [/[·⋅×]|(?<=[a-zA-Z])\.(?=[a-zA-Z])/g, '*'], [/²/g, '^2'], [/³/g, '^3'],
+  ...CHINESE,
+  [/\s+/g, ''], [/\^\((-?\d)\)/g, '^$1'], [/omega$/i, 'Ω'], [/^mu(?=C$)/, 'μ'], [/ohms?$|欧姆?$|Ω/i, 'Ω'], [/度$/, '°'], [/℃|摄氏°/g, '°C'], [/[·⋅×]|(?<=[a-zA-Z])\.(?=[a-zA-Z])/g, '*'], [/²/g, '^2'], [/³/g, '^3'],
+  // A negative power is a division, as in m*s^-2.
+  [/(?<=[a-zA-Z])\*?([sCmg]|kg)\^?-1$/, '/$1'], [/(?<=[a-zA-Z])\*?s\^?-2$/, '/s^2'],
   [/\/s2$/, '/s^2'], [/^(c?m)([23])$/, '$1^$2'], [/^[uµμ](?=C)/, 'μ'], [/^kgm\/s$/i, 'kg*m/s'], [/^Ns$/i, 'N*s'], [/^As$/, 'A*s'], [/^Nm$/, 'N*m'], [/^degrees?$|^deg$/i, '°'],
 ];
 
