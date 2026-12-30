@@ -12,12 +12,12 @@ use crate::error::{Error, Result};
 use crate::input;
 use crate::model::{date_text, id_of, new_id, Attempt, Exercise, Origin, Outcome, Photo, Place, UNRATED};
 use crate::problems;
-use crate::resources;
+use crate::resources::{self, Numbered};
 use crate::reviews::Schedule;
 use crate::scheduler::Fsrs;
 use crate::store::{Change, Kind, Store};
 use crate::topics::{self, Tree};
-use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, PhotoView, Source, TriedCounts, WRONG_CAUSES};
+use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, ExerciseView, LogRow, PhotoView, Source, TriedCounts, UntriedExercise, WRONG_CAUSES};
 use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
@@ -27,6 +27,10 @@ const MAX_SECONDS: i64 = 24 * 60 * 60;
 
 pub fn not_found() -> Error {
     Error::new("stem.exerciseNotFound", 404, "Exercise not found")
+}
+
+fn topic_required() -> Error {
+    Error::new("stem.exerciseTopicRequired", 400, "Select a topic for each exercise")
 }
 
 fn attempt_not_found() -> Error {
@@ -141,6 +145,42 @@ fn photo_view(photo: &Photo) -> PhotoView {
     PhotoView { id: photo.id.clone(), kind: photo.kind.clone(), url: photo.url.clone() }
 }
 
+fn wrong_tries<'a>(tried: &'a Tried) -> impl DoubleEndedIterator<Item = &'a Attempt> {
+    tried.attempts.iter().copied().filter(|attempt| attempt.result == Outcome::Wrong)
+}
+
+/// The reasons of the wrong tries without doubles, the newest first.
+fn causes(tried: &Tried) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for cause in wrong_tries(tried).rev().filter_map(|attempt| attempt.cause.as_ref()) {
+        if !found.contains(cause) {
+            found.push(cause.clone());
+        }
+    }
+    found
+}
+
+/// A number of a section without a try, as a practice shows it.
+pub fn untried_view(store: &Store, of: &Numbered, number: i64) -> UntriedExercise {
+    let (resource, section) = (&of.resource.id, &of.section.id);
+    let id = Place::exercise_id(resource, Some(section), number);
+    let topics = of.topics_of(number).into_iter().map(String::from).collect();
+    let fields = ExerciseFields {
+        place: Place { resource_id: Some(resource.clone()), section_id: Some(section.clone()), number: Some(number), text: None },
+        resource_title: Some(of.resource.title.clone()),
+        section_name: Some(of.section.name.clone()),
+        topics,
+        difficulty: None,
+        shares: None,
+        unsure: false,
+        retired: false,
+        note: String::new(),
+        problem: problems::text(store, &id).into(),
+        photos: Vec::new(),
+    };
+    UntriedExercise { id, fields, tries: 0 }
+}
+
 pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> ExerciseView {
     // `tried` gives only exercises with an attempt.
     let (first, last) = (tried.attempts[0], tried.attempts[tried.attempts.len() - 1]);
@@ -151,6 +191,8 @@ pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> E
         first_result: first.result,
         last_result: last.result,
         last_date: date_text(&last.date),
+        wrong_tries: wrong_tries(tried).count(),
+        causes: causes(tried),
         due_on: schedule.due_on(tried).map(|day| day.to_string()),
     }
 }
@@ -187,6 +229,10 @@ pub struct Filter<'a> {
     /// A section, or `none` for the exercises of a resource that are in no section.
     pub section: Option<&'a str>,
     pub topic: Option<&'a str>,
+    /// Only the exercises with a wrong try.
+    pub wrong: bool,
+    /// Only the exercises with a wrong try for this reason, or `none` for one without a reason.
+    pub cause: Option<&'a str>,
 }
 
 /// The exercises in the order of their places. The log form reads the last result of a number here.
@@ -202,6 +248,8 @@ pub fn list(store: &Store, schedule: &Schedule, filter: &Filter) -> Vec<Exercise
         };
         section
             && filter.resource.is_none_or(|id| place.resource_id.as_deref() == Some(id))
+            && (!filter.wrong || wrong_tries(tried).next().is_some())
+            && filter.cause.is_none_or(|cause| wrong_tries(tried).any(|attempt| attempt.cause.as_deref().unwrap_or("none") == cause))
             && filter.topic.is_none_or(|id| tree.with_above(&tried.exercise.topics).contains(id))
     });
     found.sort_by_key(|tried| {
@@ -228,6 +276,21 @@ pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<Exercise
         xp: tried.xp_of(attempt),
     });
     Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
+}
+
+fn new_exercise(id: String, place: Place, topics: Vec<String>) -> Exercise {
+    Exercise {
+        id,
+        place,
+        topics,
+        difficulty: UNRATED,
+        unrated: true,
+        shares: None,
+        unsure: false,
+        retired: false,
+        note: String::new(),
+        other: Default::default(),
+    }
 }
 
 /// Reads where an exercise is. `resource` is the resource of the log.
@@ -280,7 +343,7 @@ fn change(store: &Store, exercise: &mut Exercise, body: &Value) -> Result<()> {
     if let Some(value) = body.get("topics") {
         let topics = topics::read(store, value)?;
         if topics.is_empty() {
-            return Err(Error::new("stem.exerciseTopicRequired", 400, "Select a topic for each exercise"));
+            return Err(topic_required());
         }
         // A ratio between other subjects says nothing about the new ones.
         if tree.subjects(&topics) != tree.subjects(&exercise.topics) {
@@ -422,18 +485,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
                 if row.get("topics").is_none() {
                     fields["topics"] = Value::Null;
                 }
-                Exercise {
-                    id: exercise_id.clone(),
-                    place: saved.map(|saved| saved.place.clone()).unwrap_or_default(),
-                    topics: Vec::new(),
-                    difficulty: UNRATED,
-                    unrated: true,
-                    shares: None,
-                    unsure: false,
-                    retired: false,
-                    note: String::new(),
-                    other: Default::default(),
-                }
+                new_exercise(exercise_id.clone(), saved.map(|saved| saved.place.clone()).unwrap_or_default(), Vec::new())
             }
         };
         if let Some(place) = place {
@@ -552,11 +604,18 @@ pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<
     if store.attempts().contains_key(&attempt_id) {
         return Ok(attempt_id);
     }
+    let attempt = read_attempt(exercise, attempt_id.clone(), body)?;
+    store.apply(vec![Change::put(attempt)])?;
+    Ok(attempt_id)
+}
+
+/// Reads an attempt without a log.
+fn read_attempt(exercise: &Exercise, id: String, body: &Value) -> Result<Attempt> {
     let result = read_result(&body["result"])?;
     check_text(exercise, result == Outcome::Wrong)?;
-    let attempt = Attempt {
-        id: attempt_id.clone(),
-        exercise_id: id.into(),
+    Ok(Attempt {
+        id,
+        exercise_id: exercise.id.clone(),
         log_id: None,
         date: if body["date"].is_null() { Utc::now() } else { input::date(&body["date"])? },
         order: 0,
@@ -565,9 +624,31 @@ pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<
         seconds: read_seconds(&body["seconds"])?,
         cause: read_cause(&body["cause"], result)?,
         other: Default::default(),
+    })
+}
+
+/// Adds the first attempt of a number of a section, which belongs to no log. The exercise gets the
+/// topics of its section. Returns the IDs of the exercise and of the attempt.
+pub fn add_first(store: &mut Store, body: &Value, operation: Option<&str>) -> Result<(String, String)> {
+    let place = read_place(store, &body["where"], None)?;
+    let (Some(resource), Some(section), Some(number)) = (&place.resource_id, &place.section_id, place.number) else {
+        return Err(Error::invalid("where"));
     };
-    store.apply(vec![Change::put(attempt)])?;
-    Ok(attempt_id)
+    let id = Place::exercise_id(resource, Some(section), number);
+    // Another window or computer can have a try by now.
+    if check(store, &id).is_ok() {
+        let attempt = add_attempt(store, &id, body, operation)?;
+        return Ok((id, attempt));
+    }
+    let topics = resources::topics_of_number(store, section, number)?;
+    if topics.is_empty() {
+        return Err(topic_required());
+    }
+    let exercise = new_exercise(id.clone(), place, topics);
+    let attempt_id = operation.map_or_else(new_id, |key| id_of(&format!("attempt/{key}")));
+    let attempt = read_attempt(&exercise, attempt_id.clone(), body)?;
+    store.apply(vec![Change::put(exercise), Change::put(attempt)])?;
+    Ok((id, attempt_id))
 }
 
 /// Changes the result, the time, or the cause of an attempt. Returns its exercise.

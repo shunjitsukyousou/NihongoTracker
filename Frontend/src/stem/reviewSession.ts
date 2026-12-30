@@ -1,6 +1,7 @@
 import { parseDateValue } from '../utils/dateInput';
 import { startWatch, type Stopwatch } from './stopwatch';
-import type { AttemptResult, StemExercise, WrongCause } from './types';
+import { isTried } from './runExercise';
+import type { AttemptResult, PracticeExercise, StemExercise, WrongCause } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -34,7 +35,7 @@ export function reviewGroups(exercises: StemExercise[], today: string): ReviewGr
 }
 
 export interface Answer {
-  exercise: StemExercise;
+  exercise: PracticeExercise;
   result: AttemptResult;
   seconds: number;
   /** The new try. */
@@ -47,11 +48,11 @@ export interface Answer {
 
 /** The exercises that are left, the first one on the screen, and the answers, oldest first. */
 export interface ReviewSession {
-  queue: StemExercise[];
+  queue: PracticeExercise[];
   answers: Answer[];
 }
 
-export const startSession = (exercises: StemExercise[]): ReviewSession => ({ queue: exercises, answers: [] });
+export const startSession = (exercises: PracticeExercise[]): ReviewSession => ({ queue: exercises, answers: [] });
 
 export const answered = ({ queue, answers }: ReviewSession, answer: Answer): ReviewSession => ({
   queue: queue.filter((exercise) => exercise._id !== answer.exercise._id),
@@ -76,7 +77,7 @@ export const removed = ({ queue, answers }: ReviewSession, id: string): ReviewSe
 });
 
 export const changed = ({ queue, answers }: ReviewSession, id: string, change: Partial<StemExercise>): ReviewSession => ({
-  queue: queue.map((exercise) => (exercise._id === id ? { ...exercise, ...change } : exercise)),
+  queue: queue.map((exercise) => (isTried(exercise) && exercise._id === id ? { ...exercise, ...change } : exercise)),
   answers,
 });
 
@@ -84,6 +85,11 @@ export const explained = ({ queue, answers }: ReviewSession, attemptId: string, 
   queue,
   answers: answers.map((answer) => (answer.attemptId === attemptId ? { ...answer, cause } : answer)),
 });
+
+/** The topics of the exercises that went wrong because of a concept. */
+export const conceptTopics = (answers: Answer[]) => [
+  ...new Set(answers.filter((answer) => answer.cause === 'concept').flatMap((answer) => answer.exercise.topics)),
+];
 
 export const sessionXp = (answers: Answer[]) => answers.reduce((sum, answer) => sum + answer.xp, 0);
 
@@ -93,7 +99,7 @@ export interface ReviewRunState {
   watch: Stopwatch;
 }
 
-export const startRun = (exercises: StemExercise[], now: number): ReviewRunState => ({
+export const startRun = (exercises: PracticeExercise[], now: number): ReviewRunState => ({
   session: startSession(exercises),
   watch: startWatch(now),
 });
