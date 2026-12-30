@@ -44,10 +44,6 @@ Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the deci
 - [ ] FSRS parameters from your own reviews
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
 
-## Statistics page
-
-- [ ] Remove the saved layout of the statistics cards from the server (`PATCH /api/users/settings/stats-layout` and `statsLayout`). No screen uses it since the new page.
-
 ## Ideas to build
 
 Ideas that the owner wants to keep (2026-12-22 and 2026-12-24). None has a plan or a go-ahead yet, so ask before you start one. [declined-ideas.md](declined-ideas.md) has the ideas that the owner chose not to save, so do not suggest those again.

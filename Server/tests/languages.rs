@@ -82,8 +82,6 @@ async fn gives_the_language_of_each_title() {
     let (status, favorites) = call(&app, "PATCH", "/users/favorites", favorite).await;
     assert_eq!(status, 200, "{favorites}");
     call(&app, "PATCH", "/users/settings/hidden-media", json!({ "action": "add", "mediaId": "UC9" })).await;
-    let session = json!({ "sharing": true, "active": true, "mediaTitle": "频道", "mediaType": "video", "mediaId": "UC9" });
-    call(&app, "PUT", "/users/me/immersion-presence", session).await;
 
     let logs = get(&app, "/users/learner/logs?type=vn").await;
     assert_eq!(logs[0]["media"]["originalLanguage"], "zh", "{logs}");
@@ -101,7 +99,6 @@ async fn gives_the_language_of_each_title() {
         ("/users/learner/immersionlist", "/video/0"),
         ("/users/learner", "/favorites/0/media"),
         ("/users/settings/hidden-media", "/0"),
-        ("/users/learner/immersion-presence", ""),
         ("/programs", "/0/media"),
     ] {
         let answer = get(&app, path).await;
@@ -182,13 +179,8 @@ async fn counts_xp_in_each_language_alone() {
     assert_eq!(moved["xp"], 135, "a new language loses the bonus");
     let (_, back) = call(&app, "PATCH", &path, json!({ "language": "ja" })).await;
     assert_eq!(back["xp"], 175);
-    let preview = |language: Value| {
-        let body = json!({ "type": "vn", "time": 60, "mediaId": "v9", "language": language });
-        let app = app.clone();
-        async move { call(&app, "POST", "/logs/preview-xp", body).await.1["xp"].clone() }
-    };
-    assert_eq!(preview(json!("ja")).await, 175);
-    assert_eq!(preview(Value::Null).await, 135, "the newest log of the title is Chinese");
+    let newest = add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v9" })).await;
+    assert_eq!((&newest["language"], &newest["xp"]), (&json!("zh"), &json!(135)), "the newest log of the title is Chinese");
 }
 
 async fn add_on(app: &axum::Router, body: Value, days_ago: i64) -> Value {

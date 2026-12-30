@@ -13,7 +13,7 @@ use crate::languages;
 use crate::library::has_language;
 use crate::log::{is_id, new_id, next_moment, parse_date, Log, ANKI, QUIZ, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
-use crate::media::{self, pick, TITLES};
+use crate::media::{pick, TITLES};
 use crate::reading_titles::{self, Typed, READING};
 use crate::status;
 use crate::store::{Change, Kind, Store};
@@ -197,11 +197,6 @@ pub async fn untitled(State(app): State<App>, RawQuery(query): RawQuery) -> Resu
     Ok(Json(log_check::untitled(&app.store(), params.one("after"), params.count("limit", 20))?))
 }
 
-pub async fn log_screen(State(app): State<App>, RawQuery(query): RawQuery) -> Json<Value> {
-    let store = app.store();
-    Json(stats::log_screen(&store, user::day_rule(&store), Params::new(query).one("type"), Utc::now()))
-}
-
 fn find<'a>(store: &'a Store, id: &str) -> Result<&'a Log> {
     store.log(id).ok_or_else(|| ApiError::new("log.notFound", 404, "Log not found"))
 }
@@ -356,28 +351,6 @@ impl LogTitle {
             log.extra.insert(DIFFICULTY_PENDING.into(), json!(true));
         }
     }
-}
-
-pub async fn preview(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    let kind = body["type"].as_str().ok_or_else(|| ApiError::new("log.typeNotFound", 400, "Log type not found"))?;
-    let value = |field| read_amount(&body, field).map(Option::flatten);
-    let amounts = Amounts {
-        kind, time: value("time")?, chars: value("chars")?, pages: value("pages")?, episodes: value("episodes")?,
-    };
-    let difficulty = match body["mediaId"].as_str() {
-        Some(id) => xp::normalize_jiten(app.difficulty_for_log(kind, id, &body["mediaData"]).await.unwrap_or(None)),
-        None => None,
-    };
-    let store = app.store();
-    let language = match languages::read(&body)? {
-        Some(code) => code,
-        None => {
-            let id = body["mediaId"].as_str();
-            languages::for_new_log(&store, id, id.and_then(|id| store.known(id, kind)))
-        }
-    };
-    let (xp, breakdown) = xp::for_new_log(&store, &amounts, &language, difficulty);
-    Ok(Json(json!({ "xp": xp, "xpBreakdown": breakdown })))
 }
 
 fn celebration(store: &Store, log: &Log, level_before: i64, stem_xp: i64) -> Value {
@@ -840,20 +813,4 @@ pub async fn language(State(app): State<App>, RawQuery(query): RawQuery) -> Resu
     let title = if is_logged || !has_language(kind, id) { None } else { app.title_for_log(kind, id).await };
     let language = languages::for_new_log(&app.store(), Some(id), title.as_ref());
     Ok(Json(json!({ "language": language })))
-}
-
-/// The newest logs of one title.
-pub async fn of_title(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
-    let params = Params::new(query);
-    let (kind, id) = read_title(&params)?;
-    let store = app.store();
-    let mut logs: Vec<&Log> = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id)).collect();
-    logs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
-    let author = media::author(&store);
-    let logs = logs.into_iter().take(params.count("limit", 50).clamp(1, 100)).map(|log| {
-        let mut body = present(&store, log, Some(&LIST_MEDIA))?;
-        body["user"] = author.clone();
-        Ok(body)
-    });
-    Ok(Json(Value::Array(logs.collect::<Result<_>>()?)))
 }

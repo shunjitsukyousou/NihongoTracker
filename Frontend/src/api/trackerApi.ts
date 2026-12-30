@@ -43,7 +43,6 @@ import {
   IHiddenRecentMediaItem,
   IImmersionForecast,
   IImmersionForecastsResponse,
-  IImmersionPresence,
 } from '../types';
 
 import { rememberFailedSources } from '../store/failedSources';
@@ -305,13 +304,6 @@ export async function getImmersionListStatsFn(username: string, language?: strin
 export async function getCurrentMediaFn(username: string) {
   const { data } = await api.get<ICurrentMediaItem[]>(
     `users/${username}/current-media`
-  );
-  return data;
-}
-
-export async function getImmersionPresenceFn(username: string) {
-  const { data } = await api.get<IImmersionPresence>(
-    `users/${encodeURIComponent(username)}/immersion-presence`
   );
   return data;
 }

@@ -80,8 +80,7 @@ async fn adds_the_difficulty_later_when_jiten_does_not_answer() {
         let log = read(&page, log).await;
         assert_eq!((&log["xpBreakdown"]["difficulty"], &log["difficultyPending"]), (&json!(5), &Value::Null), "{log}");
     }
-    let body = json!({ "type": "anime", "episodes": 1, "mediaId": "8" });
-    assert_eq!(call(&page, "POST", "/logs/preview-xp", body).await.1["xpBreakdown"]["difficulty"], 5);
+    assert_eq!(add(&page, watched("8", 1)).await["xpBreakdown"]["difficulty"], 5);
 }
 
 #[tokio::test]

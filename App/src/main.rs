@@ -23,7 +23,7 @@ use tokio::sync::Mutex;
 use url::Url;
 
 const WINDOW: &str = "main";
-/// The phone and the browser extension find the app at this port.
+/// The phone and the texthooker find the app at this port.
 const PREFERRED_PORT: u16 = 3000;
 /// A release build sets these. A build without a key has no updates.
 const UPDATE_KEY: Option<&str> = option_env!("NT_UPDATE_PUBKEY");
@@ -276,13 +276,13 @@ fn ask(app: &AppHandle, message: &str, yes: &str, no: &str) -> bool {
         .blocking_show()
 }
 
-/// The page origin includes the port. The saved settings of the window, the browser extension
+/// The page origin includes the port. The saved settings of the window, the texthooker,
 /// and a phone on a USB cable need `PREFERRED_PORT`, so another port is used only on request.
 async fn start_server(app: &AppHandle, any_free_port: bool) {
     if !any_free_port && std::net::TcpListener::bind(("127.0.0.1", PREFERRED_PORT)).is_err() {
         let message = format!(
             "Another program uses port {PREFERRED_PORT}.\n\nClose it and try again, or use another port for now. \
-             On another port, the choices of this window (such as the keyboard shortcuts) start empty, and the texthooker, the browser extension, \
+             On another port, the choices of this window (such as the keyboard shortcuts) start empty, and the texthooker \
              and a phone on a USB cable cannot connect."
         );
         let again = ask(app, &message, "Try again", "Use another port");

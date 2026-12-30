@@ -15,7 +15,6 @@ use tokio::sync::oneshot;
 
 use super::{App, Body, FromPhone, PhoneId};
 use crate::error::{ApiError, Result};
-use crate::languages;
 use crate::store::{Change, Kind};
 use crate::notifications::{self, New};
 use crate::{devices, user};
@@ -81,7 +80,7 @@ pub(super) async fn only_paired(State(app): State<App>, mut request: Request, ne
         return next.run(request).await;
     }
     let has_key = has_key(&app, request.headers());
-    // A program with a key has no page, and the browser extension has an address of its own.
+    // A program with a key has no page, or a page with another origin.
     if !has_key && is_other_site(request.headers()) {
         return ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response();
     }
@@ -331,18 +330,4 @@ pub async fn create_key(State(app): State<App>, Body(body): Body) -> Result<(Sta
 pub async fn delete_key(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
     devices::remove_key(&mut app.store(), &id)?;
     Ok(Json(json!({ "message": "API key revoked successfully" })))
-}
-
-pub async fn share_presence(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
-    Ok(Json(app.presence.update(&body)?))
-}
-
-pub async fn presence(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    let store = app.owner(&name)?;
-    let mut current = app.presence.current();
-    let title = current["mediaType"].as_str().zip(current["mediaId"].as_str());
-    if let Some(language) = title.and_then(|(kind, id)| languages::to_show(&store, kind, id)) {
-        current["originalLanguage"] = json!(language);
-    }
-    Ok(Json(current))
 }

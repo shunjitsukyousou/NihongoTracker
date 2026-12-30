@@ -16,7 +16,6 @@ import {
 import { achievementName } from '../utils/achievementText';
 import BannerEffectOverlay from './BannerEffectOverlay';
 import UserAvatar from './UserAvatar';
-import ImmersionPresence from './ImmersionPresence';
 import { useStatsLanguage } from '../store/statsLanguage';
 
 export default function ProfileHeader() {
@@ -112,9 +111,6 @@ export default function ProfileHeader() {
                 <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
                   {signatureStat}
                 </p>
-              )}
-              {!isLoadingUser && user?.username && (
-                <ImmersionPresence username={user.username} />
               )}
             </div>
             <div className="flex items-center gap-2 sm:ml-auto">

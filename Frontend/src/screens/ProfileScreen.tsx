@@ -449,7 +449,7 @@ function ProfileScreen() {
       }),
     getNextPageParam: (lastPage, allPages) => {
       if (!lastPage || lastPage.length === 0) return undefined;
-      // Backend paginates by groups (playlist batches = 1 group).
+      // The server paginates by groups (playlist batches = 1 group).
       // Count unique groups in this page to check if we got a full page.
       const groupKeys = new Set(
         lastPage.map(
@@ -581,8 +581,8 @@ function ProfileScreen() {
       getActivityFeedFn({
         scope: 'user',
         username: username as string,
-        // Logs and achievements come from their own endpoints.
-        excludeTypes: 'immersion_log,notable_immersion_session,achievement_unlocked',
+        // The logs come from their own endpoint.
+        excludeTypes: 'immersion_log,notable_immersion_session',
         before: pageParam,
         limit: 20,
       }),

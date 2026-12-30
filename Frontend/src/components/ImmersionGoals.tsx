@@ -218,7 +218,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
   ) => {
     if (!goal.progress) return '';
 
-    // Backend clamps remainingDays to a minimum of 0, so a past-due date
+    // The server clamps remainingDays to a minimum of 0, so a past-due date
     // reports 0 days the same as an actual same-day deadline. Compare the
     // target date to today directly to distinguish "Due today!" from overdue.
     const targetDay = goalInputDate(goal.targetDate);

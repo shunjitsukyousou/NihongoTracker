@@ -60,7 +60,6 @@ use crate::kept_answers::KeptAnswers;
 use crate::kept_covers;
 use crate::library::Library;
 use crate::notices::Notifier;
-use crate::presence::Presence;
 use crate::known_words::KnownWords;
 use crate::programs::Tracker;
 use crate::rooms::Rooms;
@@ -107,7 +106,6 @@ pub struct App {
     sockets: SocketIo,
     socket_layer: SocketIoLayer,
     rooms: Arc<Rooms>,
-    presence: Arc<Presence>,
     pairing: Arc<PairingCode>,
     phone_port: u16,
     /// The built frontend, for the browsers of phones.
@@ -169,7 +167,6 @@ impl App {
             sockets,
             socket_layer,
             rooms: Arc::default(),
-            presence: Arc::default(),
             pairing: Arc::default(),
             phone_port: DEFAULT_PHONE_PORT,
             frontend: None,
@@ -498,8 +495,8 @@ fn is_local(name: &str) -> bool {
 }
 
 /// The app has no sign-in, so a web page on another site must not use the account. The check of
-/// the host also stops a site that points its own name at this computer. The browser extension has
-/// an address of its own, so it sends an API key.
+/// the host also stops a site that points its own name at this computer. A program with
+/// another origin sends an API key.
 async fn only_local_pages(State(app): State<App>, request: Request, next: Next) -> Response {
     if is_from_app(request.headers()) || devices::has_key(&app, request.headers()) {
         next.run(request).await
@@ -704,7 +701,6 @@ const MAX_QUIZ_BYTES: usize = 16 * 1024 * 1024;
 fn api() -> Router<App> {
     Router::new()
         .route("/", get(|| async { Json(json!({ "message": "API Working" })) }))
-        .route("/features", get(|| async { Json(json!({ "wrapped": true, "posts": false })) }))
         .route(
             "/users",
             put(settings::update_profile).layer(DefaultBodyLimit::max(settings::MAX_FORM_BYTES)),
@@ -712,7 +708,6 @@ fn api() -> Router<App> {
         .route("/users/me", get(me))
         .route("/users/me/customization", get(settings::customization).patch(settings::customize))
         .route("/users/me/immersion-languages", put(settings::immersion_languages))
-        .route("/users/settings/stats-layout", patch(settings::stats_layout))
         .route("/users/settings/profile-layout", patch(settings::profile_layout))
         .route("/users/settings/home-layout", patch(settings::home_layout))
         .route("/users/settings/language-colors", patch(settings::language_color))
@@ -723,8 +718,6 @@ fn api() -> Router<App> {
         .route("/users/favorite-characters/{id}", delete(media::unpin_character))
         .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/export/titles", get(transfer::export_titles))
-        .route("/users/me/immersion-presence", put(devices::share_presence))
-        .route("/users/{name}/immersion-presence", get(devices::presence))
         .route("/users/{name}", get(profile))
         .route("/users/{name}/dashboard", get(dashboard))
         .route("/users/{name}/logs", get(logs::list))
@@ -766,16 +759,12 @@ fn api() -> Router<App> {
         .route("/insights/compare", get(statistics::compare_periods))
         .route("/insights/digest", put(settings::digest))
         .route("/logs", post(logs::create))
-        .route("/logs/preview-xp", post(logs::preview))
         .route("/logs/check", get(logs::check))
-        .route("/logs/stats/logscreen", get(logs::log_screen))
         .route("/logs/bulk", patch(logs::update_many).delete(logs::delete_many))
         .route("/logs/untitled", get(logs::untitled))
         .route("/logs/move", post(move_logs::save))
         .route("/logs/move/preview", post(move_logs::preview))
         .route("/logs/stats/media", get(logs::title_stats))
-        .route("/logs/stats/media/global", get(logs::title_stats))
-        .route("/logs/media/recent", get(logs::of_title))
         .route("/logs/language", get(logs::language))
         .route(
             "/logs/logfileimport",

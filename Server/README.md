@@ -90,7 +90,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `dayOnly` marks a log with a chosen day, because its `date` has noon in place of a real time. Logs from before this field do not have the mark.
   - A new `date` removes both moments, because they belong to the old one. An end before the start means that a clock changed, so the log keeps neither.
   - The texthooker page sends no moments. It saves the log and then the session (`POST /api/texthooker/{id}/history`), so `log_with_moments` gives them to the log with the same title, time, and characters, from the first and the last line.
-- An API key also lets a program with another origin, such as the browser extension, use the main port.
+- An API key also lets a program with another origin use the main port.
 - All logs come through `POST /api/logs`, also the ones of the texthooker. `language` on a log or a session is optional, and a missing value means Japanese. Nothing reads it yet.
 - `api/mod.rs` refuses pages of other sites, because the app has no sign-in.
 - `programs.rs` links a program or a link (such as `steam://rungameid/...`) to a title, starts it, and counts play time. Only the main port has these routes, and `api/programs.rs` also refuses API keys, so no phone or other program can start a program.
@@ -269,7 +269,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - Each log has a language. `languages.rs` owns the rules. A log keeps no value for Japanese, so logs from before this change are Japanese.
 - `settings.immersionLanguages` lists the languages of the user. The first one is the default.
 - `settings.languageColors` has the colors that the user chose, by the code of the language. `PATCH /api/users/settings/language-colors` changes one of them. The server knows only the names (`languages::COLORS`). They sync with the other settings.
-- A new log without a language gets the language of the newest log of its title. The first log of a title gets the original language of the title, but only when the user learns it, because a Chinese VN can be read in Japanese. All other logs get the default. Clients that know no languages, such as older apps and the browser extension, depend on this rule. `GET /api/logs/language?type=&mediaId=` gives this language to the log forms, so the rule is only in `languages::for_new_log`.
+- A new log without a language gets the language of the newest log of its title. The first log of a title gets the original language of the title, but only when the user learns it, because a Chinese VN can be read in Japanese. All other logs get the default. Clients that know no languages, such as older apps, depend on this rule. `GET /api/logs/language?type=&mediaId=` gives this language to the log forms, so the rule is only in `languages::for_new_log`.
 - A title keeps its original language in `originalLanguage`. VNDB, TVmaze, and Google Books give it, AniList gives the country (Japan, China, Taiwan, Hong Kong, or Korea), and all titles of Jiten are Japanese. YouTube, Open Library, and IGDB give none. The background repair (`api/repairs.rs`) reads it for the titles from before this field. It asks once for each title after each start.
 - The screens choose the font of a title by `originalLanguage`. An answer that is not a log or a search result gives the language of the newest log when the title has none (`languages::to_show`). The saved title does not change. The title of a log uses the `language` of the log instead.
 - XP uses the reading speed, level, and comfort of the language of the log only. Only Japanese logs get the Jiten difficulty bonus, because Jiten rates Japanese text.
@@ -302,7 +302,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - The average of all time counts calendar days, so the first day always counts.
 - All cosmetics and tools are free, and the interface has no tiers. There are no name effects, themes, or profile themes. The avatar frames are petals, starlight, fireflies, and constellations, and another saved frame reads as none.
 - There are no duels, posts, follows, friend recommendations, supporter plans, or moderation.
-- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes, and immersion presence always shows. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
+- There are no private logs, privacy settings, past totals, match page, likes or comments on feed entries, likes or comments on lists, reviews, user mentions, copies of lists, or ignored programs. The feed shows all entries in all scopes. A database of an older version loses these data when it opens (`remove_retired` in `store.rs`). Serde ignores the `private` and `matchDismissed` fields of older logs, so these logs count as usual.
 - The peak hour of Wrapped comes from `Moments::hours`, so a log of a chosen day has none, and a session counts in each of its hours.
 - Wrapped has no percentile, because there are no other users.
 - The estimated time of a plan uses the reading speed of the language of the title.
@@ -333,7 +333,7 @@ Done:
 - [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
 - [x] Changes of the immersion list, media lists, and the feed with the pin
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
-- [x] Texthooker sessions, live rooms, API keys, and immersion presence (LunaHook needs nothing from the server)
+- [x] Texthooker sessions, live rooms, and API keys (LunaHook needs nothing from the server)
 - [x] Phones: pairing, and the app in the browser of the phone
 - [x] Languages on logs: the log forms, the texthooker, bulk edits, and per-language XP
 - [x] Statistics, levels, streaks, goals, Insights, and Wrapped for each language and for all of them

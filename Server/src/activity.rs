@@ -14,12 +14,8 @@ const MAX_PAGE: usize = 50;
 const DEFAULT_PAGE: usize = 20;
 const LOG: &str = "immersion_log";
 const NOTABLE_LOG: &str = "notable_immersion_session";
-const REVIEW: &str = "media_review";
-/// The types that the frontend can ask for. Only the first two have entries.
-const TYPES: [&str; 13] = [
-    LOG, NOTABLE_LOG, REVIEW, "media_started", "media_completed", "journal_entry", "level_milestone",
-    "streak_milestone", "achievement_unlocked", "personal_record", "goal_completed", "post", "duel_won",
-];
+/// The types that the frontend can ask for.
+const TYPES: [&str; 2] = [LOG, NOTABLE_LOG];
 
 fn fail<T>(code: &'static str, status: u16, message: &str) -> Result<T> {
     Err(ApiError::new(code, status, message))

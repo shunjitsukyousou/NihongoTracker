@@ -39,7 +39,7 @@ fn merge(saved: &Value, newer: &Value) -> Value {
 }
 
 fn is_same(old: &Value, new: &Value) -> bool {
-    // The browser extension and older versions can save 12 as 12.0.
+    // Older versions can save 12 as 12.0.
     old == new || is_empty(old) && is_empty(new) || old.as_f64().is_some_and(|old| new.as_f64() == Some(old))
 }
 

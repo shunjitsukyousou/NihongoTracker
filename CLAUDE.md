@@ -221,7 +221,6 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 ## Texthooker and integrations
 
 - The texthooker page is in its own repository, `nihongo-texthooker`. It opens in a browser and forwards its requests to this server. This server keeps its sessions (`texthooker.rs`), analysis (`attention.rs`), and live rooms (`rooms.rs`, Socket.IO). Treat the `/api/texthooker` routes and the event names as a contract with that repository.
-- The NTExtended browser extension (separate repository) connects through `/extension/connect` (`screens/ExtensionConnectScreen.tsx`). The screen creates an API key with `POST /api/api-keys` and posts it to the extension bridge with `window.postMessage`. Keep the `ntextended:*` message types aligned with the extension `connect.ts`. The extension calls the API with `x-api-key` and sends `Idempotency-Key: ntx:<draftId>` on log creation.
 
 ## Frontend architecture
 

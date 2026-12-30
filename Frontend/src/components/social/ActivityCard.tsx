@@ -1,5 +1,4 @@
 import {
-  Award,
   BookOpen,
   Film,
   Flame,
@@ -173,7 +172,6 @@ export default function ActivityCard({
   );
   const mediaTitle = metadataString(activity, "mediaTitle");
   const description = metadataString(activity, "description");
-  const achievementName = metadataString(activity, "name");
   const mediaImage = metadataString(activity, "mediaImage");
   const mediaType =
     metadataString(activity, "mediaType") || activity.targetType;
@@ -230,12 +228,6 @@ export default function ActivityCard({
           subject: linkedMediaPath
             ? mediaTitle
             : descriptionAsSubject || mediaTitle,
-        };
-      case "achievement_unlocked":
-        return {
-          Icon: Award,
-          action: "unlocked an achievement",
-          subject: achievementName,
         };
       default:
         return { Icon: BookOpen, action: "shared an update", subject: "" };

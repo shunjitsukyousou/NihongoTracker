@@ -524,14 +524,10 @@ function LogForm({ start }: { start?: LogStart }) {
       const loginResponse: ILoginResponse = {
         _id: updatedUser._id || user._id,
         username: updatedUser.username || user.username,
-        email: updatedUser.email ?? user.email,
-        verified: updatedUser.verified ?? user.verified,
         stats: updatedUser.stats || user.stats,
         avatar: updatedUser.avatar ?? user.avatar,
         banner: updatedUser.banner ?? user.banner,
         titles: updatedUser.titles || user.titles,
-        roles: updatedUser.roles || user.roles,
-        discordId: updatedUser.discordId ?? '',
         settings: updatedUser.settings ?? user.settings,
         about: updatedUser.about ?? user.about,
       };

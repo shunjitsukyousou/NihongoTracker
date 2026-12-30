@@ -1,6 +1,5 @@
 {
   "achievement.unlocked": "Achievement unlocked: {{name}}",
-  "achievement.unlockedBody": "{{description}}",
   "insights.weeklyTitle": "Your week: {{hours}} h of immersion and {{xp}} XP",
   "insights.weeklyStemTitle": "Your week: {{hours}} h of STEM study and {{xp}} XP",
   "insights.weeklyBothTitle": "Your week: {{hours}} h of study, {{languages}} h languages and {{stem}} h STEM",

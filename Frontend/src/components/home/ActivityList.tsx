@@ -211,13 +211,12 @@ export function StemRow({ log, tree }: { log: StemLog; tree: TopicTree }) {
   );
 }
 
-/** An achievement, or an entry whose log is gone. */
+/** An entry whose log is gone. */
 function OtherRow({ activity }: { activity: ISocialActivity }) {
   const text = (key: string) => {
     const value = activity.metadata?.[key];
     return typeof value === 'string' ? value : '';
   };
-  const isAchievement = activity.type === 'achievement_unlocked';
   return (
     <Row
       cover={
@@ -226,7 +225,7 @@ function OtherRow({ activity }: { activity: ISocialActivity }) {
         </div>
       }
       title={text('name') || text('mediaTitle') || text('description') || 'Update'}
-      note={isAchievement ? 'Achievement' : ''}
+      note=""
     />
   );
 }

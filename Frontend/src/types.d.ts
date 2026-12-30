@@ -24,13 +24,8 @@ export interface IUser {
   banner?: string;
   about?: string;
   username: string;
-  email?: string;
-  verified?: boolean;
-  discordId?: string;
-
   stats: IStats;
   titles: string[];
-  roles: userRoles;
   createdAt?: Date;
   updatedAt?: Date;
   settings?: {
@@ -56,34 +51,7 @@ export interface IUser {
   signature?: { stat: SignatureStat; value: number } | null;
 }
 
-/** The current Desktop Companion or extension session, from `GET /users/:username/immersion-presence`. */
-export type IImmersionPresence =
-  | { active: false }
-  | {
-      active: true;
-      source: 'desktop' | 'extension';
-      /** Null when the client hid the title (adult, unlinked, or private work). */
-      mediaTitle: string | null;
-      originalLanguage?: string | null;
-      mediaType: string;
-      mediaId: string | null;
-      startedAt: string;
-      elapsedSeconds: number;
-      updatedAt: string;
-    };
-
-export type ActivityType =
-  | 'immersion_log'
-  | 'notable_immersion_session'
-  | 'media_started'
-  | 'media_completed'
-  | 'journal_entry'
-  | 'level_milestone'
-  | 'streak_milestone'
-  | 'achievement_unlocked'
-  | 'personal_record'
-  | 'goal_completed'
-  | 'post';
+export type ActivityType = 'immersion_log' | 'notable_immersion_session';
 
 export interface ISocialActivity {
   _id: string;
@@ -155,12 +123,6 @@ export interface ICustomizationOptionsResponse {
   };
 }
 
-enum userRoles {
-  admin = 'admin',
-  user = 'user',
-  mod = 'mod'
-}
-
 export type OutletProfileContextType = {
   user: IUser | undefined;
   username: string;
@@ -202,61 +164,18 @@ export type ILoginResponse = Pick<
   IUser,
   | '_id'
   | 'username'
-  | 'email'
-  | 'verified'
   | 'about'
   | 'stats'
   | 'avatar'
   | 'banner'
   | 'titles'
-  | 'roles'
-  | 'discordId'
   | 'settings'
   | 'customization'
 >;
 
-export type sortTypes = 'asc' | 'desc';
-
-export type filterTypes =
-  | 'userLevel'
-  | 'userXp'
-  | 'currentStreak'
-  | 'userChars'
-  | 'readingXp'
-  | 'readingLevel'
-  | 'listeningXp'
-  | 'listeningLevel'
-  | 'charCountVn'
-  | 'charCountLn'
-  | 'readingTimeVn'
-  | 'charCountReading'
-  | 'pageCountLn'
-  | 'readingTimeLn'
-  | 'pageCountManga'
-  | 'charCountManga'
-  | 'readingTimeManga'
-  | 'mangaPages'
-  | 'listeningTime'
-  | 'readingTime'
-  | 'animeEpisodes'
-  | 'animeWatchingTime'
-  | 'videoWatchingTime'
-  | 'userHours'
-  | 'readingHours'
-  | 'listeningHours';
-
-export interface IRankingParams {
+export interface ILogsParams {
   page?: number;
   limit?: number;
-  sort?: sortTypes;
-  filter?: filterTypes;
-  timeFilter?: string; // Add time filter parameter
-  timezone?: string; // Add timezone parameter
-  start?: string; // YYYY-MM-DD
-  end?: string; // YYYY-MM-DD
-}
-
-export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
   mediaId?: string;
   search?: string;
   mediaTitle?: string;
@@ -273,22 +192,6 @@ export interface ILogsParams extends Pick<IRankingParams, 'page' | 'limit'> {
     | 'readingSpeed';
   sortDirection?: 'asc' | 'desc';
   tags?: string[] | string;
-  tagsMode?: 'any' | 'all';
-  volume?: number;
-  volumeMin?: number;
-  volumeMax?: number;
-  episodes?: number;
-  episodesMin?: number;
-  episodesMax?: number;
-  pages?: number;
-  pagesMin?: number;
-  pagesMax?: number;
-  chars?: number;
-  charsMin?: number;
-  charsMax?: number;
-  time?: number;
-  timeMin?: number;
-  timeMax?: number;
 }
 
 export interface IUpdateLogRequest {
@@ -1159,59 +1062,14 @@ export interface IImmersionForecastsResponse {
   canManage: boolean;
 }
 
-interface IJitenDeckLink {
-  linkId: number;
-  linkType: number;
-  url: string;
-  deckId: number;
-}
-
+/** The fields of a Jiten deck that the app reads. */
 interface IJitenDeck {
   deckId: number;
-  creationDate: string;
-  releaseDate: string | null;
-  coverName: string;
-  mediaType: number;
   originalTitle: string;
   romajiTitle: string | null;
   englishTitle: string | null;
-  description: string;
   characterCount: number;
-  wordCount: number;
-  uniqueWordCount: number;
-  uniqueWordUsedOnceCount: number;
-  uniqueKanjiCount: number;
-  uniqueKanjiUsedOnceCount: number;
   difficulty: number;
-  difficultyRaw: number;
-  difficultyOverride: number;
-  difficultyAlgorithmic: number;
-  sentenceCount: number;
-  speechDuration: number;
-  speechMoraCount: number;
-  speechSpeed: number;
-  averageSentenceLength: number;
-  parentDeckId: number | null;
-  links: IJitenDeckLink[];
-  aliases: string[];
-  childrenDeckCount: number;
-  selectedWordOccurrences: number;
-  dialoguePercentage: number;
-  hideDialoguePercentage: boolean;
-  coverage: number;
-  uniqueCoverage: number;
-  youngCoverage: number;
-  youngUniqueCoverage: number;
-  externalRating: number;
-  exampleSentence: string | null;
-  genres: number[];
-  tags: unknown[];
-  relationships: unknown[];
-  status: string | null;
-  isFavourite: boolean | null;
-  isIgnored: boolean | null;
-  distinctVoterCount: number;
-  userAdjustment: number;
 }
 
 export interface IJitenResponse {
@@ -1221,12 +1079,10 @@ export interface IJitenResponse {
 }
 
 /**
- * Mirrors NOTIFICATION_TYPES in Backend/src/types.ts. Keep both in sync when
+ * The kinds of `Server/src/notifications.rs`. Keep both in sync when
  * adding a new notification kind.
  */
 export type NotificationType =
-  | 'vn_ending_approved'
-  | 'vn_ending_rejected'
   | 'achievement_unlocked'
   | 'level_up'
   | 'goal_completed'

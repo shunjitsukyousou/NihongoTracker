@@ -189,7 +189,6 @@ async fn counts_goals_for_today_and_this_week() {
     assert_eq!((&goals["todayProgress"]["time"], &goals["todayProgress"]["completed"]["time"]), (&json!(44), &json!(true)));
     assert_eq!(goals["goalProgress"][all["_id"].as_str().unwrap()], 44);
     assert_eq!(goals["goalProgress"][vn["_id"].as_str().unwrap()], 400);
-    assert_eq!(get(&app, "/logs/stats/logscreen?type=anime").await["today"]["minutes"], 24);
     assert_eq!(get(&app, "/users/learner/dashboard").await["currentMonth"], json!({ "totalTime": 44, "readingTime": 20, "listeningTime": 24 }));
 }
 
@@ -343,8 +342,8 @@ async fn a_log_without_a_known_date_is_in_no_period() {
     let long = get(&app, "/goals/long-term/learner").await["goals"][0]["progress"].clone();
     assert_eq!((&long["totalProgress"], &long["progressToday"]), (&json!(0), &json!(0)));
 
-    let screen = get(&app, "/logs/stats/logscreen").await;
-    assert_eq!(["today", "thisWeek", "thisMonth", "total"].map(|period| screen[period]["minutes"].clone()), [0, 0, 0, 1200]);
+    let title = get(&app, "/logs/stats/media?mediaId=v1&type=vn").await;
+    assert_eq!(["today", "thisWeek", "thisMonth", "total"].map(|period| title[period]["minutes"].clone()), [0, 0, 0, 1200]);
     let query = format!("aStart={}&aEnd={}&bStart={}&bEnd={}", day(0), day(0), day(-1), day(-1));
     assert_eq!(get(&app, &format!("/insights/compare?{query}")).await["a"]["time"], 0);
     let insights = get(&app, "/insights").await;
@@ -429,7 +428,6 @@ async fn changes_the_profile_and_settings() {
         ("username", "deleted", "user.usernameTaken"),
         ("timezone", "Moon", "user.invalidTimezone"),
         ("dayStartHour", "13", "common.validationError"),
-        ("discordId", "12", "user.invalidDiscordId"),
     ] {
         let (status, error) = send_fields(&app, &[("about", "changed"), (field, value)]).await;
         assert_eq!((status, &error["code"]), (400, &json!(code)), "{field}");
@@ -466,8 +464,6 @@ async fn replaces_and_removes_images() {
 #[tokio::test]
 async fn saves_layouts_and_customization() {
     let app = new_server();
-    let layout = json!([{ "id": "totals", "visible": true, "cards": [{ "id": "totalXp", "visible": false }] }]);
-    assert_eq!(call(&app, "PATCH", "/users/settings/stats-layout", json!({ "layout": layout })).await.0, 200);
     let widgets = json!([{ "id": "about", "visible": false }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
     let blocks = json!([{ "id": "waiting", "visible": false }, { "id": "today", "visible": true }]);
@@ -499,7 +495,7 @@ async fn saves_layouts_and_customization() {
     }
 
     let profile = get(&app, "/users/learner").await;
-    assert_eq!((&profile["statsLayout"], &profile["profileLayout"]), (&layout, &widgets));
+    assert_eq!(profile["profileLayout"], widgets);
     assert_eq!(profile["signature"], json!({ "stat": "logs", "value": 0 }));
 }
 
