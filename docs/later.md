@@ -36,7 +36,10 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
-- [ ] Step 8: question generators, and a command that makes the last problem again with new values (asked for on 2026-12-29)
+- [ ] Step 8: question generators (asked for on 2026-12-29). Math is done, with `!again`. The next batches are in [quiz-plan.md](quiz-plan.md):
+  - [ ] Physics: the 76 generators of `pack-csca`, split by formula. Some need a picture: circuits, field lines, waves, and graphs of motion.
+  - [ ] Math that `pack-csca` does not have: calculus, matrices, number theory, and the other fields of the skill map.
+  - [ ] The generated quizzes with your own answers: forms of an answer that the app refuses and that are right, and quizzes with too little or too much time.
 
 ## After phase 5
 

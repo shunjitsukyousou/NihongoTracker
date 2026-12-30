@@ -1,3 +1,4 @@
+import type { Check } from '../quiz/checks';
 import api from './axiosConfig';
 
 /** Keep the fields equal to Server/src/quizzes.rs. */
@@ -6,6 +7,12 @@ export interface QuizCard {
   /** Each of them is right. The first one is shown. */
   answers: string[];
   note: string;
+  /** How an answer to a generated problem is compared. The cards of a deck have none. */
+  check?: Check;
+  /** The time for the question, when it is not the one of all cards. */
+  seconds?: number;
+  /** A problem that a quiz of the app made. It comes back with other numbers. */
+  generated?: boolean;
 }
 
 export interface QuizDeckFields {
@@ -25,6 +32,8 @@ export interface QuizDeck extends QuizDeckFields {
   cards: number;
   createdAt: string;
   updatedAt: string;
+  /** `app` for a quiz that comes with the app and makes its problems. The server does not know it. */
+  source?: 'app';
 }
 
 export type FullQuizDeck = Omit<QuizDeck, 'cards'> & {
@@ -47,6 +56,7 @@ export interface QuizAnswer {
   right: boolean;
   tries: number;
   seconds: number;
+  generated?: boolean;
 }
 
 export interface QuizReportInput {
@@ -61,7 +71,8 @@ export type QuizReport = QuizReportInput & { _id: string };
 
 export interface QuizMistake extends QuizCard {
   deckId: string;
-  deckTitle: string;
+  /** Null for a quiz of the app, because the server does not know it. */
+  deckTitle: string | null;
   missed: number;
   lastMissedAt: string;
 }

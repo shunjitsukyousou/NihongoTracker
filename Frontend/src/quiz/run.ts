@@ -1,7 +1,8 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
-import { isRight, type AnswerRule } from './answers';
+import { isCardRight, type AnswerRule } from './answers';
+import { makeProblems, withTitles } from './generators';
 
-/** The time for one question. */
+/** The time for one question of a card. A generated problem has a time of its own. */
 export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
@@ -40,6 +41,28 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
   return mixed.slice(0, count ?? mixed.length);
 }
 
+/** The problems of a run of generators without a number. Each quiz has at least one. */
+const MIN_PROBLEMS = 10;
+
+/** The questions of a run: the cards of own quizzes, and new problems of the quizzes of the app. */
+export function pickQuestions(cards: RunCard[], generators: string[], count: number | null, random = Math.random): RunCard[] {
+  // Without own cards, exactly the asked number, so that a short mix has each quiz equally often.
+  const wanted = count && !cards.length ? count : Math.max(count ?? 0, generators.length, MIN_PROBLEMS);
+  const picked = pickCards([...cards, ...makeProblems(generators, wanted, random)], count, random);
+  const isMix = generators.length > 1 || cards.length > 0;
+  return isMix ? withTitles(picked) : picked;
+}
+
+/** Asks the kind of the last question once more, after the question on the screen. Null before the first answer. */
+export function withAgain(run: QuizRun): QuizRun | null {
+  const place = run.answers.length;
+  const last = run.cards[place - 1];
+  if (!last) return null;
+  const made = last.generated ? makeProblems([last.deckId], 1)[0] : last;
+  const again = made && { ...made, instructions: last.instructions };
+  return again ? { ...run, cards: [...run.cards.slice(0, place + 1), again, ...run.cards.slice(place + 1)] } : null;
+}
+
 export const startRun = (
   quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'cards'>,
   now: number,
@@ -47,8 +70,13 @@ export const startRun = (
 
 export const currentCard = (run: QuizRun): RunCard | undefined => run.cards[run.answers.length];
 
+const limitOf = (card: RunCard | undefined) => (card?.seconds ? card.seconds * 1000 : QUESTION_MS);
+
+/** The time that the question on the screen has. */
+export const limitMs = (run: QuizRun) => limitOf(currentCard(run));
+
 export const questionMs = (run: QuizRun, now: number) =>
-  Math.min(QUESTION_MS, run.spentMs + (run.since === null ? 0 : Math.max(0, now - run.since)));
+  Math.min(limitMs(run), run.spentMs + (run.since === null ? 0 : Math.max(0, now - run.since)));
 
 export const pausedRun = (run: QuizRun, now: number): QuizRun =>
   run.since === null ? run : { ...run, spentMs: questionMs(run, now), since: null };
@@ -68,6 +96,7 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
     right: outcome === 'right',
     tries: run.tries,
     seconds: Math.round(questionMs(run, now) / 100) / 10,
+    ...(card.generated && { generated: true }),
   };
   return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
 }
@@ -77,7 +106,7 @@ export function answered(run: QuizRun, typed: string, now: number): { run: QuizR
   const card = currentCard(run);
   if (!card) return { run, isRight: false };
   const tried = { ...run, typed, tries: run.tries + 1 };
-  if (!isRight(typed, card.answers, run.rule)) return { run: tried, isRight: false };
+  if (!isCardRight(typed, card, run.rule)) return { run: tried, isRight: false };
   return { run: settled(tried, 'right', now), isRight: true };
 }
 
@@ -85,7 +114,8 @@ export function isOver(run: QuizRun): boolean {
   if (!currentCard(run)) return true;
   const last = run.answers.slice(-MAX_SILENT);
   // A skipped question is an answer of somebody, and it ends before its time.
-  return last.length === MAX_SILENT && last.every(({ tries, seconds }) => !tries && seconds >= QUESTION_MS / 1000);
+  const first = run.answers.length - last.length;
+  return last.length === MAX_SILENT && last.every(({ tries, seconds }, place) => !tries && seconds * 1000 >= limitOf(run.cards[first + place]));
 }
 
 /** The place of the last missed answer, or -1. An empty answer to the question of a stop is no typo. */

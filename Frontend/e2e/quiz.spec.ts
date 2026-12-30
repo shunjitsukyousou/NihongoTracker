@@ -390,6 +390,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   expect(JSON.stringify(subjects)).toContain('Math');
   await page.goto('/quiz');
   await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('button', { name: 'Add a quiz' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
   await form.getByLabel('Name').fill('triangle');
@@ -402,6 +403,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Message #math' });
   await input.fill('!quiz triangle');
   await input.press('Enter');
@@ -442,4 +444,63 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Count as right' }).click();
   await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
+});
+
+test('runs a quiz of the app that makes its problems', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  const math = page.getByRole('textbox', { name: 'Message #math' });
+  const say = async (text: string) => {
+    await math.fill(text);
+    await math.press('Enter');
+  };
+  /** The number of x in the question on the screen, as "x+3=10". */
+  const solution = async (number: string, title = '') => {
+    await expect(chat(page).getByText(`${title}输入 x。 ${number}`, { exact: true }).last()).toBeVisible();
+    const latex = await chat(page).getByRole('listitem').filter({ hasText: `${title}输入 x。 ${number}` }).last().locator('annotation').textContent();
+    const [, added, right] = /^x([+-]\d+)=(-?\d+)$/.exec(latex ?? '')!;
+    return Number(right) - Number(added);
+  };
+  await say('!quiz linear equations');
+  await expect(chat(page).getByText('I do not know equations')).toBeVisible();
+  await say('!quiz linear-add 2');
+  await say(String((await solution('1 of 2')) + 1));
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await say(`x = ${await solution('1 of 2')}`);
+  await solution('2 of 2');
+  await say('s');
+  await expect(chat(page).getByText('Report: 移项')).toBeVisible();
+  await say('!again');
+  await solution('1 of 10');
+  await say('s');
+  await solution('2 of 10');
+  await say('!again');
+  await say('s');
+  await solution('3 of 11');
+  await say('stop');
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 4 times')).toBeVisible();
+  await expect(page.getByText('移项')).toBeVisible();
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await say(String(await solution('1 of 1', '移项：')));
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A Chinese word finds a quiz, takes a Chinese answer, and a mix says what each problem asks for.
+  await say('!quiz number-sets 1');
+  await expect(chat(page).getByText('正确吗？')).toBeVisible();
+  await say('是');
+  await say('否');
+  await expect(chat(page).getByText('Report: N、Z、Q、R')).toBeVisible();
+  await math.fill('!quiz 移项');
+  await expect(page.getByRole('option', { name: /移项/ })).toBeVisible();
+  await say('!quiz linear-add+minus-square 2');
+  await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
+  await say('stop');
+
+  // The quizzes of the app are a list to open, without a menu to change them.
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await page.getByRole('button', { name: 'Open 代数' }).click();
+  await page.getByRole('button', { name: 'Open 一次方程' }).click();
+  await expect(page.getByText('New problems each time').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0);
 });

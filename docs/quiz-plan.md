@@ -1,6 +1,6 @@
 # Plan: quizzes
 
-Status: step 1 is built (2026-12-26). The other steps are open.
+Status: step 1 is built (2026-12-26), and step 8 for Math (2026-12-29). The other steps are open.
 
 ## Goal
 
@@ -28,7 +28,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
-| Question generators | Later. A generator makes a new problem each time, for example with other numbers. A command then makes the problem again, so the owner can try the same kind once more. The name of the command is open |
+| Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. `!again` asks one more of the last kind |
 | Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
 
 Defaults that were not discussed: 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
@@ -49,6 +49,26 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 5. **Achievements:** a small engine on the server, with the quiz achievements. `Server/src/achievements.rs` has the ones of the logs, and both can share their page.
 6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
 7. **Built-in decks:** when there is a list with a clear license.
-8. **Question generators:** cards that make their problem, and a command that makes the last problem again.
+8. **Question generators:** built for Math. See below for the next batches.
+
+## Question generators
+
+They come from the 148 generators of `pack-csca` (72 for Math, 76 for Physics). Those have four choices and many kinds of problem in one generator. Here the owner types the answer, and each kind of problem is a quiz.
+
+All their texts are in Chinese, as in `pack-csca`, because the owner decided it (2026-12-30): titles, instructions, questions, and rules. The names for the commands stay in English. Use the terms of Chinese school books, and take an answer in Chinese or in Latin letters (`是` or `y`).
+
+| Batch | What | State |
+| --- | --- | --- |
+| 1 | Math of `pack-csca`, split by formula, and new ones around it: 551 quizzes in 97 groups | Built (2026-12-29) |
+| 2 | Physics of `pack-csca`. Some need a picture | Open |
+| 3 | Math that `pack-csca` does not have, such as calculus and matrices | Open |
+
+- `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
+- The name gives the ID, and the reports have the ID. So never change a name.
+- A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
+- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. `expression.ts` reads the formula.
+- A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
+- The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it.
+- `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them.
 
 "Formula cards" in [later.md](later.md) can become STEM decks.

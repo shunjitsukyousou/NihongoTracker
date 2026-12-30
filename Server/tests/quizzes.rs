@@ -198,6 +198,30 @@ async fn lists_the_cards_that_the_owner_misses() {
 }
 
 #[tokio::test]
+async fn counts_a_quiz_of_the_app_as_one_mistake() {
+    let app = new_server();
+    let quiz = json!({ "_id": "3d5e0f81d652bf1c2854688b" });
+    let run = |minute: usize, answers: &[(&str, bool)]| {
+        let mut body = report(&quiz, minute, answers);
+        for answer in body["answers"].as_array_mut().unwrap() {
+            answer["generated"] = json!(true);
+        }
+        body
+    };
+    let saved = finish(&app, run(1, &[("1+2", false), ("3+4", true), ("5+6", false)])).await;
+    assert_eq!(saved["answers"][0]["generated"], true);
+    let list = get(&app, "/quiz/mistakes?channel=ja").await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    let expected = json!({
+        "deckId": quiz["_id"], "deckTitle": null, "generated": true, "question": "5+6", "answers": ["x"], "note": "",
+        "missed": 2, "lastMissedAt": saved["endedAt"],
+    });
+    assert_eq!(list[0], expected, "the last missed problem stands for its quiz");
+    finish(&app, run(2, &[("7+8", true), ("1+2", true), ("2+2", true)])).await;
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]), "other numbers of the same kind count too");
+}
+
+#[tokio::test]
 async fn leaves_out_mistakes_of_cards_that_are_gone() {
     let app = new_server();
     let made = create(&app, deck("n5")).await;

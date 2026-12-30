@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRight, romajiToKana } from './answers';
+import { isCardRight, isRight, romajiToKana } from './answers';
 
 describe('Japanese answers', () => {
   it.each([
@@ -91,4 +91,12 @@ describe('STEM answers', () => {
 it('ignores the letter case and spaces in other languages', () => {
   expect(isRight(' Guten  Tag', ['guten Tag'], 'de')).toBe(true);
   expect(isRight('esta', ['está'], 'es')).toBe(false);
+});
+
+it('takes the name of the unknown only for a generated problem', () => {
+  const card = { question: '$x+3=10$', answers: ['$7$'], note: '' };
+  expect(isCardRight('x = 7', { ...card, generated: true }, 'stem')).toBe(true);
+  expect(isCardRight('ｘ＝７', { ...card, generated: true }, 'stem')).toBe(true);
+  expect(isCardRight('x = 8', { ...card, generated: true }, 'stem')).toBe(false);
+  expect(isCardRight('x = 7', card, 'stem')).toBe(false);
 });
