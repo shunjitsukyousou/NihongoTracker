@@ -1,9 +1,8 @@
 import type { IAnkiDeck, IAnkiPending } from '../api/ankiApi';
 import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
-import type { QuickLogInitialValues } from '../components/QuickLog';
 import type { ICreateLog } from '../types';
+import type { LogValues } from './logStart';
 import { measuredMinutes } from './playTime';
-import { validateQuickLogData } from './validation';
 import { readLastLoggedVolume } from './volumes';
 
 /** Measured time that has no log yet, with the log that saves it as it is. */
@@ -23,8 +22,11 @@ export type WaitingDeck = IAnkiDeck & { pending: IAnkiPending };
 
 export const hasReviewTime = (deck: IAnkiDeck): deck is WaitingDeck => (deck.pending?.time ?? 0) > 0;
 
+/** The key of a log of a play session. Another save for the same session makes no second log. */
+export const playSessionKey = (session: IPlaySession) => `play-session:${session._id}`;
+
 /** The amounts of a play session for the log form. */
-export function sessionValues(session: IPlaySession): QuickLogInitialValues {
+export function sessionValues(session: IPlaySession): LogValues {
   const total = measuredMinutes(session.seconds);
   const time = {
     hours: Math.floor(total / 60),
@@ -45,7 +47,7 @@ export function sessionToLog(session: IPlaySession): TimeToLog | null {
   const { type: customType, hours = 0, minutes = 0, chars = 0, startedAt, endedAt, pace, lookups } = sessionValues(session);
   const name = session.media.title.contentTitleNative;
   const type = session.type === CUSTOM_PROGRAM ? customType! : session.type;
-  if (!validateQuickLogData({ type, description: name, episodes: 0, chars, pages: 0, hours, minutes }).isValid) return null;
+  if (type === 'anime' || !name.trim()) return null;
   const title =
     session.type === CUSTOM_PROGRAM
       ? { description: name, mediaTitle: name }
@@ -55,7 +57,7 @@ export function sessionToLog(session: IPlaySession): TimeToLog | null {
           volume: type === 'manga' || type === 'light-novel' ? readLastLoggedVolume(type, session.mediaId) : undefined,
         };
   return {
-    key: `play-session:${session._id}`,
+    key: playSessionKey(session),
     id: session._id,
     name,
     // The server chooses the language, as it does for the form.

@@ -25,7 +25,17 @@
       "After a STEM mistake with the reason Concept, the app shows which needs of the skill are not solid.",
       "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only.",
       "The activity chart of a title fits the time that you spent on it: days for a short one, weeks or months for a long one. Press a week or a month to see its days.",
-      "The activity chart also shows characters, episodes, and pages, your progress toward the length of the title, and the breaks. A reread has another color."
+      "The activity chart also shows characters, episodes, and pages, your progress toward the length of the title, and the breaks. A reread has another color.",
+      "Quick Log is gone. Its buttons now open the log page with the title or the measured time filled in, and you come back after the save: in your list, on the page of a title, in the search (Shift+Enter too), in Continue, for Anki, for tracked programs, and for the session timer.",
+      "All your goals with a target date can show, not only the first three, and inactive goals have a list of their own.",
+      "The log button of Continue knows the length of an episode, the runtime, and the volumes of the title.",
+      "A log with an unknown date no longer counts as a recent one, for your reading speed, your comfort, the titles in progress, and the last log of a title.",
+      "The volume of a series with a number in its name, such as 3月のライオン, is found.",
+      "A time that you type on the log page stays when it differs from the time of the episodes.",
+      "A weekly goal can be as big in the edit as in the form for a new one.",
+      "\"This week\" starts on your first day of the week also in the quick periods of a goal and in the filters of the logs.",
+      "The share image shows the days that you chose, also west of UTC.",
+      "\"Before\" of a personal record shows the record that it beat."
     ]
   },
   {

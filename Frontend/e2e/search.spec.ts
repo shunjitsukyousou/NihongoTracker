@@ -45,14 +45,14 @@ test('starts with the last type of the search', async ({ page }) => {
   await expect(type).toHaveText('Manga');
 });
 
-test('logs a title from the search, and stays on the page', async ({ page, request }) => {
+test('logs a title from the search, and goes back to the page', async ({ page, request }) => {
   const short = { contentTitleNative: '猫の話', episodeDuration: 12 };
   await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: short });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
   const count = async () => (await (await request.get('/api/users/learner/logs')).json()).length;
   await page.goto('/check-up');
   const search = page.getByPlaceholder('Search media...');
-  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Quick Log' }) });
+  const name = page.getByPlaceholder('Search for media...');
   const find = async (text: string, title = text) => {
     await expect(async () => {
       if (!(await search.isVisible())) await page.keyboard.press('Control+k');
@@ -65,12 +65,14 @@ test('logs a title from the search, and stays on the page', async ({ page, reque
   // The button works with a click, and with Enter when it has the focus.
   await find('猫の本');
   await page.getByRole('button', { name: 'Log 猫の本' }).click();
-  await expect(form.getByPlaceholder('Description')).toHaveValue('猫の本');
-  await form.getByRole('button', { name: '✕' }).click();
+  await expect(name).toHaveValue('猫の本');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/check-up$/);
   await find('猫の', '猫の本');
   await page.getByRole('button', { name: 'Log 猫の本' }).press('Enter');
-  await expect(form).toBeVisible();
-  await form.getByRole('button', { name: '✕' }).click();
+  await expect(name).toHaveValue('猫の本');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/check-up$/);
 
   // Enter in the search still opens the page.
   await find('猫の本');
@@ -82,17 +84,23 @@ test('logs a title from the search, and stays on the page', async ({ page, reque
   await find('猫の話');
   await search.press('Shift+Enter');
   await expect(search).toHaveCount(0);
-  const episodes = form.getByPlaceholder('Number of episodes');
+  const episodes = page.getByPlaceholder('Number of episodes');
   await expect(episodes).toBeFocused();
   await page.keyboard.type('2');
-  await expect(form.getByText('Total time: 0h 24m')).toBeVisible();
+  await expect(page.getByText('Auto-calculated time: 0h 24m')).toBeVisible();
 
   // A second search keeps the draft.
   await find('猫の', '猫の話');
   await page.keyboard.press('Escape');
   await expect(episodes).toHaveValue('2');
+
+  // Another title asks before it replaces the draft.
+  await find('猫の本');
+  await page.getByRole('button', { name: 'Log 猫の本' }).click();
+  const question = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' });
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(episodes).toHaveValue('2');
   await episodes.press('Enter');
-  await expect(form).toHaveCount(0);
   await expect.poll(count).toBe(3);
   const [log] = await (await request.get('/api/users/learner/logs')).json();
   expect(log).toMatchObject({ type: 'anime', mediaId: '7', episodes: 2, time: 24 });

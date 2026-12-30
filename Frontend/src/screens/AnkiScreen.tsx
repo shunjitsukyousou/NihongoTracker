@@ -9,7 +9,6 @@ import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
 import AnkiWordsModal from '../components/anki/AnkiWordsModal';
-import AnkiLogModal from '../components/anki/AnkiLogModal';
 import {
   attachAnkiDeckFn,
   detachAnkiDeckFn,
@@ -19,10 +18,12 @@ import {
   type IAnkiPending,
 } from '../api/ankiApi';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
+import { useOpenLog } from '../hooks/useLogStart';
 import { useTimezone } from '../hooks/useTimezone';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
 import { languageName } from '../utils/immersionLanguages';
+import { ankiStart } from '../utils/logStart';
 import { formatPlayTime } from '../utils/playTime';
 import { plural } from '../utils/plural';
 
@@ -47,7 +48,7 @@ export default function AnkiScreen() {
   const [language, setLanguage] = useState('');
   const [countToday, setCountToday] = useState(true);
   const [choosingWords, setChoosingWords] = useState<IAnkiDeck | null>(null);
-  const [logging, setLogging] = useState<IAnkiDeck | null>(null);
+  const openLog = useOpenLog();
 
   const overview = useQuery({
     queryKey: QUERY_KEY,
@@ -236,7 +237,7 @@ export default function AnkiScreen() {
                           </option>
                         ))}
                       </DropdownSelect>
-                      <Button size="sm" variant="primary" onClick={() => setLogging(deck)}>
+                      <Button size="sm" variant="primary" onClick={() => openLog(ankiStart(deck))}>
                         <NotebookPen className="size-4" />
                         Log
                       </Button>
@@ -280,7 +281,6 @@ export default function AnkiScreen() {
       )}
 
       {choosingWords && <AnkiWordsModal deck={choosingWords} onClose={() => setChoosingWords(null)} />}
-      {logging && <AnkiLogModal deck={logging} onClose={() => setLogging(null)} />}
     </PageContainer>
   );
 }
