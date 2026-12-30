@@ -28,7 +28,6 @@ import UserAvatar from '../UserAvatar';
 import Field from '../ui/Field';
 import UnsavedChangesGuard from '../UnsavedChangesGuard';
 import type { IUserCustomization } from '../../types';
-import { displayNameOf } from '../../utils/displayName';
 
 const AVATAR_FRAME_LABELS = {
   none: 'None',
@@ -227,7 +226,7 @@ export default function CustomizationSettings() {
                 <div className="pb-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                      {displayNameOf(user)}
+                      {user?.username}
                     </span>
                     {equippedTitleName && (
                       <span className="badge badge-outline badge-sm border-white/40 bg-black/30 text-white backdrop-blur-sm">

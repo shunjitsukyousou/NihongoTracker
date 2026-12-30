@@ -229,8 +229,7 @@
     "notFound": "User not found",
     "usernameInvalid": "Username can only contain letters, numbers and underscores",
     "usernameLength": "Your username must be between 1 and 20 characters",
-    "usernameTaken": "That username is already taken",
-    "displayNameTooLong": "Display name must be 32 characters or less"
+    "usernameTaken": "That username is already taken"
   },
   "insights": {
     "invalidPeriod": "Choose two valid periods of at most two years",
