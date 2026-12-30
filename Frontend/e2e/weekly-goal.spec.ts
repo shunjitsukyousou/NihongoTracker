@@ -12,5 +12,5 @@ test('edits a weekly goal above the limit of one day', async ({ page, request })
   await expect(target).toHaveValue('');
   await target.fill('160000');
   await form.locator('button:has(.lucide-save)').click();
-  await expect(form).toContainText('Target: 160,000 characters');
+  await expect(form).toContainText('Target: 160,000 chars');
 });
