@@ -15,12 +15,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   importLogFileFn,
   updateUserFn,
-  listApiKeysFn,
-  generateApiKeyFn,
-  deleteApiKeyFn,
   updateProfileLayoutFn,
-  type IApiKey,
-  type ICreatedApiKey,
 } from '../api/trackerApi';
 import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
@@ -54,7 +49,6 @@ import ImageCropDialog, {
 } from '../components/ImageCropDialog';
 import { getUserTimezone } from '../utils/timezone';
 import { getApiErrorMessage } from '../utils/apiError';
-import { confirmDialog } from '../utils/confirmDialog';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from '../components/ui/MarkdownContent';
 import { MentionButton } from '../components/mentions/MentionPicker';
@@ -83,11 +77,8 @@ import {
   HelpCircle,
   ListChecks,
   Undo2,
-  Key,
-  Copy,
   Check,
   Trash2,
-  Plus,
   Eye,
   SplitSquareHorizontal,
   LayoutList,
@@ -357,12 +348,6 @@ function SettingsScreen() {
   );
   const [edited, setEdited] = useState(false);
   const [computerEdited, setComputerEdited] = useState(false);
-  const [apiKeys, setApiKeys] = useState<IApiKey[]>([]);
-  const [apiKeyName, setApiKeyName] = useState('');
-  const [newlyCreatedKey, setNewlyCreatedKey] = useState<ICreatedApiKey | null>(
-    null,
-  );
-  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [username, setUsername] = useState(user?.username || '');
   const aboutRef = useRef(user?.about || '');
   const [aboutPreviewText, setAboutPreviewText] = useState(user?.about || '');
@@ -745,54 +730,6 @@ function SettingsScreen() {
       }
     },
   });
-
-  const { mutate: fetchApiKeys, isPending: isLoadingApiKeys } = useMutation({
-    mutationFn: listApiKeysFn,
-    onSuccess: (data) => {
-      setApiKeys(data);
-    },
-  });
-
-  const { mutate: generateApiKey, isPending: isGeneratingKey } = useMutation({
-    mutationFn: generateApiKeyFn,
-    onSuccess: (data) => {
-      setNewlyCreatedKey(data);
-      setApiKeyName('');
-      fetchApiKeys();
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(
-          error.response?.data.message || 'Failed to create API key',
-        );
-      } else {
-        toast.error('Failed to create API key');
-      }
-    },
-  });
-
-  const { mutate: deleteApiKey, isPending: isDeletingKey } = useMutation({
-    mutationFn: deleteApiKeyFn,
-    onSuccess: () => {
-      toast.success('API key revoked');
-      fetchApiKeys();
-    },
-    onError: (error) => {
-      if (error instanceof AxiosError) {
-        toast.error(
-          error.response?.data.message || 'Failed to revoke API key',
-        );
-      } else {
-        toast.error('Failed to revoke API key');
-      }
-    },
-  });
-
-  // Fetch API keys on mount
-  useEffect(() => {
-    fetchApiKeys();
-
-  }, [fetchApiKeys]);
 
   async function handleFileImport(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -2081,168 +2018,6 @@ function SettingsScreen() {
                       <ExportSection username={user?.username} />
                       <BackupSection />
                       <SyncSection />
-                      <div className="divider"></div>
-
-                      <div>
-                        <h3 className="font-semibold mb-1 text-base-content flex items-center gap-2">
-                          <Key className="h-4 w-4" />
-                          API Keys
-                        </h3>
-                        <p className="text-base-content/70 text-sm mb-3">
-                          Generate API keys to interact with the NihongoTracker API programmatically.
-                        </p>
-
-                        <div className="flex gap-2 mb-4">
-                          <input
-                            type="text"
-                            className="input focus:input-primary transition-colors flex-1"
-                            placeholder="Key name (e.g. My Script)"
-                            value={apiKeyName}
-                            maxLength={100}
-                            onChange={(e) => setApiKeyName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && apiKeyName.trim()) {
-                                generateApiKey({ name: apiKeyName.trim() });
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            disabled={!apiKeyName.trim() || isGeneratingKey}
-                            onClick={() =>
-                              generateApiKey({ name: apiKeyName.trim() })
-                            }
-                          >
-                            {isGeneratingKey ? (
-                              <Spinner size="sm" />
-                            ) : (
-                              <Plus className="h-4 w-4" />
-                            )}
-                            Generate
-                          </button>
-                        </div>
-
-                        {newlyCreatedKey && (
-                          <div className="alert alert-success mb-4 max-w-full overflow-hidden">
-                            <div className="w-full min-w-0 space-y-2">
-                              <p className="font-semibold text-sm leading-snug">
-                                Key created, copy it now, it won&apos;t be shown
-                                again!
-                              </p>
-
-                              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-w-0">
-                                <div className="min-w-0">
-                                  <code className="block w-full text-xs bg-success-content/10 rounded px-2 py-2 overflow-x-auto whitespace-nowrap select-all">
-                                    {newlyCreatedKey.key}
-                                  </code>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm shrink-0"
-                                  onClick={() => {
-                                    void navigator.clipboard.writeText(
-                                      newlyCreatedKey.key,
-                                    );
-                                    setCopiedKeyId('new');
-                                    setTimeout(
-                                      () => setCopiedKeyId(null),
-                                      2000,
-                                    );
-                                  }}
-                                >
-                                  {copiedKeyId === 'new' ? (
-                                    <Check className="h-4 w-4 text-success" />
-                                  ) : (
-                                    <Copy className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-
-                              <div className="flex justify-end">
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-xs"
-                                  onClick={() => setNewlyCreatedKey(null)}
-                                >
-                                  Dismiss
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {isLoadingApiKeys ? (
-                          <div className="flex justify-center py-4">
-                            <Spinner size="md" />
-                          </div>
-                        ) : apiKeys.length === 0 ? (
-                          <p className="text-base-content/70 text-sm text-center py-4">
-                            No API keys yet.
-                          </p>
-                        ) : (
-                          <div className="space-y-2">
-                            {apiKeys.map((key) => (
-                              <div
-                                key={key._id}
-                                className="flex items-center gap-3 p-3 surface-muted"
-                              >
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-medium text-sm truncate">
-                                    {key.name}
-                                  </p>
-                                  <p className="text-xs text-base-content/70 font-mono">
-                                    {key.keyPrefix}••••••••
-                                  </p>
-                                  <p className="text-xs text-base-content/70 mt-0.5">
-                                    Created{' '}
-                                    {new Date(
-                                      key.createdAt,
-                                    ).toLocaleDateString()}
-                                    {key.lastUsedAt && (
-                                      <>
-                                        {' '}
-                                        · Last used{' '}
-                                        {new Date(
-                                          key.lastUsedAt,
-                                        ).toLocaleDateString()}
-                                      </>
-                                    )}
-                                    {key.expiresAt && (
-                                      <>
-                                        {' '}
-                                        · Expires{' '}
-                                        {new Date(
-                                          key.expiresAt,
-                                        ).toLocaleDateString()}
-                                      </>
-                                    )}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm text-error hover:bg-error/10"
-                                  disabled={isDeletingKey}
-                                  onClick={async () => {
-                                    const confirmed = await confirmDialog(
-                                      `Revoke the key "${key.name}"? Apps that use it stop working at once.`,
-                                      {
-                                        destructive: true,
-                                        confirmLabel: 'Revoke key',
-                                      },
-                                    );
-                                    if (confirmed) deleteApiKey(key._id);
-                                  }}
-                                  title="Revoke key"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
                     </div>
                   </div>
                 </div>

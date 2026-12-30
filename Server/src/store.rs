@@ -19,7 +19,7 @@ use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -77,8 +77,8 @@ pub const LAST_SENT: &str = "lastSent";
 const OWNER_PARTS: [&str; 2] = ["/settings", "/settings/insightsDigest"];
 
 /// Kinds of documents that older versions kept. `anilist` held the AniList link with its access
-/// token. The others held likes, comments, ignored programs, and reviews.
-const RETIRED_KINDS: [&str; 6] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram", "review"];
+/// token. The others held likes, comments, ignored programs, reviews, and API keys.
+const RETIRED_KINDS: [&str; 7] = ["anilist", "reaction", "comment", "listComment", "ignoredProgram", "review", "apiKey"];
 
 /// Removes the data of removed features, so the app and its backups do not keep it. `read_all`
 /// reads only known kinds, so without this step the rows stay in the file. Only a migration and a
@@ -135,8 +135,6 @@ pub enum Kind {
     Phone,
     /// Tells that phones can connect. It exists only while the user allows this.
     PhoneAccess,
-    /// A key for other programs, with the hash of the key.
-    ApiKey,
     /// A program on this computer that opens a title. Its ID is `<type>:<contentId>`.
     Program,
     /// The time that a program had the focus, before the user logs it or discards it.
@@ -171,14 +169,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 30] = [
+    const ALL: [Kind; 29] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
-        Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::ApiKey, Kind::Program,
+        Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
     ];
 
-    /// Tells whether the sync sends this kind to the other computers. Phones, keys, programs, play
+    /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
     /// sessions, texthooker sessions, notifications, and deleted logs belong to one computer. Each computer
     /// reads the makers of the titles itself, and tells about releases itself.
     pub fn syncs(self) -> bool {
@@ -187,7 +185,6 @@ impl Kind {
             Kind::TextSession
                 | Kind::Phone
                 | Kind::PhoneAccess
-                | Kind::ApiKey
                 | Kind::Program
                 | Kind::PlaySession
                 | Kind::DetectedGame
@@ -218,7 +215,6 @@ impl Kind {
             Kind::TextSession => "textSession",
             Kind::Phone => "phone",
             Kind::PhoneAccess => "phoneAccess",
-            Kind::ApiKey => "apiKey",
             Kind::Program => "program",
             Kind::PlaySession => "playSession",
             Kind::DetectedGame => "detectedGame",
@@ -416,13 +412,15 @@ impl Store {
                 tx.execute_batch(SYNC_SCHEMA)?;
             }
             if version < 4 {
-                remove_retired(&tx)?;
                 // Older versions marked files as read when they skipped records of newer versions.
                 // The stamps make a second read safe.
                 tx.execute("DELETE FROM sync_info WHERE substr(key, 1, 8) = 'applied:'", [])?;
             }
-            // The step to 7 needs the whole store, so it sets its version after it.
-            tx.pragma_update(None, "user_version", 6)?;
+            if version < 8 {
+                remove_retired(&tx)?;
+            }
+            // The step to 7 needs the whole store, so the last version comes after it.
+            tx.pragma_update(None, "user_version", version.max(6))?;
             tx.commit()?;
         }
         // An update starts the program again, so this version may know the records that the last
@@ -445,7 +443,9 @@ impl Store {
         }
         if version < 7 {
             store.convert_anki_logs()?;
-            store.db.pragma_update(None, "user_version", 7)?;
+        }
+        if version < SCHEMA_VERSION {
+            store.db.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         Ok(store)
     }
@@ -1250,6 +1250,21 @@ mod tests {
         let entry = serde_json::json!({ "t": "doc", "kind": "reaction", "id": "b", "s": "2-d", "b": {} });
         assert_eq!(store.apply_remote(&[entry]).unwrap(), 0, "an older computer can still send likes");
         assert!(store.db.query_row("SELECT 1 FROM documents WHERE kind = 'reaction'", [], |_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn removes_the_api_keys_of_the_last_version() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(&format!("{SCHEMA}{LINES_SCHEMA}{SYNC_SCHEMA}")).unwrap();
+        db.pragma_update(None, "user_version", 7).unwrap();
+        db.execute("INSERT INTO documents (kind, id, body) VALUES ('apiKey', 'k', '{}'), ('tag', 't', '{}')", []).unwrap();
+        db.execute("INSERT INTO sync_info VALUES ('applied:x', 'yes')", []).unwrap();
+        let store = Store::load(db, Cache::in_memory()).unwrap();
+        let kinds: String = store.db.query_row("SELECT group_concat(kind) FROM documents", [], |row| row.get(0)).unwrap();
+        assert_eq!(kinds, "tag");
+        assert!(store.sync_info("applied:x").is_some(), "the sync does not read all files again");
+        let version: i64 = store.db.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
     }
 
     #[test]
