@@ -259,6 +259,48 @@ async fn counts_finished_titles_for_goals() {
 }
 
 #[tokio::test]
+async fn a_title_completed_by_hand_stays_completed() {
+    let media = json!({ "contentId": "1", "episodes": 12, "title": { "contentTitleNative": "猫" } });
+    let watch = |episodes: i64| json!({ "type": "anime", "mediaId": "1", "episodes": episodes, "mediaData": media });
+    let id = |log: &Value| log["_id"].as_str().unwrap().to_string();
+    let state = |app: &axum::Router| {
+        let app = app.clone();
+        async move {
+            let title = get(&app, "/users/learner/immersionlist").await["anime"][0].clone();
+            (title["mediaStatus"].clone(), title["completedAt"].clone())
+        }
+    };
+    let date = "2026-05-01T10:00:00.000Z";
+    let by_hand = json!({ "type": "anime", "mediaId": "1", "status": "completed", "completedAt": date });
+    let kept = (json!("completed"), json!(date));
+
+    // The logs have fewer episodes than the title.
+    let app = new_server();
+    let first = add(&app, watch(9)).await;
+    call(&app, "POST", "/users/media/status", by_hand.clone()).await;
+    call(&app, "PATCH", &format!("/logs/{}", id(&first)), json!({ "description": "a typo" })).await;
+    assert_eq!(state(&app).await, kept, "after an edit");
+    let second = add(&app, watch(3)).await;
+    assert_eq!(state(&app).await, kept, "after a new log");
+    call(&app, "DELETE", &format!("/logs/{}", id(&second)), json!({})).await;
+    assert_eq!(state(&app).await, kept, "after a delete");
+
+    // A repeat that the owner cancels gives the finished title back as it was.
+    call(&app, "POST", "/users/media/anime/1/repeat", json!({})).await;
+    assert_eq!(call(&app, "DELETE", "/users/media/anime/1/repeat", json!({})).await.0, 200);
+    call(&app, "DELETE", &format!("/logs/{}", id(&first)), json!({})).await;
+    assert_eq!(state(&app).await, kept);
+
+    // The logs completed this title, so they can open it again.
+    let app = new_server();
+    add(&app, watch(9)).await;
+    let last = add(&app, watch(3)).await;
+    assert_eq!(state(&app).await.0, "completed");
+    call(&app, "DELETE", &format!("/logs/{}", id(&last)), json!({})).await;
+    assert_eq!(state(&app).await, (json!("in_progress"), Value::Null));
+}
+
+#[tokio::test]
 async fn waits_for_the_next_title_before_a_goal_is_behind() {
     let app = new_server();
     let day = |offset: i64| (Utc::now() + Duration::days(offset)).date_naive().to_string();
