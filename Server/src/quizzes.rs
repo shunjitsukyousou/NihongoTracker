@@ -252,11 +252,15 @@ fn read_answer(answer: &Value) -> Option<Value> {
     let deck = answer["deckId"].as_str().filter(|id| is_id(id))?;
     let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
-    Some(json!({
+    let mut saved = json!({
         "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_TEXT)?,
         "note": read_text(&answer["note"], MAX_TEXT)?, "typed": read_text(&answer["typed"], MAX_TEXT)?,
         "right": answer["right"].as_bool()?, "tries": answer["tries"].as_u64()?, "seconds": seconds,
-    }))
+    });
+    if answer["generated"] == true {
+        saved["generated"] = json!(true);
+    }
+    Some(saved)
 }
 
 fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
@@ -323,34 +327,48 @@ pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
 }
 
 /// The cards that the owner missed and did not learn since, the most missed first. A card that its
-/// deck no longer has is left out.
+/// deck no longer has is left out. A generated problem never comes back with the same numbers, so its
+/// quiz counts as one card, with the last missed problem. Only the page knows the quizzes of the app.
 pub fn mistakes(store: &Store, channel: &str) -> Value {
     #[derive(Default)]
     struct Score<'a> {
         missed: usize,
         right_in_a_row: usize,
         last_missed: Option<&'a str>,
+        problem: Option<&'a Value>,
     }
     let mut scores: HashMap<(&str, &str), Score> = HashMap::new();
     for report in reports_of(store, channel).into_iter().rev() {
         for answer in report["answers"].as_array().into_iter().flatten() {
             let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
-            let score = scores.entry((deck, question)).or_default();
+            let is_generated = answer["generated"] == true;
+            let score = scores.entry((deck, if is_generated { "" } else { question })).or_default();
             if answer["right"] == true {
                 score.right_in_a_row += 1;
             } else {
                 score.missed += 1;
                 score.right_in_a_row = 0;
                 score.last_missed = report["endedAt"].as_str();
+                score.problem = is_generated.then_some(answer);
             }
         }
     }
-    let mut found = Vec::new();
+    let is_open = |score: &Score| score.missed > 0 && score.right_in_a_row < LEARNED;
+    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _), score)| {
+        let problem = score.problem?;
+        Some(json!({
+            "deckId": deck, "deckTitle": null, "generated": true, "question": problem["question"], "answers": [problem["answer"]],
+            "note": problem["note"], "missed": score.missed, "lastMissedAt": score.last_missed,
+        }))
+    });
+    let mut found: Vec<Value> = generated.collect();
+    // The scores have no order of their own.
+    found.sort_by_key(|mistake| mistake["deckId"].as_str().map(String::from));
     for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == channel) {
         let id = deck["_id"].as_str().unwrap_or_default();
         for card in deck["cards"].as_array().into_iter().flatten() {
             let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
-            let Some(score) = score.filter(|score| score.missed > 0 && score.right_in_a_row < LEARNED) else { continue };
+            let Some(score) = score.filter(|score| is_open(score)) else { continue };
             let mut mistake = card.clone();
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();

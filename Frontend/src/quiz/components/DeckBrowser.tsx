@@ -1,8 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import { plural } from '../../utils/plural';
-import { cardCount, isWithin, nodesAbove, pathText, searchDecks, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
+import { isWithin, mixText, nodesAbove, pathText, searchDecks, sizeText, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
 
 interface DeckBrowserProps {
   index: DeckIndex;
@@ -85,7 +84,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
               {place.deck.title}
             </span>
           </nav>
-          <span className="shrink-0 text-xs text-base-content/70">{cardCount(place.cards)}</span>
+          <span className="shrink-0 text-xs text-base-content/70">{sizeText(place)}</span>
           {startButton(place)}
           {renderMenu?.(place)}
         </div>
@@ -95,17 +94,16 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
       )}
       <ul className="divide-y divide-base-content/10">
         {shown.map((node) => {
-          const { deck, children, cards, quizzes } = node;
+          const { deck, children } = node;
           const isOwn = mix.some((other) => other.deck._id === deck._id);
           const isCovered = !isOwn && mix.some((other) => isWithin(node, other.deck._id));
           const path = isSearch ? pathText(nodesAbove(node)) : '';
-          const count = quizzes ? `${cardCount(cards)} in ${quizzes.toLocaleString()} ${plural(quizzes, 'quiz', 'quizzes')}` : cardCount(cards);
           const text = (
             <span className="min-w-0 flex-1">
               <span className="block break-words">{deck.title}</span>
               <span className="block text-xs break-words text-base-content/70">
                 {path && `${path}, `}
-                {count}
+                {sizeText(node)}
               </span>
             </span>
           );
@@ -200,7 +198,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
             <Button size="sm" appearance="ghost" onClick={() => setMixIds([])}>
               Clear
             </Button>
-            <span className="text-sm text-base-content/70">{cardCount(mix.reduce((sum, { cards }) => sum + cards, 0))}</span>
+            <span className="text-sm text-base-content/70">{mixText(mix)}</span>
           </div>
         </section>
       )}

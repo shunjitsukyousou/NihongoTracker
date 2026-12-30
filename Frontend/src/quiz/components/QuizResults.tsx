@@ -22,6 +22,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import type { QuizChannel } from '../channels';
+import { readMistakes } from '../generators';
 import { rightCount, totalSeconds } from '../run';
 import CardContent from './CardContent';
 
@@ -144,7 +145,7 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
   });
   if (query.isPending) return <PageLoader />;
   if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
-  const mistakes = query.data;
+  const mistakes = readMistakes(query.data);
   return (
     <section className={PLACE}>
       <div className="flex items-center justify-between gap-3">

@@ -1,4 +1,4 @@
-import { cardCount, nodesAbove, pathText } from '../deckTree';
+import { nodesAbove, pathText, sizeText } from '../deckTree';
 import type { useSuggestions } from '../useSuggestions';
 
 interface DeckSuggestionsProps {
@@ -30,7 +30,7 @@ export default function DeckSuggestions({ id, list, className = '' }: DeckSugges
           >
             <span className="shrink-0">{node.deck.title}</span>
             <span className="min-w-0 flex-1 truncate text-sm text-base-content/70">{path}</span>
-            <span className="shrink-0 text-xs text-base-content/70">{cardCount(node.cards)}</span>
+            <span className="shrink-0 text-xs text-base-content/70">{sizeText(node)}</span>
           </li>
         );
       })}

@@ -6,17 +6,19 @@ import {
   getQuizCardsFn,
   getQuizMistakesFn,
   quizKeys,
-  type QuizDeck,
   type QuizReportInput,
 } from '../api/quizApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import { newOperationId } from '../utils/operationId';
-import { isRight } from './answers';
+import { isCardRight } from './answers';
 import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder } from './commands';
-import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type RunCard } from './run';
+import type { DeckIndex, DeckNode } from './deckTree';
+import { makeProblem, readMistakes } from './generators';
+import { currentCard, limitMs, pickCards, pickQuestions, questionMs, startRun, type RunCard } from './run';
 import {
   answerQuestion,
+  askAgain,
   beginRun,
   countLastAsRight,
   endQuestion,
@@ -31,8 +33,8 @@ import {
 const MAX_TITLE = 60;
 
 /** The title of a mix, such as "Square + Circle". */
-function mixTitle(decks: QuizDeck[]) {
-  const title = decks.map((deck) => deck.title).join(' + ');
+function mixTitle(nodes: DeckNode[]) {
+  const title = nodes.map(({ deck }) => deck.title).join(' + ');
   return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 3)}...` : title;
 }
 
@@ -50,14 +52,15 @@ function usePageVisible() {
 
 interface ChatOptions {
   channel: QuizChannel;
-  decks: QuizDeck[];
+  /** The quizzes of the channel. */
+  index: DeckIndex;
   /** Whether the chat is the open tab. */
   isOpen: boolean;
   onOpen: (tab: 'reports' | 'mistakes') => void;
 }
 
 /** The chat of one channel: what the owner sends, and what the bot does with it. */
-export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
+export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
   const queryClient = useQueryClient();
   const messages = useQuizStore((state) => state.chats[channel.id]) ?? NO_MESSAGES;
   const anyRun = useQuizStore((state) => state.run);
@@ -75,7 +78,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
 
   useEffect(() => {
     if (!run || run.since === null) return undefined;
-    const timer = window.setTimeout(() => endQuestion('timeout'), QUESTION_MS - questionMs(run, Date.now()));
+    const timer = window.setTimeout(() => endQuestion('timeout'), limitMs(run) - questionMs(run, Date.now()));
     return () => window.clearTimeout(timer);
   }, [run]);
 
@@ -119,8 +122,8 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
   const start = async (names: string[], count: number | null) => {
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
     const isMistakes = names.length === 1 && names[0] === MISTAKES;
-    const chosen = names.flatMap((name) => decks.filter((deck) => deck.channel === channel.id && deck.name === name));
-    const unknown = names.find((name) => !chosen.some((deck) => deck.name === name));
+    const chosen = names.flatMap((name) => [...index.byId.values()].filter(({ deck }) => deck.name === name));
+    const unknown = names.find((name) => !chosen.some(({ deck }) => deck.name === name));
     if (unknown && !isMistakes) {
       if (unknown === MISTAKES) return note('The mistakes cannot be part of a mix. Type !quiz mistakes for them.');
       return note(`#${channel.name} has no quiz with the name ${unknown}. Type !quiz for the list.`);
@@ -130,13 +133,17 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       const title = isMistakes ? `Mistakes in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       let cards: RunCard[];
       if (!isMistakes) {
-        cards = pickCards(await getQuizCardsFn(chosen.map(({ _id }) => _id)), count);
+        // A quiz of the app is not on the server.
+        const own = chosen.filter(({ deck }) => !deck.source).map(({ deck }) => deck._id);
+        const saved = own.length ? await getQuizCardsFn(own) : [];
+        cards = pickQuestions(saved, [...new Set(chosen.flatMap(({ generators }) => generators))], count);
         if (!cards.length) return note(`${title} has no cards yet.`);
       } else {
         // The list has the most missed cards first, so the number takes them before the mix.
-        const missed = await getQuizMistakesFn(channel.id);
+        const missed = readMistakes(await getQuizMistakesFn(channel.id));
         cards = pickCards(missed.slice(0, count ?? missed.length), null).map(
-          ({ question, answers, note: text, deckId }) => ({ question, answers, note: text, deckId }),
+          ({ question, answers, note: text, deckId, generated }) =>
+            (generated && makeProblem(deckId)) || { question, answers, note: text, deckId },
         );
         if (!cards.length) return note(`No mistakes in #${channel.name}.`);
       }
@@ -160,13 +167,20 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     return undefined;
   };
 
+  const again = () => {
+    if (run) return askAgain() ? note('One more of this kind comes after this question.') : note('Answer a question first.');
+    const last = [...messages].reverse().find(({ kind }) => kind === 'question');
+    const node = last?.kind === 'question' ? index.byId.get(last.deckId) : undefined;
+    return node ? void start([node.deck.name], null) : note('No question to ask again.');
+  };
+
   const send = (input: string) => {
     const text = input.trim();
     if (!text) return;
     const card = run && currentCard(run);
     if (run && card) {
       // An order can also be the answer, as s for seconds.
-      if (isRight(text, card.answers, run.rule)) return answerQuestion(text);
+      if (isCardRight(text, card, run.rule)) return answerQuestion(text);
       const order = readOrder(text);
       if (order) say(channel.id, { kind: 'user', text });
       if (order === 'skip') return endQuestion('skipped');
@@ -181,8 +195,9 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     say(channel.id, { kind: 'user', text });
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
     if (command.kind === 'right') return countAsRight();
+    if (command.kind === 'again') return again();
     if (command.kind === 'start') return void start(command.names, command.count);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !again, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 

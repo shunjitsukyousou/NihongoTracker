@@ -158,6 +158,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `POST /api/quiz/reports` takes an `Idempotency-Key`, so a repeated save gives the same report.
   - `PATCH /api/quiz/reports/{id}` with `right` counts the answers at these places as right, for a typo. It is the only change that a report can have.
   - `GET /api/quiz/mistakes` counts the missed cards from all reports of a channel each time. A card leaves the list after three right answers in a row, or when its deck no longer has its question.
+  - The quizzes that make their problems are only in the page (`Frontend/src/quiz/generators/`). An answer to one has `generated`. The mistakes count such a quiz as one card, with the last missed problem and without a title.
 - `anki.rs` attaches Anki decks to languages (`/api/anki`). AnkiConnect, an add-on of Anki, gives the decks and their reviews. The server asks it, so the phone and the browser need no access to Anki and CORS does not apply.
   - A deck keeps `loggedUntil`, the ID of the newest review that a log or a skip covers. Anki review IDs are times in milliseconds, so a new deck starts at now, or at the start of the day with "Count today's reviews".
   - Only the reviews of the current day of the owner count. An older `loggedUntil` reads as the start of the day, so the reviews of an earlier day without a log never come back.
