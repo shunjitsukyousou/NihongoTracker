@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { toPng } from 'html-to-image';
 import { toast } from 'react-toastify';
 import { Download, Share2 } from 'lucide-react';
@@ -57,7 +57,13 @@ export default function WrappedScreen() {
   const chosenLanguage = useStatsLanguage();
   // The numbers of both sides together count all languages.
   const statsLanguage = scope === 'both' ? undefined : chosenLanguage;
-  const options = { staleTime: 5 * 60_000, retry: false, meta: { silentError: true } };
+  // The data of the period before keeps the choices on the page, and the focus in them, while the next one loads.
+  const options = {
+    staleTime: 5 * 60_000,
+    retry: false,
+    meta: { silentError: true },
+    placeholderData: keepPreviousData,
+  };
   const languages = useQuery({
     ...options,
     queryKey: ['wrapped', username, yearParam ?? 'current', monthParam ?? 'year', statsLanguage],
@@ -81,7 +87,11 @@ export default function WrappedScreen() {
     : { languages: [languages], stem: [stem], both: [both, languages, stem] }[scope];
 
   const shown = queries[0].data;
-  const period = { year: shown?.year ?? Number(today.slice(0, 4)), month: shown?.month ?? null };
+  const isLoading = queries.some((query) => !query.data || query.isPlaceholderData);
+  const period =
+    shown && !queries[0].isPlaceholderData
+      ? { year: shown.year, month: shown.month ?? null }
+      : { year: yearParam ?? Number(today.slice(0, 4)), month: monthParam ?? null };
   const years = shown?.availableYears ?? [];
   const texts = TEXTS[scope];
   const summaryFile = `${texts.file}-${period.month === null ? 'wrapped' : 'recap'}`;
@@ -185,65 +195,65 @@ export default function WrappedScreen() {
             </div>
           )}
         </div>
+        {shown && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-2">
+              <DropdownSelect
+                className="select select-sm w-28"
+                value={String(period.year)}
+                onChange={(event) => showPeriod(Number(event.target.value), period.month)}
+                aria-label="Year"
+              >
+                {years.map((other) => (
+                  <option key={other} value={other}>
+                    {other}
+                  </option>
+                ))}
+              </DropdownSelect>
+              <DropdownSelect
+                className="select select-sm w-36"
+                value={String(period.month ?? '')}
+                onChange={(event) => showPeriod(period.year, Number(event.target.value) || null)}
+                aria-label="Month"
+              >
+                <option value="">Whole year</option>
+                {months.map(({ month, label }) => (
+                  <option key={month} value={month}>
+                    {label}
+                  </option>
+                ))}
+              </DropdownSelect>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                appearance="outline"
+                onClick={() => setExporting('download')}
+                disabled={exporting !== null || isLoading || Boolean(failed)}
+                loading={exporting === 'download'}
+              >
+                <Download className="h-4 w-4" />
+                Download
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => setExporting('share')}
+                disabled={exporting !== null || isLoading || Boolean(failed)}
+                loading={exporting === 'share'}
+              >
+                <Share2 className="h-4 w-4" />
+                Share
+              </Button>
+            </div>
+          </div>
+        )}
         {failed ? (
           <QueryError error={failed.error} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />
-        ) : !card ? (
+        ) : isLoading ? (
           <PageLoader />
         ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex gap-2">
-                <DropdownSelect
-                  className="select select-sm w-28"
-                  value={String(period.year)}
-                  onChange={(event) => showPeriod(Number(event.target.value), period.month)}
-                  aria-label="Year"
-                >
-                  {years.map((other) => (
-                    <option key={other} value={other}>
-                      {other}
-                    </option>
-                  ))}
-                </DropdownSelect>
-                <DropdownSelect
-                  className="select select-sm w-36"
-                  value={String(period.month ?? '')}
-                  onChange={(event) => showPeriod(period.year, Number(event.target.value) || null)}
-                  aria-label="Month"
-                >
-                  <option value="">Whole year</option>
-                  {months.map(({ month, label }) => (
-                    <option key={month} value={month}>
-                      {label}
-                    </option>
-                  ))}
-                </DropdownSelect>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  appearance="outline"
-                  onClick={() => setExporting('download')}
-                  disabled={exporting !== null}
-                  loading={exporting === 'download'}
-                >
-                  <Download className="h-4 w-4" />
-                  Download
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => setExporting('share')}
-                  disabled={exporting !== null}
-                  loading={exporting === 'share'}
-                >
-                  <Share2 className="h-4 w-4" />
-                  Share
-                </Button>
-              </div>
-            </div>
-            {card}
-          </>
+          card
         )}
       </div>
       {exporting &&

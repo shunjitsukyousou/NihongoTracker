@@ -99,3 +99,30 @@ test('uses the menus of the profile with the keyboard', async ({ page, request }
   await page.keyboard.press('Escape');
   await expect(remove).toBeHidden();
 });
+
+test('keeps the place on Wrapped while another month loads', async ({ page, request }) => {
+  const year = new Date().getFullYear() - 1;
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', date: `${year}-03-10T12:00:00.000Z` });
+  await page.goto(`/user/learner/wrapped?year=${year}`);
+  const month = page.getByRole('button', { name: 'Month', exact: true });
+  await expect(month).toHaveText('Whole year');
+  // A slow answer shows the page while it loads.
+  let answer = () => {};
+  const waits = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/wrapped.*month=3/, async (route) => {
+    await waits;
+    await route.continue();
+  });
+
+  await month.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('mar');
+  await page.keyboard.press('Enter');
+  await expect(month).toHaveText('March');
+  await expect(month).toBeFocused();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
+  answer();
+  await expect(page.getByRole('article')).toContainText('March');
+  await expect(month).toBeFocused();
+});
