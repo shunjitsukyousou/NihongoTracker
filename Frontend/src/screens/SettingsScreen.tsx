@@ -70,14 +70,12 @@ import {
   Image as ImageIcon,
   Italic,
   Keyboard,
-  KeyRound,
   Link as LinkIcon,
   List,
   ListOrdered,
   Palette,
   Quote,
   Settings2,
-  ShieldCheck,
   Tag,
   Type,
   UserRound,
@@ -101,7 +99,6 @@ import {
 import { useComputerSettings } from '../hooks/useComputerSettings';
 import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { buttonClass } from '../components/ui/buttons';
-import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import ModalBackdrop from '../components/ui/ModalBackdrop';
 
@@ -328,7 +325,6 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
 type SettingsTab =
   | 'profile'
   | 'customization'
-  | 'account'
   | 'preferences'
   | 'keybindings'
   | 'advanced'
@@ -337,7 +333,6 @@ type SettingsTab =
 const TAB_CONFIG = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'customization', label: 'Customization', icon: Palette },
-  { id: 'account', label: 'Account', icon: ShieldCheck },
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
   { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
   { id: 'advanced', label: 'Data Management', icon: CloudDownload },
@@ -369,7 +364,6 @@ function SettingsScreen() {
   );
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [username, setUsername] = useState(user?.username || '');
-  const [displayName, setDisplayName] = useState(user?.displayName || '');
   const aboutRef = useRef(user?.about || '');
   const [aboutPreviewText, setAboutPreviewText] = useState(user?.about || '');
   const [aboutViewMode, setAboutViewMode] = useState<
@@ -587,7 +581,6 @@ function SettingsScreen() {
   useEffect(() => {
     if (user && !isInitialized) {
       setUsername(user.username || '');
-      setDisplayName(user.displayName || '');
       setBlurAdult(user.settings?.blurAdultContent || false);
       setHideAdultFromSearch(user.settings?.hideAdultFromSearch ?? false);
       setTimezone(user.settings?.timezone || detectedTimezone);
@@ -897,26 +890,17 @@ function SettingsScreen() {
     );
   }, []);
 
-  async function handleUpdateUser(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData();
-    const trimmedUsername = username.trim();
-    if (trimmedUsername && trimmedUsername !== (user?.username || '')) {
-      formData.append('username', trimmedUsername);
-    }
-    updateUser(formData);
-  }
-
   async function handleUpdateProfile(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData();
 
-    if (displayName.trim() !== (user?.displayName ?? '')) {
-      if (displayNameLength(displayName) > DISPLAY_NAME_MAX_LENGTH) {
-        toast.error(`Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or less`);
-        return;
-      }
-      formData.append('displayName', displayName.trim());
+    const newUsername = username.trim();
+    if (!newUsername) {
+      toast.error('Enter a username');
+      return;
+    }
+    if (newUsername !== user?.username) {
+      formData.append('username', newUsername);
     }
 
     const storedAbout = user?.about ?? '';
@@ -1571,7 +1555,7 @@ function SettingsScreen() {
             </div>
           </aside>
 
-          <main className="flex-1 min-w-0 space-y-6" onInputCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setEdited(true); }} onChangeCapture={() => { if (activeTab === 'profile' || activeTab === 'account') setEdited(true); }}>
+          <main className="flex-1 min-w-0 space-y-6" onInputCapture={() => { if (activeTab === 'profile') setEdited(true); }} onChangeCapture={() => { if (activeTab === 'profile') setEdited(true); }}>
             {activeTab === 'profile' && (
               <div className="space-y-6">
                 <div className="card surface">
@@ -1588,17 +1572,16 @@ function SettingsScreen() {
                     </div>
 
                     <form onSubmit={handleUpdateProfile} className="space-y-8">
-                      <Field
-                        label="Display name"
-                        aside={`${displayNameLength(displayName)}/${DISPLAY_NAME_MAX_LENGTH}`}
-                      >
-                        <input
-                          type="text"
-                          className="input w-full focus:input-primary"
-                          placeholder={user?.username}
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                        />
+                      <Field label="Username">
+                        {(id) => (
+                          <input
+                            id={id}
+                            type="text"
+                            className="input w-full focus:input-primary"
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                          />
+                        )}
                       </Field>
 
                       <Field
@@ -1855,71 +1838,6 @@ function SettingsScreen() {
             )}
 
             {activeTab === 'customization' && <CustomizationSettings />}
-
-            {activeTab === 'account' && (
-              <div className="space-y-6">
-                <div className="card surface">
-                  <div className="card-body">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="p-3 bg-secondary/10 rounded-lg">
-                        <ShieldCheck className="h-6 w-6 text-secondary" />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-bold">
-                          Account
-                        </h2>
-                        <p className="text-base-content/70">
-                          Change the username in your profile links.
-                        </p>
-                      </div>
-                    </div>
-
-                    <form onSubmit={handleUpdateUser} className="space-y-6">
-                      <Field label="Username" className="w-full">
-                        <input
-                          type="text"
-                          className="input focus:input-secondary transition-colors w-full"
-                          placeholder={
-                            user?.username || 'Enter your username'
-                          }
-                          value={username}
-                          onChange={(e) => setUsername(e.target.value)}
-                        />
-                        <label className="label">
-                          <span className="text-base-content/70">
-                            {`Current: ${user?.username || 'Not set'}`}
-                          </span>
-                        </label>
-                      </Field>
-
-                      <div className="card-actions justify-end pt-4">
-                        <button
-                          type="submit"
-                          className="btn btn-secondary"
-                          disabled={
-                            isPending ||
-                            username.trim() === (user?.username || '')
-                          }
-                        >
-                          {isPending ? (
-                            <>
-                              <Spinner size="sm" />
-                              Updating...
-                            </>
-                          ) : (
-                            <>
-                              <KeyRound className="h-4 w-4" />
-                              Update Account
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-
-              </div>
-            )}
 
             {activeTab === 'preferences' && (
               <div className="space-y-6">

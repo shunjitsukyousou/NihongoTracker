@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { Layers, ListFilter, Lock, ListOrdered } from 'lucide-react';
 import { IMediaDocument, IMediaList, MediaListMediaType } from '../types';
 import UserAvatar from './UserAvatar';
-import { displayNameOf } from '../utils/displayName';
 import { plural } from '../utils/plural';
 
 interface MediaListCardProps {
@@ -157,7 +156,7 @@ function MediaListCard({
               containerClassName="w-5 h-5 rounded-full shrink-0"
               textClassName="text-xs font-semibold"
             />
-            <span className="truncate">{displayNameOf(owner)}</span>
+            <span className="truncate">{owner.username}</span>
           </span>
         )}
         <span className="shrink-0">{entryLabel}</span>

@@ -20,8 +20,6 @@ export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'chall
 
 export interface IUser {
   _id: string;
-  /** Free text shown instead of the username. It is not unique. */
-  displayName?: string | null;
   avatar?: string;
   banner?: string;
   about?: string;
@@ -93,7 +91,6 @@ export interface ISocialActivity {
   actor: {
     _id: string;
     username: string;
-    displayName?: string | null;
     avatar?: string;
     deleted?: boolean;
   };
@@ -205,7 +202,6 @@ export type ILoginResponse = Pick<
   IUser,
   | '_id'
   | 'username'
-  | 'displayName'
   | 'email'
   | 'verified'
   | 'about'

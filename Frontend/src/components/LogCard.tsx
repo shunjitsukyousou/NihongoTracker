@@ -70,7 +70,6 @@ import {
   resolveVnRouteChoice,
   type VnRouteChoice,
 } from '../utils/vnRoutes';
-import { displayNameOf } from '../utils/displayName';
 import { invalidateChangedLogs } from '../utils/logQueryInvalidation';
 import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS, typeOptions } from '../utils/logTypes';
@@ -623,7 +622,7 @@ function LogCard({
             <div className="min-w-0 flex-1">
               {actor?.deleted && (
                 <span className="mb-1 block truncate text-sm font-semibold text-base-content/70">
-                  {displayNameOf(actor)}
+                  {actor.username}
                 </span>
               )}
               {actor && !actor.deleted && (
@@ -642,7 +641,7 @@ function LogCard({
                     />
                   )}
                   <span className="link-hover truncate text-sm font-semibold text-primary">
-                    {displayNameOf(actor)}
+                    {actor.username}
                   </span>
                 </Link>
               )}
