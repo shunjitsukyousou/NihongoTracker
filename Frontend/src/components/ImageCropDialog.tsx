@@ -4,6 +4,7 @@ import ReactCrop, {
   PercentCrop,
   convertToPixelCrop,
 } from 'react-image-crop';
+import { useEscape } from '../hooks/useEscape';
 import 'react-image-crop/dist/ReactCrop.css';
 type ImageCropResult = {
   crop: PixelCrop;
@@ -126,6 +127,8 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = React.memo(
         onClose();
       }
     }, [onCancel, onClose]);
+
+    useEscape(handleCancel, isOpen);
 
     if (!isOpen) {
       return null;

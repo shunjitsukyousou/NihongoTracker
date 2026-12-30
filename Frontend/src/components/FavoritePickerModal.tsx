@@ -12,6 +12,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useUserDataStore } from '../store/userData';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { useEscape } from '../hooks/useEscape';
 
 function FavoritePickerModal({
   isOpen,
@@ -82,17 +83,7 @@ function FavoritePickerModal({
     [results, existingKeys]
   );
 
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEscape(onClose, isOpen);
 
   if (!isOpen) return null;
 

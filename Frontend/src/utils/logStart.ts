@@ -1,9 +1,11 @@
 import type { ILog, IMediaDocument } from '../types';
 import type { IAnkiDeck } from '../api/ankiApi';
+import type { QuizTime } from '../api/quizApi';
 import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
 import type { LogTimes } from './logTimes';
 import { measuredMinutes } from './playTime';
-import { ankiLogKey, playSessionKey, sessionValues } from './timeToLog';
+import { isLanguageChannel } from './quizChannel';
+import { ankiLogKey, playSessionKey, quizLogKey, quizNames, sessionValues } from './timeToLog';
 
 /** The measured values that the log form starts with. */
 export interface LogValues extends LogTimes {
@@ -20,6 +22,10 @@ export interface LogValues extends LogTimes {
   language?: string;
   /** A long time that the user already confirmed. */
   keptMinutes?: number;
+  /** The day of the study (YYYY-MM-DD), when it was not today. */
+  day?: string;
+  /** The STEM topic of the time. */
+  topic?: string;
 }
 
 const TITLE_FIELDS = [
@@ -34,6 +40,7 @@ export type MeasuredBy =
   | { kind: 'program'; sessionId: string }
   /** `until` is the newest review that the log covers. Null when the log covers no new reviews. */
   | { kind: 'anki'; deckId: string; until: number | null }
+  | { kind: 'quiz'; reports: string[] }
   | { kind: 'timer'; startedAt: number };
 
 /** What the log page shows when a button elsewhere opens it. The browser keeps it with the history entry. */
@@ -74,6 +81,26 @@ export function ankiStart(deck: IAnkiDeck): LogStart {
     measuredBy: { kind: 'anki', deckId: deck._id, until },
     // Without new reviews, the deck does not change, so a second log needs a key of its own.
     saveKey: until ? ankiLogKey(deck) : undefined,
+  };
+}
+
+/** The time of the quizzes of one day. A STEM channel opens the STEM form. */
+export function quizStart(time: QuizTime, today: string): LogStart {
+  const total = measuredMinutes(time.seconds);
+  const isStem = !isLanguageChannel(time.channel);
+  return {
+    values: {
+      type: 'quiz',
+      description: quizNames(time),
+      hours: Math.floor(total / 60),
+      minutes: total % 60,
+      startedAt: time.startedAt,
+      endedAt: time.endedAt,
+      ...(isStem ? { topic: time.channel } : { language: time.channel }),
+      ...(time.day === today ? {} : { day: time.day }),
+    },
+    measuredBy: { kind: 'quiz', reports: time.reports },
+    saveKey: quizLogKey(time),
   };
 }
 

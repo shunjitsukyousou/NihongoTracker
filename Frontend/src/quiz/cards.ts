@@ -117,7 +117,7 @@ export interface CardColumns {
 
 const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null };
 
-/** Semicolons are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
+/** Semicolons or line breaks are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
 function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const cell = (column: number | null) => (column === null ? '' : (cells[column] ?? '').trim());
   const files = [columns.image, columns.audio].flatMap((column) => splitFiles(withMarks(cell(column))).files).map(markOf);
@@ -125,7 +125,7 @@ function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const question = [text, ...new Set(files.filter((mark) => !text.includes(mark)))].filter(Boolean).join(' ');
   // An answer is typed, so it has no files.
   const given = splitFiles(withMarks(cell(columns.answers))).text;
-  const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
+  const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、\n]/ : /[;；\n]/));
   return question && answers.length ? { question, answers, note: withMarks(cell(columns.note)) } : null;
 }
 

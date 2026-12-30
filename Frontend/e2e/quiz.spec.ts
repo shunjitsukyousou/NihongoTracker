@@ -1,5 +1,5 @@
-import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, test } from './test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { choose, expect, test } from './test';
 
 const chat = (page: Page) => page.getByRole('list', { name: 'Messages' });
 const field = (page: Page) => page.getByRole('textbox', { name: 'Message #japanese' });
@@ -390,6 +390,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   expect(JSON.stringify(subjects)).toContain('Math');
   await page.goto('/quiz');
   await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('button', { name: 'Add a quiz' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
   await form.getByLabel('Name').fill('triangle');
@@ -402,6 +403,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Message #math' });
   await input.fill('!quiz triangle');
   await input.press('Enter');
@@ -442,4 +444,338 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Count as right' }).click();
   await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
+});
+
+const PLACES = { decks: ['Default', 'Mining'], noteTypes: [{ name: 'Basic', fields: ['Front', 'Back'] }, { name: 'Words', fields: ['Id', 'Word', 'Reading', 'Meaning'] }] };
+
+test('adds missed cards to Anki after one choice of the deck', async ({ page, request }) => {
+  await addDeck(request, [{ question: '駅', answers: ['えき', 'eki'], note: 'Station' }]);
+  // The tests have no Anki.
+  await page.route('**/api/quiz/anki', (route) => route.fulfill({ json: PLACES }));
+  const sent: object[] = [];
+  await page.route('**/api/quiz/channels/ja/anki/cards', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { added: sent.length === 1 ? 1 : 0, known: sent.length === 1 ? 0 : 1, failed: 0, missingFiles: 0, error: null } });
+  });
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect(chat(page).getByText('1 of 1')).toBeVisible();
+  await send(page, 'stop');
+  await chat(page).getByRole('button', { name: 'Add missed to Anki' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Anki deck for #japanese' });
+  await choose(page, 'Deck', 'Mining');
+  await choose(page, 'Note type', 'Words');
+  await expect(form.getByRole('button', { name: 'Question' })).toHaveText('Word');
+  await expect(form.getByRole('button', { name: 'Answers' })).toHaveText('Reading');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByText('Anki needs a text in the field Id.')).toBeVisible();
+  await choose(page, 'Note type', 'Basic');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('1 card added to Anki.')).toBeVisible();
+  const [deck] = await (await request.get('/api/quiz/decks')).json();
+  expect(sent).toEqual([{ cards: [{ deckId: deck._id, question: '駅', answers: ['えき', 'eki'], note: 'Station' }] }]);
+
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anki: Mining' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add to Anki' }).click();
+  await expect(page.getByText('Anki has 1 card already.')).toBeVisible();
+});
+
+test('makes a quiz from an Anki deck, with its files', async ({ page, request }) => {
+  await page.route('**/api/quiz/anki', (route) => route.fulfill({ json: PLACES }));
+  await page.route('**/api/quiz/anki/notes*', (route) =>
+    route.fulfill({
+      json: [
+        { noteType: 'Words', fields: ['Id', 'Word', 'Reading', 'Meaning'], rows: [['1', '<b>駅</b><img src="eki.png">', 'えき', 'Station'], ['2', '後[sound:gone.mp3]', 'あと<br>のち', 'After']] },
+        { noteType: 'Basic', fields: ['Front', 'Back'], rows: [['a', 'b']] },
+      ],
+    }));
+  await page.route('**/api/quiz/anki/files/*', (route) =>
+    route.request().url().endsWith('eki.png') ? route.fulfill({ body: PNG, contentType: 'application/octet-stream' }) : route.fulfill({ status: 404, json: { code: 'quiz.fileNotFound' } }));
+  await page.goto('/quiz');
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  await form.getByLabel('Name').fill('mining');
+  await form.getByLabel('Title').fill('Mining');
+  await form.getByRole('button', { name: 'Read an Anki deck' }).click();
+  await choose(page, 'Anki deck', 'Mining');
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await expect(cards).toHaveValue('駅[image:eki.png], えき, Station\n後[sound:gone.mp3], あと; のち, After');
+  await expect(form.getByText('Save also copies 2 files from Anki.')).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByText('Anki could not give 1 file: gone.mp3')).toBeVisible();
+  const [deck] = await (await request.get('/api/quiz/decks')).json();
+  const saved = await (await request.get(`/api/quiz/decks/${deck._id}`)).json();
+  expect([Object.keys(saved.images), saved.missingAudio]).toEqual([['eki.png'], ['gone.mp3']]);
+});
+
+/** Adds the report of a quiz that ended this many minutes ago. */
+async function addReport(request: APIRequestContext, channel: string, title: string, seconds: number, minutesAgo = 1) {
+  const ended = Date.now() - minutesAgo * 60_000;
+  const answer = { deckId: '57e000000000000000000001', question: '駅', answer: 'えき', note: '', typed: '', right: true, tries: 1, seconds: 15 };
+  const data = {
+    channel, title, startedAt: new Date(ended - seconds * 1000).toISOString(), endedAt: new Date(ended).toISOString(),
+    answers: Array.from({ length: seconds / 15 }, () => answer),
+  };
+  const saved = await request.post('/api/quiz/reports', { data });
+  expect(saved.ok(), await saved.text()).toBe(true);
+}
+
+test('logs the time of the quizzes from Home', async ({ page, request }) => {
+  const subjects: { _id: string; name: string }[] = await (await request.get('/api/stem/topics')).json();
+  const math = subjects.find(({ name }) => name === 'Math')!._id;
+  await addReport(request, 'ja', 'Station words', 600);
+  await addReport(request, math, 'Triangles', 300);
+  // The animation after a log covers the page, and a new level adds a second part to it.
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Mute sounds' }), async (mute) => {
+    await expect(async () => {
+      await page.mouse.click(5, 5);
+      await expect(mute).toBeHidden({ timeout: 500 });
+    }).toPass();
+  });
+  await page.goto('/');
+  const words = page.getByRole('region', { name: 'Quiz time in Japanese' });
+  await expect(words).toContainText('10 min in 1 quiz, not logged');
+  await expect(page.getByRole('region', { name: 'Time to log' })).toContainText('2 not logged, 15 min');
+
+  await words.getByRole('button', { name: 'Log' }).click();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('Station words');
+  await expect(page.getByPlaceholder('Minutes')).toHaveValue('10');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(words).toHaveCount(0);
+  const [log] = await (await request.get('/api/users/learner/logs')).json();
+  expect(log).toMatchObject({ type: 'quiz', time: 10, xp: 22, description: 'Station words' });
+
+  await page.getByRole('region', { name: 'Quiz time in Math' }).getByRole('button', { name: 'Log' }).click();
+  await expect(page).toHaveURL(/\/stem\/log$/);
+  await expect(page.getByRole('textbox', { name: 'Minutes' })).toHaveValue('5');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('region', { name: 'Quiz time in Math' })).toHaveCount(0);
+  const { logs } = await (await request.get('/api/stem/logs')).json();
+  expect(logs[0]).toMatchObject({ minutes: 5, topics: [math], note: 'Quiz: Triangles' });
+
+  // "Log all" saves both kinds. A skip only takes the time off the list.
+  await addReport(request, 'ja', 'Numbers', 120);
+  await addReport(request, math, 'Circles', 180);
+  await page.reload();
+  await page.getByRole('region', { name: 'Time to log' }).getByRole('button', { name: 'Log all' }).click();
+  await expect(page.getByText('2 logs saved, 5 min')).toBeVisible();
+  await addReport(request, 'ja', 'Colors', 60);
+  await page.goto('/quiz?tab=reports');
+  await page.getByRole('region', { name: 'Quiz time in Japanese' }).getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('region', { name: 'Quiz time in Japanese' })).toHaveCount(0);
+  await expect(page.getByText('Colors')).toBeVisible();
+  expect(await (await request.get('/api/users/learner/logs')).json()).toHaveLength(2);
+});
+
+test('counts a quiz for the breaks, and a break pauses it', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき')]);
+  let restingSince: string | null = null;
+  const states: boolean[] = [];
+  const breaks = () => ({ json: { minutes: 50, studiedSeconds: 0, isDue: false, restingSince } });
+  await page.route('**/api/programs/status', (route) => route.fulfill({ json: { tracking: true, canPick: false } }));
+  await page.route('**/api/breaks', (route) => route.fulfill(breaks()));
+  await page.route('**/api/breaks/timer', (route) => {
+    const { running } = route.request().postDataJSON();
+    states.push(running);
+    if (running) restingSince = null;
+    return route.fulfill(breaks());
+  });
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect.poll(() => states[states.length - 1]).toBe(true);
+  restingSince = new Date().toISOString();
+  await expect(page.getByText('The quiz is paused.')).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => states[states.length - 1]).toBe(false);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('The quiz is paused.')).toHaveCount(0);
+  await expect.poll(() => states[states.length - 1]).toBe(true);
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+});
+
+test('gives one try in a test, and keeps its scores', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station test');
+  await expect(chat(page).getByText('Test: Station words')).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('2 of 2');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Test not passed: Station words')).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await send(page, '!right');
+  await expect(chat(page).getByText('Test passed: Station words')).toBeVisible();
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+
+  await send(page, '!quiz station test');
+  await expect(chat(page).getByText('The next test of Station words can start on')).toBeVisible();
+  await send(page, '!quiz mistakes test');
+  await expect(chat(page).getByText('The mistakes have no test.')).toBeVisible();
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Scores of Station words' })).toHaveText('100%');
+  await expect(page.getByText('Next try from')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.getByText('Test passed')).toBeVisible();
+});
+
+test('leaves the first right answers out of a conquest, and shows the numbers', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station conquest');
+  await expect(chat(page).getByText('Conquest: Station words')).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await send(page, 'eki');
+  await expect(lastNumber(page, 2)).toContainText('2 of 2');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('1 of 2 cards')).toBeVisible();
+  await chat(page).getByRole('button', { name: 'Continue the conquest' }).click();
+  await expect(lastNumber(page, 1)).toContainText('1 of 1');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Conquered: Station words')).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toHaveCount(2);
+  await send(page, '!quiz station conquest');
+  await expect(chat(page).getByText('You got every card of Station words right at the first try.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Conquest of Station words' })).toHaveAttribute('value', '2');
+  await expect(page.getByRole('list', { name: 'By quiz' })).toContainText('3 questions');
+  await page.getByRole('button', { name: /^Right/ }).click();
+  await expect(page.getByRole('img', { name: 'Right by day' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+});
+
+test('runs a quiz of the app that makes its problems', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  const math = page.getByRole('textbox', { name: 'Message #math' });
+  const say = async (text: string) => {
+    await math.fill(text);
+    await math.press('Enter');
+  };
+  /** The number of x in the question on the screen, as "x+3=10". */
+  const solution = async (number: string, title = '') => {
+    await expect(chat(page).getByText(`${title}输入 x。 ${number}`, { exact: true }).last()).toBeVisible();
+    const latex = await chat(page).getByRole('listitem').filter({ hasText: `${title}输入 x。 ${number}` }).last().locator('annotation').textContent();
+    const [, added, right] = /^x([+-]\d+)=(-?\d+)$/.exec(latex ?? '')!;
+    return Number(right) - Number(added);
+  };
+  await say('!quiz linear equations');
+  await expect(chat(page).getByText('I do not know equations')).toBeVisible();
+  await say('!quiz linear-add 2');
+  await say(String((await solution('1 of 2')) + 1));
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await say(`x = ${await solution('1 of 2')}`);
+  await solution('2 of 2');
+  await say('s');
+  await expect(chat(page).getByText('Report: 移项')).toBeVisible();
+  await say('!again');
+  await solution('1 of 10');
+  await say('s');
+  await solution('2 of 10');
+  await say('!again');
+  await say('s');
+  await solution('3 of 11');
+  await say('stop');
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 4 times')).toBeVisible();
+  await expect(page.getByText('移项')).toBeVisible();
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await say(String(await solution('1 of 1', '移项：')));
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A Chinese word finds a quiz, takes a Chinese answer, and a mix says what each problem asks for.
+  await say('!quiz number-sets 1');
+  await expect(chat(page).getByText('正确吗？')).toBeVisible();
+  await say('是');
+  await say('否');
+  await expect(chat(page).getByText('Report: N、Z、Q、R')).toBeVisible();
+  await math.fill('!quiz 移项');
+  await expect(page.getByRole('option', { name: /^移项 CSCA › 代数/ })).toBeVisible();
+  // An answer can have two parts, with their names in Chinese.
+  await say('!quiz arithmetic-both 1');
+  await expect(chat(page).getByText(/^输入 a_1 和 d/)).toBeVisible();
+  const known = await chat(page).getByRole('listitem').last().locator('annotation').allTextContents();
+  const [[m, first], [n, second]] = known.flatMap((latex) => [...latex.matchAll(/^a_\{(\d+)\}=(-?\d+)$/g)].map((match) => [Number(match[1]), Number(match[2])]));
+  const step = (second - first) / (n - m);
+  await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
+  await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
+  await say('!quiz linear-add+minus-square 2');
+  await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
+  await say('stop');
+
+  // A general solution can start at each of its angles.
+  await say('!quiz sin-equation-all 1');
+  await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
+  const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');
+  await say(`arcsin(${value})+2kpi, 3pi-arcsin(${value})+2kpi`);
+  await expect(chat(page).getByText('1 of 1 (100%)').last()).toBeVisible();
+
+  // A physics answer takes another unit of the same kind.
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'physics' }).click();
+  const physics = page.getByRole('textbox', { name: 'Message #physics' });
+  await physics.fill('!quiz speed-units 1');
+  await physics.press('Enter');
+  await expect(chat(page).getByText(/^输入数值，单位为 m\/s。/)).toBeVisible();
+  const speed = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  await physics.fill(`${/^[\d.]+/.exec(speed ?? '')![0]} km/h`);
+  await physics.press('Enter');
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A problem can have a picture, which the report and the mistakes show too.
+  const picture = (place: Locator) => place.getByRole('img', { name: 'Picture of the problem' });
+  await physics.fill('!quiz vt-distance 1');
+  await physics.press('Enter');
+  await expect(picture(chat(page))).toHaveCount(1);
+  await physics.fill('s');
+  await physics.press('Enter');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await expect(chat(page).getByText('[figure')).toHaveCount(0);
+  await chat(page).getByRole('button', { name: 'Open reports' }).last().click();
+  await expect(picture(page.locator('body')).last()).toBeVisible();
+  await expect(page.getByText('[figure')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+
+  // The quizzes of the app are a list to open, without a menu to change them.
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open 三角函数（进阶）' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open CSCA' }).click();
+  await page.getByRole('button', { name: 'Open 代数' }).click();
+  await page.getByRole('button', { name: 'Open 一次方程' }).click();
+  await expect(page.getByText('New problems each time').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0);
+});
+
+test('counts a quiz of the app as one card of a conquest', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  const math = page.getByRole('textbox', { name: 'Message #math' });
+  const say = async (text: string) => {
+    await math.fill(text);
+    await math.press('Enter');
+  };
+  await say('!quiz number-sets conquest');
+  await expect(chat(page).getByText('正确吗？')).toHaveCount(1);
+  await say('s');
+  await expect(chat(page).getByText('0 of 1 card', { exact: true })).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Add missed to Anki' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'By quiz' })).toContainText('N、Z、Q、R');
+  await expect(page.getByRole('progressbar', { name: 'Conquest of N、Z、Q、R' })).toHaveAttribute('max', '1');
+  await page.getByRole('region', { name: 'Conquests' }).getByRole('button', { name: 'Continue' }).click();
+  // The report shows the missed question too, so count only the questions of a quiz.
+  await expect(chat(page).getByText(/^N、Z、Q、R：.* 1 of 1$/)).toHaveCount(2);
+  await say('!again');
+  await expect(chat(page).getByText('A conquest asks each question once.')).toBeVisible();
 });

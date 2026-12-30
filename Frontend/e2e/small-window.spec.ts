@@ -73,7 +73,11 @@ test('pauses the timer during a break', async ({ page, request }) => {
   await page.goto('/stem');
   await page.getByRole('button', { name: 'Start timer' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  // Each window tells the server that the timer runs, which ends a break. The break must start after that.
+  const reported = page.context().waitForEvent('response', (answer) =>
+    answer.url().endsWith('/api/breaks/timer') && answer.frame().page() !== page);
   const small = await openSmall(page);
+  await reported;
   const timer = small.getByRole('region', { name: 'Timer' });
   await expect(timer).toBeVisible();
   // The button of the notification does the same.

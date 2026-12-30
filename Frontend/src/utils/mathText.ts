@@ -54,10 +54,14 @@ const COMMANDS: Record<string, string> = {
   ',': '', ':': '', ';': '', '!': '', ' ': '', '\\': ' ', lbrace: '{', rbrace: '}',
 };
 /** Commands that change only the look of their text. */
-const LOOKS = new Set(['text', 'textbf', 'textit', 'mathrm', 'mathbf', 'mathit', 'mathsf', 'operatorname', 'boxed', 'ce', 'pu']);
+const LOOKS = new Set(['text', 'textbf', 'textit', 'mathrm', 'mathbb', 'mathbf', 'mathit', 'mathsf', 'operatorname', 'boxed', 'ce', 'pu']);
 
-/** Writes LaTeX as somebody types it on a keyboard: `\frac{1}{2}` is `(1)/(2)`. */
-function typedForm(latex: string): string {
+/**
+ * Writes LaTeX as somebody types it on a keyboard: `\frac{1}{2}` is `(1)/(2)`. With `isGrouped`, a
+ * fraction and a root also have brackets around them, so what stands before them belongs to all of it.
+ */
+function typedForm(latex: string, isGrouped = false): string {
+  const grouped = (text: string) => (isGrouped ? `(${text})` : text);
   let at = 0;
   /** The next group in braces, or the next letter or command. */
   const next = (): string => {
@@ -71,16 +75,16 @@ function typedForm(latex: string): string {
       else if (latex[at] === '}' && !(depth -= 1)) break;
     }
     at += 1;
-    return typedForm(latex.slice(start, at - 1));
+    return typedForm(latex.slice(start, at - 1), isGrouped);
   };
   const command = (): string => {
     const name = /^\\([a-zA-Z]+|[\s\S])/.exec(latex.slice(at))?.[1] ?? '';
     at += name.length + 1;
-    if (/^[dt]?frac$/.test(name)) return `(${next()})/(${next()})`;
+    if (/^[dt]?frac$/.test(name)) return grouped(`(${next()})/(${next()})`);
     if (name === 'sqrt') {
       const root = /^\s*\[([^\]]*)\]/.exec(latex.slice(at));
       at += root?.[0].length ?? 0;
-      return root ? `(${next()})^(1/${root[1]})` : `sqrt(${next()})`;
+      return root ? grouped(`(${next()})^(1/${root[1]})`) : `sqrt(${next()})`;
     }
     if (LOOKS.has(name)) return next();
     if (name === 'left' || name === 'right') {
@@ -155,18 +159,12 @@ const lettersOfGreek = (text: string) =>
     return small ? name : name[0].toUpperCase() + name.slice(1);
   });
 
-/**
- * One form for a formula in LaTeX and for the same formula from a keyboard. It compares the writing
- * and not the value, because a card can ask for one of two equal forms.
- */
-export function comparableMath(text: string): string {
+/** A formula in LaTeX, or a text from a keyboard, as somebody types it: `sqrt(3)/2`, `x^2`, `<=`. */
+export function keyboardForm(text: string, isGrouped = false): string {
   // Somebody who types LaTeX as an answer can leave out the marks.
   const isLatex = text.includes('\\') && !hasMath(text);
-  const typed = isLatex ? typedForm(text) : splitMath(text).map((part) => (part.kind === 'text' ? part.text : typedForm(part.text))).join('');
-  const plain = lettersOfGreek(typed)
-    .replace(/\s+/g, '')
-    .replace(/[[{]/g, '(')
-    .replace(/[\]}]/g, ')')
+  const typed = isLatex ? typedForm(text, isGrouped) : splitMath(text).map((part) => (part.kind === 'text' ? part.text : typedForm(part.text, isGrouped))).join('');
+  return lettersOfGreek(typed)
     .replace(/\*\*/g, '^')
     .replace(/√/g, 'sqrt')
     .replace(/\+\/?-(?!$|\))/g, '±')
@@ -174,7 +172,20 @@ export function comparableMath(text: string): string {
     .replace(/≥/g, '>=')
     .replace(/≠/g, '!=')
     .replace(/→/g, '->')
-    .replace(/∞|\binf\b/g, 'infinity')
+    .replace(/∞|\binf\b/g, 'infinity');
+}
+
+/**
+ * One form for a formula in LaTeX and for the same formula from a keyboard. It compares the writing
+ * and not the value, because a card can ask for one of two equal forms.
+ */
+export function comparableMath(text: string): string {
+  const plain = keyboardForm(text)
+    .replace(/\s+/g, '')
+    .replace(/[[{]/g, '(')
+    .replace(/[\]}]/g, ')')
+    // The spaces are gone now, so a sign such as "+ -" is found too.
+    .replace(/\+\/?-(?!$|\))/g, '±')
     .replace(/_/g, '')
     // Only between two numbers does the sign change what the text says.
     .replace(/(?<!\d)\*|\*(?!\d)/g, '');

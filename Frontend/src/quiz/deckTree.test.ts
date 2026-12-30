@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { QuizDeck } from '../api/quizApi';
-import { buildDeckIndex, completed, nodesAbove, pathText, searchDecks, suggestDecks, toggleInMix, type DeckIndex } from './deckTree';
+import { buildDeckIndex, completed, mixText, nodesAbove, pathText, searchDecks, sizeText, suggestDecks, toggleInMix, type DeckIndex } from './deckTree';
 
 const deck = (id: string, parent: string | null, cards = 1, title = id): QuizDeck => ({
   _id: id, parent, cards, name: id, title, channel: 'ja', instructions: '', createdAt: '', updatedAt: '',
@@ -21,6 +21,16 @@ it('counts the cards and the quizzes of all levels below', () => {
 
 it('orders numbers in titles by their value', () => {
   expect(outline(buildDeckIndex([deck('unit 10', null), deck('unit 2', null)]))).toEqual(['unit 2 1', 'unit 10 1']);
+});
+
+it('puts the quizzes of the app last, in their own order, and says what is in them', () => {
+  const app = (id: string, parent: string | null): QuizDeck => ({ ...deck(id, parent, 0), source: 'app' });
+  const { byId, tops } = buildDeckIndex([app('roots', null), app('simplify', 'roots'), app('add', 'roots'), deck('zebra', null, 2)]);
+  expect(names(tops)).toEqual(['zebra', 'roots']);
+  expect(byId.get('roots')!.generators).toEqual(['simplify', 'add']);
+  expect([...byId.values()].map(sizeText)).toEqual(['2 cards', '2 quizzes', 'New problems each time', 'New problems each time']);
+  expect(mixText(tops)).toBe('2 cards, 2 quizzes with new problems');
+  expect(mixText([byId.get('add')!])).toBe('1 quiz with new problems');
 });
 
 it('keeps a quiz without its parent, and the quizzes of a circle', () => {

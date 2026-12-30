@@ -6,6 +6,7 @@ import {
   Gamepad2,
   Headphones,
   Pin,
+  MessageCircleQuestionMark,
   SquareStack,
   Tv,
   Video,
@@ -128,6 +129,7 @@ const LOG_TYPE_ICONS: Record<string, typeof BookOpen> = {
   game: Gamepad2,
   manga: BookOpen,
   movie: Film,
+  quiz: MessageCircleQuestionMark,
   reading: BookOpen,
   "light-novel": BookOpen,
   "tv show": Tv,
@@ -190,6 +192,8 @@ export default function ActivityCard({
     ? "listened to"
     : logType === "anki"
       ? "reviewed"
+    : logType === "quiz"
+      ? "answered"
     : ["anime", "video", "movie", "tv show"].includes(logType)
       ? "watched"
       : activityType === "game"

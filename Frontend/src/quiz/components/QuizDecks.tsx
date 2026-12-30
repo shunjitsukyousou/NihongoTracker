@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Flag, GraduationCap, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { deleteQuizDeckFn, type QuizDeck } from '../../api/quizApi';
 import ActionMenu from '../../components/ui/ActionMenu';
@@ -14,7 +14,7 @@ const PAGE = 25;
 
 interface QuizDecksProps {
   index: DeckIndex;
-  /** Starts one quiz, or a mix such as "square+circle". */
+  /** Starts one quiz, or a mix such as "square+circle". Options can follow the names. */
   onStart: (names: string) => void;
   /** Null adds a new quiz. */
   onEdit: (deck: QuizDeck | null) => void;
@@ -51,10 +51,12 @@ export default function QuizDecks({ index, onStart, onEdit, onAddInside }: QuizD
             index={index}
             pageSize={PAGE}
             onStart={onStart}
-            renderMenu={(node) => (
+            renderMenu={(node) => !node.deck.source && (
               <ActionMenu
                 label={`Actions for ${node.deck.title}`}
                 actions={[
+                  { label: 'Start a test', icon: GraduationCap, onSelect: () => onStart(`${node.deck.name} test`) },
+                  { label: 'Conquest', icon: Flag, onSelect: () => onStart(`${node.deck.name} conquest`) },
                   { label: 'Add a quiz inside', icon: ListPlus, onSelect: () => onAddInside(node.deck) },
                   { label: 'Edit', icon: Pencil, onSelect: () => onEdit(node.deck) },
                   { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove(node) },
